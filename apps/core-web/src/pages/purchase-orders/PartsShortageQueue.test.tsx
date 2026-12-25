@@ -53,6 +53,11 @@ vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
   ),
 }))
 vi.mock('@/api/vendors')
+// The customer sections have their own tests (features/counter-parts).
+vi.mock('@/features/counter-parts/CounterDemandSections', () => ({
+  CounterDemandSection: () => null,
+  CounterPickupSection: () => null,
+}))
 const draftOrders = vi.hoisted(() => ({ value: [] as { id: string; order_number: string; vendor_id: string }[] }))
 vi.mock('@/api/purchase-orders', async () => ({
   ...(await vi.importActual<typeof import('@/api/purchase-orders')>('@/api/purchase-orders')),

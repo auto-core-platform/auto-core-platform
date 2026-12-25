@@ -145,8 +145,6 @@
         "CUSTOMER_CREDIT": "Guthaben ausgezahlt oder verrechnet",
         "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
         "INTERNAL_WORK": "Interne Arbeit",
-        "VEHICLE_PREPARATION_COST": "Aufbereitungskosten Fahrzeug",
-        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeugverkauf",
         "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
         "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format"
       }
@@ -223,7 +221,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Inzahlungnahme-Konto fehlt",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Fahrzeugbestandskonto fehlt",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Verkäuferkonto fehlt",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Gegenkonto Werkstattarbeit fehlt",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Gegenkonto Fremdkosten fehlt",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Wareneinsatzkonto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -234,7 +235,9 @@
       "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
       "WRITE_OFF": "Ausbuchung",
       "VEHICLE_PURCHASE": "Fahrzeugankauf",
-      "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
+      "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+      "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
+      "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug"
     },
     "missingAccount": {
       "action": "Konto nachtragen",
@@ -278,7 +281,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Im Exportprofil das Inzahlungnahme-Konto (marginScheme.tradeInAccount) setzen.",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Im Exportprofil das Fahrzeugbestandskonto setzen.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Im Exportprofil das Verkäuferkonto für private Verkäufer setzen.",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen.",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Im Exportprofil das Gegenkonto für eigene Werkstattarbeit setzen.",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Im Exportprofil das Gegenkonto für Fremdkosten setzen.",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Im Exportprofil das Wareneinsatzkonto für Fahrzeuge setzen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",

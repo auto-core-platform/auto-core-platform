@@ -25,6 +25,7 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { AtpService } from '../inventory/atp.service.js';
+import { SalesPickService } from '../sales/sales-order/sales-pick.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import {
   assertReceiptInput,
@@ -130,6 +131,8 @@ export interface ReceiptResult {
 interface PendingReceiptEntry {
   poItemId: string;
   entry: RecordTransactionParams;
+  /** AUT-4512: the counter order line the received quantity is set aside for. */
+  salesOrderItemId?: string;
   /** The stock this entry's quantity must be reserved on after the ledger row is booked (no-tote fallback). */
   reserveOnStock?: { catalogItemId: string; locationId: string };
 }
@@ -247,6 +250,7 @@ export class PurchaseReceiptService {
     private readonly siteContext: SiteContextService,
     private readonly pushNotifier: PushNotifierService,
     private readonly atp: AtpService,
+    private readonly salesPicks: SalesPickService,
   ) {}
 
   /**
@@ -515,6 +519,7 @@ export class PurchaseReceiptService {
     );
     await this.markLinesStaged(tx, tenantId, stagedLineIds);
     await this.reserveReceivedStock(tx, tenantId, siteId, pending);
+    await this.reserveForCounterOrders(tx, { tenantId, siteId }, pending);
     await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
     // After the version bump: the notice's occurrence is the task version, as for a pick.
     const pushRowIds = await enqueuePartsReadyNotices(tx, this.pushNotifier, {
@@ -703,6 +708,10 @@ export class PurchaseReceiptService {
       });
       pending.push({
         poItemId: poItem.id,
+        salesOrderItemId:
+          poItem.sales_cancel_decision === null
+            ? (poItem.sales_order_item_id ?? undefined)
+            : undefined,
         entry: {
           itemId: poItem.catalog_item_id,
           locationId,
@@ -799,6 +808,23 @@ export class PurchaseReceiptService {
       },
       select: { id: true },
     });
+  }
+
+  /** AUT-4512: goods bought for a customer are set aside for that sales order before anyone else can take them. */
+  private async reserveForCounterOrders(
+    tx: Prisma.TransactionClient,
+    scope: { tenantId: string; siteId: string },
+    pending: PendingReceiptEntry[],
+  ): Promise<void> {
+    for (const row of pending) {
+      if (!row.salesOrderItemId) continue;
+      await this.salesPicks.reserveReceivedInTx(tx, scope, {
+        salesOrderItemId: row.salesOrderItemId,
+        catalogItemId: row.entry.itemId,
+        quantity: new Decimal(row.entry.quantity),
+        sourceLocationId: row.entry.locationId,
+      });
+    }
   }
 
   /** Reserves the booked quantity on the bin stock, so it is no free ATP for other jobs or sales. */

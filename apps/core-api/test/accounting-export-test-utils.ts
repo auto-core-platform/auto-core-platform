@@ -237,3 +237,22 @@ export async function openAccountingExportFinancePeriod(
   });
   await seedTenantLockDate(tenantPrisma, tenantId, null);
 }
+
+/** The bytes of a generated export file. */
+export async function downloadAccountingExport(
+  app: INestApplication,
+  exportId: string,
+  authToken: string,
+): Promise<Buffer> {
+  const file = await request(app.getHttpServer())
+    .get(`/api/finance/accounting-exports/${exportId}/download`)
+    .set('Authorization', `Bearer ${authToken}`)
+    .buffer(true)
+    .parse((response, callback) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('end', () => callback(null, Buffer.concat(chunks)));
+    })
+    .expect(200);
+  return file.body as Buffer;
+}

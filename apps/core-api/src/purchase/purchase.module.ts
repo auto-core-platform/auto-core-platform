@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PurchaseController } from './purchase.controller.js';
+import { SalesPickModule } from '../sales/sales-order/sales-pick.module.js';
 import { PurchaseService } from './purchase.service.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
@@ -45,6 +46,7 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     NotificationSenderModule,
     AuditModule,
     PushModule,
+    SalesPickModule,
   ],
   controllers: [
     PurchaseController,

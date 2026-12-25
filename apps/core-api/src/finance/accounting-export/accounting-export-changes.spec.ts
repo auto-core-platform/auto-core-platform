@@ -163,6 +163,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       site: table(),
       vehiclePurchase: table(),
       vehiclePurchasePayment: table(),
+      vehicleLedgerEntry: table(),
     };
     const month = (
       entity: string,

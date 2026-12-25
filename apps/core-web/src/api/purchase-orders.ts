@@ -4,6 +4,7 @@ import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
 import type { PurchaseOrder, PurchaseReceipt } from "./types";
 import { fetchWithAuth } from "./client";
+import { counterPartKeys } from "./counter-part-keys";
 import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
 import type { DataTableQueryParams } from "@/hooks/useDataTableQuery";
 import { buildDataTableUrl } from "./data-table-query";
@@ -226,6 +227,7 @@ function useInvalidateReceipts() {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
       queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
       queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
+      queryClient.invalidateQueries({ queryKey: counterPartKeys.all }),
     ]);
 }
 
@@ -323,6 +325,7 @@ export function useReceiveGoods() {
         queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
         queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
+        queryClient.invalidateQueries({ queryKey: counterPartKeys.all }),
       ]),
   });
 }

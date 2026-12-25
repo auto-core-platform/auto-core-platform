@@ -174,7 +174,6 @@ VALUES
   ('labor_package_items'),
   ('purchase_invoice_payments'),
   ('purchase_order_files'),
-  ('purchase_order_items'),
   ('purchase_order_uploads'),
   ('purchase_receipts'),
   ('register_outages'),
@@ -190,11 +189,7 @@ VALUES
   ('loaner_vehicles'),
   ('pickerl_contact_logs'),
   ('pickerl_hidden_vehicles'),
-  ('purchase_invoice_lines'),
-  ('purchase_receipt_lines'),
-  ('putaway_lines'),
   ('sales_orders'),
-  ('scanner_receipts'),
   ('vehicle_media'),
   ('vehicle_parties'),
   ('vehicle_purchases'),
@@ -210,7 +205,6 @@ VALUES
   ('notification_outbox'),
   ('registration_document_intakes'),
   ('sales_order_items'),
-  ('scanner_receipt_reversals'),
   ('standard_fee_dismissals'),
   ('stock_transfers'),
   ('vehicle_equipment_free_text_items'),
@@ -222,6 +216,7 @@ VALUES
   ('workshop_estimates'),
   ('inspection_measurement_imports'),
   ('invoices'),
+  ('purchase_order_items'),
   ('registration_intake_byte_purges'),
   ('sales_order_item_picks'),
   ('stock_transfer_commands'),
@@ -240,6 +235,10 @@ VALUES
   ('invoice_e_invoice_overrides'),
   ('labor_entries'),
   ('payments'),
+  ('purchase_invoice_lines'),
+  ('purchase_receipt_lines'),
+  ('putaway_lines'),
+  ('scanner_receipts'),
   ('signature_requests'),
   ('vehicle_listing_channel_dms_syncs'),
   ('workshop_estimate_approval_tokens'),
@@ -259,6 +258,7 @@ VALUES
   ('invoice_write_offs'),
   ('loaner_bookings'),
   ('parts_reservations'),
+  ('scanner_receipt_reversals'),
   ('signature_request_events'),
   ('tyre_sets'),
   ('vehicle_deposits'),
@@ -762,6 +762,8 @@ VALUES
   ('purchase_order_files', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_items', 'purchase_orders', 'purchase_order_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_order_items', 'sales_order_items', 'tenant_id,sales_order_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('purchase_order_items', 'sales_orders', 'tenant_id,sales_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('purchase_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_uploads', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -1376,6 +1378,8 @@ DELETE FROM public."tyre_sets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."signature_request_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_receipt_reversals"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."parts_reservations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_bookings"
@@ -1414,6 +1418,14 @@ DELETE FROM public."vehicle_listing_channel_dms_syncs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."signature_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_receipts"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."putaway_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_receipt_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_invoice_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."payments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_entries"
@@ -1450,6 +1462,8 @@ DELETE FROM public."sales_order_item_picks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."registration_intake_byte_purges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_order_items"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurement_imports"
@@ -1471,8 +1485,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."standard_fee_dismissals"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."scanner_receipt_reversals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1504,15 +1516,7 @@ DELETE FROM public."vehicle_parties"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."scanner_receipts"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_orders"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."putaway_lines"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."purchase_receipt_lines"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."purchase_invoice_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."pickerl_hidden_vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1543,8 +1547,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_uploads"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."purchase_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_files"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
