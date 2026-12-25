@@ -1,0 +1,7 @@
+export const workshopDefaults: Readonly<Record<string, unknown>> = {
+  // The order page asks for the invoice surcharge (AUT-4048).
+  '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
+
+  // The checkout bar of a work order loads the VAT rates of the order (AUT-4343); specs about VAT mock their own.
+  '/api/workshop/orders/:id/vat-rates': { PART: '20.00', LABOR: '20.00', FEE: '20.00' },
+}

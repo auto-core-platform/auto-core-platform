@@ -2,7 +2,7 @@
 title: "autoscan Home Tasks and Tyre Hotel Picking Lists"
 date: "2026-12-11"
 module: "Inventory"
-status: approved
+status: accepted
 linear-project: "Lager-Scanner: autoscan-Integration"
 tags:
   - feature-spec

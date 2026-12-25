@@ -5,7 +5,15 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import yaml from 'js-yaml'
-import { ALL_TRUE_OUTPUTS, classifyChangedPaths, listPullRequestPaths, planShards, planUiSmoke, runCiPathFilterCli } from './ci-path-filter.mjs'
+import {
+  ALL_TRUE_OUTPUTS,
+  FRONTEND_ONLY_LOCALE_NAMESPACES,
+  classifyChangedPaths,
+  listPullRequestPaths,
+  planShards,
+  planUiSmoke,
+  runCiPathFilterCli,
+} from './ci-path-filter.mjs'
 
 test('frontend-only PR skips backend, docker, and infra while keeping frontend and api_contract_code', () => {
   assert.deepEqual(
@@ -16,6 +24,7 @@ test('frontend-only PR skips backend, docker, and infra while keeping frontend a
       docker: false,
       infra: false,
       api_contract_code: true,
+      einvoice_validator: false,
     },
   )
 })
@@ -29,6 +38,7 @@ test('backend-only PR skips frontend and infra while enabling backend, docker, a
       docker: true,
       infra: false,
       api_contract_code: true,
+      einvoice_validator: false,
     },
   )
 })
@@ -42,6 +52,7 @@ test('docs-only PR disables all heavy domain jobs', () => {
       docker: false,
       infra: false,
       api_contract_code: false,
+      einvoice_validator: false,
     },
   )
 })
@@ -53,19 +64,85 @@ test('infra-only PR runs only infrastructure validation', () => {
     docker: false,
     infra: true,
     api_contract_code: false,
+    einvoice_validator: false,
   })
 })
 
-test('shared lockfiles and locales trigger both backend and frontend', () => {
-  for (const path of ['package-lock.json', 'package.json', '.nvmrc', 'locales/de/common.json']) {
-    assert.deepEqual(classifyChangedPaths([path]), {
-      backend: true,
-      frontend: true,
-      docker: true,
-      infra: false,
-      api_contract_code: true,
-    })
+const BACKEND_AND_FRONTEND = {
+  backend: true,
+  frontend: true,
+  docker: true,
+  infra: false,
+  api_contract_code: true,
+  einvoice_validator: false,
+}
+
+const FRONTEND_LOCALE = {
+  backend: false,
+  frontend: true,
+  docker: false,
+  infra: false,
+  api_contract_code: false,
+  einvoice_validator: false,
+}
+
+test('shared lockfiles and locales that core-api reads trigger both backend and frontend', () => {
+  const backendNamespaces = [
+    'email',
+    'enums',
+    'errors',
+    'finance',
+    'integrations',
+    'inventory',
+    'nav',
+    'pdf',
+    'seedMaster',
+    'settings',
+    'workshop',
+  ]
+  const localeFiles = backendNamespaces.flatMap((namespace) => [`locales/de/${namespace}.json`, `locales/en/${namespace}.json`])
+  for (const path of ['package-lock.json', 'package.json', '.nvmrc', ...localeFiles]) {
+    assert.deepEqual(classifyChangedPaths([path]), BACKEND_AND_FRONTEND, path)
   }
+})
+
+test('locales that core-api never reads trigger only the frontend', () => {
+  for (const namespace of FRONTEND_ONLY_LOCALE_NAMESPACES) {
+    for (const language of ['de', 'en']) {
+      const path = `locales/${language}/${namespace}.json`
+      assert.deepEqual(classifyChangedPaths([path]), FRONTEND_LOCALE, path)
+    }
+  }
+  assert.deepEqual(classifyChangedPaths(['locales/de/common.json', 'locales/de/errors.json']), BACKEND_AND_FRONTEND)
+})
+
+test('unknown locale namespaces, languages and nested files keep the backend jobs', () => {
+  for (const path of [
+    'locales/de/newNamespace.json',
+    'locales/fr/common.json',
+    'locales/common.json',
+    'locales/de/common.json.bak',
+    'locales/de/nested/common.json',
+    'locales/de/vehicleStocks.json',
+  ]) {
+    assert.deepEqual(classifyChangedPaths([path]), BACKEND_AND_FRONTEND, path)
+  }
+})
+
+test('the e-invoice validator image runs only for its own directory, next to the backend jobs', () => {
+  for (const path of [
+    'apps/core-api/einvoice-validator/Dockerfile',
+    'apps/core-api/einvoice-validator/KositValidatorService.java',
+    'apps/core-api/einvoice-validator/bundles/xrechnung-cii-3.0.2/scenarios.xml',
+  ]) {
+    assert.deepEqual(
+      classifyChangedPaths([path]),
+      { ...BACKEND_AND_FRONTEND, frontend: false, einvoice_validator: true },
+      path,
+    )
+  }
+  assert.equal(classifyChangedPaths(['apps/core-api/Dockerfile']).einvoice_validator, false)
+  assert.equal(classifyChangedPaths(['infra/einvoice-validator/main.tf']).einvoice_validator, false)
 })
 
 test('error code catalog and registry trigger both backend and frontend', () => {
@@ -73,13 +150,7 @@ test('error code catalog and registry trigger both backend and frontend', () => 
     'apps/core-api/src/common/errors/catalog/workshop.json',
     'apps/core-api/src/common/errors/public-error-code-registry.generated.json',
   ]) {
-    assert.deepEqual(classifyChangedPaths([path]), {
-      backend: true,
-      frontend: true,
-      docker: true,
-      infra: false,
-      api_contract_code: true,
-    })
+    assert.deepEqual(classifyChangedPaths([path]), BACKEND_AND_FRONTEND, path)
   }
 })
 
@@ -90,6 +161,7 @@ test('.cursor/Dockerfile triggers backend and docker, while .cursor rules stay d
     docker: true,
     infra: false,
     api_contract_code: true,
+    einvoice_validator: false,
   })
   assert.deepEqual(classifyChangedPaths(['.cursor/rules/pr-lifecycle.mdc']), {
     backend: false,
@@ -97,6 +169,7 @@ test('.cursor/Dockerfile triggers backend and docker, while .cursor rules stay d
     docker: false,
     infra: false,
     api_contract_code: false,
+    einvoice_validator: false,
   })
 })
 
@@ -108,11 +181,13 @@ test('fails closed on empty lists, build.yaml edits, and unrecognized paths', ()
 })
 
 test('non-pull_request events always enable all jobs', () => {
-  const outputs = runCiPathFilterCli(
-    { GITHUB_EVENT_NAME: 'push' },
-    { changedPaths: ['README.md'] },
-  )
-  assert.deepEqual(outputs, ALL_TRUE_OUTPUTS)
+  for (const eventName of ['push', 'merge_group', 'workflow_dispatch']) {
+    const outputs = runCiPathFilterCli(
+      { GITHUB_EVENT_NAME: eventName },
+      { changedPaths: ['README.md', 'locales/de/common.json'] },
+    )
+    assert.deepEqual(outputs, ALL_TRUE_OUTPUTS)
+  }
 })
 
 test('golden-tag guard, flaky test guards and the full UI workflow count as frontend', () => {
@@ -226,8 +301,8 @@ test('a merge queue entry has at most 36 jobs at once, because GitHub runs 180 a
   const sharded = shards.reduce((sum, list) => sum + JSON.parse(list).length, 0)
   const workflow = yaml.load(readFileSync(new URL('../workflows/build.yaml', import.meta.url), 'utf8'))
   const single = Object.values(workflow.jobs).filter((job) => !job.strategy && !job.if?.includes("== 'pull_request'") && !job.if?.startsWith('failure()'))
-  // The path filter job is done before the others start, and the two gate jobs start after them.
-  assert.ok(sharded + single.length - 3 <= 180 / 5, `${sharded} sharded and ${single.length} single jobs`)
+  // The path filter job is done before the others start, the two gate jobs start after them, and Terraform ends after 10 s.
+  assert.ok(sharded + single.length - 4 <= 180 / 5, `${sharded} sharded and ${single.length} single jobs`)
 })
 
 test('the changed files of a pull request come from its merge commit, with both names of a renamed file', () => {

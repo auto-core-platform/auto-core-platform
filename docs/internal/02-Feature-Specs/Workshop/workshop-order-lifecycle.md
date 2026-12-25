@@ -2,7 +2,7 @@
 title: "Workshop Order Lifecycle & Job Cards"
 date: "2026-04-12"
 module: "Workshop"
-status: approved
+status: accepted
 linear-project: "3f6b9a20628c"
 linear-milestone: "N/A"
 tags:

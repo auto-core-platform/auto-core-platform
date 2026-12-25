@@ -2,7 +2,7 @@
 title: "Workshop Board Resources (Mechanics & Bays)"
 date: "2026-04-18"
 module: "Workshop"
-status: approved
+status: accepted
 linear-project: "Auto Core Platform"
 linear-milestone: "Workshop Planner Kanban Board"
 tags:

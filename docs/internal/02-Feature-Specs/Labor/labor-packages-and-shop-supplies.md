@@ -1,3 +1,11 @@
+---
+title: "Labor packages and shop supplies surcharge (AUT-643)"
+date: "2026-12-05"
+module: "Labor"
+status: implemented
+tags: [feature-spec, labor, workshop]
+---
+
 # Labor packages and shop supplies surcharge (AUT-643)
 
 ## Labor packages
@@ -22,7 +30,7 @@ Settings → Labor → "Labor packages": list, create, add a version, (de)activa
 ## Shop supplies surcharge (Kleinmaterial)
 Configured per legal entity (Settings → Legal entities): enabled, percent, base (LABOR / PARTS / BOTH), net cap, revenue group.
 - Added automatically as a FEE line when the invoice **draft** is created. Re-drafting never duplicates it (`is_shop_supplies` flag), and the line stays editable/removable until finalisation.
-- Exclusion of WARRANTY/INTERNAL cost bearers is implemented in the helper but not active: task lines have no cost-bearer field until AUT-640, so every line currently counts (tracked as a follow-up).
+- Only lines the customer pays count, including the customer share of goodwill lines. Lines of other cost bearers (for example WARRANTY or INTERNAL) carry no surcharge.
 - Half-up cent rounding, then capped by the net cap.
 
 ## Import

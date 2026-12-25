@@ -2,7 +2,7 @@
 title: "Document Brand Profile and Letterhead Extraction"
 date: "2026-09-27"
 module: finance
-status: approved
+status: accepted
 linear-project: "https://linear.app/auto-core-platform/project/legalentity-document-branding-and-letterhead-28dc131cc98c"
 linear-milestone: "0 — Spec & ADR"
 tags: [feature-spec, finance, legal-entity, pdf]

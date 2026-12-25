@@ -1,3 +1,12 @@
+---
+title: "Legacy DMS CSV import"
+date: "2026-10-02"
+module: "Platform"
+status: implemented
+status-note: "wizard is on main, the full migration scope of ADR-0031 is not"
+tags: [feature-spec, platform, migration]
+---
+
 # Legacy DMS CSV import
 
 ## Summary

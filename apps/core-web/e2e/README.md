@@ -167,8 +167,9 @@ the UI tests, so the proxy answers 502, and a test that ends with `expect(errors
 that arrives. This was the largest cause of flaky tests. The list is right even if all runs passed.
 
 - A request of the page under test: mock it in the spec, before `page.goto`. Do not filter the 502 out of `errors`.
-- A GET that the app shell (sidebar, header) sends on every page: add its empty answer to `E2E_SHELL_API_DEFAULTS` in
-  `vite-plugins/e2e-shell-api-defaults.ts`. Nothing that belongs to one page, because the default would hide a missing mock there.
+- A GET that the app shell (sidebar, header) sends on every page: add its empty answer to the file of its domain in
+  `vite-plugins/e2e-shell-api-defaults/`, sorted by path, with `:id` for an id in the path. Nothing that belongs to one page, because
+  the default would hide a missing mock there.
 - An error the test needs: `route.fulfill({ status: 502 })`. Mocked answers are never listed.
 - Not recorded: contexts from `browser.newContext()`, unless the spec uses the strict test base.
 
@@ -328,7 +329,7 @@ When you add a new list page, your E2E test MUST:
 - [ ] Register all API mocks **before** calling `corePage.navigate()`.
 - [ ] Call `corePage.verifyHeaderConsistency(pageTitle)` to enforce header layout.
 - [ ] Call `corePage.openRowDetails(seedText)` to verify row interaction.
-- [ ] New background request in the app shell (sidebar, header)? Add its empty answer to `vite-plugins/e2e-shell-api-defaults.ts`, or unrelated specs fail with 502 in the merge queue.
+- [ ] New background request in the app shell (sidebar, header)? Add its empty answer to the file of its domain in `vite-plugins/e2e-shell-api-defaults/`, or unrelated specs fail with 502 in the merge queue.
       The list of sites and the saved views are already answered (empty). Mock them only when the test needs entries or an error.
 - [ ] Use `createMockListResponse()` to wrap mock items.
 - [ ] Add a factory to `mock-factories.ts` if the entity doesn't have one yet.

@@ -2,7 +2,7 @@
 title: "Finance & Global Settings"
 date: "2026-04-12"
 module: "Finance"
-status: approved
+status: accepted
 linear-project: "N/A"
 linear-milestone: "N/A"
 tags:

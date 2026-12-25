@@ -1,3 +1,11 @@
+---
+title: "Loaner vehicles (Ersatzmobilität)"
+date: "2026-10-02"
+module: "Workshop"
+status: implemented
+tags: [feature-spec, workshop, loaner]
+---
+
 # Loaner vehicles (Ersatzmobilität)
 
 ## Summary
@@ -26,7 +34,7 @@ Registered in tenant-restore manifest.
 - `GET /api/workshop/loaner-bookings/overdue`
 - Workshop order detail includes optional `loanerBooking` summary.
 
-RBAC: write — tenant `OWNER`/`ADMIN` or linked `SERVICE_ADVISOR` employee; read — all authenticated members.
+RBAC: write — `OWNER`/`ADMIN`/`SALES`; read — every role except `TECH`; driver records — `OWNER`/`ADMIN` only.
 
 ## UI
 

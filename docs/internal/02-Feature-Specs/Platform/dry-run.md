@@ -1,3 +1,11 @@
+---
+title: "Dry Run Support (AUT-396)"
+date: "2026-10-05"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Dry Run Support (AUT-396)
 
 ## Overview
@@ -56,13 +64,15 @@ Prisma extension hooks intercept mutations (`create`, `update`, `delete`, `updat
 
 ## Supported Endpoints
 
-Dry run is supported on 4 core state-changing endpoints:
+Dry run is supported on these state-changing endpoints:
 
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/api/customers` | Customer creation preview |
 | `POST` | `/api/vehicles` | Vehicle creation preview |
 | `POST` | `/api/workshop/orders` | Workshop order creation preview (numbering sequence rolled back) |
+| `POST` | `/api/workshop/orders/:id/cancel` | Preview of cancelling a scheduled or checked-in order |
+| `POST` | `/api/public/v1/appointments` | Partner API: appointment request preview; the route handles dry run itself (`@DryRunSelfHandled()`) |
 | `PATCH` | `/api/workshop/orders/:orderId/tasks/:taskId/line-items` | Workshop task line items replacement (requires `expectedLineItemsVersion`) |
 
 ## Explicitly Refused Endpoints (`DRY_RUN_NOT_SUPPORTED`)
@@ -75,7 +85,7 @@ Endpoints that consume irreversible fiscal numbering sequences or produce immuta
 | `PATCH` | `/api/invoices/:id/issue` | Invoice issue consumes sequential tax numbering |
 | `POST` | `/api/credit-notes/:id/finalize` | Credit note finalization consumes legal tax numbering sequences |
 | `POST` | `/api/finance/accounting-exports` | DATEV accounting export produces immutable exported bundles |
-| `*` | Any unannotated endpoint | Fail-closed: endpoints without explicit `@DryRunSupported()` reject dry-run |
+| `*` | Any unannotated endpoint | Fail-closed: endpoints without explicit `@DryRunSupported()` or `@DryRunSelfHandled()` reject dry-run |
 
 ## Security, Tenancy & RBAC
 

@@ -2,7 +2,8 @@
 title: "Kaufvertrag PDF with Gewährleistung terms and branded archive (AUT-442)"
 date: "2026-10-09"
 module: "Vehicle"
-status: implemented-pending-legal-review
+status: implemented
+status-note: "pending legal review"
 linear-project: "Austria Market Roadmap"
 linear-milestone: "E4"
 tags:
