@@ -7,6 +7,9 @@ import deCustomers from '../../../locales/de/customers.json' with { type: 'json'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import { mockPartPrices } from './utils/mock-part-prices'
+
+test.beforeEach(({ page }) => mockPartPrices(page))
 
 const PHONE = { width: 375, height: 812 }
 const ORDER_ID = 'so-block-1'
