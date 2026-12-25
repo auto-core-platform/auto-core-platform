@@ -144,7 +144,7 @@ ACP must go back to the state before the final import. **Never import the next f
 | Country | Before the switch | After Go |
 |---|---|---|
 | Austria | Choose ACP signing or an external register per legal entity; register is started and tested | Old register: closing receipt, data export stored, taken out of service with the tax office. At a year end the annual receipt comes first. |
-| Germany | External register meets the points of [ADR-0057](../01-ADR/2026-12-24-german-cash-register.md); reported to the tax office by the dealership | Old register: last daily closing, audit export stored, decommissioning reported within one month |
+| Germany | ACP register set up per site and tested with real devices and the test TSE; go-live list of [ADR-0057](../01-ADR/2026-12-24-german-cash-register.md) complete; live TSE switched on; first cash count entered; register and TSE reported to the tax office by the dealership within one month | Old register: last daily closing, audit export stored, decommissioning reported within one month |
 
 The tax adviser confirms the steps. The register test receipt before Go is a test of the new register; its handling (training or real receipt) follows the product.
 

@@ -35,7 +35,7 @@ Owner, contract, test access and support contact differ per dealership. They are
 | E-invoice, incoming | Not checked here | [facturx](https://github.com/stafyniaksacha/facturx) (MIT) reads hybrid PDFs | Decide with the vendor bill work |
 | E-invoice, Austrian public sector | Missing | ebInterface or UBL, [federal portal](https://www.erechnung.gv.at/erb/en_GB/info_channel_webservice) | Ask whether a pilot dealer invoices public bodies |
 | Cash register Austria | In code (fiskaly SIGN AT) | Commercial service | – |
-| Cash register Germany | Receipt number by hand, standard-tax invoices only | None fits, see [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md) | Build slices 1 and 2 (AUT-4483, AUT-4488 to AUT-4491); tax adviser review runs in parallel (AUT-4493) |
+| Cash register Germany | Receipt number of an external register by hand, standard-tax invoices only | None fits, see [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md) | ACP becomes the register: fiskaly SIGN DE and DSFinV-K API ([spec](../Finance/german-cash-register.md)); tax adviser review runs in parallel (AUT-4493) |
 | E-signature | In code (autosign) | Commercial service | – |
 | Warehouse scanner | In code (autoscan) | Partner contract | – |
 | Vehicle listings | Exports for mobile.de and willhaben and an AutoScout24 connection in code | npm packages are old or scrapers; use the official interfaces ([mobile.de](https://services.mobile.de/docs/seller-api.html), [AutoScout24](https://listing-creation.api.autoscout24.com/docs)) | Thin own client, needs dealer access |

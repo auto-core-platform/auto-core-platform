@@ -1,5 +1,5 @@
 ---
-title: "German Cash Register: Connected External Register"
+title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
@@ -8,116 +8,221 @@ linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
 ---
 
-# German Cash Register: Connected External Register
+# German Cash Register in ACP With a Cloud TSE
 
 ## Summary
 
-German sites take cash and card payments on an external register with a certified security device. ACP hands over invoice and amount, takes back the receipt data and compares the daily totals. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; only the manual receipt number exists today.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; nothing here is implemented yet.
 
 ## User Stories
 
-- As a parts seller or service advisor, I send an invoice to the register and see it as paid when the customer has paid.
-- As a cashier, I type no amount twice, also when a customer pays several invoices at once.
-- As a salesperson, I have a deposit taken for a customer before any invoice exists.
-- As accounting, I see per site and day whether the register and ACP show the same totals.
-- As an owner, I can be sure that nobody records cash in ACP without a register receipt.
+- As a service advisor or parts seller, I take the payment of one or several invoices in one step and hand over a receipt.
+- As a cashier, I see how much cash must be in the till, count it and close the day.
+- As a cashier, I keep working when the TSE is not reachable.
+- As accounting, I get every register movement once in the export.
+- As an owner, I can give a tax auditor the export for any period.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Register | A till with its own cash and its own closing, for example "Werkstatt" |
+| TSS | The provider's security unit; one per site |
+| Client | The register as known to the TSS; its serial number is printed on receipts |
+| Movement | One signed register entry: payment, refund or cash movement |
+| Closing | Daily closing with a consecutive number per register |
 
 ## Slices
 
 | Slice | Content | Needs |
 |---|---|---|
-| 0 | Tax adviser review: may ACP store a reference to a finished register receipt on an invoice? Working assumption: yes (ADR-0057) | Runs in parallel, blocks nothing |
-| 1 | Rules for German legal entities | – |
-| 2 | Daily comparison with typed totals | Slice 1 |
-| 3 | Register connection (port and first adapter) | Slice 1, product of the first German customer |
+| 1 | Mode, registers, data model, setup screen | – |
+| 2 | SIGN DE adapter with recorded answers, then the test environment | – |
+| 3 | Take a payment for one or several invoices, receipt, failure handling | 1, 2 |
+| 4 | Cash movements and refunds | 3 |
+| 5 | Count and daily closing | 3 |
+| 6 | DSFinV-K and TSE export, archive, reporting data | 5 |
+| 7 | Accounting export of the register | 5 |
+| 8 | Deposits | 3, AUT-4444 |
 
-Slices 1 and 2 are enough for the first version: staff take the payment on the register and assign its receipt in ACP. If the answer in slice 0 is no, the assignment is switched off and ACP takes over daily totals only (ADR-0057 section 2).
+## Slice 1: Mode and Data Model
 
-## Slice 1: Rules for German Legal Entities
+- `RksvMode` gets the value `REQUIRED_ACP_TSE`. Germany only; `REQUIRED_ACP_RKSV` is Austria only. A wrong pair is refused when saving: `422 FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY`.
+- `OFF` and `UNKNOWN` refuse every register payment, as today.
+- The existing `FiscalRegister` and `FiscalReceipt` belong to the Austrian contract and stay unchanged.
 
-Already in the code (`main` 4377fd60):
-
-- `OFF` and `UNKNOWN` refuse every settlement (`FISCAL_PATH_DISABLED`).
-- The external mode refuses a settlement without receipt number and date (`SETTLEMENT_NOT_IN_SLICE`).
-- A settlement with ACP signing is refused outside Austria.
-
-To add:
-
-| Point | Rule |
+| New table | Content |
 |---|---|
-| Setting the mode | A German legal entity cannot be set to `REQUIRED_ACP_RKSV`: `422 FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY`. Today only the settlement fails. |
-| Error code | A missing receipt gets its own code `EXTERNAL_RECEIPT_REQUIRED`. |
-| Margin-scheme invoices | The external mode also accepts `MARGIN_SCHEME` invoices. Today every settlement needs `STANDARD`, so a used car cannot be paid by cash or card at all. ACP signing for Austria stays `STANDARD` only. The totals check must use `snapshot.total_gross` for margin invoices, because they have no VAT breakdown; today it would compare 0.00 with the total. |
-| Payout of customer credit | Today a payout has a date and a free reference, but does not say how it was paid. It must state "bank transfer" or "register", the latter with payment type, number and date of the receipt. |
-| Refund, full or partial | A credit note creates the customer credit, then the payout above books the money on the day of the refund. The existing reversal stays for an assignment made by mistake and for a receipt that was cancelled on the register on the same day. It is not used for a later refund, because it would change the total of the original day. |
-| Reservation deposit | Today the field on the stock car is a note. The screen says that the deposit is taken on the register. When deposits become real payments (AUT-4444), a German site needs a bank transfer or a register receipt for them, like every other payment. In the test import, deposits at the register were frequent and nearly always named only the customer. A deposit therefore needs a customer; order and stock car are optional. |
-| One receipt for several invoices | A normal case, not a warning. The user picks the open invoices of the customer in one step and assigns an amount to each. The sum must equal the receipt amount. If the receipt also pays something ACP does not know, for example an invoice of the old system, that part is entered in the same step as "not in ACP" with a reason and appears in the daily comparison of the receipt date. ACP stores one payment per invoice with the same receipt number, in one transaction. Workshop, parts and vehicle invoices can be mixed. |
-| Same receipt number in a second step | Warning when number, site and day are already used. Allowed after confirmation. |
-| Wording | "Beleg der Kasse zuordnen" instead of "Zahlung erfassen"; no payment receipt from ACP. |
+| `cash_registers` | site, legal entity, name, serial number (unique, at most 70 characters, no `/` or `_`), provider ids of TSS and client, environment (`TEST`, `LIVE`), state, reference to the stored secret, dates of start and end of use |
+| `cash_movements` | register, consecutive number, signing state, user, start and end time, reason, idempotency key (unique per tenant), request hash, frozen request and answer, TSE data, closing, `corrects_movement_id`; for late entries also original time and number of the paper receipt |
+| `cash_movement_lines` | movement, business case, VAT key, signed amount, reference to invoice, credit note or deposit |
+| `cash_movement_tenders` | movement, `CASH` or `CARD`, signed amount |
+| `cash_closings` | register, consecutive number, period, opening cash, expected cash, counted cash, difference with note, totals, user, export state |
+| `register_outages` | register, kind (`TSE`, `ACP`, `PRINTER`), start, end, reason |
 
-The rules sit in the service and also cover the public API and MCP tools. The margin rule also helps Austrian sites with an external register; the wording and payout rules are for Germany only.
+- In every movement the sum of the lines equals the sum of the tenders.
+- `payments` gets the nullable column `cash_movement_id`. There is one payment row per invoice **and** payment kind, because `Payment.method` has one value. Its idempotency key is the key of the movement plus a running number. Cash is assigned first, to the invoices in the order shown.
+- Amounts, times, references, request and answer of a movement never change, and no row is deleted. Only the closing number, the export state and a late TSE answer are filled in, each once.
+- Every table has `tenant_id` and the site.
+- Setting the mode asks how the company is taxed. For a company taxed on payments received (§ 20 UStG) the mode is refused with a clear message.
 
-## Slice 2: Daily Comparison
+## Slice 2: SIGN DE Adapter
 
-- One record per site and business day: number of the daily closing and totals per payment type, typed from the register's closing receipt. A split by register follows with slice 3, because `Payment` has no register number today.
-- ACP's side comes from the existing payment journal (`finance/payment-journal`), limited to external settlements and payouts with a register receipt, by receipt date (`value` basis). A **reversed** external settlement counts on no day: neither its booking row nor its reversal row is included, because a reversal corrects an assignment and moves no money. There is no second calculation.
-- **Only money from customers is compared.** Cash taken to the bank and small expenses paid from the till (for example registration fees) are not takings. If the closing receipt has separate totals for them, they are not typed. If its total includes them, they are entered as "not in ACP" with their sign.
-- The register also contains money from customers that ACP does not know. The user enters it as "not in ACP" with a reason. Only the rest is a difference.
-- **No double count.** If a receipt that was entered as "not in ACP" is assigned to an invoice later, the entry of that day is reduced by the same amount in the same step. A checked day that changes is opened again and marked.
-- **Fixed reasons:** bank deposit, small expense, change money, payment on an invoice of the old system, deposit (only as long as deposits are a note in ACP), sale without an ACP invoice, other (text required). Once deposits are payments in ACP, the reason "deposit" is removed, otherwise they would count twice.
-- A remaining difference needs a note before the day is marked as checked. ACP never changes payments to make the totals match.
-- The register is the original record. This view is a control, not a cash book, and is labelled as such.
+Contract: [SIGN DE 2.2.3](https://workspace.fiskaly.com/specs/sign-de-v2.json), base URL `https://kassensichv-middleware.fiskaly.com`.
 
-## Slice 3: Register Connection
+- Port operations: set up TSS and client, start, finish and cancel a transaction, read a transaction, request and fetch a TSE export.
+- Every call that changes a transaction carries `tx_revision`: 1 for the start, 2 for the end.
+- The transaction id is a UUID created and stored by ACP **before** the first call. The same request can be repeated safely. After a lost answer ACP reads the transaction by its id first.
+- Time limit for signing 5 seconds, for the TSS setup at least 30 seconds.
+- Key, secret and admin PIN are stored as secrets on the server, never in the browser, a log or the database in plain text.
+- Automated tests use recorded, synthetic answers. No live call in CI. `LIVE` needs its own switch.
+- The answer's environment must match the register. A `TEST` answer never settles an invoice of a `LIVE` register.
+- A `TEST` register works only in a non-production ACP environment or in a tenant marked as test tenant. Elsewhere a payment on it is refused: `422 FISCAL_REGISTER_NOT_LIVE`.
+- ACP warns an owner when the certificate of a TSS ends within 90 days or is no longer valid.
 
-Port operations: `requestPayment(reference, purpose, amount, currency, customer number, documents)`, `getResult(reference)`, `cancelRequest(reference)`. `purpose` is `INVOICE` or `DEPOSIT`. `documents` is a list: one or more invoice numbers with amounts, or for a deposit an optional order number. Reading daily closings is added when the first product offers it.
+| Business case | `receipt_type` | VAT field of the TSE | VAT key of the export | Payment kind |
+|---|---|---|---|---|
+| Payment of an invoice | `RECEIPT` | `NULL` (0 %) = amount | 5 | `CASH`, `NON_CASH` or both |
+| Refund on a credit note | `RECEIPT` | `NULL`, negative | 5 | as paid out |
+| Bank deposit, change money, private movement, count difference | `RECEIPT` | `NULL` | 5 | `CASH` |
+| Small expense | `RECEIPT` | rate of the voucher, negative | rate of the voucher | `CASH` |
+| Abandoned before the end | state `CANCELLED` | – | – | – |
 
-- The reference is created by ACP and is unique. A repeated request with the same reference never causes a second payment.
-- If the answer is missing, the payment stays "open at the register". ACP asks again and does not guess. The invoice is not marked as paid.
-- **The register's result is always stored**, because the money has already been taken. New table `external_register_results`: reference (unique per tenant), site, purpose, customer, optional order, requested amount, state (`OPEN`, `DONE`, `CANCELLED`), receipt number and date, register number, payment type, received amount. New table `external_register_allocations`: result, invoice, requested amount, assigned amount.
-- One payment per invoice is created from these rows for the assigned amount, at most the open balance of that invoice. If less was received than requested, the invoices are filled in the order of the list. For the purpose `INVOICE`, received minus the sum of all assigned amounts is "to clarify". It is listed and counts on ACP's side in the daily comparison. A person decides: **customer credit** – the assigned amount rises by it, so it is counted once; with several invoices the person picks the invoice, the default is the last one in the list; **paid back on the register** – number, date and payment type of the refund receipt are stored, and the amount counts as negative on that day.
-- Reversing the payment lowers the assigned amount. The money returns to "to clarify" and still counts on its receipt day.
-- **Deposit:** the received amount is a deposit of the customer, not "to clarify". It counts on its receipt day and is later offset against an invoice; the offset is not register money and is not counted again. How it is stored is decided with AUT-4444 and AUT-2925; the purpose `DEPOSIT` is not switched on before.
-- A partial payment leaves the rest open.
-- A refund happens on the register first and is booked in ACP as in slice 1.
-- Credentials are stored like other integration secrets and never logged. Card numbers are never requested or stored.
+## Slice 3: Take a Payment
 
-## Accounting
+1. The user opens "Kassieren" for one or more open invoices of one customer. Workshop, parts and vehicle invoices can be mixed. ACP stores a movement as `DRAFT` with its start time and starts the TSE transaction (`ACTIVE`, revision 1, still without content). The law asks for the start of the recording at once, not only at the end.
+2. The user confirms the amount and chooses cash, card or both. The amount can be lower than the total; the user then sees which invoice stays open. For cash ACP shows the change.
+3. With "Bezahlt" ACP locks the invoices, checks the open balances and stores the lines, tenders and payments as `PENDING`. Only then it finishes the TSE transaction (`FINISHED`, revision 2).
+4. With the signature the movement becomes `SIGNED` and the payments `SETTLED`. ACP creates the receipt.
 
-In phase 1 the takings reach accounting through the register. The ACP export contains the invoices, not these payments. The tax adviser confirms the way before go-live, so that nothing is booked twice or missing.
+Closing the dialog, or 15 minutes without input, sends `CANCELLED`. A cancelled movement stays visible and is part of the export. A day cannot be closed while a transaction of the register is open.
+
+| Signing state | Meaning | Payment |
+|---|---|---|
+| `DRAFT` | Dialog open, transaction started | none |
+| `PENDING` | Money taken, signature requested | `PENDING` |
+| `SIGNED` | Signature stored | `SETTLED` |
+| `UNSIGNED_TSE_FAILURE` | TSE failed, final | `SETTLED` |
+| `CANCELLED` | Abandoned, no money taken | none |
+
+`UNKNOWN` and `SETTLED_EXTERNAL` are not used in this mode. A job completes `PENDING` movements after a crash: it reads the transaction by its id and sets one of the two final states. An invoice is therefore never left without a decision.
+
+Rules:
+
+- The amount per invoice is at most its open balance. Two users cannot settle the same balance twice.
+- `STANDARD` and `MARGIN_SCHEME` invoices are both allowed, because the payment has no VAT. `assertSettlementInvoiceSlice` is opened for `MARGIN_SCHEME` in this mode; the Austrian path stays `STANDARD` only.
+- The movement refers to every invoice number (`ExterneRechnung`) with date and amount.
+- **Cash of EUR 10,000 or more** in one receipt, or for one invoice added over all its payments: a clear warning and a required confirmation that the duties of the money laundering law were checked. This is a reminder, not the check itself.
+- **Correction:** a mistake is corrected by a new signed movement with a reason. It refers to the original (`corrects_movement_id`, in the export `BON_STORNO = 1` and a reference of type `Transaktion`), with the same business cases, VAT keys and payment kinds and reversed signs. The original payments become `REVERSED` with `reversed_at`, and the invoices are open again. Only a whole movement can be corrected, and only once. The correction belongs to the current open period, also when the original day is closed.
+- Agents and MCP tools cannot take, refund or correct register payments (`HUMAN_ONLY`).
+
+### Receipt
+
+Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Content after § 6 KassenSichV:
+
+- name and address of the company, date, start and end time
+- invoice numbers and amounts; for an invoice payment the text "Zahlung zu Rechnung …, Umsatzsteuer siehe Rechnung"
+- payment kinds, amount given and change
+- transaction number, signature counter, check value, serial numbers of register and TSE, and the QR code as returned by the provider
+- a receipt from the test environment says "TEST – kein gültiger Beleg"
+
+**A receipt is created for every payment.** The user prints it, or offers it electronically with the customer's consent (QR code on the screen or e-mail). If the customer does not take the printed receipt, that is recorded. The step cannot be finished without print or electronic offer. The only exception is "printer not working": it is logged with time and reason, and the register stays in use.
+
+### The TSE Is Not Reachable
+
+- If the start of the transaction fails, the dialog stays usable and the end is tried as well.
+- After the time limit at the end ACP asks once for the transaction by its id. If there is still no signature, the movement becomes `UNSIGNED_TSE_FAILURE` and the payment **counts**, because the money has been taken.
+- The receipt says "TSE ausgefallen". Date and time come from ACP.
+- ACP opens an entry in `register_outages` and closes it with the next successful signature. Everybody at the register sees that the TSE is down.
+- When the TSE is back, a transaction that is still `ACTIVE` there is set to `CANCELLED`. The movement keeps its error text for the export.
+- If it turns out later that the provider had finished the transaction, its answer is added to the movement once, with the time it was found. A payment that was never signed is **not** signed later.
+
+**ACP or the internet is down:** the site writes receipts by hand. Afterwards each one is entered as a "Nacherfassung": a new movement in the **current** open period, signed now with the real TSE times. The original time and the number of the paper receipt are extra fields and appear in the export. The outage is logged with start, end and reason. This is different from the case above, where ACP had recorded the payment in time.
+
+## Slice 4: Cash Movements and Refunds
+
+| Movement | Business case | Required |
+|---|---|---|
+| Change money put in, cash taken to the bank or safe | `Geldtransit` | Direction, amount |
+| Small expense from the till | `Auszahlung` | Purpose, VAT rate, voucher as file |
+| Private deposit or withdrawal | `Privateinlage`, `Privatentnahme` | Only for legal forms with a private owner; owner or admin |
+| Other money in | `Einzahlung` | Reason |
+| Refund to a customer | `Forderungsaufloesung`, negative | Credit note |
+
+- Expected cash can never fall below 0.00. The server refuses the movement.
+- A payout of a customer credit says how it was paid: bank transfer, or register with cash or card. "Register" creates the movement. The payment row stays `CREDIT_REFUND` with a link to the movement; the payment journal shows the payment kind of the movement.
+- The first cash put into a new register is a `Geldtransit` movement.
+- Moving cash between two registers creates two linked movements.
+
+## Slice 5: Count and Daily Closing
+
+- Expected cash = opening cash of the period + all cash movements of the open period. It is visible at any time. A new register opens with 0.00.
+- The user counts by coins and notes or enters the total. A difference needs a note and creates a movement `DifferenzSollIst`. It is the **last movement of the period being closed**.
+- Opening cash of the next period = counted cash of this closing.
+- The closing gets the next number of the register and contains totals per payment kind, business case and user, and the number of unsigned movements.
+- After the closing no movement of that period can be added. A day without movements needs no closing.
+- If an earlier day with movements is not closed, the first payment of a new day is blocked until it is closed.
+- A fiscal lock date cannot be set to a day with movements that are not closed.
+- An intermediate report is possible at any time and changes nothing.
+
+## Slice 6: Export, Archive, Reporting
+
+- Every closing is sent to the provider's DSFinV-K API. The API checks it later: ACP asks until the state is `COMPLETED`, because only such closings are in an export. A network failure is repeated. `ERROR` is shown to an admin with the provider's reason; the mapping is corrected and the closing is sent again, the stored movements do not change. The register works on meanwhile.
+- An owner, admin or accountant can create the DSFinV-K file and the TSE export for a period. Both can be handed to an auditor on a data carrier.
+- ACP archives the complete TSE export **and** the DSFinV-K file every month and before a TSS is taken out of use, with a checksum, and warns if this fails. The provider deletes after three months. TSE exports run after the closing, because an export can block signing.
+- Retention follows the country rule of AUT-4346. For Germany the longest period counts for register data: 10 years.
+- "Data for the tax office" lists everything § 146a (4) AO asks for: kind, serial number and certification id of the TSE, kind and serial number of each register, number of registers, dates of purchase and end of use. The dealership sends the report itself. ACP reminds of the one-month period.
+
+## Slice 7: Accounting Export
+
+- Register movements go to the export per closing: cash to the cash account, card to a transit account, against the customer's receivable or the account of the business case.
+- The accounts are settings per legal entity without a default. The readiness check names a missing account.
+- Every movement is exported exactly once. A payment is not exported a second time by another path.
+
+## Slice 8: Deposits
+
+- After AUT-4444. A deposit needs a customer; order and stock car are optional.
+- Business case `Anzahlungseinstellung`. The final invoice is written outside the register and deducts the deposit there. Whether the register then also needs a movement `Anzahlungsaufloesung` is decided with this slice and asked in AUT-4493.
+- VAT of a deposit: the rate of the later sale. For a margin-scheme car the assumption is 0 % on the register receipt, because the margin is not known yet. This is an open point for the tax adviser (AUT-4493).
 
 ## Acceptance Cases
 
 | # | Case | Expected |
 |---|---|---|
-| 1 | German site, cash without receipt number | Refused by the server |
+| 1 | German legal entity set to `REQUIRED_ACP_RKSV`, Austrian one to `REQUIRED_ACP_TSE` | Both refused when saving |
 | 2 | Austrian site with ACP signing | Behaviour unchanged |
-| 3 | German legal entity set to ACP signing | Refused when saving |
-| 4 | Finalized margin sale 12,000.00, card receipt 5,000.00; also with a trade-in | Accepted, 7,000.00 stay open; with a trade-in the amount billed counts |
-| 5 | Payout of 50.00 credit without the way of payment | Refused |
-| 6 | Same receipt number typed again in a second step | Warning, then allowed |
-| 7 | Same request sent twice | One payment |
-| 8 | Register does not answer | Invoice stays open, state visible |
-| 9 | Customer pays 60.00 of 100.00 | 40.00 stay open |
-| 10 | 100.00 open, a transfer of 60.00 is matched, then the register reports 100.00 | 40.00 assigned, 60.00 "to clarify"; daily comparison: ACP 100.00, difference 0.00 |
-| 11 | 100.00 paid on day 1, 30.00 refunded on day 5 | Day 1 = 100.00, day 5 = −30.00 |
-| 12 | Receipt of 100.00 from day 1 assigned to the wrong invoice, reversed on day 2 and assigned to the right one | Day 1 = 100.00, day 2 = 0.00 |
-| 13 | Closing 510.00, ACP 400.00, "not in ACP" 100.00 | Difference 10.00, note required |
-| 14 | User without access to the site | Not found |
-| 15 | One receipt of 150.00 for a workshop invoice of 100.00 and a parts invoice of 50.00 | Two payments with the same number, both invoices paid, no warning; day total 150.00 |
-| 16 | As 15, but the assigned amounts add up to 140.00 | Refused, sum shown |
-| 17 | Register receives 120.00 for the request of case 15 | 100.00 on the first, 20.00 on the second invoice; 30.00 stay open |
-| 18 | Deposit of 500.00 from a customer without invoice or order (after AUT-4444) | Stored for the customer, day total 500.00, nothing "to clarify" |
-| 19 | Takings 800.00; 600.00 taken to the bank, shown separately on the closing receipt | 800.00 typed, difference 0.00 |
-| 20 | As 19, but the closing receipt shows only 200.00 | "Not in ACP" −600.00 with reason "bank deposit", difference 0.00 |
-| 21 | Deposit 500.00 entered as "not in ACP" on day 1; on day 20 the same receipt is assigned to the final invoice | Day 1 still counts 500.00 once, difference 0.00, day marked as changed |
+| 3 | Invoice 119.00 paid in cash | One signed movement 119.00 in the 0 % field, invoice paid, receipt with QR code |
+| 4 | Margin-scheme car 12,000.00, 5,000.00 by card | Accepted, 7,000.00 stay open |
+| 5 | 150.00 for a workshop invoice of 100.00 and a parts invoice of 50.00 | One receipt, two payments, both invoices paid |
+| 6 | Case 5 paid with 120.00 cash and 30.00 card | One movement, two tenders; three payments: first invoice 100.00 cash, second 20.00 cash and 30.00 card; expected cash +120.00 |
+| 7 | The same request sent twice | One movement, one signature |
+| 8 | Answer lost after the TSE has finished the transaction | Read by id, stored as signed, no second signature |
+| 9 | TSE not reachable | Payment stored, receipt says "TSE ausgefallen", outage logged, not signed later |
+| 10 | Two users settle the same open balance | One succeeds |
+| 11 | Expected cash 80.00, bank deposit 100.00 | Refused |
+| 12 | Start 200.00, cash payments 500.00, bank deposit 400.00, counted 298.00 | Expected 300.00, difference −2.00 booked in the same period, note required; next period opens with 298.00 and expects 298.00 |
+| 13 | Cash payment 100.00 on day 1, day closed, corrected on day 2 | Movement −100.00 on day 2 with reference; day 1 unchanged; invoice open again; a second correction is refused |
+| 14 | Credit note 30.00 paid out in cash | Signed movement −30.00 on the day of the payout |
+| 15 | 6,000.00 and later 4,500.00 cash for the same car invoice; or two invoices of 6,000.00 in one cash receipt | Warning at the second payment; warning |
+| 16 | Provider answers from the test environment for a live register | Refused, invoice stays open |
+| 17 | Transfer of a closing to the export API fails | Register works on, transfer repeated, state visible |
+| 18 | Period with an unsigned movement | Movement is in the export with its error text |
+| 19 | User without access to the site | Not found |
+| 20 | Bank transfer | Not in the register, unchanged |
+| 21 | Dialog opened and closed without payment | Transaction `CANCELLED`, movement visible, invoice unchanged, no receipt |
+| 22 | Server stops after `PENDING` was stored | The job sets the final state; one signature at most, invoice settled |
+| 23 | Payment on a `TEST` register in a production tenant | Refused |
+| 24 | Paper receipt from a day that is already closed is entered later | Movement in the current period, signed now, original time and number kept |
+| 25 | Printer not working | Logged with reason, payment finished, electronic receipt still possible |
+| 26 | Export API answers `ERROR` for a closing | Shown with reason, sent again after correction, movements unchanged |
+| 27 | Company taxed on payments received | Mode refused |
 
 ## Out of Scope
 
-Own signing for Germany, cash book, till count, deposits and withdrawals, DSFinV-K export, reporting to the tax office, card terminals. See ADR-0057 section 4 for the trigger.
+Connection of card terminals, cash drawers and coin machines; vouchers; foreign currency; automatic report to the tax office; sales without an invoice (walk-in sales, AUT-3368, get an invoice first); cash book for Austrian sites.
 
 ## Linear Tracking
 
 | Field | Value |
 |---|---|
-| Issues | AUT-4362; slice 1: AUT-4483, AUT-4488, AUT-4489, AUT-4490; slice 2: AUT-4491; slice 3: AUT-4492; tax adviser review: AUT-4493 |
+| Issues | AUT-4362; slice 1: AUT-4488; 2: AUT-4492; 3: AUT-4489; 4: AUT-4490; 5: AUT-4491; 6: AUT-4495; 7: AUT-4496; 8: after AUT-4444; provider account: AUT-4494; live signing for Austria: AUT-4497; tax adviser review: AUT-4493 |

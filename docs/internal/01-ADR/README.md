@@ -66,6 +66,6 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0054 | Structured E-Invoicing (EN 16931) | Proposed | 2026-12-22 | [2026-12-22-structured-e-invoicing.md](2026-12-22-structured-e-invoicing.md) |
 | ADR-0055 | Unified Typst PDF Rendering Pipeline | Accepted | 2026-12-22 | [2026-12-22-unified-typst-pdf-pipeline.md](2026-12-22-unified-typst-pdf-pipeline.md) |
 | ADR-0056 | One Sales Price Resolver With Parts Price Groups and Optional Site Prices | Accepted | 2026-12-24 | [2026-12-24-parts-price-groups.md](2026-12-24-parts-price-groups.md) |
-| ADR-0057 | German Cash Payments Use a Connected External Register First | Accepted | 2026-12-24 | [2026-12-24-german-cash-register.md](2026-12-24-german-cash-register.md) |
+| ADR-0057 | ACP Is the Cash Register for German Sites, Signed by a Cloud TSE | Accepted | 2026-12-24 | [2026-12-24-german-cash-register.md](2026-12-24-german-cash-register.md) |
 
 Next free number: **ADR-0058**.
