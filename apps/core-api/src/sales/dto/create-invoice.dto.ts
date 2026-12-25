@@ -11,10 +11,13 @@ import {
   MaxLength,
   IsEnum,
   Min,
+  Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+/** What the DECIMAL(10,2) discount column holds; the line itself bounds it further. */
+const MAX_DISCOUNT_VALUE = 99_999_999.99;
 const SUPPLY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateInvoiceItemDto {
@@ -72,6 +75,7 @@ export class CreateInvoiceItemDto {
   @ApiPropertyOptional({ type: Number, nullable: true })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(MAX_DISCOUNT_VALUE)
   @IsOptional()
   lineDiscountValue?: number | null;
 }
