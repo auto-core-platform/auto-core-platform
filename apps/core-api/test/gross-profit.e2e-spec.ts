@@ -46,6 +46,7 @@ describe('Gross profit API (e2e, AUT-4519)', () => {
   let tech: string;
   let siteId: string;
   let otherSiteId: string;
+  let secondSiteId: string;
   const today = viennaToday();
   const month = today.slice(0, 7);
 
@@ -61,6 +62,18 @@ describe('Gross profit API (e2e, AUT-4519)', () => {
   const report = async (query: Record<string, string> = {}) =>
     (await get(PATH, { month, site_id: siteId, ...query }).expect(200))
       .body as Report;
+  const revenueNet = async (site: string) =>
+    Number(
+      (
+        await get('/api/finance/revenue-report', {
+          from: `${month}-01`,
+          to: today,
+          site_id: site,
+        }).expect(200)
+      ).body.totals.net,
+    );
+  // A finished year, so month and year to date differ on every day of the run.
+  const pastYear = Number(today.slice(0, 4)) - 2;
   const current = (body: Report, row: string) =>
     body.rows.find((entry) => entry.row === row)!.current;
 
@@ -130,12 +143,12 @@ describe('Gross profit API (e2e, AUT-4519)', () => {
       return prisma.invoice.create({
         data: {
           ...fixture.ownership,
-          site_id: siteId,
           customer_id: customerId,
           invoice_number: number,
           status: 'FINALIZED',
           date: noon(day),
           due_date: noon(day),
+          site_id: siteId,
           total_net: net,
           total_tax: net * 0.2,
           total_gross: net * 1.2,
@@ -274,11 +287,12 @@ describe('Gross profit API (e2e, AUT-4519)', () => {
       number: string,
       price: number,
       costBasis: number | null,
+      site = siteId,
     ) => {
       const sale = await prisma.vehicleSale.create({
         data: {
           tenant_id: tenantId,
-          site_id: siteId,
+          site_id: site,
           sale_number: number,
           status: 'INVOICED',
           vehicle_id: (await vehicle(`WVWZZZ1KZAW0${number}`)).id,
@@ -289,10 +303,47 @@ describe('Gross profit API (e2e, AUT-4519)', () => {
       });
       await invoice(`RE-${number}`, [{ quantity: 1, unit_price: price }], {
         vehicle_sale_id: sale.id,
+        site_id: site,
       });
     };
     await carSale('CAR1', 10000, 8000);
     await carSale('CAR2', 5000, null);
+
+    const second = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: fixture.ownership.legal_entity_id,
+        code: 'GRZ',
+        name: 'Graz',
+      },
+    });
+    secondSiteId = second.id;
+    const adminUser = await base.user.findFirstOrThrow({
+      where: { firebaseUid: tenant.firebaseUid },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: adminUser.id,
+        site_id: second.id,
+        is_active: true,
+      },
+    });
+    await invoice('RE-SECOND', [{ quantity: 1, unit_price: 300 }], {
+      site_id: second.id,
+    });
+    await carSale('CAR3', 1000, 600, second.id);
+    for (const [number, price, monthOfYear] of [
+      ['RE-JAN', 60, '01'],
+      ['RE-MAR', 40, '03'],
+    ] as const) {
+      await invoice(
+        number,
+        [{ quantity: 1, unit_price: price }],
+        {},
+        `${pastYear}-${monthOfYear}-15`,
+      );
+    }
 
     const lastYear = grossProfitPeriods(month, 'month', today).previous.to;
     await invoice(
@@ -421,12 +472,50 @@ describe('Gross profit API (e2e, AUT-4519)', () => {
     expect(body.imported).toEqual({ current: 1, previous: 0 });
   });
 
-  it('covers year to date and all sites of the user', async () => {
-    const body = await report({ range: 'ytd', site_id: 'ALL' });
+  it('adds the earlier months in year to date', async () => {
+    const march = `${pastYear}-03`;
 
-    // Everything of the month is in the year, and the tenant has one site with documents.
-    expect(current(body, 'labour').revenue).toBe('200.00');
-    expect(current(body, 'cars').gross_profit).toBe('2000.00');
+    expect((await report({ month: march })).total.current.revenue).toBe(
+      '40.00',
+    );
+    expect(
+      (await report({ month: march, range: 'ytd' })).total.current.revenue,
+    ).toBe('100.00');
+  });
+
+  it('adds up all sites of the user', async () => {
+    const body = await report({ site_id: 'ALL' });
+    const margin = await get('/api/vehicle-stock/reports/margin', {
+      from: `${month}-01`,
+      to: today,
+      siteId: 'ALL',
+    }).expect(200);
+
+    expect(body.total.current.revenue).toBe(
+      ((await revenueNet(siteId)) + (await revenueNet(secondSiteId))).toFixed(
+        2,
+      ),
+    );
+    expect(current(body, 'other').revenue).toBe('310.00');
+    expect(current(body, 'cars')).toMatchObject({
+      revenue: '16000.00',
+      gross_profit: '2400.00',
+    });
+    expect(current(body, 'cars').gross_profit).toBe(
+      margin.body.totals.gross_margin_total,
+    );
+  });
+
+  it('keeps a site without membership out of all sites', async () => {
+    const own = await get(PATH, { month, site_id: siteId }, accounting).expect(
+      200,
+    );
+    const all = await get(PATH, { month, site_id: 'all' }, accounting).expect(
+      200,
+    );
+
+    expect((all.body as Report).total).toEqual((own.body as Report).total);
+    await get(PATH, { site_id: secondSiteId }, accounting).expect(404);
   });
 
   it('allows ACCOUNTING and refuses SALES, TECH and a foreign site', async () => {

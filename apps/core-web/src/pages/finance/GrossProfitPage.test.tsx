@@ -123,6 +123,12 @@ describe('GrossProfitPage (AUT-4519)', () => {
     expect(await screen.findByText(t.noDocuments)).toBeInTheDocument()
   })
 
+  it('falls back to the defaults for a month or row the URL gets wrong', async () => {
+    renderPage('/finance/gross-profit?month=2026-13&row=nothing')
+    expect(await rows()).toBeInTheDocument()
+    expect(requestedUrls()).toEqual(['/api/finance/gross-profit'])
+  })
+
   it('shows the error with a retry', async () => {
     respond({ message: 'x' }, 500)
     renderPage()

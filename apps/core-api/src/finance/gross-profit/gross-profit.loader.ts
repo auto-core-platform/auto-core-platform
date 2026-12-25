@@ -12,10 +12,10 @@ import { customerName } from '../receivables/receivables-items.js';
 import {
   shareInvoiceCost,
   shareLineCost,
-  type LineSibling,
   type StockIssue,
 } from './gross-profit.cost.js';
 import type { CreditFacts, ItemFacts } from './gross-profit.entries.js';
+import { toLineSiblings } from './gross-profit.siblings.js';
 import type { ItemCost } from './gross-profit.types.js';
 
 const FINAL_STATUSES = [
@@ -193,22 +193,28 @@ function groupByLine<T>(
   return groups;
 }
 
-function toLineSibling(item: {
-  id: string;
-  quantity: Prisma.Decimal;
-  unit_price: Prisma.Decimal;
-  line_total: Prisma.Decimal | null;
-  invoice: { billing_round: number; fully_credited_at: Date | null };
-}): LineSibling {
-  return {
-    id: item.id,
-    // A fully credited round was billed again later: each round carries the cost once.
-    group: item.invoice.fully_credited_at
-      ? `round-${item.invoice.billing_round}`
-      : 'open',
-    net: item.line_total ?? item.quantity.mul(item.unit_price),
-  };
-}
+const lineSiblingSelect = {
+  id: true,
+  workshop_task_line_item_id: true,
+  quantity: true,
+  unit_price: true,
+  line_total: true,
+  invoice: {
+    select: {
+      status: true,
+      cost_bearer: true,
+      billing_round: true,
+      fully_credited_at: true,
+    },
+  },
+  workshop_task_line_item: {
+    select: {
+      cost_bearer: true,
+      customer_share_pct: true,
+      workshop_task: { select: { cost_bearer: true } },
+    },
+  },
+} satisfies Prisma.InvoiceItemSelect;
 
 /** Cost of the workshop parts: what the stock issued for the order line (returns netted). */
 async function loadLineCosts(
@@ -236,18 +242,15 @@ async function loadLineCosts(
       where: {
         tenant_id: tenantId,
         workshop_task_line_item_id: { in: lineIds },
+        // A draft holds its payer's share, so issuing it later leaves earlier months as they are.
         invoice: {
-          is: { tenant_id: tenantId, status: { in: FINAL_STATUSES } },
+          is: {
+            tenant_id: tenantId,
+            status: { in: [InvoiceStatus.DRAFT, ...FINAL_STATUSES] },
+          },
         },
       },
-      select: {
-        id: true,
-        workshop_task_line_item_id: true,
-        quantity: true,
-        unit_price: true,
-        line_total: true,
-        invoice: { select: { billing_round: true, fully_credited_at: true } },
-      },
+      select: lineSiblingSelect,
     }),
   ]);
   const issuesByLine = groupByLine(
@@ -261,7 +264,7 @@ async function loadLineCosts(
   return new Map(
     [...siblingsByLine].flatMap(([lineId, lines]) => [
       ...shareLineCost(
-        lines.map(toLineSibling),
+        toLineSiblings(lines),
         issuesByLine.get(lineId) ?? [],
         lineQuantities.get(lineId) as Prisma.Decimal,
       ),

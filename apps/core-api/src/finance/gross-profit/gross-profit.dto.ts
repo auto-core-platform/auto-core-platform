@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, Matches } from 'class-validator';
 import {
   GROSS_PROFIT_ROWS,
@@ -26,6 +27,11 @@ export class GrossProfitQueryDto {
     description: 'A site of the signed-in user, or ALL (default: active site).',
   })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.toUpperCase() === GROSS_PROFIT_ALL_SITES
+      ? GROSS_PROFIT_ALL_SITES
+      : value,
+  )
   @Matches(UUID_OR_ALL)
   site_id?: string;
 

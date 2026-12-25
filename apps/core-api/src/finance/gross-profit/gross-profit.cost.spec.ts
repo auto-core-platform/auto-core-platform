@@ -1,7 +1,11 @@
-import { Prisma } from '@prisma/client';
+import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import { describe, expect, it } from '@jest/globals';
 import { shareInvoiceCost, shareLineCost } from './gross-profit.cost.js';
 import { grossProfitPeriods } from './gross-profit.period.js';
+import {
+  toLineSiblings,
+  type BilledLineItem,
+} from './gross-profit.siblings.js';
 
 const d = (value: number) => new Prisma.Decimal(value);
 const issue = (quantity: number, cost: number | null) => ({
@@ -90,6 +94,94 @@ describe('gross profit cost sharing (AUT-4519)', () => {
       ['a', '30.00', '1.00'],
       ['b', '10.00', '1.00'],
     ]);
+  });
+});
+
+describe('gross profit cost of a goodwill split (AUT-4519)', () => {
+  const billed = (
+    id: string,
+    bearer: CostBearer,
+    net: number,
+    over: Partial<BilledLineItem['invoice']> = {},
+    pct: number | null = 30,
+  ): BilledLineItem => ({
+    id,
+    quantity: d(1),
+    unit_price: d(net),
+    line_total: d(net),
+    invoice: {
+      status: InvoiceStatus.ISSUED,
+      cost_bearer: bearer,
+      billing_round: 0,
+      fully_credited_at: null,
+      ...over,
+    },
+    workshop_task_line_item: {
+      cost_bearer: CostBearer.GOODWILL,
+      customer_share_pct: pct === null ? null : d(pct),
+      workshop_task: { cost_bearer: CostBearer.CUSTOMER },
+    },
+  });
+  const costsOf = (...items: BilledLineItem[]) =>
+    Object.fromEntries(
+      [...shareLineCost(toLineSiblings(items), [issue(-1, 50)], d(1))].map(
+        ([id, { cost }]) => [id, cost.toFixed(2)],
+      ),
+    );
+  const credited = { fully_credited_at: new Date() };
+  const customer = billed('c', CostBearer.CUSTOMER, 30);
+  const creditedCustomer = billed('c', CostBearer.CUSTOMER, 30, credited);
+  const goodwill = billed('g', CostBearer.GOODWILL, 70);
+
+  it('keeps each share when one payer is credited', () => {
+    expect(costsOf(customer, goodwill)).toEqual({ c: '15.00', g: '35.00' });
+    expect(costsOf(creditedCustomer, goodwill)).toEqual({
+      c: '15.00',
+      g: '35.00',
+    });
+  });
+
+  it('gives the re-billed invoice the share of the credited one', () => {
+    const again = billed('c2', CostBearer.CUSTOMER, 30, { billing_round: 1 });
+
+    expect(costsOf(creditedCustomer, goodwill, again)).toEqual({
+      c: '15.00',
+      g: '35.00',
+      c2: '15.00',
+    });
+  });
+
+  it('reserves the share of a goodwill invoice that is still a draft', () => {
+    const draft = billed('g', CostBearer.GOODWILL, 70, {
+      status: InvoiceStatus.DRAFT,
+    });
+
+    expect(costsOf(customer, draft)).toMatchObject({ c: '15.00' });
+  });
+
+  it('gives the whole cost to the only invoice of an unsplit billing', () => {
+    expect(costsOf(customer)).toEqual({ c: '50.00' });
+    expect(
+      costsOf(
+        billed('c', CostBearer.CUSTOMER, 100, {}, null),
+        billed('d', CostBearer.CUSTOMER, 100, {
+          status: InvoiceStatus.DRAFT,
+        }),
+      ),
+    ).toEqual({ c: '50.00' });
+  });
+
+  it('leaves a billing from before the split whole', () => {
+    const before = billed('old', CostBearer.CUSTOMER, 100, credited);
+    const round = { billing_round: 1 };
+
+    expect(
+      costsOf(
+        before,
+        billed('c', CostBearer.CUSTOMER, 30, round),
+        billed('g', CostBearer.GOODWILL, 70, round),
+      ),
+    ).toEqual({ old: '50.00', c: '15.00', g: '35.00' });
   });
 });
 

@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { CostBearer, Prisma } from '@prisma/client';
 import type { ItemCost } from './gross-profit.types.js';
 
 const ZERO = new Prisma.Decimal(0);
@@ -33,14 +33,51 @@ function coverageOf(
 
 export type LineSibling = {
   id: string;
-  /** Items sharing this key bill the same work once (e.g. a goodwill split). */
+  /** Items sharing this key bill the same work once. */
   group: string;
   net: Prisma.Decimal;
+  /** Set for an item of a line that a goodwill split spreads over two payers. */
+  payer?: { bearer: CostBearer; round: number };
 };
 
 /**
+ * The other payer's item that belongs to this one: the latest of its billing round or an earlier
+ * one. None means this item billed the whole line.
+ */
+function counterpartOf(
+  item: LineSibling,
+  siblings: readonly LineSibling[],
+): LineSibling | undefined {
+  const { payer } = item;
+  if (!payer) return undefined;
+  return siblings
+    .filter(
+      (other) =>
+        other.payer &&
+        other.payer.bearer !== payer.bearer &&
+        other.payer.round <= payer.round,
+    )
+    .sort((a, b) => b.payer!.round - a.payer!.round)[0];
+}
+
+function shareOf(
+  item: LineSibling,
+  siblings: readonly LineSibling[],
+): Prisma.Decimal {
+  const counterpart = counterpartOf(item, siblings);
+  const peers = item.payer
+    ? [item, ...(counterpart ? [counterpart] : [])]
+    : siblings.filter((other) => other.group === item.group);
+  const total = peers.reduce((sum, peer) => sum.add(peer.net.abs()), ZERO);
+  return total.isZero()
+    ? ONE.dividedBy(peers.length)
+    : item.net.abs().dividedBy(total);
+}
+
+/**
  * The cost of an order line, shared over the invoice items that bill it, by net amount
- * (evenly when all are zero).
+ * (evenly when all are zero). A goodwill split keeps each payer's share when one invoice is
+ * credited and billed again.
  */
 export function shareLineCost(
   siblings: readonly LineSibling[],
@@ -49,16 +86,12 @@ export function shareLineCost(
 ): Map<string, ItemCost> {
   const { quantity, cost } = sumIssues(issues);
   const coverage = coverageOf(quantity, lineQuantity);
-  const result = new Map<string, ItemCost>();
-  for (const sibling of siblings) {
-    const peers = siblings.filter((other) => other.group === sibling.group);
-    const total = peers.reduce((sum, peer) => sum.add(peer.net.abs()), ZERO);
-    const share = total.isZero()
-      ? ONE.dividedBy(peers.length)
-      : sibling.net.abs().dividedBy(total);
-    result.set(sibling.id, { cost: cost.mul(share), coverage });
-  }
-  return result;
+  return new Map(
+    siblings.map((sibling) => [
+      sibling.id,
+      { cost: cost.mul(shareOf(sibling, siblings)), coverage },
+    ]),
+  );
 }
 
 /** Counter sale: the issues of one article on one invoice, shared over its lines by quantity. */

@@ -5,21 +5,23 @@ import type { GrossProfitFilter, GrossProfitReport, GrossProfitRowKey } from '@/
 import { useMySites } from '@/api/sites'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatMonthYear } from '@/lib/format'
+import { parseMonthParam } from '@/pages/hr/leave-month-url-state'
 
 export const ALL_SITES = 'ALL'
 /** Months offered in the month list, newest first. */
 const MONTHS = 36
+const ROWS: readonly GrossProfitRowKey[] = ['labour', 'parts_workshop', 'parts_counter', 'external', 'cars', 'other']
 
 /** Month, range, site and opened row live in the URL; an absent value is the server's default. */
 export function useGrossProfitFilter() {
   const [searchParams, setSearchParams] = useSearchParams()
   const range = searchParams.get('range')
   const filter: GrossProfitFilter = {
-    month: searchParams.get('month') ?? '',
+    month: parseMonthParam(searchParams.get('month')) ?? '',
     range: range === 'month' || range === 'ytd' ? range : '',
     siteId: searchParams.get('siteId') ?? '',
   }
-  const row = (searchParams.get('row') ?? '') as GrossProfitRowKey | ''
+  const row: GrossProfitRowKey | '' = ROWS.find((key) => key === searchParams.get('row')) ?? ''
   const setParam = (key: keyof GrossProfitFilter | 'row', value: string) =>
     setSearchParams(
       (previous) => {
