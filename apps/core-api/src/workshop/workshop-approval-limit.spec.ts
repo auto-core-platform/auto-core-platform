@@ -47,7 +47,11 @@ function buildTx(
   return { tx, orderFind, estimateFind };
 }
 
-const params = { tenantId: 'tenant-1', orderId: 'order-1' };
+const params = {
+  tenantId: 'tenant-1',
+  siteId: 'site-1',
+  orderId: 'order-1',
+};
 const version = (
   status: WorkshopEstimateStatus,
   sentAt: Date | null = null,
@@ -66,7 +70,7 @@ describe('loadApprovalLimitCheck (AUT-3894)', () => {
     });
     expect(orderFind).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'order-1', tenant_id: 'tenant-1' },
+        where: { id: 'order-1', tenant_id: 'tenant-1', site_id: 'site-1' },
       }),
     );
   });
@@ -129,6 +133,7 @@ describe('loadOrderApprovalLimitCheck (AUT-3894)', () => {
     await expect(
       loadOrderApprovalLimitCheck(tx, 'tenant-1', {
         id: 'order-1',
+        site_id: 'site-1',
         approval_limit_cents: 100,
       }),
     ).resolves.toMatchObject({ exceeded: true });

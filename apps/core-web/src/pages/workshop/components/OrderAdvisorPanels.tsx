@@ -8,6 +8,7 @@ import { WorkshopEstimateCard } from '@/components/workshop/WorkshopEstimateCard
 import { WorkshopRescheduleNoticeHost } from '@/components/workshop/WorkshopRescheduleNoticeHost'
 import { WorkshopReadyEmailNotice } from '@/components/workshop/WorkshopReadyEmailNotice'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
+import { ApprovalLimitContext } from '@/features/workshop/approval-limit'
 import { useExtraWorkWarning } from '@/features/workshop/use-extra-work-warning'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { OrderPartiesSummary } from './OrderParties'
@@ -25,15 +26,16 @@ export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; 
   return (
     <>
       <VehicleHolderHint customerId={order.customer?.id} vehicleId={order.vehicle_id} />
-      <WorkshopEstimateCard
-        orderId={order.id}
-        orderStatus={order.status}
-        isLocked={isLocked}
-        orderRevision={JSON.stringify(order.tasks ?? [])}
-        customer={order.customer ?? null}
-        vehicleId={order.vehicle_id}
-        approvalLimit={order.approvalLimitCheck}
-      />
+      <ApprovalLimitContext value={order.approvalLimitCheck ?? null}>
+        <WorkshopEstimateCard
+          orderId={order.id}
+          orderStatus={order.status}
+          isLocked={isLocked}
+          orderRevision={JSON.stringify(order.tasks ?? [])}
+          customer={order.customer ?? null}
+          vehicleId={order.vehicle_id}
+        />
+      </ApprovalLimitContext>
     </>
   )
 }

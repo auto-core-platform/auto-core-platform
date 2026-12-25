@@ -121,6 +121,7 @@ export async function assertEstimateApprovedOrAcknowledged(
   }
   const limit = await loadApprovalLimitCheck(tx, {
     tenantId,
+    siteId: estimate.site_id,
     orderId,
     versions: estimate.versions,
   });

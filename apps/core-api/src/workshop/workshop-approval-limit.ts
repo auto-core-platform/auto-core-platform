@@ -38,29 +38,27 @@ export async function loadApprovalLimitCheck(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     orderId: string;
     versions: ApprovalLimitVersion[];
   },
 ): Promise<ApprovalLimitCheck | null> {
-  const { tenantId, orderId, versions } = params;
+  const { tenantId, siteId, orderId, versions } = params;
   if (versions.some((v) => v.status === WorkshopEstimateStatus.APPROVED)) {
     return null;
   }
   const order = await tx.workshopOrder.findFirst({
-    where: { id: orderId, tenant_id: tenantId },
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     select: {
       approval_limit_cents: true,
-      site_id: true,
       ...ORDER_LINES_SELECT,
     },
   });
-  if (typeof order?.approval_limit_cents !== 'number' || !order.site_id) {
-    return null;
-  }
+  if (typeof order?.approval_limit_cents !== 'number') return null;
 
   const lines = buildWorkshopEstimateLines(
     collectEstimateSourceLines(order.tasks),
-    await loadEstimatePricing(tx, tenantId, order.site_id),
+    await loadEstimatePricing(tx, tenantId, siteId),
   );
   const gross = buildWorkshopEstimateTotals(lines).total_gross;
   const exceeded = new Prisma.Decimal(gross)
@@ -78,15 +76,22 @@ export async function loadApprovalLimitCheck(
 export async function loadOrderApprovalLimitCheck(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  order: { id: string; approval_limit_cents?: number | null },
+  order: {
+    id: string;
+    site_id?: string | null;
+    approval_limit_cents?: number | null;
+  },
 ): Promise<ApprovalLimitCheck | null> {
-  if (typeof order.approval_limit_cents !== 'number') return null;
+  if (typeof order.approval_limit_cents !== 'number' || !order.site_id) {
+    return null;
+  }
   const estimate = await tx.workshopEstimate.findFirst({
     where: { tenant_id: tenantId, workshop_order_id: order.id },
     select: { versions: { select: { status: true, sent_at: true } } },
   });
   return loadApprovalLimitCheck(tx, {
     tenantId,
+    siteId: order.site_id,
     orderId: order.id,
     versions: estimate?.versions ?? [],
   });

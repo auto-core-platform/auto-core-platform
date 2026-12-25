@@ -22,7 +22,6 @@ import { focusInvalidLineField, useHasInvalidLineField } from '@/features/worksh
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { EstimateCostFrame } from '@/components/workshop/EstimateCostFrame'
 import { ApprovalLimitLine } from '@/components/workshop/ApprovalLimitLine'
-import type { ApprovalLimitCheck } from '@/features/workshop/approval-limit'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
 import type { EstimateSendChannel, EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
 import type { SignatureInput } from '@/api/estimate-signature'
@@ -132,8 +131,6 @@ export interface WorkshopEstimateCardProps {
   customer?: EstimateSendCustomer | null
   /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
   vehicleId?: string | null
-  /** AUT-3894: the order against the intake approval limit. */
-  approvalLimit?: ApprovalLimitCheck | null
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
@@ -1206,7 +1203,6 @@ export function WorkshopEstimateCard({
   orderRevision,
   customer = null,
   vehicleId = null,
-  approvalLimit,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
@@ -1315,7 +1311,7 @@ export function WorkshopEstimateCard({
         />
 
         <EstimateCostFrame estimate={estimate} />
-        <ApprovalLimitLine check={approvalLimit} orderStatus={orderStatus} />
+        <ApprovalLimitLine orderStatus={orderStatus} />
 
         <EstimateOverrunBanner
           overrun={overrun}

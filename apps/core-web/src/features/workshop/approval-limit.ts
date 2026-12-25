@@ -1,8 +1,12 @@
+import { createContext } from 'react'
 import type { WorkshopOrder } from '@/api/types'
 import { formatCurrency } from '@/lib/utils'
 
 /** AUT-3894: the order against the intake approval limit, as the server computed it. */
 export type ApprovalLimitCheck = NonNullable<WorkshopOrder['approvalLimitCheck']>
+
+/** Hands the order's check to the line inside the estimate card, which only knows the order by id. */
+export const ApprovalLimitContext = createContext<ApprovalLimitCheck | null>(null)
 
 export function approvalLimitAmounts(check: ApprovalLimitCheck): { limit: string; current: string } {
   return {

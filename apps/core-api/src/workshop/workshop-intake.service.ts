@@ -246,6 +246,7 @@ export class WorkshopIntakeService {
   private async withDetailExtras<
     T extends {
       id: string;
+      site_id?: string | null;
       approval_limit_cents?: number | null;
       tasks?: Array<{ id: string }>;
     },

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
-import type { ApprovalLimitCheck } from '@/features/workshop/approval-limit'
+import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
 import { CheckoutApprovalLimitHint } from '@/pages/workshop/components/CheckoutApprovalLimitHint'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { ApprovalLimitLine } from './ApprovalLimitLine'
@@ -15,6 +15,14 @@ const within: ApprovalLimitCheck = { limit_cents: 30000, current_gross: '247.32'
 /** A KVA was sent: the limit no longer counts, but the order is not above it either. */
 const sent: ApprovalLimitCheck = { ...within, covers_approval: false }
 
+function Line({ check, orderStatus }: { check: ApprovalLimitCheck | null; orderStatus: string }) {
+  return (
+    <ApprovalLimitContext value={check}>
+      <ApprovalLimitLine orderStatus={orderStatus} />
+    </ApprovalLimitContext>
+  )
+}
+
 const text = (testId: string) => screen.getByTestId(testId).textContent?.replace(/\s/g, ' ')
 
 describe('intake approval limit on card and footer (AUT-3894)', () => {
@@ -26,7 +34,7 @@ describe('intake approval limit on card and footer (AUT-3894)', () => {
   it('says on card and footer that the customer must be asked once the order is over the limit', () => {
     render(
       <>
-        <ApprovalLimitLine check={over} orderStatus='IN_PROGRESS' />
+        <Line check={over} orderStatus='IN_PROGRESS' />
         <CheckoutApprovalLimitHint check={over} orderStatus='IN_PROGRESS' />
       </>,
     )
@@ -37,7 +45,7 @@ describe('intake approval limit on card and footer (AUT-3894)', () => {
   it('says on the card only that the order is within the limit', () => {
     render(
       <>
-        <ApprovalLimitLine check={within} orderStatus='IN_PROGRESS' />
+        <Line check={within} orderStatus='IN_PROGRESS' />
         <CheckoutApprovalLimitHint check={within} orderStatus='IN_PROGRESS' />
       </>,
     )
@@ -53,7 +61,7 @@ describe('intake approval limit on card and footer (AUT-3894)', () => {
   ])('shows nothing %s', (_name, check, status) => {
     const { container } = render(
       <>
-        <ApprovalLimitLine check={check} orderStatus={status} />
+        <Line check={check} orderStatus={status} />
         <CheckoutApprovalLimitHint check={check} orderStatus={status} />
       </>,
     )

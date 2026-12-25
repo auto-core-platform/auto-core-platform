@@ -17,7 +17,7 @@ import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
-import type { ApprovalLimitCheck } from '@/features/workshop/approval-limit'
+import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
 vi.mock('@/api/workshop-estimates', async () => {
@@ -180,7 +180,6 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
       orderRevision={orderRevision}
       customer={orderCustomer}
       vehicleId='veh-1'
-      approvalLimit={approvalLimit}
     />
   )
 }
@@ -191,7 +190,9 @@ let approvalLimit: ApprovalLimitCheck | null = null
 function withClient(ui: ReactElement): ReactElement {
   return (
     <MemoryRouter initialEntries={[initialPath]}>
-      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <ApprovalLimitContext value={approvalLimit}>{ui}</ApprovalLimitContext>
+      </QueryClientProvider>
     </MemoryRouter>
   )
 }

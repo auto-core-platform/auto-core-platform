@@ -15,7 +15,6 @@ import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
 import { CheckoutApprovalLimitHint } from "./CheckoutApprovalLimitHint";
-import type { ApprovalLimitCheck } from "@/features/workshop/approval-limit";
 import { CheckoutShopSuppliesError } from "./CheckoutShopSupplies";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
@@ -44,8 +43,6 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   onRetryShopSupplies?: () => void;
   /** AUT-4046: a discount field was left; store it on the draft. */
   onCommitDiscounts?: () => void;
-  /** AUT-3894: the order against the intake approval limit. */
-  approvalLimit?: ApprovalLimitCheck | null;
 }
 
 type FooterSummaryProps = CheckoutSummaryProps &
@@ -181,7 +178,6 @@ export function CheckoutFooter({
   onRetryVatRates,
   shopSuppliesError,
   onRetryShopSupplies,
-  approvalLimit,
   checkInHref,
   acceptAction,
   ...summaryProps
@@ -204,7 +200,7 @@ export function CheckoutFooter({
           <CheckoutVatRatesError fixedTotals={fixedTotals} liveTax={summaryProps.totals.tax} onRetry={onRetryVatRates} />
           <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
           <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
-          <CheckoutApprovalLimitHint check={approvalLimit} orderStatus={record.status} />
+          <CheckoutApprovalLimitHint check={record.approvalLimit} orderStatus={record.status} />
         </>
       }
       primaryAction={

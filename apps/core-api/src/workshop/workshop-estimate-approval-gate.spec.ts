@@ -36,13 +36,15 @@ function buildTx(options: {
   limitCents?: number;
 }) {
   const auditCreate = jest.fn().mockResolvedValue({});
-  const estimateFind = jest
-    .fn()
-    .mockResolvedValue(
-      options.versions === null || options.versions === undefined
-        ? null
-        : { estimate_number: 'KV-2026-0004', versions: options.versions },
-    );
+  const estimateFind = jest.fn().mockResolvedValue(
+    options.versions === null || options.versions === undefined
+      ? null
+      : {
+          estimate_number: 'KV-2026-0004',
+          site_id: 'site-1',
+          versions: options.versions,
+        },
+  );
   const auditFind = jest
     .fn()
     .mockResolvedValue(options.acknowledged ? { id: 'audit-1' } : null);

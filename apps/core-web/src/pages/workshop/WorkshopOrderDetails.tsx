@@ -221,7 +221,6 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           checkInHref={footerCheckInHref(order, checkInHref)}
           acceptAction={acceptActionOf(order, access)}
           isLocked={isLocked}
-          approvalLimit={order.approvalLimitCheck}
           invoiceWarning={
             <>
               <ClaimBillingWarning order={order} />
