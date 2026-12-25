@@ -43,7 +43,7 @@ export default mergeConfig(
           test: {
             ...webTest,
             name: 'web',
-            // Creates jsdom once per worker instead of once per file.
+            // Loads jsdom once per worker. Every file has its own window, but process.env and process listeners are shared: reset them.
             pool: 'vmForks',
             include: [SRC_TEST_FILES],
             exclude: [...exclude, ...FORKS_FILES],

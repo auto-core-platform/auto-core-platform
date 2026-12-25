@@ -176,13 +176,13 @@ test('a manual run can use the shards of another event and still runs every job'
   }
 })
 
-test('a merge queue entry stays below 40 jobs, because GitHub runs 180 at once and the queue builds 5 entries', () => {
+test('a merge queue entry has at most 36 jobs at once, because GitHub runs 180 at once and the queue builds 5 entries', () => {
   const shards = Object.values({ ...planShards('merge_group'), ui: planUiSmoke('merge_group', []).ui_smoke_shards })
   const sharded = shards.reduce((sum, list) => sum + JSON.parse(list).length, 0)
   const workflow = yaml.load(readFileSync(new URL('../workflows/build.yaml', import.meta.url), 'utf8'))
   const single = Object.values(workflow.jobs).filter((job) => !job.strategy && !job.if?.includes("== 'pull_request'"))
   // The path filter job is done before the others start, and the two gate jobs start after them.
-  assert.ok(sharded + single.length - 3 < 40, `${sharded} sharded and ${single.length} single jobs`)
+  assert.ok(sharded + single.length - 3 <= 180 / 5, `${sharded} sharded and ${single.length} single jobs`)
 })
 
 test('the changed files of a pull request come from its merge commit, with both names of a renamed file', () => {

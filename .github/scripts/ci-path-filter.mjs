@@ -192,15 +192,15 @@ export function classifyChangedPaths(paths) {
 
 /**
  * Shards per job. Goal: a pull request run under 5 minutes, a merge queue run under 10.
- * GitHub runs at most 180 jobs of this account at once and the queue builds 5 entries in parallel, so a queue entry must stay
- * below 40 jobs. Nobody waits for the run on main, so it takes the fewest. Every plan runs all tests of these jobs.
+ * GitHub runs at most 180 jobs of this account at once and the queue builds 5 entries in parallel, so a queue entry has at
+ * most 36 jobs at the same time. Nobody waits for the run on main, so it takes the fewest. Every plan runs all tests of these jobs.
  */
 const SHARDS_PULL_REQUEST = { backend_e2e: 16, backend_e2e_browser: 2, backend_unit: 5, backend_lint: 2, frontend_unit: 4 }
 const SHARDS_MERGE_QUEUE = { backend_e2e: 7, backend_e2e_browser: 1, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
 const SHARDS_ELSEWHERE = { backend_e2e: 4, backend_e2e_browser: 1, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
 
 /** Playwright UI smoke shards: every UI test in the full run, golden-path tests plus changed specs on a PR. */
-export const UI_SMOKE_QUEUE_SHARDS = 20
+export const UI_SMOKE_QUEUE_SHARDS = 17
 export const UI_SMOKE_SHARDS = 6
 export const UI_SMOKE_PR_MIN_SHARDS = 3
 export const UI_SMOKE_PR_MAX_SHARDS = 8
@@ -226,7 +226,7 @@ function shardList(count) {
 
 /**
  * How the Playwright UI smoke job runs. Pull requests run the @golden-* and @smoke tests plus every UI spec the PR adds
- * or changes (`pr` mode); merge queue, main, and manual runs run the whole suite (`full`, 20 shards in the queue and 6 elsewhere).
+ * or changes (`pr` mode); merge queue, main, and manual runs run the whole suite (`full`, 17 shards in the queue and 6 elsewhere).
  * A PR gets 3 shards, and one more per 450 s of test time above that, up to 8.
  * Changed specs are a space-separated list relative to apps/core-web (`e2e/foo.spec.ts`); deleted ones are
  * dropped by the runner.

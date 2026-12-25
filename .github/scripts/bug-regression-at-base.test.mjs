@@ -306,6 +306,7 @@ test('classifyChangedFiles excludes production source files and classifies test 
     'M\tapps/core-web/src/pages/InvoicePage.tsx',
     'A\tapps/core-web/src/pages/InvoicePage.test.tsx',
     'A\tapps/core-web/e2e/invoice.spec.ts',
+    'M\tapps/core-web/scripts/vitest-forks-files.ts',
   ].join('\n')
 
   const classified = classifyChangedFiles(parseGitNameStatus(diff))
@@ -317,6 +318,7 @@ test('classifyChangedFiles excludes production source files and classifies test 
     'apps/core-api/test/helpers/invoice.helper.ts',
     'apps/core-api/test/support/seed.ts',
     'apps/core-api/test/jest-esm-setup.ts',
+    'apps/core-web/scripts/vitest-forks-files.ts',
   ])
   assert.equal(classified.filesToCopy.includes('apps/core-api/src/sales/invoice.service.ts'), false)
   assert.equal(classified.filesToCopy.includes('apps/core-web/src/pages/InvoicePage.tsx'), false)
