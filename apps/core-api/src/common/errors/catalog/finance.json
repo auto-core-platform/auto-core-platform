@@ -303,5 +303,20 @@
     "en": "The vehicle stock account is missing in the export profile.",
     "de": "Das Fahrzeugbestandskonto fehlt im Exportprofil.",
     "public": false
+  },
+  "VEHICLE_WORK_ACCOUNT_MISSING": {
+    "en": "The contra account for own preparation work is missing in the export profile.",
+    "de": "Das Gegenkonto für eigene Aufbereitungsarbeit fehlt im Exportprofil.",
+    "public": false
+  },
+  "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": {
+    "en": "The contra account for external vehicle cost is missing in the export profile.",
+    "de": "Das Gegenkonto für Fremdkosten der Fahrzeuge fehlt im Exportprofil.",
+    "public": false
+  },
+  "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": {
+    "en": "The cost of sale account for vehicles is missing in the export profile.",
+    "de": "Das Wareneinsatzkonto für Fahrzeuge fehlt im Exportprofil.",
+    "public": false
   }
 }

@@ -25,6 +25,11 @@ import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue, tradeInOffset } from './vehicle-trade-in.js';
 import { settleWithTradeIn } from './vehicle-sale-trade-in-settlement.js';
+import {
+  depositPaidLine,
+  loadSaleDeposit,
+  settleSalePartPayments,
+} from './vehicle-sale-deposit-settlement.js';
 import { daysInStock } from './vehicle-stock-reports.math.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -319,6 +324,7 @@ export class VehicleSaleFinalizeService {
       persistedSiteId,
     );
     const posted = await findSaleForFinalize(tx, id, tenantId, siteId);
+    const deposit = await loadSaleDeposit(tx, tenantId, sale);
 
     const amountDue = netAmountDue(
       sale.sale_price,
@@ -348,6 +354,7 @@ export class VehicleSaleFinalizeService {
       commitmentContext,
       lockInvoiceRow: false,
       inKindOffset: tradeIn ? tradeInOffset(tradeIn) : undefined,
+      depositPaid: deposit ? depositPaidLine(deposit) : undefined,
     });
     const eInvoice = await openEInvoiceCommit(tx, {
       gate: {
@@ -376,9 +383,8 @@ export class VehicleSaleFinalizeService {
       snapshot,
     });
     await eInvoice.persist(tx, invoice.id);
-    let status = invoice.status;
     if (tradeIn) {
-      status = await settleWithTradeIn(tx, {
+      await settleWithTradeIn(tx, {
         tenantId,
         invoiceId: invoice.id,
         ownership: commitmentContext.ownership,
@@ -388,7 +394,6 @@ export class VehicleSaleFinalizeService {
           tenantId,
         ),
         allowance: tradeIn.purchase_price,
-        amountDue,
       });
       await this.recordTradeInNettedAudit(tx, tenantId, posted.id, {
         invoiceId: invoice.id,
@@ -399,6 +404,14 @@ export class VehicleSaleFinalizeService {
         amountDue,
       });
     }
+    const status = await settleSalePartPayments(tx, {
+      tenantId,
+      invoice,
+      ownership: commitmentContext.ownership,
+      deposit,
+      hasTradeIn: tradeIn !== null && tradeIn !== undefined,
+      amountDue,
+    });
 
     return {
       posted,

@@ -164,6 +164,7 @@ async function loadRows({
     site: none,
     vehiclePurchase: none,
     vehiclePurchasePayment: none,
+    vehicleLedgerEntry: none,
     payment: { findMany: jest.fn().mockResolvedValue([]) },
     purchaseInvoice: none,
     legalEntity: none,

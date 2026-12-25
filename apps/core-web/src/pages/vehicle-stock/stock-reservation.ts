@@ -1,7 +1,12 @@
 import { addDays, format } from 'date-fns'
 
 import { getErrorBody, getErrorCode } from '@/lib/error-utils'
-import type { VehicleStockDetail, VehicleStockRow } from '@/api/vehicle-stock'
+import type {
+  DepositMethod,
+  DepositResolution,
+  VehicleStockDetail,
+  VehicleStockRow,
+} from '@/api/vehicle-stock'
 
 const ISO_DAY = 'yyyy-MM-dd'
 /** Suggested validity of a new reservation. */
@@ -47,18 +52,74 @@ export function depositText(deposit: VehicleStockDetail['reservation_deposit']):
   return String(Number(deposit))
 }
 
+/** The deposit as the reservation form holds it; `deposit` "" means none. */
+export type DepositDraft = {
+  deposit: string
+  method: DepositMethod | ''
+  receivedOn: string
+  receiptNumber: string
+}
+
+export function emptyDeposit(): DepositDraft {
+  return { deposit: '', method: '', receivedOn: format(new Date(), ISO_DAY), receiptNumber: '' }
+}
+
+export function depositDraft(vehicle: VehicleStockDetail): DepositDraft {
+  const empty = emptyDeposit()
+  return {
+    deposit: depositText(vehicle.reservation_deposit),
+    method: vehicle.reservation_deposit_method ?? '',
+    receivedOn: vehicle.reservation_deposit_received_on ?? empty.receivedOn,
+    receiptNumber: vehicle.reservation_deposit_receipt_number ?? '',
+  }
+}
+
+export const hasDeposit = (draft: Pick<DepositDraft, 'deposit'>) => Number(draft.deposit) > 0
+
+/**
+ * The money on the reservation written against (a re-read after a conflict may only now name it) and whether
+ * it leaves: another customer, or the amount removed.
+ */
+export function depositLeaving(
+  vehicle: VehicleStockDetail,
+  seen: SeenReservation,
+  customerId: string | undefined,
+  draft: DepositDraft,
+) {
+  const same = (vehicle.reserved_at ?? null) === seen.reservedAt
+  const held = same ? depositText(vehicle.reservation_deposit) : seen.deposit
+  const unclear = Number.isNaN(Number(draft.deposit))
+  const moves = customerId !== seen.customerId || !hasDeposit(draft)
+  return { held, leaving: hasDeposit({ deposit: held }) && !unclear && moves }
+}
+
+/** The deposit part of a reservation write. */
+export function depositPatch(draft: DepositDraft, resolution: DepositResolution | null) {
+  const answer = resolution ? { reservation_deposit_resolution: resolution } : {}
+  if (!hasDeposit(draft)) {
+    return { reservation_deposit: draft.deposit === '' ? null : Number(draft.deposit), ...answer }
+  }
+  return {
+    reservation_deposit: Number(draft.deposit),
+    reservation_deposit_method: draft.method || null,
+    reservation_deposit_received_on: draft.receivedOn || null,
+    reservation_deposit_receipt_number:
+      draft.method === 'BANK_TRANSFER' ? null : draft.receiptNumber.trim() || null,
+    ...answer,
+  }
+}
+
 /** The reservation a screen showed when the user decided on a write. */
-export type SeenReservation = {
+export type SeenReservation = DepositDraft & {
   customerId: string | null
   reservedAt: string | null
-  deposit: string
 }
 
 export function seenReservation(vehicle: VehicleStockDetail): SeenReservation {
   return {
     customerId: vehicle.reserved_for_customer_id ?? vehicle.reserved_for_customer?.id ?? null,
     reservedAt: vehicle.reserved_at ?? null,
-    deposit: depositText(vehicle.reservation_deposit),
+    ...depositDraft(vehicle),
   }
 }
 

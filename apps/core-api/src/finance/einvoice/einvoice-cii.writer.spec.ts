@@ -302,6 +302,15 @@ describe('STANDARD invoice to CII (AUT-4293)', () => {
     expect(reasonOf(input)).toBe('UNSUPPORTED_PAYMENT');
   });
 
+  it('stops on a deposit already received instead of overstating the amount due (AUT-4444)', () => {
+    const input = invoiceInput(zugferd);
+    input.snapshot = {
+      ...input.snapshot,
+      deposit_paid: { amount: '100.00', received_on: '2026-12-01' },
+    };
+    expect(reasonOf(input)).toBe('UNSUPPORTED_PAYMENT');
+  });
+
   it('stops on an electronic address with an unknown scheme', () => {
     const input = invoiceInput(zugferd);
     input.facts = {

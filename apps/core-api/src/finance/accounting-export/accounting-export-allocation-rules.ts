@@ -63,6 +63,12 @@ export type AccountingExportAllocationRules = {
   vehiclePurchaseStockAccount?: string;
   /** AUT-4417: creditor account of private sellers. No default. */
   vehiclePurchaseSellerAccount?: string;
+  /** AUT-4528: contra account of own preparation work on a stock car. No default. */
+  vehicleWorkAccount?: string;
+  /** AUT-4528: contra account of external cost on a stock car. No default. */
+  vehicleExternalCostAccount?: string;
+  /** AUT-4528: account the cost of a sold car is booked to. No default. */
+  vehicleCostOfSaleAccount?: string;
   /** AUT-4531: where customer bank payments are booked from. No default: accounting chooses. */
   customerPaymentSource?: CustomerPaymentSource;
   /** AUT-4531: bank or transit account of payments and refunds. */
@@ -244,37 +250,17 @@ function withPurchaseSupport(
     : rules;
 }
 
-/** DATEV rules plus the configured rounding, stock-adjustment and purchase expense accounts. */
+/** DATEV rules plus the configured rounding, stock-adjustment, purchase expense and vehicle accounts. */
 function withAccountParams(
   rules: AccountingExportAllocationRules,
   params: ReturnType<typeof parseRoundingSerializerParams>,
 ): AccountingExportAllocationRules {
-  const {
-    roundingAccount,
-    stockAdjustmentAccount,
-    stockAdjustmentStockAccount,
-    purchaseExpenseAccount,
-    vehiclePurchaseStockAccount,
-    vehiclePurchaseSellerAccount,
-    customerPaymentSource,
-    customerPaymentAccount,
-    customerOffsetAccount,
-  } = params;
-  if (Object.keys(params).length === 0) {
-    return rules;
-  }
-  return withPurchaseSupport({
-    ...rules,
-    ...(roundingAccount ? { roundingAccount } : {}),
-    ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
-    ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
-    ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
-    ...(vehiclePurchaseStockAccount ? { vehiclePurchaseStockAccount } : {}),
-    ...(vehiclePurchaseSellerAccount ? { vehiclePurchaseSellerAccount } : {}),
-    ...(customerPaymentSource ? { customerPaymentSource } : {}),
-    ...(customerPaymentAccount ? { customerPaymentAccount } : {}),
-    ...(customerOffsetAccount ? { customerOffsetAccount } : {}),
-  });
+  // The parser already leaves unset accounts out; the steuercode is not an account of the DATEV rules.
+  const accounts = { ...params };
+  delete accounts.roundingSteuercode;
+  return Object.keys(accounts).length === 0
+    ? rules
+    : withPurchaseSupport({ ...rules, ...accounts });
 }
 
 /** Rules for a profile code and its stored serializer params (null or unknown codes keep DATEV rules). */

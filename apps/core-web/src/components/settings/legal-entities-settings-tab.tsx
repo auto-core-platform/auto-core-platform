@@ -378,6 +378,7 @@ export function LegalEntityAccountingProfileForm({
         profileCode={form.profileCode}
         stockAccount={form.vehiclePurchaseStockAccount}
         sellerAccount={form.vehiclePurchaseSellerAccount}
+        costAccounts={form}
         errors={fieldErrors}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />

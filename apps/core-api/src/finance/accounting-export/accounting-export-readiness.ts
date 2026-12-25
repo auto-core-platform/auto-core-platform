@@ -105,6 +105,8 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   // Payables are listed on the payables page, under the vehicle purchase type.
   VEHICLE_PURCHASE: '/finance/payables?type=vehicle',
   VEHICLE_PURCHASE_OFFSET: '/finance/payables?type=vehicle',
+  VEHICLE_PREPARATION_COST: '/vehicle-stock/:itemId',
+  VEHICLE_COST_OF_SALE: '/vehicle-stock/sales/:itemId',
   // Payments have no page of their own: the link opens the invoice they settle.
   CUSTOMER_PAYMENT: '/sales/invoices/:id',
   CUSTOMER_REFUND: '/sales/invoices/:id',
@@ -163,6 +165,8 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   WRITE_OFF: 'write-off',
   VEHICLE_PURCHASE: 'vehicle purchase',
   VEHICLE_PURCHASE_OFFSET: 'vehicle purchase offset',
+  VEHICLE_PREPARATION_COST: 'vehicle preparation cost',
+  VEHICLE_COST_OF_SALE: 'vehicle cost of sale',
   CUSTOMER_PAYMENT: 'customer payment',
   CUSTOMER_REFUND: 'customer refund',
   CUSTOMER_OFFSET: 'customer offset',
@@ -278,7 +282,7 @@ function toReadinessDocument(
     href: hrefFor(
       candidate.kind,
       candidate.invoiceId ?? candidate.id,
-      candidate.inventoryItemId,
+      candidate.inventoryItemId ?? candidate.linkedId,
     ),
     ...exportState(candidate, exported),
   };

@@ -22,6 +22,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
   estimateSignatureLink: 'customer.estimate_signature_link',
   orderReady: 'customer.order_ready',
+  salesPickupReady: 'customer.sales_pickup_ready',
   tyreSwapReminder: 'customer.tyre_swap_reminder',
   tyreDisposalConfirmation: 'customer.tyre_disposal_confirmation',
   appointmentRescheduled: 'customer.appointment_rescheduled',
@@ -85,6 +86,10 @@ export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
 export interface OrderReadyInput extends CustomerMessageContext {
   orderNumber: string;
   vehicleLabel: string;
+}
+
+export interface SalesPickupInput extends CustomerMessageContext {
+  orderNumber: string;
 }
 
 export interface TyreSwapReminderInput extends CustomerMessageContext {
@@ -271,6 +276,19 @@ export function renderOrderReadyEmail(input: OrderReadyInput): EmailDraft {
       t('customer.orderReady.body', { vehicleLabel }),
       contactSentence,
       t('customer.orderReady.footer', { orderNumber }),
+    ],
+  });
+}
+
+export function renderSalesPickupEmail(input: SalesPickupInput): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  return draft(input, CUSTOMER_TEMPLATE_IDS.salesPickupReady, documentLocale, {
+    subject: t('customer.salesPickup.subject', { orderNumber }),
+    paragraphs: [
+      t('customer.salesPickup.body', { orderNumber }),
+      t('shared.contactSentence'),
     ],
   });
 }

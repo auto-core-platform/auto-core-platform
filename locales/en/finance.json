@@ -145,8 +145,6 @@
         "CUSTOMER_CREDIT": "Credit refunded or offset",
         "SUPPLIER_PAYMENT": "Supplier payment",
         "INTERNAL_WORK": "Internal work",
-        "VEHICLE_PREPARATION_COST": "Car preparation cost",
-        "VEHICLE_COST_OF_SALE": "Cost of sold car",
         "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
         "SUPPLIER_DOCUMENT_UNSUPPORTED": "Supplier document not in format"
       }
@@ -224,6 +222,9 @@
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Vehicle stock account missing",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Seller account missing",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Own work account missing",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "External cost account missing",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Cost of sale account missing",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Bank payment source missing",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bank account missing",
       "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Clearing account missing"
@@ -238,6 +239,8 @@
       "WRITE_OFF": "Write-off",
       "VEHICLE_PURCHASE": "Vehicle purchase",
       "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+      "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
+      "VEHICLE_COST_OF_SALE": "Vehicle cost of sale",
       "CUSTOMER_PAYMENT": "Customer bank payment",
       "CUSTOMER_REFUND": "Credit refund",
       "CUSTOMER_OFFSET": "Credit offset"
@@ -285,6 +288,9 @@
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Set the vehicle stock account in the export profile.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Set the seller account for private sellers in the export profile.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\".",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Set the contra account for own workshop work in the export profile.",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Set the contra account for external cost in the export profile.",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Set the cost of sale account for vehicles in the export profile.",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Choose in the export profile where bank payments come from.",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Set the bank or transit account in the export profile.",
       "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Set the clearing account in the export profile."
@@ -617,7 +623,8 @@
       "sourcePurchaseOffset": "Purchase offset",
       "reverse": "Reverse",
       "reversalReason": "Reason: {{reason}}",
-      "reversedBy": "Reversed by {{name}}"
+      "reversedBy": "Reversed by {{name}}",
+      "sourceDeposit": "Deposit"
     },
     "fiscalOff": "Payment via bank reconciliation",
     "blocked": {
@@ -2140,7 +2147,29 @@
     "creditAmount": "Credit {{amount}}",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
-    "draftNumber": "No number"
+    "draftNumber": "No number",
+    "deposits": {
+      "title": "Deposits without a sale",
+      "summary": "{{count}} · {{total}}",
+      "empty": "No open deposits.",
+      "failed": "Deposits could not be loaded.",
+      "held": "Reserved",
+      "credit": "Customer credit",
+      "payBack": "Pay back",
+      "payBackPalette": "Pay back deposit",
+      "payBackTitle": "Pay back the deposit?",
+      "payBackDescription": "Record {{amount}} as paid back to {{name}}. This cannot be undone.",
+      "cancel": "Cancel",
+      "paidBack": "Recorded as paid back.",
+      "payBackFailed": "The payback could not be saved.",
+      "noMethod": "Payment type missing",
+      "by": "by {{name}}",
+      "methods": {
+        "CASH": "Cash",
+        "CARD": "Card",
+        "BANK_TRANSFER": "Bank transfer"
+      }
+    }
   },
   "customerCredit": {
     "label": "Customer credit",

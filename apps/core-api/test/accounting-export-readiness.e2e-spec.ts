@@ -473,6 +473,18 @@ describe('Accounting export readiness (e2e)', () => {
           blockedCount: 0,
         },
         {
+          kind: 'VEHICLE_PREPARATION_COST',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
+          kind: 'VEHICLE_COST_OF_SALE',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
           kind: 'CUSTOMER_PAYMENT',
           documentCount: 0,
           exportableCount: 0,

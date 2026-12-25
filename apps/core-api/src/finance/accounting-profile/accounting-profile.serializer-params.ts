@@ -75,6 +75,10 @@ export type AccountingProfileSerializerParams = {
   /** AUT-4417: vehicle stock account and creditor account of private sellers. */
   vehiclePurchaseStockAccount?: string;
   vehiclePurchaseSellerAccount?: string;
+  /** AUT-4528: contra accounts of preparation cost and the cost of sale of vehicles. */
+  vehicleWorkAccount?: string;
+  vehicleExternalCostAccount?: string;
+  vehicleCostOfSaleAccount?: string;
   /** AUT-4531: no default, accounting chooses before the first export with payments. */
   customerPaymentSource?: CustomerPaymentSource;
   customerPaymentAccount?: string;
@@ -94,6 +98,9 @@ export type AccountingProfileSerializerParamsInput = {
   purchaseExpenseAccount?: string | null;
   vehiclePurchaseStockAccount?: string | null;
   vehiclePurchaseSellerAccount?: string | null;
+  vehicleWorkAccount?: string | null;
+  vehicleExternalCostAccount?: string | null;
+  vehicleCostOfSaleAccount?: string | null;
   customerPaymentSource?: CustomerPaymentSource | null;
   customerPaymentAccount?: string | null;
   customerOffsetAccount?: string | null;
@@ -126,6 +133,9 @@ export function parseRoundingSerializerParams(
   | 'purchaseExpenseAccount'
   | 'vehiclePurchaseStockAccount'
   | 'vehiclePurchaseSellerAccount'
+  | 'vehicleWorkAccount'
+  | 'vehicleExternalCostAccount'
+  | 'vehicleCostOfSaleAccount'
   | 'customerPaymentSource'
   | 'customerPaymentAccount'
   | 'customerOffsetAccount'
@@ -155,6 +165,18 @@ export function parseRoundingSerializerParams(
     value.vehiclePurchaseSellerAccount,
     'serializerParams.vehiclePurchaseSellerAccount',
   );
+  const vehicleWorkAccount = parseOptionalAccountDigitParam(
+    value.vehicleWorkAccount,
+    'serializerParams.vehicleWorkAccount',
+  );
+  const vehicleExternalCostAccount = parseOptionalAccountDigitParam(
+    value.vehicleExternalCostAccount,
+    'serializerParams.vehicleExternalCostAccount',
+  );
+  const vehicleCostOfSaleAccount = parseOptionalAccountDigitParam(
+    value.vehicleCostOfSaleAccount,
+    'serializerParams.vehicleCostOfSaleAccount',
+  );
   const steuercode = parseSteuercodeValue(
     value.roundingSteuercode,
     'serializerParams.roundingSteuercode',
@@ -167,6 +189,9 @@ export function parseRoundingSerializerParams(
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
     ...(vehiclePurchaseStockAccount ? { vehiclePurchaseStockAccount } : {}),
     ...(vehiclePurchaseSellerAccount ? { vehiclePurchaseSellerAccount } : {}),
+    ...(vehicleWorkAccount ? { vehicleWorkAccount } : {}),
+    ...(vehicleExternalCostAccount ? { vehicleExternalCostAccount } : {}),
+    ...(vehicleCostOfSaleAccount ? { vehicleCostOfSaleAccount } : {}),
     ...parseCustomerPaymentParams(value),
   };
 }
@@ -620,6 +645,9 @@ function mergeAccountAndRoundingFields(
     'purchaseExpenseAccount',
     'vehiclePurchaseStockAccount',
     'vehiclePurchaseSellerAccount',
+    'vehicleWorkAccount',
+    'vehicleExternalCostAccount',
+    'vehicleCostOfSaleAccount',
     'customerPaymentSource',
     'customerPaymentAccount',
     'customerOffsetAccount',

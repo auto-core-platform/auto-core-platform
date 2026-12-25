@@ -1290,6 +1290,7 @@
       "VEHICLE": "Vehicle",
       "VendorCreditNote": "Supplier credit note",
       "Vehicle": "Vehicle",
+      "VehicleDeposit": "Vehicle deposit",
       "VehicleInspectionRecord": "Vehicle inspection",
       "VehicleLedgerEntry": "Vehicle ledger entry",
       "VehicleMakeAlias": "Make alias",
@@ -1879,6 +1880,7 @@
       "city": "City",
       "region": "State (holidays)",
       "regionNone": "None",
+      "pickupReminderDays": "Parts pickup period (days)",
       "more": "More details",
       "timezone": "Time zone",
       "holidayCountry": "Holiday country",
@@ -2313,11 +2315,14 @@
         "steuercodeLabel": "Tax code without VAT"
       },
       "vehicleAccounts": {
-        "title": "Vehicle purchase",
-        "infoAria": "About the accounts for vehicle purchases",
-        "info": "Purchases are posted to the vehicle stock account against the seller. Suppliers use their creditor account, private sellers the seller account. Without an account the purchase is not exported.",
+        "title": "Vehicle accounts",
+        "infoAria": "About the vehicle accounts",
+        "info": "Purchases and preparation cost raise the stock account; the sale books the cost out. External cost is moved from its contra account, usually the expense account of supplier bills. Vendors use their creditor account, private sellers the seller account. Without an account nothing is exported.",
         "stockLabel": "Vehicle stock account",
-        "sellerLabel": "Seller account (private)"
+        "sellerLabel": "Seller account (private)",
+        "workLabel": "Own work contra account",
+        "externalLabel": "External cost contra account",
+        "costOfSaleLabel": "Vehicle cost of sale"
       },
       "customerPayments": {
         "title": "Customer payments",
@@ -2616,6 +2621,8 @@
         "WRITE_OFF": "Write-off",
         "VEHICLE_PURCHASE": "Vehicle purchase",
         "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+        "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
+        "VEHICLE_COST_OF_SALE": "Vehicle cost of sale",
         "CUSTOMER_PAYMENT": "Customer bank payment",
         "CUSTOMER_REFUND": "Credit refund",
         "CUSTOMER_OFFSET": "Credit offset"

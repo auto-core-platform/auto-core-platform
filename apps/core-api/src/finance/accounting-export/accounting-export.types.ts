@@ -8,6 +8,8 @@ export type AccountingExportDocumentKind =
   | 'WRITE_OFF'
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
+  | 'VEHICLE_PREPARATION_COST'
+  | 'VEHICLE_COST_OF_SALE'
   | 'CUSTOMER_PAYMENT'
   | 'CUSTOMER_REFUND'
   | 'CUSTOMER_OFFSET';
@@ -33,6 +35,9 @@ export type AccountingExportBlockerCode =
   | 'TRADE_IN_ACCOUNT_MISSING'
   | 'VEHICLE_STOCK_ACCOUNT_MISSING'
   | 'VEHICLE_SELLER_ACCOUNT_MISSING'
+  | 'VEHICLE_WORK_ACCOUNT_MISSING'
+  | 'VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING'
+  | 'VEHICLE_COST_OF_SALE_ACCOUNT_MISSING'
   | 'CUSTOMER_PAYMENT_SOURCE_MISSING'
   | 'CUSTOMER_PAYMENT_ACCOUNT_MISSING'
   | 'CUSTOMER_OFFSET_ACCOUNT_MISSING'
@@ -117,6 +122,8 @@ type PlainBookingKind =
   | 'STOCK_ADJUSTMENT'
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
+  | 'VEHICLE_PREPARATION_COST'
+  | 'VEHICLE_COST_OF_SALE'
   | CustomerMoneyKind;
 
 /** Money movements on the customer account (AUT-4531): settled by open item, never part of a turnover sum. */
@@ -130,7 +137,7 @@ export function isCustomerMoneyKind(
   );
 }
 
-/** Account and counter account without tax: stock adjustments, vehicle purchases, offsets and customer payments. */
+/** Account and counter account without tax or open item: stock adjustments, vehicle bookings and customer payments. */
 export function isPlainBookingKind(
   kind: AccountingExportDocumentKind,
 ): kind is PlainBookingKind {
@@ -138,6 +145,8 @@ export function isPlainBookingKind(
     kind === 'STOCK_ADJUSTMENT' ||
     kind === 'VEHICLE_PURCHASE' ||
     kind === 'VEHICLE_PURCHASE_OFFSET' ||
+    kind === 'VEHICLE_PREPARATION_COST' ||
+    kind === 'VEHICLE_COST_OF_SALE' ||
     isCustomerMoneyKind(kind)
   );
 }
@@ -164,6 +173,8 @@ export type AccountingExportCandidate = {
   siteId: string;
   // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
   inventoryItemId?: string;
+  /** Vehicle of a preparation cost or sale of a cost of sale; used for the deep link (AUT-4528). */
+  linkedId?: string;
   /** Invoice of a WRITE_OFF or a customer payment; used for the deep link. */
   invoiceId?: string;
   snapshotHash: string;
@@ -177,7 +188,7 @@ export type AccountingExportCandidate = {
   vendorId?: string;
   /** Signed gross total from the frozen snapshot; credit notes are negative. */
   grossTotal?: string | null;
-  /** AUT-4417: a vehicle booking an earlier run wrote; kept for readiness and changes, never written again. */
+  /** AUT-4417/4528: a vehicle booking an earlier run wrote; kept for readiness and changes, never written again. */
   alreadyExported?: boolean;
 };
 

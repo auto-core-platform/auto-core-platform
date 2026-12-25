@@ -64,6 +64,10 @@ Eingeschaltet enthält die Datei Leistungsdatum und Steuerperiode: Rechnungen z�
 
 Eingebuchte Ankäufe werden einmal gegen den Verkäufer auf das Fahrzeugbestandskonto gebucht, Verrechnungen gegen die Forderung. Setzen Sie im Exportprofil das **Fahrzeugbestandskonto** und für private Verkäufer das **Verkäuferkonto**; Lieferanten brauchen ein Kreditorenkonto. Solange ein Konto fehlt, meldet es die Bereitschaftsprüfung und der Export ist gesperrt.
 
+## Aufbereitung und Verkauf
+
+Eigene Werkstattarbeit und Fremdkosten eines Lagerfahrzeugs erhöhen das **Fahrzeugbestandskonto**. Gegenkonten sind das **Gegenkonto Werkstattarbeit** und das **Gegenkonto Fremdkosten**; bei Lieferantenrechnungen ist das meist deren Aufwandskonto, damit die Rechnung nicht doppelt zählt. Beim Verkauf wird der Fahrzeugeinsatz auf **Wareneinsatz Fahrzeuge** gebucht, eine Rücknahme bucht ihn zurück. Ein in Zahlung genommenes Fahrzeug wird beim Einbuchen vom Inzahlungnahme-Konto auf das Fahrzeugbestandskonto umgebucht; bei RZL und BMD erfassen Sie diesen Betrag zusammen mit dem Verkauf von Hand. Wird ein Ankauf storniert, werden seine Aufbereitungskosten mit storniert. Jeder Eintrag trägt die Ankaufsnummer und wird einmal exportiert.
+
 ## Kundenzahlungen
 
 Bankzahlungen, ausgezahlte Guthaben, Verrechnungen und deren Stornos werden gegen das Kundenkonto gebucht, mit der Rechnungsnummer als Beleg. Zahlungen aus der Kasse (bar und Karte) stehen nicht in dieser Datei.

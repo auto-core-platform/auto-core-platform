@@ -57,6 +57,38 @@ describe('NovaCalculationService', () => {
     expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
   });
 
+  it('applies the contract date rule only outside the used-import mode', async () => {
+    const input = {
+      co2GramsPerKm: 121,
+      netPriceEuro: 30_000,
+      taxableEventDate: '2027-03-31',
+      contractDate: '2026-11-30',
+    };
+
+    const result = await service.calculate(input);
+
+    expect(result.novaAmountEuro).toBe(1450);
+    expect(
+      result.transitionRule?.options.map((option) => option.novaAmountEuro),
+    ).toEqual([1450, 1750]);
+    await expect(
+      service.calculate({ ...input, contractDate: 'yesterday' }),
+    ).rejects.toThrow(UnprocessableEntityException);
+    await expect(
+      service.calculate({
+        ...input,
+        importMode: 'eu_used_m1',
+        vehicleClass: 'passenger_z3',
+        driveType: 'ICE',
+        emissionCycle: 'WLTP',
+        firstRegistrationDate: '2024-06-01',
+        taxableEventDate: '2026-03-31',
+        contractDate: '2025-11-30',
+        valueBasis: 'achtelung',
+      }),
+    ).resolves.not.toHaveProperty('transitionRule');
+  });
+
   it('defaults taxable event dates using the Vienna calendar date', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2025-06-30T22:30:00.000Z'));
 

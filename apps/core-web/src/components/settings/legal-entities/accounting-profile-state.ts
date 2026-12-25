@@ -46,6 +46,9 @@ export type ProfileFormState = CustomerPaymentFormValues & {
   purchaseExpenseAccount: string
   vehiclePurchaseStockAccount: string
   vehiclePurchaseSellerAccount: string
+  vehicleWorkAccount: string
+  vehicleExternalCostAccount: string
+  vehicleCostOfSaleAccount: string
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
@@ -60,6 +63,9 @@ const ACCOUNT_PARAM_KEYS = [
   'purchaseExpenseAccount',
   'vehiclePurchaseStockAccount',
   'vehiclePurchaseSellerAccount',
+  'vehicleWorkAccount',
+  'vehicleExternalCostAccount',
+  'vehicleCostOfSaleAccount',
   'stockAdjustmentStockAccount',
   'stockAdjustmentAccount',
   'roundingAccount',
@@ -78,6 +84,9 @@ function splitAccountParams(params: AccountingSerializerParams) {
     purchaseExpenseAccount: '',
     vehiclePurchaseStockAccount: '',
     vehiclePurchaseSellerAccount: '',
+    vehicleWorkAccount: '',
+    vehicleExternalCostAccount: '',
+    vehicleCostOfSaleAccount: '',
     stockAdjustmentStockAccount: '',
     stockAdjustmentAccount: '',
     roundingAccount: '',
@@ -159,6 +168,9 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
     vehiclePurchaseStockAccount: blankToNull(form.vehiclePurchaseStockAccount),
     vehiclePurchaseSellerAccount: blankToNull(form.vehiclePurchaseSellerAccount),
+    vehicleWorkAccount: blankToNull(form.vehicleWorkAccount),
+    vehicleExternalCostAccount: blankToNull(form.vehicleExternalCostAccount),
+    vehicleCostOfSaleAccount: blankToNull(form.vehicleCostOfSaleAccount),
     stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
     stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
     roundingAccount: blankToNull(form.roundingAccount),

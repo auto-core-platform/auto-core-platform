@@ -145,8 +145,6 @@
         "CUSTOMER_CREDIT": "Guthaben ausgezahlt oder verrechnet",
         "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
         "INTERNAL_WORK": "Interne Arbeit",
-        "VEHICLE_PREPARATION_COST": "Aufbereitungskosten Fahrzeug",
-        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeugverkauf",
         "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
         "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format"
       }
@@ -224,6 +222,9 @@
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Fahrzeugbestandskonto fehlt",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Verkäuferkonto fehlt",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Gegenkonto Werkstattarbeit fehlt",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Gegenkonto Fremdkosten fehlt",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Wareneinsatzkonto fehlt",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Herkunft der Bankzahlungen fehlt",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bankkonto fehlt",
       "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Verrechnungskonto fehlt"
@@ -238,6 +239,8 @@
       "WRITE_OFF": "Ausbuchung",
       "VEHICLE_PURCHASE": "Fahrzeugankauf",
       "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+      "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
+      "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug",
       "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
       "CUSTOMER_REFUND": "Guthabenauszahlung",
       "CUSTOMER_OFFSET": "Guthabenverrechnung"
@@ -285,6 +288,9 @@
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Im Exportprofil das Fahrzeugbestandskonto setzen.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Im Exportprofil das Verkäuferkonto für private Verkäufer setzen.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen.",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Im Exportprofil das Gegenkonto für eigene Werkstattarbeit setzen.",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Im Exportprofil das Gegenkonto für Fremdkosten setzen.",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Im Exportprofil das Wareneinsatzkonto für Fahrzeuge setzen.",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Im Exportprofil wählen, woher die Bankzahlungen kommen.",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Im Exportprofil das Bank- oder Geldtransitkonto setzen.",
       "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Im Exportprofil das Verrechnungskonto setzen."
@@ -617,7 +623,8 @@
       "sourcePurchaseOffset": "Verrechnung Ankauf",
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}",
-      "reversedBy": "Storniert von {{name}}"
+      "reversedBy": "Storniert von {{name}}",
+      "sourceDeposit": "Anzahlung"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
     "blocked": {
@@ -2140,7 +2147,29 @@
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
-    "draftNumber": "Ohne Nummer"
+    "draftNumber": "Ohne Nummer",
+    "deposits": {
+      "title": "Anzahlungen ohne Verkauf",
+      "summary": "{{count}} · {{total}}",
+      "empty": "Keine offenen Anzahlungen.",
+      "failed": "Anzahlungen konnten nicht geladen werden.",
+      "held": "Reserviert",
+      "credit": "Kundenguthaben",
+      "payBack": "Zurückzahlen",
+      "payBackPalette": "Anzahlung zurückzahlen",
+      "payBackTitle": "Anzahlung zurückzahlen?",
+      "payBackDescription": "{{amount}} an {{name}} als zurückgezahlt vermerken. Das kann nicht rückgängig gemacht werden.",
+      "cancel": "Abbrechen",
+      "paidBack": "Als zurückgezahlt vermerkt.",
+      "payBackFailed": "Rückzahlung konnte nicht gespeichert werden.",
+      "noMethod": "Zahlungsart fehlt",
+      "by": "von {{name}}",
+      "methods": {
+        "CASH": "Bar",
+        "CARD": "Karte",
+        "BANK_TRANSFER": "Überweisung"
+      }
+    }
   },
   "customerCredit": {
     "label": "Guthaben Kunde",

@@ -22,6 +22,9 @@ type ProfileTextFields = {
   purchaseExpenseAccount: string
   vehiclePurchaseStockAccount: string
   vehiclePurchaseSellerAccount: string
+  vehicleWorkAccount: string
+  vehicleExternalCostAccount: string
+  vehicleCostOfSaleAccount: string
   customerPaymentSource: string
   customerPaymentAccount: string
   customerOffsetAccount: string
@@ -140,6 +143,9 @@ const FIELDS: readonly FieldSpec[] = [
   textField('purchaseExpenseAccount', { id: 'profile-purchase-expense-account', path: 'serializerParams.purchaseExpenseAccount', labelKey: 'legalEntities.profile.purchaseExpenseAccount.label', rule: 'digits9', shown: showsPurchaseAccount }),
   textField('vehiclePurchaseStockAccount', { id: 'profile-vehicle-stock-account', path: 'serializerParams.vehiclePurchaseStockAccount', labelKey: 'legalEntities.profile.vehicleAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehiclePurchaseSellerAccount', { id: 'profile-vehicle-seller-account', path: 'serializerParams.vehiclePurchaseSellerAccount', labelKey: 'legalEntities.profile.vehicleAccounts.sellerLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('vehicleWorkAccount', { id: 'profile-vehicle-work-account', path: 'serializerParams.vehicleWorkAccount', labelKey: 'legalEntities.profile.vehicleAccounts.workLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('vehicleExternalCostAccount', { id: 'profile-vehicle-external-account', path: 'serializerParams.vehicleExternalCostAccount', labelKey: 'legalEntities.profile.vehicleAccounts.externalLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('vehicleCostOfSaleAccount', { id: 'profile-vehicle-cost-of-sale-account', path: 'serializerParams.vehicleCostOfSaleAccount', labelKey: 'legalEntities.profile.vehicleAccounts.costOfSaleLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('customerPaymentAccount', { id: 'profile-customer-payment-account', path: 'serializerParams.customerPaymentAccount', labelKey: 'legalEntities.profile.customerPayments.paymentAccountLabel', rule: 'digits9', shown: (form) => showsStockAccounts(form, '') && form.customerPaymentSource === 'ACP' }),
   textField('customerOffsetAccount', { id: 'profile-customer-offset-account', path: 'serializerParams.customerOffsetAccount', labelKey: 'legalEntities.profile.customerPayments.offsetAccountLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('stockAdjustmentStockAccount', { id: 'profile-stock-adjustment-stock-account', path: 'serializerParams.stockAdjustmentStockAccount', labelKey: 'legalEntities.profile.stockAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),

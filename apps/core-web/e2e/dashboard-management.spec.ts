@@ -84,6 +84,7 @@ async function openDashboard(page: Page, width: number, options: Options = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/dashboard-revenue'), (route) =>
     options.fail ? route.fulfill({ status: 500, json: {} }) : route.fulfill({ json: options.revenue ?? REVENUE }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/deposits'), (route) => route.fulfill({ json: { items: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
     options.fail ? route.fulfill({ status: 500, json: {} }) : route.fulfill({ json: options.summary ?? SUMMARY }),
   )
