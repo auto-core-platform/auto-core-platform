@@ -9,6 +9,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 import type { VehicleSaleForm } from './useVehicleSaleForm'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 /** Generates and downloads the Kaufvertrag PDF from the facts the user sees on the form. */
 export function useKaufvertragDownload({
@@ -61,5 +62,8 @@ export function useKaufvertragDownload({
     await download()
   }
 
-  return { downloadKaufvertragPdf, isDownloadingKaufvertrag: isLoading }
+  /** The download as the page offers it: held while a date on the form is invalid. */
+  const onDownload = () => guardDateSave(downloadKaufvertragPdf)()
+
+  return { onDownload, isDownloadingKaufvertrag: isLoading }
 }

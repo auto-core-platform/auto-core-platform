@@ -4,14 +4,13 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
-  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { createRoleBearer } from './helpers/role-session.js';
-import { teardownTestApp } from './test-lifecycle.js';
+import { teardownVehicleSaleSuite } from './helpers/vehicle-sale-teardown.js';
 import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 
 const vin = (tag: number) => `WVWCANCEL${String(tag).padStart(8, '0')}`;
@@ -79,21 +78,9 @@ describe('Vehicle sale draft cancel (e2e)', () => {
     });
   });
 
-  afterAll(async () => {
-    if (tenantId) {
-      await basePrisma.$executeRawUnsafe(
-        'DELETE FROM "invoice_brand_asset_references" WHERE "tenant_id" = $1',
-        tenantId,
-      );
-      await prisma.documentBrandProfile.deleteMany();
-      await prisma.documentBrandAsset.deleteMany();
-      await cleanupTestTenantGraph(basePrisma, tenantId);
-    }
-    if (otherTenantId) {
-      await cleanupTestTenantGraph(basePrisma, otherTenantId);
-    }
-    await teardownTestApp(app, basePrisma);
-  });
+  afterAll(() =>
+    teardownVehicleSaleSuite(app, basePrisma, tenantId, otherTenantId),
+  );
 
   const http = () => request(app.getHttpServer());
 

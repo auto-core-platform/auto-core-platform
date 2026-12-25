@@ -222,17 +222,15 @@ export function VehicleSaleActions({
           className="max-sm:min-h-11"
         />
       </CapabilityGate>
-      {isDraft && saleId ? (
-        <RegistryActionButton
-          action={saleActions.cancel}
-          record={record}
-          runContext={runContext}
-          access={access}
-          variant="outline"
-          whenUnavailable="disable"
-          className="max-sm:min-h-11"
-        />
-      ) : null}
+      {/* Shown only for a saved draft: the action is hidden whenever it cannot run. */}
+      <RegistryActionButton
+        action={saleActions.cancel}
+        record={record}
+        runContext={runContext}
+        access={access}
+        variant="outline"
+        className="max-sm:min-h-11"
+      />
       {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
       <div className="flex flex-col items-start gap-1 sm:items-end">
         <RegistryActionButton

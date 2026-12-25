@@ -1,4 +1,4 @@
-import { useId, useState, type RefObject } from 'react'
+import { useCallback, useId, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -127,6 +127,13 @@ function CancelledNotice({ sale }: { sale: VehicleSale }) {
       </AlertDescription>
     </Alert>
   )
+}
+
+/** Open state of the cancel dialog; the header button and Strg+K open it. */
+export function useCancelDialog() {
+  const [open, setOpen] = useState(false)
+  const openDialog = useCallback(() => setOpen(true), [])
+  return { open, setOpen, openDialog }
 }
 
 /** The cancel dialog of a sale draft and, afterwards, why and when it was cancelled (AUT-4543). */

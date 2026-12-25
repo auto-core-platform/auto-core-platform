@@ -41,14 +41,14 @@ import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
-import { VehicleSaleCancellation } from './VehicleSaleCancellation'
+import { VehicleSaleCancellation, useCancelDialog } from './VehicleSaleCancellation'
 import {
   VehicleSaleDepositNotice,
   VehicleSaleNovaPreview,
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
-import { guardDateSave, hasInvalidDateText } from '@/components/ui/date-guard'
+import { hasInvalidDateText } from '@/components/ui/date-guard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
 function useVehicleSaleRecord() {
@@ -238,14 +238,13 @@ function VehicleSaleView({
     onCreated: form.adoptSale,
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
+  const { onDownload } = kaufvertrag
   const loan = selectSaleLoan(vehicle)
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
-  const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
-  const [cancelOpen, setCancelOpen] = useState(false)
-  const onCancel = useCallback(() => setCancelOpen(true), [])
+  const cancelDialog = useCancelDialog()
   const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, reloadSale, onReloaded })
   const deposit = saleDeposit({
     sale: existing,
@@ -275,7 +274,7 @@ function VehicleSaleView({
     vehicleOnLoan: loan.onLoan !== null,
     onDownload,
     onFinalize,
-    onCancel,
+    onCancel: cancelDialog.openDialog,
   })
 
   const handleCustomerChange = (nextCustomer: Customer | null) => {
@@ -303,14 +302,14 @@ function VehicleSaleView({
           }}
           onDownload={onDownload}
           onFinalize={onFinalize}
-          onCancel={onCancel}
+          onCancel={cancelDialog.openDialog}
         />
       </div>
 
       <VehicleSaleCancellation
         sale={existing}
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
+        open={cancelDialog.open}
+        onOpenChange={cancelDialog.setOpen}
         draft={draft}
         tradeInRef={tradeInRef}
         onReload={onRefresh}
