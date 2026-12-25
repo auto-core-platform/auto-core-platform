@@ -1153,6 +1153,7 @@
     "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": "The amount exceeds the open amount.",
     "SETTLEMENT_AMOUNT_INVALID": "The amount must be greater than zero.",
     "SETTLEMENT_AMOUNT_MISMATCH": "Settlement amount mismatch.",
+    "SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED": "ACP cannot sign margin scheme invoices.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Nothing is outstanding on this invoice.",
     "SETTLEMENT_NOT_IN_SLICE": "Settlement not in slice.",
     "SETTLEMENT_NOT_REVERSIBLE": "Only a cash or card payment with an external receipt can be reversed here.",

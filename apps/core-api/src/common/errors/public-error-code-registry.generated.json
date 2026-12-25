@@ -4954,6 +4954,10 @@
       "public": true,
       "params": []
     },
+    "SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "SETTLEMENT_NOTHING_OUTSTANDING": {
       "public": true,
       "params": []
