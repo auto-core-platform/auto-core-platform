@@ -378,6 +378,46 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     },
   );
 
+  it.each([
+    {
+      name: 'the staged bytes differ from the committed digest',
+      code: 'STAGE_DIGEST_MISMATCH',
+      arrange: async (id: string) => {
+        await suite.prisma.eInvoiceDocument.update({
+          where: { id },
+          data: { xml_sha256: 'e'.repeat(64) },
+        });
+      },
+    },
+    {
+      name: 'a recorded archive object was replaced',
+      code: 'OBJECT_MISMATCH',
+      arrange: async () => {
+        await sweep();
+        const [key] = [...gcs.objects.keys()];
+        gcs.put(key, XML);
+      },
+    },
+  ])(
+    'quarantines an inconsistency and keeps the staging copy when $name',
+    async ({ code, arrange }) => {
+      const id = await issuedDocument();
+      await arrange(id);
+      const stored = [...gcs.objects.keys()];
+
+      await sweep(30);
+
+      const after = await state(id);
+      expect(after.publication).toBe('QUARANTINED');
+      expect(after.code).toBe(code);
+      expect(after.staged).toEqual(['XML']);
+      expect([...gcs.objects.keys()]).toEqual(stored);
+      expect(logged).toEqual([
+        `E-invoice publication quarantined: document ${id}, rule ${code}.`,
+      ]);
+    },
+  );
+
   /** The metadata a lost upload had already stored. */
   function bindingFor(key: string) {
     return {
