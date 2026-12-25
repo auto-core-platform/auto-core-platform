@@ -1,6 +1,11 @@
-import { Prisma } from '@prisma/client';
+import { CreditNoteStatus, InvoiceTaxMode, Prisma } from '@prisma/client';
+import { CreditNotesService } from '../credit-notes/credit-notes.service.js';
+import { einvoiceProfiles } from '../finance/einvoice/einvoice-profile.registry.js';
+import { invoiceInput } from '../finance/einvoice/einvoice-standard-invoice.spec.support.js';
+import { VehicleSaleFinalizeService } from '../vehicle-stock/vehicle-sale-finalize.service.js';
 import {
   assertEInvoiceIssuanceAllowed,
+  E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE,
   E_INVOICE_PROFILE_INACTIVE_CODE,
   E_INVOICE_PROFILE_UNSUPPORTED_CODE,
   E_INVOICE_REVIEW_REQUIRED_CODE,
@@ -361,5 +366,190 @@ describe('assertEInvoiceIssuanceAllowed', () => {
 
   it('does not find a legal entity of another tenant', async () => {
     await expect(issue(null)).rejects.toThrow('Legal entity not found');
+  });
+});
+
+const [zugferd] = einvoiceProfiles;
+const tenantId = 'tenant-1';
+const buyer = { id: 'customer-1', type: 'COMPANY', address_country: 'DE' };
+const supplyDate = new Date('2027-01-08T00:00:00Z');
+const ownership = { siteId: 'site-1', legalEntityId: 'le-1' };
+
+/** A German seller whose buyer mandates a structured profile, plus every table that hands out numbers. */
+function numberingDatabase() {
+  return {
+    legalEntity: {
+      findFirst: jest.fn(async () => ({
+        country_iso: 'DE',
+        eInvoiceSetting: { entitled: true, enabled: true },
+        eInvoiceApprovals: [],
+        eInvoiceRecipients: [{ required_profile: zugferd.profileCode }],
+      })),
+    },
+    invoiceSequence: { upsert: jest.fn() },
+    creditNoteSequence: { upsert: jest.fn() },
+    legalEntityFinanceSettings: { findFirst: jest.fn(), update: jest.fn() },
+  };
+}
+
+type Database = ReturnType<typeof numberingDatabase>;
+
+const transactionOn = (tx: object) =>
+  jest.fn(async (run: (client: object) => Promise<unknown>) => run(tx));
+
+const stub = (service: object, method: string, result: unknown) =>
+  jest
+    .spyOn(service, method)
+    .mockImplementation(() => result);
+
+/** The real finalize of a margin vehicle sale; only the locked draft it starts from is given. */
+function marginVehicleSale(db: Database) {
+  const invoice = { id: 'invoice-1', invoice_number: null };
+  const tx = {
+    ...db,
+    vehicleSale: { findFirst: jest.fn(async () => ({ customer: buyer })) },
+    financeSettings: { findFirst: jest.fn(async () => null) },
+    revenueGroup: { findMany: jest.fn(async () => []) },
+    invoice: {
+      create: jest.fn(async () => invoice),
+      updateMany: jest.fn(),
+    },
+  };
+  const service = new VehicleSaleFinalizeService(
+    { $transaction: transactionOn(tx) } as never,
+    { getTenantId: async () => tenantId } as never,
+    { getSiteId: async () => ownership.siteId } as never,
+    {} as never,
+    {} as never,
+    {
+      lockInvoiceRow: jest.fn(),
+      prepareV2Snapshot: jest.fn(async () => ({
+        snapshot: { tax_mode: InvoiceTaxMode.MARGIN_SCHEME },
+        ownership,
+        supplyTo: supplyDate,
+      })),
+    } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  stub(
+    service,
+    'lockAndMarkInvoiced',
+    Promise.resolve({
+      sale: { sale_price: new Prisma.Decimal(100), trade_in_purchase_id: null },
+      persistedSiteId: ownership.siteId,
+      commitmentContext: { ownership },
+      invoiceDate: supplyDate,
+      figures: {
+        standard: false,
+        netAmount: new Prisma.Decimal(100),
+        vatAmount: new Prisma.Decimal(0),
+        vatRate: new Prisma.Decimal(19),
+      },
+    }),
+  );
+  return {
+    issue: () => service.finalize('sale-1'),
+    numberWrite: tx.invoice.updateMany,
+  };
+}
+
+/** The real finalize of a credit note whose original margin invoice is already issued. */
+function marginCredit(db: Database) {
+  const original = {
+    id: 'invoice-1',
+    invoice_number: 'RE-2027-0001',
+    tax_mode: InvoiceTaxMode.MARGIN_SCHEME,
+    date: supplyDate,
+    supply_date_to: supplyDate,
+    total_gross: new Prisma.Decimal(100),
+    customer: buyer,
+    snapshot: {
+      ...invoiceInput(zugferd).snapshot,
+      tax_mode: InvoiceTaxMode.MARGIN_SCHEME,
+    },
+  };
+  const tx = {
+    ...db,
+    $queryRaw: jest.fn(async () => [{ id: ownership.siteId, is_active: true }]),
+    site: { findFirst: jest.fn(async () => ({ timezone: 'Europe/Berlin' })) },
+    invoice: { findFirstOrThrow: jest.fn(async () => original) },
+    invoiceWriteOff: {
+      aggregate: jest.fn(async () => ({ _sum: { amount: null } })),
+    },
+    creditNote: {
+      findMany: jest.fn(async () => []),
+      updateMany: jest.fn(),
+    },
+  };
+  const service = new CreditNotesService(
+    {
+      creditNote: { findFirst: jest.fn(async () => null) },
+      $transaction: transactionOn(tx),
+    } as never,
+    { getTenantId: async () => tenantId } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  stub(
+    service,
+    'loadCreditNote',
+    Promise.resolve({
+      id: 'cn-1',
+      site_id: ownership.siteId,
+      legal_entity_id: ownership.legalEntityId,
+      original_invoice_id: original.id,
+      status: CreditNoteStatus.DRAFT,
+      date: supplyDate,
+      reason: 'Storno',
+      version: 1,
+      items: [],
+    }),
+  );
+  // The draft's lines and limits are not under test; the gate and the numbering that follow are.
+  for (const method of [
+    'assertCreditWriteAccess',
+    'lockOriginalInvoice',
+    'assertCreditDatesAllowed',
+  ]) {
+    stub(service, method, Promise.resolve());
+  }
+  stub(service, 'loadPriorCredits', Promise.resolve([]));
+  stub(service, 'loadPriorCreditTaxBuckets', Promise.resolve([]));
+  stub(service, 'validateDraftLinesWithinRemaining', undefined);
+  stub(service, 'isFullCreditDraft', true);
+  stub(service, 'buildDraftItemPayloads', {
+    totals: {
+      net: new Prisma.Decimal(100),
+      tax: new Prisma.Decimal(0),
+      gross: new Prisma.Decimal(100),
+    },
+    itemPayloads: [],
+  });
+  return {
+    issue: () =>
+      service.finalize('cn-1', { idempotencyKey: 'key', expectedVersion: 1 }),
+    numberWrite: tx.creditNote.updateMany,
+  };
+}
+
+describe('margin scheme issuance on the real paths (AUT-4293)', () => {
+  it.each([
+    ['a margin vehicle sale', marginVehicleSale],
+    ['the credit of a margin invoice', marginCredit],
+  ])('EI11: blocks %s before numbering', async (_label, arrange) => {
+    const db = numberingDatabase();
+    const { issue, numberWrite } = arrange(db);
+
+    await expect(issue()).rejects.toMatchObject({
+      response: { code: E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE },
+    });
+
+    expect(db.invoiceSequence.upsert).not.toHaveBeenCalled();
+    expect(db.creditNoteSequence.upsert).not.toHaveBeenCalled();
+    expect(db.legalEntityFinanceSettings.update).not.toHaveBeenCalled();
+    expect(numberWrite).not.toHaveBeenCalled();
   });
 });

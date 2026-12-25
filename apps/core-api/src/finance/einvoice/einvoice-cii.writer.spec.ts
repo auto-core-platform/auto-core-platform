@@ -1,9 +1,5 @@
-import { InvoiceTaxMode, type Prisma } from '@prisma/client';
+import { InvoiceTaxMode } from '@prisma/client';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import {
-  assertEInvoiceIssuanceAllowed,
-  E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE,
-} from '../../e-invoice/e-invoice-issuance.gate.js';
 import { serializeStandardInvoice } from './einvoice-cii.writer.js';
 import { einvoiceProfiles } from './einvoice-profile.registry.js';
 import type { EInvoiceStandardInvoiceInput } from './einvoice-standard-invoice.js';
@@ -35,27 +31,6 @@ function transaction(xml: string) {
     parseTagValue: false,
   });
   return parser.parse(xml).CrossIndustryInvoice.SupplyChainTradeTransaction;
-}
-
-/** A German seller under a mandate, so that the gate takes the structured route. */
-function issueStructured(taxMode: InvoiceTaxMode) {
-  const tx = {
-    legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({
-        country_iso: 'DE',
-        eInvoiceSetting: { entitled: true, enabled: true },
-        eInvoiceApprovals: [],
-        eInvoiceRecipients: [{ required_profile: zugferd.profileCode }],
-      }),
-    },
-  } as unknown as Prisma.TransactionClient;
-  return assertEInvoiceIssuanceAllowed(tx, {
-    tenantId: 'tenant-1',
-    legalEntityId: 'le-1',
-    customer: { id: 'c-1', type: 'COMPANY', address_country: 'DE' },
-    supplyDate: new Date('2027-01-08T00:00:00Z'),
-    taxMode,
-  });
 }
 
 describe('STANDARD invoice to CII (AUT-4293)', () => {
@@ -239,39 +214,16 @@ describe('STANDARD invoice to CII (AUT-4293)', () => {
       serializeStandardInvoice(input);
     }
   };
-  const marginBlocked = {
-    response: { code: E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE },
-  };
-  const noXml = {
-    reason: 'MARGIN_SCHEME',
-    message: expect.not.stringContaining(SENTINEL),
-  };
-  it.each<[string, () => Promise<unknown>, object]>([
-    [
-      'a margin invoice at issuance',
-      () => issueStructured(InvoiceTaxMode.MARGIN_SCHEME),
-      marginBlocked,
-    ],
-    [
-      // The credit service passes the tax mode of the original invoice.
-      'a credit of a margin invoice at issuance',
-      () => issueStructured(InvoiceTaxMode.MARGIN_SCHEME),
-      marginBlocked,
-    ],
-    [
-      'a serializer fixture in margin mode',
-      serializeFixture({ tax_mode: InvoiceTaxMode.MARGIN_SCHEME, margin }),
-      noXml,
-    ],
-    [
-      'a serializer fixture with stray margin data',
-      serializeFixture({ margin }),
-      noXml,
-    ],
+  it.each([
+    ['in margin mode', { tax_mode: InvoiceTaxMode.MARGIN_SCHEME, margin }],
+    ['with stray margin data', { margin }],
   ])(
-    'EI11: blocks %s and leaks no private margin data',
-    async (_label, run, expected) => {
-      await expect(run()).rejects.toMatchObject(expected);
+    'EI11: writes no XML for a serializer fixture %s',
+    async (_label, fields) => {
+      await expect(serializeFixture(fields)()).rejects.toMatchObject({
+        reason: 'MARGIN_SCHEME',
+        message: expect.not.stringContaining(SENTINEL),
+      });
     },
   );
 
