@@ -62,7 +62,7 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 
 - In every movement the sum of the lines equals the sum of the tenders.
 - `payments` gets the nullable column `cash_movement_id`. There is one payment row per invoice **and** payment kind, because `Payment.method` has one value. Its idempotency key is the key of the movement plus a running number. Cash is assigned first, to the invoices in the order shown.
-- Amounts, times, references, request and answer of a movement never change, and no row is deleted. Only the closing number, the export state and a late TSE answer are filled in, each once.
+- From `PENDING` on, amounts, times, references and request of a movement never change, and no row is deleted. Only the signing state (along the table in slice 3), the answer, the closing number, the export state and one late TSE answer are filled in.
 - Every table has `tenant_id` and the site.
 - Setting the mode asks how the company is taxed. For a company taxed on payments received (§ 20 UStG) the mode is refused with a clear message.
 
@@ -76,7 +76,8 @@ Contract: [SIGN DE 2.2.3](https://workspace.fiskaly.com/specs/sign-de-v2.json), 
 - Time limit for signing 5 seconds, for the TSS setup at least 30 seconds.
 - Key, secret and admin PIN are stored as secrets on the server, never in the browser, a log or the database in plain text.
 - Automated tests use recorded, synthetic answers. No live call in CI. `LIVE` needs its own switch.
-- The answer's environment must match the register. A `TEST` answer never settles an invoice of a `LIVE` register.
+- The answer's environment must match the register. ACP checks it when the register is set up and in the answer to the **start**, before money is taken. On a mismatch the payment dialog is refused.
+- If the end call is rejected (4xx) or answers with the wrong environment, the movement becomes `UNSIGNED_TSE_FAILURE` with the error text, and an admin is alerted.
 - A `TEST` register works only in a non-production ACP environment or in a tenant marked as test tenant. Elsewhere a payment on it is refused: `422 FISCAL_REGISTER_NOT_LIVE`.
 - ACP warns an owner when the certificate of a TSS ends within 90 days or is no longer valid.
 
@@ -95,7 +96,11 @@ Contract: [SIGN DE 2.2.3](https://workspace.fiskaly.com/specs/sign-de-v2.json), 
 3. With "Bezahlt" ACP locks the invoices, checks the open balances and stores the lines, tenders and payments as `PENDING`. Only then it finishes the TSE transaction (`FINISHED`, revision 2).
 4. With the signature the movement becomes `SIGNED` and the payments `SETTLED`. ACP creates the receipt.
 
-Closing the dialog, or 15 minutes without input, sends `CANCELLED`. A cancelled movement stays visible and is part of the export. A day cannot be closed while a transaction of the register is open.
+Closing the dialog, or 15 minutes without input, sends `CANCELLED`. If this call fails, the movement still becomes `CANCELLED` in ACP.
+
+The consecutive number is given when the `DRAFT` is created and is never reused. A `CANCELLED` movement keeps its number, belongs to the closing of its period, is exported as `AVBelegabbruch` with 0.00 and is not part of the totals.
+
+A day cannot be closed while a movement of the register is `DRAFT` or `PENDING` **in ACP**. A transaction that is open only at the provider because of a TSE failure does not block the closing; ACP cancels it when the TSE is back.
 
 | Signing state | Meaning | Payment |
 |---|---|---|
@@ -105,7 +110,7 @@ Closing the dialog, or 15 minutes without input, sends `CANCELLED`. A cancelled 
 | `UNSIGNED_TSE_FAILURE` | TSE failed, final | `SETTLED` |
 | `CANCELLED` | Abandoned, no money taken | none |
 
-`UNKNOWN` and `SETTLED_EXTERNAL` are not used in this mode. A job completes `PENDING` movements after a crash: it reads the transaction by its id and sets one of the two final states. An invoice is therefore never left without a decision.
+`UNKNOWN` and `SETTLED_EXTERNAL` are not used in this mode. A job completes `PENDING` movements after a crash: it reads the transaction by its id and sets one of the two final states. If the transaction is still `ACTIVE`, the TSE is reachable and no receipt with "TSE ausgefallen" was issued, the job sends the stored end request once more. This completes the same transaction. Otherwise the movement becomes `UNSIGNED_TSE_FAILURE`. An invoice is therefore never left without a decision.
 
 Rules:
 
@@ -113,7 +118,7 @@ Rules:
 - `STANDARD` and `MARGIN_SCHEME` invoices are both allowed, because the payment has no VAT. `assertSettlementInvoiceSlice` is opened for `MARGIN_SCHEME` in this mode; the Austrian path stays `STANDARD` only.
 - The movement refers to every invoice number (`ExterneRechnung`) with date and amount.
 - **Cash of EUR 10,000 or more** in one receipt, or for one invoice added over all its payments: a clear warning and a required confirmation that the duties of the money laundering law were checked. This is a reminder, not the check itself.
-- **Correction:** a mistake is corrected by a new signed movement with a reason. It refers to the original (`corrects_movement_id`, in the export `BON_STORNO = 1` and a reference of type `Transaktion`), with the same business cases, VAT keys and payment kinds and reversed signs. The original payments become `REVERSED` with `reversed_at`, and the invoices are open again. Only a whole movement can be corrected, and only once. The correction belongs to the current open period, also when the original day is closed.
+- **Correction:** a mistake is corrected by a new signed movement with a reason. It refers to the original (`corrects_movement_id`, in the export `BON_STORNO = 1` and a reference of type `Transaktion`), with the same business cases, VAT keys and payment kinds and reversed signs. A correction creates **no** payment rows. The original payments stay `SETTLED` while the correction is `PENDING` and become `REVERSED` with `reversed_at` in the same database transaction that sets the correction to `SIGNED` or `UNSIGNED_TSE_FAILURE`; then the invoices are open again. A correction of a refund makes the customer credit available again. Only a whole movement can be corrected, and only once. A correction itself cannot be corrected; the payment is taken again. The correction belongs to the current open period, also when the original day is closed.
 - Agents and MCP tools cannot take, refund or correct register payments (`HUMAN_ONLY`).
 
 ### Receipt
@@ -130,12 +135,12 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 
 ### The TSE Is Not Reachable
 
-- If the start of the transaction fails, the dialog stays usable and the end is tried as well.
+- If the start fails, the dialog stays usable. With "Bezahlt" ACP first repeats the start with the same transaction id (revision 1) and then sends the end (revision 2). If the start fails again, the movement becomes `UNSIGNED_TSE_FAILURE`. The start time of the movement stays the time the dialog was opened; the TSE times are printed as the TSE returned them.
 - After the time limit at the end ACP asks once for the transaction by its id. If there is still no signature, the movement becomes `UNSIGNED_TSE_FAILURE` and the payment **counts**, because the money has been taken.
 - The receipt says "TSE ausgefallen". Date and time come from ACP.
 - ACP opens an entry in `register_outages` and closes it with the next successful signature. Everybody at the register sees that the TSE is down.
 - When the TSE is back, a transaction that is still `ACTIVE` there is set to `CANCELLED`. The movement keeps its error text for the export.
-- If it turns out later that the provider had finished the transaction, its answer is added to the movement once, with the time it was found. A payment that was never signed is **not** signed later.
+- If it turns out later that the provider had finished the transaction, its answer is added to the movement once, with the time it was found. The state stays `UNSIGNED_TSE_FAILURE`, because the receipt said so. A closing that was already sent is not changed; the TSE export contains the signature. A payment that was never signed is **not** signed later.
 
 **ACP or the internet is down:** the site writes receipts by hand. Afterwards each one is entered as a "Nacherfassung": a new movement in the **current** open period, signed now with the real TSE times. The original time and the number of the paper receipt are extra fields and appear in the export. The outage is logged with start, end and reason. This is different from the case above, where ACP had recorded the payment in time.
 
@@ -157,6 +162,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 ## Slice 5: Count and Daily Closing
 
 - Expected cash = opening cash of the period + all cash movements of the open period. It is visible at any time. A new register opens with 0.00.
+- Starting the closing locks the register for new movements. Count, difference movement and closing are one step. If the user cancels the step, the lock ends and nothing is stored.
 - The user counts by coins and notes or enters the total. A difference needs a note and creates a movement `DifferenzSollIst`. It is the **last movement of the period being closed**.
 - Opening cash of the next period = counted cash of this closing.
 - The closing gets the next number of the register and contains totals per payment kind, business case and user, and the number of unsigned movements.
@@ -204,7 +210,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 | 13 | Cash payment 100.00 on day 1, day closed, corrected on day 2 | Movement −100.00 on day 2 with reference; day 1 unchanged; invoice open again; a second correction is refused |
 | 14 | Credit note 30.00 paid out in cash | Signed movement −30.00 on the day of the payout |
 | 15 | 6,000.00 and later 4,500.00 cash for the same car invoice; or two invoices of 6,000.00 in one cash receipt | Warning at the second payment; warning |
-| 16 | Provider answers from the test environment for a live register | Refused, invoice stays open |
+| 16 | Start is answered from the test environment for a live register | Dialog refused, no money taken, invoice stays open |
 | 17 | Transfer of a closing to the export API fails | Register works on, transfer repeated, state visible |
 | 18 | Period with an unsigned movement | Movement is in the export with its error text |
 | 19 | User without access to the site | Not found |
@@ -215,7 +221,8 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 | 24 | Paper receipt from a day that is already closed is entered later | Movement in the current period, signed now, original time and number kept |
 | 25 | Printer not working | Logged with reason, payment finished, electronic receipt still possible |
 | 26 | Export API answers `ERROR` for a closing | Shown with reason, sent again after correction, movements unchanged |
-| 27 | Company taxed on payments received | Mode refused |
+| 27 | TSE fails after the start; the day is closed before it is back | Closing works, next day can start, the open transaction is cancelled later |
+| 28 | Company taxed on payments received | Mode refused |
 
 ## Out of Scope
 
