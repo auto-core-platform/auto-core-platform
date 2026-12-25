@@ -27,6 +27,20 @@ type Booking = {
   reference: string;
 };
 
+/** A day `monthsBack` months before the current one, so the whole scenario stays in the past; day 0 ends the month before. */
+const pastDay = (monthsBack: number, day: number) => {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsBack, day),
+  )
+    .toISOString()
+    .slice(0, 10);
+};
+// Invoices are issued first; a payment can be exported in one month and reversed in the next.
+const INVOICE_DAY = pastDay(3, 1);
+const EARLIER = 2;
+const LATEST = 1;
+
 const unquote = (value: string) => value.replace(/^"|"$/g, '');
 
 /** The customer account balance of the file: debits (S) less credits (H). */
@@ -88,7 +102,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
     await prisma.invoice.update({
       where: { id: created.id },
       data: {
-        date: new Date('2026-02-01T00:00:00.000Z'),
+        date: new Date(`${INVOICE_DAY}T00:00:00.000Z`),
         items: {
           create: {
             tenant_id: tenantId,
@@ -117,7 +131,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       .send(body)
       .expect((res) => expect(res.status).toBeLessThan(300));
 
-  const pay = (invoiceId: string, amount: string, bookingDate = '2026-03-10') =>
+  const pay = (invoiceId: string, amount: string, bookingDate = pastDay(EARLIER, 10)) =>
     post(`/api/invoices/${invoiceId}/transfer-payments`, {
       idempotencyKey: randomUUID(),
       bookingDate,
@@ -145,14 +159,14 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
     });
   }
 
-  const period = (month: string) => ({
+  const period = (monthsBack: number) => ({
     legalEntityId: entityId,
-    dateFrom: `2026-${month}-01`,
-    dateTo: `2026-${month}-30`,
+    dateFrom: pastDay(monthsBack, 1),
+    dateTo: pastDay(monthsBack - 1, 0),
   });
 
-  async function preview(month = '04', token = admin) {
-    await closeFinancePeriod(base, tenantId, '2026-04-30');
+  async function preview(month = LATEST, token = admin) {
+    await closeFinancePeriod(base, tenantId, pastDay(0, 0));
     return request(app.getHttpServer())
       .post(`${EXPORTS}/preview`)
       .set('Authorization', token)
@@ -160,7 +174,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
   }
 
   /** Writes the month and returns the booking lines of the DATEV file. */
-  async function exportMonth(month: string): Promise<Booking[]> {
+  async function exportMonth(month: number): Promise<Booking[]> {
     const previewed = await preview(month);
     expect(previewed.body.blockers).toEqual([]);
     const generated = await post(EXPORTS, {
@@ -204,7 +218,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
     const transfer = await fixture.transfer('RE-4531-1 RE-4531-2', 200);
     await prisma.bankTransaction.update({
       where: { id: transfer.id },
-      data: { booking_date: new Date('2026-04-10T00:00:00.000Z') },
+      data: { booking_date: new Date(`${pastDay(LATEST, 10)}T00:00:00.000Z`) },
     });
     await post(`/api/bank-reconciliation/transactions/${transfer.id}/confirm`, {
       expectedVersion: 1,
@@ -214,7 +228,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       ],
     });
 
-    const bookings = await exportMonth('04');
+    const bookings = await exportMonth(LATEST);
 
     // Invoice 120.00 (debit, exported with the invoice) less the payment leaves 0.00.
     expect(bookings).toEqual(
@@ -239,7 +253,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
     expect(120 + balanceOf(bookings, 'RE-4531-1')).toBe(0);
     expect(-balanceOf(bookings)).toBe(200);
     // Written once: a second run of the same month has nothing left.
-    expect((await preview('04')).body.rowCount).toBe(0);
+    expect((await preview()).body.rowCount).toBe(0);
   });
 
   it('books a credit refund and an offset once each', async () => {
@@ -255,7 +269,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       data: { total_gross: 70 },
     });
     const credit = {
-      bookingDate: '2026-04-15',
+      bookingDate: pastDay(LATEST, 15),
       amount: '50.00',
     };
     await post(`/api/invoices/${refunded.id}/credit-payouts`, {
@@ -269,7 +283,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       targetInvoiceId: target.id,
     });
 
-    const bookings = await exportMonth('04');
+    const bookings = await exportMonth(LATEST);
 
     expect(bookings).toHaveLength(3);
     expect(bookings).toEqual(
@@ -303,10 +317,10 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
     await fromAcp();
     const paid = await invoice('RE-4531-6');
     await pay(paid.id, '120.00');
-    const booked = await exportMonth('03');
-    await reverse(paid.id, '2026-04-05');
+    const booked = await exportMonth(EARLIER);
+    await reverse(paid.id, pastDay(LATEST, 5));
 
-    const countered = await exportMonth('04');
+    const countered = await exportMonth(LATEST);
 
     expect(booked).toEqual([
       expect.objectContaining({ side: 'H', amount: '120.00' }),
@@ -338,12 +352,12 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
           currency: 'EUR',
           idempotency_key: randomUUID(),
           request_hash: 'register',
-          createdAt: new Date('2026-04-10T10:00:00.000Z'),
+          createdAt: new Date(`${pastDay(LATEST, 10)}T10:00:00.000Z`),
         },
       });
     }
 
-    const previewed = await preview('04');
+    const previewed = await preview();
 
     expect(previewed.body.rowCount).toBe(0);
     expect(previewed.body.blockers).toEqual([]);
@@ -352,9 +366,9 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
   it('blocks the first export with a bank payment until accounting chose where it comes from', async () => {
     await useProfile({ customerOffsetAccount: CLEARING });
     const paid = await invoice('RE-4531-8');
-    await pay(paid.id, '120.00', '2026-04-10');
+    await pay(paid.id, '120.00', pastDay(LATEST, 10));
 
-    const previewed = await preview('04');
+    const previewed = await preview();
 
     expect(previewed.body.blockers).toEqual([
       expect.objectContaining({
@@ -371,25 +385,25 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
     });
     const source = await invoice('RE-4531-9');
     const target = await invoice('RE-4531-10', 70);
-    await pay(source.id, '120.00', '2026-04-10');
+    await pay(source.id, '120.00', pastDay(LATEST, 10));
     await prisma.invoice.update({
       where: { id: source.id },
       data: { total_gross: 70 },
     });
     await post(`/api/invoices/${source.id}/credit-offsets`, {
       idempotencyKey: randomUUID(),
-      bookingDate: '2026-04-15',
+      bookingDate: pastDay(LATEST, 15),
       amount: '50.00',
       targetInvoiceId: target.id,
     });
 
-    const bookings = await exportMonth('04');
+    const bookings = await exportMonth(LATEST);
 
     expect(bookings.map((row) => row.contra)).toEqual([CLEARING, CLEARING]);
     const missing = await request(app.getHttpServer())
       .get(NOT_EXPORTED)
       .set('Authorization', admin)
-      .query(period('04'))
+      .query(period(LATEST))
       .expect(200);
     expect(missing.body).toEqual([]);
   });
@@ -397,6 +411,6 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
   it('refuses the preview for SALES', async () => {
     await fromAcp();
 
-    expect((await preview('04', sales)).status).toBe(403);
+    expect((await preview(LATEST, sales)).status).toBe(403);
   });
 });
