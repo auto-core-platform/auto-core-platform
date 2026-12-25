@@ -30,6 +30,50 @@ export class ImportStockValueTotalsDto {
   difference!: string | null;
 }
 
+export class ImportVehicleStockGroupDto {
+  @ApiProperty()
+  site_code!: string;
+
+  @ApiProperty({ description: 'USED, NEW or DEMO.' })
+  inventory_role!: string;
+
+  @ApiProperty({ description: 'Tax basis of the purchase.' })
+  tax_basis!: string;
+
+  @ApiProperty()
+  count!: number;
+
+  @ApiProperty({ description: 'Purchase price as in the file (two decimals).' })
+  purchase_price!: string;
+
+  @ApiProperty({
+    description: 'Price without deductible VAT plus cost rows (two decimals).',
+  })
+  net_value!: string;
+
+  @ApiProperty()
+  without_price!: number;
+}
+
+export class ImportVehicleStockCarDto {
+  @ApiProperty()
+  external_id!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  vin!: string | null;
+
+  @ApiProperty()
+  days_in_stock!: number;
+}
+
+export class ImportVehicleStockTotalsDto {
+  @ApiProperty({ type: [ImportVehicleStockGroupDto] })
+  groups!: ImportVehicleStockGroupDto[];
+
+  @ApiProperty({ type: [ImportVehicleStockCarDto] })
+  cars_without_price!: ImportVehicleStockCarDto[];
+}
+
 export class ImportDocumentTotalsAmountsDto {
   @ApiProperty()
   row_count!: number;
@@ -202,6 +246,9 @@ export class ImportJobTotalsDto {
     additionalProperties: { type: 'number' },
   })
   custom_field_counts?: Record<string, number>;
+
+  @ApiProperty({ type: ImportVehicleStockTotalsDto, required: false })
+  vehicle_stock?: ImportVehicleStockTotalsDto;
 
   @ApiPropertyOptional({ type: () => ImportOpenItemsComparisonDto })
   open_items_comparison?: ImportOpenItemsComparisonDto;

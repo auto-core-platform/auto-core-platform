@@ -704,6 +704,91 @@
     "de": "Ein Pflichtwert fehlt. Bitte ergänzen Sie die fehlende Angabe in dieser Zeile.",
     "public": true
   },
+  "IMPORT_VEHICLE_STOCK_ALREADY_IN_STOCK": {
+    "en": "This car is already in stock.",
+    "de": "Dieses Auto ist bereits im Bestand.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_CAR_CLOSED": {
+    "en": "This car is no longer unsold in this stock.",
+    "de": "Dieses Auto ist nicht mehr unverkauft im Bestand.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_COST_BEFORE_RECEIPT": {
+    "en": "The posting date is before the receipt date of the car.",
+    "de": "Das Buchungsdatum liegt vor dem Eingangsdatum des Autos.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_DATE_AFTER_CUTOVER": {
+    "en": "The date is after the cutover date.",
+    "de": "Das Datum liegt nach dem Stichtag.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_DUPLICATE_VEHICLE": {
+    "en": "This car is already in an earlier row of the file.",
+    "de": "Dieses Auto steht schon in einer früheren Zeile der Datei.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_FLEET_CAR": {
+    "en": "Own rental and courtesy cars are fleet cars, not stock for sale.",
+    "de": "Eigene Miet- und Ersatzwagen gehören zum Fuhrpark, nicht zum Verkaufsbestand.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_NEGATIVE_COST_BASIS": {
+    "en": "The costs would bring the value of the car below zero.",
+    "de": "Die Kosten würden den Wert des Autos unter null bringen.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_NEW_FROM_PRIVATE": {
+    "en": "A new or demo car bought from a private person is sold with standard VAT.",
+    "de": "Ein Neu- oder Vorführwagen von privat wird mit Regelbesteuerung verkauft.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_NO_LOT": {
+    "en": "The site has no matching vehicle lot.",
+    "de": "Der Standort hat keinen passenden Fahrzeugstellplatz.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_NO_PRICE": {
+    "en": "No purchase price yet. Check that the car is really there.",
+    "de": "Noch kein Einkaufspreis. Bitte prüfen, ob das Auto wirklich da ist.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_OTHER_VAT_RATE": {
+    "en": "The gross price differs from the seller invoice (16 % VAT in 2020).",
+    "de": "Der Bruttopreis weicht von der Verkäuferrechnung ab (16 % USt 2020).",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_SELLER_UNKNOWN": {
+    "en": "No seller given. The car is imported with \"seller unknown\".",
+    "de": "Kein Verkäufer angegeben. Das Auto wird mit „Verkäufer unbekannt“ importiert.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_SOLD_BEFORE": {
+    "en": "This car was already sold in the system.",
+    "de": "Dieses Auto wurde bereits im System verkauft.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_UNKNOWN_OPENING": {
+    "en": "This car is not imported as opening stock yet.",
+    "de": "Dieses Auto ist noch nicht als Anfangsbestand importiert.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_UNKNOWN_SELLER": {
+    "en": "The seller was not found. Import the supplier or customer first.",
+    "de": "Der Verkäufer wurde nicht gefunden. Bitte zuerst Lieferant oder Kunde importieren.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_UNKNOWN_VEHICLE": {
+    "en": "The vehicle was not found. Import the vehicle first.",
+    "de": "Das Fahrzeug wurde nicht gefunden. Bitte zuerst das Fahrzeug importieren.",
+    "public": true
+  },
+  "IMPORT_VEHICLE_STOCK_YEAR_UNKNOWN": {
+    "en": "The model year of this car is unknown.",
+    "de": "Das Baujahr dieses Autos ist unbekannt.",
+    "public": true
+  },
   "IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED": {
     "en": "The supplier account number is missing. Enter it for this row.",
     "de": "Die Kontonummer des Lieferanten fehlt. Bitte ergänzen Sie sie in dieser Zeile.",

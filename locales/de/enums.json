@@ -238,7 +238,9 @@
     "LEGACY_SERVICE_ORDER": "Altbelege Aufträge",
     "OPEN_WORKSHOP_ORDER": "Offene Werkstattaufträge",
     "VEHICLE_NOTICE": "Fahrzeughinweise",
-    "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
+    "STOCK_OPENING_BALANCE": "Eröffnungsbestand",
+    "VEHICLE_STOCK_OPENING": "Fahrzeugbestand (Anfang)",
+    "VEHICLE_STOCK_OPENING_COST": "Fahrzeugkosten (Anfang)"
   },
   "importField": {
     "legacyOpenItem": {
@@ -372,6 +374,27 @@
       "superseded_by_external_id": "Ersetzt durch",
       "core_charge_net": "Altteilpfand (netto)",
       "is_core_part": "Pfandteil"
+    },
+    "vehicleStockOpening": {
+      "external_id": "Bestandszeile-Nr",
+      "vehicle_external_id": "Fahrzeug-Nr",
+      "site_code": "Standort-Code",
+      "location_code": "Stellplatz-Code",
+      "inventory_role": "Fahrzeugart",
+      "tax_basis": "Steuerfall",
+      "received_on": "Eingangsdatum",
+      "purchase_price": "Einkaufspreis",
+      "seller_vendor_external_id": "Lieferanten-Nr",
+      "seller_customer_external_id": "Kunden-Nr",
+      "seller_invoice_number": "Rechnungsnummer Verkäufer"
+    },
+    "vehicleStockOpeningCost": {
+      "external_id": "Kostenzeile-Nr",
+      "opening_external_id": "Bestandszeile-Nr",
+      "posting_date": "Buchungsdatum",
+      "amount": "Betrag netto",
+      "cost_category": "Kostenart",
+      "notes": "Notiz"
     }
   },
   "documentBrandAssetState": {

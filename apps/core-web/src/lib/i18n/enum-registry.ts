@@ -21,6 +21,8 @@ const IMPORT_FIELD_SEGMENTS = {
   PART: 'part',
   TYRE_SET: 'tyreSet',
   LEGACY_OPEN_ITEM: 'legacyOpenItem',
+  VEHICLE_STOCK_OPENING: 'vehicleStockOpening',
+  VEHICLE_STOCK_OPENING_COST: 'vehicleStockOpeningCost',
 } as const satisfies Partial<Record<ImplementedImportEntityType, keyof typeof deEnums.importField>>
 
 export type ImportEntityTypeUi = keyof typeof IMPORT_FIELD_SEGMENTS

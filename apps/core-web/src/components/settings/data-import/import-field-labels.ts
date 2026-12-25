@@ -440,6 +440,29 @@ export const LEGACY_OPEN_ITEM_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'legal_hold', required: false, headerAliases: ['legal_hold'] },
 ]
 
+export const VEHICLE_STOCK_OPENING_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id'] },
+  { key: 'vehicle_external_id', required: true, headerAliases: ['vehicle_external_id'] },
+  { key: 'site_code', required: true, headerAliases: ['site_code'] },
+  { key: 'location_code', required: false, headerAliases: ['location_code'] },
+  { key: 'inventory_role', required: true, headerAliases: ['inventory_role'] },
+  { key: 'tax_basis', required: true, headerAliases: ['tax_basis'] },
+  { key: 'received_on', required: true, headerAliases: ['received_on'] },
+  { key: 'purchase_price', required: true, headerAliases: ['purchase_price'] },
+  { key: 'seller_vendor_external_id', required: false, headerAliases: ['seller_vendor_external_id'] },
+  { key: 'seller_customer_external_id', required: false, headerAliases: ['seller_customer_external_id'] },
+  { key: 'seller_invoice_number', required: false, headerAliases: ['seller_invoice_number'] },
+]
+
+export const VEHICLE_STOCK_OPENING_COST_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id'] },
+  { key: 'opening_external_id', required: true, headerAliases: ['opening_external_id'] },
+  { key: 'posting_date', required: true, headerAliases: ['posting_date'] },
+  { key: 'amount', required: true, headerAliases: ['amount'] },
+  { key: 'cost_category', required: true, headerAliases: ['cost_category'] },
+  { key: 'notes', required: false, headerAliases: ['notes'] },
+]
+
 const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[]> = {
   CUSTOMER: CUSTOMER_IMPORT_FIELDS,
   VEHICLE: VEHICLE_IMPORT_FIELDS,
@@ -449,6 +472,8 @@ const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[
   PART: PART_IMPORT_FIELDS,
   TYRE_SET: TYRE_SET_IMPORT_FIELDS,
   LEGACY_OPEN_ITEM: LEGACY_OPEN_ITEM_IMPORT_FIELDS,
+  VEHICLE_STOCK_OPENING: VEHICLE_STOCK_OPENING_IMPORT_FIELDS,
+  VEHICLE_STOCK_OPENING_COST: VEHICLE_STOCK_OPENING_COST_IMPORT_FIELDS,
 }
 
 export function getImportFieldsForEntity(entityType: ImportEntityTypeUi): ImportFieldDefinition[] {

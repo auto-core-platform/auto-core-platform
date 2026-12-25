@@ -424,6 +424,7 @@ export const ENTITY_ACTION_IDS = {
   vehiclePurchaseBack: 'vehiclePurchase.back',
   vehiclePurchaseReceive: 'vehiclePurchase.receive',
   vehiclePurchaseReverse: 'vehiclePurchase.reverse',
+  vehiclePurchaseAddPrice: 'vehiclePurchase.addPrice',
   vehiclePurchaseConfirmTax: 'vehiclePurchase.confirmTax',
   vehicleSaleBack: 'vehicleSale.back',
   vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
