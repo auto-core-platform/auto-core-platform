@@ -19,6 +19,7 @@ import {
   createOrderWithTask,
   enableEstimateSend,
 } from './support/estimate-test-app.js';
+import { deleteDocumentBrandRows } from './helpers/e2e-suite.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 /** Advisor-recorded decisions, overrun tracking and "Resume waiting tasks" (AUT-355). */
@@ -147,6 +148,11 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     await prisma.workshopEstimateVersion.deleteMany();
     await prisma.workshopEstimate.deleteMany();
     await prisma.workshopEstimateSequence.deleteMany();
+    // AUT-3894 issues an invoice, which would keep its order from being deleted.
+    await deleteDocumentBrandRows(basePrisma, prisma, tenantId);
+    await prisma.invoiceItem.deleteMany();
+    await prisma.invoice.deleteMany();
+    await prisma.invoiceSequence.deleteMany();
     await prisma.workshopTaskLineItem.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
