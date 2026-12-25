@@ -168,7 +168,7 @@ test('api shards cover every api suite exactly once', async () => {
   const weights = loadE2eTimings();
 
   // The backend-e2e matrix sizes in .github/workflows/build.yaml: pull request and merge queue.
-  for (const count of [6, 16]) {
+  for (const count of [6, 17]) {
     const shardedSuites = [];
     for (let index = 1; index <= count; index += 1) {
       const batches = planE2eBatches(everySuite, { group: 'api', shard: { index, count }, weights });
@@ -199,7 +199,7 @@ test('timing sensitive suites exist, run in batches of their own and land on dif
   assert.equal(everySuite.filter(isTimingSensitiveE2eSuite).length, timingSensitiveE2eSuiteSuffixes.length);
 
   const weights = loadE2eTimings();
-  for (const count of [6, 16]) {
+  for (const count of [6, 17]) {
     const shards = Array.from({ length: count }, (_, index) =>
       planE2eBatches(everySuite, { group: 'api', shard: { index: index + 1, count }, weights }),
     );

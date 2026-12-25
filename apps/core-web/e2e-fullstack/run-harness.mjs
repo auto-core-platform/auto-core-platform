@@ -48,6 +48,15 @@ function run(command, args, cwd, env = {}) {
   })
 }
 
+/**
+ * Installs the Typst toolchain while the database is migrated. The seed's Jest global setup takes the same lock: it waits for
+ * this run and repairs it, so a failure here does not end the harness.
+ */
+async function installTypst() {
+  const script = "import setup from './test/typst-global-setup.mjs'; await setup()"
+  await run(process.execPath, ['--input-type=module', '-e', script], apiRoot).catch((error) => console.warn(error.message))
+}
+
 async function migrateAndSeed() {
   await run('npm', ['exec', '--', 'prisma', 'migrate', 'deploy'], apiRoot, {
     DATABASE_URL: databaseUrl,
@@ -155,9 +164,10 @@ try {
   killListenersOnPort(Number(webPort))
 
   // The seed runs the TypeScript sources through Jest, so it does not need the build in dist.
-  // On a failure the finally block stops the other child.
+  // On a failure the finally block stops the other children.
   await Promise.all([
     run('npm', ['run', 'build', '--workspace=core-api'], repoRoot),
+    installTypst(),
     migrateAndSeed(),
   ])
 

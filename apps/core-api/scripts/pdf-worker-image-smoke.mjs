@@ -1,7 +1,6 @@
 /**
- * Playwright PDF render + golden output verification inside the pdf-worker image (CI smoke).
- * Uses the image-bundled Chromium under PLAYWRIGHT_BROWSERS_PATH and compiled dist/ renderers.
- * `pdf-worker-image-golden.json` matches the baseline captured from `origin/main` (`mcr.microsoft.com/playwright:v1.65.1-noble`).
+ * Typst PDF render + golden output verification inside the pdf-worker image (CI smoke),
+ * using the image-bundled toolchain under TYPST_HOME and the compiled dist/ renderers.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -10,8 +9,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { PlaywrightBrowserService } from '../dist/common/services/playwright-browser.service.js';
 import { InvoicePdfRenderer } from '../dist/invoices/invoice-pdf.renderer.js';
+import { plainBranding } from '../dist/pdf-typst/typst-document.js';
 import { TypstRenderer } from '../dist/pdf-typst/typst-renderer.js';
 import { WorkshopPdfRenderer } from '../dist/workshop/workshop-pdf.renderer.js';
 
@@ -217,28 +216,15 @@ async function smokeTypst() {
   const pdf = await new TypstRenderer().render({
     tenantId: 'smoke',
     snapshot: {
-      schema_version: 1,
+      schema_version: 2,
       tenant_id: 'smoke',
       locale: 'de',
-      title: 'Rechnung',
-      document_number: 'RE-2026-0042',
+      title: 'RE-2026-0042',
       issued_on: '2026-04-07',
-      recipient: ['Ada Lovelace'],
-      items: [],
-      notes: '#read("/etc/passwd")',
-      branding: {
-        preset_id: 'standard-v1',
-        font_id: 'acp-sans-v1',
-        tokens: {
-          primary_color: '#1E3A5F',
-          secondary_color: '#475569',
-          header_band: 'primary',
-          footer_band: 'none',
-          header_text: 'AutoCore Demo GmbH',
-          footer_text: '',
-        },
-        logo: null,
-      },
+      footer: { label: 'RE-2026-0042', page_numbers: true },
+      watermark: null,
+      branding: plainBranding(),
+      blocks: [{ type: 'text', text: '#read("/etc/passwd")' }],
     },
   });
   const { pages } = await extractPdfGoldenSummary(pdf);
@@ -256,39 +242,36 @@ async function smokeTypst() {
 
 const updateGolden = process.argv.includes('--update-golden');
 const logoPng = readFileSync(logoPath);
-const browserService = new PlaywrightBrowserService();
 
-try {
-  await smokeTypst();
-  const invoiceRenderer = new InvoicePdfRenderer(browserService);
-  const workshopRenderer = new WorkshopPdfRenderer(browserService);
+await smokeTypst();
+const invoiceRenderer = new InvoicePdfRenderer(new TypstRenderer());
+const workshopRenderer = new WorkshopPdfRenderer(new TypstRenderer());
 
-  const invoicePdf = await invoiceRenderer.render(
-    buildInvoiceFixture(logoPng),
-    {
-      logoPng,
-    },
+const invoicePdf = await invoiceRenderer.render(
+  'smoke',
+  buildInvoiceFixture(logoPng),
+  {
+    logoPng,
+  },
+);
+const workshopPdf = await workshopRenderer.render(buildWorkshopOrderFixture(), {
+  tenantId: 'smoke',
+  documentLocale: 'de',
+  renderMode: 'legacy',
+});
+
+const actual = {
+  invoice: await extractPdfGoldenSummary(invoicePdf),
+  workshopOrder: await extractPdfGoldenSummary(workshopPdf),
+};
+
+if (updateGolden) {
+  writeFileSync(goldenPath, `${JSON.stringify(actual, null, 2)}\n`, 'utf8');
+  console.log(`pdf-worker-image-smoke: updated golden at ${goldenPath}`);
+} else {
+  const expected = JSON.parse(readFileSync(goldenPath, 'utf8'));
+  assert.deepStrictEqual(actual, expected);
+  console.log(
+    `pdf-worker-image-smoke: ok (invoice ${invoicePdf.length} bytes / ${actual.invoice.numPages} page(s), workshopOrder ${workshopPdf.length} bytes / ${actual.workshopOrder.numPages} page(s))`,
   );
-  const workshopPdf = await workshopRenderer.render(
-    buildWorkshopOrderFixture(),
-    { documentLocale: 'de', renderMode: 'legacy' },
-  );
-
-  const actual = {
-    invoice: await extractPdfGoldenSummary(invoicePdf),
-    workshopOrder: await extractPdfGoldenSummary(workshopPdf),
-  };
-
-  if (updateGolden) {
-    writeFileSync(goldenPath, `${JSON.stringify(actual, null, 2)}\n`, 'utf8');
-    console.log(`pdf-worker-image-smoke: updated golden at ${goldenPath}`);
-  } else {
-    const expected = JSON.parse(readFileSync(goldenPath, 'utf8'));
-    assert.deepStrictEqual(actual, expected);
-    console.log(
-      `pdf-worker-image-smoke: ok (invoice ${invoicePdf.length} bytes / ${actual.invoice.numPages} page(s), workshopOrder ${workshopPdf.length} bytes / ${actual.workshopOrder.numPages} page(s))`,
-    );
-  }
-} finally {
-  await browserService.onModuleDestroy();
 }

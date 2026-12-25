@@ -1,6 +1,5 @@
 import { atEstimatePricing } from '../invoices/line-tax-rate.spec.support.js';
 import { Prisma, ShopSuppliesBase, WorkshopLineItemType } from '@prisma/client';
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import { calculateInvoiceTotals } from '../invoices/invoice-creation.helpers.js';
 import { computeStandardInvoiceBilledLineAmounts } from '../invoices/invoice-snapshot-v2.js';
 import { withShopSupplies } from '../invoices/shop-supplies.helpers.js';
@@ -9,7 +8,7 @@ import {
   buildWorkshopEstimateTotals,
   type EstimateSourceLine,
 } from './workshop-estimate-lines.helpers.js';
-import { buildWorkshopEstimateHtmlDocument } from './workshop-estimate-pdf.layout.js';
+import { buildWorkshopEstimateDocument } from './workshop-estimate-pdf.document.js';
 import { buildEstimateSnapshot } from './workshop-estimate.spec.support.js';
 
 const D = (value: string) => new Prisma.Decimal(value);
@@ -285,14 +284,15 @@ describe('estimate and invoice calculate the same amounts (AUT-2528)', () => {
   it('prints the same amounts in the PDF as the preview: gross line 9,99 and a rounding row', () => {
     const lines = buildWorkshopEstimateLines(QA_LINES, atEstimatePricing());
     const totals = buildWorkshopEstimateTotals(lines);
-    const html = buildWorkshopEstimateHtmlDocument(
-      buildEstimateSnapshot({ lines, totals }),
-      '',
-      escapeHtml,
+    const printed = JSON.stringify(
+      buildWorkshopEstimateDocument({
+        tenantId: 'tenant-a',
+        snapshot: buildEstimateSnapshot({ lines, totals }),
+      }).snapshot.blocks,
     );
-    expect(html).toContain('9,99');
-    expect(html).not.toContain('10,00');
-    expect(html).toContain('<span>Rundung</span><span>-0,01');
-    expect(html).toContain('270,42');
+    expect(printed).toContain('9,99');
+    expect(printed).not.toContain('10,00');
+    expect(printed).toContain('{"label":"Rundung","value":"-0,01');
+    expect(printed).toContain('270,42');
   });
 });

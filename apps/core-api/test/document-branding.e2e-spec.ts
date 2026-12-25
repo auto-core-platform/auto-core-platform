@@ -10,6 +10,7 @@ import {
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { readPdfText } from './pdf-text-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Document branding persistence (e2e)', () => {
@@ -340,8 +341,12 @@ describe('Document branding persistence (e2e)', () => {
         sample: 'AT_STANDARD',
       })
       .expect(200);
-    expect(preview.body.html).toContain('SAMPLE — NOT AN INVOICE');
-    expect(preview.body.html).toContain('RE-2026-0001');
+    const { pageCount, text } = await readPdfText(
+      Buffer.from(preview.body.pdfBase64 as string, 'base64'),
+    );
+    expect(pageCount).toBe(1);
+    expect(text).toContain('SAMPLE');
+    expect(text).toContain('RE-2026-0001');
 
     await tenantPrisma.tenantMember.updateMany({
       where: { tenant_id: tenantA.tenantId },

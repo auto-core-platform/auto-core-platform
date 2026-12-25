@@ -7,7 +7,7 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 WORKDIR /usr/src/app
 
-# Pinned Typst binary (SHA-256 verified) and its sandbox launcher for the worker (ADR-0055).
+# Pinned Typst binary (SHA-256 verified) and its sandbox launcher (ADR-0055).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev xz-utils \
     && rm -rf /var/lib/apt/lists/*
@@ -94,6 +94,10 @@ WORKDIR /usr/src/app
 
 ENV NODE_ENV=production
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+ENV TYPST_HOME=/opt/typst
+
+# Previews, purchase orders, stock documents and reports render in the API process (ADR-0055).
+COPY --from=builder /opt/typst /opt/typst
 
 COPY --from=prod-deps /usr/src/app ./
 
@@ -105,6 +109,10 @@ WORKDIR /usr/src/app/apps/core-api
 
 # AUT-2749: no root at runtime; writes go to /tmp only (app tree is read-only for node).
 USER node
+
+# ADR-0055: the image build fails when purchase order, stock documents or weekly report cannot render here.
+COPY apps/core-api/scripts/api-image-typst-smoke.mjs ./scripts/api-image-typst-smoke.mjs
+RUN node scripts/api-image-typst-smoke.mjs
 
 EXPOSE 3000
 

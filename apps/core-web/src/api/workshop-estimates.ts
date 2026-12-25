@@ -1,3 +1,4 @@
+import { i18n } from '@/lib/i18n'
 import { estimateQueryRoots } from '@/api/estimate-query-keys'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from '@/api/client'
@@ -8,7 +9,6 @@ import { throwHttpError } from '@/lib/error-utils'
 export type WorkshopEstimate = components['schemas']['WorkshopEstimateResponseDto']
 export type WorkshopEstimateVersionSummary = components['schemas']['WorkshopEstimateVersionSummaryDto']
 export type WorkshopEstimateVersionDetail = components['schemas']['WorkshopEstimateVersionDetailDto']
-export type WorkshopEstimatePreview = components['schemas']['WorkshopEstimatePreviewDto']
 export type WorkshopEstimateOverrunWarning = components['schemas']['WorkshopEstimateOverrunWarningDto']
 export type WorkshopEstimateStatus = WorkshopEstimateVersionSummary['status']
 export type WorkshopEstimateListRow = components['schemas']['WorkshopEstimateListRowDto']
@@ -81,10 +81,13 @@ export function workshopEstimatePdfPath(versionId: string): string {
   return `${WORKSHOP_API}/estimates/${versionId}/pdf`
 }
 
-/** The unsent draft as the customer will see it: watermarked HTML for a sandboxed frame. Nothing is stored. */
-export async function fetchWorkshopEstimatePreview(versionId: string): Promise<WorkshopEstimatePreview> {
+/** The unsent draft as the customer will see it: a watermarked PDF. Nothing is stored. */
+export async function fetchWorkshopEstimatePreview(versionId: string): Promise<Blob> {
   const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview`)
-  return readJson<WorkshopEstimatePreview>(response, 'Vorschau konnte nicht erstellt werden.')
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t('workshop:estimateCard.previewError'))
+  }
+  return response.blob()
 }
 
 /** Polling check for the async PDF: the safe error text of the last render, or null. */

@@ -207,10 +207,10 @@ describe('recordUnmockedApi', () => {
   const answer = (request: FakeRequest, status: number, headers: Record<string, string> = {}) => ({ request: () => request, status: () => status, headers: () => headers })
   const fromServer = { [UNMOCKED_API_HEADER]: 'true' }
 
-  function record() {
+  function record(pages: { evaluate: () => Promise<void> }[] = []) {
     const routes: { url: RegExp; handler: Handler }[] = []
     const context = Object.assign(new EventEmitter(), {
-      pages: () => [],
+      pages: () => pages,
       route: async (url: RegExp, handler: Handler) => void routes.push({ url, handler }),
     })
     const recorder = recordUnmockedApi(context as unknown as Parameters<typeof recordUnmockedApi>[0])
@@ -267,6 +267,17 @@ describe('recordUnmockedApi', () => {
     const settled = recorder.settle()
     context.emit('response', answer(request, 502, fromServer))
     expect(await settled).toEqual(['GET /api/late'])
+  })
+
+  it('asks the page again after a request that is already answered, because its answer can start the next', async () => {
+    const rounds = [() => reply('/api/first', 200), () => reply('/api/next', 502, fromServer)]
+    const { context, recorder } = record([{ evaluate: async () => rounds.shift()?.() }])
+    const reply = (url: string, status: number, headers?: Record<string, string>) => {
+      const request = requestOf(url)
+      context.emit('request', request)
+      context.emit('response', answer(request, status, headers))
+    }
+    expect(await recorder.settle()).toEqual(['GET /api/next'])
   })
 
   it('does not wait forever for a request that a spec leaves unanswered', async () => {

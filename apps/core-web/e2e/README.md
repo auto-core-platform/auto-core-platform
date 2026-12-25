@@ -49,6 +49,10 @@ The merge queue is the required full gate: nothing reaches `main` without the wh
 `run-full-e2e` to a PR to get the full suite before it enters the queue (for example after a change in
 `e2e/utils`, a POM, or `playwright.config.ts`, which the tagged tests may not cover).
 
+A queue run stops as soon as the API contract, the backend build or unit tests, the UI audit seed, the PDF worker image, or
+the frontend build or unit tests are red (jobs `Stop Queue Run (...)` in `build.yaml`). It then ends as "cancelled": the cause is in the red job, the UI
+reports may be missing, and the daily flaky report does not read it.
+
 **Golden-path tags.** Each tag names one business path that must not break on any PR:
 
 | Tag | Path |

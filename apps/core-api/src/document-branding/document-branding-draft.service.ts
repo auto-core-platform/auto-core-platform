@@ -17,6 +17,7 @@ import {
   startGraceForReleasedDraftSources,
   startGraceForReleasedProfileLogos,
 } from './document-branding-profile.rules.js';
+import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { validateDocumentBrandTheme } from './theme-v1.js';
 
 /** Draft-side mutations: the revision-guarded draft source, theme and extraction. */
@@ -91,6 +92,7 @@ export class DocumentBrandingDraftService {
 
   async saveDraft(legalEntityId: string, dto: SaveDocumentBrandDraftDto) {
     const theme = validateDocumentBrandTheme(dto.theme);
+    assertPdfRenderableText([theme.headerText, theme.footerText]);
     return this.profiles.withLockedProfile(
       legalEntityId,
       async (tx, profile, tenantId) => {

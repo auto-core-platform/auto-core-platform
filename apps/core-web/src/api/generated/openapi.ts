@@ -15730,12 +15730,6 @@ export interface components {
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
         };
-        InvoicePreviewDto: {
-            /** @description Customer document as HTML for a sandboxed frame. */
-            html: string;
-            /** @description True for a draft: watermarked, no number. */
-            draft: boolean;
-        };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
             schemaVersion: 1;
@@ -15831,7 +15825,8 @@ export interface components {
             sample: "AT_STANDARD" | "DE_STANDARD";
         };
         DocumentBrandPreviewResponseDto: {
-            html: string;
+            /** @description The synthetic sample document as a base64 encoded PDF. */
+            pdfBase64: string;
             warnings: string[];
             themeHash: string;
         };
@@ -20720,10 +20715,6 @@ export interface components {
             mode: "LIMIT_TO_APPROVED" | "CUSTOMER_AGREED";
             /** @description Gross total of the order after the resolution. */
             total_gross: string;
-        };
-        WorkshopEstimatePreviewDto: {
-            /** @description Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame. */
-            html: string;
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
@@ -33446,7 +33437,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoicePreviewDto"];
+                    "application/pdf": string;
                 };
             };
         };
@@ -39024,7 +39015,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkshopEstimatePreviewDto"];
+                    "application/pdf": string;
                 };
             };
         };

@@ -3890,6 +3890,20 @@
       "public": true,
       "params": []
     },
+    "PDF_CONTENT_NOT_RENDERABLE": {
+      "public": true,
+      "params": []
+    },
+    "PDF_RENDER_BUSY": {
+      "public": true,
+      "params": []
+    },
+    "PDF_TEXT_UNSUPPORTED_CHARACTER": {
+      "public": true,
+      "params": [
+        "character"
+      ]
+    },
     "PICKERL_57A_PREP": {
       "public": false,
       "params": []

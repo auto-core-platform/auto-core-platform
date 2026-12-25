@@ -1,13 +1,7 @@
-import { formatAddressCountry } from '../invoices/format-address-country.js';
-import { buildRecipientName } from '../customer/customer-salutation.js';
-import type { WorkshopLineItemType } from '@prisma/client';
-import type { TFunction } from 'i18next';
 import {
   buildBasePdfStyles,
   type EscapeHtml,
 } from '../common/pdf/pdf-layout.js';
-import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
-import { snapshotUsesLocalizedPdfResources } from '../common/i18n/pdf-resource-bundle.js';
 import {
   FOOTER_DECORATIVE_MAX_LINES,
   FOOTER_DECORATIVE_WIDTH_MM,
@@ -15,68 +9,26 @@ import {
   HEADER_DECORATIVE_WIDTH_MM,
   wrapAndEllipsizeDecorativeText,
 } from '../document-branding/decorative-text-layout.js';
-import {
-  formatWorkshopEstimateDate,
-  formatWorkshopEstimateValidUntil,
-  type WorkshopEstimateSnapshot,
-} from './workshop-estimate-snapshot.js';
-import type { WorkshopEstimateLine } from './workshop-estimate-lines.helpers.js';
+import type { TFunction } from 'i18next';
+import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { buildAuthoritativeGermanLegalNoticeHtml } from '../common/i18n/pdf-legal-notice.js';
 import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
+import {
+  estimateFooterLabel,
+  estimateLineHeaders,
+  estimateLineValues,
+  estimateMetaRows,
+  estimateParties,
+  estimateTaxBreakdown,
+  estimateTitle,
+  estimateTotalRows,
+  resolveEstimatePdfTranslator,
+} from './workshop-estimate-pdf.content.js';
+
+export { formatEstimateMoney } from './workshop-estimate-pdf.content.js';
 
 const DEFAULT_COLOR = '#111827';
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-
-const LEGACY_LINE_TYPE_LABEL: Record<WorkshopLineItemType, string> = {
-  LABOR: 'Arbeitsleistung',
-  PART: 'Ersatzteil',
-  FEE: 'Nebenleistung',
-};
-
-const ESTIMATE_LINE_TYPE_KEY: Record<
-  WorkshopLineItemType,
-  'estimate.lineTypeLabor' | 'estimate.lineTypePart' | 'estimate.lineTypeFee'
-> = {
-  LABOR: 'estimate.lineTypeLabor',
-  PART: 'estimate.lineTypePart',
-  FEE: 'estimate.lineTypeFee',
-};
-
-function resolveEstimatePdfTranslator(
-  snapshot: WorkshopEstimateSnapshot,
-): TFunction | null {
-  if (!snapshotUsesLocalizedPdfResources(snapshot)) {
-    return null;
-  }
-  return createPdfTranslator(resolveDocumentLanguage(snapshot));
-}
-
-function lineTypeLabel(
-  type: WorkshopLineItemType,
-  t: TFunction | null,
-): string {
-  if (!t) {
-    return LEGACY_LINE_TYPE_LABEL[type];
-  }
-  return t(ESTIMATE_LINE_TYPE_KEY[type]);
-}
-
-const MONEY_FORMAT = new Intl.NumberFormat('de-AT', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const DECIMAL_FORMAT = new Intl.NumberFormat('de-AT', {
-  maximumFractionDigits: 3,
-});
-
-/** Display only: the money values are already rounded strings from the frozen snapshot. */
-export function formatEstimateMoney(value: string): string {
-  return `${MONEY_FORMAT.format(Number(value))} €`;
-}
-
-function formatEstimateRate(value: string): string {
-  return `${DECIMAL_FORMAT.format(Number(value))} %`;
-}
 
 /** Branding colours come from the frozen snapshot. Only a six-digit hex value reaches the CSS. */
 function safeColor(value: string | undefined): string {
@@ -90,16 +42,6 @@ function bandColor(
   if (band === 'primary') return safeColor(tokens.primary_color);
   if (band === 'secondary') return safeColor(tokens.secondary_color);
   return 'transparent';
-}
-
-function renderLines(
-  lines: Array<string | null | undefined>,
-  escape: EscapeHtml,
-): string {
-  return lines
-    .filter((line): line is string => Boolean(line && line.trim()))
-    .map((line) => `<div>${escape(line)}</div>`)
-    .join('');
 }
 
 function buildWorkshopEstimateStyles(primary: string): string {
@@ -142,14 +84,11 @@ function buildTitleSection(
   escape: EscapeHtml,
   t: TFunction | null,
 ): string {
-  const title = t ? t('estimate.title') : snapshot.document.title;
-  const versionLine = t
-    ? `${escape(snapshot.document.estimate_number)} · ${escape(t('estimate.versionLabel', { version: snapshot.document.version }))}`
-    : `${escape(snapshot.document.estimate_number)} · Version ${escape(snapshot.document.version)}`;
+  const { title, versionLine } = estimateTitle(snapshot, t);
   return `
   <div class="header">
     <h1>${escape(title)}</h1>
-    <div class="muted">${versionLine}</div>
+    <div class="muted">${escape(versionLine)}</div>
   </div>`;
 }
 
@@ -158,25 +97,15 @@ function buildMetaSection(
   escape: EscapeHtml,
   t: TFunction | null,
 ): string {
-  const issued = formatWorkshopEstimateDate(
-    new Date(snapshot.document.issued_at),
-  );
-  const validUntilSuffix = t ? t('estimate.validUntilTimeSuffix') : ' Uhr';
-  const validUntil = `${formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until))}${validUntilSuffix}`;
-  const odometer =
-    snapshot.order.odometer === null
-      ? '—'
-      : `${new Intl.NumberFormat('de-AT').format(snapshot.order.odometer)} km`;
-  const dateLabel = t ? t('estimate.dateLabel') : 'Datum';
-  const validUntilLabel = t ? t('estimate.validUntilLabel') : 'Gültig bis';
-  const orderLabel = t ? t('estimate.orderLabel') : 'Auftrag';
-  const odometerLabel = t ? t('estimate.odometerLabel') : 'Kilometerstand';
+  const rows = estimateMetaRows(snapshot, t)
+    .map(
+      (row) =>
+        `<tr><td>${escape(row.label)}</td><td>${escape(row.value)}</td></tr>`,
+    )
+    .join('\n    ');
   return `
   <table class="meta">
-    <tr><td>${escape(dateLabel)}</td><td>${escape(issued)}</td></tr>
-    <tr><td>${escape(validUntilLabel)}</td><td>${escape(validUntil)}</td></tr>
-    <tr><td>${escape(orderLabel)}</td><td>${escape(snapshot.order.order_number)}</td></tr>
-    <tr><td>${escape(odometerLabel)}</td><td>${escape(odometer)}</td></tr>
+    ${rows}
   </table>`;
 }
 
@@ -185,145 +114,18 @@ function buildPartiesSection(
   escape: EscapeHtml,
   t: TFunction | null,
 ): string {
-  const { seller, customer, vehicle } = snapshot;
-  const sellerTaxLine = seller.vat_id
-    ? t
-      ? t('estimate.uidLine', { value: seller.vat_id })
-      : `UID: ${seller.vat_id}`
-    : seller.tax_number
-      ? t
-        ? t('estimate.taxNumberLine', { value: seller.tax_number })
-        : `Steuernummer: ${seller.tax_number}`
-      : null;
-  const customerName =
-    customer.type === 'COMPANY'
-      ? [customer.first_name, customer.last_name].filter(Boolean).join(' ')
-      : buildRecipientName(customer, resolveDocumentLanguage(snapshot));
-  const providerLabel = t ? t('estimate.providerLabel') : 'Anbieter';
-  const customerLabel = t ? t('estimate.customerLabel') : 'Kunde';
-  const vehicleLabel = t ? t('estimate.vehicleLabel') : 'Fahrzeug';
-  const customerVatLine = customer.vat_id
-    ? t
-      ? t('estimate.uidLine', { value: customer.vat_id })
-      : `UID: ${customer.vat_id}`
-    : null;
-  const vehicleYearLine =
-    vehicle.year && t
-      ? t('estimate.yearLabel', { year: vehicle.year })
-      : vehicle.year
-        ? `Baujahr ${vehicle.year}`
-        : null;
-  const vehiclePlateLine =
-    vehicle.plate && t
-      ? t('estimate.plateLine', { plate: vehicle.plate })
-      : vehicle.plate
-        ? `Kennzeichen: ${vehicle.plate}`
-        : null;
-  const vehicleVinLine =
-    vehicle.vin && t
-      ? t('estimate.vinLine', { vin: vehicle.vin })
-      : vehicle.vin
-        ? `FIN: ${vehicle.vin}`
-        : null;
-  const sellerPhoneLine =
-    seller.phone && t
-      ? t('estimate.phoneLine', { phone: seller.phone })
-      : seller.phone
-        ? `Tel.: ${seller.phone}`
-        : null;
+  const parties = estimateParties(snapshot, t)
+    .map(
+      (party) => `
+    <div class="party">
+      <div class="party-title">${escape(party.title)}</div>
+      ${party.lines.map((line) => `<div>${escape(line)}</div>`).join('')}
+    </div>`,
+    )
+    .join('');
   return `
-  <div class="parties">
-    <div class="party">
-      <div class="party-title">${escape(providerLabel)}</div>
-      ${renderLines(
-        [
-          seller.name,
-          seller.address_street,
-          seller.address_line2,
-          [seller.address_zip, seller.address_city].filter(Boolean).join(' '),
-          sellerTaxLine,
-          sellerPhoneLine,
-          seller.email,
-        ],
-        escape,
-      )}
-    </div>
-    <div class="party">
-      <div class="party-title">${escape(customerLabel)}</div>
-      ${renderLines(
-        [
-          customer.company_name,
-          customerName,
-          customer.address_street,
-          [customer.address_zip, customer.address_city]
-            .filter(Boolean)
-            .join(' '),
-          formatAddressCountry(
-            customer.address_country,
-            seller.country_iso,
-            resolveDocumentLanguage(snapshot),
-          ),
-          customerVatLine,
-          customer.email,
-          customer.phone,
-        ],
-        escape,
-      )}
-    </div>
-    <div class="party">
-      <div class="party-title">${escape(vehicleLabel)}</div>
-      ${renderLines(
-        [
-          [vehicle.make, vehicle.model].filter(Boolean).join(' '),
-          vehicleYearLine,
-          vehiclePlateLine,
-          vehicleVinLine,
-        ],
-        escape,
-      )}
-    </div>
+  <div class="parties">${parties}
   </div>`;
-}
-
-type LineCell = { html: string; numeric: boolean };
-
-function buildLineCells(
-  line: WorkshopEstimateLine,
-  grossDisplay: boolean,
-  escape: EscapeHtml,
-  t: TFunction | null,
-): LineCell[] {
-  const description = `<span class="kind">${escape(lineTypeLabel(line.type, t))}</span>${escape(line.description)}`;
-  const quantityText = DECIMAL_FORMAT.format(Number(line.quantity));
-  const quantity = {
-    html: escape(
-      line.type === 'LABOR'
-        ? `${quantityText} ${t ? t('estimate.hoursUnit') : 'Std.'}`
-        : quantityText,
-    ),
-    numeric: true,
-  };
-  const rate = {
-    html: escape(formatEstimateRate(line.tax_rate)),
-    numeric: true,
-  };
-  if (grossDisplay) {
-    return [
-      { html: escape(line.item_no), numeric: false },
-      { html: description, numeric: false },
-      quantity,
-      rate,
-      { html: escape(formatEstimateMoney(line.gross)), numeric: true },
-    ];
-  }
-  return [
-    { html: escape(line.item_no), numeric: false },
-    { html: description, numeric: false },
-    quantity,
-    { html: escape(formatEstimateMoney(line.unit_price)), numeric: true },
-    rate,
-    { html: escape(formatEstimateMoney(line.net)), numeric: true },
-  ];
 }
 
 function buildLinesSection(
@@ -332,34 +134,7 @@ function buildLinesSection(
   t: TFunction | null,
 ): string {
   const grossDisplay = snapshot.document.price_display === 'GROSS';
-  const headers = grossDisplay
-    ? t
-      ? [
-          t('estimate.lineNoHeader'),
-          t('estimate.lineDescriptionHeader'),
-          t('estimate.quantityHeader'),
-          t('estimate.taxRateHeader'),
-          t('estimate.grossAmountHeader'),
-        ]
-      : ['Nr.', 'Bezeichnung', 'Menge', 'USt', 'Betrag brutto']
-    : t
-      ? [
-          t('estimate.lineNoHeader'),
-          t('estimate.lineDescriptionHeader'),
-          t('estimate.quantityHeader'),
-          t('estimate.netUnitPriceHeader'),
-          t('estimate.taxRateHeader'),
-          t('estimate.netAmountHeader'),
-        ]
-      : [
-          'Nr.',
-          'Bezeichnung',
-          'Menge',
-          'Einzelpreis netto',
-          'USt',
-          'Betrag netto',
-        ];
-  const headerRow = headers
+  const headerRow = estimateLineHeaders(snapshot, t)
     .map(
       (header, index) =>
         `<th${index >= 2 ? ' class="num"' : ''}>${escape(header)}</th>`,
@@ -367,13 +142,11 @@ function buildLinesSection(
     .join('');
   const bodyRows = snapshot.lines
     .map((line) => {
-      const cells = buildLineCells(line, grossDisplay, escape, t)
-        .map(
-          (cell) =>
-            `<td${cell.numeric ? ' class="num"' : ''}>${cell.html}</td>`,
-        )
+      const values = estimateLineValues(line, grossDisplay, t);
+      const figures = values.figures
+        .map((figure) => `<td class="num">${escape(figure)}</td>`)
         .join('');
-      return `<tr>${cells}</tr>`;
+      return `<tr><td>${escape(values.itemNo)}</td><td><span class="kind">${escape(values.kind)}</span>${escape(values.description)}</td>${figures}</tr>`;
     })
     .join('');
   const widths = grossDisplay
@@ -395,20 +168,15 @@ function buildTotalsSection(
   escape: EscapeHtml,
   t: TFunction | null,
 ): string {
-  const { total_net, total_tax, total_gross, rounding_amount } =
-    snapshot.totals;
-  const roundingLabel = t ? t('invoice.roundingLabel') : 'Rundung';
-  const roundingRow = rounding_amount
-    ? `\n    <div class="total-row"><span>${escape(roundingLabel)}</span><span>${escape(formatEstimateMoney(rounding_amount))}</span></div>`
-    : '';
-  const netLabel = t ? t('estimate.totalsNetAmount') : 'Nettobetrag';
-  const taxLabel = t ? t('estimate.totalsTax') : 'Umsatzsteuer';
-  const grossLabel = t ? t('estimate.totalsGross') : 'Gesamtbetrag brutto';
+  const rows = estimateTotalRows(snapshot, t)
+    .map(
+      (row) =>
+        `<div class="total-row${row.strong ? ' grand' : ''}"><span>${escape(row.label)}</span><span>${escape(row.value)}</span></div>`,
+    )
+    .join('\n    ');
   return `
   <div class="totals">
-    <div class="total-row"><span>${escape(netLabel)}</span><span>${escape(formatEstimateMoney(total_net))}</span></div>
-    <div class="total-row"><span>${escape(taxLabel)}</span><span>${escape(formatEstimateMoney(total_tax))}</span></div>${roundingRow}
-    <div class="total-row grand"><span>${escape(grossLabel)}</span><span>${escape(formatEstimateMoney(total_gross))}</span></div>
+    ${rows}
   </div>`;
 }
 
@@ -417,26 +185,20 @@ function buildTaxBreakdownSection(
   escape: EscapeHtml,
   t: TFunction | null,
 ): string {
-  const buckets = snapshot.totals.tax_breakdown;
-  if (buckets.length === 0) return '';
-  const rateHeader = t ? t('estimate.taxBreakdownRateHeader') : 'USt-Satz';
-  const netHeader = t ? t('estimate.taxBreakdownNetHeader') : 'Netto';
-  const taxHeader = t ? t('estimate.taxBreakdownTaxHeader') : 'USt';
-  const grossHeader = t ? t('estimate.taxBreakdownGrossHeader') : 'Brutto';
-  const rows = buckets
-    .map(
-      (bucket) => `<tr>
-      <td>${escape(formatEstimateRate(bucket.rate))}</td>
-      <td>${escape(formatEstimateMoney(bucket.net))}</td>
-      <td>${escape(formatEstimateMoney(bucket.tax))}</td>
-      <td>${escape(formatEstimateMoney(bucket.gross))}</td>
-    </tr>`,
-    )
-    .join('');
+  const breakdown = estimateTaxBreakdown(snapshot, t);
+  if (breakdown.rows.length === 0) return '';
+  const cells = (values: string[], tag: 'th' | 'td') =>
+    values.map((value) => `<${tag}>${escape(value)}</${tag}>`).join('');
   return `
   <table class="tax-breakdown">
-    <thead><tr><th>${escape(rateHeader)}</th><th>${escape(netHeader)}</th><th>${escape(taxHeader)}</th><th>${escape(grossHeader)}</th></tr></thead>
-    <tbody>${rows}</tbody>
+    <thead><tr>${cells(breakdown.headers, 'th')}</tr></thead>
+    <tbody>${breakdown.rows
+      .map(
+        (row) => `<tr>
+      ${row.map((value) => `<td>${escape(value)}</td>`).join('\n      ')}
+    </tr>`,
+      )
+      .join('')}</tbody>
   </table>`;
 }
 
@@ -580,7 +342,7 @@ export function buildWorkshopEstimateFooterTemplate(
       FOOTER_DECORATIVE_WIDTH_MM,
       FOOTER_DECORATIVE_MAX_LINES,
     ).lines[0] ?? '';
-  const label = `${snapshot.document.title} ${snapshot.document.estimate_number} · Version ${snapshot.document.version}`;
+  const label = estimateFooterLabel(snapshot);
   return `<style>${fontFaceCss}</style><div style="width:100%;height:28mm;padding:0 16mm 4mm;box-sizing:border-box;font-family:'ACP Sans',sans-serif;font-size:8pt;color:#6b7280;">
     <div style="height:3mm;background:${bandColor(tokens.footer_band, tokens)};-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0 -16mm 2mm"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8mm;max-height:16mm;overflow:hidden">

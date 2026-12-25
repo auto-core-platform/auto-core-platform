@@ -249,6 +249,9 @@ export function useDataTableQuery(options: UseDataTableQueryOptions = {}) {
   // Debounce URL Updates
   React.useEffect(() => {
     const timeout = setTimeout(() => updateSearch((current) => {
+      // Someone else (a page's own search box, Back) changed the URL and the effect above has not read it yet: it wins.
+      const currentKey = tableSearchKey(current)
+      if (currentKey !== searchParamsKey && currentKey !== writtenRef.current?.key) return { next: current, replace: true }
       const next = buildUpdatedSearchParams(current, {
         columnFilters,
         sorting,

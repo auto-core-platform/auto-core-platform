@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchWorkshopEstimatePreview, type WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
+import { PdfDocumentPreview } from '@/components/pdf/PdfDocumentPreview'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -31,14 +32,12 @@ function PreviewBody({ version }: { version: WorkshopEstimateVersionSummary }) {
       </p>
     )
   }
-  // The HTML is the server's rendering of the draft. It runs in an empty sandbox: no scripts, no navigation.
   return (
-    <iframe
-      sandbox=''
-      srcDoc={query.data.html}
+    <PdfDocumentPreview
+      pdf={query.data}
       title={t('estimateCard.previewFrameTitle', { version: version.version })}
-      className='h-[60vh] w-full rounded-md border'
-      data-testid='estimate-preview-frame'
+      fileName={`${t('estimateCard.previewTitle', { version: version.version })}.pdf`}
+      testId='estimate-preview-frame'
     />
   )
 }
@@ -57,7 +56,7 @@ export function EstimatePreviewDialog({
   if (version && version !== shown) setShown(version)
   return (
     <Dialog open={version !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='sm:max-w-4xl' aria-describedby={undefined}>
+      <DialogContent className='max-h-[95vh] overflow-y-auto sm:max-w-4xl' aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('estimateCard.previewTitle', { version: shown?.version })}</DialogTitle>
         </DialogHeader>

@@ -4,6 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList } from './utils/cursor-list-mock'
 import { e2eActiveScopeContextDigest } from './utils/scope-context-handshake'
 import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
+import { revealSettled } from './utils/reveal'
 import { trackErrors } from './utils/track-errors'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 
@@ -132,7 +133,8 @@ for (const viewport of [
       await expect(badge).toBeVisible()
       await expect(row.getByText('Gebucht')).toHaveCount(0)
       // The table scrolls sideways and the phone list is long: bring the badge on screen so the image shows the THEN state.
-      await badge.scrollIntoViewIfNeeded()
+      // While the page still loads, the cells are replaced once more after the rows show up.
+      await revealSettled(badge)
       await expect(badge).toBeInViewport()
       await attach(testInfo, `purchase-bills-status-open-list-de-${viewport.width}`, page)
 

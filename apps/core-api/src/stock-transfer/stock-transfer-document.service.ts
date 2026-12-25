@@ -6,21 +6,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { StockTransferStatus } from '@prisma/client';
-import type { Page } from 'playwright';
 import { loadTenantDefaultLocale } from '../common/i18n/customer-document-language.js';
-import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
-import { PlaywrightBrowserService } from '../common/index.js';
-import {
-  buildPdfFooterTemplate,
-  escapeHtml,
-} from '../common/pdf/pdf-layout.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { attachLineBins } from './stock-transfer-bins.js';
-import {
-  buildStockTransferDocumentHtml,
-  stockTransferDocumentTitle,
-  type StockTransferDocumentKind,
-} from './stock-transfer-document.html.js';
+import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
+import { buildStockTransferDocument } from './stock-transfer-document.document.js';
+import type { StockTransferDocumentKind } from './stock-transfer-document.html.js';
 import {
   buildDocumentLines,
   suggestPickSplits,
@@ -28,7 +19,6 @@ import {
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 import type { StockTransferWithSitesAndLines } from './stock-transfer-serializer.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
-import { openGuardedPdfPage } from '../common/pdf/pdf-page-factory.js';
 
 const ALLOWED_STATUSES: Record<
   StockTransferDocumentKind,
@@ -38,19 +28,6 @@ const ALLOWED_STATUSES: Record<
   'delivery-note': [StockTransferStatus.SHIPPED, StockTransferStatus.COMPLETED],
 };
 
-const PDF_PAGE_OPTIONS = (footerTemplate: string) => ({
-  format: 'A4' as const,
-  margin: { top: '50px', right: '50px', bottom: '70px', left: '50px' },
-  displayHeaderFooter: true,
-  headerTemplate: '<div></div>',
-  footerTemplate,
-  printBackground: true,
-});
-
-async function loadPrintableHtml(page: Page, html: string): Promise<void> {
-  await page.setContent(html, { timeout: 10_000 });
-}
-
 export type StockTransferPdf = { filename: string; pdf: Buffer };
 
 @Injectable()
@@ -58,7 +35,7 @@ export class StockTransferDocumentService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     private readonly accessService: StockTransferAccessService,
-    private readonly browserService: PlaywrightBrowserService,
+    private readonly typst: TypstRenderer,
   ) {}
 
   /**
@@ -112,7 +89,8 @@ export class StockTransferDocumentService {
       transfer,
       kind,
     );
-    const html = buildStockTransferDocumentHtml(
+    const document = buildStockTransferDocument(
+      access.tenantId,
       {
         kind,
         transferNumber: transfer.transfer_number,
@@ -127,44 +105,10 @@ export class StockTransferDocumentService {
         ),
       },
       locale,
-      escapeHtml,
-    );
-    const title = stockTransferDocumentTitle(kind, locale);
-    const pdf = await this.renderPdf(
-      html,
-      escapeHtml(
-        createPdfTranslator(locale)('stockTransfer.footer', {
-          title,
-          number: transfer.transfer_number,
-        }),
-      ),
-      locale,
     );
     return {
       filename: `${kind}-${transfer.transfer_number}.pdf`,
-      pdf,
+      pdf: await this.typst.render({ tenantId: access.tenantId, ...document }),
     };
-  }
-
-  private async renderPdf(
-    html: string,
-    footerTitleHtml: string,
-    locale: Parameters<typeof buildPdfFooterTemplate>[1],
-  ): Promise<Buffer> {
-    const browser = await this.browserService.getBrowser();
-    const page = await openGuardedPdfPage(browser);
-    try {
-      await loadPrintableHtml(page, html);
-      const pdf = await this.browserService.withTimeout(
-        page.pdf(
-          PDF_PAGE_OPTIONS(buildPdfFooterTemplate(footerTitleHtml, locale)),
-        ),
-        15_000,
-        'Stock transfer PDF render timed out after 15 seconds',
-      );
-      return Buffer.from(pdf);
-    } finally {
-      await page.close().catch(() => undefined);
-    }
   }
 }

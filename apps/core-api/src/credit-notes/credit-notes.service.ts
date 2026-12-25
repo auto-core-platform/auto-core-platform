@@ -65,6 +65,7 @@ import {
 } from './credit-note-quantity.js';
 import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
 import { customerLabel } from '../search/providers/search-format.js';
+import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
@@ -147,6 +148,8 @@ function requireCreditNoteReason(reason: string | null | undefined): string {
       message: 'A credit note requires a reason.',
     });
   }
+  // Printed on the document and frozen with it: refused while it can still be changed (422).
+  assertPdfRenderableText(trimmed);
   return trimmed;
 }
 

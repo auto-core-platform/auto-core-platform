@@ -225,7 +225,7 @@ test('a merge queue entry has at most 36 jobs at once, because GitHub runs 180 a
   const shards = Object.values({ ...planShards('merge_group'), ui: planUiSmoke('merge_group', []).ui_smoke_shards })
   const sharded = shards.reduce((sum, list) => sum + JSON.parse(list).length, 0)
   const workflow = yaml.load(readFileSync(new URL('../workflows/build.yaml', import.meta.url), 'utf8'))
-  const single = Object.values(workflow.jobs).filter((job) => !job.strategy && !job.if?.includes("== 'pull_request'"))
+  const single = Object.values(workflow.jobs).filter((job) => !job.strategy && !job.if?.includes("== 'pull_request'") && !job.if?.startsWith('failure()'))
   // The path filter job is done before the others start, and the two gate jobs start after them.
   assert.ok(sharded + single.length - 3 <= 180 / 5, `${sharded} sharded and ${single.length} single jobs`)
 })

@@ -494,6 +494,58 @@ describe('InvoiceSnapshotCommitService', () => {
     expect(itemUpdateMany).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses to issue text that its PDF could never show, before anything is written', async () => {
+    const prepared = await service.prepareV2Snapshot({
+      tx: tx as never,
+      tenantId: 'tenant-1',
+      // One printed line: the text sits in its description.
+      invoice: draftInvoice({
+        total_net: new Prisma.Decimal(160),
+        total_tax: new Prisma.Decimal(32),
+        total_gross: new Prisma.Decimal(192),
+        items: [
+          {
+            id: 'line-labor',
+            tenant_id: 'tenant-1',
+            invoice_id: 'inv-1',
+            catalog_item_id: null,
+            workshop_task_line_item_id: null,
+            is_shop_supplies: false,
+            position: 0,
+            description: 'Reifen → getauscht',
+            quantity: new Prisma.Decimal(2),
+            unit_price: new Prisma.Decimal(80),
+            gross_unit_price: null,
+            tax_rate: new Prisma.Decimal(20),
+            tax_reason: null,
+            line_discount_type: null,
+            line_discount_value: null,
+            line_total: new Prisma.Decimal(160),
+            revenue_group_name: 'Labor / workshop services',
+            revenue_group_id: null,
+            accounting_snapshot: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      }),
+      invoiceNumber: 'RE-2026-0001',
+    });
+    const updateMany = jest.fn();
+
+    await expect(
+      service.persistV2Snapshot(
+        { invoice: { updateMany } } as never,
+        'tenant-1',
+        'inv-1',
+        prepared,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'PDF_TEXT_UNSUPPORTED_CHARACTER' },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
   it('rejects incomplete seller identity with SELLER_IDENTITY_INCOMPLETE', async () => {
     tx.legalEntity.findFirst.mockResolvedValue({
       ...seller,

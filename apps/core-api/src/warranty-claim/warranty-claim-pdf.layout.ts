@@ -7,17 +7,17 @@ import { DEFAULT_DISPLAY_LANGUAGE } from '../common/i18n/display-language.js';
 import { formatViennaDateTime } from '../common/i18n/vienna-date-time.js';
 import type { WarrantyClaimResponse } from './warranty-claim.mapper.js';
 
-const DEFAULT_PRIMARY = '#1d4ed8';
-const DEFAULT_SECONDARY = '#0f172a';
+export const DEFAULT_PRIMARY = '#1d4ed8';
+export const DEFAULT_SECONDARY = '#0f172a';
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-const TYPE_TITLES: Record<WarrantyClaimResponse['type'], string> = {
+export const TYPE_TITLES: Record<WarrantyClaimResponse['type'], string> = {
   GARANTIE: 'Garantieantrag',
   KULANZ: 'Kulanzantrag',
   GEWAEHRLEISTUNG: 'Gewährleistungsantrag',
 };
 
-const STATUS_LABELS: Record<WarrantyClaimResponse['status'], string> = {
+export const STATUS_LABELS: Record<WarrantyClaimResponse['status'], string> = {
   DRAFT: 'Entwurf',
   SUBMITTED_EXTERNALLY: 'Beim Hersteller eingereicht',
   APPROVED: 'Genehmigt',
@@ -25,7 +25,7 @@ const STATUS_LABELS: Record<WarrantyClaimResponse['status'], string> = {
   CLOSED: 'Abgeschlossen',
 };
 
-const LINE_TYPE_LABELS: Record<WorkshopLineItemType, string> = {
+export const LINE_TYPE_LABELS: Record<WorkshopLineItemType, string> = {
   LABOR: 'Arbeit',
   PART: 'Teil',
   FEE: 'Nebenleistung',
@@ -53,7 +53,7 @@ type LayoutOptions = {
   fontFaceCss: string;
 };
 
-function safeColor(value: string, fallback: string): string {
+export function safeColor(value: string, fallback: string): string {
   return HEX_COLOR.test(value) ? value : fallback;
 }
 
@@ -72,22 +72,22 @@ export function formatDeEuro(amount: string): string {
   return `${formatted} €`;
 }
 
-function formatTimestamp(iso: string | null): string {
+export function formatTimestamp(iso: string | null): string {
   return iso ? formatViennaDateTime(new Date(iso)) : '–';
 }
 
-function formatDay(isoDay: string | null): string {
+export function formatDay(isoDay: string | null): string {
   return isoDay ? formatDeDay(isoDay) : '–';
 }
 
-function formatQuantity(value: string): string {
+export function formatQuantity(value: string): string {
   return Number(value).toLocaleString('de-DE', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 3,
   });
 }
 
-function formatOdometer(value: number | null): string {
+export function formatOdometer(value: number | null): string {
   return value === null ? '–' : `${value.toLocaleString('de-DE')} km`;
 }
 

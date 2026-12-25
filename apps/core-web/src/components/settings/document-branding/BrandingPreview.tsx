@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
+import { PdfFrame } from "@/components/pdf/PdfFrame";
 import { translateEnumWithGenericFallback } from "@/lib/i18n/enum-labels";
 
 /** The rendered sample document in a sandboxed frame, with what may not fit on it. */
 export function BrandingPreview({
   sample,
 }: {
-  sample: { html: string; warnings: string[] };
+  sample: { pdf: Blob; warnings: string[] };
 }) {
   const { t } = useTranslation("settings");
   return (
@@ -25,11 +26,11 @@ export function BrandingPreview({
           ))}
         </ul>
       ) : null}
-      <iframe
+      <PdfFrame
+        pdf={sample.pdf}
         title={t("documentBranding.preview.iframeTitle")}
-        sandbox=""
-        srcDoc={sample.html}
-        className="h-[560px] w-full"
+        className="mx-auto aspect-[210/297] max-w-xl rounded-none border-0"
+        testId="document-branding-preview"
       />
     </div>
   );

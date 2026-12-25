@@ -8,6 +8,8 @@ export const UNMOCKED_API_ANNOTATION = 'unmocked-api'
 const SETTLE_MS = 1_000
 /** /api on the web servers of the UI tests. Other hosts (error reporting) are not meant. */
 const WEB_SERVER_API = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/api\//
+/** The request that ends flushPage(). Not under /api, so it is never recorded. */
+const FLUSH_PATH = '/__e2e-flush'
 
 type RecordedContext = Pick<BrowserContext, 'on' | 'route' | 'pages'>
 
@@ -22,6 +24,7 @@ export function recordUnmockedApi(context: RecordedContext) {
   const open = new Set<Request>()
   const unmocked = new Set<string>()
   const withQuery = new Set<string>()
+  let started = 0
   let onSettled = () => {}
   const close = (request: Request) => {
     if (open.delete(request) && open.size === 0) onSettled()
@@ -43,9 +46,12 @@ export function recordUnmockedApi(context: RecordedContext) {
       })
       // Playwright adds the route at once; the promise only fails when the context is already closed.
       .catch(() => undefined)
+    context.route(new RegExp(`${FLUSH_PATH}$`), (route) => route.fulfill({ status: 204 })).catch(() => undefined)
   }
   context.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/')) open.add(request)
+    if (!new URL(request.url()).pathname.startsWith('/api/')) return
+    open.add(request)
+    started++
   })
   context.on('response', (response) => {
     const request = response.request()
@@ -66,12 +72,14 @@ export function recordUnmockedApi(context: RecordedContext) {
       if (open.size === 0) resolve()
     })
 
-  /** Until no request is open and the pages started no new one. */
+  /** Until no request is open and the pages started no new one. One that is already answered counts too: its answer can start the next. */
   async function settleOpen(isOver: () => boolean) {
+    let before: number
     do {
+      before = started
       await answered()
-      await Promise.all(context.pages().map(flushEffects))
-    } while (open.size > 0 && !isOver())
+      await Promise.all(context.pages().map(flushPage))
+    } while (started > before && !isOver())
   }
 
   return {
@@ -106,14 +114,22 @@ function pageOf(request: Request): Page | null {
   }
 }
 
-/** Lets React run the effects of its last render, which send requests. A message, because a spec can stop timers with page.clock. */
-async function flushEffects(page: Page) {
-  const flush = () =>
-    new Promise<void>((resolve) => {
+/**
+ * Lets React run the effects of its last render, which send requests, and waits until Playwright has reported these requests.
+ * It reports a request only when the browser has stopped it for the mocks, on a slow machine long after the page sent it. It
+ * keeps the order: when a request sent last is answered, all earlier ones are reported. Only a file upload can come later,
+ * because the browser reads the file first.
+ */
+async function flushPage(page: Page) {
+  const flush = async (path: string) => {
+    // A message, because a spec can stop timers with page.clock.
+    await new Promise<void>((resolve) => {
       const { port1, port2 } = new MessageChannel()
       port1.onmessage = () => resolve()
       port2.postMessage(null)
     })
-  // The page can navigate or close meanwhile.
-  await page.evaluate(flush).catch(() => undefined)
+    await fetch(path)
+  }
+  // The page can navigate or close meanwhile, and about:blank cannot fetch a path.
+  await page.evaluate(flush, FLUSH_PATH).catch(() => undefined)
 }

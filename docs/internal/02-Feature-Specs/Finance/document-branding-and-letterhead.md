@@ -25,7 +25,7 @@ An OWNER/ADMIN configures a legal entity's invoice appearance manually or upload
 
 ## Scope and Existing Integration Points
 
-Slice 1 covers new sales, workshop and vehicle-sale invoices through their existing commitment paths. It provides one preset, `standard-v1`, manual editing, sample HTML preview, assisted extraction and reset to ACP defaults. `classic` in the initial Linear brief is replaced by the accepted ADR's preset identifier.
+Slice 1 covers new sales, workshop and vehicle-sale invoices through their existing commitment paths. It provides one preset, `standard-v1`, manual editing, sample PDF preview, assisted extraction and reset to ACP defaults. `classic` in the initial Linear brief is replaced by the accepted ADR's preset identifier.
 
 Job cards, offers, credit-note branding, franchise packs, extra presets/fonts, arbitrary HTML/CSS, full-page letterhead backgrounds, structured e-invoice packs and styling of vehicle/parts `Brand` records are excluded. Existing country/tax-profile activation gates remain in force.
 
@@ -146,7 +146,7 @@ All routes below start with `/api/legal-entities/:legalEntityId/document-brandin
 | POST `/extractions` | `sourceAssetId`, `expectedRevision`; Idempotency-Key | 202 ExtractionResponse | Mutation permission; READY SOURCE required |
 | GET `/extractions/:extractionId` | None | 200 ExtractionResponse | Tenant OWNER/ADMIN, matching entity |
 | POST `/extractions/:extractionId/discard` | None | 200 ExtractionResponse | Mutation permission; terminal discard idempotent |
-| POST `/preview` | Full `theme`, sample `AT_STANDARD`, `DE_STANDARD` or enabled `MARGIN_FULL`; no invoice ID | 200 `{ html, warnings, themeHash }` | Tenant OWNER/ADMIN, matching entity |
+| POST `/preview` | Full `theme`, sample `AT_STANDARD`, `DE_STANDARD` or enabled `MARGIN_FULL`; no invoice ID | 200 `{ pdfBase64, warnings, themeHash }` | Tenant OWNER/ADMIN, matching entity |
 
 `ProfileResponse` contains `revision`, `activeRevision`, `activeTheme` (resolved defaults when unset), nullable `draftTheme`, `confirmedAt`, `confirmedByUserId`, `capabilities.extractionAvailable`, `capabilities.theme.decorativeTextMaxCodePoints`, and `capabilities.uploads.logo`/`source` with `maxBytes`, allowed `mimeTypes`, file-input `accept` values and human-readable `requirementLabel`, plus `draftSourceAssetId` and the nullable `draftSourceAsset`. `AssetResponse` exposes id, purpose, state, bounded original filename metadata, detected MIME, bytes, dimensions, `pagePreviewAvailable` and safe failure code; never storage locators. `ExtractionResponse` exposes id, state, proposal (only after success), warnings, base revision, timestamps and safe failure code; never raw model messages. No list route is needed; any later list uses `{ data, meta }` and standard pagination.
 
@@ -168,9 +168,9 @@ Return 401 unauthenticated, 403 for insufficient role/active membership, and 404
 | Validation/rasterization | Isolated process, 256 MiB memory limit, 15-second wall limit; reject embedded executable content, embedded files and PDF actions |
 | Provider | One bounded request per attempt, 30-second deadline, maximum 8 KiB structured result; no tools or external fetching |
 | API quota | 20 uploads and 10 extraction requests per legal entity per rolling hour; atomic server counters, 429 at limit |
-| Preview | 30 requests per user/minute; POST `/preview` request body maximum 16 KiB (theme JSON and sample profile enum, with no file upload). HTML response body maximum 8 MiB, including an authorized READY logo embedded as a PNG data URI and any bundled preview font data. Reject an oversized response explicitly; never truncate the logo or chrome. |
+| Preview | 30 requests per user/minute; POST `/preview` request body maximum 16 KiB (theme JSON and sample profile enum, with no file upload). Response `pdfBase64` maximum 8 MiB, including the embedded authorized READY logo and fonts. Reject an oversized response explicitly; never truncate the logo or chrome. |
 
-Quarantine validation must fail closed; encrypted, malformed or unsafe files become REJECTED. Raw sources never reach `page.setContent` or the invoice renderer. Rasterization is input preprocessing, not a replacement PDF renderer. Select and pin the sandboxed rasterizer in the extraction implementation issue, with the resource/hostile-PDF acceptance cases below.
+Quarantine validation must fail closed; encrypted, malformed or unsafe files become REJECTED. Raw sources never reach the invoice renderer. Rasterization is input preprocessing, not a replacement PDF renderer. Select and pin the sandboxed rasterizer in the extraction implementation issue, with the resource/hostile-PDF acceptance cases below.
 
 ### Modified Endpoints / OpenAPI
 
@@ -225,7 +225,7 @@ Inside Settings → Legal Entities → selected entity, add a Document branding 
 - [ ] The uploaded letterhead source is attached to the draft with revision checks, can be replaced or removed without changing the active appearance, and shows the persisted first-page preview when available.
 - [ ] Reset requires confirmation explaining that future invoices use ACP defaults. Previously issued documents are unaffected.
 - [ ] A 409 preserves local edits and offers reload/review; it never retries with a newer revision automatically.
-- [ ] Sample preview displays “Sample — not an invoice,” uses synthetic content and the shared server layout. Render in a sandboxed iframe with no scripts, forms, same-origin access or navigation permissions; CSP denies network except embedded data assets.
+- [ ] Sample preview displays “Sample — not an invoice,” uses synthetic content and the shared server layout. The dialog shows the renderer's PDF (ADR-0055) in a frame through an object URL, without `sandbox` because Chromium does not run its PDF viewer in one. The frame shows only PDFs from this renderer, never uploaded files.
 - [ ] Preview may show ACP-supported tax fixtures only; accountant review verifies all activated country/tax profiles in the existing legal-invoice scope.
 - [ ] Statuses use shared StatusBadge mappings; controls use shadcn primitives and keyboard-accessible labels.
 
@@ -243,7 +243,7 @@ No dashboard broadcast is required for private settings/extraction in Slice 1, s
 |---|---|---|
 | DocumentBrandingSettings | `apps/core-web/src/components/settings/document-branding/` | Active/draft state, permissions and confirmation actions |
 | DocumentBrandThemeForm | Same directory | Typed token fields and debounced draft save |
-| DocumentBrandPreview | Same directory | Isolated synthetic HTML preview and warnings |
+| DocumentBrandPreview | Same directory | Synthetic PDF preview and warnings |
 | LetterheadImport | Same directory | Upload, extraction status, proposal apply/discard |
 | DocumentBrandingModule | `apps/core-api/src/document-branding/` | DTOs, scoped profile/assets/jobs and token validation |
 | Snapshot integration | Existing invoice snapshot commit/validation/adapter files | Freeze and carry the branding extension |
@@ -276,7 +276,7 @@ Tests below are acceptance requirements for implementation, not tests run by thi
 | Concurrency | Two admin saves conflict; confirm retries are idempotent; first profile vs invoice/default commit is serial; cleanup vs confirm/issue cannot lose an asset; entity deactivation vs writes respects locks |
 | Archive | Delayed render after profile edit still uses frozen version; concurrent workers publish one object; crash after upload recovers pointer; repeat download bytes/hash identical; missing/corrupt asset fails visibly |
 | Legacy | Existing V1/V2 with/without archived PDFs keep existing evidence rules; new render version missing branding errors; adapters never silently drop branding |
-| Frontend | Autosave affects only draft; pending/error/conflict disables confirm; discard/reset work; keyboard use and tenant/entity switch cancel stale view updates; iframe cannot run script or navigate |
+| Frontend | Autosave affects only draft; pending/error/conflict disables confirm; discard/reset work; keyboard use and tenant/entity switch cancel stale view updates; preview frame shows only the renderer's PDF |
 | Visual | Default/logo/bands, transparent/tall/wide logo, 120-character text, ten-page invoice, long seller/legal fields, AT/DE standard and enabled margin fixtures preserve all body/legal content and totals. See the [render fixture suite](../../../../apps/core-api/test/invoice-branding-render.e2e-spec.ts) and [Slice 1 release acceptance record](../../03-Runbooks/document-branding-slice-1-release-acceptance.md); CI evidence and human approval remain tracked there. |
 
 Backend integration tests belong in `apps/core-api/test/document-branding.e2e-spec.ts` and the existing invoice-flow suites. Use isolated unseeded test DB/serial E2E conventions. Provider integration uses deterministic mocks; one approved provider fixture is checked in the gated extraction environment without committing customer documents. Visual sign-off records actual render artifacts, reviewer/date and fixture/version.

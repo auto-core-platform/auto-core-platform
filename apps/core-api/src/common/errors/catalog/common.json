@@ -193,6 +193,27 @@
     "de": "Eine eingegebene Zahl ist zu groß.",
     "public": true
   },
+  "PDF_CONTENT_NOT_RENDERABLE": {
+    "en": "No PDF can be created from this content. Please contact support.",
+    "de": "Aus diesen Angaben lässt sich kein PDF erstellen. Bitte wenden Sie sich an den Support.",
+    "public": true,
+    "note": "AUT-4319: the Typst renderer rejects the content for good."
+  },
+  "PDF_RENDER_BUSY": {
+    "en": "PDF rendering is busy. Please try again.",
+    "de": "Die PDF-Erzeugung ist ausgelastet. Bitte erneut versuchen.",
+    "public": true,
+    "note": "AUT-4319: the render slot of the instance is taken."
+  },
+  "PDF_TEXT_UNSUPPORTED_CHARACTER": {
+    "en": "The PDF cannot show the character “{{character}}”. Please change the text.",
+    "de": "Das PDF kann das Zeichen „{{character}}“ nicht darstellen. Bitte den Text anpassen.",
+    "public": true,
+    "params": [
+      "character"
+    ],
+    "note": "AUT-4319: the document fonts lack this character."
+  },
   "PRISMA_P2000": {
     "en": "The provided value is too long for one of the columns.",
     "de": "Ein eingegebener Wert ist zu lang.",

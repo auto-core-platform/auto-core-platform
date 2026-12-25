@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { framedPdf } from './utils/preview-frame';
+import { previewPdf } from './utils/preview-pdf';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
@@ -984,6 +986,43 @@ test.describe('Legal entities seller settings', () => {
         contentType: 'image/png',
       });
       expect(problems).toEqual([]);
+    });
+
+    for (const width of [1280, 375] as const) {
+      test(`AUT-4319 WHEN the sample preview is requested (${width}px) THEN the rendered page is shown`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 });
+        const problems = trackErrors(page);
+        await mockEntities(page);
+        await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-a/document-branding/preview'), (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ pdfBase64: previewPdf([['Invoice', 'SAMPLE - NOT AN INVOICE']]).toString('base64'), warnings: [], themeHash: 'a'.repeat(64) }),
+          }),
+        );
+        await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/branding');
+        await page.getByRole('button', { name: DE_SETTINGS.documentBranding.actions.previewSample }).click();
+        const preview = page.getByTestId('document-branding-preview');
+        expect(await framedPdf(preview)).toContain('SAMPLE - NOT AN INVOICE');
+        await preview.scrollIntoViewIfNeeded();
+        await testInfo.attach(`document-branding-sample-preview-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+        expect(problems).toEqual([]);
+      });
+    }
+
+    test('AUT-4319 WHEN the sample preview cannot be rendered THEN no preview is shown', async ({ page }, testInfo) => {
+      await mockEntities(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-a/document-branding/preview'), (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) }),
+      );
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/branding');
+      const button = page.getByRole('button', { name: DE_SETTINGS.documentBranding.actions.previewSample });
+      const failed = page.waitForResponse((response) => response.url().includes('/document-branding/preview'));
+      await button.click();
+      await failed;
+      await expect(button).toBeEnabled();
+      await expect(page.getByTestId('document-branding-preview')).toHaveCount(0);
+      await testInfo.attach('document-branding-sample-preview-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN the Buchhaltung section opens THEN it shows status and a link to Finanzen with the entity', async ({

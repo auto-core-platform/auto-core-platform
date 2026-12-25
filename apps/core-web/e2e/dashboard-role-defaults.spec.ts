@@ -467,6 +467,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     const today = page
       .locator('.dashboard-widgets-grid > *')
       .filter({ has: page.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }) })
+    // The card comes first; its error only after the app has repeated the failed read a second later.
+    await expect(today).toBeVisible()
     await expect(today.getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
     await expect(today.getByText('0', { exact: true })).toHaveCount(0)
     await today.scrollIntoViewIfNeeded()
@@ -654,6 +656,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     )
     await page.goto('/dashboard')
 
+    // The card comes first; its error only after the app has repeated the failed read a second later.
+    await expect(readyCard(page)).toBeVisible()
     await expect(readyCard(page).getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
     await expect(readyCard(page).getByText('0', { exact: true })).toHaveCount(0)
     await readyCard(page).scrollIntoViewIfNeeded()

@@ -1,3 +1,4 @@
+import { FROZEN_LOGO_FIXTURE_PNG } from './frozen-logo-fixture.js';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { INestApplication } from '@nestjs/common';
@@ -20,8 +21,6 @@ import type {
   PdfArchiveObjectMetadata,
 } from '../common/pdf/pdf-storage.js';
 
-/** Must match `TEST_LOGO_BYTES` in invoice-branding archive test utils (seed fixture logo). */
-const TEST_LOGO_BYTES = Buffer.from('AUT-323 frozen logo fixture');
 const PDF_MIME_TYPE = 'application/pdf';
 
 type StoredArchive = ImmutablePdfArchive & {
@@ -104,7 +103,7 @@ export function installInMemoryInvoicePdfStorage(
     if (bucket === BUNDLED_DEMO_BRANDING_BUCKET) {
       return readBundledOrRealGeneration(bucket, key, generation);
     }
-    return Promise.resolve(Buffer.from(TEST_LOGO_BYTES));
+    return Promise.resolve(Buffer.from(FROZEN_LOGO_FIXTURE_PNG));
   };
 
   storage.publishImmutablePdf = (input) => {

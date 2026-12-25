@@ -72,3 +72,31 @@ test('every job that runs for a path flag is required by one of the gates, excep
   const flagged = Object.entries(jobs).filter(([, job]) => job.if?.startsWith('needs.changes.outputs.')).map(([id]) => id)
   assert.deepEqual(flagged.filter((id) => !gated.includes(id)), ['infrastructure'])
 })
+
+// Merge queue: a red short job stops the run, so that the gates above report at once instead of after the slowest shard.
+const stopJobs = Object.entries(jobs).filter(([id]) => id.startsWith('queue-stop-'))
+
+test('merge queue stop: one job per short required job', () => {
+  const sources = ['api-contract', 'backend', 'backend-lint', 'backend-unit', 'backend-ui-audit-seed', 'pdf-worker-image', 'frontend-static', 'frontend-unit']
+  assert.deepEqual(stopJobs.map(([id]) => id), sources.map((source) => `queue-stop-${source}`))
+  for (const [id, job] of stopJobs) assert.deepEqual(job.needs, [id.replace('queue-stop-', '')], 'more needs would make it wait')
+})
+
+test('merge queue stop: only in the queue, only after a failure, and without code of the pull request', () => {
+  for (const [id, job] of stopJobs) {
+    assert.equal(job.if, "failure() && github.event_name == 'merge_group'", id)
+    assert.deepEqual(job.permissions, { actions: 'write' }, id)
+    assert.equal(job.steps.length, 1, id)
+    assert.match(job.steps[0].run, /actions\/runs\/\$GITHUB_RUN_ID\/cancel/, id)
+  }
+})
+
+test('merge queue stop: a red shard ends its siblings only in the queue', () => {
+  for (const id of ['backend-lint', 'backend-unit', 'frontend-unit']) {
+    assert.equal(jobs[id].strategy['fail-fast'], "${{ github.event_name == 'merge_group' }}", id)
+  }
+})
+
+test('merge queue stop: the gates still run after the run was cancelled', () => {
+  for (const name of Object.keys(GATES)) assert.equal(Object.values(jobs).find((job) => job.name === name).if, 'always()')
+})

@@ -8,6 +8,7 @@
     "\\.benchmark\\.e2e-spec\\.ts$"
   ],
   "setupFiles": ["dotenv/config"],
+  "globalSetup": "<rootDir>/test/typst-global-setup.mjs",
   "setupFilesAfterEnv": [
     "<rootDir>/test/jest-esm-setup.ts",
     "<rootDir>/test/mcp-e2e-legacy-env.aut605.ts"

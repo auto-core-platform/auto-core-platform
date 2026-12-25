@@ -21,7 +21,7 @@ import {
 import * as Sentry from '@sentry/node';
 import type { Readable } from 'node:stream';
 import { PermissionGuard } from '../permissions/permission.guard.js';
-import { PdfWorker } from '../common/pdf/index.js';
+import { PdfWorker, toInlinePdf } from '../common/pdf/index.js';
 import { InvoicesService } from './invoices.service.js';
 import { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import { UpdateInvoiceDiscountsDto } from './dto/update-invoice-discounts.dto.js';
@@ -30,7 +30,7 @@ import {
   InvoiceResponseDto,
 } from '../sales/dto/invoice-response.dto.js';
 import { InvoicePreviewService } from './invoice-preview.service.js';
-import { InvoicePreviewDto } from './dto/invoice-preview.dto.js';
+import { InvoicePreviewThrottlerGuard } from './invoice-preview.throttling.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
 import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
 import { OrderCostBearerSummaryDto } from './dto/order-cost-bearer-summary.dto.js';
@@ -170,11 +170,13 @@ export class InvoicesController {
     return toPdfStreamableFile(pdf);
   }
 
-  /** Customer document as sandboxed HTML. A draft is watermarked; nothing is stored and no number is used. */
+  /** Customer document as PDF. A draft is watermarked; nothing is stored and no number is used. */
   @Get(':id/preview')
+  @UseGuards(InvoicePreviewThrottlerGuard)
   @Header('Cache-Control', 'no-store')
-  @ApiOkResponse({ type: InvoicePreviewDto })
-  getPreview(@Param('id', ResourceIdPipe) id: string) {
-    return this.invoicePreviewService.getPreview(id);
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async getPreview(@Param('id', ResourceIdPipe) id: string) {
+    return toInlinePdf(await this.invoicePreviewService.getPreview(id));
   }
 }

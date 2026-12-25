@@ -199,7 +199,7 @@ export function classifyChangedPaths(paths) {
  * GitHub runs at most 180 jobs of this account at once and the queue builds 5 entries in parallel, so a queue entry has at
  * most 36 jobs at the same time. Nobody waits for the run on main, so it takes the fewest. Every plan runs all tests of these jobs.
  */
-const SHARDS_PULL_REQUEST = { backend_e2e: 16, backend_e2e_browser: 2, backend_unit: 5, backend_lint: 2, frontend_unit: 4 }
+const SHARDS_PULL_REQUEST = { backend_e2e: 17, backend_e2e_browser: 1, backend_unit: 5, backend_lint: 2, frontend_unit: 4 }
 const SHARDS_MERGE_QUEUE = { backend_e2e: 6, backend_e2e_browser: 1, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
 const SHARDS_ELSEWHERE = { backend_e2e: 4, backend_e2e_browser: 1, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
 

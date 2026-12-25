@@ -236,7 +236,8 @@ export class CreditNotePdfService {
 
         try {
           const upload = await renderAndUploadPdf({
-            render: () => this.renderer.render(renderSnapshot, { logoPng }),
+            render: () =>
+              this.renderer.render(tenantId, renderSnapshot, { logoPng }),
             upload: (pdf) =>
               this.storage.uploadPdf({
                 key,
@@ -365,7 +366,8 @@ export class CreditNotePdfService {
         creditNote.legal_entity_id,
       );
       await renderAndUploadPdf({
-        render: () => this.renderer.render(renderSnapshot, { logoPng }),
+        render: () =>
+          this.renderer.render(tenantId, renderSnapshot, { logoPng }),
         upload: (pdf) =>
           this.storage.uploadPdf({
             key,
