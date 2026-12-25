@@ -6,9 +6,11 @@ import { expectVisualMatch, prepareVisualPage } from '../helpers/visual';
 import { mockVisualDashboard } from '../helpers/visual-dashboard';
 import { A11Y_SMOKE_IDS } from '../utils/a11y-smoke-route-paths';
 import { A11Y_SMOKE_ROUTES, type A11ySmokeRoute } from '../utils/a11y-smoke-routes';
+import { mockCursorList } from '../utils/cursor-list-mock';
 import {
   createMockCustomer,
-  createMockListResponse,
+  createMockInventoryItem,
+  createMockVehicle,
   createMockVehicleListItem,
   createMockWorkshopOrder,
 } from '../utils/mock-factories';
@@ -59,10 +61,9 @@ const PAGES: VisualPage[] = [
     name: 'customers',
     path: '/customers',
     mock: async (page) => {
-      await mockJson(
-        page,
-        '/api/customers',
-        createMockListResponse([
+      await mockCursorList(page, {
+        path: '/api/customers',
+        rows: [
           createMockCustomer({ id: 'c-1', first_name: 'Jane', last_name: 'Smith', email: 'jane.smith@example.com' }),
           createMockCustomer({ id: 'c-2', first_name: 'Max', last_name: 'Mustermann', email: 'max@example.com' }),
           createMockCustomer({
@@ -73,8 +74,8 @@ const PAGES: VisualPage[] = [
             last_name: null,
             email: 'office@acme.example',
           }),
-        ]),
-      );
+        ],
+      });
     },
     ready: async (page) => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -96,6 +97,8 @@ const PAGES: VisualPage[] = [
     );
     // The a11y scan wants the error alert of a failed load, the screenshot does not.
     await mockJson(page, `/api/workshop/orders/${A11Y_SMOKE_IDS.workshopOrder}/estimates`, { data: [] });
+    await mockJson(page, `/api/workshop/orders/${A11Y_SMOKE_IDS.workshopOrder}/check-in`, null);
+    await mockJson(page, '/api/vehicles/veh-123', createMockVehicleListItem({ ...createMockVehicle(), vin: null }));
   }),
   {
     name: 'vehicle-detail',
@@ -105,7 +108,10 @@ const PAGES: VisualPage[] = [
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
-  a11yRoute('inventory list'),
+  a11yRoute('inventory list', async (page) => {
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem()] });
+    await mockJson(page, '/api/inventory/price-operations', { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } });
+  }),
   a11yRoute('settings: finance'),
 ];
 
