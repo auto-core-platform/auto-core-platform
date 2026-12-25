@@ -115,7 +115,7 @@ export class SettlementService {
       site_id: siteId,
     };
     // AUT-2542: a reversed payment never counts as the invoice's payment.
-    // AUT-2945: credit payouts and offsets are history rows, never the invoice's payment.
+    // AUT-2945: credit payouts and offsets are history rows, never the invoice's payment. So is a trade-in (AUT-3583).
     const findPayment = (filter: Prisma.PaymentWhereInput) =>
       this.prisma.payment.findFirst({
         where: {
@@ -125,6 +125,7 @@ export class SettlementService {
             notIn: [
               PaymentMethod.CREDIT_REFUND,
               PaymentMethod.CREDIT_OFFSET,
+              PaymentMethod.TRADE_IN_OFFSET,
               PaymentMethod.PURCHASE_OFFSET,
             ],
           },
@@ -152,6 +153,7 @@ export class SettlementService {
           ...paymentScope,
           OR: [
             { method: PaymentMethod.BANK_TRANSFER },
+            { method: PaymentMethod.TRADE_IN_OFFSET },
             {
               method: {
                 in: [

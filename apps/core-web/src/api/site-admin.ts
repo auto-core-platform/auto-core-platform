@@ -1,4 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
+import { eInvoiceKeys } from './e-invoice'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { siteKeys } from './sites'
 import { tenantMemberKeys } from './tenant-members'
@@ -302,6 +303,8 @@ export function useUpdateLegalEntity() {
     onSuccess: (entity) => {
       queryClient.setQueryData(siteAdminKeys.legalEntity(entity.id), entity)
       queryClient.invalidateQueries({ queryKey: siteAdminKeys.legalEntities() })
+      // The e-invoice card lists missing IBAN, phone and address from this master data.
+      queryClient.invalidateQueries({ queryKey: eInvoiceKeys.seller(entity.id) })
       queryClient.invalidateQueries({ queryKey: siteAdminKeys.all })
     },
   });

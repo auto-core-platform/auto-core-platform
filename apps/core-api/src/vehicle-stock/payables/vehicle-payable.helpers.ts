@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { Prisma, VehiclePurchasePaymentMethod } from '@prisma/client';
+import {
+  Prisma,
+  type VehicleAcquisitionKind,
+  VehiclePurchasePaymentMethod,
+} from '@prisma/client';
 import { normalizeVendorInvoiceNumber } from '../../purchase/purchase-invoice.helpers.js';
 import { viennaIsoDay } from '../gewaehrleistung/gewaehrleistung-status.js';
 
@@ -57,7 +61,7 @@ export type PayableFacts = {
   purchase_price: Prisma.Decimal;
   payable_due_date: Date;
   payable_cancelled_at: Date | null;
-  acquisition_kind: 'DIRECT' | 'TRADE_IN';
+  acquisition_kind: VehicleAcquisitionKind;
   payments: readonly {
     amount: Prisma.Decimal;
     cancelled_at: Date | null;

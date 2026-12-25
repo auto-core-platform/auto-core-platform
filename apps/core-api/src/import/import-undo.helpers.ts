@@ -11,7 +11,11 @@ export type UndoableRowCheckClient = {
       where: {
         tenant_id: string;
         import_job_id: string;
-        OR: Array<{ old_cost: { not: null } } | { old_retail: { not: null } }>;
+        OR: Array<
+          | { old_cost: { not: null } }
+          | { old_retail: { not: null } }
+          | { new_cost: null; new_retail: null }
+        >;
       };
       select: { id: true };
     }) => Promise<{ id: string } | null>;
@@ -78,7 +82,12 @@ export async function hasUndoableRows(
       where: {
         tenant_id: tenantId,
         import_job_id: job.id,
-        OR: [{ old_cost: { not: null } }, { old_retail: { not: null } }],
+        OR: [
+          { old_cost: { not: null } },
+          { old_retail: { not: null } },
+          // Only the supplier's article changed.
+          { new_cost: null, new_retail: null },
+        ],
       },
       select: { id: true },
     });
@@ -197,7 +206,10 @@ function undoablePriceHistoryJobIdsSql(
       FROM catalog_price_histories h
       WHERE h.tenant_id = ${tenantId}
         AND h.import_job_id = j.id
-        AND (h.old_cost IS NOT NULL OR h.old_retail IS NOT NULL)
+        AND (
+          h.old_cost IS NOT NULL OR h.old_retail IS NOT NULL
+          OR (h.new_cost IS NULL AND h.new_retail IS NULL)
+        )
     ) OR EXISTS (
       SELECT 1
       FROM import_job_rows r

@@ -26,8 +26,25 @@ const recipient = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const completeSellerFacts = {
+  name: 'Werkstatt GmbH',
+  address_street: 'Hauptstraße 1',
+  address_zip: '10115',
+  address_city: 'Berlin',
+  vat_id: 'DE123456789',
+  tax_number: null,
+  iban: 'DE89370400440532013000',
+  email: 'buchhaltung@example.com',
+  phone: '+49 30 1234567',
+  seller_contact_name: 'Erika Muster',
+  electronic_address: 'rechnung@example.com',
+  electronic_address_scheme: 'EM',
+  payment_means_code: '58',
+};
+
 function seller(overrides: Record<string, unknown> = {}) {
   return {
+    ...completeSellerFacts,
     country_iso: 'DE',
     eInvoiceSetting: null,
     eInvoiceApprovals: [approval()],
@@ -43,14 +60,24 @@ function issue(
     now?: string;
     type?: 'PRIVATE' | 'COMPANY';
     country?: string;
+    documentProfile?: string;
   } = {},
 ) {
   const findFirst = jest.fn().mockResolvedValue(sellerRow);
+  const override = jest.fn().mockResolvedValue(
+    options.documentProfile
+      ? { e_invoice_profile: options.documentProfile }
+      : null,
+  );
   return assertEInvoiceIssuanceAllowed(
-    { legalEntity: { findFirst } } as unknown as Prisma.TransactionClient,
+    {
+      legalEntity: { findFirst },
+      invoiceEInvoiceOverride: { findFirst: override },
+    } as unknown as Prisma.TransactionClient,
     {
       tenantId: 'tenant-1',
       legalEntityId: 'le-1',
+      invoiceId: 'invoice-1',
       customer: {
         id: 'customer-1',
         type: options.type ?? 'COMPANY',
@@ -265,6 +292,69 @@ describe('assertEInvoiceIssuanceAllowed', () => {
   ])('rejects %s', async (_name, overrides, options, code) => {
     await rejects(issue(seller(overrides), options), code);
   });
+
+  const xrechnungOnly = { seller_contact_name: null };
+  const activeSeller = {
+    eInvoiceSetting: active,
+    eInvoiceApprovals: [approval({ classification: 'MANDATORY_EN16931' })],
+  };
+
+  it.each([
+    ['BT-41', xrechnungOnly],
+    ['BT-84', { iban: null }],
+  ])(
+    'stops an activated XRechnung seller without %s',
+    async (_field, removed) => {
+      await rejects(
+        issue(
+          seller({
+            ...activeSeller,
+            eInvoiceRecipients: [
+              recipient({ required_profile: 'XRECHNUNG_CII_3_0' }),
+            ],
+            ...removed,
+          }),
+        ),
+        'E_INVOICE_SELLER_DATA_INCOMPLETE',
+      );
+    },
+  );
+
+  it.each([
+    [
+      'the draft override asks for XRechnung',
+      { preferred_profile: null },
+      'XRECHNUNG_CII_3_0',
+      'E_INVOICE_SELLER_DATA_INCOMPLETE',
+    ],
+    [
+      'the recipient prefers XRechnung',
+      { preferred_profile: 'XRECHNUNG_CII_3_0' },
+      undefined,
+      'E_INVOICE_SELLER_DATA_INCOMPLETE',
+    ],
+    [
+      'the mandate wins over the draft override',
+      { required_profile: 'ZUGFERD_EN16931' },
+      'XRECHNUNG_CII_3_0',
+      E_INVOICE_PROFILE_UNSUPPORTED_CODE,
+    ],
+  ])(
+    'checks the rules of the effective profile: %s',
+    async (_name, facts, documentProfile, code) => {
+      await rejects(
+        issue(
+          seller({
+            ...activeSeller,
+            ...xrechnungOnly,
+            eInvoiceRecipients: [recipient(facts)],
+          }),
+          { documentProfile },
+        ),
+        code,
+      );
+    },
+  );
 
   it('does not find a legal entity of another tenant', async () => {
     await expect(issue(null)).rejects.toThrow('Legal entity not found');

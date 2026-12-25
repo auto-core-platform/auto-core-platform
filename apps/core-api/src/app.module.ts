@@ -46,6 +46,7 @@ import { WorkshopModule } from './workshop/workshop.module.js';
 import { MechanicModule } from './mechanic/mechanic.module.js';
 import { NotificationSenderModule } from './notifications/notification-sender.module.js';
 import { InvoicesModule } from './invoices/invoices.module.js';
+import { EInvoiceModule } from './e-invoice/e-invoice.module.js';
 import { CreditNotesModule } from './credit-notes/credit-notes.module.js';
 import { LaborModule } from './labor/labor.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -141,6 +142,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     MechanicModule,
     NotificationSenderModule,
     InvoicesModule,
+    EInvoiceModule,
     CreditNotesModule,
     LaborModule,
     CatalogModule,

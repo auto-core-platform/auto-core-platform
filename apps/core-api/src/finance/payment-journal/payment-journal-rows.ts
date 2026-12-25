@@ -1,8 +1,5 @@
 import type { JournalDetail } from './payment-journal-queries.js';
-import {
-  isOffsetMethod,
-  type JournalEntry,
-} from './payment-journal-entries.js';
+import { isNonMoney, type JournalEntry } from './payment-journal-entries.js';
 import type { PaymentJournalRowDto } from './payment-journal.dto.js';
 
 /** Receipt number of a signed RKSV receipt (`response_body.receipt_number`). */
@@ -45,7 +42,7 @@ export function toJournalRow(
     method: entry.method,
     amount: entry.amount.toFixed(2),
     currency: entry.currency,
-    countsAsMoney: !isOffsetMethod(entry.method),
+    countsAsMoney: !isNonMoney(entry.method),
     reversed: entry.kind === 'PAYMENT' && detail.status === 'REVERSED',
     reference:
       detail.transfer_reference ??

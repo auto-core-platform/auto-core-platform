@@ -512,6 +512,15 @@ function buildTables() {
     new_retail: dec(String(day + 10)),
     import_job_id: ids.jobSep,
   }));
+  // The newest entry has no price: a list changed only a supplier's article.
+  priceHistory.push({
+    ...priceHistory[0],
+    id: '00000000-0000-4000-8000-000000000070',
+    createdAt: at('2026-07-01T08:00:00.000Z'),
+    old_cost: null,
+    new_cost: null,
+    new_retail: null,
+  });
 
   const vendors: Row[] = [
     { id: ids.vendorA, tenant_id: TENANT_A, name: 'Supplier GmbH' },
@@ -1035,7 +1044,7 @@ describe('McpCatalogReadService', () => {
       });
     });
 
-    it('returns the five newest price history rows, newest first, with EUR strings', async () => {
+    it('returns the five newest price history rows with a price, newest first, with EUR strings', async () => {
       const { service } = createService();
 
       const detail = await service.getCatalogItem({ id: ids.brake1 });

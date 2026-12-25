@@ -5833,6 +5833,22 @@ export interface paths {
         patch: operations["VehiclePurchaseController_updateDraft"];
         trace?: never;
     };
+    "/api/vehicle-purchases/{id}/opening-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_addOpeningPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchases/{id}/tax-basis": {
         parameters: {
             query?: never;
@@ -7223,6 +7239,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/legal-entities/{id}/e-invoicing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EInvoiceController_getSeller"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["EInvoiceController_updateSeller"];
+        trace?: never;
+    };
+    "/api/customers/{id}/e-invoice-recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EInvoiceController_listRecipients"];
+        put: operations["EInvoiceController_upsertRecipient"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/e-invoice-recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EInvoiceController_getInvoiceRecipient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["EInvoiceController_updateInvoiceRecipient"];
         trace?: never;
     };
     "/api/credit-notes/capped-count": {
@@ -13054,6 +13118,8 @@ export interface components {
             brandId?: number;
             /** @description Revenue group of the tenant; omitted keeps the current group, null clears it. */
             revenue_group_id?: number | null;
+            /** @description Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values. */
+            revision?: number;
         };
         AvailabilityCheckResultDto: {
             sku: string;
@@ -17028,7 +17094,7 @@ export interface components {
             previous: components["schemas"]["DashboardRevenuePeriodDto"];
         };
         /** @enum {string} */
-        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "PURCHASE_OFFSET";
+        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET" | "PURCHASE_OFFSET";
         PaymentJournalRowDto: {
             /** @description Unique per row, also for reversal rows. */
             id: string;
@@ -19342,6 +19408,14 @@ export interface components {
         };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
+        WorkshopApprovalLimitCheckDto: {
+            limit_cents: number;
+            /** @description Gross amount the customer pays for the order. */
+            current_gross: string;
+            exceeded: boolean;
+            /** @description The limit counts as approval: no cost estimate was sent and the order is within it. */
+            covers_approval: boolean;
+        };
         WorkshopCustomerSummaryDto: {
             id: string;
             /** @enum {string} */
@@ -19401,6 +19475,8 @@ export interface components {
             /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
+            /** @description Set when the unit price is above 0 but below the purchase price (AUT-4066). */
+            belowCost?: boolean;
             grossUnitPrice?: number | null;
             /** @description VAT rate of the line in percent (AUT-4368). */
             taxRate?: number;
@@ -19582,6 +19658,8 @@ export interface components {
             reschedule_notice_from_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
+            /** @description AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved. */
+            approvalLimitCheck?: components["schemas"]["WorkshopApprovalLimitCheckDto"] | null;
             staging_location_id?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
@@ -21420,6 +21498,10 @@ export interface components {
             inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: string;
         };
+        AddVehiclePurchasePriceDto: {
+            /** @description Purchase price in EUR (two decimals), with the same meaning as on a normal purchase. */
+            purchase_price: number;
+        };
         PatchVehiclePurchaseDto: {
             /** @enum {string} */
             seller_type?: "VENDOR" | "CUSTOMER";
@@ -21471,7 +21553,7 @@ export interface components {
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "FISCAL_PERIOD_LOCKED" | null;
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
         };
         ReverseVehiclePurchaseDto: {
             /** @description Why the purchase is cancelled. */
@@ -21937,11 +22019,11 @@ export interface components {
             expectedLocationId: string;
         };
         /** @enum {string} */
-        VehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
+        BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
         CreateVehicleCostDto: {
             /** @description Net amount in EUR, at most two decimals */
             amount: number;
-            category: components["schemas"]["VehicleCostCategory"];
+            category: components["schemas"]["BookableVehicleCostCategory"];
             supplier?: string;
             /** @description Receipt or invoice number */
             documentReference?: string;
@@ -22845,6 +22927,85 @@ export interface components {
             logsTruncated: boolean;
             /** @description True when more audit rows exist than returned. */
             auditEntriesTruncated: boolean;
+        };
+        EInvoiceSellerResponseDto: {
+            entitled: boolean;
+            enabled: boolean;
+            profile_codes: string[];
+            seller_contact_name: string | null;
+            electronic_address: string | null;
+            electronic_address_scheme: string | null;
+            payment_means_code: string | null;
+            missing_fields: ("name" | "address" | "tax_id" | "payment_means_code" | "iban" | "seller_contact_name" | "phone" | "email" | "electronic_address")[];
+            missing_gates: ("G1_RENDERING" | "G1_PACKAGING" | "G1_VALIDATION" | "G2_BUNDLE" | "G3_ACCEPTANCE")[];
+        };
+        UpdateEInvoiceSellerDto: {
+            electronic_address?: string | null;
+            /** @enum {string|null} */
+            electronic_address_scheme?: "EM" | "0204" | "0088" | "0060" | "9930" | "9914" | null;
+            seller_contact_name?: string | null;
+            /** @enum {string|null} */
+            payment_means_code?: "58" | "30" | "10" | null;
+            profile_codes: ("ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0")[];
+            enabled: boolean;
+        };
+        EInvoiceSellerOptionDto: {
+            id: string;
+            name: string;
+        };
+        EInvoiceRecipientDto: {
+            legal_entity_id: string;
+            /** @enum {string} */
+            customer_type: "B2C" | "B2B" | "B2G";
+            required_profile: string | null;
+            preferred_profile: string | null;
+            electronic_address: string | null;
+            electronic_address_scheme: string | null;
+            buyer_reference: string | null;
+        };
+        EInvoiceRecipientsResponseDto: {
+            /** @description False while no company of the tenant uses e-invoicing. */
+            available: boolean;
+            sellers: components["schemas"]["EInvoiceSellerOptionDto"][];
+            recipients: components["schemas"]["EInvoiceRecipientDto"][];
+        };
+        UpsertEInvoiceRecipientDto: {
+            electronic_address?: string | null;
+            /** @enum {string|null} */
+            electronic_address_scheme?: "EM" | "0204" | "0088" | "0060" | "9930" | "9914" | null;
+            legal_entity_id: string;
+            /** @enum {string} */
+            customer_type: "B2C" | "B2B" | "B2G";
+            /** @enum {string|null} */
+            required_profile?: "ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0" | null;
+            /** @enum {string|null} */
+            preferred_profile?: "ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0" | null;
+            buyer_reference?: string | null;
+        };
+        InvoiceEInvoiceValuesDto: {
+            e_invoice_profile: string | null;
+            electronic_address: string | null;
+            electronic_address_scheme: string | null;
+            buyer_reference: string | null;
+            purchase_order_reference: string | null;
+        };
+        InvoiceEInvoiceResponseDto: {
+            /** @description False while neither the seller nor the draft uses it. */
+            relevant: boolean;
+            /** @enum {string|null} */
+            customer_type: "B2C" | "B2B" | "B2G" | null;
+            overrides: components["schemas"]["InvoiceEInvoiceValuesDto"];
+            /** @description What the recipient record contributes where no override is set. */
+            defaults: components["schemas"]["InvoiceEInvoiceValuesDto"];
+        };
+        UpdateInvoiceEInvoiceDto: {
+            electronic_address?: string | null;
+            /** @enum {string|null} */
+            electronic_address_scheme?: "EM" | "0204" | "0088" | "0060" | "9930" | "9914" | null;
+            /** @enum {string|null} */
+            e_invoice_profile?: "ZUGFERD_EN16931" | "XRECHNUNG_CII_3_0" | null;
+            buyer_reference?: string | null;
+            purchase_order_reference?: string | null;
         };
         /** @enum {string} */
         CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
@@ -26388,7 +26549,7 @@ export interface components {
             fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
         };
         /** @enum {string} */
-        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
+        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
         ImportStockValueTotalsDto: {
@@ -26445,6 +26606,28 @@ export interface components {
             /** @description At most 200 of them, orders without lines first. */
             orders: components["schemas"]["ImportOpenOrderDifferenceDto"][];
         };
+        ImportVehicleStockGroupDto: {
+            site_code: string;
+            /** @description USED, NEW or DEMO. */
+            inventory_role: string;
+            /** @description Tax basis of the purchase. */
+            tax_basis: string;
+            count: number;
+            /** @description Purchase price as in the file (two decimals). */
+            purchase_price: string;
+            /** @description Price without deductible VAT plus cost rows (two decimals). */
+            net_value: string;
+            without_price: number;
+        };
+        ImportVehicleStockCarDto: {
+            external_id: string;
+            vin: string | null;
+            days_in_stock: number;
+        };
+        ImportVehicleStockTotalsDto: {
+            groups: components["schemas"]["ImportVehicleStockGroupDto"][];
+            cars_without_price: components["schemas"]["ImportVehicleStockCarDto"][];
+        };
         ImportOpenItemsComparisonDto: {
             current_count: number;
             current_sum: string;
@@ -26467,6 +26650,8 @@ export interface components {
             flagged_jumps?: number;
             price_below_cost?: number;
             price_no_markup?: number;
+            /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
+            supplier_offer_only?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
@@ -26474,6 +26659,7 @@ export interface components {
             custom_field_counts?: {
                 [key: string]: number;
             };
+            vehicle_stock?: components["schemas"]["ImportVehicleStockTotalsDto"];
             open_items_comparison?: components["schemas"]["ImportOpenItemsComparisonDto"];
         };
         ImportWrittenCountsDto: {
@@ -26627,7 +26813,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -26802,6 +26988,30 @@ export interface components {
              *         ]
              *       },
              *       {
+             *         "entity_type": "VEHICLE_STOCK_OPENING",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "vehicle_external_id",
+             *           "site_code",
+             *           "inventory_role",
+             *           "tax_basis",
+             *           "received_on",
+             *           "purchase_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "VEHICLE_STOCK_OPENING_COST",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "opening_external_id",
+             *           "posting_date",
+             *           "amount",
+             *           "cost_category"
+             *         ]
+             *       },
+             *       {
              *         "entity_type": "TYRE_SET",
              *         "wizard": true,
              *         "required_fields": [
@@ -26897,6 +27107,8 @@ export interface components {
             currentRetail: number | null;
             previousCost: number | null;
             previousRetail: number | null;
+            /** @description The list changed only the supplier's article; the part's prices stay. */
+            offerOnly?: boolean;
         };
         ImportUndoRowPreviewDto: {
             rowNumber: number;
@@ -40562,6 +40774,29 @@ export interface operations {
             };
         };
     };
+    VehiclePurchaseController_addOpeningPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddVehiclePurchasePriceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehiclePurchaseController_confirmTaxBasis: {
         parameters: {
             query?: never;
@@ -42901,6 +43136,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentActionTraceDetailResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_getSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceSellerResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_updateSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEInvoiceSellerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceSellerResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_listRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceRecipientsResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_upsertRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertEInvoiceRecipientDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceRecipientDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_getInvoiceRecipient: {
+        parameters: {
+            query?: {
+                customerId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    EInvoiceController_updateInvoiceRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInvoiceEInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceEInvoiceResponseDto"];
                 };
             };
         };
@@ -48522,7 +48897,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -48557,7 +48932,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -48629,7 +49004,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;

@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { listVehicleListingActions } from '../vehicle-listing-actions'
 import { createVehiclePhotoActions } from '../vehicle-photo-actions'
+import { createVehiclePurchaseAddPriceAction } from '../vehicle-purchase-price-actions'
 import { createVehiclePurchaseReverseAction } from '../vehicle-purchase-reversal-actions'
 import { createVehicleSaleReverseAction } from '../vehicle-sale-reversal-actions'
 import {
@@ -28,6 +29,7 @@ export const registeredVehicleStockActions = () => [
   ...Object.values(createVehiclePurchaseActions(tVehicleStock)),
   createVehiclePurchaseConfirmTaxAction(tVehicleStock),
   createVehiclePurchaseReverseAction(tVehicleStock, true),
+  createVehiclePurchaseAddPriceAction(tVehicleStock),
   ...Object.values(createVehicleSaleActions(tVehicleStock)),
   createVehicleSaleMarginWaiverAction(tVehicleStock),
   createVehicleSaleReverseAction(tFinance, true),

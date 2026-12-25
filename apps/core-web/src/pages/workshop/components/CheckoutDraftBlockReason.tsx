@@ -15,7 +15,8 @@ export function CheckoutDraftBlockReason({
   actionBinding: WorkOrderDetailActionBinding
 }) {
   const { t } = useTranslation('workshop')
-  if (!reason) return null
+  // AUT-4066: the order without lines says so directly under the button.
+  if (!reason || reason.kind === 'noLines') return null
   if (reason.kind === 'notCompleted') {
     return (
       <p role='status' data-testid='checkout-draft-block-reason' className='text-sm text-muted-foreground'>

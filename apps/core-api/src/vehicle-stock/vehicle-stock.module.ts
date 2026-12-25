@@ -18,6 +18,7 @@ import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
+import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
@@ -77,6 +78,7 @@ import {
     VehiclePurchaseService,
     VehiclePurchaseReversalService,
     VehiclePurchaseTaxService,
+    VehiclePurchaseOpeningService,
     VehiclePayableService,
     VehiclePayableContractService,
     VehicleSaleTaxService,

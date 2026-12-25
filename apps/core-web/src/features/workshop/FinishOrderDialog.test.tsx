@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkshopOrder } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -41,10 +41,14 @@ const BLOCKED = {
   ],
 } as unknown as WorkshopOrder
 
-function renderDialog(order: WorkshopOrder, onDecision = vi.fn()) {
+function renderDialog(
+  order: WorkshopOrder,
+  onDecision = vi.fn(),
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   render(
     <MemoryRouter>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <FinishOrderDialog order={order} taskId='b' onDecision={onDecision} />
       </QueryClientProvider>
     </MemoryRouter>,
@@ -183,6 +187,34 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     expect(screen.getByTestId('finish-order-notify-address')).toHaveTextContent(text)
     fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
     expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false })
+  })
+
+  describe('intake approval limit (AUT-3894)', () => {
+    const draft = { estimate_number: 'KV-2026-0004', versions: [{ status: 'DRAFT' }] }
+    const withLimit = (check: Partial<NonNullable<WorkshopOrder['approvalLimitCheck']>>) =>
+      ({
+        ...ORDER,
+        approvalLimitCheck: { limit_cents: 5000, current_gross: '113.05', exceeded: false, covers_approval: false, ...check },
+      }) as WorkshopOrder
+
+    it('asks for no reason when the limit covers a draft estimate', async () => {
+      fetchEstimate.mockResolvedValue(draft)
+      const client = new QueryClient()
+      const onDecision = renderDialog(withLimit({ limit_cents: 20000, covers_approval: true }), vi.fn(), client)
+      // The assertions below mean something only once the draft estimate has arrived.
+      await waitFor(() => expect(client.getQueryState(['estimates', 'order', 'order-1'])?.status).toBe('success'))
+      expect(screen.queryByRole('textbox', { name: /Grund/ })).not.toBeInTheDocument()
+      expect(screen.queryByText(/nicht freigegeben/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
+      expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false })
+    })
+
+    it('names the exceeded limit as an open item', async () => {
+      renderDialog(withLimit({ exceeded: true }))
+      const items = await screen.findByTestId('finish-order-open-items')
+      expect(items.textContent?.replace(/\s/g, ' ')).toContain('Freigabegrenze € 50,00 überschritten (aktuell € 113,05).')
+      expect(screen.getByRole('button', { name: 'Fertigmelden' })).toBeEnabled()
+    })
   })
 
   describe('unapproved estimate: the reason is asked inline in this dialog (AUT-2624)', () => {

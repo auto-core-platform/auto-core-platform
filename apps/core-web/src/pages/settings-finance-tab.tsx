@@ -45,6 +45,8 @@ import {
 import { CreditNotePrefixField } from './settings-finance-credit-note-field'
 import { useCreditNotePrefix } from './settings-finance-credit-note-prefix'
 import { InvoiceNumberJumpDialog } from './settings-finance-jump-dialog'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { EInvoiceSellerCard } from '@/components/e-invoice/EInvoiceSellerCard'
 import { FinancePeriodUnlock } from './settings-finance-period-unlock'
 import { formatLockDate, isLockDateNotPast, latestLockDate, newlyLockedRange, previousMonthEnd } from './settings-finance-lock-date'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
@@ -340,13 +342,18 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
     )
 }
 
+const FISCAL_TAB_ACTIONS: readonly string[] = [
+    ENTITY_ACTION_IDS.financePeriodUnlock,
+    ENTITY_ACTION_IDS.financeEInvoiceActivation,
+]
+
 export function FinanceSettingsTab({
     form,
     canManageExports,
     canSeeExportProfile = true,
     canEdit = false,
     openExportProfile = false,
-    unlockRequested = false,
+    requestedAction = null,
 }: {
     form: FinanceSettingsForm;
     canManageExports: boolean;
@@ -355,12 +362,12 @@ export function FinanceSettingsTab({
     canEdit?: boolean;
     /** Deep link from the export readiness page: start on the accounting export sub tab. */
     openExportProfile?: boolean;
-    /** "Periode entsperren" was picked in Strg+K: its dialog lives on the fiscal sub tab. */
-    unlockRequested?: boolean;
+    /** The `?action=` set by Strg+K: some dialogs live on the fiscal sub tab. */
+    requestedAction?: string | null;
 }) {
     const { t } = useTranslation(['settings', 'common'])
     const [tab, setTab] = React.useState(openExportProfile ? 'accounting-export' : 'fiscal')
-    if (unlockRequested && tab !== 'fiscal') setTab('fiscal')
+    if (requestedAction && FISCAL_TAB_ACTIONS.includes(requestedAction) && tab !== 'fiscal') setTab('fiscal')
 
     return (
         <Tabs value={tab} onValueChange={setTab} className="space-y-6">
@@ -377,6 +384,7 @@ export function FinanceSettingsTab({
                     onChange={form.selectLegalEntity}
                 />
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
+                {canEdit ? <EInvoiceSellerCard legalEntityId={form.selectedLegalEntityId} /> : null}
                 {canEdit ? <SplitInvoicingSettings /> : null}
                 {canEdit ? <EstimateOverrunSettings /> : null}
                 {canEdit ? <WriteOffLimitSettings /> : null}

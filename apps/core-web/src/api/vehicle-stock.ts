@@ -293,7 +293,8 @@ export type VehicleLedgerEntry = {
   vehicle_sale_id?: string | null
   workshop_order_id?: string | null
   /** Set on externally booked cost (AUT-1706). */
-  cost_category?: VehicleCostCategory | null
+  /** Depreciation and bonus come only from the opening import. */
+  cost_category?: VehicleCostCategory | 'DEPRECIATION' | 'BONUS' | null
   supplier?: string | null
   document_reference?: string | null
   /** Set on the entry that cancels another one. */
@@ -388,7 +389,9 @@ export type VehiclePurchase = {
   tax_basis?: VehiclePurchaseTaxBasis | null
   seller_invoice_number?: string | null
   inventory_role?: 'USED' | 'NEW' | 'DEMO'
-  acquisition_kind?: 'DIRECT' | 'TRADE_IN'
+  acquisition_kind?: 'DIRECT' | 'TRADE_IN' | 'OPENING_BALANCE'
+  /** Set on an opening-balance purchase that the import wrote. */
+  opening_import?: { job_id: string; file_name: string; applied_at: string | null } | null
   location_id: string | null
   vehicle_id: string | null
   customer?: {
@@ -780,6 +783,25 @@ export function useReceiveVehiclePurchase() {
     },
     onSuccess: (purchase) => {
       queryClient.setQueryData(vehicleStockKeys.purchase(purchase.id), purchase)
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
+export function useAddVehiclePurchasePrice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'opening-price'],
+    mutationFn: async ({ id, purchasePrice }: { id: string; purchasePrice: number }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/opening-price`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purchase_price: purchasePrice }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to add the purchase price')
+      return response.json() as Promise<{ id: string; purchase_price: string }>
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })

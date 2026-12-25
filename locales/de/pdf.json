@@ -72,6 +72,8 @@
     "taxLabel": "Umsatzsteuer",
     "roundingLabel": "Rundung",
     "grossLabel": "Brutto",
+    "tradeInCreditLabel": "Anrechnung Inzahlungnahme",
+    "amountDueLabel": "Zahlbetrag",
     "taxBreakdownTitle": "Umsatzsteuer-Aufschlüsselung",
     "taxRateRow": "{{rate}} % USt (Netto {{net}})",
     "notesTitle": "Anmerkungen",

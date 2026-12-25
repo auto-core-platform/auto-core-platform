@@ -58,3 +58,21 @@ describe('price loss counts of a background import', () => {
     });
   });
 });
+
+describe('supplier offer count of a background import', () => {
+  it('WHEN batches hold offer-only updates THEN they add up', () => {
+    const offer: DryRunRowResult = {
+      ...row(),
+      action: ImportRowAction.UPDATE,
+      normalized: { price_scope: 'SUPPLIER_ONLY' },
+    };
+
+    const totals = mergeDryRunBatchTotals(
+      { ...EMPTY, supplier_offer_only: 2 },
+      [offer, row(), offer],
+      3,
+    );
+
+    expect(totals.supplier_offer_only).toBe(4);
+  });
+});

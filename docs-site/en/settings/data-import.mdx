@@ -45,6 +45,9 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
   <Accordion title="Loss rows in price lists and part imports">
     The dry run marks rows **Below cost** or **No markup** (sales price = cost price); the **Row filter** shows only those. The import applies only after you select **Confirm loss rows**, or **Confirm loss** per row. The dry run also warns about a cost price of 0, an unreadable recommended retail price, an unknown brand, and an EAN in Excel number notation.
   </Accordion>
+  <Accordion title="Price lists: which supplier changes a part's price">
+    A part's cost and sales price are changed by the price list of the supplier whose supported brands include the part's brand. Lists of other suppliers change only their supplier article; the dry run shows **Part prices change** and **Supplier offer only**. If no active supplier carries the brand (or the part has none), every list sets the price. **Also use as the part's price** sets it deliberately. **Undo** restores the part price and the supplier article.
+  </Accordion>
   <Accordion title="Vendors: shared email">
     The account number and the source's supplier number decide which vendor is updated. If only the email matches and the name or account number differs, the dry run shows the old and new name. Without a choice an **Own supplier** is created; only **Same supplier** updates the existing one. Blank cells and an empty brand list keep the stored values.
   </Accordion>

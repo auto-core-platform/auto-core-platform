@@ -20,6 +20,8 @@ import { ReceiveVehiclePurchaseDto } from './dto/receive-vehicle-purchase.dto.js
 import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 import { ConfirmVehiclePurchaseTaxDto } from './dto/confirm-vehicle-purchase-tax.dto.js';
+import { AddVehiclePurchasePriceDto } from './dto/add-vehicle-purchase-price.dto.js';
+import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 
 @ApiTags('vehicle-purchases')
 @UseGuards(PermissionGuard)
@@ -29,6 +31,7 @@ export class VehiclePurchaseController {
     private readonly purchases: VehiclePurchaseService,
     private readonly reversals: VehiclePurchaseReversalService,
     private readonly tax: VehiclePurchaseTaxService,
+    private readonly opening: VehiclePurchaseOpeningService,
   ) {}
 
   @Post()
@@ -56,8 +59,19 @@ export class VehiclePurchaseController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.purchases.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const purchase = await this.purchases.findOne(id);
+    return purchase.acquisition_kind === 'OPENING_BALANCE'
+      ? { ...purchase, opening_import: await this.opening.findImport(id) }
+      : purchase;
+  }
+
+  @Post(':id/opening-price')
+  addOpeningPrice(
+    @Param('id') id: string,
+    @Body() dto: AddVehiclePurchasePriceDto,
+  ) {
+    return this.opening.addPrice(id, dto.purchase_price);
   }
 
   @Patch(':id')

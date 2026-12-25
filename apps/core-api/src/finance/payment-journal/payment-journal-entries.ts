@@ -52,14 +52,6 @@ export type JournalPeriod = {
   dateBasis: JournalDateBasis;
 };
 
-/** Offsets move no money: credit against invoices, and vehicle purchases against invoices (AUT-4417). */
-export function isOffsetMethod(method: PaymentMethod): boolean {
-  return (
-    method === PaymentMethod.CREDIT_OFFSET ||
-    method === PaymentMethod.PURCHASE_OFFSET
-  );
-}
-
 function reversalInstant(payment: JournalSource): Date {
   return (
     payment.bank_reversed_at ??
@@ -77,7 +69,7 @@ function entriesOf(
   payment: JournalSource,
   dateBasis: JournalDateBasis,
 ): JournalEntry[] {
-  const offsetIncoming = isOffsetMethod(payment.method) && payment.amount.gt(0);
+  const offsetIncoming = isNonMoney(payment.method) && payment.amount.gt(0);
   const entry = (
     kind: JournalEntryKind,
     recordedAt: Date,
@@ -142,11 +134,22 @@ export type JournalTotals = {
   bankTransfer: Prisma.Decimal;
   /** Payouts of customer credit, negative. */
   payout: Prisma.Decimal;
-  /** Money received less payouts and reversals. Offsets are not money. */
+  /** Money received less payouts and reversals. Offsets and trade-ins are not money. */
   total: Prisma.Decimal;
-  /** Credit offset against invoices (net of reversals); not part of `total`. */
+  /** Offsets and trade-ins against invoices (net of reversals); not part of `total`. */
   offset: Prisma.Decimal;
 };
+
+/** Credit offsets, trade-ins and vehicle purchase offsets settle an invoice without any money moving. */
+export function isNonMoney(
+  method: PaymentMethod,
+): method is 'CREDIT_OFFSET' | 'TRADE_IN_OFFSET' | 'PURCHASE_OFFSET' {
+  return (
+    method === PaymentMethod.CREDIT_OFFSET ||
+    method === PaymentMethod.TRADE_IN_OFFSET ||
+    method === PaymentMethod.PURCHASE_OFFSET
+  );
+}
 
 const TOTAL_FIELD = {
   [PaymentMethod.CASH]: 'cash',
@@ -169,7 +172,7 @@ function emptyTotals(currency: string): JournalTotals {
 }
 
 function addEntry(totals: JournalTotals, entry: JournalEntry): void {
-  if (entry.method === 'CREDIT_OFFSET' || entry.method === 'PURCHASE_OFFSET') {
+  if (isNonMoney(entry.method)) {
     if (entry.offsetIncoming) totals.offset = totals.offset.plus(entry.amount);
     return;
   }

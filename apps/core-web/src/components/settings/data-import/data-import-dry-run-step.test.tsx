@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ImportJob } from '@/api/imports'
@@ -85,5 +85,59 @@ describe('DataImportDryRunStep open-item snapshot', () => {
     expect(screen.queryByTestId('open-item-snapshot-blocked')).toBeNull()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
     expect(screen.getByRole('button', { name: di.applyImport })).toBeEnabled()
+  })
+})
+
+describe('DataImportDryRunStep supplier price list', () => {
+  afterEach(cleanup)
+
+  function renderSupplierStep(planned: Record<string, unknown>, chosen: Record<string, unknown>) {
+    const onOptionsChange = vi.fn()
+    const supplierJob = {
+      ...job(0),
+      entity_type: 'SUPPLIER_PRICE_LIST',
+      options: planned,
+      totals: { rows: 5, create: 0, update: 5, skip: 0, error: 0, supplier_offer_only: 3 },
+    } as ImportJob
+    const props = {
+      job: supplierJob,
+      entityType: 'SUPPLIER_PRICE_LIST',
+      options: { ...DEFAULT_IMPORT_OPTIONS, ...chosen },
+      onOptionsChange,
+      dryRunStale: false,
+      skippedColumns: [],
+      priceJumps: { acceptAll: false, acceptedRowNumbers: [], flaggedCount: 0 },
+      priceLosses: { acceptAll: false, acceptedRowNumbers: [] },
+      errorThreshold: 0,
+      rowFilter: 'ALL',
+      rows: { items: [], isLoading: false, meta: undefined, totalPages: 1, page: 1 },
+      thresholdPercent: 20,
+      applyEnabled: true,
+    } as unknown as DataImportDryRunStepProps
+    render(<DataImportDryRunStep {...props} />)
+    return onOptionsChange
+  }
+
+  it('WHEN a list changes part prices and supplier offers THEN the preview counts both', async () => {
+    await changeUiLanguage('de')
+    renderSupplierStep({}, {})
+
+    const counts = screen.getByTestId('supplier-price-scope')
+    expect(counts).toHaveTextContent(di.totals.partPrices.replace('{{value}}', '2'))
+    expect(counts).toHaveTextContent(di.totals.offerOnly.replace('{{value}}', '3'))
+  })
+
+  it('WHEN "also use as the part\'s price" is ticked THEN the option changes and asks for a new dry run', async () => {
+    await changeUiLanguage('de')
+    const label = deSettings.dataImport.mapping.options.useAsPartPrice
+    const onOptionsChange = renderSupplierStep({}, {})
+    expect(screen.queryByText(di.rerunRequired)).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: label }))
+
+    expect(onOptionsChange).toHaveBeenCalledWith({ use_as_part_price: true })
+    cleanup()
+    renderSupplierStep({}, { use_as_part_price: true })
+    expect(screen.getByText(di.rerunRequired)).toBeInTheDocument()
   })
 })

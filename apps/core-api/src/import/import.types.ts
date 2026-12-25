@@ -7,6 +7,8 @@ export type ImportJobOptions = {
   allow_missing_vin?: boolean;
   invalid_vat_as_error?: boolean;
   create_new_catalog_items?: boolean;
+  /** Supplier price list: also write part prices when the supplier is not the part's main supplier. */
+  use_as_part_price?: boolean;
   include_returned_history?: boolean;
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
@@ -110,6 +112,26 @@ export type ImportOpenOrderCheck = {
   orders: ImportOpenOrderDifference[];
 };
 
+export type ImportVehicleStockTotals = {
+  groups: Array<{
+    site_code: string;
+    inventory_role: string;
+    tax_basis: string;
+    count: number;
+    /** Purchase price as in the file. */
+    purchase_price: string;
+    /** Price without deductible VAT, plus cost rows. */
+    net_value: string;
+    without_price: number;
+  }>;
+  /** Cars to check in the yard before the import. */
+  cars_without_price: Array<{
+    external_id: string;
+    vin: string | null;
+    days_in_stock: number;
+  }>;
+};
+
 export type ImportJobTotals = {
   rows: number;
   create: number;
@@ -119,6 +141,8 @@ export type ImportJobTotals = {
   flagged_jumps?: number;
   price_below_cost?: number;
   price_no_markup?: number;
+  /** Supplier price list dry run: updated rows that change only the supplier's article. */
+  supplier_offer_only?: number;
   /** Stock opening dry-run valuation against the manifest control sum. */
   stock_value?: {
     total: string;
@@ -130,6 +154,8 @@ export type ImportJobTotals = {
   /** Open order lines: imported open orders that would not bill what the file announced. */
   open_orders?: ImportOpenOrderCheck;
   custom_field_counts?: Record<string, number>;
+  /** Vehicle stock opening: dry-run number and value by site, kind and tax scheme. */
+  vehicle_stock?: ImportVehicleStockTotals;
   /** Legacy open items: the file compared with the current snapshot of its legal entity. */
   open_items_comparison?: OpenItemSnapshotComparison;
 };

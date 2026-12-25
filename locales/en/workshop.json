@@ -1942,6 +1942,9 @@
     "issueBlockedOpenTasks_one": "Issue once all tasks are done (1 open)",
     "issueBlockedOpenTasks_other": "Issue once all tasks are done ({{count}} open)",
     "issueBlockedNotCompleted": "Issue once the order is completed",
+    "unpricedLines_one": "{{count}} line without price",
+    "unpricedLines_other": "{{count}} lines without price",
+    "draftDisabledNoLines": "No line to invoice",
     "issueDisabledOpenTasks": "Finish the open tasks first",
     "issueDisabledNotCompleted": "Complete the order first",
     "openTask": "Open task",
@@ -2679,6 +2682,9 @@
     "vatReasonPassThrough": "Disbursement passed on without VAT",
     "deleteLineAria": "Remove item {{name}}",
     "newQtyAria": "Quantity of the new item",
+    "noPrice": "No price",
+    "belowCost": "Below purchase price",
+    "newPriceAria": "Unit price of the new line",
     "notAddedYet": "Not added yet: click “+ Add”",
     "addNeedsItem": "Pick an item first",
     "limit": {
@@ -2802,6 +2808,12 @@
     "notNotified": "Job total is {{current}} gross; approved was {{approved}}. Customer has not been notified about the overrun.",
     "canStillInvoice": "You can still issue the invoice."
   },
+  "approvalLimitCheck": {
+    "exceeded": "Limit {{limit}} · now {{current}} · ask the customer",
+    "within": "Limit {{limit}} · now {{current}} · within the limit",
+    "footer": "Over limit {{limit}} · ask the customer",
+    "finish": "Approval limit {{limit}} exceeded (now {{current}})."
+  },
   "costFrame": {
     "title": "Cost frame (gross)",
     "approved": "Approved (estimate)",
@@ -2865,6 +2877,7 @@
       "invoiceIssueFailed": "Failed to issue invoice",
       "issueBlockedByCustomer": "Customer blocked: {{reason}}",
       "issueUnavailable": "Invoice cannot be issued right now",
+      "estimateNotApprovedRecreate": "Discard the draft and create it again to continue with a reason.",
       "draftRegenerated": "Draft regenerated",
       "draftDiscarded": "Draft discarded",
       "draftRegenerateFailed": "Failed to regenerate draft",
@@ -3872,6 +3885,8 @@
     "customerIncomplete": "Customer data incomplete: {{fields}}",
     "addAddress": "Add address",
     "openCustomer": "Open customer",
+    "zeroTotal": "Issue an invoice for € 0.00",
+    "zeroTotalMissing": "Confirm € 0.00 first",
     "loanerOut": "Loaner car is still out. Invoice anyway?"
   },
   "dashboard": {

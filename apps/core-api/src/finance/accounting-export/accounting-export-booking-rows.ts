@@ -231,7 +231,41 @@ export function buildInvoiceRows(
     });
   }
 
-  return finalizeRows(rows, snapshot);
+  return finalizeRows(
+    [...rows, ...buildTradeInOffsetRows(invoice.id, snapshot, rows, rules)],
+    snapshot,
+  );
+}
+
+/** AUT-3583: the trade-in part payment, posted against the debtor of the vehicle line. */
+function buildTradeInOffsetRows(
+  invoiceId: string,
+  snapshot: { margin?: unknown; in_kind_offset?: { amount: string } },
+  rows: AccountingExportBookingRow[],
+  rules: AccountingExportAllocationRules,
+): AccountingExportBookingRow[] {
+  const offset = snapshot.in_kind_offset;
+  const vehicleRow = rows[0];
+  if (!offset || !vehicleRow) {
+    return [];
+  }
+  return buildMarginBookingRows({
+    base: {
+      documentId: invoiceId,
+      documentKind: 'INVOICE',
+      documentNumber: vehicleRow.documentNumber,
+      documentDate: vehicleRow.documentDate,
+      lineId: `${invoiceId}:trade-in`,
+      bookingText: vehicleRow.bookingText,
+    },
+    polarity: 'S',
+    gross: `-${offset.amount}`,
+    margin: snapshot.margin,
+    revenueAccount: vehicleRow.revenueAccount,
+    debtorAccount: vehicleRow.debtorAccount,
+    vatAccount: rules.marginScheme.vatAccount,
+    tradeInAccount: rules.marginScheme.tradeInAccount,
+  });
 }
 
 export function buildCreditRows(

@@ -525,7 +525,7 @@ describe('ImportService supplier price list (characterization)', () => {
 
     it('maps brand names to brand ids case-insensitively and keeps the matched item brand otherwise', async () => {
       h.prisma.brand.findMany.mockResolvedValue([
-        { id: 7, name: 'Bosch', normalized_name: 'BOSCH' },
+        { id: 7, name: 'Bosch', normalized_name: 'BOSCH', vendors: [] },
       ]);
       h.prisma.catalogItem.findMany.mockResolvedValue([
         catalogItem({ id: 'item-2', sku: 'ART-2', brand_id: 3 }),

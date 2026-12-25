@@ -46,6 +46,8 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
   checkoutInvoiceId?: string | null
   /** The checkout panel is open on the page: it can still be closed after the order got invoiced. */
   isCheckoutOpen?: boolean
+  /** AUT-3894: the order against the intake approval limit; the page footer shows it. */
+  approvalLimit?: WorkshopOrder['approvalLimitCheck']
   /** Open campaigns and recalls of the vehicle that can still become a task on this order. */
   noticeTargets?: WorkOrderNoticeTarget[]
 }

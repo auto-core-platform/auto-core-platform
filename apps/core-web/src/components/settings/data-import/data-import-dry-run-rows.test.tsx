@@ -183,3 +183,22 @@ describe('DataImportDryRunRows amounts above the limit', () => {
     await changeUiLanguage('de')
   })
 })
+
+describe('DataImportDryRunRows supplier offer (AUT-4367)', () => {
+  it('WHEN a row changes only the supplier article THEN it is marked, a part price row is not', async () => {
+    await changeUiLanguage('de')
+    render(
+      <DataImportDryRunRows
+        rows={[row(1, { price_scope: 'SUPPLIER_ONLY' }), row(2, { price_scope: 'PART' })]}
+        isLoading={false}
+        entityType="SUPPLIER_PRICE_LIST"
+        thresholdPercent={20}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+      />,
+    )
+
+    expect(screen.getAllByText(deSettings.dataImport.dryRun.offerOnlyBadge)).toHaveLength(1)
+  })
+})

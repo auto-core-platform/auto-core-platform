@@ -77,6 +77,7 @@ import {
 } from './import-undo-plan.js';
 import { planUndoPriceEntries } from './import-undo-price-plan.js';
 import { restoreVendorArticles } from './import-undo-vendor-articles.js';
+import { isOfferOnlyHistory } from './supplier-price-list-main-supplier.js';
 import {
   deleteCreatedEntity,
   restoreUpdatedEntity,
@@ -1028,6 +1029,23 @@ export class ImportUndoService {
     item: UndoPricePlanItem,
   ): Promise<void> {
     const { history } = item;
+    if (!isOfferOnlyHistory(history)) {
+      await this.restorePartPrices(tx, ctx, item);
+    }
+    await tx.catalogPriceHistory.deleteMany({
+      where: {
+        tenant_id: ctx.tenantId,
+        id: { in: item.histories.map((entry) => entry.id) },
+      },
+    });
+  }
+
+  private async restorePartPrices(
+    tx: Prisma.TransactionClient,
+    ctx: UndoRunContext,
+    item: UndoPricePlanItem,
+  ): Promise<void> {
+    const { history } = item;
     await tx.catalogItem.updateMany({
       where: { tenant_id: ctx.tenantId, id: history.catalog_item_id },
       data: {
@@ -1049,12 +1067,6 @@ export class ImportUndoService {
       item.entity,
       { cost_price: history.old_cost, retail_price: history.old_retail },
     );
-    await tx.catalogPriceHistory.deleteMany({
-      where: {
-        tenant_id: ctx.tenantId,
-        id: { in: item.histories.map((entry) => entry.id) },
-      },
-    });
   }
 
   /** Blocked entries are keyed, so the same entity is counted once no matter how often it is seen. */

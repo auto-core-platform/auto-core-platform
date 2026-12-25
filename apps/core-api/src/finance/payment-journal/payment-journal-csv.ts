@@ -31,6 +31,7 @@ const METHOD_LABELS_DE: Record<PaymentMethod, string> = {
   BANK_TRANSFER: 'Überweisung',
   CREDIT_REFUND: 'Auszahlung Guthaben',
   CREDIT_OFFSET: 'Verrechnung Guthaben',
+  TRADE_IN_OFFSET: 'Anrechnung Inzahlungnahme',
   PURCHASE_OFFSET: 'Verrechnung Fahrzeugankauf',
 };
 

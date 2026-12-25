@@ -18,6 +18,9 @@ const DOC_OR_FINANCIAL_IMPORT_TYPES = new Set([
   'LEGACY_OPEN_ITEM',
   'STOCK_OPENING_BALANCE',
   'OPEN_WORKSHOP_ORDER',
+  // No batch undo (ADR-0016): a wrong car is cancelled one by one.
+  'VEHICLE_STOCK_OPENING',
+  'VEHICLE_STOCK_OPENING_COST',
 ]);
 
 const SUPPORTED_UNDO_ENTITY_TYPES = new Set([

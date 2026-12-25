@@ -13,20 +13,42 @@ async function failing(
   return errors.map((error) => error.property);
 }
 
-describe.each([
-  ['create', CreateInventoryItemDto],
-  ['update', UpdateInventoryItemDto],
-])('inventory %s DTO sku/name trimming (AUT-1463)', (_label, dto) => {
-  it.each(['name', 'sku'])('rejects whitespace-only %s', async (field) => {
-    const body = { sku: 'A-1', name: 'Filter', ...BASE, [field]: '   ' };
-    expect(await failing(dto, body)).toEqual([field]);
+const dtoClasses: [string, ClassConstructor<{ sku: string; name: string }>][] =
+  [
+    ['create', CreateInventoryItemDto],
+    ['update', UpdateInventoryItemDto],
+  ];
+
+describe.each(dtoClasses)(
+  'inventory %s DTO sku/name trimming (AUT-1463)',
+  (_label, dto) => {
+    it.each(['name', 'sku'])('rejects whitespace-only %s', async (field) => {
+      const body = { sku: 'A-1', name: 'Filter', ...BASE, [field]: '   ' };
+      expect(await failing(dto, body)).toEqual([field]);
+    });
+
+    it('trims surrounding whitespace of valid values', async () => {
+      const body = { sku: '  A-1 ', name: ' Filter  ', ...BASE };
+      const instance = plainToInstance(dto, body);
+      expect(await validate(instance)).toEqual([]);
+      expect(instance.sku).toBe('A-1');
+      expect(instance.name).toBe('Filter');
+    });
+  },
+);
+
+describe('inventory update DTO revision (AUT-4435)', () => {
+  const body = { sku: 'A-1', name: 'Filter', ...BASE };
+
+  it.each([null, -1, 1.5])('rejects revision %s', async (revision) => {
+    expect(
+      await failing(UpdateInventoryItemDto, { ...body, revision }),
+    ).toEqual(['revision']);
   });
 
-  it('trims surrounding whitespace of valid values', async () => {
-    const body = { sku: '  A-1 ', name: ' Filter  ', ...BASE };
-    const instance = plainToInstance(dto, body);
-    expect(await validate(instance)).toEqual([]);
-    expect(instance.sku).toBe('A-1');
-    expect(instance.name).toBe('Filter');
+  it.each([undefined, 0, 7])('accepts revision %s', async (revision) => {
+    expect(
+      await failing(UpdateInventoryItemDto, { ...body, revision }),
+    ).toEqual([]);
   });
 });
