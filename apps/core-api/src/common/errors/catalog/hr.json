@@ -1,0 +1,300 @@
+{
+  "ATTENDANCE_CANCEL_BREAKS_SEQUENCE": {
+    "en": "Cannot cancel: \"$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}\" would be left without its counterpart. Cancel that entry too.",
+    "de": "Stornieren nicht möglich: „$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}“ bliebe ohne Gegenstück. Diesen Eintrag zuerst mitstornieren.",
+    "public": true,
+    "params": [
+      "conflictingEventId",
+      "conflictingType",
+      "conflictingAt"
+    ],
+    "note": "AUT-2399: the entry that does not fit the sequence (id, type, local time) and the row that replaced a corrected one."
+  },
+  "ATTENDANCE_DAY_INVALID": {
+    "en": "Invalid day. Enter a real date as YYYY-MM-DD.",
+    "de": "Ungültiger Tag. Bitte ein echtes Datum im Format JJJJ-MM-TT angeben.",
+    "public": true
+  },
+  "ATTENDANCE_DAY_NOT_CLOSED": {
+    "en": "The day must end with clock-out.",
+    "de": "Der Tag muss mit Gehen enden.",
+    "public": true
+  },
+  "ATTENDANCE_EMPLOYEE_NOT_FOUND": {
+    "en": "Employee not found.",
+    "de": "Mitarbeiter nicht gefunden.",
+    "public": true
+  },
+  "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
+    "en": "This time entry is already cancelled.",
+    "de": "Diese Stempelung ist bereits storniert.",
+    "public": true
+  },
+  "ATTENDANCE_EVENT_ALREADY_CORRECTED": {
+    "en": "This entry was already corrected. Correct the new entry instead.",
+    "de": "Dieser Eintrag wurde bereits korrigiert. Bitte den neuen Eintrag korrigieren.",
+    "public": true,
+    "params": [
+      "replacementEventId"
+    ],
+    "note": "AUT-2399: the entry that does not fit the sequence (id, type, local time) and the row that replaced a corrected one."
+  },
+  "ATTENDANCE_EVENT_NOT_FOUND": {
+    "en": "Time entry not found.",
+    "de": "Stempelung nicht gefunden.",
+    "public": true
+  },
+  "ATTENDANCE_NOTE_REQUIRED": {
+    "en": "Enter a note or reason for this manual entry.",
+    "de": "Bitte eine Notiz oder einen Grund für diesen manuellen Eintrag eingeben.",
+    "public": true
+  },
+  "ATTENDANCE_ON_LEAVE_DAY": {
+    "en": "Leave is booked for this day. Clocking in is not possible.",
+    "de": "An diesem Tag ist Urlaub gebucht. Einstempeln ist nicht möglich.",
+    "public": true
+  },
+  "ATTENDANCE_ON_LEAVE_DAY_REASON_REQUIRED": {
+    "en": "Leave is booked for this day. Enter a reason for the entry.",
+    "de": "An diesem Tag ist Urlaub gebucht. Bitte einen Grund für den Nachtrag angeben.",
+    "public": true
+  },
+  "ATTENDANCE_PARTNER_MISMATCH": {
+    "en": "The paired entry has changed. Reload the day and try again.",
+    "de": "Der zugehörige Eintrag hat sich geändert. Bitte Tag neu laden und erneut versuchen.",
+    "public": true
+  },
+  "ATTENDANCE_REQUEST_DECIDED": {
+    "en": "The request has already been decided.",
+    "de": "Der Antrag wurde bereits entschieden.",
+    "public": true
+  },
+  "ATTENDANCE_REQUEST_INVALID": {
+    "en": "Check the details of the request.",
+    "de": "Bitte Angaben zum Antrag prüfen.",
+    "public": true
+  },
+  "ATTENDANCE_REQUEST_NOT_FOUND": {
+    "en": "The request was not found.",
+    "de": "Der Antrag wurde nicht gefunden.",
+    "public": true
+  },
+  "ATTENDANCE_REQUEST_PENDING": {
+    "en": "A request for this entry is already open.",
+    "de": "Für diesen Eintrag ist schon ein Antrag offen.",
+    "public": true
+  },
+  "ATTENDANCE_SEQUENCE_INVALID": {
+    "en": "\"$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}\" does not fit the clock-in sequence. Check the times and types.",
+    "de": "„$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}“ passt nicht zur Stempelfolge. Bitte Zeiten und Art prüfen.",
+    "public": true,
+    "params": [
+      "conflictingEventId",
+      "conflictingType",
+      "conflictingAt"
+    ],
+    "note": "AUT-2399: the entry that does not fit the sequence (id, type, local time) and the row that replaced a corrected one."
+  },
+  "ATTENDANCE_SHIFT_INVALID": {
+    "en": "Check the shift: clock out after clock in, breaks inside the shift.",
+    "de": "Schicht prüfen: Gehen nach Kommen, Pausen innerhalb der Schicht.",
+    "public": true
+  },
+  "ATTENDANCE_SHIFT_TOO_LONG": {
+    "en": "A shift can last 24 hours at most.",
+    "de": "Eine Schicht darf höchstens 24 Stunden dauern.",
+    "public": true,
+    "params": [
+      "field"
+    ],
+    "note": "AUT-2589: the request field that makes the shift too long."
+  },
+  "EMPLOYEE_CLOCKED_IN": {
+    "en": "{{employeeName}} is clocked in, please clock out first.",
+    "de": "{{employeeName}} ist eingestempelt, bitte zuerst ausstempeln.",
+    "public": true,
+    "params": [
+      "employeeName"
+    ],
+    "note": "Employee delete conflicts (AUT-1399): name and number of blocking records."
+  },
+  "EMPLOYEE_HAS_HR_RECORDS": {
+    "en": "{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.",
+    "de": "{{employeeName}} hat Zeit-, Urlaubs- oder Nachweisdaten ({{count}}) und kann nicht gelöscht werden.",
+    "public": true,
+    "params": [
+      "employeeName",
+      "count"
+    ],
+    "note": "Employee delete conflicts (AUT-1399): name and number of blocking records."
+  },
+  "EMPLOYEE_HAS_LINKED_RECORDS": {
+    "en": "{{employeeName}} just received linked records and cannot be deleted.",
+    "de": "{{employeeName}} hat soeben verknüpfte Daten erhalten und kann nicht gelöscht werden.",
+    "public": true,
+    "params": [
+      "employeeName"
+    ],
+    "note": "Employee delete conflicts (AUT-1399): name and number of blocking records."
+  },
+  "EMPLOYEE_HAS_WORKSHOP_ORDERS": {
+    "en": "{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.",
+    "de": "{{employeeName}} hat Werkstattaufträge ({{count}}) und kann nicht gelöscht werden.",
+    "public": true,
+    "params": [
+      "employeeName",
+      "count",
+      "isActive"
+    ],
+    "note": "Employee delete conflicts (AUT-1399): name and number of blocking records. isActive lets the client offer \"deactivate instead\" from the server's current state."
+  },
+  "EMPLOYEE_HAS_WORK_RECORDS": {
+    "en": "{{employeeName}} has work records ({{count}}) and cannot be deleted.",
+    "de": "{{employeeName}} hat Arbeitsdaten ({{count}}) und kann nicht gelöscht werden.",
+    "public": true,
+    "params": [
+      "employeeName",
+      "count"
+    ],
+    "note": "Employee delete conflicts (AUT-1399): name and number of blocking records."
+  },
+  "EMPLOYEE_NOT_FOUND": {
+    "en": "This employee was not found.",
+    "de": "Dieser Mitarbeiter wurde nicht gefunden.",
+    "public": true
+  },
+  "EMPLOYEE_USER_ALREADY_LINKED": {
+    "en": "This user account is already linked to another employee.",
+    "de": "Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.",
+    "public": true
+  },
+  "EMPLOYEE_USER_NOT_TENANT_MEMBER": {
+    "en": "This user account is not an active member of this tenant.",
+    "de": "Dieses Benutzerkonto ist kein aktives Mitglied dieses Betriebs.",
+    "public": true
+  },
+  "HR_ATTENDANCE_INVALID_TRANSITION": {
+    "en": "{{employeeName}}: the clock status has changed. The current status is shown.",
+    "de": "{{employeeName}}: Der Stempelstatus hat sich geändert. Der aktuelle Status wird angezeigt.",
+    "public": true,
+    "params": [
+      "employeeName",
+      "currentState",
+      "since"
+    ],
+    "note": "Stale punch (AUT-1380): names the person and the state that is actually current."
+  },
+  "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
+    "en": "A later time entry already exists. Please inform your supervisor.",
+    "de": "Es gibt bereits eine spätere Stempelung. Bitte informieren Sie Ihre Vorgesetzten.",
+    "public": true
+  },
+  "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": {
+    "en": "The time is in the future.",
+    "de": "Der Zeitpunkt liegt in der Zukunft.",
+    "public": true
+  },
+  "HR_FIELD_TOO_LONG": {
+    "en": "The text is too long.",
+    "de": "Der Text ist zu lang.",
+    "public": true
+  },
+  "HR_WORK_SCHEDULE_VERSION_CONFLICT": {
+    "en": "A work schedule version from {{conflictingEffectiveFrom}} is in the way. Pick a later date or delete that version.",
+    "de": "Eine Arbeitszeitversion ab {{conflictingEffectiveFrom}} steht im Weg. Wählen Sie ein späteres Datum oder löschen Sie diese Version.",
+    "public": true,
+    "params": [
+      "conflictingEffectiveFrom"
+    ],
+    "note": "AUT-3042: work schedule version date conflicts. Names the date of the work schedule version that blocks the change (AUT-3042)."
+  },
+  "HR_WORK_SCHEDULE_VERSION_STARTED": {
+    "en": "This work schedule version has applied since {{conflictingEffectiveFrom}} and cannot be deleted or moved.",
+    "de": "Diese Arbeitszeitversion gilt seit {{conflictingEffectiveFrom}} und kann nicht gelöscht oder verschoben werden.",
+    "public": true,
+    "params": [
+      "conflictingEffectiveFrom"
+    ],
+    "note": "AUT-3042: work schedule version date conflicts. Names the date of the work schedule version that blocks the change (AUT-3042)."
+  },
+  "LEAVE_BEFORE_HIRE_DATE": {
+    "en": "Leave cannot start before the hire date ({{hiredOn}}).",
+    "de": "Urlaub kann nicht vor dem Eintrittsdatum ({{hiredOn}}) beginnen.",
+    "public": true,
+    "params": [
+      "hiredOn"
+    ],
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_CANCELLED_NOT_EDITABLE": {
+    "en": "Cancelled leave cannot be edited.",
+    "de": "Stornierter Urlaub kann nicht bearbeitet werden.",
+    "public": true,
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_END_BEFORE_START": {
+    "en": "The end is before the start.",
+    "de": "Ende liegt vor Beginn.",
+    "public": true,
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_INSUFFICIENT_BALANCE": {
+    "en": "Not enough leave: {{requestedHours}} h needed, {{remainingHours}} h left.",
+    "de": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
+    "public": true,
+    "params": [
+      "requestedHours",
+      "remainingHours"
+    ],
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_NOT_PENDING": {
+    "en": "Request was already decided.",
+    "de": "Antrag wurde bereits entschieden.",
+    "public": true,
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_NO_WORKDAYS": {
+    "en": "No working days in this period.",
+    "de": "Keine Arbeitstage im Zeitraum.",
+    "public": true,
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_NO_WORK_SCHEDULE": {
+    "en": "No work schedule for {{date}}. Add one or set the hire date.",
+    "de": "Kein Arbeitszeitmodell am {{date}} – Modell oder Eintrittsdatum ergänzen.",
+    "public": true,
+    "params": [
+      "date"
+    ],
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_OVERLAP": {
+    "en": "Overlaps leave {{startOn}} – {{endOn}}.",
+    "de": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
+    "public": true,
+    "params": [
+      "startOn",
+      "endOn"
+    ],
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_REJECT_REASON_REQUIRED": {
+    "en": "Please give a reason.",
+    "de": "Bitte einen Grund angeben.",
+    "public": true,
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_SPANS_TWO_YEARS": {
+    "en": "Spans two years – please split it.",
+    "de": "Zeitraum über Jahreswechsel – bitte aufteilen.",
+    "public": true,
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_START_IN_PAST": {
+    "en": "Start today or later.",
+    "de": "Beginn frühestens heute.",
+    "public": true,
+    "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  }
+}

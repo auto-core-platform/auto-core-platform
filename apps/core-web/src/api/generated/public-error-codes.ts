@@ -1550,7 +1550,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   VALUE_OUT_OF_RANGE: ["min","max"],
   VEHICLE_ALREADY_EXISTS: ["vehicleId","plate","make","model","ownerName","ownerCustomerId"],
   VEHICLE_HAS_ACTIVE_ORDER: ["orderId","orderNumber"],
-  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: ["currentYear","newYear","currentMake","newMake","currentModel","newModel","currentOwner","sellerName","currentPlate","newPlate","currentMileage","newMileage","// JSON list of { id","number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"],
+  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: ["currentYear","newYear","currentMake","newMake","currentModel","newModel","currentOwner","sellerName","currentPlate","newPlate","currentMileage","newMileage","openOrders"],
   VEHICLE_PURCHASE_VIN_IN_STOCK: ["vehicleId"],
   VEHICLE_PURCHASE_YEAR_INVALID: ["maxYear"],
   VEHICLE_RESERVATION_CHANGED: ["customerId","customerName","reservedByName","reservedAt"],

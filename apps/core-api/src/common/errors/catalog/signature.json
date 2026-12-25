@@ -1,0 +1,217 @@
+{
+  "AUTOSIGN_AVV_REQUIRED": {
+    "en": "Confirm the AVV with AUTOSCAN first.",
+    "de": "Bestätigen Sie zuerst den AVV mit AUTOSCAN.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_BASE_URL_NOT_ALLOWED": {
+    "en": "Only public HTTPS addresses on port 443 are allowed.",
+    "de": "Nur öffentliche HTTPS-Adressen auf Port 443 sind erlaubt.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_CONNECTION_EXISTS": {
+    "en": "This company already has a connection. Replace it instead.",
+    "de": "Diese Firma hat bereits eine Verbindung. Ersetzen Sie sie.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_CONNECTION_PAUSED": {
+    "en": "The autosign connection is paused.",
+    "de": "Die autosign-Verbindung ist unterbrochen.",
+    "public": true,
+    "note": "autosign refresh, pause and retry (AUT-2731)."
+  },
+  "AUTOSIGN_CONNECTION_RETIRED": {
+    "en": "This connection is retired.",
+    "de": "Diese Verbindung ist ausgemustert.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_CREDENTIALS_INVALID": {
+    "en": "autosign rejects the credentials.",
+    "de": "autosign lehnt die Zugangsdaten ab.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_DEFAULT_CLIENT_INVALID": {
+    "en": "Default tablet: check the site and the tablet ID.",
+    "de": "Standard-Tablet: Standort und Tablet-ID prüfen.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_LEGAL_ENTITY_UNKNOWN": {
+    "en": "This company does not exist.",
+    "de": "Diese Firma existiert nicht.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_NOT_CONFIGURED": {
+    "en": "autosign is not set up in this environment.",
+    "de": "autosign ist in dieser Umgebung nicht eingerichtet.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_SITE_UNKNOWN": {
+    "en": "At least one site does not exist.",
+    "de": "Mindestens ein Standort existiert nicht.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "AUTOSIGN_UNREACHABLE": {
+    "en": "autosign is not reachable.",
+    "de": "autosign ist nicht erreichbar.",
+    "public": true,
+    "note": "autosign connection settings (AUT-2729)."
+  },
+  "EVIDENCE_DOWNLOAD_FAILED": {
+    "en": "Evidence download failed.",
+    "de": "Der Signaturnachweis konnte nicht abgerufen werden.",
+    "public": false
+  },
+  "PRIVACY_TEMPLATE_INVALID": {
+    "en": "The PDF check failed. See the check result.",
+    "de": "Die PDF-Prüfung ist fehlgeschlagen. Prüfergebnis ansehen.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "PRIVACY_TEMPLATE_LEGAL_ENTITY_UNKNOWN": {
+    "en": "This company does not exist.",
+    "de": "Diese Firma existiert nicht.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "PRIVACY_TEMPLATE_MANIFEST_INVALID": {
+    "en": "Check the field manifest: name, purpose and channel.",
+    "de": "Feld-Manifest prüfen: Feldname, Zweck und Kanal.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "PRIVACY_TEMPLATE_NOT_PUBLISHED": {
+    "en": "No published privacy declaration exists for this customer type.",
+    "de": "Für diesen Kundentyp ist keine Datenschutzerklärung veröffentlicht.",
+    "public": true,
+    "note": "Privacy declaration signature requests (AUT-2734)."
+  },
+  "PRIVACY_TEMPLATE_PDF_INVALID": {
+    "en": "The PDF is invalid, encrypted or larger than 2 MB.",
+    "de": "Die PDF-Datei ist ungültig, verschlüsselt oder größer als 2 MB.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "PRIVACY_TEMPLATE_PDF_REQUIRED": {
+    "en": "Upload a PDF file.",
+    "de": "Laden Sie eine PDF-Datei hoch.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "PRIVACY_TEMPLATE_PUBLISH_CONFLICT": {
+    "en": "The template changed at the same time. Reload.",
+    "de": "Die Vorlage wurde gleichzeitig geändert. Neu laden.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "PRIVACY_TEMPLATE_VERSION_LOCKED": {
+    "en": "This version is published or retired and can no longer be changed.",
+    "de": "Diese Version ist veröffentlicht oder ausgemustert und nicht mehr änderbar.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "PRIVACY_TEMPLATE_VERSION_NOT_PUBLISHED": {
+    "en": "Only a published version can be retired.",
+    "de": "Nur eine veröffentlichte Version lässt sich ausmustern.",
+    "public": true,
+    "note": "Privacy declaration templates (AUT-2732)."
+  },
+  "SIGNATURE_CLIENT_REQUIRED": {
+    "en": "Choose the tablet the customer signs on.",
+    "de": "Bitte das Tablet wählen, auf dem der Kunde unterschreibt.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_CUSTOMER_ERASED": {
+    "en": "The customer is erased. No new signature possible.",
+    "de": "Der Kunde ist gelöscht. Keine neue Unterschrift möglich.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_LINK_EMAIL_INCOMPLETE": {
+    "en": "The signing-link email cannot be written for this request.",
+    "de": "Für den Unterschriftslink fehlt die E-Mail-Adresse des Kunden.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_LINK_NOT_AVAILABLE": {
+    "en": "The link is no longer available.",
+    "de": "Der Link dieser Unterschriftsanfrage kann nicht mehr angezeigt werden.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_RECIPIENT_INVALID": {
+    "en": "The email address for the signing link is not valid.",
+    "de": "Die E-Mail-Adresse für den Unterschriftslink ist ungültig.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_REFRESH_THROTTLED": {
+    "en": "The status was just refreshed. Try again in 30 seconds.",
+    "de": "Der Status wurde gerade aktualisiert. Bitte in 30 Sekunden erneut versuchen.",
+    "public": true,
+    "note": "autosign refresh, pause and retry (AUT-2731)."
+  },
+  "SIGNATURE_REMINDER_LIMIT": {
+    "en": "Signature reminder limit.",
+    "de": "Es wurden bereits drei Erinnerungen gesendet.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_REMINDER_NOT_POSSIBLE": {
+    "en": "Signature reminder not possible.",
+    "de": "Für diese Unterschriftsanfrage ist keine Erinnerung möglich.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_REMINDER_TOO_SOON": {
+    "en": "Signature reminder too soon.",
+    "de": "Die letzte Erinnerung liegt weniger als 24 Stunden zurück.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_REMINDER_UNSUPPORTED": {
+    "en": "Signature reminder unsupported.",
+    "de": "Für diese Art von Unterschriftsanfrage gibt es keine Erinnerung.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_REQUEST_BUSY": {
+    "en": "The signature request is being processed. Try again.",
+    "de": "Die Unterschriftsanfrage wird gerade geändert. Bitte erneut versuchen.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_REQUEST_NOT_FAILED": {
+    "en": "Only a failed request can be retried.",
+    "de": "Nur eine fehlgeschlagene Anfrage kann erneut versucht werden.",
+    "public": true,
+    "note": "autosign refresh, pause and retry (AUT-2731)."
+  },
+  "SIGNATURE_REQUEST_OPEN": {
+    "en": "This estimate version already has an open signature request.",
+    "de": "Für diese Version läuft bereits eine Unterschriftsanfrage.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNATURE_REQUEST_SIGNED": {
+    "en": "A signed request cannot be sent again.",
+    "de": "Die Unterschriftsanfrage ist bereits unterschrieben.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "SIGNED_DOCUMENT_NOT_AVAILABLE": {
+    "en": "There is no signed document for this request.",
+    "de": "Das unterschriebene Dokument ist noch nicht verfügbar.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  }
+}

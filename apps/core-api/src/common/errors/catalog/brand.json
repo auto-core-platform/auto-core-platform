@@ -1,0 +1,91 @@
+{
+  "BRAND_IN_USE_CATALOG_ITEMS": {
+    "en": "{{brandName}} is used by {{count}} catalog items and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} Teilen verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_IN_USE_LABOR_OPERATIONS": {
+    "en": "{{brandName}} is used by {{count}} labor operations and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} Arbeitsvorgängen verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_IN_USE_MAKE_ALIASES": {
+    "en": "{{brandName}} is used by {{count}} make aliases and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} Marken-Aliasen verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_IN_USE_MARGIN_RULES": {
+    "en": "{{brandName}} is used by {{count}} margin rules and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} Margenregeln verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_IN_USE_OEM_CONCERNS": {
+    "en": "{{brandName}} is used by {{count}} OEM concern assignments and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} OEM-Zuordnungen verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_IN_USE_PARTS_REQUISITIONS": {
+    "en": "{{brandName}} is used by {{count}} parts requisitions and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} Teileanforderungen verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_IN_USE_VEHICLES": {
+    "en": "{{brandName}} is used by {{count}} vehicles and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} Fahrzeugen verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_IN_USE_VENDORS": {
+    "en": "{{brandName}} is used by {{count}} vendors and cannot be deleted.",
+    "de": "{{brandName}} wird von {{count}} Lieferanten verwendet und lässt sich nicht löschen.",
+    "public": true,
+    "params": [
+      "brandName",
+      "count"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  },
+  "BRAND_NAME_EXISTS": {
+    "en": "The brand \"{{existingName}}\" already exists.",
+    "de": "Die Marke „{{existingName}}“ existiert bereits.",
+    "public": true,
+    "params": [
+      "existingName"
+    ],
+    "note": "Brand master data (AUT-2149). The brand form shows the duplicate at the name field; delete names what blocks it."
+  }
+}

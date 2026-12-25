@@ -1,0 +1,318 @@
+{
+  "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": {
+    "en": "First registration date is required for shortening.",
+    "de": "Für die Verkürzung ist das Datum der Erstzulassung erforderlich.",
+    "public": true,
+    "note": "Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox."
+  },
+  "GEWAEHRLEISTUNG_RULE_NOT_AVAILABLE": {
+    "en": "No rule is configured for contracts before 01/01/2022.",
+    "de": "Für Verträge vor dem 01.01.2022 ist keine Regel hinterlegt.",
+    "public": true
+  },
+  "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": {
+    "en": "Shortening the statutory warranty period requires a consumer purchase.",
+    "de": "Eine Verkürzung der gesetzlichen Gewährleistungsfrist setzt einen Verbraucherkauf voraus.",
+    "public": true,
+    "note": "Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox."
+  },
+  "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": {
+    "en": "First registration must be more than one year before handover.",
+    "de": "Die Erstzulassung muss mehr als ein Jahr vor der Übergabe liegen.",
+    "public": true,
+    "note": "Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox."
+  },
+  "VEHICLE_COST_ALREADY_REVERSED": {
+    "en": "This cost entry has already been cancelled",
+    "de": "Diese Kostenbuchung ist bereits storniert.",
+    "public": true
+  },
+  "VEHICLE_COST_ENTRY_NOT_FOUND": {
+    "en": "Vehicle cost entry not found.",
+    "de": "Die Kostenbuchung wurde nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_COST_NOT_ALLOWED": {
+    "en": "Cost cannot be booked on a vehicle that is not in stock",
+    "de": "Auf dieses Fahrzeug können keine Kosten mehr gebucht werden, weil es nicht im Bestand ist.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_BUSY": {
+    "en": "Other photos are being processed. Please upload again.",
+    "de": "Es werden gerade andere Fotos verarbeitet. Bitte erneut hochladen.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_HEIC_TOO_LARGE": {
+    "en": "HEIC photos are limited to 25 megapixels. Please upload a JPEG.",
+    "de": "HEIC-Fotos sind bis 25 Megapixel möglich. Bitte als JPEG hochladen.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_TOO_LARGE": {
+    "en": "Vehicle photo exceeds the 20 MiB upload limit.",
+    "de": "Das Fahrzeugfoto ist größer als 20 MB.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_TOO_MANY_PIXELS": {
+    "en": "Vehicle photo exceeds the maximum pixel count.",
+    "de": "Fahrzeugfoto überschreitet die maximale Pixelanzahl.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_TYPE_UNSUPPORTED": {
+    "en": "Vehicle photos must be JPEG, PNG, WebP, or HEIC.",
+    "de": "Fahrzeugfotos müssen JPEG, PNG, WebP oder HEIC sein.",
+    "public": true
+  },
+  "VEHICLE_PHOTO_UNREADABLE": {
+    "en": "The photo is damaged and cannot be read.",
+    "de": "Das Foto ist beschädigt und kann nicht gelesen werden.",
+    "public": true
+  },
+  "VEHICLE_PRICE_TOO_LARGE": {
+    "en": "Price too high (max. 9,999,999,999.99).",
+    "de": "Preis zu hoch (max. 9.999.999.999,99).",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-1693: vehicle purchase/sale price cap. The forms show the message at the price field."
+  },
+  "VEHICLE_PURCHASE_MAKE_REQUIRED": {
+    "en": "Please enter the make.",
+    "de": "Bitte die Marke eingeben.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_MODEL_REQUIRED": {
+    "en": "Please enter the model.",
+    "de": "Bitte das Modell eingeben.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_REVERSAL_IN_PREP": {
+    "en": "Please finish the stock preparation of the vehicle first.",
+    "de": "Bitte zuerst die Aufbereitung des Fahrzeugs abschließen.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED": {
+    "en": "Only a received vehicle purchase can be cancelled.",
+    "de": "Nur ein eingebuchter Ankauf kann storniert werden.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_PURCHASE_REVERSAL_RESERVED": {
+    "en": "Please release the reservation of the vehicle first.",
+    "de": "Bitte zuerst die Reservierung des Fahrzeugs aufheben.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_PURCHASE_REVERSAL_TRADE_IN": {
+    "en": "A trade-in purchase belongs to its vehicle sale and is changed there.",
+    "de": "Eine Inzahlungnahme gehört zum Fahrzeugverkauf und wird dort geändert.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD": {
+    "en": "The vehicle was sold or has left stock. The purchase can no longer be cancelled.",
+    "de": "Das Fahrzeug wurde verkauft oder ist nicht mehr im Bestand. Der Ankauf kann nicht mehr storniert werden.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_PURCHASE_SELLER_INVOICE_MISSING": {
+    "en": "Vehicle purchase seller invoice missing.",
+    "de": "Bitte die Rechnungsnummer des Verkäufers erfassen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
+    "en": "The purchase data differs from the known vehicle. Please confirm the changes.",
+    "de": "Die Ankaufsdaten weichen vom bekannten Fahrzeug ab. Bitte bestätigen Sie die Änderungen.",
+    "public": true,
+    "params": [
+      "currentYear",
+      "newYear",
+      "currentMake",
+      "newMake",
+      "currentModel",
+      "newModel",
+      "currentOwner",
+      "sellerName",
+      "currentPlate",
+      "newPlate",
+      "currentMileage",
+      "newMileage",
+      "openOrders"
+    ],
+    "note": "Taking over a known vehicle would change its data, owner, plate or mileage, or it has open orders. openOrders: JSON list of { id, number } of the vehicle's open workshop orders (AUT-3577)."
+  },
+  "VEHICLE_PURCHASE_TAX_ALREADY_SET": {
+    "en": "Vehicle purchase tax already set.",
+    "de": "Der Steuerfall dieses Ankaufs kann nicht mehr geändert werden.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_TAX_BASIS_MISMATCH": {
+    "en": "Vehicle purchase tax basis mismatch.",
+    "de": "Der Steuerfall passt nicht zum Verkäufer.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_TAX_BASIS_MISSING": {
+    "en": "Vehicle purchase tax basis missing.",
+    "de": "Bitte den Steuerfall des Verkäufers wählen.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_VIN_INVALID": {
+    "en": "The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).",
+    "de": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_VIN_IN_STOCK": {
+    "en": "This vehicle is already in stock. Please open the existing vehicle.",
+    "de": "Dieses Fahrzeug ist bereits im Bestand. Bitte öffnen Sie das vorhandene Fahrzeug.",
+    "public": true,
+    "params": [
+      "vehicleId"
+    ],
+    "note": "The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it."
+  },
+  "VEHICLE_PURCHASE_YEAR_INVALID": {
+    "en": "The year must not be later than {{maxYear}}.",
+    "de": "Das Baujahr darf nicht nach {{maxYear}} liegen.",
+    "public": true,
+    "params": [
+      "maxYear"
+    ]
+  },
+  "VEHICLE_RESERVATION_CHANGED": {
+    "en": "The reservation was changed in the meantime. Check it and try again.",
+    "de": "Die Reservierung wurde inzwischen geändert. Bitte prüfen und erneut versuchen.",
+    "public": true,
+    "params": [
+      "customerId",
+      "customerName",
+      "reservedByName",
+      "reservedAt"
+    ],
+    "note": "Someone else reserved or released the vehicle first; the reservation dialog names them."
+  },
+  "VEHICLE_SALE_CUSTOMER_BLOCKED": {
+    "en": "The customer is blocked. No vehicle invoice can be issued.",
+    "de": "Der Kunde ist gesperrt. Eine Fahrzeugrechnung ist nicht möglich.",
+    "public": true,
+    "note": "AUT-3573: a buyer blocked for invoicing gets no vehicle invoice."
+  },
+  "VEHICLE_SALE_DRAFT_CHANGED": {
+    "en": "The sale was changed. Check the values and confirm again.",
+    "de": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
+    "public": true,
+    "note": "AUT-4398: the draft differs from what the user confirmed; the sale page reloads it."
+  },
+  "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
+    "en": "Vehicle sale margin waiver not applicable.",
+    "de": "Dieses Fahrzeug ist nicht differenzbesteuert.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
+    "en": "Only vehicles from dealer stock can be sold.",
+    "de": "Nur Fahrzeuge aus dem Händlerbestand können verkauft werden.",
+    "public": true,
+    "note": "Only dealer stock can be sold: the sale page explains it."
+  },
+  "VEHICLE_SALE_ON_LOAN": {
+    "en": "The car is on loan to {{customerName}} (return {{returnDate}}). Take it back before selling.",
+    "de": "Der Wagen ist an {{customerName}} verliehen (Rückgabe {{returnDate}}). Erst zurücknehmen, dann verkaufen.",
+    "public": true,
+    "params": [
+      "customerName",
+      "returnDate"
+    ]
+  },
+  "VEHICLE_SALE_PRICE_INVALID": {
+    "en": "Sale price must be a number.",
+    "de": "Verkaufspreis muss eine Zahl sein.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "VEHICLE_SALE_PRICE_REQUIRED": {
+    "en": "Sale price is missing.",
+    "de": "Verkaufspreis fehlt.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "VEHICLE_SALE_PURCHASE_PRICE_MISSING": {
+    "en": "No purchase price is recorded for this vehicle, so it cannot be invoiced.",
+    "de": "Für dieses Fahrzeug ist kein Einkaufspreis gespeichert. Ohne ihn kann keine Rechnung erstellt werden.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": {
+    "en": "This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.",
+    "de": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
+    "public": true,
+    "params": [
+      "customerName"
+    ],
+    "note": "Selling a reserved vehicle to someone else: the sale page names the reserving customer."
+  },
+  "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED": {
+    "en": "The sale invoice is not fully credited.",
+    "de": "Die Rechnung des Verkaufs ist nicht vollständig gutgeschrieben.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_SALE_REVERSAL_NOT_INVOICED": {
+    "en": "Only an invoiced vehicle sale can be taken back.",
+    "de": "Nur ein abgerechneter Fahrzeugverkauf kann zurückgenommen werden.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": {
+    "en": "The vehicle was not sold from dealer stock, or its cost basis is missing.",
+    "de": "Das Fahrzeug stammt nicht aus dem Händlerbestand oder der Einstandswert fehlt.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_SALE_REVERSAL_TRADE_IN": {
+    "en": "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
+    "de": "Bei einem Verkauf mit Inzahlungnahme ist die Rücknahme nicht automatisch möglich. Bitte zuerst die Inzahlungnahme klären.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
+    "en": "The vehicle no longer belongs to the buyer or was sold again.",
+    "de": "Das Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer oder wurde weiterverkauft.",
+    "public": true,
+    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
+  },
+  "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
+    "en": "Vehicle sale standard trade in unsupported.",
+    "de": "Bei Regelbesteuerung ist keine Inzahlungnahme auf der Rechnung möglich.",
+    "public": true
+  },
+  "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
+    "en": "Vehicle sale tax basis unconfirmed.",
+    "de": "Bitte zuerst den Steuerfall im Ankauf speichern.",
+    "public": true,
+    "params": [
+      "purchaseId"
+    ]
+  },
+  "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
+    "en": "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
+    "de": "Interner Kostensatz fehlt: {{lines}}. Bitte unter Einstellungen > Arbeit eintragen (freie Zeilen: Standard-Arbeitskategorie unter Fahrzeugdaten).",
+    "public": true,
+    "params": [
+      "lines"
+    ],
+    "note": "AUT-4413: stock preparation names the lines that lack a cost."
+  },
+  "WORKSHOP_STOCK_PREP_PART_COST_MISSING": {
+    "en": "Purchase cost missing for used parts: {{lines}}.",
+    "de": "Einkaufskosten fehlen für verbrauchte Teile: {{lines}}.",
+    "public": true,
+    "params": [
+      "lines"
+    ],
+    "note": "AUT-4413: stock preparation names the lines that lack a cost."
+  }
+}

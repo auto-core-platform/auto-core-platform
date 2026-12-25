@@ -1,0 +1,206 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interaction/workshop-task-update-eligibility'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
+import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
+import { fetchWithAuth } from '../client'
+import type { CostBearer, WorkshopLineItemType, WorkshopOrder, WorkshopTaskStatus } from '../types'
+import { VEHICLE_NOTICES_QUERY_ROOT } from '../vehicle-notice-query-root'
+import { workshopKeys } from './keys'
+import { normalizeOrder } from './normalize-order'
+import { WORKSHOP_API, parseErrorResponse, type WorkshopApiError } from './request'
+
+export const useCreateWorkshopTask = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ orderId, title }: { orderId: string; title: string }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      })
+      if (!response.ok) throw new Error('Failed to create task')
+      return response.json()
+    },
+    onSuccess: (_task, { orderId }) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+    },
+  })
+}
+
+export type UpdateWorkshopTaskVariables = {
+  orderId: string
+  taskId: string
+  title?: string
+  status?: WorkshopTaskStatus
+  mechanicNotes?: string
+  costBearer?: CostBearer
+  /** AUT-4204: the claim the task is billed for. */
+  warrantyClaimId?: string
+  /** AUT-2023: reason to complete the order although its estimate was not approved. */
+  estimateOverrideReason?: string
+  /** AUT-2624: true sends the ready email to the confirmed address when this update completes the order. */
+  notifyCustomer?: boolean
+  /** AUT-3185: true ends the time a mechanic still has running on the task. */
+  endOpenLabor?: boolean
+}
+
+function patchWorkshopOrderTask(
+  order: WorkshopOrder,
+  taskId: string,
+  status: WorkshopTaskStatus,
+): WorkshopOrder {
+  return {
+    ...order,
+    tasks: (order.tasks ?? []).map((task) =>
+      task.id === taskId ? { ...task, status, done: status === 'DONE' } : task,
+    ),
+  }
+}
+
+export const updateWorkshopTaskOptimistic = optimisticMutationOptions<
+  WorkshopOrder,
+  UpdateWorkshopTaskVariables
+>({
+  queryKey: (variables) => workshopKeys.detail(variables.orderId),
+  mutationKey: [...workshopKeys.all, 'task-status'],
+  entityId: ({ taskId }) => taskId,
+  shouldOptimistic: isWorkshopTaskStatusUpdateOptimisticEligible,
+  apply: (order, { taskId, status }) =>
+    status === undefined ? order : patchWorkshopOrderTask(order, taskId, status),
+  revert: (order, { taskId }, snapshot) => {
+    const previous = (snapshot.tasks ?? []).find((task) => task.id === taskId)
+    if (!previous) return order
+    return patchWorkshopOrderTask(order, taskId, previous.status)
+  },
+})
+
+export const useUpdateWorkshopTask = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    ...updateWorkshopTaskOptimistic,
+    mutationFn: async (variables: UpdateWorkshopTaskVariables) => {
+      const { orderId, taskId, ...body } = variables
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        throw await parseErrorResponse(response, 'Failed to update task')
+      }
+      const json = await response.json()
+      return normalizeOrder(json)
+    },
+    onSuccess: (_order, variables) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      if (variables.costBearer !== undefined) {
+        queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
+        return
+      }
+      if (variables.status === undefined) {
+        const mergeNotes = (current: WorkshopOrder | undefined): WorkshopOrder | undefined => {
+          if (!current) return current
+          return {
+            ...current,
+            tasks: current.tasks?.map((task) =>
+              task.id === variables.taskId
+                ? { ...task, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
+                : task,
+            ),
+          }
+        }
+        queryClient.setQueryData(workshopKeys.detail(variables.orderId), mergeNotes)
+        queryClient.setQueryData(workshopKeys.order(variables.orderId), mergeNotes)
+      }
+    },
+  })
+}
+
+export const useDeleteWorkshopTask = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ orderId, taskId }: { orderId: string; taskId: string }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
+        method: 'DELETE',
+      })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.deleteTaskFailed'))
+      }
+      const json = await response.json()
+      return normalizeOrder(json)
+    },
+    onSuccess: (order) => {
+      // Deleting a campaign task releases its planned notice.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.setQueryData(workshopKeys.order(order.id), order)
+    },
+    onSettled: (_order, _error, { orderId }) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+    },
+  })
+}
+
+export type ReplaceWorkshopTaskLineItemPayload = {
+  id?: string
+  type: WorkshopLineItemType
+  itemNo: string
+  description: string
+  qty: number
+  unitPrice: number
+  laborOperationId?: string | null
+  standardAw?: number | null
+  actualHours?: number | null
+  internalCostRate?: number | null
+  catalogItemId?: string | null
+  standardTimeSource?: 'VEHICLE' | 'GENERAL' | 'CHOSEN'
+  standardTimeFitmentId?: string
+  taxRate?: number
+  taxReason?: string | null
+}
+
+export const useReplaceWorkshopTaskLineItems = () => {
+  const queryClient = useQueryClient()
+  return useMutation<
+    WorkshopOrder,
+    WorkshopApiError,
+    {
+      orderId: string
+      taskId: string
+      expectedLineItemsVersion: number
+      items: ReplaceWorkshopTaskLineItemPayload[]
+      returnLocationId?: string
+    }
+  >({
+    mutationKey: workshopKeys.taskLineItemsSave(),
+    mutationFn: async ({
+      orderId,
+      taskId,
+      expectedLineItemsVersion,
+      items,
+      returnLocationId,
+    }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}/line-items`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedLineItemsVersion,
+          items,
+          ...(returnLocationId ? { returnLocationId } : {}),
+        }),
+      })
+      if (!response.ok) {
+        throw await parseErrorResponse(response, 'Failed to update task line items')
+      }
+      const json = await response.json()
+      return normalizeOrder(json)
+    },
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.setQueryData(workshopKeys.order(order.id), order)
+    },
+  })
+}

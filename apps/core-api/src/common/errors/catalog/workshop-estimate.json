@@ -1,0 +1,348 @@
+{
+  "ESTIMATE_ALREADY_EXISTS": {
+    "en": "This workshop order already has an estimate. Create a revision instead.",
+    "de": "Für diesen Werkstattauftrag existiert bereits ein Kostenvoranschlag. Erstellen Sie eine Revision.",
+    "public": true
+  },
+  "ESTIMATE_AMOUNT_MISMATCH": {
+    "en": "The amount does not match the estimate total.",
+    "de": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
+    "public": true
+  },
+  "ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE": {
+    "en": "Bitte bestätigen Sie die Hinweise und die Erklärung und geben Sie Ihren vollständigen Namen an.",
+    "de": "Bitte bestätigen Sie noch die Hinweise und die Erklärung und tragen Sie Ihren vollständigen Namen ein.",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_APPROVAL_EXPIRED": {
+    "en": "This estimate has expired.",
+    "de": "Dieser Kostenvoranschlag ist abgelaufen.",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": {
+    "en": "Approval link cannot be created right now. Try again later.",
+    "de": "Der Freigabe-Link kann derzeit nicht erstellt werden. Bitte versuchen Sie es später erneut.",
+    "public": true,
+    "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_APPROVAL_NOT_FOUND": {
+    "en": "Dieser Link ist nicht gültig.",
+    "de": "Dieser Link ist ungültig.",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_APPROVAL_RATE_LIMITED": {
+    "en": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+    "de": "Zu viele Anfragen – bitte versuchen Sie es später erneut.",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_APPROVAL_SUPERSEDED": {
+    "en": "This estimate was replaced by a new version. Please use the link in the new email.",
+    "de": "Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_APPROVAL_UNAVAILABLE": {
+    "en": "Dieser Link ist abgelaufen oder wurde bereits verwendet.",
+    "de": "Dieser Link ist abgelaufen oder wurde schon verwendet.",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_CONFLICT": {
+    "en": "The estimate changed while it was being saved. Reload it and try again.",
+    "de": "Der Kostenvoranschlag wurde beim Speichern geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
+    "public": true
+  },
+  "ESTIMATE_CUSTOMER_EMAIL_INVALID": {
+    "en": "Customer email is invalid.",
+    "de": "Die E-Mail-Adresse des Kunden ist ungültig.",
+    "public": true,
+    "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_CUSTOMER_EMAIL_MISSING": {
+    "en": "Customer email is missing for email send.",
+    "de": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
+    "public": true,
+    "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": {
+    "en": "Customer email is not confirmed for job communication.",
+    "de": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
+    "public": true,
+    "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_CUSTOMER_INCOMPLETE": {
+    "en": "Customer data is incomplete for send. Complete it.",
+    "de": "Die Kundendaten sind für den Versand unvollständig. Bitte ergänzen Sie sie.",
+    "public": true,
+    "params": [
+      "customerId"
+    ],
+    "structuredParams": [
+      "missingFields"
+    ],
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too. AUT-2461: the client names the missing customer fields and links to the customer. AUT-2532: the customer to open when the estimate send is refused for an incomplete address."
+  },
+  "ESTIMATE_CUSTOMER_PROOF_CHANNEL": {
+    "en": "Confirmation on the device is only possible in person.",
+    "de": "Die Bestätigung am Gerät gibt es nur bei persönlicher Freigabe.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": {
+    "en": "Customer name and confirmation belong together.",
+    "de": "Name und Bestätigung des Kunden gehören zusammen.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_CUSTOMER_REQUIRED": {
+    "en": "This job has no customer yet.",
+    "de": "Dem Auftrag ist noch kein Kunde zugeordnet.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_CUSTOMER_SEND_BLOCKED": {
+    "en": "The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.",
+    "de": "Der Kostenvoranschlag kann erst gesendet werden, wenn Nullpreis- und Passform-Zeilen geklärt sind.",
+    "public": true
+  },
+  "ESTIMATE_DECISION_CONFLICT": {
+    "en": "The estimate changed just now. Reload and try again.",
+    "de": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "public": true
+  },
+  "ESTIMATE_DECISION_TIME_INVALID": {
+    "en": "Decision time must be after send and not in the future.",
+    "de": "Der Zeitpunkt der Entscheidung muss nach dem Versand liegen und darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "ESTIMATE_DRAFT_OPEN": {
+    "en": "The current draft must be sent before a revision can be created.",
+    "de": "Der aktuelle Entwurf muss gesendet werden, bevor eine Revision erstellt werden kann.",
+    "public": true
+  },
+  "ESTIMATE_EMAIL_INCOMPLETE": {
+    "en": "Email details are incomplete. Check customer and vehicle.",
+    "de": "Die Angaben für die E-Mail sind unvollständig. Bitte prüfen Sie Kunde und Fahrzeug.",
+    "public": true,
+    "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_FOLLOW_UP_CALL_NOT_ALLOWED": {
+    "en": "A follow-up call is not allowed for this estimate.",
+    "de": "Ein Nachfass-Anruf ist für diesen Kostenvoranschlag nicht erlaubt.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_FOLLOW_UP_NOT_SENT": {
+    "en": "Only sent estimates can be followed up.",
+    "de": "Nachfassen ist nur für gesendete Kostenvoranschläge möglich.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_NOTE_REQUIRED": {
+    "en": "Please add a note.",
+    "de": "Bitte eine Notiz erfassen.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_NOT_DECIDABLE": {
+    "en": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
+    "de": "Über diesen Kostenvoranschlag kann nicht mehr entschieden werden (Annahme oder Ablehnung).",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_NOT_DRAFT": {
+    "en": "This version is no longer a draft and cannot be sent.",
+    "de": "Diese Version ist kein Entwurf mehr und kann nicht gesendet werden.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_NO_CUSTOMER": {
+    "en": "The estimate has no customer.",
+    "de": "Der Kostenvoranschlag hat keinen Kunden.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_NO_LINES": {
+    "en": "The estimate needs at least one labor or parts line.",
+    "de": "Der Kostenvoranschlag braucht mindestens eine Arbeits- oder Teilezeile.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_ORDER_CLOSED": {
+    "en": "This estimate is no longer valid because the order is cancelled or invoiced.",
+    "de": "Dieser Kostenvoranschlag ist nicht mehr gültig, weil der Auftrag storniert oder abgerechnet ist.",
+    "public": true,
+    "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_PDF_NOT_GENERATED": {
+    "en": "This estimate has no PDF yet.",
+    "de": "Für diesen Kostenvoranschlag gibt es noch kein PDF.",
+    "public": true
+  },
+  "ESTIMATE_PDF_NOT_SENT": {
+    "en": "Only a sent estimate version has a PDF.",
+    "de": "Nur eine gesendete Kostenvoranschlagsversion hat ein PDF.",
+    "public": true
+  },
+  "ESTIMATE_PDF_NOT_STORED": {
+    "en": "The estimate PDF could not be stored. Please try again.",
+    "de": "Das Kostenvoranschlags-PDF konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "ESTIMATE_PREVIEW_NOT_DRAFT": {
+    "en": "Only a draft has a preview. The sent version has a PDF.",
+    "de": "Nur ein Entwurf hat eine Vorschau. Die gesendete Version hat ein PDF.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_REACTION_MISMATCH": {
+    "en": "The customer reaction does not match the selected decision.",
+    "de": "Die Reaktion des Kunden passt nicht zur gewählten Entscheidung.",
+    "public": true
+  },
+  "ESTIMATE_ROLE_FORBIDDEN": {
+    "en": "You do not have permission for this action.",
+    "de": "Für diese Aktion fehlt Ihnen die Berechtigung.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_SEND_CHANNEL_CONFLICT": {
+    "en": "A signature send cannot also email the approval link. Choose one.",
+    "de": "Ein Kostenvoranschlag wird entweder per E-Mail-Link oder per Unterschrift (autosign) versendet, nicht beides.",
+    "public": true,
+    "note": "KVA per autosign (AUT-2733)."
+  },
+  "ESTIMATE_SEND_CHANNEL_UNSUPPORTED": {
+    "en": "Only the email channel is supported for estimate send.",
+    "de": "Für den Versand von Kostenvoranschlägen wird nur der E-Mail-Kanal unterstützt.",
+    "public": true
+  },
+  "ESTIMATE_SEND_DISABLED": {
+    "en": "Customer send is currently disabled.",
+    "de": "Der Versand an Kunden ist derzeit deaktiviert.",
+    "public": true,
+    "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_TOTAL_CHANGED": {
+    "en": "The total changed. Check the amount and send again.",
+    "de": "Die Summe hat sich geändert. Bitte prüfen Sie den Betrag und senden Sie erneut.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "ESTIMATE_TOTAL_TOO_LARGE": {
+    "en": "Total too high (max. 9,999,999.99).",
+    "de": "Die Summe der Positionen ist zu hoch (max. 9.999.999,99).",
+    "public": true,
+    "note": "AUT-2495 R6: order or document total above the cap (422). The line editor shows it at the table."
+  },
+  "ESTIMATE_VALID_UNTIL_INVALID": {
+    "en": "The estimate validity end must be after the issue time.",
+    "de": "Das Gültigkeitsende des Kostenvoranschlags muss nach dem Ausstellungszeitpunkt liegen.",
+    "public": true
+  },
+  "ESTIMATE_VEHICLE_INCOMPLETE": {
+    "en": "Vehicle data is incomplete. Complete it before sending.",
+    "de": "Die Fahrzeugdaten sind unvollständig. Bitte ergänzen Sie sie vor dem Versand.",
+    "public": true,
+    "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_VERSION_ALREADY_DECIDED": {
+    "en": "A decision already exists for this estimate.",
+    "de": "Zu diesem Kostenvoranschlag liegt bereits eine Entscheidung vor.",
+    "public": true
+  },
+  "ESTIMATE_VERSION_EXPIRED": {
+    "en": "This estimate has expired.",
+    "de": "Die Gültigkeit dieses Kostenvoranschlags ist abgelaufen.",
+    "public": true
+  },
+  "ESTIMATE_VERSION_MISSING": {
+    "en": "The estimate has no version to revise.",
+    "de": "Für den Kostenvoranschlag fehlt eine Version zur Revision.",
+    "public": true
+  },
+  "ESTIMATE_VERSION_NOT_DECIDABLE": {
+    "en": "This version is not fully sent yet and cannot be confirmed.",
+    "de": "Diese Version ist noch nicht vollständig gesendet und kann nicht bestätigt werden.",
+    "public": true
+  },
+  "ESTIMATE_VERSION_NOT_FOUND": {
+    "en": "The estimate version was not found.",
+    "de": "Die Kostenvoranschlagsversion wurde nicht gefunden.",
+    "public": true
+  },
+  "ESTIMATE_VERSION_NOT_SENT": {
+    "en": "Only a sent estimate can be confirmed.",
+    "de": "Nur ein gesendeter Kostenvoranschlag kann bestätigt werden.",
+    "public": true
+  },
+  "ESTIMATE_VERSION_SUPERSEDED": {
+    "en": "This version was replaced by a newer one. Confirm the current version.",
+    "de": "Diese Version wurde durch eine neuere ersetzt. Bestätigen Sie die aktuelle Version.",
+    "public": true
+  },
+  "OVERRUN_ALREADY_NOTIFIED": {
+    "en": "The customer was already notified about this overrun.",
+    "de": "Der Kunde wurde zu dieser Abweichung bereits informiert.",
+    "public": false
+  },
+  "OVERRUN_AMOUNT_MISMATCH": {
+    "en": "The amount does not match the current job total.",
+    "de": "Der Betrag stimmt nicht mit dem aktuellen Auftragsbetrag überein.",
+    "public": false
+  },
+  "OVERRUN_NOT_DETECTED": {
+    "en": "The job does not currently exceed the estimate.",
+    "de": "Der Auftrag weicht derzeit nicht vom Kostenvoranschlag ab.",
+    "public": false
+  },
+  "OVERRUN_NO_BASELINE": {
+    "en": "There is no approved estimate to compare against yet.",
+    "de": "Es gibt noch keinen freigegebenen Kostenvoranschlag als Vergleich.",
+    "public": false
+  },
+  "WORKSHOP_ESTIMATE_CONSENT_TIME": {
+    "en": "The consent must be after the decline and not in the future.",
+    "de": "Die Zustimmung muss nach der Ablehnung und darf nicht in der Zukunft liegen.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED": {
+    "en": "Extra work on estimate {{estimateNumber}} is not confirmed. Limit the order or record the consent in the office.",
+    "de": "Mehrarbeit zu KVA {{estimateNumber}} ist nicht bestätigt. Auftrag begrenzen oder Zustimmung im Büro erfassen.",
+    "public": true,
+    "params": [
+      "estimateNumber",
+      "approvedGross",
+      "currentGross",
+      "declined"
+    ],
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too. AUT-3871: the amounts of the dialog that resolves declined or unconfirmed extra work."
+  },
+  "WORKSHOP_ESTIMATE_LIMIT_NOT_POSSIBLE": {
+    "en": "Cannot limit the order. Adjust the lines or record the consent.",
+    "de": "Begrenzen nicht möglich. Positionen anpassen oder Zustimmung erfassen.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  },
+  "WORKSHOP_ESTIMATE_NOT_APPROVED": {
+    "en": "Estimate {{estimateNumber}} was not approved by the customer. Record the approval or continue with a reason.",
+    "de": "Der Kostenvoranschlag {{estimateNumber}} wurde vom Kunden nicht freigegeben. Freigabe erfassen oder mit Begründung fortfahren.",
+    "public": true,
+    "params": [
+      "estimateNumber",
+      "estimateStatus"
+    ],
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too. Names the unapproved estimate (KVA) that blocks completing or invoicing the order."
+  },
+  "WORKSHOP_ORDER_NOT_ESTIMATABLE": {
+    "en": "This job is no longer open. Estimates are sent only for open jobs.",
+    "de": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
+    "public": true,
+    "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
+  }
+}

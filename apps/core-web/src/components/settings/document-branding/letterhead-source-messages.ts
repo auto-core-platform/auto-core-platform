@@ -10,6 +10,21 @@ export function uploadMaxMiB(maxBytes: number): string {
   return Number.isInteger(mib) ? String(mib) : mib.toFixed(1);
 }
 
+const MIME_SHORT_LABELS: Record<string, string> = {
+  "image/png": "PNG",
+  "application/pdf": "PDF",
+};
+
+/** Accepted upload types for hint copy, for example "PNG / PDF". */
+export function uploadTypeLabels(mimeTypes: string[]): string {
+  const labels = [
+    ...new Set(
+      mimeTypes.map((mime) => MIME_SHORT_LABELS[mime] ?? mime.split("/")[1] ?? mime),
+    ),
+  ];
+  return labels.join(" / ");
+}
+
 /**
  * Interpolation values that let the oversized-logo error name the logo's own size limit.
  * Empty when the profile has not reported upload capabilities yet.

@@ -1,0 +1,290 @@
+{
+  "TYRE_DISPOSAL_ALREADY_PENDING": {
+    "en": "The set is already marked for disposal.",
+    "de": "Der Satz ist bereits zur Entsorgung vorgemerkt.",
+    "public": true
+  },
+  "TYRE_DISPOSAL_CONFIRMATION_NOT_SENT": {
+    "en": "The confirmation to the customer has not been sent.",
+    "de": "Die Bestätigung an den Kunden wurde noch nicht versendet.",
+    "public": true
+  },
+  "TYRE_DISPOSAL_CONFIRMATION_UNREACHABLE": {
+    "en": "The confirmation cannot be e-mailed. Get written consent.",
+    "de": "Bestätigung per E-Mail nicht möglich. Bitte schriftliche Zustimmung einholen.",
+    "public": true
+  },
+  "TYRE_DISPOSAL_CONSENT_DATE_FUTURE": {
+    "en": "The consent cannot be dated in the future.",
+    "de": "Die Zustimmung kann nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "TYRE_DISPOSAL_DOCUMENT_MISSING": {
+    "en": "Upload the document with the consent.",
+    "de": "Bitte das Dokument mit der Zustimmung hochladen.",
+    "public": true
+  },
+  "TYRE_DISPOSAL_NOT_PENDING": {
+    "en": "The set is not marked for disposal.",
+    "de": "Der Satz ist nicht zur Entsorgung vorgemerkt.",
+    "public": true
+  },
+  "TYRE_DISPOSAL_REVERT_FORBIDDEN": {
+    "en": "Only the management can restore the set.",
+    "de": "Nur die Leitung kann den Satz wieder aufnehmen.",
+    "public": true
+  },
+  "TYRE_DISPOSAL_WAITING": {
+    "en": "The objection period is still running.",
+    "de": "Die Widerspruchsfrist läuft noch.",
+    "public": true
+  },
+  "TYRE_DISPOSE_ON_VEHICLE": {
+    "en": "The set is on the vehicle and cannot be disposed of.",
+    "de": "Der Satz ist am Fahrzeug und kann nicht entsorgt werden.",
+    "public": true
+  },
+  "TYRE_DOCUMENT_INVALID": {
+    "en": "Choose a PDF, JPEG or PNG file.",
+    "de": "Bitte eine PDF-, JPEG- oder PNG-Datei wählen.",
+    "public": true
+  },
+  "TYRE_DOT_FUTURE_DATE": {
+    "en": "The DOT date is later than the measurement capture date. Check the DOT marking and capture date.",
+    "de": "Die DOT-Angabe liegt nach dem Erfassungsdatum der Messung. Bitte prüfen Sie DOT-Angabe und Erfassungsdatum.",
+    "public": true,
+    "params": [
+      "position"
+    ]
+  },
+  "TYRE_DOT_INVALID_FORMAT": {
+    "en": "The DOT date marking is invalid. Enter the three or four digits at the end of the DOT marking.",
+    "de": "Die DOT-Datumsangabe ist ungültig. Bitte geben Sie die drei oder vier Ziffern am Ende der DOT-Kennzeichnung ein.",
+    "public": true,
+    "params": [
+      "position"
+    ]
+  },
+  "TYRE_DOT_INVALID_WEEK": {
+    "en": "The production week in the DOT marking is invalid. Check the week and year on the tire.",
+    "de": "Die Herstellungswoche in der DOT-Angabe ist ungültig. Bitte prüfen Sie Woche und Jahr auf dem Reifen.",
+    "public": true,
+    "params": [
+      "position"
+    ]
+  },
+  "TYRE_EVALUATION_DATE_INVALID": {
+    "en": "The tire measurement capture date is invalid or in the future. Check the date and time.",
+    "de": "Das Erfassungsdatum der Reifenmessung ist ungültig oder liegt in der Zukunft. Bitte prüfen Sie Datum und Uhrzeit.",
+    "public": true,
+    "params": [
+      "position"
+    ]
+  },
+  "TYRE_EVENT_BEFORE_LATEST": {
+    "en": "The time cannot be earlier than the latest entry.",
+    "de": "Der Zeitpunkt darf nicht vor dem letzten Eintrag liegen.",
+    "public": true
+  },
+  "TYRE_EVENT_IN_FUTURE": {
+    "en": "The time cannot be in the future.",
+    "de": "Der Zeitpunkt darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "TYRE_EVENT_TYPE_UNSUPPORTED": {
+    "en": "This event type is not supported.",
+    "de": "Dieser Vorgang wird nicht unterstützt.",
+    "public": true
+  },
+  "TYRE_FEE_ALREADY_BILLED": {
+    "en": "The storage fee for this season has already been billed.",
+    "de": "Die Einlagerungsgebühr für diese Saison wurde bereits berechnet.",
+    "public": true
+  },
+  "TYRE_FEE_CHECK_IN_ONLY": {
+    "en": "The storage fee can only be billed with a check-in.",
+    "de": "Die Einlagerungsgebühr kann nur mit einer Einlagerung verrechnet werden.",
+    "public": true
+  },
+  "TYRE_FEE_NOT_CONFIGURED": {
+    "en": "No storage fee is configured.",
+    "de": "Es ist keine Einlagerungsgebühr hinterlegt.",
+    "public": true
+  },
+  "TYRE_FEE_ORDER_NOT_OPEN": {
+    "en": "The fee can only be added to an open workshop order.",
+    "de": "Die Gebühr kann nur zu einem offenen Werkstattauftrag hinzugefügt werden.",
+    "public": true
+  },
+  "TYRE_FEE_ORDER_REQUIRED": {
+    "en": "A workshop order is required to bill the storage fee.",
+    "de": "Für die Einlagerungsgebühr wird ein Werkstattauftrag benötigt.",
+    "public": true
+  },
+  "TYRE_FEE_SET_NOT_STORED": {
+    "en": "The fee can only be billed for sets in storage.",
+    "de": "Die Gebühr kann nur für eingelagerte Sätze verrechnet werden.",
+    "public": true
+  },
+  "TYRE_IMPORT_STATUS_MISSING": {
+    "en": "The import is missing the status.",
+    "de": "Dem Import fehlt der Status.",
+    "public": true
+  },
+  "TYRE_LOCATION_TYPE_INVALID": {
+    "en": "Only tyre storage locations are allowed.",
+    "de": "Nur Reifenlager-Plätze erlaubt.",
+    "public": true
+  },
+  "TYRE_LOCATION_WRONG_SITE": {
+    "en": "The storage location does not belong to the active site.",
+    "de": "Das Lagerfach gehört nicht zum aktiven Standort.",
+    "public": true
+  },
+  "TYRE_MEASUREMENT_EVENT_INVALID": {
+    "en": "Tread readings can only be recorded on check-in, check-out or inspection events.",
+    "de": "Messwerte können nur bei Einlagerung, Auslagerung oder Prüfung erfasst werden.",
+    "public": true
+  },
+  "TYRE_MEASUREMENT_MEDIA_INVALID": {
+    "en": "At least one photo cannot be linked to this tire measurement. Check the selection and upload the photo again if needed.",
+    "de": "Mindestens ein Foto kann dieser Reifenmessung nicht zugeordnet werden. Bitte prüfen Sie die Auswahl und laden Sie das Foto bei Bedarf erneut hoch.",
+    "public": true
+  },
+  "TYRE_MEASUREMENT_NOT_FOUND": {
+    "en": "The tire measurement was not found. Reload the page and select an existing measurement.",
+    "de": "Die Reifenmessung wurde nicht gefunden. Bitte laden Sie die Seite neu und wählen Sie eine vorhandene Messung.",
+    "public": true
+  },
+  "TYRE_MEASUREMENT_ORDER_MISMATCH": {
+    "en": "The workshop order belongs to a different vehicle than this tire set. Check the order and try again.",
+    "de": "Der Werkstattauftrag gehört zu einem anderen Fahrzeug als dieser Reifensatz. Bitte prüfen Sie den Auftrag und versuchen Sie es erneut.",
+    "public": true
+  },
+  "TYRE_MEASUREMENT_PARENT_NOT_FOUND": {
+    "en": "The associated record for this tire measurement was not found. Reload the page and check the association.",
+    "de": "Der zugehörige Eintrag für diese Reifenmessung wurde nicht gefunden. Bitte laden Sie die Seite neu und prüfen Sie die Zuordnung.",
+    "public": true
+  },
+  "TYRE_MEASUREMENT_VEHICLE_REQUIRED": {
+    "en": "Tread readings require a tire set linked to a vehicle. Link a vehicle to the set first.",
+    "de": "Messwerte erfordern einen Reifensatz mit Fahrzeugzuordnung. Bitte verknüpfen Sie zuerst ein Fahrzeug mit dem Satz.",
+    "public": true
+  },
+  "TYRE_MOVE_DESTINATION_SAME": {
+    "en": "The destination must differ from the current location.",
+    "de": "Das Ziel muss sich vom aktuellen Lagerfach unterscheiden.",
+    "public": true
+  },
+  "TYRE_MOVE_NOT_IN_STORAGE": {
+    "en": "Moving is only possible while the set is in storage.",
+    "de": "Umlagern ist nur für eingelagerte Sätze möglich.",
+    "public": true
+  },
+  "TYRE_OUTBOUND_ORDER_NOT_BOOKED": {
+    "en": "The order has no open appointment. Book an appointment first.",
+    "de": "Der Auftrag hat keinen offenen Termin. Bitte buchen Sie zuerst einen Termin.",
+    "public": true
+  },
+  "TYRE_OUTBOUND_OTHER_SET_ASSIGNED": {
+    "en": "Another set is assigned to this order.",
+    "de": "Für diesen Auftrag ist ein anderer Satz zugeordnet.",
+    "public": true
+  },
+  "TYRE_OUTBOUND_VEHICLE_MISMATCH": {
+    "en": "The tire set belongs to a different vehicle than the order. Choose a set of this vehicle.",
+    "de": "Der Reifensatz gehört zu einem anderen Fahrzeug als der Auftrag. Bitte wählen Sie einen Satz dieses Fahrzeugs.",
+    "public": true
+  },
+  "TYRE_PREPARATION_CHANGED": {
+    "en": "The preparation was changed in the meantime. Reload the page.",
+    "de": "Die Bereitstellung wurde inzwischen geändert. Bitte Seite neu laden.",
+    "public": true
+  },
+  "TYRE_PREPARE_NO_WORKING_DAY": {
+    "en": "No working day found. Check opening hours and holidays.",
+    "de": "Es wurde kein Arbeitstag gefunden. Bitte prüfen Sie die Öffnungszeiten und Feiertage.",
+    "public": true
+  },
+  "TYRE_RECEIPT_FROZEN": {
+    "en": "The storage receipt has already been created. A signature can only be added before it is created; a later signature needs a new check-in.",
+    "de": "Der Einlagerungsschein wurde bereits erstellt. Eine Unterschrift ist nur vor der Erstellung möglich; für eine spätere Unterschrift ist ein neuer Einlagerungsvorgang nötig.",
+    "public": true
+  },
+  "TYRE_RECEIPT_LEGAL_TEXT_MISSING": {
+    "en": "The legal texts for the storage receipt are not configured. Please contact support.",
+    "de": "Die Rechtstexte für den Einlagerungsschein sind nicht eingerichtet. Bitte wenden Sie sich an den Support.",
+    "public": true
+  },
+  "TYRE_RECEIPT_SIGNATURE_INVALID": {
+    "en": "The signature image is invalid. Please sign again.",
+    "de": "Das Unterschriftsbild ist ungültig. Bitte unterschreiben Sie erneut.",
+    "public": true
+  },
+  "TYRE_SET_CODE_AMBIGUOUS": {
+    "en": "This code matches several tire sets. Scan the label or enter the full ID.",
+    "de": "Dieser Code passt zu mehreren Reifensätzen. Bitte scannen Sie das Etikett oder geben Sie die vollständige ID ein.",
+    "public": true
+  },
+  "TYRE_SET_IDEMPOTENCY_CONFLICT": {
+    "en": "This tire set was already saved with different data. Reload the page.",
+    "de": "Dieser Reifensatz wurde bereits mit anderen Daten gespeichert. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "TYRE_SET_LABEL_REQUIRED": {
+    "en": "Enter a label for the tire set.",
+    "de": "Bitte geben Sie eine Bezeichnung für den Reifensatz ein.",
+    "public": true
+  },
+  "TYRE_SET_LOCATION_REQUIRED": {
+    "en": "Please choose a storage location.",
+    "de": "Bitte ein Lagerfach wählen.",
+    "public": true
+  },
+  "TYRE_SET_NOT_FOUND": {
+    "en": "No tire set found for this code.",
+    "de": "Für diesen Code wurde kein Reifensatz gefunden.",
+    "public": true
+  },
+  "TYRE_SET_OTHER_OWNER": {
+    "en": "The set belongs to another customer. Please confirm the hand-out explicitly.",
+    "de": "Der Satz gehört einem anderen Kunden. Bitte die Ausgabe ausdrücklich bestätigen.",
+    "public": true
+  },
+  "TYRE_SET_STATE_CHANGED": {
+    "en": "The tire set status has changed in the meantime. Reload the page.",
+    "de": "Der Status des Reifensatzes wurde inzwischen geändert. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "TYRE_SET_SWAP_DATE_PAST": {
+    "en": "The swap date cannot be in the past. Choose today or a later date.",
+    "de": "Das Wechseldatum darf nicht in der Vergangenheit liegen. Bitte wählen Sie heute oder ein späteres Datum.",
+    "public": true
+  },
+  "TYRE_SET_VEHICLE_CUSTOMER_MISMATCH": {
+    "en": "The vehicle does not belong to the selected customer.",
+    "de": "Das Fahrzeug gehört nicht zum gewählten Kunden.",
+    "public": true
+  },
+  "TYRE_SWAP_DAY_INVALID": {
+    "en": "The swap day does not exist in the selected month (e.g. February 31). Check day and month.",
+    "de": "Der Wechseltag passt nicht zum Monat (z. B. 31. Februar). Bitte prüfen Sie Tag und Monat.",
+    "public": true
+  },
+  "TYRE_THRESHOLDS_INVALID": {
+    "en": "The tire evaluation thresholds are invalid. Check the recommended thresholds; they must not be below the defaults or above 20 mm. Legal minimums cannot be changed.",
+    "de": "Die Grenzwerte für die Reifenbewertung sind ungültig. Bitte prüfen Sie die empfohlenen Grenzwerte; sie dürfen die Vorgaben nicht unterschreiten und höchstens 20 mm betragen. Gesetzliche Mindestwerte dürfen nicht geändert werden.",
+    "public": true,
+    "params": [
+      "position"
+    ]
+  },
+  "TYRE_TREAD_INVALID": {
+    "en": "The tread depth is invalid. Enter a value between 0 and 20 mm with at most two decimal places.",
+    "de": "Die Profiltiefe ist ungültig. Bitte geben Sie einen Wert zwischen 0 und 20 mm mit höchstens zwei Nachkommastellen ein.",
+    "public": true,
+    "params": [
+      "position"
+    ]
+  }
+}

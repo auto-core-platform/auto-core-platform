@@ -6,6 +6,7 @@ import { describe, it } from 'node:test'
 
 import {
   collectLeafKeys,
+  inferDefaultNamespaces,
   interpolationVariables,
   pluralFamilies,
   runI18nCheck,
@@ -29,6 +30,19 @@ describe('i18n-check-lib', () => {
     assert.deepEqual(pluralFamilies(['relative.minutesAgo_one', 'relative.minutesAgo_other']), new Map([
       ['relative.minutesAgo', new Set(['one', 'other'])],
     ]))
+  })
+
+  it('takes the namespace of a helper from the type of its t parameter', () => {
+    assert.deepEqual(inferDefaultNamespaces("function label(t: TFunction<'settings'>) {}"), ['settings'])
+    assert.deepEqual(
+      inferDefaultNamespaces("function label(t: TFunction<['inventory', 'common']>) {}"),
+      ['inventory'],
+    )
+    assert.deepEqual(
+      inferDefaultNamespaces("useTranslation('hr'); type Props = { t: TFunction<'hr'>; tCommon: TFunction<'common'> }"),
+      ['hr', 'common'],
+    )
+    assert.deepEqual(inferDefaultNamespaces('function label(t: TFunction) {}'), [])
   })
 
   it('fails on missing EN keys in fixtures', () => {

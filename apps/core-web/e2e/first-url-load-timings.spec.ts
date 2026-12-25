@@ -8,6 +8,8 @@ import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/
 const SIMULATED_API_RTT_MS = 80
 /** Computing time of the page only, so it grows with the slower CPU of the burn-in. */
 const MAX_RESPONSE_TO_PAINT_MS = 1_000 * CPU_SLOWDOWN
+/** The whole page load, which is mostly computing time too. */
+const MAX_READY_MS = 10_000 * CPU_SLOWDOWN
 
 type RouteTimingResult = {
   route: string
@@ -190,15 +192,12 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
       })
       return
     }
-    if (path === '/api/sales/invoices/capped-count') {
+    // Every list here has one row.
+    if (path.endsWith('/capped-count')) {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          count: 1,
-          isCapped: false,
-          scopeContextDigest: e2eActiveScopeContextDigest(page),
-        }),
+        body: JSON.stringify({ count: 1, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) }),
       })
       return
     }
@@ -243,14 +242,6 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ data: [] }),
-      })
-      return
-    }
-    if (path === '/api/tyre-sets/capped-count') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ count: 1, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) }),
       })
       return
     }
@@ -344,7 +335,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.locator('#main-content h1')).toBeVisible()
     })
     expect(dashboard.workshopResourcesRequests).toBe(0)
-    expect(dashboard.readyMs).toBeLessThan(10_000)
+    expect(dashboard.readyMs).toBeLessThan(MAX_READY_MS)
     // The heading shows before the cards have their answers: a card that crashes on its answer replaces the whole page.
     await expect(page.getByTestId('dashboard-revenue')).toContainText(deCommon.dashboard.revenue.empty)
     await expect(page.getByTestId('dashboard-receivables')).toContainText(deCommon.dashboard.receivables.empty)
@@ -357,7 +348,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.getByRole('table')).not.toHaveAttribute('aria-busy', 'true')
     })
     expect(invoices.workshopResourcesRequests).toBe(0)
-    expect(invoices.readyMs).toBeLessThan(10_000)
+    expect(invoices.readyMs).toBeLessThan(MAX_READY_MS)
   })
 
   test('records /purchase-orders hard-load timings at 80 ms API RTT', async ({ page }, testInfo) => {
@@ -367,7 +358,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
     })
     expect(purchaseOrders.responseToPaintMs, JSON.stringify(purchaseOrders)).toBeDefined()
     expect(purchaseOrders.responseToPaintMs!).toBeLessThan(MAX_RESPONSE_TO_PAINT_MS)
-    expect(purchaseOrders.readyMs).toBeLessThan(10_000)
+    expect(purchaseOrders.readyMs).toBeLessThan(MAX_READY_MS)
   })
 
   test('clears /purchase-orders skeleton immediately even when API exceeds 200 ms skeletonDelayMs', async ({ page }, testInfo) => {
@@ -391,6 +382,6 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.getByRole('table')).not.toHaveAttribute('aria-busy', 'true')
     })
     expect(tyreStorage.sawPageLoaderAfterShell).toBe(false)
-    expect(tyreStorage.readyMs).toBeLessThan(10_000)
+    expect(tyreStorage.readyMs).toBeLessThan(MAX_READY_MS)
   })
 })

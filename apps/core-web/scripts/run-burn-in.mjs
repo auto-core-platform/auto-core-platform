@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
-import { findCandidates, readLimit } from './burn-in-decision.mjs'
+import { cell, findCandidates, readLimit } from './burn-in-decision.mjs'
 import {
   UI_SMOKE_PROJECTS,
   discoverUiSmokeSpecs,
@@ -55,8 +55,6 @@ export function unknownSpecs(value, knownSpecs) {
 function firstErrorLine(message) {
   return stripVTControlCharacters(message).split('\n')[0].slice(0, ERROR_LENGTH)
 }
-
-const cell = (text) => text.replaceAll('|', '\\|').replaceAll('<', '&lt;')
 
 function failureTable(failed) {
   return [
@@ -121,7 +119,22 @@ export function toBurnInSummary({ errors, tests }, { selected, leftOut }) {
     .join('\n\n')
 }
 
+/** A wrong limit has to stop here: the later steps may fail without failing the job. */
+function hasValidLimit(env) {
+  try {
+    readLimit(env)
+    return true
+  } catch (error) {
+    console.log(`::error::${error.message}`)
+    return false
+  }
+}
+
 function plan(env) {
+  if (!hasValidLimit(env)) {
+    process.exitCode = 1
+    return
+  }
   const known = discoverUiSmokeSpecs(webRoot).filter((spec) => !spec.startsWith('e2e/perf/'))
   const unknown = unknownSpecs(env.BURN_IN_CHANGED_SPECS, known)
   if (env.BURN_IN_REJECT_UNKNOWN === 'true' && (unknown.length > 0 || words(env.BURN_IN_CHANGED_SPECS).length === 0)) {

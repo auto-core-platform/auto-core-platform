@@ -10,7 +10,10 @@ export const FULL_RUNS = 10
 
 /** The limit of a manual run. Undefined means BLOCK_LIMIT; 0 compares every test. */
 export function readLimit(env) {
-  return env.BURN_IN_LIMIT ? Number(env.BURN_IN_LIMIT) : undefined
+  if (!env.BURN_IN_LIMIT) return undefined
+  const limit = /^\d+$/.test(env.BURN_IN_LIMIT) ? Number(env.BURN_IN_LIMIT) : NaN
+  if (!(limit <= FULL_RUNS)) throw new Error(`The limit must be a whole number from 0 to ${FULL_RUNS}, not "${env.BURN_IN_LIMIT}"`)
+  return limit
 }
 
 export const testKey = ({ project, file, title }) => JSON.stringify([project, file, title])
@@ -63,7 +66,8 @@ const REASONS = {
   unfinished: 'warning: did not finish its ten runs',
 }
 
-const cell = (text) => text.replaceAll('|', '\\|').replaceAll('<', '&lt;')
+/** Text for a cell of a Markdown table. A line break would end the row. */
+export const cell = (text) => text.replaceAll(/[\r\n]+/g, ' ').replaceAll('|', '\\|').replaceAll('<', '&lt;')
 
 function headline({ wouldBlock, tests }) {
   if (!wouldBlock) return 'UI burn-in comparison: would not block'

@@ -3048,9 +3048,7 @@
       "previewFailed": "Vorschau konnte nicht erstellt werden",
       "tryAgain": "Bitte versuchen Sie es erneut.",
       "logoUploaded": "Logo hochgeladen; die Prüfung läuft",
-      "sourceUploaded": "Quelldatei hochgeladen; die Prüfung läuft",
-      "logoUploadFailed": "Logo konnte nicht hochgeladen werden",
-      "sourceUploadFailed": "Quelldatei konnte nicht hochgeladen werden"
+      "logoUploadFailed": "Logo konnte nicht hochgeladen werden"
     },
     "letterheadSource": {
       "label": "Briefkopf-Vorlage (PDF oder PNG, bis zu 10 MiB)",

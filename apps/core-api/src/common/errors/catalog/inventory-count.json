@@ -1,0 +1,88 @@
+{
+  "INVENTORY_COUNT_COUNTED_AT_OUT_OF_RANGE": {
+    "en": "Count time must be between opening the stocktake and now.",
+    "de": "Der Zählzeitpunkt muss zwischen dem Öffnen der Inventur und jetzt liegen.",
+    "public": true,
+    "note": "Backdated count timestamp outside [openedAt, now] (AUT-3156)."
+  },
+  "INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE": {
+    "en": "Effective date must be between {{minDate}} and {{maxDate}}.",
+    "de": "Der Stichtag muss zwischen {{minDate}} und {{maxDate}} liegen.",
+    "public": true,
+    "params": [
+      "minDate",
+      "maxDate"
+    ],
+    "note": "Stocktake Stichtag outside today -1 year .. +3 months (AUT-2127). Allowed Stichtag range (YYYY-MM-DD), so the client can show it."
+  },
+  "INVENTORY_COUNT_ENTRY_OUTDATED": {
+    "en": "A newer count or recount request exists.",
+    "de": "Es gibt eine neuere Zählung oder Nachzählung.",
+    "public": true,
+    "note": "A late resend is older than the line's count or recount request (AUT-3167)."
+  },
+  "INVENTORY_COUNT_FOUR_EYES_REQUIRED": {
+    "en": "Cannot post: a second person must post a count completed by you.",
+    "de": "Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.",
+    "public": true,
+    "note": "Four-eyes rule: the completer may not post a stocktake (AUT-2122)."
+  },
+  "INVENTORY_COUNT_INVALID_STATE": {
+    "en": "The current stocktake status does not allow this action.",
+    "de": "Der aktuelle Status der Inventur erlaubt diese Aktion nicht.",
+    "public": true,
+    "note": "Stocktake gates (AUT-1196)."
+  },
+  "INVENTORY_COUNT_OVERLAP": {
+    "en": "{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.",
+    "de": "{{countNumber}} zählt diese Lagerplätze bereits. Bitte zuerst {{countNumber}} buchen oder abbrechen.",
+    "public": true,
+    "params": [
+      "countNumber",
+      "countId"
+    ],
+    "note": "Overlapping stocktakes (AUT-2111). Names the other stocktake that already counts these bins, and the first bin it was already posted for."
+  },
+  "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": {
+    "en": "Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.",
+    "de": "Buchen nicht möglich: {{sku}} in {{locationCode}} wurde nach der Zählung bereits durch eine andere Inventur gebucht.",
+    "public": true,
+    "params": [
+      "sku",
+      "locationCode",
+      "blockedLines"
+    ],
+    "note": "Names the other stocktake that already counts these bins, and the first bin it was already posted for."
+  },
+  "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
+    "en": "Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.",
+    "de": "Buchen nicht möglich: Der Bestand von {{sku}} in {{locationCode}} fiele unter den reservierten Bestand.",
+    "public": true,
+    "params": [
+      "sku",
+      "locationCode",
+      "blockedLines"
+    ],
+    "note": "Stocktake gates (AUT-1196). Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved."
+  },
+  "INVENTORY_COUNT_POSTING_NO_VALUATION": {
+    "en": "Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.",
+    "de": "Buchen nicht möglich: Für {{sku}} in {{locationCode}} gibt es keinen Durchschnitts- oder letzten Einkaufspreis. Bitte zuerst einen Zugang buchen oder einen Preis erfassen.",
+    "public": true,
+    "params": [
+      "sku",
+      "locationCode",
+      "blockedLines"
+    ],
+    "note": "Stocktake differences are valued like manual corrections (AUT-2113). Names the first line, and all lines (comma-joined), without an average or last purchase cost."
+  },
+  "INVENTORY_COUNT_UNCOUNTED_LINES": {
+    "en": "Cannot complete: {{uncountedCount}} uncounted.",
+    "de": "Abschließen nicht möglich: {{uncountedCount}} ungezählt.",
+    "public": true,
+    "params": [
+      "uncountedCount"
+    ],
+    "note": "Completing a stocktake with lines nobody counted (AUT-2114). Names how many lines still have no count entry."
+  }
+}
