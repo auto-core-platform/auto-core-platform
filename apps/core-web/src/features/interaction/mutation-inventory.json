@@ -1365,6 +1365,13 @@
       "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
     },
     {
+      "operationId": "settings.cashRegister.create",
+      "owningHook": "useCreateCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server assigns the serial number and refuses taken names and sites without ACP with TSE; the dialog stays open until the response."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",

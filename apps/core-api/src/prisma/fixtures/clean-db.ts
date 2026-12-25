@@ -143,6 +143,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inventoryValuation.deleteMany(),
   },
   {
+    table: 'cash_movement_lines',
+    clean: (p) => p.cashMovementLine.deleteMany(),
+  },
+  {
+    table: 'cash_movement_tenders',
+    clean: (p) => p.cashMovementTender.deleteMany(),
+  },
+  {
     table: 'credit_note_requests',
     clean: (p) => p.creditNoteRequest.deleteMany(),
   },
@@ -277,6 +285,19 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.invoiceWriteOff.deleteMany(),
   },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
+  {
+    table: 'cash_movements',
+    clean: async (p) => {
+      // A correction restricts deleting its original.
+      await p.cashMovement.deleteMany({
+        where: { corrects_movement_id: { not: null } },
+      });
+      await p.cashMovement.deleteMany();
+    },
+  },
+  { table: 'cash_closings', clean: (p) => p.cashClosing.deleteMany() },
+  { table: 'register_outages', clean: (p) => p.registerOutage.deleteMany() },
+  { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
   {
     table: 'bank_legacy_filings',
     clean: (p) => p.bankLegacyFiling.deleteMany(),

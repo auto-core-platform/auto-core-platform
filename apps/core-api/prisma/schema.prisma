@@ -306,6 +306,12 @@ model Tenant {
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
+  cash_registers                   CashRegister[]
+  cash_movements                   CashMovement[]
+  cash_movement_lines              CashMovementLine[]
+  cash_movement_tenders            CashMovementTender[]
+  cash_closings                    CashClosing[]
+  register_outages                 RegisterOutage[]
 
   @@map("tenants")
 }
@@ -661,6 +667,60 @@ enum RksvMode {
   UNKNOWN
   REQUIRED_EXTERNAL_KASSE
   REQUIRED_ACP_RKSV
+  /// AUT-4488: ACP is the register, signed by a cloud TSE. Germany only.
+  REQUIRED_ACP_TSE
+}
+
+/// AUT-4488: how a company is taxed (Soll or Ist, § 20 UStG), asked when ACP becomes the register.
+enum VatTaxation {
+  AGREED
+  RECEIVED
+}
+
+enum CashRegisterState {
+  PENDING_SETUP
+  ACTIVE
+  OUTAGE
+  DECOMMISSIONED
+}
+
+enum CashMovementState {
+  DRAFT
+  PENDING
+  SIGNED
+  UNSIGNED_TSE_FAILURE
+  CANCELLED
+  /// Austria only: cash movement that needs no signature.
+  NOT_REQUIRED
+}
+
+enum CashBusinessCase {
+  FORDERUNGSAUFLOESUNG
+  GELDTRANSIT
+  AUSZAHLUNG
+  PRIVATEINLAGE
+  PRIVATENTNAHME
+  EINZAHLUNG
+  DIFFERENZ_SOLL_IST
+  ANZAHLUNGSEINSTELLUNG
+}
+
+enum CashTenderKind {
+  CASH
+  CARD
+}
+
+enum CashClosingExportState {
+  PENDING
+  SENT
+  COMPLETED
+  ERROR
+}
+
+enum RegisterOutageKind {
+  TSE
+  ACP
+  PRINTER
 }
 
 enum FiscalRegisterEnv {
@@ -739,6 +799,8 @@ model LegalEntity {
   shop_supplies_cap_net            Decimal?                              @db.Decimal(10, 2)
   shop_supplies_revenue_group      String?
   rksv_mode                        RksvMode                              @default(OFF)
+  vat_taxation                     VatTaxation?
+  cash_registers                   CashRegister[]
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
   payments                         Payment[]
@@ -871,6 +933,8 @@ model Payment {
   bank_reversal_batch_id  String?
   bank_reversal_batch     BankExportBatch? @relation("BankExportReversal", fields: [tenant_id, bank_reversal_batch_id], references: [tenant_id, id], onDelete: Restrict)
   fiscal_receipts         FiscalReceipt[]
+  cash_movement_id        String?
+  cash_movement           CashMovement?    @relation(fields: [tenant_id, cash_movement_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-2915: rest of the invoice written off together with this bank allocation.
   write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
@@ -882,6 +946,7 @@ model Payment {
   @@index([tenant_id, credit_offset_group_id])
   @@index([tenant_id, bank_transaction_id, status])
   @@index([tenant_id, legal_entity_id, bank_export_batch_id])
+  @@index([tenant_id, cash_movement_id])
   @@map("payments")
 }
 
@@ -1107,6 +1172,184 @@ model FiscalReceipt {
   @@unique([tenant_id, id])
   @@index([tenant_id, fiscal_register_id, createdAt])
   @@map("fiscal_receipts")
+}
+
+/// AUT-4488: a till of one site, with its own cash and daily closing. Germany and Austria.
+/// Partial unique indexes on serial_number and name live in the migration only.
+model CashRegister {
+  id                   String             @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id])
+  site_id              String
+  site                 Site               @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity_id      String
+  legal_entity         LegalEntity        @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  country              LegalEntityCountry
+  name                 String
+  /// Germany: chosen by ACP, at most 70 characters, no "/" or "_". Austria: given by the provider.
+  serial_number        String?
+  /// Provider id of the security unit (TSS in Germany); not limited to one provider.
+  provider_unit_id     String?
+  /// Provider id of the register (client in Germany).
+  provider_register_id String?
+  env                  FiscalRegisterEnv
+  state                CashRegisterState  @default(PENDING_SETUP)
+  secret_ref           String?
+  in_use_from          DateTime?
+  in_use_until         DateTime?
+  movements            CashMovement[]
+  closings             CashClosing[]
+  outages              RegisterOutage[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, site_id, id])
+  @@unique([tenant_id, site_id, id, country])
+  @@index([tenant_id, site_id])
+  @@map("cash_registers")
+}
+
+/// AUT-4488: one register entry. Database triggers freeze it once it leaves DRAFT.
+model CashMovement {
+  id                    String             @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant             @relation(fields: [tenant_id], references: [id])
+  site_id               String
+  register_id           String
+  country               LegalEntityCountry
+  register              CashRegister       @relation(fields: [tenant_id, site_id, register_id, country], references: [tenant_id, site_id, id, country], onDelete: Restrict)
+  number                Int
+  signing_state         CashMovementState  @default(DRAFT)
+  user_id               String
+  started_at            DateTime
+  ended_at              DateTime?
+  reason                String?
+  idempotency_key       String
+  request_hash          String?
+  request_body          Json?
+  response_body         Json?
+  tse_data              Json?
+  error_text            String?
+  late_answer           Json?
+  late_answer_at        DateTime?
+  closing_id            String?
+  closing               CashClosing?       @relation(fields: [tenant_id, register_id, closing_id], references: [tenant_id, register_id, id], onDelete: Restrict)
+  corrects_movement_id  String?
+  corrects_movement     CashMovement?      @relation("CashMovementCorrection", fields: [tenant_id, corrects_movement_id], references: [tenant_id, id], onDelete: Restrict)
+  corrections           CashMovement[]     @relation("CashMovementCorrection")
+  /// Late entry after an ACP outage: time and number of the paper receipt.
+  original_time         DateTime?
+  original_receipt_number String?
+  lines                 CashMovementLine[]
+  tenders               CashMovementTender[]
+  payments              Payment[]
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, site_id, id])
+  @@unique([tenant_id, register_id, number])
+  @@unique([tenant_id, idempotency_key])
+  @@unique([tenant_id, corrects_movement_id])
+  @@index([tenant_id, register_id, signing_state])
+  @@index([tenant_id, closing_id])
+  @@map("cash_movements")
+}
+
+model CashMovementLine {
+  id                          String           @id @default(uuid())
+  tenant_id                   String
+  tenant                      Tenant           @relation(fields: [tenant_id], references: [id])
+  site_id                     String
+  movement_id                 String
+  movement                    CashMovement     @relation(fields: [tenant_id, site_id, movement_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  business_case               CashBusinessCase
+  vat_key                     Int
+  amount                      Decimal          @db.Decimal(12, 2)
+  invoice_id                  String?
+  invoice                     Invoice?         @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  credit_note_id              String?
+  credit_note                 CreditNote?      @relation(fields: [tenant_id, credit_note_id], references: [tenant_id, id], onDelete: Restrict)
+  /// Deposits come with AUT-4444; no table yet.
+  deposit_reference_id        String?
+  old_document_number         String?
+  old_document_date           DateTime?        @db.Date
+  /// Name as on the old document; a snapshot, because a signed line never changes.
+  old_document_customer_name  String?
+  createdAt                   DateTime         @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, movement_id])
+  @@index([tenant_id, invoice_id])
+  @@index([tenant_id, credit_note_id])
+  @@map("cash_movement_lines")
+}
+
+model CashMovementTender {
+  id          String         @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant         @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  movement_id String
+  movement    CashMovement   @relation(fields: [tenant_id, site_id, movement_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  kind        CashTenderKind
+  amount      Decimal        @db.Decimal(12, 2)
+  createdAt   DateTime       @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, movement_id, kind])
+  @@map("cash_movement_tenders")
+}
+
+/// AUT-4488: daily closing. Only the export state changes after it was written.
+model CashClosing {
+  id              String                 @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                 @relation(fields: [tenant_id], references: [id])
+  site_id         String
+  register_id     String
+  register        CashRegister           @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  number          Int
+  period_start    DateTime
+  period_end      DateTime
+  opening_cash    Decimal                @db.Decimal(12, 2)
+  expected_cash   Decimal                @db.Decimal(12, 2)
+  counted_cash    Decimal                @db.Decimal(12, 2)
+  difference      Decimal                @db.Decimal(12, 2)
+  difference_note String?
+  totals          Json
+  user_id         String
+  export_state    CashClosingExportState @default(PENDING)
+  /// Set by the database: movements join a closing only in the transaction that writes it.
+  created_txid    BigInt                 @default(0)
+  movements       CashMovement[]
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, register_id, id])
+  @@unique([tenant_id, register_id, number])
+  @@map("cash_closings")
+}
+
+model RegisterOutage {
+  id          String             @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant             @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  register_id String
+  register    CashRegister       @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  kind        RegisterOutageKind
+  started_at  DateTime
+  ended_at    DateTime?
+  reason      String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, register_id, started_at])
+  @@map("register_outages")
 }
 
 enum DocumentBrandAssetPurpose {
@@ -1424,6 +1667,7 @@ model Site {
   putawayLines                   PutawayLine[]
   creditNoteRequests             CreditNoteRequest[]
   invoice_write_offs             InvoiceWriteOff[]
+  cash_registers CashRegister[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -4830,6 +5074,7 @@ model Invoice {
   creditNoteRequests CreditNoteRequest[]
   write_offs InvoiceWriteOff[]
   eInvoiceOverride   InvoiceEInvoiceOverride?
+  cash_movement_lines CashMovementLine[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -4985,6 +5230,7 @@ model CreditNote {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
   request              CreditNoteRequest?
+  cash_movement_lines CashMovementLine[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_number])

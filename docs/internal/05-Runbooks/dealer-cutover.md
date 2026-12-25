@@ -32,6 +32,7 @@ How a dealership moves from an old dealer system to ACP. Strategy: [ADR-0031](..
 | Data scope and age limits agreed | | | ☐ |
 | Required interfaces checked in the [interface register](../02-Feature-Specs/Platform/interface-register.md) | | | ☐ |
 | Register path decided per legal entity (section 6); Germany: written answer of the tax adviser is there, or the dealership and the Product Owner have recorded in writing that they start without it | | | ☐ |
+| Where ACP is the register: the slices needed before the first cutover are finished ([cash register spec](../02-Feature-Specs/Finance/german-cash-register.md), "Slices"; Germany 1–7; Austria 1, the shared part of 3, 4, 5, 7 and AT 1–3) | | | ☐ |
 | Way back for ACP after a no-go decided with engineering and tried in a rehearsal (section 5, No-go) | | | ☐ |
 | Import of open workshop orders exists and is part of the rehearsal (AUT-631) | | | ☐ |
 | Way for old invoices after the switch agreed with accounting and tax adviser (section 8) | | | ☐ |

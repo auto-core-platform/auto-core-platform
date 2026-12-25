@@ -6,6 +6,7 @@ import { SettlementReceiptQr } from '@/components/finance/SettlementReceiptQr'
 import { formatCurrency, formatIsoDateOnlyLocalized, formatIsoDateTimeInZone } from '@/lib/format'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
+import { takesNoRegisterPayment } from './invoice-settlement-state'
 
 function formatRksvTimestamp(
   timeSignature: number | null,
@@ -83,7 +84,7 @@ type Props = {
 }
 
 export function InvoiceSettlementPanel(props: Props) {
-  if (props.rksvMode === 'OFF' || props.rksvMode === 'UNKNOWN') {
+  if (takesNoRegisterPayment(props.rksvMode)) {
     return null
   }
 

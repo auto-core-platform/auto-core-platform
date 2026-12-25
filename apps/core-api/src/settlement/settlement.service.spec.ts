@@ -915,6 +915,28 @@ describe('SettlementService', () => {
       jest.useRealTimers();
     });
 
+    it('recordSettlement takes no payment while ACP with TSE cannot sign (AUT-4488)', async () => {
+      const create = jest.fn();
+      const prisma = {
+        ...baseRows(RksvMode.REQUIRED_ACP_TSE, create),
+        invoice: {
+          findFirst: jest.fn().mockResolvedValue(invoiceRow('ISSUED')),
+        },
+        payment: { findFirst: jest.fn().mockResolvedValue(null) },
+      } as unknown as PrismaService;
+      const { service, provider } = createService(prisma);
+      const signSpy = jest.spyOn(provider, 'signReceipt');
+
+      await expect(
+        service.recordSettlement(invoiceId, {
+          idempotencyKey: '00000000-0000-4000-8000-0000000000d2',
+          method: 'CASH',
+        }),
+      ).rejects.toMatchObject({ response: { code: 'FISCAL_PATH_DISABLED' } });
+      expect(create).not.toHaveBeenCalled();
+      expect(signSpy).not.toHaveBeenCalled();
+    });
+
     it.each([
       [
         'external receipt day after the lock date',
