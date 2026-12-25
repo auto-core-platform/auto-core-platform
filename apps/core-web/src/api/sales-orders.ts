@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
+import { counterPartKeys } from './counter-part-keys'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { invoiceKeys } from './sales'
@@ -87,6 +88,11 @@ export function useSalesOrder(id: string, options?: { live?: boolean }) {
     })
 }
 
+/** A changed order moves what is short, ready, or waits for a decision at the counter. */
+function refreshCounterParts(queryClient: QueryClient) {
+    void queryClient.invalidateQueries({ queryKey: counterPartKeys.all })
+}
+
 export function useCreateSalesOrder() {
     const queryClient = useQueryClient()
     
@@ -107,6 +113,7 @@ export function useCreateSalesOrder() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
+            refreshCounterParts(queryClient)
         },
     })
 }
@@ -136,6 +143,7 @@ export function useUpdateSalesOrder() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(data.id) })
+            refreshCounterParts(queryClient)
         },
     })
 }
@@ -216,6 +224,7 @@ export function useAdvanceSalesOrderStatus() {
         onSuccess: (orderId) => {
             // Cursor lists never refetch (ADR-0035): write the new status into their rows.
             void syncSalesOrderListStatus(queryClient, orderId)
+            refreshCounterParts(queryClient)
         },
     })
 }
@@ -234,6 +243,7 @@ export function useCreateInvoiceFromOrder() {
         },
         onSuccess: (_invoice, orderId) => {
             queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+            refreshCounterParts(queryClient)
             // Not awaited: the invoice confirmation must not wait for the extra status read.
             void syncSalesOrderListStatus(queryClient, orderId)
         },
@@ -257,6 +267,7 @@ export function useReleaseSalesOrderPicks() {
         onSuccess: (orderId) => {
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+            refreshCounterParts(queryClient)
         },
     })
 }
@@ -278,6 +289,7 @@ export function useCancelSalesOrder() {
         // Cursor lists never refetch (ADR-0035): write the new status into their rows.
         onSettled: (_data, _error, { orderId }) => {
             void syncSalesOrderListStatus(queryClient, orderId)
+            refreshCounterParts(queryClient)
         },
     })
 }
@@ -297,6 +309,7 @@ export function useDeleteSalesOrder() {
         onSuccess: (id) => {
             syncCappedCountsAfterDelete(queryClient, removeSalesOrderFromCursorLists(queryClient, id))
             queryClient.removeQueries({ queryKey: salesOrderKeys.detail(id) })
+            refreshCounterParts(queryClient)
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
         },
     })
