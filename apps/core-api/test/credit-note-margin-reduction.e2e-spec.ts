@@ -19,7 +19,7 @@ describe('Price reduction on a margin-scheme invoice (e2e)', () => {
   const http = () => suite.app.getHttpServer();
   const auth = () => `Bearer ${suite.authToken}`;
 
-  async function sellUsedCar(tag: string) {
+  async function draftSale(tag: string): Promise<string> {
     const { received } = await suite.createAndReceive({
       vin: vin(tag),
       sellerType: 'VENDOR',
@@ -34,16 +34,23 @@ describe('Price reduction on a margin-scheme invoice (e2e)', () => {
         sale_price: 16400,
       })
       .expect(201);
-    const finalized = await request(http())
-      .post(`/api/vehicle-sales/${sale.body.id}/finalize`)
-      .set('Authorization', auth())
-      .expect(201);
+    return sale.body.id as string;
+  }
+
+  const finalizeSale = (saleId: string) =>
+    request(http())
+      .post(`/api/vehicle-sales/${saleId}/finalize`)
+      .set('Authorization', auth());
+
+  async function sellUsedCar(tag: string) {
+    const saleId = await draftSale(tag);
+    const finalized = await finalizeSale(saleId).expect(201);
     const invoice = await suite.prisma.invoice.findFirstOrThrow({
       where: { id: finalized.body.invoice.id, tenant_id: suite.tenantId },
       include: { items: true },
     });
     return {
-      saleId: sale.body.id as string,
+      saleId,
       invoiceId: invoice.id,
       itemId: invoice.items[0].id,
       // The credit date is the invoice day: never in the future, never before the invoice.
@@ -64,12 +71,14 @@ describe('Price reduction on a margin-scheme invoice (e2e)', () => {
     lines: [{ originalItemId: sold.itemId, netAmount }],
   });
 
-  async function finalizeDraft(id: string) {
-    await request(http())
+  const postFinalizeCredit = (id: string) =>
+    request(http())
       .post(`/api/credit-notes/${id}/finalize`)
       .set('Authorization', auth())
-      .send({ expectedVersion: 1, idempotencyKey: `aut-2947-${id}` })
-      .expect(201);
+      .send({ expectedVersion: 1, idempotencyKey: `aut-2947-${id}` });
+
+  async function finalizeDraft(id: string) {
+    await postFinalizeCredit(id).expect(201);
     return suite.prisma.creditNote.findFirstOrThrow({
       where: { id, tenant_id: suite.tenantId },
       include: {
@@ -257,6 +266,85 @@ describe('Price reduction on a margin-scheme invoice (e2e)', () => {
         country_iso: 'AT',
         vat_id: 'ATU12345678',
         tax_number: null,
+      });
+    }
+  });
+
+  /** From now on the buyer only accepts a structured e-invoice. */
+  const mandateEInvoice = () =>
+    suite.prisma.eInvoiceRecipientRequirement.create({
+      data: {
+        tenant_id: suite.tenantId,
+        legal_entity_id: suite.legalEntityId,
+        customer_id: suite.buyerId,
+        customer_type: 'B2B',
+        required_profile: 'ZUGFERD_EN16931',
+      },
+    });
+
+  /** Everything that handing out a number would change. */
+  const numbering = async () => {
+    const where = { tenant_id: suite.tenantId };
+    return {
+      invoices: await suite.prisma.invoiceSequence.findMany({
+        where,
+        orderBy: { id: 'asc' },
+      }),
+      creditNotes: await suite.prisma.creditNoteSequence.findMany({
+        where,
+        orderBy: { id: 'asc' },
+      }),
+      invoiceCount: await suite.prisma.invoice.count({ where }),
+    };
+  };
+
+  async function marginSaleToIssue() {
+    const saleId = await draftSale('CNR-4293A');
+    return {
+      issue: () => finalizeSale(saleId),
+      assertUnissued: async () => {
+        await expect(
+          suite.prisma.vehicleSale.findFirstOrThrow({
+            where: { id: saleId, tenant_id: suite.tenantId },
+          }),
+        ).resolves.toMatchObject({ status: 'DRAFT' });
+      },
+    };
+  }
+
+  async function marginCreditToIssue() {
+    const sold = await sellUsedCar('CNR-4293B');
+    const created = await draft(sold, { mode: 'FULL' }).expect(201);
+    const id = created.body.id as string;
+    return {
+      issue: () => postFinalizeCredit(id),
+      assertUnissued: async () => {
+        await expect(
+          suite.prisma.creditNote.findFirstOrThrow({
+            where: { id, tenant_id: suite.tenantId },
+          }),
+        ).resolves.toMatchObject({ status: 'DRAFT', credit_number: null });
+      },
+    };
+  }
+
+  it.each([
+    ['a margin vehicle sale', marginSaleToIssue],
+    ['the credit of a margin invoice', marginCreditToIssue],
+  ])('EI11: blocks %s before numbering', async (_name, arrange) => {
+    // The credit case issues its original invoice here, before the mandate exists.
+    const { issue, assertUnissued } = await arrange();
+    const before = await numbering();
+    const mandate = await mandateEInvoice();
+    try {
+      const blocked = await issue().expect(409);
+
+      expect(blocked.body.code).toBe('E_INVOICE_MARGIN_SCHEME_UNSUPPORTED');
+      await assertUnissued();
+      await expect(numbering()).resolves.toEqual(before);
+    } finally {
+      await suite.prisma.eInvoiceRecipientRequirement.deleteMany({
+        where: { id: mandate.id, tenant_id: suite.tenantId },
       });
     }
   });

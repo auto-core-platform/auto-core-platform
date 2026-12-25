@@ -397,6 +397,7 @@
     "EXTERNAL_RESULT_REQUIRES_REVIEW": "Externes Begutachtungsergebnis muss geprüft werden — die Fälligkeit ist nicht verlässlich.",
     "E_FAILED_SCHEMA_VALIDATION": "Der Beleg hat ein ungültiges Format.",
     "E_INVOICE_ADDRESS_INCOMPLETE": "Bitte elektronische Adresse und Schema zusammen angeben.",
+    "E_INVOICE_MARGIN_SCHEME_UNSUPPORTED": "Differenzbesteuerte Belege gehen nicht als E-Rechnung.",
     "E_INVOICE_NOT_ENTITLED": "E-Rechnung ist für diese Gesellschaft nicht freigeschaltet.",
     "E_INVOICE_PROFILE_INACTIVE": "E-Rechnung ist Pflicht. Das Format ist nicht aktiviert.",
     "E_INVOICE_PROFILE_UNSUPPORTED": "E-Rechnung ist Pflicht. Das Format wird noch nicht unterstützt.",

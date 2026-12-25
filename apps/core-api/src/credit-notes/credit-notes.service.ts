@@ -794,6 +794,7 @@ export class CreditNotesService {
           legalEntityId: creditNote.legal_entity_id,
           customer: invoice.customer,
           supplyDate: invoice.supply_date_to ?? invoice.date,
+          taxMode: invoice.tax_mode,
         });
 
         const creditNumber = await generateCreditNoteNumber(
