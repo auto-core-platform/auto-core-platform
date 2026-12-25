@@ -66,6 +66,10 @@ import {
   updateExistingTaskLineItems,
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
+import {
+  markEditedLinesManual,
+  priceNewTaskLines,
+} from './workshop-line-pricing.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
 
@@ -623,9 +627,10 @@ export async function executeLineItemReplacement(
       tx,
       tenantId,
       taskId,
-      dto.items,
+      await priceNewTaskLines(tx, { tenantId, siteId, taskId }, dto.items),
       tax,
     );
+    await markEditedLinesManual(tx, tenantId, existingItems, dto.items);
     await updateExistingTaskLineItems(
       {
         tx,

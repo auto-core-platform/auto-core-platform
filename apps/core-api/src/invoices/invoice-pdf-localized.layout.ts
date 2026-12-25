@@ -154,7 +154,7 @@ function localizedItemsTable(
       <tr>
         <td>${escapeHtml(description)}</td>
         <td style="text-align: right">${escapeHtml(numbers.formatQuantity(item.quantity))}</td>
-        <td style="text-align: right">${escapeHtml(numbers.formatAmount(item.unit_price))}</td>
+        <td style="text-align: right">${escapeHtml(numbers.formatUnitPrice(item.unit_price))}</td>
         <td style="text-align: right">${escapeHtml(numbers.formatAmount(item.line_total))}</td>
       </tr>
     `;

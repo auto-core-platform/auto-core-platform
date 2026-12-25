@@ -137,6 +137,7 @@ export function buildLineWrite(
       workshop_task_id: task.id,
       description: payload.description,
       quantity: payload.quantity,
+      price_source: 'MANUAL',
       unit_price: payload.unit_price,
       tax_rate: payload.tax_rate,
       cost_bearer: payload.cost_bearer,

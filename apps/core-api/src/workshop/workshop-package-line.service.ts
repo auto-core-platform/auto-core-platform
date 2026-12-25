@@ -14,11 +14,15 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, WorkshopLineItemType } from '@prisma/client';
 import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { expandPackageItems } from '../labor/package/labor-package-expand.js';
+import {
+  expandPackageItems,
+  type PackageLineData,
+} from '../labor/package/labor-package-expand.js';
+import { orderPartPriceColumns } from './workshop-line-pricing.js';
 import { LABOR_PACKAGE_ERROR_CODES } from '../labor/package/labor-package.validation.js';
 import { siteBusinessDay } from '../labor/package/labor-package-business-day.js';
 import { selectPackageVersion } from '../labor/package/labor-package-version.select.js';
@@ -31,6 +35,19 @@ import { assertNewLineNotBilled } from './workshop-billed-lines.js';
 const MAX_ATTEMPTS = 2;
 
 /** Adds the lines of a labor package (version valid for the vehicle today) to a task. */
+/** A package part without its own price takes the customer's price (AUT-4354). */
+async function packagePartPrice(
+  tx: Prisma.TransactionClient,
+  scope: { tenantId: string; orderId: string; taskId: string },
+  line: PackageLineData,
+) {
+  return line.type === WorkshopLineItemType.PART &&
+    line.catalog_item_id &&
+    !line.price_source
+    ? orderPartPriceColumns(tx, scope, line.catalog_item_id)
+    : {};
+}
+
 @Injectable()
 export class WorkshopPackageLineService {
   constructor(
@@ -170,10 +187,16 @@ export class WorkshopPackageLineService {
     // Distinct, increasing timestamps keep the package's item order stable on documents.
     const startedAt = Date.now();
     for (const [index, line] of lines.entries()) {
+      const groupPrice = await packagePartPrice(
+        tx,
+        { tenantId, orderId, taskId },
+        line,
+      );
       created.push(
         await tx.workshopTaskLineItem.create({
           data: {
             ...line,
+            ...groupPrice,
             tenant_id: tenantId,
             workshop_task_id: taskId,
             createdAt: new Date(startedAt + index),

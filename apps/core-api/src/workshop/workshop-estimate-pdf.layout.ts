@@ -142,7 +142,12 @@ function buildLinesSection(
     .join('');
   const bodyRows = snapshot.lines
     .map((line) => {
-      const values = estimateLineValues(line, grossDisplay, t);
+      const values = estimateLineValues(
+        line,
+        grossDisplay,
+        t,
+        snapshot.hide_parts_discount,
+      );
       const figures = values.figures
         .map((figure) => `<td class="num">${escape(figure)}</td>`)
         .join('');

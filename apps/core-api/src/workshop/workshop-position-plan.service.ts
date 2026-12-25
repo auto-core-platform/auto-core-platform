@@ -1,3 +1,5 @@
+import { orderPartPriceColumns } from './workshop-line-pricing.js';
+import { withCustomerNetPrices } from '../parts-pricing/parts-pricing.load.js';
 import {
   BadRequestException,
   ConflictException,
@@ -320,6 +322,13 @@ export class WorkshopPositionPlanService {
           unit_price: new Prisma.Decimal(line.unitPriceCents / 100),
           labor_operation_id: line.laborOperationId,
           catalog_item_id: line.catalogItemId,
+          ...(!isLabor && line.catalogItemId
+            ? await orderPartPriceColumns(
+                tx,
+                { tenantId, orderId },
+                line.catalogItemId,
+              )
+            : {}),
           standard_aw: isLabor ? new Prisma.Decimal(line.quantity) : null,
           hourly_rate_snapshot: isLabor
             ? new Prisma.Decimal(line.unitPriceCents / 100)
@@ -616,7 +625,16 @@ export class WorkshopPositionPlanService {
             await loadTenantAwMinutes(this.prisma, tenantId),
           )
         : DEFAULT_AW_MINUTES;
-    const catalogById = new Map(catalogItems.map((row) => [row.id, row]));
+    const catalogById = new Map(
+      (
+        await withCustomerNetPrices(
+          this.prisma,
+          tenantId,
+          { customerId: await this.vehicleCustomerId(tenantId, vehicleId) },
+          catalogItems,
+        )
+      ).map((row) => [row.id, row]),
+    );
 
     const resolved: ResolvedPositionPlanLine[] = [];
     for (const line of rawLines) {
@@ -793,6 +811,18 @@ export class WorkshopPositionPlanService {
         quantityMilli,
       },
     };
+  }
+
+  private async vehicleCustomerId(
+    tenantId: string,
+    vehicleId: string | null,
+  ): Promise<string | null> {
+    if (!vehicleId) return null;
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, tenant_id: tenantId },
+      select: { customer_id: true },
+    });
+    return vehicle?.customer_id ?? null;
   }
 
   private fingerprint(lines: ResolvedPositionPlanLine[]): string {

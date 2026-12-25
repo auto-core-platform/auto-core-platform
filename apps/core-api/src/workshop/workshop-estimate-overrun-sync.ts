@@ -40,6 +40,8 @@ export const ORDER_LINES_SELECT = {
           quantity: true,
           unit_price: true,
           gross_unit_price: true,
+          line_discount_type: true,
+          line_discount_value: true,
           tax_rate: true,
           part_execution_status: true,
           package_version_id: true,

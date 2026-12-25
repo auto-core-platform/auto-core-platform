@@ -7647,6 +7647,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/parts-prices/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartsPricingController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartsPricingController_listGroups"];
+        put?: never;
+        post: operations["PartsPricingController_createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-groups/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartsPricingController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PartsPricingController_updateGroup"];
+        trace?: never;
+    };
+    "/api/parts-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartsPricingController_listPartGroups"];
+        put?: never;
+        post: operations["PartsPricingController_createPartGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PartsPricingController_updatePartGroup"];
+        trace?: never;
+    };
+    "/api/parts-price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartsPricingController_listPriceLists"];
+        put?: never;
+        post: operations["PartsPricingController_createPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PartsPricingController_updatePriceList"];
+        trace?: never;
+    };
     "/api/catalog/search": {
         parameters: {
             query?: never;
@@ -14906,6 +15034,11 @@ export interface components {
             occurredAt: string;
             confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
         };
+        /**
+         * @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.
+         * @enum {string}
+         */
+        PriceSource: "MANUAL" | "PACKAGE" | "GROUP_RULE" | "COMMON_PRICE";
         CreateInvoiceItemDto: {
             /** Format: uuid */
             catalogItemId?: string;
@@ -14915,6 +15048,8 @@ export interface components {
             taxRate: number;
             /** Format: uuid */
             workshopTaskLineItemId?: string;
+            /** @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            priceSource?: components["schemas"]["PriceSource"];
         };
         CreateInvoiceDto: {
             /** Format: uuid */
@@ -14993,6 +15128,8 @@ export interface components {
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
+            parts_price_group_id?: string | null;
+            show_parts_discount?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -15907,6 +16044,13 @@ export interface components {
              * @description Labor price group (hourly rate); null clears it.
              */
             labor_price_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Parts price group; null clears it. A new customer without the field gets the default group.
+             */
+            parts_price_group_id?: string | null;
+            /** @description Whether parts discounts are printed on documents. */
+            show_parts_discount?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -16061,6 +16205,8 @@ export interface components {
             default_bill_to_customer_id?: string | null;
             default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
+            parts_price_group_id?: string | null;
+            show_parts_discount?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -16097,6 +16243,13 @@ export interface components {
              * @description Labor price group (hourly rate); null clears it.
              */
             labor_price_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Parts price group; null clears it. A new customer without the field gets the default group.
+             */
+            parts_price_group_id?: string | null;
+            /** @description Whether parts discounts are printed on documents. */
+            show_parts_discount?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -16617,6 +16770,7 @@ export interface components {
             payer_customer_id: string;
             payer_name: string | null;
             labor_price_group_id: string | null;
+            parts_price_group_id: string | null;
         };
         UpsertCostBearerPayerDto: {
             /** @enum {string} */
@@ -16627,6 +16781,8 @@ export interface components {
             payer_customer_id: string;
             /** @description Labor price group (e.g. warranty rate) applied to the lines. */
             labor_price_group_id?: string | null;
+            /** @description Parts price group applied to the lines; omitted keeps the stored one. */
+            parts_price_group_id?: string | null;
         };
         RevenueGroupResponseDto: {
             id: number;
@@ -17994,6 +18150,8 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @description Line discount: percent (0-100) or flat amount up to the line value. */
             line_discount_value?: number | null;
+            /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            price_source?: components["schemas"]["PriceSource"];
         };
         CreateSalesOrderDto: {
             overrideCustomerBlock?: boolean;
@@ -18022,6 +18180,8 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @example 10.00 */
             line_discount_value?: string | null;
+            price_source?: components["schemas"]["PriceSource"] | null;
+            price_group_code?: string | null;
             /**
              * @description Picked quantity still reserved on the pick location.
              * @example 0.000
@@ -18040,6 +18200,8 @@ export interface components {
             customer: components["schemas"]["CustomerResponseDto"];
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            /** @description A server price differs from the one the client sent. */
+            price_changed?: boolean;
             id: string;
             order_number: string;
             /** @description The site the order belongs to; its stock is booked there. */
@@ -18090,6 +18252,8 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @description Line discount: percent (0-100) or flat amount up to the line value. */
             line_discount_value?: number | null;
+            /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            price_source?: components["schemas"]["PriceSource"];
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
@@ -18978,6 +19142,8 @@ export interface components {
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
+            parts_price_group_id?: string | null;
+            show_parts_discount?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -19076,6 +19242,8 @@ export interface components {
             description: string;
             quantity: number;
             unitPrice: number;
+            /** @description Line discount in percent (AUT-4354); absent without one. */
+            lineDiscountPercent?: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
@@ -19316,6 +19484,11 @@ export interface components {
             /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
+            /** @description Line discount in percent (AUT-4354); absent without one. */
+            lineDiscountPercent?: number;
+            priceSource?: components["schemas"]["PriceSource"];
+            /** @description Code of the parts price group that set the price. */
+            priceGroupCode?: string | null;
             grossUnitPrice?: number | null;
             /** @description VAT rate of the line in percent (AUT-4368). */
             taxRate?: number;
@@ -19982,6 +20155,10 @@ export interface components {
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
             grossUnitPrice?: number | null;
+            /** @description Line discount in percent; 0 or null removes it, omit to keep it. */
+            lineDiscountPercent?: number | null;
+            /** @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            priceSource?: components["schemas"]["PriceSource"];
             /** @description VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled). */
             taxRate?: number;
             /** @description Reason for 0 % VAT, printed on the invoice. */
@@ -23279,6 +23456,171 @@ export interface components {
             packageGroupId: string;
             lines: components["schemas"]["AddedPackageLineDto"][];
             lineItemsVersion: number;
+        };
+        ResolvePartsPricesDto: {
+            /** Format: uuid */
+            customer_id?: Record<string, never> | null;
+            /** @description Bill-to customer of the document; decides before customer_id. */
+            bill_to_customer_id?: Record<string, never> | null;
+            /** @description Needed for the payer of warranty and internal lines. */
+            vehicle_id?: Record<string, never> | null;
+            cost_bearer?: components["schemas"]["CostBearer"] | null;
+            part_ids: string[];
+        };
+        ResolvedPartsPriceDto: {
+            catalog_item_id: string;
+            /** @description Unit price before the line discount. */
+            unit_price: string;
+            /** @description Line discount in percent; 0 = none. */
+            discount_percent: string;
+            price_source: components["schemas"]["PriceSource"];
+            price_group_code: string | null;
+            price_rule_id: string | null;
+            rule_name: string | null;
+            /** @description Net price per piece is below the part cost. */
+            below_cost: boolean;
+            /** @description The part has no price at all. */
+            no_price: boolean;
+        };
+        ResolvePartsPricesResponseDto: {
+            items: components["schemas"]["ResolvedPartsPriceDto"][];
+        };
+        /** @enum {string} */
+        PartsPriceRangeBasis: "COST" | "SALES_PRICE";
+        /** @enum {string} */
+        PartsPriceBasis: "SALES_PRICE" | "COST" | "PRICE_LIST";
+        PriceRuleResponseDto: {
+            /**
+             * Format: uuid
+             * @description Existing rule; omit for a new one.
+             */
+            id?: string;
+            sequence: number;
+            name: string;
+            brand_id?: number | null;
+            parts_group_id?: string | null;
+            revenue_group_id?: number | null;
+            range_basis?: components["schemas"]["PartsPriceRangeBasis"] | null;
+            range_min?: number | null;
+            range_max?: number | null;
+            /** Format: date */
+            valid_from?: string | null;
+            /** Format: date */
+            valid_to?: string | null;
+            basis: components["schemas"]["PartsPriceBasis"];
+            price_list_id?: string | null;
+            markup_percent?: number;
+            discount_percent?: number;
+        };
+        RuleOverlapDto: {
+            first_sequence: number;
+            second_sequence: number;
+        };
+        PriceGroupResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            is_active: boolean;
+            is_default: boolean;
+            customer_count: number;
+            rules: components["schemas"]["PriceRuleResponseDto"][];
+            /** @description Rules that can match the same part; a warning, not an error. */
+            overlaps: components["schemas"]["RuleOverlapDto"][];
+        };
+        PriceRuleDto: {
+            /**
+             * Format: uuid
+             * @description Existing rule; omit for a new one.
+             */
+            id?: string;
+            sequence: number;
+            name: string;
+            brand_id?: number | null;
+            parts_group_id?: string | null;
+            revenue_group_id?: number | null;
+            range_basis?: components["schemas"]["PartsPriceRangeBasis"] | null;
+            range_min?: number | null;
+            range_max?: number | null;
+            /** Format: date */
+            valid_from?: string | null;
+            /** Format: date */
+            valid_to?: string | null;
+            basis: components["schemas"]["PartsPriceBasis"];
+            price_list_id?: string | null;
+            markup_percent?: number;
+            discount_percent?: number;
+        };
+        CreatePriceGroupDto: {
+            code: string;
+            name: string;
+            is_active?: boolean;
+            /** @description Group given to new customers. */
+            is_default?: boolean;
+            /** @description The whole ordered rule list; replaces the stored one. */
+            rules?: components["schemas"]["PriceRuleDto"][];
+        };
+        PreviewPartsPriceDto: {
+            /** Format: uuid */
+            group_id: string;
+            /** @description Article number (SKU) of the part to test. */
+            sku: string;
+            /** @description Day to test, YYYY-MM-DD. */
+            day?: string;
+        };
+        SkippedRuleDto: {
+            rule_name: string;
+            /** @enum {string} */
+            reason: "NO_COST" | "NO_LIST_PRICE" | "NO_SALES_PRICE";
+        };
+        PreviewPartsPriceResponseDto: {
+            catalog_item_id: string;
+            /** @description Unit price before the line discount. */
+            unit_price: string;
+            /** @description Line discount in percent; 0 = none. */
+            discount_percent: string;
+            price_source: components["schemas"]["PriceSource"];
+            price_group_code: string | null;
+            price_rule_id: string | null;
+            rule_name: string | null;
+            /** @description Net price per piece is below the part cost. */
+            below_cost: boolean;
+            /** @description The part has no price at all. */
+            no_price: boolean;
+            skipped: components["schemas"]["SkippedRuleDto"][];
+        };
+        UpdatePriceGroupDto: {
+            code?: string;
+            name?: string;
+            is_active?: boolean;
+            /** @description Group given to new customers. */
+            is_default?: boolean;
+            /** @description The whole ordered rule list; replaces the stored one. */
+            rules?: components["schemas"]["PriceRuleDto"][];
+        };
+        NamedCodeResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            is_active: boolean;
+        };
+        CreateNamedCodeDto: {
+            code: string;
+            name: string;
+            is_active?: boolean;
+        };
+        UpdateNamedCodeDto: {
+            code?: string;
+            name?: string;
+            is_active?: boolean;
+        };
+        PriceListResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            is_active: boolean;
+            /** @description Newest valid_from of the prices in this list (YYYY-MM-DD). */
+            newest_price_date: string | null;
+            price_count: number;
         };
         CatalogExternalPartsItemDto: {
             externalId: string;
@@ -43599,6 +43941,253 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    PartsPricingController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolvePartsPricesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvePartsPricesResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_listGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGroupResponseDto"][];
+                };
+            };
+        };
+    };
+    PartsPricingController_createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePriceGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewPartsPriceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewPartsPriceResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_updateGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePriceGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_listPartGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedCodeResponseDto"][];
+                };
+            };
+        };
+    };
+    PartsPricingController_createPartGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNamedCodeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedCodeResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_updatePartGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNamedCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedCodeResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_listPriceLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListResponseDto"][];
+                };
+            };
+        };
+    };
+    PartsPricingController_createPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNamedCodeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_updatePriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNamedCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListResponseDto"];
+                };
             };
         };
     };

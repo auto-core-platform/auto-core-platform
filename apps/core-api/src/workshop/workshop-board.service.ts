@@ -63,6 +63,7 @@ import {
   assertBoardStateUnchanged,
   expectedBoardStateWhere,
 } from './workshop-board-expected-state.helpers.js';
+import { linePriceResponseFields } from './workshop-line-pricing.js';
 
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
@@ -476,6 +477,7 @@ export class WorkshopBoardService {
             description: li.description,
             quantity: Number(li.quantity),
             unitPrice: Number(li.unit_price),
+            ...linePriceResponseFields(li),
             partExecutionStatus: li.part_execution_status,
             catalogItemId: catalogIdBySku.get(li.item_no) ?? null,
           })),

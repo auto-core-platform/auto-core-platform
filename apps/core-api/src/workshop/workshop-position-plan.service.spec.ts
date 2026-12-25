@@ -1,3 +1,4 @@
+import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
@@ -213,6 +214,12 @@ describe('WorkshopPositionPlanService', () => {
     const taskCreates: unknown[] = [];
     const lineCreates: unknown[] = [];
     const tx = {
+      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      catalogItem: {
+        findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+        Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
+      ),
+      },
       workshopTask: {
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn(async (args) => {
@@ -315,6 +322,12 @@ describe('WorkshopPositionPlanService', () => {
       ],
     };
     const tx = {
+      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      catalogItem: {
+        findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+        Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
+      ),
+      },
       workshopTask: {
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn(async () => ({ id: 'task-1' })),

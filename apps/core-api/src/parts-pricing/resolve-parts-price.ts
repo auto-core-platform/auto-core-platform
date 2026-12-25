@@ -1,4 +1,9 @@
-import { CostBearer, PartsPriceBasis, PriceSource, Prisma } from '@prisma/client';
+import {
+  CostBearer,
+  PartsPriceBasis,
+  PriceSource,
+  Prisma,
+} from '@prisma/client';
 
 /**
  * AUT-4354 (ADR-0056): the one place that decides what a part costs on a document line. Pure: the caller loads the
@@ -88,21 +93,29 @@ function inRange(rule: PriceRule, part: PricedPart): boolean {
   );
 }
 
+function matchesPart(rule: PriceRule, part: PricedPart): boolean {
+  return (
+    (rule.brandId === null || rule.brandId === part.brandId) &&
+    (rule.partsGroupId === null || rule.partsGroupId === part.partsGroupId) &&
+    (rule.revenueGroupId === null ||
+      rule.revenueGroupId === part.revenueGroupId)
+  );
+}
+
+function validOn(rule: PriceRule, day: string): boolean {
+  return (
+    (rule.validFrom === null || rule.validFrom <= day) &&
+    (rule.validTo === null || rule.validTo >= day)
+  );
+}
+
 /** A rule matches when every filled condition matches. */
 export function ruleMatches(
   rule: PriceRule,
   part: PricedPart,
   day: string,
 ): boolean {
-  return (
-    (rule.brandId === null || rule.brandId === part.brandId) &&
-    (rule.partsGroupId === null || rule.partsGroupId === part.partsGroupId) &&
-    (rule.revenueGroupId === null ||
-      rule.revenueGroupId === part.revenueGroupId) &&
-    (rule.validFrom === null || rule.validFrom <= day) &&
-    (rule.validTo === null || rule.validTo >= day) &&
-    inRange(rule, part)
-  );
+  return matchesPart(rule, part) && validOn(rule, day) && inRange(rule, part);
 }
 
 const MISSING_BASIS: Record<PartsPriceBasis, SkippedRuleReason> = {
@@ -175,9 +188,7 @@ export function resolvePartsPrice(
       continue;
     }
     return result(part, {
-      unitPrice: cents(
-        basis.mul(HUNDRED.add(rule.markupPercent)).div(HUNDRED),
-      ),
+      unitPrice: cents(basis.mul(HUNDRED.add(rule.markupPercent)).div(HUNDRED)),
       discountPercent: rule.discountPercent,
       source: 'GROUP_RULE',
       groupCode: group!.code,

@@ -107,10 +107,9 @@ function toGroupResponse(group: StoredGroup): PriceGroupResponseDto {
 const dateValue = (value: string | null | undefined) =>
   value ? new Date(`${value.slice(0, 10)}T00:00:00.000Z`) : null;
 
-function ruleData(rule: PriceRuleDto) {
+/** Which parts the rule is for; an empty condition is stored as null. */
+function ruleConditions(rule: PriceRuleDto) {
   return {
-    sequence: rule.sequence,
-    name: rule.name,
     brand_id: rule.brand_id ?? null,
     parts_group_id: rule.parts_group_id ?? null,
     revenue_group_id: rule.revenue_group_id ?? null,
@@ -119,6 +118,14 @@ function ruleData(rule: PriceRuleDto) {
     range_max: rule.range_max ?? null,
     valid_from: dateValue(rule.valid_from),
     valid_to: dateValue(rule.valid_to),
+  };
+}
+
+function ruleData(rule: PriceRuleDto) {
+  return {
+    ...ruleConditions(rule),
+    sequence: rule.sequence,
+    name: rule.name,
     basis: rule.basis,
     price_list_id: rule.price_list_id ?? null,
     markup_percent: rule.markup_percent ?? 0,

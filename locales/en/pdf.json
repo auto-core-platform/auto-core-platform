@@ -104,6 +104,7 @@
     "uidLine": "VAT ID: {{value}}",
     "taxNumberLine": "Tax number: {{value}}",
     "hoursUnit": "h",
+    "lineDiscount": "{{percent}}% discount",
     "lineTypeLabor": "Labour",
     "lineTypePart": "Part",
     "lineTypeFee": "Fee",

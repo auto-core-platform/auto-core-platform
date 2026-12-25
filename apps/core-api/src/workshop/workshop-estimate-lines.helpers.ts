@@ -1,5 +1,6 @@
 import {
   CostBearer,
+  DiscountType,
   Prisma,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
@@ -19,6 +20,7 @@ import {
   quantityString,
   toMoney,
 } from '../invoices/invoice-snapshot-v2.helpers.js';
+import { discountedLineNet } from '../invoices/line-net.js';
 import { computeDocumentAmounts } from '../invoices/document-amounts.js';
 import {
   withShopSupplies,
@@ -35,6 +37,8 @@ export type WorkshopEstimateLine = {
   unit_price: string;
   /** Present when the line is priced gross (the invoice then shows this price, AUT-2528). */
   gross_unit_price?: string | null;
+  /** AUT-4354: the line's own discount in percent; absent without one. */
+  discount_percent?: string;
   tax_rate: string;
   net: string;
   tax: string;
@@ -49,6 +53,9 @@ export type EstimateSourceLine = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   gross_unit_price?: Prisma.Decimal | null;
+  /** AUT-4354: required like `tax_rate`, so a select cannot silently drop the discount. */
+  line_discount_type: DiscountType | null;
+  line_discount_value: Prisma.Decimal | null;
   /** AUT-4368: null = the standard rate. Required, so that a select without it fails the type check. */
   tax_rate: Prisma.Decimal | null;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
@@ -126,6 +133,8 @@ function withEstimateShopSupplies(
           description: line.description,
           quantity: toMoney(line.quantity),
           unit_price: toMoney(line.unit_price ?? 0),
+          line_discount_type: null,
+          line_discount_value: null,
           revenue_group_name:
             'revenue_group_name' in line ? line.revenue_group_name : null,
           tax_rate: line.tax_rate == null ? null : toMoney(line.tax_rate),
@@ -140,6 +149,19 @@ export type EstimatePricing = {
   shopSupplies: ShopSuppliesSettings | null;
   tax: LineTaxContext;
 };
+
+/** The gross price and the line discount, each only when the line has one. */
+function optionalLinePrices(line: EstimateSourceLine) {
+  return {
+    ...(line.gross_unit_price != null
+      ? { gross_unit_price: moneyString(toMoney(line.gross_unit_price)) }
+      : {}),
+    ...(line.line_discount_type === DiscountType.PERCENTAGE &&
+    line.line_discount_value
+      ? { discount_percent: moneyString(line.line_discount_value) }
+      : {}),
+  };
+}
 
 /** AUT-2528: same calculation as the invoice (`computeDocumentAmounts`); gross price wins. */
 export function buildWorkshopEstimateLines(
@@ -157,6 +179,8 @@ export function buildWorkshopEstimateLines(
       unitPrice: toMoney(line.unit_price),
       grossUnitPrice: line.gross_unit_price ?? null,
       taxRate: rates.get(line.id)!,
+      lineDiscountType: line.line_discount_type,
+      lineDiscountValue: line.line_discount_value,
     })),
   );
   return all.map((line) => {
@@ -169,15 +193,26 @@ export function buildWorkshopEstimateLines(
       description: line.description,
       quantity: quantityString(quantity),
       unit_price: moneyString(toMoney(line.unit_price)),
-      ...(line.gross_unit_price != null
-        ? { gross_unit_price: moneyString(toMoney(line.gross_unit_price)) }
-        : {}),
+      ...optionalLinePrices(line),
       tax_rate: moneyString(rates.get(line.id)!),
       net: moneyString(lineAmounts?.net ?? ZERO),
       tax: moneyString(lineAmounts?.tax ?? ZERO),
       gross: moneyString(lineAmounts?.gross ?? ZERO),
     };
   });
+}
+
+/**
+ * AUT-4354: the unit price a customer with hidden discounts sees: line net per unit, up to four decimals.
+ */
+export function netUnitPrice(line: WorkshopEstimateLine): string {
+  const quantity = toMoney(line.quantity);
+  return quantity.isZero()
+    ? line.unit_price
+    : toMoney(line.net)
+        .div(quantity)
+        .toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP)
+        .toString();
 }
 
 /** What an approved baseline needs to be compared with the order now. */
@@ -236,7 +271,7 @@ function legacyEstimateLines(
   return sources.map((line) => {
     const quantity = toMoney(line.quantity);
     const unitPrice = toMoney(line.unit_price);
-    const net = quantity.mul(unitPrice);
+    const net = discountedLineNet(line);
     const rate = resolveLineTaxRate(line, taxContext);
     const tax = halfUpTax(net, rate);
     return {
@@ -298,6 +333,12 @@ export function buildWorkshopEstimateTotals(lines: WorkshopEstimateLine[]) {
       grossUnitPrice:
         line.gross_unit_price != null ? toMoney(line.gross_unit_price) : null,
       taxRate: toMoney(line.tax_rate),
+      ...(line.discount_percent
+        ? {
+            lineDiscountType: DiscountType.PERCENTAGE,
+            lineDiscountValue: toMoney(line.discount_percent),
+          }
+        : {}),
     })),
   );
   return {

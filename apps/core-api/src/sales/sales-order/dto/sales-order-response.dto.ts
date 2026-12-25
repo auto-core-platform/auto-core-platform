@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { PriceSource } from '@prisma/client';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DiscountType, InvoiceStatus, SalesOrderStatus } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js';
@@ -67,6 +68,16 @@ export class SalesOrderItemResponseDto {
   })
   line_discount_value?: string | null;
 
+  @ApiPropertyOptional({
+    enum: PriceSource,
+    enumName: 'PriceSource',
+    nullable: true,
+  })
+  price_source?: PriceSource | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  price_group_code?: string | null;
+
   @ApiProperty({
     type: String,
     required: false,
@@ -82,6 +93,11 @@ export class ReleaseSalesOrderPicksResponseDto {
 }
 
 export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
+  @ApiPropertyOptional({
+    description: 'A server price differs from the one the client sent.',
+  })
+  price_changed?: boolean;
+
   @ApiProperty()
   id!: string;
 

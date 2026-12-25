@@ -73,6 +73,8 @@ function fingerprint(row: {
   unit_price?: Prisma.Decimal | number | string;
   tax_rate?: Prisma.Decimal | number | string;
   tax_reason?: string | null;
+  line_discount_type?: DraftItemRow['line_discount_type'];
+  line_discount_value?: Prisma.Decimal | number | string | null;
 }): string {
   return [
     row.description,
@@ -83,6 +85,8 @@ function fingerprint(row: {
     new Prisma.Decimal(row.tax_rate ?? 0).isZero()
       ? (row.tax_reason ?? '')
       : '',
+    row.line_discount_type ?? '',
+    new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2),
   ].join('|');
 }
 

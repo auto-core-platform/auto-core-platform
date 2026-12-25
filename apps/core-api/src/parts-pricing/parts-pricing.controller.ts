@@ -4,12 +4,12 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   PreviewPartsPriceDto,
@@ -63,7 +63,7 @@ export class PartsPricingController {
   @Patch('parts-price-groups/:id')
   @ApiOkResponse({ type: PriceGroupResponseDto })
   updateGroup(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdatePriceGroupDto,
   ) {
     return this.service.saveGroup(id, dto);
@@ -84,7 +84,7 @@ export class PartsPricingController {
   @Patch('parts-groups/:id')
   @ApiOkResponse({ type: NamedCodeResponseDto })
   updatePartGroup(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateNamedCodeDto,
   ) {
     return this.service.savePartGroup(id, dto);
@@ -105,7 +105,7 @@ export class PartsPricingController {
   @Patch('parts-price-lists/:id')
   @ApiOkResponse({ type: PriceListResponseDto })
   updatePriceList(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UpdateNamedCodeDto,
   ) {
     return this.service.savePriceList(id, dto);

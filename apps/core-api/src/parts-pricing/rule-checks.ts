@@ -10,18 +10,22 @@ function invalid(): BadRequestException {
 
 type Window = { from: number | string | null; to: number | string | null };
 
-function ruleIsInvalid(rule: PriceRuleDto): boolean {
+function rangeIsInvalid(rule: PriceRuleDto): boolean {
   const hasRange = rule.range_min != null || rule.range_max != null;
   const rangeWithoutBasis = hasRange && !rule.range_basis;
   const emptyRange =
     rule.range_min != null &&
     rule.range_max != null &&
     rule.range_min >= rule.range_max;
+  return rangeWithoutBasis || emptyRange;
+}
+
+function ruleIsInvalid(rule: PriceRuleDto): boolean {
   const emptyDates =
     !!rule.valid_from && !!rule.valid_to && rule.valid_from > rule.valid_to;
   // A price list only with the price list basis, and always with it.
   const listMismatch = (rule.basis === 'PRICE_LIST') !== !!rule.price_list_id;
-  return rangeWithoutBasis || emptyRange || emptyDates || listMismatch;
+  return rangeIsInvalid(rule) || emptyDates || listMismatch;
 }
 
 /** Sequence unique, ranges and dates not empty, price list exactly for the price list basis. */

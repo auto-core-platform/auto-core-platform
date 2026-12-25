@@ -1,5 +1,6 @@
 import {
   LaborPackageItemType,
+  PriceSource,
   Prisma,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
@@ -86,6 +87,8 @@ function partLine(item: PackageItemSource, base: Base): PackageLineData {
     ),
     catalog_item_id: part?.id ?? null,
     cost_price_est: part?.cost_price ?? null,
+    // AUT-4354: a price set on the package item wins over the customer's price group.
+    ...(item.unit_price === null ? {} : { price_source: PriceSource.PACKAGE }),
     package_version_id: base.packageVersionId,
     package_group_id: base.packageGroupId,
   };
@@ -141,6 +144,9 @@ export function expandPackageItems(
       : {
           ...line,
           unit_price: unitPrices[index],
+          ...(line.type === WorkshopLineItemType.PART
+            ? { price_source: PriceSource.PACKAGE }
+            : {}),
           ...(line.type === WorkshopLineItemType.LABOR
             ? { hourly_rate_snapshot: unitPrices[index] }
             : {}),

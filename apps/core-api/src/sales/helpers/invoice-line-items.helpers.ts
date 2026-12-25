@@ -1,6 +1,8 @@
+import type { LinePriceFields } from '../../parts-pricing/parts-pricing.load.js';
 import { BadRequestException } from '@nestjs/common';
 import {
   DiscountType,
+  PriceSource,
   Prisma,
   type CatalogItem,
   type RevenueGroup,
@@ -22,6 +24,8 @@ export type InvoiceLineInput = {
   taxRate: Prisma.Decimal | number | string;
   lineDiscountType?: DiscountType | null;
   lineDiscountValue?: Prisma.Decimal | number | string | null;
+  /** AUT-4354: set when the server priced this new line. */
+  priceReason?: LinePriceFields;
 };
 
 export type ExistingDraftItemDiscountSource = {
@@ -35,6 +39,10 @@ export type ExistingDraftItemDiscountSource = {
   line_discount_value?: Prisma.Decimal | null;
   is_shop_supplies?: boolean;
   tax_reason?: string | null;
+  price_source?: PriceSource | null;
+  price_group_code?: string | null;
+  price_rule_id?: string | null;
+  priced_at?: Date | null;
 };
 
 export type BuildFormattedInvoiceItemsOptions = {
@@ -146,12 +154,26 @@ function consumeMatchingItem(
   isShopSupplies: boolean;
   taxReason: string | null;
   grossUnitPrice: Prisma.Decimal | null;
+  reason: {
+    price_source?: PriceSource;
+    price_group_code?: string | null;
+    price_rule_id?: string | null;
+    priced_at?: Date | null;
+  };
 } {
   const index = findMatchingExistingItemIndex(item, pool);
   const matched = index === -1 ? null : pool.splice(index, 1)[0];
   const isShopSupplies = matched?.is_shop_supplies === true;
   const taxReason = matched?.tax_reason ?? null;
   const grossUnitPrice = keptGrossUnitPrice(item, matched);
+  const reason = matched?.price_source
+    ? {
+        price_source: matched.price_source,
+        price_group_code: matched.price_group_code ?? null,
+        price_rule_id: matched.price_rule_id ?? null,
+        priced_at: matched.priced_at ?? null,
+      }
+    : (item.priceReason ?? {});
   if (
     item.lineDiscountType &&
     item.lineDiscountValue !== undefined &&
@@ -163,6 +185,7 @@ function consumeMatchingItem(
       isShopSupplies,
       taxReason,
       grossUnitPrice,
+      reason,
     };
   }
   return {
@@ -171,6 +194,7 @@ function consumeMatchingItem(
     isShopSupplies,
     taxReason,
     grossUnitPrice,
+    reason,
   };
 }
 
@@ -298,6 +322,7 @@ export async function buildFormattedInvoiceItems(
       isShopSupplies,
       taxReason,
       grossUnitPrice,
+      reason,
     } = consumeMatchingItem(item, existingPool);
 
     formattedItems.push({
@@ -314,6 +339,7 @@ export async function buildFormattedInvoiceItems(
       line_discount_type: lineDiscountType,
       line_discount_value: lineDiscountValue,
       line_total: quantity.mul(unitPrice),
+      ...reason,
       ...revenueGroupColumns(revenueGroup),
       is_shop_supplies: isShopSupplies,
       position: index,

@@ -5856,9 +5856,6 @@ model WorkshopOrder {
 
   signatureRequests SignatureRequest[]
 
-  /// AUT-4354: copied from the deciding customer; null = show.
-  show_parts_discount Boolean?
-
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
   @@unique([tenant_id, order_number]) // tenant-scoped

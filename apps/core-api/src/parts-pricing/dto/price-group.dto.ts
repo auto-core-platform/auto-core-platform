@@ -70,6 +70,7 @@ export class PriceRuleDto {
   @ApiPropertyOptional({ type: Number, nullable: true })
   @IsOptional()
   @IsInt()
+  @Max(2147483647)
   brand_id?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -80,6 +81,7 @@ export class PriceRuleDto {
   @ApiPropertyOptional({ type: Number, nullable: true })
   @IsOptional()
   @IsInt()
+  @Max(2147483647)
   revenue_group_id?: number | null;
 
   @ApiPropertyOptional({

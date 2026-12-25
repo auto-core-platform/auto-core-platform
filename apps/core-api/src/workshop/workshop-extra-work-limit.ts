@@ -1,5 +1,10 @@
 import { ConflictException } from '@nestjs/common';
-import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
+import {
+  CostBearer,
+  DiscountType,
+  Prisma,
+  WorkshopLineItemType,
+} from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
@@ -26,6 +31,22 @@ import {
 type OrderTask = ExtraWorkState['order']['tasks'][number];
 type OrderLine = OrderTask['line_items'][number];
 
+/** AUT-4354: a removed or lowered discount also grows a line, so it is restored with the price. */
+function discountToRestore(
+  approved: WorkshopEstimateLine,
+  current: WorkshopEstimateLine,
+) {
+  if (approved.discount_percent === current.discount_percent) return {};
+  return {
+    line_discount_type: approved.discount_percent
+      ? DiscountType.PERCENTAGE
+      : null,
+    line_discount_value: approved.discount_percent
+      ? new Prisma.Decimal(approved.discount_percent)
+      : null,
+  };
+}
+
 /** Approved values of a line that grew since (quantity, price or VAT rate), else null. */
 function approvedValuesToRestore(
   line: OrderLine,
@@ -42,6 +63,7 @@ function approvedValuesToRestore(
       approved.gross_unit_price != null
         ? new Prisma.Decimal(approved.gross_unit_price)
         : null,
+    ...discountToRestore(approved, current),
     // Only back down: an approval from before line rates may name a rate the country does not have.
     ...(new Prisma.Decimal(current.tax_rate).gt(approved.tax_rate)
       ? { tax_rate: new Prisma.Decimal(approved.tax_rate) }

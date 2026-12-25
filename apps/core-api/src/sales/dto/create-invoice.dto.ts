@@ -1,3 +1,4 @@
+import { PriceSource } from '@prisma/client';
 import {
   IsString,
   IsNotEmpty,
@@ -8,6 +9,7 @@ import {
   IsUUID,
   Matches,
   MaxLength,
+  IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -44,6 +46,16 @@ export class CreateInvoiceItemDto {
   @IsUUID()
   @IsOptional()
   workshopTaskLineItemId?: string;
+
+  @ApiPropertyOptional({
+    enum: PriceSource,
+    enumName: 'PriceSource',
+    description:
+      'Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.',
+  })
+  @IsEnum(PriceSource)
+  @IsOptional()
+  priceSource?: PriceSource;
 }
 
 export class CreateInvoiceDto {

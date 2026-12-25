@@ -266,3 +266,48 @@ export function lineDiscountFields(
       }
     : { line_discount_type: null, line_discount_value: null };
 }
+
+/** The customer's "show parts discount" switch, for the document that copies it. */
+export async function showPartsDiscount(
+  db: Pick<PricingDb, 'customer'>,
+  tenantId: string,
+  customerId: string,
+): Promise<boolean> {
+  const customer = await db.customer.findFirst({
+    where: { id: customerId, tenant_id: tenantId },
+    select: { show_parts_discount: true },
+  });
+  return customer?.show_parts_discount ?? true;
+}
+
+/**
+ * For previews of lines not created yet: the parts with their sales price replaced by the customer's net price.
+ * The line itself is priced again when it is created.
+ */
+export async function withCustomerNetPrices<
+  T extends { id: string; retail_price: Prisma.Decimal },
+>(
+  db: PricingDb,
+  tenantId: string,
+  context: PricingContext,
+  parts: T[],
+): Promise<T[]> {
+  const prices = await priceParts(
+    db,
+    tenantId,
+    context,
+    parts.map((part) => part.id),
+  );
+  return parts.map((part) => {
+    const price = prices.get(part.id);
+    return price && price.source === 'GROUP_RULE'
+      ? {
+          ...part,
+          retail_price: price.unitPrice
+            .mul(new Prisma.Decimal(100).sub(price.discountPercent))
+            .div(100)
+            .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+        }
+      : part;
+  });
+}

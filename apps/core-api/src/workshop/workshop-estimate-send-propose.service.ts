@@ -88,6 +88,8 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
           quantity: true,
           unit_price: true,
           gross_unit_price: true,
+          line_discount_type: true,
+          line_discount_value: true,
           tax_rate: true,
           part_execution_status: true,
           fitment_notes: true,

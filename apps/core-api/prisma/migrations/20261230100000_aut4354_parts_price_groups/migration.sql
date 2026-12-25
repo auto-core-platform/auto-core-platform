@@ -39,9 +39,6 @@ ADD COLUMN     "priced_at" TIMESTAMP(3);
 ALTER TABLE "sales_orders" ADD COLUMN     "show_parts_discount" BOOLEAN;
 
 -- AlterTable
-ALTER TABLE "workshop_orders" ADD COLUMN     "show_parts_discount" BOOLEAN;
-
--- AlterTable
 ALTER TABLE "workshop_task_line_items" ADD COLUMN     "line_discount_type" "DiscountType",
 ADD COLUMN     "line_discount_value" DECIMAL(10,2),
 ADD COLUMN     "price_group_code" TEXT,

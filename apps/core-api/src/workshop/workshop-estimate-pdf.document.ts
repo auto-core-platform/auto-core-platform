@@ -49,7 +49,12 @@ function linesTable(
     }),
   );
   const rows = snapshot.lines.map((line) => {
-    const values = estimateLineValues(line, grossDisplay, t);
+    const values = estimateLineValues(
+      line,
+      grossDisplay,
+      t,
+      snapshot.hide_parts_discount,
+    );
     return {
       cells: [
         values.itemNo,

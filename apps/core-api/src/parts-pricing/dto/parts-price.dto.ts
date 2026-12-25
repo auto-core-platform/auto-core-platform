@@ -7,20 +7,22 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 
 export class ResolvePartsPricesDto {
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   @IsOptional()
-  @IsString()
+  @IsUUID()
   customer_id?: string | null;
 
   @ApiPropertyOptional({
     nullable: true,
-    description: 'Bill-to customer of the document; decides before customer_id.',
+    description:
+      'Bill-to customer of the document; decides before customer_id.',
   })
   @IsOptional()
-  @IsString()
+  @IsUUID()
   bill_to_customer_id?: string | null;
 
   @ApiPropertyOptional({
@@ -28,7 +30,7 @@ export class ResolvePartsPricesDto {
     description: 'Needed for the payer of warranty and internal lines.',
   })
   @IsOptional()
-  @IsString()
+  @IsUUID()
   vehicle_id?: string | null;
 
   @ApiPropertyOptional({
@@ -43,7 +45,7 @@ export class ResolvePartsPricesDto {
   @ApiProperty({ type: [String] })
   @IsArray()
   @ArrayMaxSize(200)
-  @IsString({ each: true })
+  @IsUUID(undefined, { each: true })
   part_ids!: string[];
 }
 
@@ -96,11 +98,13 @@ export class PreviewPartsPriceDto {
 
   @ApiProperty({ description: 'Article number (SKU) of the part to test.' })
   @IsString()
+  @MaxLength(100)
   sku!: string;
 
   @ApiPropertyOptional({ description: 'Day to test, YYYY-MM-DD.' })
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   day?: string;
 }
 
