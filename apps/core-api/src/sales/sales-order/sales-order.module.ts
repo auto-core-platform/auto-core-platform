@@ -7,7 +7,7 @@ import { PrismaModule } from '../../prisma/prisma.module.js';
 import { FinanceModule } from '../../finance/finance.module.js';
 import { InventoryModule } from '../../inventory/inventory.module.js';
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
-import { SalesPickService } from './sales-pick.service.js';
+import { SalesPickModule } from './sales-pick.module.js';
 import { AuditModule } from '../../audit/audit.module.js';
 import { SalesOrderPartsService } from './sales-order-parts.service.js';
 
@@ -18,15 +18,15 @@ import { SalesOrderPartsService } from './sales-order-parts.service.js';
     InventoryModule,
     ScopeContextModule,
     AuditModule,
+    SalesPickModule,
   ],
   controllers: [SalesOrderController],
   providers: [
     SalesOrderService,
     SalesOrderListService,
-    SalesPickService,
     SalesOrderPartsService,
     CustomerCreateIdempotencyService,
   ],
-  exports: [SalesOrderService, SalesPickService],
+  exports: [SalesOrderService, SalesPickModule],
 })
 export class SalesOrderModule {}

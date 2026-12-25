@@ -13162,6 +13162,187 @@
         ]
       }
     },
+    "/api/counter-parts/demand": {
+      "get": {
+        "operationId": "CounterPartsController_demand",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CounterDemandLineDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/supplier-orders": {
+      "post": {
+        "operationId": "CounterPartsController_order",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCounterSupplierOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterSupplierOrderResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/pickups": {
+      "get": {
+        "operationId": "CounterPartsController_pickups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CounterPickupDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/orders/{id}": {
+      "get": {
+        "operationId": "CounterPartsController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterOrderStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/orders/{id}/pickup-email": {
+      "post": {
+        "operationId": "CounterPartsController_sendPickupEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterOrderStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/cancellations/{id}": {
+      "post": {
+        "operationId": "CounterPartsController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideCounterCancellationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
     "/api/public/estimate-approvals/{token}": {
       "get": {
         "description": "Repeatable and read-only. It never consumes the token. While the estimate can be decided, `decision` is null. After the customer decided, the link stays readable and `decision` holds the answer and its time.",
@@ -43260,6 +43441,41 @@
           "toteCode"
         ]
       },
+      "PurchaseOrderSalesLinkDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "salesOrderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "lineCancelled": {
+            "type": "boolean",
+            "description": "The customer line or order was cancelled."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "CANCEL_ORDER",
+              "KEEP_STOCK",
+              "RETURN_TO_VENDOR"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "salesOrderId",
+          "salesOrderNumber",
+          "customerName",
+          "lineCancelled",
+          "decision"
+        ]
+      },
       "PurchaseOrderItemResponseDto": {
         "type": "object",
         "properties": {
@@ -43299,6 +43515,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/PurchaseOrderJobReservationDto"
+              }
+            ]
+          },
+          "sales_link": {
+            "nullable": true,
+            "description": "Counter order this line was ordered for.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderSalesLinkDto"
               }
             ]
           }
@@ -46490,6 +46716,12 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "partsPickupReminderDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Counter parts not collected after this many days are listed (AUT-4512)."
           },
           "fiscalRegister": {
             "$ref": "#/components/schemas/UpdateSiteFiscalRegisterDto"
@@ -58993,6 +59225,289 @@
         },
         "required": [
           "released_quantity"
+        ]
+      },
+      "CounterDemandLineDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderItemId": {
+            "type": "string"
+          },
+          "salesOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortageQuantity": {
+            "type": "string"
+          },
+          "suggestedUnitCost": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "salesOrderItemId",
+          "salesOrderId",
+          "orderNumber",
+          "customerName",
+          "catalogItemId",
+          "sku",
+          "name",
+          "unit",
+          "brandId",
+          "shortageQuantity",
+          "suggestedUnitCost"
+        ]
+      },
+      "CounterOrderLineDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderItemId": {
+            "type": "string"
+          },
+          "unitCost": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "salesOrderItemId"
+        ]
+      },
+      "CreateCounterSupplierOrderDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterOrderLineDto"
+            }
+          }
+        },
+        "required": [
+          "vendorId",
+          "lines"
+        ]
+      },
+      "CounterSupplierOrderResultDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseOrderId",
+          "orderNumber"
+        ]
+      },
+      "CounterPickupDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "storagePlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "daysWaiting": {
+            "type": "number"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "emailSentAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "emailFailed": {
+            "type": "boolean",
+            "description": "The pickup e-mail did not go out."
+          }
+        },
+        "required": [
+          "salesOrderId",
+          "orderNumber",
+          "customerName",
+          "phone",
+          "storagePlace",
+          "daysWaiting",
+          "overdue",
+          "emailSentAt",
+          "emailFailed"
+        ]
+      },
+      "CounterStatusLineDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderItemId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "ORDERED",
+              "READY",
+              "COLLECTED"
+            ]
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "readyQuantity": {
+            "type": "string"
+          },
+          "missingQuantity": {
+            "type": "string"
+          },
+          "storagePlace": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "salesOrderItemId",
+          "description",
+          "state",
+          "quantity",
+          "readyQuantity",
+          "missingQuantity",
+          "storagePlace"
+        ]
+      },
+      "CounterCancellationDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string"
+          },
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "purchaseOrderNumber": {
+            "type": "string"
+          },
+          "partName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "receivedQuantity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseOrderItemId",
+          "purchaseOrderId",
+          "purchaseOrderNumber",
+          "partName",
+          "quantity",
+          "receivedQuantity"
+        ]
+      },
+      "CounterOrderStatusDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterStatusLineDto"
+            }
+          },
+          "cancellations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterCancellationDto"
+            }
+          },
+          "everythingThere": {
+            "type": "boolean"
+          },
+          "canEmail": {
+            "type": "boolean",
+            "description": "False without a usable e-mail address."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailSentAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "emailFailed": {
+            "type": "boolean",
+            "description": "The pickup e-mail did not go out."
+          }
+        },
+        "required": [
+          "lines",
+          "cancellations",
+          "everythingThere",
+          "canEmail",
+          "phone",
+          "emailSentAt",
+          "emailFailed"
+        ]
+      },
+      "DecideCounterCancellationDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "CANCEL_ORDER",
+              "KEEP_STOCK",
+              "RETURN_TO_VENDOR"
+            ]
+          }
+        },
+        "required": [
+          "decision"
         ]
       },
       "PublicEstimateDecision": {

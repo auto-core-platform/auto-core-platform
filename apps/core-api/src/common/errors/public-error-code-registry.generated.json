@@ -4878,6 +4878,22 @@
       "public": true,
       "params": []
     },
+    "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_NOT_ORDERABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_EMAIL_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_NOT_READY": {
+      "public": true,
+      "params": []
+    },
     "SALES_PICK_EXCEEDS_LINE": {
       "public": true,
       "params": []

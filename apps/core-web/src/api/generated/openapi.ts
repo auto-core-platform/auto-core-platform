@@ -4012,6 +4012,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counter-parts/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CounterPartsController_demand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/supplier-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CounterPartsController_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CounterPartsController_pickups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CounterPartsController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/orders/{id}/pickup-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CounterPartsController_sendPickupEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/cancellations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CounterPartsController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/estimate-approvals/{token}": {
         parameters: {
             query?: never;
@@ -13744,6 +13840,16 @@ export interface components {
             toteId: string | null;
             toteCode: string | null;
         };
+        PurchaseOrderSalesLinkDto: {
+            /** Format: uuid */
+            salesOrderId: string;
+            salesOrderNumber: string;
+            customerName: string;
+            /** @description The customer line or order was cancelled. */
+            lineCancelled: boolean;
+            /** @enum {string|null} */
+            decision: "CANCEL_ORDER" | "KEEP_STOCK" | "RETURN_TO_VENDOR" | null;
+        };
         PurchaseOrderItemResponseDto: {
             id: string;
             catalog_item_id: string;
@@ -13761,6 +13867,8 @@ export interface components {
             unit_cost: string | null;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
+            /** @description Counter order this line was ordered for. */
+            sales_link?: components["schemas"]["PurchaseOrderSalesLinkDto"] | null;
         };
         PurchaseOrderInvoiceRefDto: {
             id: string;
@@ -14785,6 +14893,8 @@ export interface components {
             /** @description Empty string clears the value. */
             holidaySubdivisionCode?: string;
             isActive?: boolean;
+            /** @description Counter parts not collected after this many days are listed (AUT-4512). */
+            partsPickupReminderDays?: number;
             fiscalRegister?: components["schemas"]["UpdateSiteFiscalRegisterDto"];
         };
         CreateSiteMembershipDto: {
@@ -18498,6 +18608,78 @@ export interface components {
         ReleaseSalesOrderPicksResponseDto: {
             /** @example 3.000 */
             released_quantity: string;
+        };
+        CounterDemandLineDto: {
+            salesOrderItemId: string;
+            salesOrderId: string;
+            orderNumber: string;
+            customerName: string;
+            catalogItemId: string;
+            sku: string;
+            name: string;
+            unit: string;
+            brandId: number | null;
+            shortageQuantity: string;
+            suggestedUnitCost: string | null;
+        };
+        CounterOrderLineDto: {
+            salesOrderItemId: string;
+            unitCost?: number;
+        };
+        CreateCounterSupplierOrderDto: {
+            vendorId: string;
+            lines: components["schemas"]["CounterOrderLineDto"][];
+        };
+        CounterSupplierOrderResultDto: {
+            purchaseOrderId: string;
+            orderNumber: string;
+        };
+        CounterPickupDto: {
+            salesOrderId: string;
+            orderNumber: string;
+            customerName: string;
+            phone: string | null;
+            storagePlace: string | null;
+            daysWaiting: number;
+            overdue: boolean;
+            /** Format: date-time */
+            emailSentAt: string | null;
+            /** @description The pickup e-mail did not go out. */
+            emailFailed: boolean;
+        };
+        CounterStatusLineDto: {
+            salesOrderItemId: string;
+            description: string;
+            /** @enum {string|null} */
+            state: "ORDERED" | "READY" | "COLLECTED" | null;
+            quantity: string;
+            readyQuantity: string;
+            missingQuantity: string;
+            storagePlace: string | null;
+        };
+        CounterCancellationDto: {
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            purchaseOrderNumber: string;
+            partName: string;
+            quantity: string;
+            receivedQuantity: string;
+        };
+        CounterOrderStatusDto: {
+            lines: components["schemas"]["CounterStatusLineDto"][];
+            cancellations: components["schemas"]["CounterCancellationDto"][];
+            everythingThere: boolean;
+            /** @description False without a usable e-mail address. */
+            canEmail: boolean;
+            phone: string | null;
+            /** Format: date-time */
+            emailSentAt: string | null;
+            /** @description The pickup e-mail did not go out. */
+            emailFailed: boolean;
+        };
+        DecideCounterCancellationDto: {
+            /** @enum {string} */
+            decision: "CANCEL_ORDER" | "KEEP_STOCK" | "RETURN_TO_VENDOR";
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -37644,6 +37826,134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvoiceResponseDto"];
                 };
+            };
+        };
+    };
+    CounterPartsController_demand: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterDemandLineDto"][];
+                };
+            };
+        };
+    };
+    CounterPartsController_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCounterSupplierOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterSupplierOrderResultDto"];
+                };
+            };
+        };
+    };
+    CounterPartsController_pickups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPickupDto"][];
+                };
+            };
+        };
+    };
+    CounterPartsController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterOrderStatusDto"];
+                };
+            };
+        };
+    };
+    CounterPartsController_sendPickupEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterOrderStatusDto"];
+                };
+            };
+        };
+    };
+    CounterPartsController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCounterCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

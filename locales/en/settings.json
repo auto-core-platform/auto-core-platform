@@ -1880,6 +1880,7 @@
       "city": "City",
       "region": "State (holidays)",
       "regionNone": "None",
+      "pickupReminderDays": "Parts pickup period (days)",
       "more": "More details",
       "timezone": "Time zone",
       "holidayCountry": "Holiday country",

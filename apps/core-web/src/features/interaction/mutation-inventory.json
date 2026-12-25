@@ -303,6 +303,27 @@
       "serverConfirmedReason": "Reserving books stock for the job and shrinks the free quantity of the bin. The server checks the free stock again, so the line only leaves the queue after it answers."
     },
     {
+      "operationId": "counter-parts.order",
+      "owningHook": "useCreateCounterOrder",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server recomputes the shortage under a lock and creates the supplier order with its number; the client cannot predict either."
+    },
+    {
+      "operationId": "counter-parts.pickup-email",
+      "owningHook": "useSendPickupEmail",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The e-mail to the customer is queued once by the server; the screen must not claim it before the server accepted it."
+    },
+    {
+      "operationId": "counter-parts.decide-cancellation",
+      "owningHook": "useDecideCancellation",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The decision can cancel or delete a supplier order and the server refuses it for goods that arrived."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",
