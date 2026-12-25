@@ -69,8 +69,7 @@ function entriesOf(
   payment: JournalSource,
   dateBasis: JournalDateBasis,
 ): JournalEntry[] {
-  const offsetIncoming =
-    payment.method === PaymentMethod.CREDIT_OFFSET && payment.amount.gt(0);
+  const offsetIncoming = isNonMoney(payment.method) && payment.amount.gt(0);
   const entry = (
     kind: JournalEntryKind,
     recordedAt: Date,
@@ -135,11 +134,21 @@ export type JournalTotals = {
   bankTransfer: Prisma.Decimal;
   /** Payouts of customer credit, negative. */
   payout: Prisma.Decimal;
-  /** Money received less payouts and reversals. Offsets are not money. */
+  /** Money received less payouts and reversals. Offsets and trade-ins are not money. */
   total: Prisma.Decimal;
-  /** Credit offset against invoices (net of reversals); not part of `total`. */
+  /** Credit offsets and trade-ins against invoices (net of reversals); not part of `total`. */
   offset: Prisma.Decimal;
 };
+
+/** Credit offsets and trade-ins settle an invoice without any money moving. */
+export function isNonMoney(
+  method: PaymentMethod,
+): method is 'CREDIT_OFFSET' | 'TRADE_IN_OFFSET' {
+  return (
+    method === PaymentMethod.CREDIT_OFFSET ||
+    method === PaymentMethod.TRADE_IN_OFFSET
+  );
+}
 
 const TOTAL_FIELD = {
   [PaymentMethod.CASH]: 'cash',
@@ -162,7 +171,7 @@ function emptyTotals(currency: string): JournalTotals {
 }
 
 function addEntry(totals: JournalTotals, entry: JournalEntry): void {
-  if (entry.method === PaymentMethod.CREDIT_OFFSET) {
+  if (isNonMoney(entry.method)) {
     if (entry.offsetIncoming) totals.offset = totals.offset.plus(entry.amount);
     return;
   }

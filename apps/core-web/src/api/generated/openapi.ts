@@ -16991,7 +16991,7 @@ export interface components {
             previous: components["schemas"]["DashboardRevenuePeriodDto"];
         };
         /** @enum {string} */
-        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET";
+        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET";
         PaymentJournalRowDto: {
             /** @description Unique per row, also for reversal rows. */
             id: string;
@@ -19305,6 +19305,14 @@ export interface components {
         };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
+        WorkshopApprovalLimitCheckDto: {
+            limit_cents: number;
+            /** @description Gross amount the customer pays for the order. */
+            current_gross: string;
+            exceeded: boolean;
+            /** @description The limit counts as approval: no cost estimate was sent and the order is within it. */
+            covers_approval: boolean;
+        };
         WorkshopCustomerSummaryDto: {
             id: string;
             /** @enum {string} */
@@ -19545,6 +19553,8 @@ export interface components {
             reschedule_notice_from_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
+            /** @description AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved. */
+            approvalLimitCheck?: components["schemas"]["WorkshopApprovalLimitCheckDto"] | null;
             staging_location_id?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
@@ -26405,6 +26415,8 @@ export interface components {
             flagged_jumps?: number;
             price_below_cost?: number;
             price_no_markup?: number;
+            /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
+            supplier_offer_only?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
@@ -26835,6 +26847,8 @@ export interface components {
             currentRetail: number | null;
             previousCost: number | null;
             previousRetail: number | null;
+            /** @description The list changed only the supplier's article; the part's prices stay. */
+            offerOnly?: boolean;
         };
         ImportUndoRowPreviewDto: {
             rowNumber: number;

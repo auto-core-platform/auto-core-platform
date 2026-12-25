@@ -1,3 +1,4 @@
+import { workshopKeys } from '@/api/workshop/keys'
 import type { ReactNode } from 'react'
 import { createElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -124,6 +125,8 @@ describe('workshop estimate mutations', () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopEstimateKeys.order('order-1') })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopCommunicationKeys.order('order-1') })
+    // AUT-3894: the order says whether the intake approval limit still counts.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopKeys.detail('order-1') })
   })
 
   it('sends the email flag as a JSON body only when the customer is to be emailed', async () => {

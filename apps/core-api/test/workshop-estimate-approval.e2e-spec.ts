@@ -19,6 +19,7 @@ import {
   createOrderWithTask,
   enableEstimateSend,
 } from './support/estimate-test-app.js';
+import { deleteDocumentBrandRows } from './helpers/e2e-suite.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 /** Advisor-recorded decisions, overrun tracking and "Resume waiting tasks" (AUT-355). */
@@ -147,6 +148,11 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     await prisma.workshopEstimateVersion.deleteMany();
     await prisma.workshopEstimate.deleteMany();
     await prisma.workshopEstimateSequence.deleteMany();
+    // AUT-3894 issues an invoice, which would keep its order from being deleted.
+    await deleteDocumentBrandRows(basePrisma, prisma, tenantId);
+    await prisma.invoiceItem.deleteMany();
+    await prisma.invoice.deleteMany();
+    await prisma.invoiceSequence.deleteMany();
     await prisma.workshopTaskLineItem.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
@@ -249,6 +255,99 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
         version: 1,
       }),
     );
+  });
+
+  it('takes the intake approval limit as approval of a never sent estimate, until the order costs more (AUT-3894)', async () => {
+    const { orderId, taskId } = await createOrderWithLabor(2, 80);
+    await api()
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set(adminAuth())
+      .send({ approvalLimitCents: 20000 })
+      .expect(200);
+    await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(201);
+    const detail = () =>
+      api().get(`/api/workshop/orders/${orderId}`).set(adminAuth()).expect(200);
+    expect((await detail()).body.approvalLimitCheck).toEqual({
+      limit_cents: 20000,
+      current_gross: '192.00',
+      exceeded: false,
+      covers_approval: true,
+    });
+
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set(adminAuth())
+      .send({ status: 'DONE' })
+      .expect(200);
+
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: taskId },
+      data: { quantity: 3 },
+    });
+    expect((await detail()).body.approvalLimitCheck).toMatchObject({
+      current_gross: '288.00',
+      exceeded: true,
+      covers_approval: false,
+    });
+    const blocked = await api()
+      .post('/api/invoices/drafts')
+      .set(adminAuth())
+      .send({ workshopOrderId: orderId })
+      .expect(409);
+    expect(blocked.body.code).toBe('WORKSHOP_ESTIMATE_NOT_APPROVED');
+  });
+
+  it('asks again on regenerate and issue once a draft made within the limit is no longer covered (AUT-3894)', async () => {
+    const { orderId, taskId } = await createOrderWithLabor(2, 80);
+    const setLimit = (approvalLimitCents: number) =>
+      prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { approval_limit_cents: approvalLimitCents },
+      });
+    const createDraft = (body: Record<string, unknown> = {}) =>
+      api()
+        .post('/api/invoices/drafts')
+        .set(adminAuth())
+        .send({ workshopOrderId: orderId, ...body });
+    const change = (invoiceId: string, step: 'regenerate' | 'issue') =>
+      api().patch(`/api/invoices/${invoiceId}/${step}`).set(adminAuth());
+    await setLimit(20000);
+    await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(201);
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set(adminAuth())
+      .send({ status: 'DONE' })
+      .expect(200);
+    const draftId = (await createDraft().expect(201)).body.id as string;
+
+    // Lines unchanged, so the draft is not stale: only the limit no longer covers the order.
+    await setLimit(10000);
+    const issue = await change(draftId, 'issue').expect(409);
+    expect(issue.body.code).toBe('WORKSHOP_ESTIMATE_NOT_APPROVED');
+
+    await setLimit(20000);
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: taskId },
+      data: { quantity: 3 },
+    });
+    const regenerate = await change(draftId, 'regenerate').expect(409);
+    expect(regenerate.body.code).toBe('WORKSHOP_ESTIMATE_NOT_APPROVED');
+
+    // The way forward: discard, then create the draft again with a reason.
+    await api().delete(`/api/invoices/${draftId}`).set(adminAuth()).expect(200);
+    const againId = (
+      await createDraft({
+        estimateOverrideReason: 'Kunde hat telefonisch zugestimmt.',
+      }).expect(201)
+    ).body.id as string;
+    await change(againId, 'regenerate').expect(200);
+    await change(againId, 'issue').expect(200);
   });
 
   describe('push to staff (AUT-766)', () => {

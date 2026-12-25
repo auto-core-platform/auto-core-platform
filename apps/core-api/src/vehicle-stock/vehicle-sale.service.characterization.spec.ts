@@ -70,6 +70,7 @@ describe('VehicleSaleService characterization', () => {
       updateMany: jest.fn(),
     },
     user: { findFirst: jest.fn() },
+    payment: { create: jest.fn() },
     ...invoiceNumberTableMocks(),
     site: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: {
@@ -1011,7 +1012,7 @@ describe('VehicleSaleService characterization', () => {
       });
     });
 
-    it('nets a valid trade-in allowance into the invoice and audits the netting', async () => {
+    it('books the trade-in as part payment of the full price and audits it', async () => {
       primeFinalize(saleFixture({ trade_in_purchase_id: 'purchase-1' }), {
         purchase: tradeInFixture(),
       });
@@ -1023,12 +1024,24 @@ describe('VehicleSaleService characterization', () => {
         invoice: { invoice_number: `RE-${year}-0001` },
       });
       const invoiceData = prisma.invoice.create.mock.calls[0][0].data;
-      expect(invoiceData.total_gross.toFixed(2)).toBe('8000.00');
+      expect(invoiceData.total_gross.toFixed(2)).toBe('10000.00');
       expect(snapshotCommit.prepareV2Snapshot).toHaveBeenCalledWith(
         expect.objectContaining({
-          inKindCredit: new Prisma.Decimal(2000),
+          inKindOffset: expect.objectContaining({
+            amount: new Prisma.Decimal(2000),
+          }),
         }),
       );
+      expect(prisma.payment.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          invoice_id: 'invoice-1',
+          method: 'TRADE_IN_OFFSET',
+          status: 'SETTLED',
+          amount: new Prisma.Decimal(2000),
+        }),
+      });
+      expect(result.invoice.status).toBe('FINALIZED');
       expect(auditService.recordTenantMutation).toHaveBeenCalledWith(
         expect.objectContaining({
           entityType: 'VehicleSale',
@@ -1045,6 +1058,27 @@ describe('VehicleSaleService characterization', () => {
           diff: { status: VehicleSaleStatus.INVOICED },
         }),
         prisma,
+      );
+    });
+
+    it('marks the invoice paid when the trade-in covers the whole price', async () => {
+      primeFinalize(saleFixture({ trade_in_purchase_id: 'purchase-1' }), {
+        purchase: tradeInFixture({ purchase_price: new Prisma.Decimal(10000) }),
+      });
+
+      const result = await finalizer.finalize(saleId);
+
+      expect(result.invoice.status).toBe('PAID');
+      // A later credit note reversal reopens to FINALIZED, which the margin report reads.
+      expect(prisma.payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ bank_reopen_status: 'FINALIZED' }),
+        }),
+      );
+      expect(prisma.invoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'PAID' }),
+        }),
       );
     });
   });

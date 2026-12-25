@@ -311,7 +311,7 @@ describe('finance-revenue-report.aggregate', () => {
     expect(report.by_revenue_group[0].net.toFixed(2)).toBe('0.00');
   });
 
-  it('foots margin revenue when a trade-in reduces the amount due', () => {
+  it('counts the full sale price on an invoice that billed only the amount due', () => {
     const invoices: RevenueInvoiceRow[] = [
       {
         id: 'margin-trade',
@@ -360,12 +360,9 @@ describe('finance-revenue-report.aggregate', () => {
       creditNotes: [],
     });
 
-    expect(report.totals.gross.toFixed(2)).toBe('11000.00');
+    expect(report.totals.gross.toFixed(2)).toBe('15000.00');
     expect(report.totals.vat.toFixed(2)).toBe('500.00');
-    expect(report.totals.net.toFixed(2)).toBe('10500.00');
-    expect(report.totals.net.add(report.totals.vat).toFixed(2)).toBe(
-      '11000.00',
-    );
+    expect(report.totals.net.toFixed(2)).toBe('14500.00');
   });
 
   it('nets a full margin-scheme credit to zero using snapshot margin VAT', () => {

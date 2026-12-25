@@ -177,6 +177,13 @@ export class ImportJobTotalsDto {
   @ApiPropertyOptional({ type: Number })
   price_no_markup?: number;
 
+  @ApiPropertyOptional({
+    type: Number,
+    description:
+      "Supplier price list dry run: updated rows that change only the supplier's article, not the part's price.",
+  })
+  supplier_offer_only?: number;
+
   @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
   stock_value?: ImportStockValueTotalsDto;
 

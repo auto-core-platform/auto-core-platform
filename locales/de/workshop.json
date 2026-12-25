@@ -2802,6 +2802,12 @@
     "notNotified": "Der Auftragsbetrag liegt bei {{current}} brutto, freigegeben waren {{approved}}. Der Kunde wurde noch nicht über die Abweichung informiert.",
     "canStillInvoice": "Die Rechnung kann trotzdem ausgestellt werden."
   },
+  "approvalLimitCheck": {
+    "exceeded": "Grenze {{limit}} · aktuell {{current}} · Rückfrage nötig",
+    "within": "Grenze {{limit}} · aktuell {{current}} · innerhalb der Grenze",
+    "footer": "Grenze {{limit}} überschritten · Rückfrage nötig",
+    "finish": "Freigabegrenze {{limit}} überschritten (aktuell {{current}})."
+  },
   "costFrame": {
     "title": "Kostenrahmen (brutto)",
     "approved": "Freigegeben (KVA)",
@@ -2865,6 +2871,7 @@
       "invoiceIssueFailed": "Rechnung konnte nicht ausgestellt werden",
       "issueBlockedByCustomer": "Kunde gesperrt: {{reason}}",
       "issueUnavailable": "Rechnung kann gerade nicht ausgestellt werden",
+      "estimateNotApprovedRecreate": "Entwurf verwerfen und neu anlegen, um mit Begründung fortzufahren.",
       "draftRegenerated": "Entwurf neu erzeugt",
       "draftDiscarded": "Entwurf verworfen",
       "draftRegenerateFailed": "Entwurf konnte nicht neu erzeugt werden",

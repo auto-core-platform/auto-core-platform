@@ -186,17 +186,30 @@ function addToMap<K>(
 }
 
 /**
- * Margin-scheme revenue in the report: `gross` is the amount due after any trade-in
- * allowance (`total_gross`); `vat` is margin VAT (`total_tax`); `net` is gross minus VAT
- * so net + VAT = gross. This matches the no-trade-in chart net (sale price minus margin VAT).
+ * Invoices issued before AUT-3583, and their credit notes, billed the trade-in as a negative line:
+ * it is part of the payment, not less revenue. Returns what those lines took off.
+ */
+function tradeInTakenOff(
+  lineGrosses: Array<Prisma.Decimal | null | undefined>,
+): Prisma.Decimal {
+  return lineGrosses.reduce<Prisma.Decimal>(
+    (sum, gross) => (gross?.isNegative() ? sum.sub(gross) : sum),
+    ZERO,
+  );
+}
+
+/**
+ * Margin-scheme revenue in the report: `gross` is the full sale price, `vat` the margin VAT
+ * (`total_tax`) and `net` their difference, the same figure as the margin report.
  */
 function marginDocumentAmounts(
   invoice: RevenueInvoiceRow,
 ): RevenueReportAmounts {
   const vat = invoice.total_tax;
-  const gross = invoice.total_gross;
-  const net = gross.sub(vat);
-  return amountsFromParts(net, vat, gross);
+  const gross = invoice.total_gross.add(
+    tradeInTakenOff(invoice.items.map((item) => item.line_total)),
+  );
+  return amountsFromParts(gross.sub(vat), vat, gross);
 }
 
 const MARGIN_TAX_PATTERN = /^\d+\.\d{2}$/;
@@ -225,7 +238,13 @@ function readMarginTaxFromCreditSnapshot(
 function marginCreditNoteDocumentAmounts(
   creditNote: RevenueCreditNoteRow,
 ): RevenueReportAmounts {
-  const gross = creditNote.total_gross;
+  const gross = creditNote.total_gross.add(
+    tradeInTakenOff(
+      creditNote.items.map(
+        (item) => readCreditLineAmounts(item.snapshot)?.gross,
+      ),
+    ),
+  );
   const vat =
     readMarginTaxFromCreditSnapshot(creditNote.snapshot) ??
     creditNote.original_invoice.total_tax;

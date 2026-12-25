@@ -210,6 +210,40 @@ describe('accounting export of a margin sale with trade-in (AUT-4361)', () => {
     ]);
   });
 
+  it('AUT-3583: books a trade-in frozen beside the lines like the old negative line', async () => {
+    const frozenOffset = invoice([vehicle]);
+    Object.assign(frozenOffset.snapshot, {
+      total_gross: '20000.00',
+      in_kind_offset: { description: 'Trade-in', amount: '15000.00' },
+    });
+
+    const [candidate] = await load(datevRules, [frozenOffset]);
+
+    expect(candidate.blockers).toEqual([]);
+    expect(datevLines(candidate)).toEqual([
+      ['18403,36', '"S"', '1400', '8195'],
+      ['1596,64', '"S"', '1400', '1776'],
+      ['15000,00', '"H"', '1400', '3980'],
+    ]);
+    expect(debtorBalance(candidate)).toBe('5000.00');
+  });
+
+  it('AUT-3583: names the trade-in account when a frozen offset cannot be booked', async () => {
+    const frozenOffset = invoice([vehicle]);
+    Object.assign(frozenOffset.snapshot, {
+      in_kind_offset: { description: 'Trade-in', amount: '15000.00' },
+    });
+    const rules = allocationRulesForProfile(DATEV_CODE, {
+      marginScheme: { enabled: true, vatAccount: '1776' },
+    });
+
+    const [candidate] = await load(rules, [frozenOffset]);
+
+    expect(candidate.blockers.map((blocker) => blocker.code)).toEqual([
+      'TRADE_IN_ACCOUNT_MISSING',
+    ]);
+  });
+
   it('DATEV invoice without trade-in: no trade-in account needed', async () => {
     const rules = allocationRulesForProfile(DATEV_CODE, {
       marginScheme: { enabled: true, vatAccount: '1776' },

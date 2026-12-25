@@ -14,6 +14,7 @@ import {
 import { CheckoutDraftBlockReason } from "./CheckoutDraftBlockReason";
 import type { DraftBlockReason } from "../hooks/useWorkshopCheckout.logic";
 import { CheckoutOverrunHint } from "./CheckoutOverrunHint";
+import { CheckoutApprovalLimitHint } from "./CheckoutApprovalLimitHint";
 import { CheckoutShopSuppliesError } from "./CheckoutShopSupplies";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 import { OrderPrimaryAction } from "./OrderMainAction";
@@ -199,6 +200,7 @@ export function CheckoutFooter({
           <CheckoutVatRatesError fixedTotals={fixedTotals} liveTax={summaryProps.totals.tax} onRetry={onRetryVatRates} />
           <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
           <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />
+          <CheckoutApprovalLimitHint check={record.approvalLimit} orderStatus={record.status} />
         </>
       }
       primaryAction={

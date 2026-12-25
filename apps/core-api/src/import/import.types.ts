@@ -7,6 +7,8 @@ export type ImportJobOptions = {
   allow_missing_vin?: boolean;
   invalid_vat_as_error?: boolean;
   create_new_catalog_items?: boolean;
+  /** Supplier price list: also write part prices when the supplier is not the part's main supplier. */
+  use_as_part_price?: boolean;
   include_returned_history?: boolean;
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
@@ -119,6 +121,8 @@ export type ImportJobTotals = {
   flagged_jumps?: number;
   price_below_cost?: number;
   price_no_markup?: number;
+  /** Supplier price list dry run: updated rows that change only the supplier's article. */
+  supplier_offer_only?: number;
   /** Stock opening dry-run valuation against the manifest control sum. */
   stock_value?: {
     total: string;

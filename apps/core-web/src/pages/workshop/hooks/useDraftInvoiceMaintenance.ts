@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 
 import { useDiscardDraftInvoice, useRegenerateDraftInvoice } from '@/api/invoices'
+import { draftNotApprovedToast } from '@/features/workshop/estimate-not-approved'
 import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -48,7 +49,7 @@ function useDraftInvoiceMaintenance(
           void requestExtraWork({ orderId, conflict, resume: () => void run() })
           return
         }
-        toast.error(getErrorMessage(error, t('checkout.toast.draftRegenerateFailed')))
+        toast.error(getErrorMessage(error, t('checkout.toast.draftRegenerateFailed')), draftNotApprovedToast(error))
       }
     }
     await run()

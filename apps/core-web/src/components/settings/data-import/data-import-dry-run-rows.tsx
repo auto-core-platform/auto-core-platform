@@ -143,6 +143,18 @@ function DryRunPriceCheckBadge(props: { row: ImportJobRow }) {
   )
 }
 
+/** A supplier who is not the part's main supplier changes only the own article. */
+function DryRunOfferOnlyBadge(props: { row: ImportJobRow }) {
+  const { t } = useTranslation('settings')
+  const scope = (props.row.normalized as { price_scope?: unknown } | null)?.price_scope
+  if (scope !== 'SUPPLIER_ONLY') return null
+  return (
+    <Badge variant="secondary" className="text-xs whitespace-nowrap">
+      {t('dataImport.dryRun.offerOnlyBadge')}
+    </Badge>
+  )
+}
+
 function DataImportDryRunRow(props: DataImportDryRunRowProps) {
   const { t } = useTranslation(['settings', 'common', 'errors'])
   const row = props.row
@@ -179,6 +191,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
             </Badge>
           ) : null}
           <DryRunPriceCheckBadge row={row} />
+          <DryRunOfferOnlyBadge row={row} />
         </div>
         <DryRunCreatedState row={row} show={props.markCreated} />
       </TableCell>

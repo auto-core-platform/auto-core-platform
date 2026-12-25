@@ -148,7 +148,11 @@ describe('Import Undo Eligibility (AUT-846)', () => {
         where: {
           tenant_id: tenantId,
           import_job_id: 'spl-job',
-          OR: [{ old_cost: { not: null } }, { old_retail: { not: null } }],
+          OR: [
+            { old_cost: { not: null } },
+            { old_retail: { not: null } },
+            { new_cost: null, new_retail: null },
+          ],
         },
         select: { id: true },
       });
@@ -185,7 +189,11 @@ describe('Import Undo Eligibility (AUT-846)', () => {
         where: {
           tenant_id: tenantId,
           import_job_id: 'spl-job',
-          OR: [{ old_cost: { not: null } }, { old_retail: { not: null } }],
+          OR: [
+            { old_cost: { not: null } },
+            { old_retail: { not: null } },
+            { new_cost: null, new_retail: null },
+          ],
         },
         select: { id: true },
       });

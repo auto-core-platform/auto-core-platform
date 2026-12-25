@@ -201,15 +201,15 @@ export class InvoiceSnapshotCommitService {
   async prepareV2Snapshot(
     input: Omit<CommitInvoiceSnapshotInput, 'invoiceNumber'> & {
       invoiceNumber?: string;
-      /** Trade-in allowance netted on a vehicle sale. Only the UID threshold reads it; it is not billed here. */
-      inKindCredit?: Prisma.Decimal;
+      /** Trade-in taken as part payment of a vehicle sale; frozen on the snapshot, the total stays. */
+      inKindOffset?: { description: string; amount: Prisma.Decimal };
       /** False for read-only callers (the preview): the brand logo row is read, not locked. */
       lockLogo?: boolean;
       /** AUT-3315: issue the draft with today's date; ignored when `commitmentContext` is passed. */
       issueNow?: boolean;
     },
   ): Promise<PreparedInvoiceSnapshot> {
-    const { tx, tenantId, margin, inKindCredit } = input;
+    const { tx, tenantId, margin, inKindOffset } = input;
     let invoice = input.invoice;
     const invoiceNumber = input.invoiceNumber ?? invoice.invoice_number ?? '';
     assertSupportedTaxProfile(invoice.tax_mode);
@@ -246,8 +246,7 @@ export class InvoiceSnapshotCommitService {
     assertAtHighValueBusinessRecipientUid({
       seller,
       customer: invoice.customer,
-      // A vehicle trade-in lowers the amount billed, not the consideration for the car, so the threshold counts it.
-      totalGross: invoice.total_gross.add(inKindCredit ?? 0),
+      totalGross: invoice.total_gross,
     });
     const profile = await loadAccountingProfile(
       tx,
@@ -300,6 +299,7 @@ export class InvoiceSnapshotCommitService {
       legalEntityId: ownership.legalEntityId,
       lineAllocations,
       margin,
+      inKindOffset,
       branding,
       committedAt,
       documentLocale,

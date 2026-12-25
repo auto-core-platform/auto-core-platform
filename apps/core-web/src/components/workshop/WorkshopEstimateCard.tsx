@@ -21,6 +21,7 @@ import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlo
 import { focusInvalidLineField, useHasInvalidLineField } from '@/features/workshop/invalid-line-fields'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { EstimateCostFrame } from '@/components/workshop/EstimateCostFrame'
+import { ApprovalLimitLine } from '@/components/workshop/ApprovalLimitLine'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
 import type { EstimateSendChannel, EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
 import type { SignatureInput } from '@/api/estimate-signature'
@@ -1310,6 +1311,7 @@ export function WorkshopEstimateCard({
         />
 
         <EstimateCostFrame estimate={estimate} />
+        <ApprovalLimitLine orderStatus={orderStatus} />
 
         <EstimateOverrunBanner
           overrun={overrun}
