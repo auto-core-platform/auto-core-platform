@@ -143,6 +143,8 @@ describe('Vehicle NoVA calculation (e2e)', () => {
   });
 
   it('proposes the previous year tariff for an early contract date', async () => {
+    // Request data only, so the scenario does not depend on today.
+    const contractYear = 2026;
     const response = await request(app.getHttpServer())
       .post('/api/vehicles/nova/calculate')
       .set('Authorization', authHeaderA)
@@ -151,8 +153,8 @@ describe('Vehicle NoVA calculation (e2e)', () => {
         emissionCycle: 'WLTP',
         netPriceEuro: 30_000,
         driveType: 'ICE',
-        taxableEventDate: '2027-03-31',
-        contractDate: '2026-11-30',
+        taxableEventDate: `${contractYear + 1}-03-31`,
+        contractDate: `${contractYear}-11-30`,
       })
       .expect(200);
 

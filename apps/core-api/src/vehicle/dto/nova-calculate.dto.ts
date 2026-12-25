@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   ValidateIf,
 } from 'class-validator';
 import type {
@@ -128,6 +129,7 @@ export class NovaCalculateRequestDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   contractDate?: string;
 
   @ApiPropertyOptional({ enum: VEHICLE_CLASSES })
