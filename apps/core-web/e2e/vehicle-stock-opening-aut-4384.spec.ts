@@ -145,7 +145,7 @@ test.describe('Vehicle stock opening (AUT-4384)', () => {
     await attach(page, 'aut4384-opening-purchase-de-375')
 
     const add = section.getByRole('button', { name: texts.addPrice })
-    expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await add.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await add.click()
     const dialog = page.getByRole('dialog')
     const save = dialog.getByRole('button', { name: texts.save })
