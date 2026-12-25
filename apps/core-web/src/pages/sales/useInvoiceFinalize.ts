@@ -5,11 +5,18 @@ import { useNavigate } from "react-router-dom"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import { invoiceKeys, useFinalizeInvoice, type CreateInvoicePayload, type useUpdateInvoice } from "@/api/sales"
+import {
+  invoiceKeys,
+  useFinalizeInvoice,
+  type CreateInvoicePayload,
+  type FinalizeInvoiceInput,
+  type useUpdateInvoice,
+} from "@/api/sales"
 import { translateSalesApiError } from "@/features/sales/sales-api-error-i18n"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { normalizeApiError } from "@/api/api-error"
 import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
+import { unbilledLinesFromError, type UnbilledLine } from "@/lib/invoice-unbilled-lines"
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from "@/lib/invoice-number-taken"
 import type { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 
@@ -34,6 +41,19 @@ function finalizeErrorText(t: TFunction<"sales">, error: unknown): string {
   return translateSalesApiError(t, error, "errors.generic")
 }
 
+function finalizeInput(
+  invoiceId: string,
+  overrideReason: string | null,
+  dropUnbilledQuantity: boolean,
+): FinalizeInvoiceInput {
+  if (overrideReason === null && !dropUnbilledQuantity) return invoiceId
+  return {
+    invoiceId,
+    ...(overrideReason === null ? {} : { overrideCustomerBlock: true, blockOverrideReason: overrideReason }),
+    ...(dropUnbilledQuantity ? { dropUnbilledQuantity } : {}),
+  }
+}
+
 /** The finalize dialog and its flow: save the draft, finalize it, then open the invoice. */
 export function useInvoiceFinalize({
   invoiceId,
@@ -48,6 +68,7 @@ export function useInvoiceFinalize({
   const finalizeInvoiceMutation = useFinalizeInvoice()
   const [finalizeOpen, setFinalizeOpen] = React.useState(false)
   const [finalizeErrorMessage, setFinalizeErrorMessage] = React.useState<string | null>(null)
+  const [unbilledLines, setUnbilledLines] = React.useState<UnbilledLine[] | null>(null)
   const [numberTaken, setNumberTaken] = React.useState<InvoiceNumberTakenNotice | null>(null)
   const [overrideEnabled, setOverrideEnabled] = React.useState(false)
   const [overrideReason, setOverrideReason] = React.useState("")
@@ -61,6 +82,7 @@ export function useInvoiceFinalize({
 
   const openDialog = () => {
     clearError()
+    setUnbilledLines(null)
     setOverrideEnabled(false)
     setOverrideReason("")
     setFinalizeOpen(true)
@@ -70,6 +92,7 @@ export function useInvoiceFinalize({
     if (isFinalizing) return
     if (!open) {
       clearError()
+      setUnbilledLines(null)
       setOverrideEnabled(false)
       setOverrideReason("")
     }
@@ -115,13 +138,7 @@ export function useInvoiceFinalize({
       })
 
       const finalized = await finalizeInvoiceMutation.mutateAsync(
-        overrideEnabled
-          ? {
-              invoiceId,
-              overrideCustomerBlock: true,
-              blockOverrideReason: overrideReason.trim(),
-            }
-          : invoiceId,
+        finalizeInput(invoiceId, overrideEnabled ? overrideReason.trim() : null, unbilledLines !== null),
       )
       assertFinalizedInvoice(finalized)
 
@@ -131,6 +148,12 @@ export function useInvoiceFinalize({
       setFinalizeOpen(false)
       navigate(detailPath)
     } catch (finalizeError) {
+      // AUT-4437: not an error to report; the dialog lists the lines and asks for the confirmation.
+      const unbilled = unbilledLinesFromError(finalizeError)
+      if (unbilled) {
+        setUnbilledLines(unbilled)
+        return
+      }
       const message = finalizeErrorText(t, finalizeError)
       setFinalizeErrorMessage(message)
       setNumberTaken(invoiceNumberTakenNotice(finalizeError))
@@ -145,6 +168,7 @@ export function useInvoiceFinalize({
     open: finalizeOpen,
     errorMessage: finalizeErrorMessage,
     errorSettingsPath: numberTaken?.settingsPath,
+    unbilledLines,
     overrideEnabled,
     setOverrideEnabled,
     overrideReason,

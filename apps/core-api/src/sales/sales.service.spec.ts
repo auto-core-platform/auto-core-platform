@@ -23,6 +23,7 @@ import { InvoiceReadScopeService } from './invoice-read-scope.service.js';
 import { SalesService } from './sales.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import {
   invoiceNumberTableMocks,
@@ -160,6 +161,10 @@ describe('SalesService', () => {
           },
         },
         InvoiceFinalizationService,
+        {
+          provide: AuditService,
+          useValue: { recordTenantMutation: jest.fn() },
+        },
         { provide: StockMoveService, useValue: { moveWithinSite: jest.fn() } },
         {
           provide: InventoryValuationService,

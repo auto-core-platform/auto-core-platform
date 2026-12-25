@@ -1116,6 +1116,7 @@
     "SALES_ORDER_ITEM_QUANTITY_INVALID": "Position {{line}}: Die Menge muss größer als 0 sein.",
     "SALES_ORDER_LINE_DISCOUNT_INVALID": "Der Rabatt der Position ist ungültig (0–100 % bzw. höchstens Positionswert).",
     "SALES_ORDER_NO_ITEMS": "Der Auftrag hat keine Positionen. Bitte erfassen Sie zuerst Positionen.",
+    "SALES_ORDER_QUANTITY_UNBILLED": "Es wird weniger verrechnet als bestellt.",
     "SALES_ORDER_STALE": "Der Auftrag wurde inzwischen geändert. Bitte den neuen Stand prüfen.",
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": "Dieser USt-Satz ist für den Rechtsträger nicht erlaubt.",
     "SALES_PICK_EXCEEDS_LINE": "Die Menge übersteigt die bestellte Menge.",

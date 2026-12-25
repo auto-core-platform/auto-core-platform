@@ -3,7 +3,6 @@ import {
   HttpException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import {
   InvoiceStatus,
@@ -31,6 +30,10 @@ import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
 import { processSaleInventoryDeduction } from './helpers/invoice-inventory.helpers.js';
+import {
+  assertUnbilledQuantityConfirmed,
+  recordDroppedQuantity,
+} from './helpers/invoice-unbilled-quantity.helpers.js';
 import { transitionLinkedSalesOrderToInvoiced } from './helpers/invoice-sales-order-transition.helpers.js';
 
 type InvoiceWithItems = Invoice & { items: InvoiceItem[] };
@@ -39,6 +42,8 @@ export interface FinalizeBlockContext {
   override?: CustomerBlockOverrideDto;
   userRole?: string | null;
   userId?: string | null;
+  /** AUT-4437: the user confirmed that ordered quantity the invoice does not bill is dropped. */
+  dropUnbilledQuantity?: boolean;
 }
 
 /** The request principal's internal user id (the ledger's `created_by_user_id`), or null without a user. */
@@ -68,7 +73,7 @@ export class InvoiceFinalizationService {
     private readonly snapshotCommit: InvoiceSnapshotCommitService,
     private readonly inventoryValuationService: InventoryValuationService,
     private readonly stockMoveService: StockMoveService,
-    @Optional() private readonly auditService?: AuditService,
+    private readonly auditService: AuditService,
   ) {}
 
   /** Source locks first, then the invoice row (the order of workshop issue); only the read after them counts. */
@@ -143,6 +148,14 @@ export class InvoiceFinalizationService {
             tx,
             targetEntityType: 'Invoice',
             targetEntityId: invoice.id,
+          });
+
+          span.setAttribute('step', 'compare_quantities');
+          const unbilledLines = await assertUnbilledQuantityConfirmed(tx, {
+            tenantId,
+            salesOrderId: invoice.sales_order_id,
+            invoiceLines: fullInvoice.items,
+            confirmed: blockContext?.dropUnbilledQuantity === true,
           });
 
           span.setAttribute('step', 'prepare_snapshot');
@@ -227,6 +240,13 @@ export class InvoiceFinalizationService {
             prepared.ownership.siteId,
             invoice.sales_order_id,
           );
+
+          await recordDroppedQuantity(this.auditService, tx, {
+            salesOrderId: invoice.sales_order_id,
+            invoiceId: invoice.id,
+            invoiceNumber,
+            unbilledLines,
+          });
 
           span.setAttribute('outcome', 'finalized');
           return updatedInvoice;

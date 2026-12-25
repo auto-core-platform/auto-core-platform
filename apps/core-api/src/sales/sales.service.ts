@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
+import type { FinalizeInvoiceDto } from './dto/finalize-invoice.dto.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
 import { InvoiceStatus } from '@prisma/client';
@@ -137,13 +138,7 @@ export class SalesService {
     });
   }
 
-  async finalize(
-    id: string,
-    override?: {
-      overrideCustomerBlock?: boolean;
-      blockOverrideReason?: string;
-    },
-  ) {
+  async finalize(id: string, options?: FinalizeInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const authUser = this.tenantContext.getAuthenticatedUser?.();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
@@ -174,7 +169,8 @@ export class SalesService {
 
     const finalized = await this.prisma.$transaction(async (tx) =>
       this.invoiceFinalization.finalizeInTransaction(tx, tenantId, invoice, {
-        override,
+        override: options,
+        dropUnbilledQuantity: options?.dropUnbilledQuantity,
         userRole: authUser?.role,
         userId: authUser?.userId,
       }),
