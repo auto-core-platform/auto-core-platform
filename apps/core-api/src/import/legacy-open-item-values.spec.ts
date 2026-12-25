@@ -48,21 +48,19 @@ describe('open item cell readers (AUT-2967)', () => {
       ['Rechnung', 'GUTSCHRIFT', 'Zahlung', 'Rückzahlung', 'Mahngebühr'].map(
         normalizeOpenItemDocType,
       ),
-    ).toEqual([
-      'INVOICE',
-      'CREDIT_MEMO',
-      'PAYMENT',
-      'REFUND',
-      'REMINDER_FEE',
-    ]);
+    ).toEqual(['INVOICE', 'CREDIT_MEMO', 'PAYMENT', 'REFUND', 'REMINDER_FEE']);
     expect(normalizeOpenItemDocType('INVOICE')).toBe('INVOICE');
     expect(normalizeOpenItemDocType('Storno')).toBe('Storno');
   });
 
   it('treats a blank hold as no and rejects other words', () => {
-    expect(
-      ['', 'false', 'Nein', 'true', 'Ja'].map(parseOpenItemHold),
-    ).toEqual([false, false, false, true, true]);
+    expect(['', 'false', 'Nein', 'true', 'Ja'].map(parseOpenItemHold)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
     expect(parseOpenItemHold('x')).toBeNull();
   });
 });

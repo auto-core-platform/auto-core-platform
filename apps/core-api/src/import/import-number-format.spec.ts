@@ -188,8 +188,17 @@ describe('import number format for parts (AUT-3481)', () => {
   const headers = ['external_id', 'sku', 'name', 'unit', 'retail_price'];
   const mapping = Object.fromEntries(headers.map((h) => [h, h]));
 
-  async function retailPrices(prices: string[], options: ImportJobOptions = {}) {
-    const rows = prices.map((price, i) => [`P${i}`, `S${i}`, 'Teil', 'pcs', price]);
+  async function retailPrices(
+    prices: string[],
+    options: ImportJobOptions = {},
+  ) {
+    const rows = prices.map((price, i) => [
+      `P${i}`,
+      `S${i}`,
+      'Teil',
+      'pcs',
+      price,
+    ]);
     const parsed = { headers, rows, delimiter: ';' as const, sha256: '' };
     await resolveImportNumberFormat({
       prisma,
@@ -217,9 +226,11 @@ describe('import number format for parts (AUT-3481)', () => {
   });
 
   it('never reads "1.250" or "12.345" as thousands in a dot-decimal file', async () => {
-    await expect(
-      retailPrices(['12.50', '1.250', '12.345']),
-    ).resolves.toEqual([12.5, 1.25, undefined]);
+    await expect(retailPrices(['12.50', '1.250', '12.345'])).resolves.toEqual([
+      12.5,
+      1.25,
+      undefined,
+    ]);
   });
 
   it('asks about "1.200" on its own', async () => {

@@ -147,6 +147,16 @@ function findOriginalHistory(
   );
 }
 
+/** The part's price was never written, so a later change of the part is no conflict. */
+function planOfferOnly(
+  item: Omit<UndoPricePlanItem, 'action' | 'reason'>,
+  check: ImportUndoEligibility | undefined,
+): UndoPricePlanItem {
+  return check
+    ? { ...item, action: 'restore' }
+    : { ...item, action: null, reason: UNDO_BLOCKED_REASONS.ENTITY_NOT_FOUND };
+}
+
 function planArticle(
   histories: CatalogPriceHistory[],
   article: ImportedArticle | undefined,
@@ -172,11 +182,8 @@ function planArticle(
     entity: check?.entity,
   };
   const block = (reason: string) => ({ ...item, action: null, reason });
-  // The part's price was never written, so a later change of the part is no conflict.
   if (histories.every(isOfferOnlyHistory)) {
-    return check
-      ? { ...item, action: 'restore' }
-      : block(UNDO_BLOCKED_REASONS.ENTITY_NOT_FOUND);
+    return planOfferOnly(item, check);
   }
   if (!created && history.old_cost == null && history.old_retail == null) {
     return block(UNDO_BLOCKED_REASONS.MISSING_BEFORE_SNAPSHOT);

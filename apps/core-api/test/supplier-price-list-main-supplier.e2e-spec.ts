@@ -5,13 +5,13 @@ import { serializeCsv } from '../src/import/csv-parse.util.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   FIXTURE_SUPPLIER_NAME,
+  removeSupplierImportTenant,
   SUPPLIER_CSV_HEADERS,
   SUPPLIER_CSV_MAPPING,
 } from './fixtures/supplier-price-list.fixture.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import {
-  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -70,12 +70,7 @@ describe('Supplier price list: main supplier of a part (e2e)', () => {
   });
 
   afterAll(async () => {
-    await inTenant(() =>
-      tenantPrisma.catalogPriceHistory.deleteMany({
-        where: { tenant_id: tenant.tenantId },
-      }),
-    );
-    await cleanupTestTenantGraph(prisma, tenant.tenantId);
+    await removeSupplierImportTenant(prisma, tenantPrisma, tenant.tenantId);
     await teardownTestApp(app, prisma);
   });
 

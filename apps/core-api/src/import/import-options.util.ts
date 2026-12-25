@@ -62,6 +62,16 @@ function openOrderQuoteOptions(options: ImportJobOptions): ImportJobOptions {
     : {};
 }
 
+/** Supplier price list flags, kept only when set. */
+function priceListFlags(options: ImportJobOptions): ImportJobOptions {
+  return {
+    ...(options.use_as_part_price === true ? { use_as_part_price: true } : {}),
+    ...(options.accept_all_price_losses === true
+      ? { accept_all_price_losses: true }
+      : {}),
+  };
+}
+
 /** Keeps only known option keys, with flags as strict booleans and invalid numbers dropped. */
 export function normalizeImportOptions(
   options?: ImportJobOptions,
@@ -85,10 +95,7 @@ export function normalizeImportOptions(
     create_new_catalog_items: options.create_new_catalog_items === true,
     accept_all_price_jumps: options.accept_all_price_jumps === true,
     accepted_row_numbers: rowNumbersOrUndefined(options.accepted_row_numbers),
-    ...(options.use_as_part_price === true ? { use_as_part_price: true } : {}),
-    ...(options.accept_all_price_losses === true
-      ? { accept_all_price_losses: true }
-      : {}),
+    ...priceListFlags(options),
     ...(rowNumbersOrUndefined(options.accepted_loss_row_numbers)
       ? {
           accepted_loss_row_numbers: rowNumbersOrUndefined(

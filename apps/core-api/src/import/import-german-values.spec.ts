@@ -22,12 +22,19 @@ describe('import German values (AUT-3481)', () => {
     expect(parseImportAmount(raw)).toBe(expected);
   });
 
-  it.each(['', 'abc', '-1,00', '+1', '12,345', '12.345', '0.500', '1,2,3', '12 €'])(
-    'rejects the amount "%s"',
-    (raw) => {
-      expect(parseImportAmount(raw)).toBeNull();
-    },
-  );
+  it.each([
+    '',
+    'abc',
+    '-1,00',
+    '+1',
+    '12,345',
+    '12.345',
+    '0.500',
+    '1,2,3',
+    '12 €',
+  ])('rejects the amount "%s"', (raw) => {
+    expect(parseImportAmount(raw)).toBeNull();
+  });
 
   it('turns a German day into an ISO day and leaves other text alone', () => {
     expect(toIsoDayText('10.04.2026')).toBe('2026-04-10');
