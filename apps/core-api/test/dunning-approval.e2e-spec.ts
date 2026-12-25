@@ -498,7 +498,7 @@ describe('Dunning approval (e2e)', () => {
     await expect(
       prisma.dunningNotice.update({
         where: { id: notice.id },
-        data: { retain_until: new Date('2000-01-01') },
+        data: { retain_until: new Date(0) },
       }),
     ).rejects.toThrow(/immutable/i);
 
