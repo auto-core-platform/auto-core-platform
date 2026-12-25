@@ -20,6 +20,8 @@ type ProfileTextFields = {
   rzlSteuercodeVat13: string
   rzlSteuercodeVat10: string
   purchaseExpenseAccount: string
+  vehiclePurchaseStockAccount: string
+  vehiclePurchaseSellerAccount: string
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
 }
@@ -133,6 +135,8 @@ const FIELDS: readonly FieldSpec[] = [
   textField('rzlSteuercodeVat13', { id: 'profile-rzl-steuercode-13', path: 'serializerParams.rzl.steuercodes.vat13', labelKey: 'legalEntities.profile.rzl.steuercode13', rule: 'digits4', shown: showsRzl }),
   textField('rzlSteuercodeVat10', { id: 'profile-rzl-steuercode-10', path: 'serializerParams.rzl.steuercodes.vat10', labelKey: 'legalEntities.profile.rzl.steuercode10', rule: 'digits4', shown: showsRzl }),
   textField('purchaseExpenseAccount', { id: 'profile-purchase-expense-account', path: 'serializerParams.purchaseExpenseAccount', labelKey: 'legalEntities.profile.purchaseExpenseAccount.label', rule: 'digits9', shown: showsPurchaseAccount }),
+  textField('vehiclePurchaseStockAccount', { id: 'profile-vehicle-stock-account', path: 'serializerParams.vehiclePurchaseStockAccount', labelKey: 'legalEntities.profile.vehicleAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('vehiclePurchaseSellerAccount', { id: 'profile-vehicle-seller-account', path: 'serializerParams.vehiclePurchaseSellerAccount', labelKey: 'legalEntities.profile.vehicleAccounts.sellerLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('stockAdjustmentStockAccount', { id: 'profile-stock-adjustment-stock-account', path: 'serializerParams.stockAdjustmentStockAccount', labelKey: 'legalEntities.profile.stockAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('stockAdjustmentAccount', { id: 'profile-stock-adjustment-account', path: 'serializerParams.stockAdjustmentAccount', labelKey: 'legalEntities.profile.stockAccounts.counterLabel', rule: 'digits9', shown: showsStockAccounts }),
   datevField('intraCommunity19', { id: 'profile-datev-ig-19', path: 'serializerParams.datev.purchaseTaxKeys.intraCommunity19', labelKey: 'legalEntities.profile.datev.keys.intraCommunity19', rule: 'digits4', shown: showsDatev }),

@@ -26,10 +26,13 @@ jest.unstable_mockModule('./accounting-export-period.js', () => ({
   }),
   assertClosedExportPeriod: () => undefined,
   rangesOverlap: () => false,
+  buildExportDocumentDateFilter: () => ({}),
+  buildExportInstantFilter: () => ({}),
 }));
 jest.unstable_mockModule('./accounting-export-hash.js', () => ({
   hashAccountingExportRequest: () => 'request-hash',
   computePreviewHash: () => 'preview-hash',
+  computeSnapshotHash: () => 'snapshot-hash',
 }));
 jest.unstable_mockModule('./accounting-export-candidates.js', () => ({
   loadAccountingExportCandidates: mockLoadCandidates,

@@ -2,22 +2,12 @@ import { useRef } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useMechanicTaskChecklist } from '@/api/mechanic'
-import { Button } from '@/components/ui/button'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { AlertDialog } from '@/components/ui/alert-dialog'
 import { lockedWhile } from './locked-while'
 import { CompleteTaskDialog } from './CompleteTaskDialog'
+import { CompletionDialogContent, type CompletionAction, type CompletionView } from './CompletionDialogContent'
+import { useUnsentStep } from './useUnsentStep'
 import { appendDefectLines, focusChecklistItem, summarizeChecklist } from '../completion-gate'
-
-const REASON_ID = 'complete-task-reason'
 
 type ChecklistCompleteTaskDialogProps = {
   taskId: string
@@ -33,19 +23,9 @@ type ChecklistCompleteTaskDialogProps = {
   reportPending: boolean
   uploading: boolean
   onReport: (text: string) => void
-}
-
-type FooterAction = {
-  label: string
-  onClick: () => void
-  variant?: 'outline'
-  disabled?: boolean
-}
-
-type GateView = {
-  lines: string[]
-  actions: FooterAction[]
-  reason?: string
+  /** Attached files no finding carries yet (AUT-4463). */
+  unsentFileCount?: number
+  onSendAndFinish?: (text: string) => void
 }
 
 type Translate = TFunction<'workshop'>
@@ -62,7 +42,7 @@ function statusLine(t: Translate, { total, openCount, defects }: Summary): strin
 }
 
 /** The view while the server would refuse: the only action leads to what is missing. */
-function missingView(t: Translate, summary: Summary, goTo: GoTo): GateView | null {
+function missingView(t: Translate, summary: Summary, goTo: GoTo): CompletionView | null {
   const { firstOpenId, firstDefectWithoutNoteId } = summary
   if (firstOpenId) {
     return {
@@ -80,18 +60,30 @@ function missingView(t: Translate, summary: Summary, goTo: GoTo): GateView | nul
 }
 
 /** Everything is answered and noted: complete, after the defects were sent to the advisor or declined. */
-function readyView(t: Translate, summary: Summary, props: ChecklistCompleteTaskDialogProps, confirm: FooterAction): GateView {
+function readyView(
+  t: Translate,
+  summary: Summary,
+  props: ChecklistCompleteTaskDialogProps,
+  confirm: CompletionAction,
+  unsentStep: CompletionView | null,
+): CompletionView {
   const defectLines = summary.defects.map((item) =>
     t('mechanic.taskDetail.complete.defectLine', { label: item.label_snapshot, note: item.notes?.trim() }),
   )
   if (defectLines.every((line) => props.sentText?.includes(line))) {
-    return { lines: [statusLine(t, summary)], actions: [confirm] }
+    if (!unsentStep) return { lines: [statusLine(t, summary)], actions: [confirm] }
+    return { ...unsentStep, lines: [statusLine(t, summary), ...unsentStep.lines] }
   }
+  // Sending the defects also carries the open files and notes.
+  const skipLabel = unsentStep
+    ? t('mechanic.taskDetail.complete.unsent.finishWithout')
+    : t('mechanic.taskDetail.complete.skipReport')
   return {
-    lines: [statusLine(t, summary), ...defectLines],
+    lines: [statusLine(t, summary), ...defectLines, ...(unsentStep?.lines ?? [])],
     reason: props.uploading ? t('mechanic.taskDetail.complete.uploading') : undefined,
     actions: [
-      { ...confirm, label: t('mechanic.taskDetail.complete.skipReport'), variant: 'outline' },
+      // Finishing now would drop a running upload, or overtake a running send.
+      { ...confirm, label: skipLabel, variant: 'outline', disabled: confirm.disabled || props.uploading },
       {
         label: t('mechanic.taskDetail.complete.sendReport'),
         onClick: () => props.onReport(appendDefectLines(props.notesValue, defectLines)),
@@ -102,10 +94,21 @@ function readyView(t: Translate, summary: Summary, props: ChecklistCompleteTaskD
 }
 
 /** §57a completion: states what is open and only offers the next step that the server would accept. */
-function useGateView(props: ChecklistCompleteTaskDialogProps, goTo: GoTo): GateView {
+function useGateView(props: ChecklistCompleteTaskDialogProps, goTo: GoTo): CompletionView {
   const { t } = useTranslation('workshop')
   const { data, isError } = useMechanicTaskChecklist(props.taskId)
-  const confirm: FooterAction = { label: t('mechanic.taskDetail.complete.confirm'), onClick: props.onConfirm, disabled: props.pending }
+  const confirm: CompletionAction = { label: t('mechanic.taskDetail.complete.confirm'), onClick: props.onConfirm, disabled: props.pending || props.reportPending }
+  const unsentStep = useUnsentStep({
+    open: props.open,
+    notes: props.notesValue,
+    sentText: props.sentText,
+    fileCount: props.unsentFileCount ?? 0,
+    uploading: props.uploading,
+    pending: props.pending,
+    reportPending: props.reportPending,
+    onConfirm: props.onConfirm,
+    onSendAndFinish: (text) => props.onSendAndFinish?.(text),
+  })
 
   if (!data) {
     const reason = isError
@@ -115,11 +118,10 @@ function useGateView(props: ChecklistCompleteTaskDialogProps, goTo: GoTo): GateV
   }
 
   const summary = summarizeChecklist(data.items)
-  return missingView(t, summary, goTo) ?? readyView(t, summary, props, confirm)
+  return missingView(t, summary, goTo) ?? readyView(t, summary, props, confirm, unsentStep)
 }
 
 function OpenChecklistDialog(props: ChecklistCompleteTaskDialogProps) {
-  const { t } = useTranslation('workshop')
   const focusTarget = useRef<{ itemId: string; control: 'verdict' | 'note' } | null>(null)
   const view = useGateView(props, (itemId, control) => {
     focusTarget.current = { itemId, control }
@@ -127,7 +129,9 @@ function OpenChecklistDialog(props: ChecklistCompleteTaskDialogProps) {
   })
 
   return (
-    <AlertDialogContent
+    <CompletionDialogContent
+      view={view}
+      savingNotes={props.savingNotes}
       onCloseAutoFocus={(event) => {
         const target = focusTarget.current
         if (!target) return
@@ -136,41 +140,16 @@ function OpenChecklistDialog(props: ChecklistCompleteTaskDialogProps) {
         event.preventDefault()
         focusChecklistItem(target.itemId, target.control)
       }}
-    >
-      <AlertDialogHeader>
-        <AlertDialogTitle>{t('mechanic.taskDetail.complete.title')}</AlertDialogTitle>
-        <AlertDialogDescription className="sr-only">{t('mechanic.taskDetail.complete.message')}</AlertDialogDescription>
-      </AlertDialogHeader>
-      <div className="space-y-1 text-sm">
-        {view.lines.map((line) => (
-          <p key={line} className="break-words">{line}</p>
-        ))}
-      </div>
-      {/* Up to three long buttons: they wrap instead of running past the dialog. */}
-      <AlertDialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
-        <AlertDialogCancel className="min-h-11" disabled={props.savingNotes}>{t('actions.cancel')}</AlertDialogCancel>
-        {view.actions.map((action) => (
-          <Button
-            key={action.label}
-            variant={action.variant}
-            className="min-h-11"
-            disabled={action.disabled}
-            aria-describedby={disabledReasonDescribedBy(REASON_ID, action.disabled ? view.reason : undefined)}
-            onClick={action.onClick}
-          >
-            {action.label}
-          </Button>
-        ))}
-      </AlertDialogFooter>
-      <DisabledReason id={REASON_ID} reason={view.reason} className="text-right" />
-    </AlertDialogContent>
+    />
   )
 }
 
 export function ChecklistCompleteTaskDialog(props: ChecklistCompleteTaskDialogProps) {
+  // A send that finishes the task must not be cancelled half way.
+  const locked = props.savingNotes || props.reportPending
   return (
-    <AlertDialog open={props.open} onOpenChange={lockedWhile(props.savingNotes, props.onOpenChange)}>
-      <OpenChecklistDialog {...props} />
+    <AlertDialog open={props.open} onOpenChange={lockedWhile(locked, props.onOpenChange)}>
+      <OpenChecklistDialog {...props} savingNotes={locked} />
     </AlertDialog>
   )
 }
@@ -180,5 +159,12 @@ export function TaskCompleteDialog({
   hasChecklist,
   ...props
 }: ChecklistCompleteTaskDialogProps & { hasChecklist: boolean }) {
-  return hasChecklist ? <ChecklistCompleteTaskDialog {...props} /> : <CompleteTaskDialog {...props} />
+  if (hasChecklist) return <ChecklistCompleteTaskDialog {...props} />
+  const unsent = {
+    notes: props.notesValue,
+    sentText: props.sentText,
+    fileCount: props.unsentFileCount ?? 0,
+    uploading: props.uploading,
+  }
+  return <CompleteTaskDialog {...props} unsent={unsent} />
 }

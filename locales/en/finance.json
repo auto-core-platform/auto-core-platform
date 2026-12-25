@@ -179,6 +179,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
       "ROUNDING_ACCOUNT_MISSING": "Rounding account missing",
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Vehicle stock account missing",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Seller account missing",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
     },
     "documentKind": {
@@ -188,7 +190,9 @@
       "PURCHASE_INVOICE": "Incoming bill",
       "CREDIT_NOTE_REVERSAL": "Credit note reversal",
       "VENDOR_CREDIT_NOTE": "Supplier credit note",
-      "WRITE_OFF": "Write-off"
+      "WRITE_OFF": "Write-off",
+      "VEHICLE_PURCHASE": "Vehicle purchase",
+      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset"
     },
     "missingAccount": {
       "action": "Add account",
@@ -230,6 +234,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
       "ROUNDING_ACCOUNT_MISSING": "Enter the rounding account in the export profile (RZL/BMD: also the tax code without VAT).",
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Set the vehicle stock account in the export profile.",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Set the seller account for private sellers in the export profile.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
     },
     "profileGaps": {
@@ -552,6 +558,7 @@
       "reversed": "Reversed",
       "sourceTradeIn": "Trade-in",
       "sourceTransfer": "Bank transfer (manual)",
+      "sourcePurchaseOffset": "Purchase offset",
       "reverse": "Reverse",
       "reversalReason": "Reason: {{reason}}",
       "reversedBy": "Reversed by {{name}}"
@@ -1990,7 +1997,8 @@
       "BANK_TRANSFER": "Bank transfer",
       "CREDIT_REFUND": "Credit payout",
       "CREDIT_OFFSET": "Credit offset",
-      "TRADE_IN_OFFSET": "Trade-in credit"
+      "TRADE_IN_OFFSET": "Trade-in credit",
+      "PURCHASE_OFFSET": "Vehicle purchase offset"
     },
     "totals": {
       "region": "Totals",
@@ -2216,6 +2224,76 @@
       "invoice": "Invoice",
       "credit_note": "Credit note",
       "credit_note_reversal": "Credit note reversal"
+    }
+  },
+  "vehiclePayables": {
+    "type": "Vehicle purchase",
+    "typeLabel": "Type of payable",
+    "billsType": "Supplier bills",
+    "summary": "Open {{amount}} ({{count}}) · overdue {{overdue}}",
+    "showAll": "Show closed too",
+    "empty": "No open vehicle purchases",
+    "loading": "Loading …",
+    "loadFailed": "Vehicle purchases could not be loaded",
+    "saveFailed": "Saving failed",
+    "prev": "Back",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}",
+    "dueOn": "due {{date}}",
+    "payments": "Payments",
+    "noPayments": "No payment yet",
+    "cancelled": "Payment cancelled",
+    "contractFile": "Contract file",
+    "contractSaved": "Contract saved",
+    "status": {
+      "OPEN": "Open",
+      "OVERDUE": "Overdue",
+      "PAID": "Paid",
+      "SETTLED_BY_SALE": "Settled with sale",
+      "BOOKED_AS_BILL": "Booked as supplier bill",
+      "CANCELLED": "Cancelled",
+      "REFUND_DUE": "Refund outstanding"
+    },
+    "facts": {
+      "amount": "Amount",
+      "paid": "Paid",
+      "open": "Open",
+      "refund": "To get back",
+      "due": "Due"
+    },
+    "method": {
+      "BANK_TRANSFER": "Bank transfer",
+      "CASH": "Cash with receipt",
+      "OFFSET": "Offset"
+    },
+    "actions": {
+      "recordPayment": "Record payment",
+      "cancelPayment": "Cancel payment",
+      "uploadContract": "Upload contract",
+      "openContract": "Open contract"
+    },
+    "form": {
+      "method": "Payment type",
+      "invoice": "Open invoice",
+      "chooseInvoice": "Choose invoice",
+      "amount": "Amount (€)",
+      "paidAt": "Payment date",
+      "receiptNumber": "Receipt number",
+      "note": "Note",
+      "save": "Save",
+      "discard": "Discard",
+      "saved": "Payment recorded",
+      "cancelReason": "Reason for cancelling",
+      "confirmCancel": "Cancel payment",
+      "reason": {
+        "noInvoice": "No open invoice of this person",
+        "invoice": "Choose an invoice",
+        "amount": "Enter an amount",
+        "tooHigh": "Amount is higher than what is open",
+        "date": "Enter the payment date",
+        "receipt": "Enter the receipt number",
+        "cancelReason": "Enter a reason"
+      }
     }
   }
 }

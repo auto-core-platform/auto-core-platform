@@ -5,6 +5,7 @@ import {
   buildExportDocumentDateFilter,
   buildExportInstantFilter,
 } from './accounting-export-period.js';
+import { listVehiclePurchaseSiteIds } from './accounting-export-vehicle-purchases.js';
 import { listPurchaseInvoiceSiteIds } from './accounting-export-purchase-invoices.js';
 
 export type AccountingExportSite = {
@@ -34,6 +35,7 @@ export async function listAccountingExportSites(
     adjustmentSiteIds,
     purchaseSiteIds,
     writeOffSiteIds,
+    vehicleSiteIds,
   ] = await Promise.all([
     prisma.invoice.findMany({
       where: {
@@ -94,6 +96,13 @@ export async function listAccountingExportSites(
       select: { site_id: true },
       distinct: ['site_id'],
     }),
+    listVehiclePurchaseSiteIds(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    ),
   ]);
 
   const siteIds = [
@@ -105,7 +114,7 @@ export async function listAccountingExportSites(
         ...writeOffSiteIds,
       ]
         .map((row) => row.site_id)
-        .concat(purchaseSiteIds)
+        .concat(purchaseSiteIds, vehicleSiteIds)
         .filter((siteId): siteId is string => Boolean(siteId)),
     ),
   ];

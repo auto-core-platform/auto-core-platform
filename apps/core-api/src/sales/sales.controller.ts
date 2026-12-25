@@ -20,6 +20,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { FinalizeInvoiceDto } from './dto/finalize-invoice.dto.js';
 import { SalesService } from './sales.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import {
@@ -39,7 +40,6 @@ import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.d
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
-import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
 const INVOICE_STATUS_QUERY = {
   name: 'status',
@@ -80,7 +80,7 @@ export class SalesController {
     'Invoice finalization consumes numbering sequences and creates irreversible legal tax records',
   )
   @ApiOkResponse({ type: InvoiceResponseDto })
-  finalize(@Param('id') id: string, @Body() body?: CustomerBlockOverrideDto) {
+  finalize(@Param('id') id: string, @Body() body?: FinalizeInvoiceDto) {
     return this.salesService.finalize(id, body);
   }
 
