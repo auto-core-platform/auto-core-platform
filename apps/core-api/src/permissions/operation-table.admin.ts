@@ -207,6 +207,16 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
     ['business_state'],
   ),
+  'EInvoiceController.getSeller': op(
+    'legal_entity.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'EInvoiceController.updateSeller': op(
+    'legal_entity.update',
+    ADMINS,
+    'tenant',
+  ),
   'DocumentBrandingController.getProfile': op(
     'document_branding.read',
     ADMINS,

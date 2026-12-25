@@ -15,6 +15,28 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  // AUT-4292: e-invoice recipient facts of a customer and the overrides of a draft.
+  'EInvoiceController.listRecipients': op(
+    'customer.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'EInvoiceController.upsertRecipient': op(
+    'customer.update',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'EInvoiceController.getInvoiceRecipient': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'EInvoiceController.updateInvoiceRecipient': op(
+    'invoice.draft.edit',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'SalesController.updateDraft': op('invoice.draft.edit', BACK_OFFICE, 'site', [
     'business_state',
   ]),

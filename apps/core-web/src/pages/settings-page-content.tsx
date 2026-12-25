@@ -2,7 +2,6 @@ import * as React from "react"
 import { SettingsForbiddenGuard } from "@/components/settings/SettingsForbiddenGuard"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
-import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -259,7 +258,7 @@ function FinanceSection({
                 canSeeExportProfile={canSeeExportProfile}
                 canEdit={canManageTeam}
                 openExportProfile={openExportProfile}
-                unlockRequested={searchParams.get('action') === ENTITY_ACTION_IDS.financePeriodUnlock}
+                requestedAction={searchParams.get('action')}
             />
             <LockDateAlertDialog form={finance} />
         </>

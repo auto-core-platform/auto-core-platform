@@ -28,6 +28,26 @@
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
+  "E_INVOICE_SELLER_DATA_INCOMPLETE": {
+    "en": "Seller details for the e-invoice are missing. Check the finance settings.",
+    "de": "Verkäuferdaten für die E-Rechnung fehlen. Bitte in den Finanzeinstellungen prüfen.",
+    "public": true
+  },
+  "E_INVOICE_NOT_ENTITLED": {
+    "en": "E-invoicing is not enabled for this company.",
+    "de": "E-Rechnung ist für diese Gesellschaft nicht freigeschaltet.",
+    "public": true
+  },
+  "E_INVOICE_RELEASE_EVIDENCE_MISSING": {
+    "en": "The release checks for e-invoicing are missing or outdated.",
+    "de": "Die Freigabenachweise für die E-Rechnung fehlen oder sind veraltet.",
+    "public": true
+  },
+  "E_INVOICE_ADDRESS_INCOMPLETE": {
+    "en": "Enter both the electronic address and its scheme.",
+    "de": "Bitte elektronische Adresse und Schema zusammen angeben.",
+    "public": true
+  },
   "E_INVOICE_REVIEW_REQUIRED": {
     "en": "Please check the e-invoicing obligation first.",
     "de": "Bitte zuerst die E-Rechnungspflicht prüfen.",

@@ -226,6 +226,7 @@ export async function executeIssueInvoice(
     tenantId,
     legalEntityId: prepared.ownership.legalEntityId,
     customer: invoice.customer,
+    invoiceId,
     supplyDate: prepared.supplyTo,
   });
 
