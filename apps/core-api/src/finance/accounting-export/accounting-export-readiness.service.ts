@@ -181,9 +181,7 @@ export class AccountingExportReadinessService {
       dateFrom,
       dateTo,
       settings,
-      supplyPeriodOff:
-        entityCountryIso === 'DE' &&
-        !isDatevSupplyPeriodEnabled(settings.profile?.serializer_params),
+      entityCountryIso,
       gaps: await this.loadProfileGaps(tenantId, query.legalEntityId, settings),
     });
   }
@@ -321,6 +319,11 @@ function profileExportGapCount(profile: {
   }).length;
 }
 
+/** AUT-4535: only Germany taxes by the month of supply regardless of the invoice date. */
+function isSupplyPeriodOff(countryIso: string, serializerParams: unknown) {
+  return countryIso === 'DE' && !isDatevSupplyPeriodEnabled(serializerParams);
+}
+
 function toReadinessResponse(
   view: AccountingExportReadinessView,
   period: {
@@ -329,7 +332,7 @@ function toReadinessResponse(
     dateTo: Date;
     settings: PeriodSettings;
     gaps: AccountingProfileGap[];
-    supplyPeriodOff: boolean;
+    entityCountryIso: string;
   },
 ): AccountingExportReadinessResponse {
   const { lock_date: lockDate, profile } = period.settings;
@@ -352,7 +355,10 @@ function toReadinessResponse(
           profileExportGapCount(profile) === 0
         : false,
       gaps: period.gaps,
-      supplyPeriodOff: period.supplyPeriodOff,
+      supplyPeriodOff: isSupplyPeriodOff(
+        period.entityCountryIso,
+        profile?.serializer_params,
+      ),
     },
   };
 }

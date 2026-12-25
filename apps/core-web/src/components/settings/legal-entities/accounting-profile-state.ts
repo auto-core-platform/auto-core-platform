@@ -80,6 +80,10 @@ function splitAccountParams(params: AccountingSerializerParams) {
   return { accounts, rest }
 }
 
+function isSupplyPeriodStored(params: AccountingSerializerParams): boolean {
+  return params.datev?.writeSupplyPeriod === true
+}
+
 export function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState {
   const { accounts, rest: serializerParamsRest } = splitAccountParams(profile.serializer_params)
   return {
@@ -108,7 +112,7 @@ export function toProfileFormState(profile: AccountingProfileRecord): ProfileFor
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
     datevPurchaseTax: toDatevPurchaseTaxFormState(profile.serializer_params.datev),
-    datevSupplyPeriod: profile.serializer_params.datev?.writeSupplyPeriod ?? false,
+    datevSupplyPeriod: isSupplyPeriodStored(profile.serializer_params),
   }
 }
 

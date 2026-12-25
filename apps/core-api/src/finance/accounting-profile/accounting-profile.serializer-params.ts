@@ -514,6 +514,16 @@ export function serializeAccountingProfileSerializerParams(
   return serialized;
 }
 
+/** An unsent switch keeps the stored value; `false` switches off. */
+function mergeSupplyPeriodSwitch(
+  current: DatevSerializerParams | undefined,
+  patch: DatevSerializerParams,
+): Pick<DatevSerializerParams, 'writeSupplyPeriod'> {
+  return {
+    writeSupplyPeriod: patch.writeSupplyPeriod ?? current?.writeSupplyPeriod,
+  };
+}
+
 /**
  * A profile PATCH replaces the RZL, BMD and margin blocks it carries. An omitted
  * block keeps the stored one, and an explicit `null` clears it. Inside the margin
@@ -546,7 +556,7 @@ function mergeDatevSerializerParams(
       patch.thirdCountryExpenseAccount === undefined
         ? current?.thirdCountryExpenseAccount
         : patch.thirdCountryExpenseAccount,
-    writeSupplyPeriod: patch.writeSupplyPeriod ?? current?.writeSupplyPeriod,
+    ...mergeSupplyPeriodSwitch(current, patch),
   };
 }
 
