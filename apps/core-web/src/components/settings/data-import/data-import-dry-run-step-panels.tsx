@@ -25,7 +25,7 @@ type SupplierPanelsProps = {
   job: ImportJob
   options: ImportWizardOptions
   onOptionsChange: (patch: Partial<ImportWizardOptions>) => void
-  catalogOptionChanged: boolean
+  supplierOptionChanged: boolean
   priceJumps: {
     acceptAll: boolean
     acceptedRowNumbers: number[]
@@ -137,7 +137,7 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
         <InfoHint label={t('dataImport.mapping.options.useAsPartPriceHintLabel')}>
           {t('dataImport.mapping.options.useAsPartPriceHint')}
         </InfoHint>
-        {props.catalogOptionChanged ? (
+        {props.supplierOptionChanged ? (
           <span className="text-xs text-warning ml-auto">
             {t('dataImport.dryRun.rerunRequired')}
           </span>

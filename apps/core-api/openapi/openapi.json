@@ -85563,6 +85563,10 @@
           "previousRetail": {
             "type": "number",
             "nullable": true
+          },
+          "offerOnly": {
+            "type": "boolean",
+            "description": "The list changed only the supplier's article; the part's prices stay."
           }
         },
         "required": [

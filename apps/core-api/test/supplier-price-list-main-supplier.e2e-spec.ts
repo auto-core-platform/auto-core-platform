@@ -102,11 +102,12 @@ describe('Supplier price list: main supplier of a part (e2e)', () => {
     sku: string,
     cost: string,
     options: Record<string, unknown> = {},
+    brand = '',
   ) {
     run += 1;
     const csv = serializeCsv(
       SUPPLIER_CSV_HEADERS,
-      [[sku, '', 'Teil', '', cost, '', 'STK']],
+      [[sku, '', 'Teil', brand, cost, '', 'STK']],
       ';',
     );
     const res = await post('/api/imports')
@@ -119,13 +120,35 @@ describe('Supplier price list: main supplier of a part (e2e)', () => {
     return res.body as { id: string; totals: Record<string, number> };
   }
 
+  /** The main supplier's list creates a part, then another supplier adds its offer. */
+  async function createByListThenOffer() {
+    run += 1;
+    const sku = `AUT4367-NEW-${run}`;
+    // The make on the new part is what keeps the other list from setting its price.
+    const created = await applyList(
+      mainVendorId,
+      sku,
+      '11,00',
+      { create_new_catalog_items: true },
+      'Testmarke',
+    );
+    const item = await inTenant(() =>
+      tenantPrisma.catalogItem.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, sku },
+      }),
+    );
+    await applyList(otherVendorId, sku, '12,00');
+    return { created, itemId: item.id };
+  }
+
   async function applyList(
     vendorId: string,
     sku: string,
     cost: string,
     options: Record<string, unknown> = {},
+    brand = '',
   ) {
-    const job = await dryRun(vendorId, sku, cost, options);
+    const job = await dryRun(vendorId, sku, cost, options, brand);
     const applied = await post(`/api/imports/${job.id}/apply`)
       .send({ accept_all_price_jumps: true, accept_all_price_losses: true })
       .expect(202);
@@ -229,6 +252,19 @@ describe('Supplier price list: main supplier of a part (e2e)', () => {
 
     expect(await partCost(part.id)).toBe(10);
     expect(await supplierCost(otherVendorId, part.id)).toBe(12);
+  });
+
+  it('WHEN another list added an offer to a created part THEN undoing the creating list reports a conflict and keeps the offer', async () => {
+    const { created, itemId } = await createByListThenOffer();
+
+    const preview = await post(
+      `/api/imports/${created.id}/undo/preview`,
+    ).expect(200);
+    expect(preview.body.counts).toMatchObject({ conflicts: 1 });
+    await post(`/api/imports/${created.id}/undo`);
+
+    expect(await supplierCost(otherVendorId, itemId)).toBe(12);
+    expect(await partCost(itemId)).toBe(11);
   });
 
   it('WHEN no supplier carries the make of the part THEN the list still sets its price', async () => {

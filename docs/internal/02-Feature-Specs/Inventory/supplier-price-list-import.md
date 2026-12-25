@@ -140,6 +140,8 @@ If several active vendors carry the same brand, each of them counts as the make'
 
 For undo, such a row stores a `CatalogPriceHistory` entry with all four prices `null`. Undo restores the supplier article and leaves the part untouched; MCP price history omits these entries.
 
+Undoing the list that **created** a part would also remove what other imports wrote to it. If the part has a price history entry of another job, or a supplier article of another vendor, the undo reports a conflict (`MODIFIED_SINCE_IMPORT`) and removes the part only after confirmation.
+
 ### Duplicate Article Detection
 If the same `supplier_article_no` appears multiple times within a single CSV file, the second and subsequent occurrences are marked as `ERROR` (`DUPLICATE_ARTICLE_NO_IN_FILE`) referencing the line number of the initial entry.
 

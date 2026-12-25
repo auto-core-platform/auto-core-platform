@@ -99,7 +99,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
   const isExpiredOrPurged = isExpired || isPurged
   const snapshotBlocked = isOpenItemSnapshotBlocked(job)
   const applyReason = snapshotBlocked ? t('dataImport.dryRun.snapshotBlocked.reason') : null
-  const catalogOptionChanged = hasSupplierOptionChanged(props.options, job)
+  const supplierOptionChanged = hasSupplierOptionChanged(props.options, job)
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-dryrun">
@@ -154,7 +154,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
         job={job}
         options={props.options}
         onOptionsChange={props.onOptionsChange}
-        catalogOptionChanged={catalogOptionChanged}
+        supplierOptionChanged={supplierOptionChanged}
         priceJumps={props.priceJumps}
       />
 

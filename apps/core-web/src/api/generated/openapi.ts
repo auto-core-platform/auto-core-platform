@@ -26710,6 +26710,8 @@ export interface components {
             currentRetail: number | null;
             previousCost: number | null;
             previousRetail: number | null;
+            /** @description The list changed only the supplier's article; the part's prices stay. */
+            offerOnly?: boolean;
         };
         ImportUndoRowPreviewDto: {
             rowNumber: number;

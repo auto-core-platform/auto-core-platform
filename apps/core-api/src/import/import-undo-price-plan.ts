@@ -15,6 +15,7 @@ import {
   readVendorArticleSnapshots,
   type VendorArticleSnapshot,
 } from './supplier-price-list-snapshot.js';
+import { flagForeignOffers } from './import-undo-foreign-offers.js';
 import { isOfferOnlyHistory } from './supplier-price-list-main-supplier.js';
 
 type ImportedArticle = {
@@ -112,6 +113,13 @@ async function checkArticles(
     );
     checked.forEach((value, id) => eligibility.set(id, value));
   }
+  await flagForeignOffers(
+    client,
+    params,
+    ids.filter((id) => articles.get(id)?.created),
+    articles,
+    eligibility,
+  );
   return eligibility;
 }
 
@@ -152,7 +160,7 @@ function planOfferOnly(
   item: Omit<UndoPricePlanItem, 'action' | 'reason'>,
   check: ImportUndoEligibility | undefined,
 ): UndoPricePlanItem {
-  return check
+  return check?.entity
     ? { ...item, action: 'restore' }
     : { ...item, action: null, reason: UNDO_BLOCKED_REASONS.ENTITY_NOT_FOUND };
 }

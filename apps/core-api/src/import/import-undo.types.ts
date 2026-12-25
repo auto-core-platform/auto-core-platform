@@ -70,6 +70,7 @@ export type UndoGuardPrismaClient = Pick<
   | 'salesOrderItem'
   | 'importJobRow'
   | 'catalogPriceHistory'
+  | 'vendorArticle'
   | 'auditLog'
   | 'customerConsent'
   | 'customerContactPoint'

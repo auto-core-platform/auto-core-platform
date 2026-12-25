@@ -279,7 +279,12 @@ function selectHistories(
   const histories = db.histories
     .filter((history) => {
       if (history.tenant_id !== where.tenant_id) return false;
-      if (history.import_job_id !== where.import_job_id) return false;
+      const job = where.import_job_id as string | { not: string };
+      const jobMatches =
+        typeof job === 'string'
+          ? history.import_job_id === job
+          : history.import_job_id !== job.not;
+      if (!jobMatches) return false;
       if (
         oldPriceFilter &&
         history.old_cost === null &&
@@ -449,6 +454,7 @@ function createHarness(
       updateMany: jest.fn(async () => ({ count: 0 })),
     };
   }
+  prisma.vendorArticle.findMany = jest.fn(async () => []);
   prisma.externalIdMapping.deleteMany = jest.fn(
     async ({ where }: { where: { entity_id: string } }) => {
       db.deletedMappings.push(where.entity_id);

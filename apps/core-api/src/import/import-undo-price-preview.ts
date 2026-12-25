@@ -51,6 +51,7 @@ export function buildPriceRowPreview(
           ...current,
           previousCost: current.currentCost,
           previousRetail: currentRetail,
+          offerOnly: true,
         }
       : {
           ...current,
