@@ -1429,3 +1429,64 @@ describe('MechanicTaskDetailPage live updates (AUT-3186)', () => {
     expect((notes as HTMLTextAreaElement).value).toBe('Pads worn out')
   })
 })
+
+describe('MechanicTaskDetailPage finishing with unsent work (AUT-4463)', () => {
+  beforeEach(async () => {
+    await changeUiLanguage('en')
+    vi.clearAllMocks()
+    asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: { data: [] }, isSuccess: true })
+  })
+
+  afterEach(() => cleanup())
+
+  function setup(task: Partial<MechanicTaskDetail>, submit = vi.fn().mockResolvedValue({ status: 'PENDING' })) {
+    setupDefaultMocks(makeTask({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true, ...task }))
+    const complete = vi.fn().mockResolvedValue(makeTask({ taskStatus: 'DONE' }))
+    asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock({ mutateAsync: complete }))
+    asMock(mechanicApi.useSubmitMechanicFinding).mockReturnValue(createMutationMock({ mutateAsync: submit }))
+    renderDetailPage()
+    fireEvent.click(screen.getByRole('button', { name: /^Complete$/i }))
+    return { complete, submit, dialog: within(screen.getByRole('alertdialog')) }
+  }
+
+  const press = (dialog: ReturnType<typeof within>, name: string) =>
+    fireEvent.click(dialog.getByRole('button', { name }))
+
+  it('sends an unsent photo with its note and then finishes', async () => {
+    const { complete, submit, dialog } = setup({ mediaIds: ['m1'] })
+    expect(dialog.getByText('Not sent: 1 file')).toBeInTheDocument()
+    fireEvent.change(dialog.getByLabelText('Note for the file'), { target: { value: 'Boot torn' } })
+    press(dialog, 'Send and finish')
+
+    await waitFor(() => expect(complete).toHaveBeenCalledWith({ taskId: TASK_ID }))
+    expect(submit).toHaveBeenCalledOnce()
+    expect(submit.mock.invocationCallOrder[0]).toBeLessThan(complete.mock.invocationCallOrder[0])
+  })
+
+  it('does not finish when the unsent note cannot be sent', async () => {
+    const { complete, submit, dialog } = setup(
+      { mechanicNotes: 'Boot torn' },
+      vi.fn().mockRejectedValue(new Error('offline')),
+    )
+    expect(dialog.getByText('Not sent: note')).toBeInTheDocument()
+    press(dialog, 'Send and finish')
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(submit).toHaveBeenCalledOnce()
+    expect(complete).not.toHaveBeenCalled()
+  })
+
+  it('finishes without sending on request', async () => {
+    const { complete, submit, dialog } = setup({ mechanicNotes: 'Boot torn' })
+    press(dialog, 'Finish without sending')
+
+    await waitFor(() => expect(complete).toHaveBeenCalled())
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('keeps the plain confirmation when nothing is open', () => {
+    const { dialog } = setup({})
+    expect(dialog.getByRole('button', { name: 'Yes, complete' })).toBeEnabled()
+    expect(dialog.queryByRole('button', { name: 'Send and finish' })).not.toBeInTheDocument()
+  })
+})

@@ -74,7 +74,17 @@ const actions = [
     shows: (page: Page) => expect(page.getByRole('button', { name: texts.header.complete, exact: true })).toHaveCount(0),
     run: async (page: Page) => {
       await page.getByRole('button', { name: texts.header.complete, exact: true }).click()
-      await page.getByRole('alertdialog').getByRole('button', { name: texts.complete.confirm }).click()
+      // AUT-4463: the typed note was not sent as a finding, so the dialog says so.
+      const dialog = page.getByRole('alertdialog')
+      const finishWithout = dialog.getByRole('button', { name: texts.complete.unsent.finishWithout })
+      await expect(dialog.getByRole('button', { name: texts.complete.unsent.sendAndFinish })).toBeInViewport()
+      await expect(finishWithout).toBeInViewport()
+      expect((await finishWithout.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await test.info().attach('mechanic-finish-unsent-de-375', {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+      await finishWithout.click()
     },
   },
   {

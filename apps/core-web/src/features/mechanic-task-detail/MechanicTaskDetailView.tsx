@@ -243,6 +243,10 @@ export function MechanicTaskDetailView({
         reportPending={submitFinding.submitFindingPending}
         uploading={mediaUpload.uploadState === "uploading"}
         onReport={(text) => void submitFinding.reportText(text)}
+        unsentFileCount={mediaUpload.attachedMediaIds.length}
+        onSendAndFinish={(text) =>
+          void submitFinding.reportText(text).then((sent) => (sent ? lifecycle.handleComplete() : undefined))
+        }
       />
 
       <PauseTaskDialog

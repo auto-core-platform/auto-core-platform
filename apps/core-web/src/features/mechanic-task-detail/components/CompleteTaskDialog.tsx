@@ -1,15 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { AlertDialog } from '@/components/ui/alert-dialog'
 import { lockedWhile } from './locked-while'
+import { CompletionDialogContent } from './CompletionDialogContent'
+import { useUnsentStep } from './useUnsentStep'
+import type { UnsentWork } from '../unsent-work'
 
 type CompleteTaskDialogProps = {
   open: boolean
@@ -17,25 +11,44 @@ type CompleteTaskDialogProps = {
   savingNotes: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
+  /** Photos and notes the advisor has not got yet. */
+  unsent?: UnsentWork
+  reportPending?: boolean
+  onSendAndFinish?: (text: string) => void
 }
 
-export function CompleteTaskDialog({ open, pending, savingNotes, onOpenChange, onConfirm }: CompleteTaskDialogProps) {
-  const { t } = useTranslation('workshop')
+const NOTHING_UNSENT: UnsentWork = { notes: '', sentText: null, fileCount: 0, uploading: false }
 
+function OpenCompleteDialog(props: Omit<CompleteTaskDialogProps, 'open' | 'onOpenChange'>) {
+  const { t } = useTranslation('workshop')
+  const unsentStep = useUnsentStep({
+    ...(props.unsent ?? NOTHING_UNSENT),
+    pending: props.pending,
+    reportPending: props.reportPending ?? false,
+    onConfirm: props.onConfirm,
+    onSendAndFinish: (text) => props.onSendAndFinish?.(text),
+  })
+  const view = unsentStep ?? {
+    lines: [],
+    actions: [{ label: t('mechanic.taskDetail.complete.confirm'), onClick: props.onConfirm, disabled: props.pending }],
+  }
+
+  return <CompletionDialogContent view={view} savingNotes={props.savingNotes} />
+}
+
+export function CompleteTaskDialog(props: CompleteTaskDialogProps) {
+  // A send that finishes the task must not be cancelled half way.
+  const locked = props.savingNotes || Boolean(props.reportPending)
   return (
-    <AlertDialog open={open} onOpenChange={lockedWhile(savingNotes, onOpenChange)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('mechanic.taskDetail.complete.title')}</AlertDialogTitle>
-          <AlertDialogDescription className="sr-only">{t('mechanic.taskDetail.complete.message')}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="gap-4">
-          <AlertDialogCancel className="min-h-11" disabled={savingNotes}>{t('actions.cancel')}</AlertDialogCancel>
-          <Button className="min-h-11" onClick={onConfirm} disabled={pending}>
-            {t('mechanic.taskDetail.complete.confirm')}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+    <AlertDialog open={props.open} onOpenChange={lockedWhile(locked, props.onOpenChange)}>
+      <OpenCompleteDialog
+        pending={props.pending}
+        savingNotes={locked}
+        onConfirm={props.onConfirm}
+        unsent={props.unsent}
+        reportPending={props.reportPending}
+        onSendAndFinish={props.onSendAndFinish}
+      />
     </AlertDialog>
   )
 }

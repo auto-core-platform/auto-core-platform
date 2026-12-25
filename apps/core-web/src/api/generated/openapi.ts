@@ -20303,8 +20303,21 @@ export interface components {
             proposed_line_items: components["schemas"]["WorkshopMechanicFindingLineItemDto"][];
             created_at: string;
         };
+        WorkshopJobMediaDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workshop_task_id: string;
+            mime_type: string;
+            caption: string | null;
+            /** @description Short-lived signed URL; empty if unavailable. */
+            read_url: string;
+            /** @description Carried by a finding that was not rejected. */
+            sent_as_finding: boolean;
+        };
         WorkshopMechanicFindingListResponseDto: {
             data: components["schemas"]["WorkshopMechanicFindingDto"][];
+            job_media: components["schemas"]["WorkshopJobMediaDto"][];
         };
         CreateWorkshopEstimateQuoteDto: {
             overrideCustomerBlock?: boolean;

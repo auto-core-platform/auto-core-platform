@@ -67,7 +67,7 @@ describe('ChecklistCompleteTaskDialog (AUT-3190)', () => {
 
   it('offers to report the noted defect or to decline on purpose', () => {
     mockChecklist({ items: [item('1', false, 'rissig'), item('2', false, 'lose')] })
-    const props = renderDialog()
+    const props = renderDialog({ sentText: 'Alte Notiz' })
 
     expect(screen.getByText('2 Punkte beantwortet, 2 Mängel')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: copy.sendReport }))
@@ -79,7 +79,7 @@ describe('ChecklistCompleteTaskDialog (AUT-3190)', () => {
 
   it('completes normally once the defect has been reported', () => {
     mockChecklist({ items: [item('1', false, 'rissig')] })
-    renderDialog({ sentText: 'Mangel: Punkt 1 – rissig' })
+    renderDialog({ notesValue: 'Mangel: Punkt 1 – rissig', sentText: 'Mangel: Punkt 1 – rissig' })
 
     expect(screen.queryByRole('button', { name: copy.sendReport })).not.toBeInTheDocument()
     expect(confirmButton()).toBeEnabled()
@@ -87,9 +87,31 @@ describe('ChecklistCompleteTaskDialog (AUT-3190)', () => {
 
   it('completes normally when everything is OK', () => {
     mockChecklist({ items: [item('1', true)] })
-    const props = renderDialog()
+    const props = renderDialog({ notesValue: '' })
 
     fireEvent.click(confirmButton()!)
+    expect(props.onConfirm).toHaveBeenCalledOnce()
+  })
+
+  it('names an unsent note and file and sends them before finishing (AUT-4463)', () => {
+    mockChecklist({ items: [item('1', true)] })
+    const onSendAndFinish = vi.fn<(text: string) => void>()
+    const props = renderDialog({ unsentFileCount: 1, onSendAndFinish })
+
+    expect(screen.getByText('Nicht gesendet: 1 Datei, Notiz')).toBeInTheDocument()
+    expect(confirmButton()).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: copy.unsent.sendAndFinish }))
+    expect(onSendAndFinish).toHaveBeenCalledWith('Alte Notiz')
+    expect(props.onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('names the unsent file next to unreported defects (AUT-4463)', () => {
+    mockChecklist({ items: [item('1', false, 'rissig')] })
+    const props = renderDialog({ unsentFileCount: 2 })
+
+    expect(screen.getByText('Nicht gesendet: 2 Dateien, Notiz')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: copy.sendReport })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: copy.unsent.finishWithout }))
     expect(props.onConfirm).toHaveBeenCalledOnce()
   })
 
