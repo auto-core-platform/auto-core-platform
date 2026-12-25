@@ -82,7 +82,7 @@ Resolve the persisted document site, its seller, the effective billed customer a
 
 | Service | Resource and execution contract |
 |---|---|
-| `pdf-worker` | Target 1 vCPU and **512 MiB**. Start at `concurrency = 1`. Measure 2 and higher under G1 before enabling parallel jobs. Typst exits before pikepdf/qpdf runs for that job. No browser, JVM, KoSIT sidecar or per-document veraPDF call. |
+| `pdf-worker` | 1 vCPU and **1 GiB**; 512 MiB was too small on Cloud Run ([measurement](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md#worker-memory-on-cloud-run-2026-12-25)). Start at `concurrency = 1`. Measure 2 and higher under G1 before enabling parallel jobs. Typst exits before pikepdf/qpdf runs for that job. No browser, JVM, KoSIT sidecar or per-document veraPDF call. |
 | `core-api` | Deployed today with 1 vCPU, 1 GiB and `concurrency = 40`. Renders purchase orders, stock transfers, weekly reports and previews in the request, at most one compile per instance until G1 supports more. No archived document, packaging or browser. |
 | Private KoSIT validator | Separate Cloud Run service, initially 1 vCPU, 1 GiB, `concurrency = 1`, one validation thread, `-Xmx224m`, `-XX:ActiveProcessorCount=1`, `-XX:+UseSerialGC`. Production `min-instances >= 1`. The cold CLI took 18.253 s. Load the pinned rules and pass a known validation probe before readiness. Reject traffic while warming. Keep schema, code-list and Schematron resolution offline. |
 
