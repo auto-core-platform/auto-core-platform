@@ -2211,6 +2211,12 @@
           "label": "Third-country expense account",
           "infoAria": "Note on third-country expense account",
           "info": "No tax key; dedicated expense account for third-country bills. Post import VAT separately."
+        },
+        "supplyPeriod": {
+          "label": "Export date of supply",
+          "note": "Agree this with your tax office.",
+          "infoAria": "Note on the date of supply",
+          "info": "Writes date of supply and tax period of invoices and credit notes into the DATEV file. Invoices count in the month of supply, credit notes in their own month. Run a test import first."
         }
       },
       "rzl": {

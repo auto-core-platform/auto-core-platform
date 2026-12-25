@@ -292,6 +292,11 @@
       "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
       "confirmButton": "Close month",
       "done": "{{month}} is closed"
+    },
+    "supplyPeriodOff": {
+      "text": "The date of supply is not exported.",
+      "note": "Agree this with your tax office.",
+      "link": "Turn on"
     }
   },
   "creditNotes": {

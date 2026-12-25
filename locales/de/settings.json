@@ -2211,6 +2211,12 @@
           "label": "Aufwandskonto Drittland",
           "infoAria": "Hinweis zum Aufwandskonto Drittland",
           "info": "Kein Steuerschlüssel; eigenes Aufwandskonto für Drittland. Einfuhrumsatzsteuer getrennt buchen."
+        },
+        "supplyPeriod": {
+          "label": "Leistungsdatum exportieren",
+          "note": "Mit dem Steuerbüro abstimmen.",
+          "infoAria": "Hinweis zum Leistungsdatum",
+          "info": "Schreibt Leistungsdatum und Steuerperiode von Rechnungen und Gutschriften in die DATEV-Datei. Rechnungen zählen im Leistungsmonat, Gutschriften in ihrem Belegmonat. Vorher einen Testimport machen."
         }
       },
       "rzl": {

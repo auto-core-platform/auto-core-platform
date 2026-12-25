@@ -28,7 +28,10 @@ import {
   computeAccountingProfileGaps,
   type AccountingProfileGap,
 } from '../accounting-profile/accounting-profile-gaps.js';
-import { parseAccountingProfileSerializerParams } from '../accounting-profile/accounting-profile.serializer-params.js';
+import {
+  isDatevSupplyPeriodEnabled,
+  parseAccountingProfileSerializerParams,
+} from '../accounting-profile/accounting-profile.serializer-params.js';
 import {
   assertCompleteAccountingExportScope,
   listAccountingExportSites,
@@ -54,6 +57,8 @@ export type AccountingExportReadinessResponse =
       configured: boolean;
       canGenerate: boolean;
       gaps: AccountingProfileGap[];
+      /** AUT-4535: German company whose file carries no date of supply yet. */
+      supplyPeriodOff: boolean;
     };
   };
 
@@ -176,6 +181,9 @@ export class AccountingExportReadinessService {
       dateFrom,
       dateTo,
       settings,
+      supplyPeriodOff:
+        entityCountryIso === 'DE' &&
+        !isDatevSupplyPeriodEnabled(settings.profile?.serializer_params),
       gaps: await this.loadProfileGaps(tenantId, query.legalEntityId, settings),
     });
   }
@@ -321,6 +329,7 @@ function toReadinessResponse(
     dateTo: Date;
     settings: PeriodSettings;
     gaps: AccountingProfileGap[];
+    supplyPeriodOff: boolean;
   },
 ): AccountingExportReadinessResponse {
   const { lock_date: lockDate, profile } = period.settings;
@@ -343,6 +352,7 @@ function toReadinessResponse(
           profileExportGapCount(profile) === 0
         : false,
       gaps: period.gaps,
+      supplyPeriodOff: period.supplyPeriodOff,
     },
   };
 }

@@ -292,6 +292,11 @@
       "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
+    },
+    "supplyPeriodOff": {
+      "text": "Leistungsdatum wird nicht exportiert.",
+      "note": "Mit dem Steuerbüro abstimmen.",
+      "link": "Einschalten"
     }
   },
   "creditNotes": {

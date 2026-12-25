@@ -232,6 +232,28 @@ Accountant release evidence must identify the reviewer/date, official schema rev
 - [x] Linear project Next section updated to the AUT-296 approved handoff with repository link (2026-09-20).
 - [x] AUT-296 verified complete in Linear; Milestone 0 — Spec & ADR closed after acceptance/merge.
 
+## Date of Supply and Tax Period (AUT-4535)
+
+Germany taxes a supply in its month, not in the month of the invoice. The switch `serializerParams.datev.writeSupplyPeriod` of the legal entity's export profile is **off by default**; while it is off the file does not change. The settings screen says "Mit dem Steuerbüro abstimmen", and the readiness check of a German legal entity shows a hint while the switch is off. The hint blocks nothing.
+
+When it is on, every row of an invoice, credit note and credit-note reversal that has a frozen date of supply carries both fields, also when supply and invoice are the same day. No other kind carries them.
+
+| Document | Field 115 `Leistungsdatum` | Field 116 `Datum Zuord. Steuerperiode` |
+|---|---|---|
+| Invoice | `supply_date_to` of the snapshot (a range counts with its last day) | the same day |
+| Credit note | the frozen date of supply of the original invoice | date of the credit note |
+| Credit-note reversal | the frozen date of supply of the original invoice | date of the reversal |
+
+Both use `TTMMJJJJ`. A later reduction is taxed in the period in which it happens ([§ 17 (1) UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)), so a credit note is not moved back into the month of supply.
+
+**Format evidence, read 2026-12-25.** The official [DATEV format description](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch) could not be opened directly from the build environment. Web search extracts of that page state: field 115 and 116 use `TTMMJJJJ`, field 116 must be filled when field 115 is imported, and the use of the date of supply must be agreed with the tax adviser. A DATEV community post reports that field 115 alone is accepted. ACP writes both or neither, which satisfies either reading.
+
+**Open for a person** (test import, AUT-4493):
+
+- Read the field table of the official description and import one file with a December supply and a January invoice.
+- Check whether DATEV accepts a date of supply outside the period of the booking batch, and a date of supply after the invoice date (DATEV help document 1027399 assumes that the invoice is not dated before the supply).
+- Confirm the tax period of credit notes, above all of a cancellation that only corrects a wrong invoice.
+
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
 - **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895), including adjustments already recorded in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (see “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.

@@ -42,6 +42,7 @@ export type ProfileFormState = {
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
+  datevSupplyPeriod: boolean
   roundingAccount: string
   roundingSteuercode: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
@@ -107,6 +108,7 @@ export function toProfileFormState(profile: AccountingProfileRecord): ProfileFor
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
     datevPurchaseTax: toDatevPurchaseTaxFormState(profile.serializer_params.datev),
+    datevSupplyPeriod: profile.serializer_params.datev?.writeSupplyPeriod ?? false,
   }
 }
 
@@ -147,7 +149,13 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   }
   if (!isRzl) {
     return form.profileCode === DATEV_PROFILE_CODE
-      ? { ...base, datev: buildDatevSerializerParams(form.datevPurchaseTax) }
+      ? {
+          ...base,
+          datev: {
+            ...buildDatevSerializerParams(form.datevPurchaseTax),
+            writeSupplyPeriod: form.datevSupplyPeriod,
+          },
+        }
       : base
   }
   const costCenterLength =
