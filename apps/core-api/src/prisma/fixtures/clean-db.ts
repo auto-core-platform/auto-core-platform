@@ -464,6 +464,11 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopTaskLineItem.deleteMany(),
   },
   {
+    table: 'standard_fee_dismissals',
+    clean: (p) => p.standardFeeDismissal.deleteMany(),
+  },
+  { table: 'standard_fees', clean: (p) => p.standardFee.deleteMany() },
+  {
     table: 'inventory_price_operations',
     clean: (p) => p.inventoryPriceOperation.deleteMany(),
   },

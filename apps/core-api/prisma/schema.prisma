@@ -307,6 +307,8 @@ model Tenant {
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
+  standard_fees          StandardFee[]
+  standard_fee_dismissals StandardFeeDismissal[]
   eInvoiceDocuments EInvoiceDocument[]
   eInvoiceStages EInvoiceStage[]
   eInvoiceValidations EInvoiceValidation[]
@@ -787,6 +789,7 @@ model LegalEntity {
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
+  standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
 
   @@unique([tenant_id, id])
@@ -1485,6 +1488,7 @@ model RevenueGroup {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  standardFees StandardFee[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, id])
@@ -5903,6 +5907,7 @@ model WorkshopOrder {
   pdf_render_input     Json?
 
   signatureRequests SignatureRequest[]
+  standard_fee_dismissals StandardFeeDismissal[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -7145,6 +7150,13 @@ model WorkshopTaskLineItem {
   cost_bearer               CostBearer?
   /// AUT-640: share of a GOODWILL line the customer pays (0-100).
   customer_share_pct        Decimal?                         @db.Decimal(5, 2)
+  /// AUT-4070: the standard fee this line was made from.
+  standard_fee_id           String?
+  standard_fee              StandardFee?                     @relation(fields: [tenant_id, standard_fee_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4070: true while ACP added the line and nobody changed it by hand; its quantity follows the trigger.
+  standard_fee_auto         Boolean                          @default(false)
+  /// AUT-4070: revenue group snapshot of a standard fee line, for the invoice.
+  revenue_group_name        String?
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -7162,6 +7174,7 @@ model WorkshopTaskLineItem {
   @@index([labor_category_id])
   @@index([tenant_id, package_version_id])
   @@index([tenant_id, type, part_execution_status], map: "idx_workshop_task_line_items_part_status")
+  @@index([tenant_id, standard_fee_id])
   @@map("workshop_task_line_items")
 }
 
@@ -9323,6 +9336,58 @@ model InvoiceEInvoiceOverride {
 
   @@unique([tenant_id, invoice_id])
   @@map("invoice_e_invoice_overrides")
+}
+
+// =====================================================================
+// Standard fees (AUT-4070)
+// =====================================================================
+enum StandardFeeChargeBasis {
+  PER_ORDER
+  PER_PIECE
+  PER_UNIT
+}
+
+/// Disposal and similar fees of one company; sites may override the price or switch a fee off.
+model StandardFee {
+  id               String                 @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant                 @relation(fields: [tenant_id], references: [id])
+  legal_entity_id  String
+  legal_entity     LegalEntity            @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  name             String
+  net_price        Decimal                @db.Decimal(10, 2)
+  tax_rate         Decimal                @db.Decimal(5, 2)
+  revenue_group_id Int?
+  revenue_group    RevenueGroup?          @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  charge_basis     StandardFeeChargeBasis @default(PER_ORDER)
+  /// [{ kind, refId, label }]
+  triggers         Json                   @default("[]")
+  /// [{ siteId, netPrice | null, disabled }]
+  site_settings    Json                   @default("[]")
+  is_active        Boolean                @default(true)
+  line_items       WorkshopTaskLineItem[]
+  dismissals       StandardFeeDismissal[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, legal_entity_id])
+  @@map("standard_fees")
+}
+
+/// A fee somebody removed from an order; it is never added to that order by itself again.
+model StandardFeeDismissal {
+  tenant_id         String
+  tenant            Tenant        @relation(fields: [tenant_id], references: [id])
+  workshop_order_id String
+  workshop_order    WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade)
+  standard_fee_id   String
+  standard_fee      StandardFee   @relation(fields: [tenant_id, standard_fee_id], references: [tenant_id, id], onDelete: Cascade)
+  createdAt         DateTime      @default(now())
+
+  @@id([tenant_id, workshop_order_id, standard_fee_id])
+  @@index([tenant_id, standard_fee_id])
+  @@map("standard_fee_dismissals")
 }
 
 /// AUT-4295 (ADR-0054 §4): an issued structured e-invoice; publication and archive follow its outbox row.

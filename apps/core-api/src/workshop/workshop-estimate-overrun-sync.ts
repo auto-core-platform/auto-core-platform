@@ -1,3 +1,8 @@
+import {
+  hasStandardFees,
+  syncStandardFees,
+  type StandardFeeScope,
+} from '../standard-fee/standard-fee.sync.js';
 import type { EstimatePricing } from './workshop-estimate-lines.helpers.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { Logger } from '@nestjs/common';
@@ -67,11 +72,32 @@ export async function syncWorkshopEstimateOverrunAfterWrite(
 ): Promise<void> {
   try {
     const siteId = await siteContext.getSiteId();
+    await syncStandardFeesBestEffort(prisma, {
+      tenantId,
+      siteId,
+      orderId: workshopOrderId,
+    });
     await detectOverrunForOrder(prisma, tenantId, siteId, workshopOrderId);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     logger.warn(
       `Overrun check skipped for order ${workshopOrderId} after a write: ${reason}`,
+    );
+  }
+}
+
+/** AUT-4070: writers other than the line editor get their fee lines here, before the total is compared. */
+async function syncStandardFeesBestEffort(
+  prisma: PrismaService,
+  scope: StandardFeeScope,
+): Promise<void> {
+  try {
+    if (!(await hasStandardFees(prisma, scope.tenantId))) return;
+    await prisma.$transaction((tx) => syncStandardFees(tx, scope));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    logger.warn(
+      `Standard fees not updated for order ${scope.orderId}: ${reason}`,
     );
   }
 }
