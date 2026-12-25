@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsInt,
+  IsIn,
   IsISO8601,
   Max,
   IsNumber,
@@ -13,6 +14,12 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import {
+  DEPOSIT_METHODS,
+  DEPOSIT_RESOLUTIONS,
+  type DepositMethod,
+  type DepositResolution,
+} from '../vehicle-deposit.js';
 import { VehicleRegulatoryFieldsDto } from '../../vehicle/dto/vehicle-regulatory-fields.dto.js';
 
 export class PatchVehicleStockDto extends VehicleRegulatoryFieldsDto {
@@ -75,8 +82,34 @@ export class PatchVehicleStockDto extends VehicleRegulatoryFieldsDto {
   @ValidateIf((_, value: unknown) => value !== null)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  @Max(9_999_999_999.99)
+  @Max(99_999_999.99)
   reservation_deposit?: number | null;
+
+  @ApiPropertyOptional({ enum: DEPOSIT_METHODS, nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsIn(DEPOSIT_METHODS)
+  reservation_deposit_method?: DepositMethod | null;
+
+  @ApiPropertyOptional({ format: 'date', nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== null)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true })
+  reservation_deposit_received_on?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsString()
+  @MaxLength(100)
+  reservation_deposit_receipt_number?: string | null;
+
+  /** Required when a held deposit leaves the reservation (lifted, other customer or removed). */
+  @ApiPropertyOptional({ enum: DEPOSIT_RESOLUTIONS })
+  @IsOptional()
+  @IsIn(DEPOSIT_RESOLUTIONS)
+  reservation_deposit_resolution?: DepositResolution;
 
   @ApiPropertyOptional()
   @Type(() => Number)

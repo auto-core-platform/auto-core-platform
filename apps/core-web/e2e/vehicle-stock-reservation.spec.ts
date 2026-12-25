@@ -91,6 +91,9 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await dialog.getByRole('textbox', { name: t.until }).fill(displayDay(yesterday))
     await dialog.getByLabel(t.note).fill('Finanzierung in Prüfung')
     await dialog.getByLabel(t.deposit).fill('500')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(t.blocked.method)
+    await dialog.getByRole('radio', { name: t.methods.BANK_TRANSFER }).check()
+    await expectNoPageScroll(page)
     await shot(page, testInfo, 'reservation-dialog-filled-de-375')
     await dialog.getByRole('button', { name: t.save }).click()
 
@@ -104,6 +107,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
       reserved_until: yesterday,
       reservation_note: 'Finanzierung in Prüfung',
       reservation_deposit: 500,
+      reservation_deposit_method: 'BANK_TRANSFER',
     })
     await expect(page.getByTestId('stock-reservation-history')).toContainText('Reserviert für Susi Sorglos')
     await shot(page, testInfo, 'reservation-expired-detail-de-375')
@@ -163,6 +167,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
       await page.getByText('Max Muster', { exact: true }).click()
       // AUT-3574: Susi's deposit does not travel to Max.
       await expect(dialog.getByLabel(t.deposit)).toHaveValue('')
+      await dialog.getByRole('radio', { name: t.resolutions.PAID_BACK }).check()
       await shot(page, testInfo, 'reservation-change-deposit-empty-de-375')
       await dialog.getByRole('button', { name: t.save }).click()
 
@@ -177,6 +182,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
         reserved_for_customer_id: otherCustomer.id,
         reservation_note: 'Finanzierung in Prüfung',
         reservation_deposit: null,
+        reservation_deposit_resolution: 'PAID_BACK',
         expected_reserved_for_customer_id: customer.id,
       })
       await summary.scrollIntoViewIfNeeded()
@@ -203,12 +209,18 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText(t.confirm.release.title)
     expect(patches).toHaveLength(0)
+    await expect(dialog.getByRole('button', { name: t.confirm.release.action })).toBeDisabled()
+    await dialog.getByRole('radio', { name: t.resolutions.CUSTOMER_CREDIT }).check()
+    await expectNoPageScroll(page)
     await shot(page, testInfo, 'reservation-release-confirm-de-375')
 
     await dialog.getByRole('button', { name: t.confirm.release.action }).click()
     await expect(page.getByText(t.none)).toBeVisible()
     expect(patches).toEqual([
-      { reserved_for_customer_id: null, expected_reserved_for_customer_id: customer.id, expected_reserved_at: null },
+      {
+        reserved_for_customer_id: null, expected_reserved_for_customer_id: customer.id, expected_reserved_at: null,
+        reservation_deposit_resolution: 'CUSTOMER_CREDIT',
+      },
     ])
     await shot(page, testInfo, 'reservation-released-de-375')
     expect(errors).toEqual([])
@@ -297,6 +309,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     const dialogA = await openDialog(tabA, 'Susi Sorglos')
     const dialogB = await openDialog(tabB, 'Max Muster')
     await dialogB.getByLabel(t.deposit).fill('1000')
+    await dialogB.getByRole('radio', { name: t.methods.BANK_TRANSFER }).check()
     await dialogB.getByRole('button', { name: t.save }).click()
     await expect(tabB.getByTestId('stock-reservation-summary')).toContainText('Max Muster')
 
@@ -311,6 +324,8 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
 
     await dialogA.getByRole('button', { name: t.confirm.change.action }).click()
     await expect(dialogA.getByLabel(t.deposit)).toHaveValue('')
+    // AUT-4444: Max's money leaves the reservation, so the stale tab has to say what happens with it.
+    await dialogA.getByRole('radio', { name: t.resolutions.PAID_BACK }).check()
     await shot(tabA, testInfo, 'reservation-conflict-rereserve-de-375')
     await dialogA.getByRole('button', { name: t.save }).click()
 
@@ -323,6 +338,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
       expected_reserved_for_customer_id: otherCustomer.id,
       expected_reserved_at: reservedAt,
       reservation_deposit: null,
+      reservation_deposit_resolution: 'PAID_BACK',
     })
     await history.scrollIntoViewIfNeeded()
     await shot(tabA, testInfo, 'reservation-history-deposits-de-375')

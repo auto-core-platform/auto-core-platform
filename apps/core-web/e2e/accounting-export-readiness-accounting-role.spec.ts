@@ -174,7 +174,7 @@ test.describe('Accounting export readiness period quick select (AUT-1293)', () =
       }),
     );
     await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/accounting-export-not-exported']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
       );
@@ -395,7 +395,7 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
         }),
       );
       await ensureDefaultScopeContextHandshake(page);
-      for (const path of ['/api/me/sites', '/api/saved-views']) {
+      for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/accounting-export-not-exported']) {
         await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
         );
@@ -467,7 +467,7 @@ test.describe('Accounting export readiness stock adjustment link (AUT-1308)', ()
       }),
     );
     await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/accounting-export-not-exported']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
       );

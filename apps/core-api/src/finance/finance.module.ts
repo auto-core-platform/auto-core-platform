@@ -9,6 +9,7 @@ import { AuditModule } from '../audit/audit.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { ReceivablesController } from './receivables/receivables.controller.js';
 import { ReceivablesService } from './receivables/receivables.service.js';
+import { VehicleDepositsService } from './receivables/vehicle-deposits.service.js';
 import { DunningEnabledGuard } from './dunning/dunning-enabled.guard.js';
 import { DunningSettingsController } from './dunning/dunning-settings.controller.js';
 import { DunningSettingsService } from './dunning/dunning-settings.service.js';
@@ -45,6 +46,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     DunningApprovalService,
     DunningEnabledGuard,
     ReceivablesService,
+    VehicleDepositsService,
     DashboardRevenueService,
     PaymentJournalService,
   ],

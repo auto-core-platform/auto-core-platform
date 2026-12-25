@@ -28,6 +28,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'SignatureRequest',
   'TyreSet',
   'Vehicle',
+  'VehicleDeposit',
   'VehicleParty',
   'VehiclePurchase',
   'VehicleSale',
@@ -80,6 +81,9 @@ export async function moveCustomerRecords(
     where: { tenant_id: tenantId, reserved_for_customer_id: sourceId },
     data: { reserved_for_customer_id: targetId },
   });
+  // The money follows the reservation and the sale, so the target's sale still credits it (AUT-4444).
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.vehicleDeposit.updateMany({ where, data });
   await tx.vehicleParty.updateMany({ where, data });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.vehiclePurchase.updateMany({ where, data });

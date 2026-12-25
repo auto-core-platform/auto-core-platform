@@ -102,13 +102,12 @@ export function buildLaborMetadata(
 export function buildFreeTextDraft(
   type: WorkshopLineItemType,
   text: string,
-  laborRate: number | null | undefined,
 ) {
   return {
     type,
     itemNo: text,
     description: text,
-    unitPrice: type === "LABOR" ? (laborRate ?? 0) : 0,
+    unitPrice: 0,
     label: text,
     isFreeText: true,
   };

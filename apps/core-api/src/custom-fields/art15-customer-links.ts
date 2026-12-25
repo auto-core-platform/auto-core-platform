@@ -31,6 +31,10 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'CustomerPrivacyNoticeReceipt.customer_id': {
     section: 'privacy_notice_receipts',
   },
+  'CashMovementLine.old_document_customer_name': {
+    leftOut:
+      'Name copied from an old-system document, with no link to a customer record; no cash movement can be written yet (AUT-4490).',
+  },
   'CostBearerPayer.payer_customer_id': {
     leftOut:
       'Billing setup of the tenant (which company pays warranty or insurance work), not data about a person beyond the master data.',
@@ -71,6 +75,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'TyreSetEvent.to_customer_id': { section: 'tyre_set_owner_changes' },
   'Vehicle.customer_id': { section: 'vehicles' },
   'Vehicle.reserved_for_customer_id': { section: 'vehicle_reservations' },
+  'VehicleDeposit.customer_id': { section: 'vehicle_deposits' },
   'VehicleParty.customer_id': { section: 'vehicle_roles' },
   'VehiclePurchase.customer_id': { section: 'vehicle_purchases' },
   'VehiclePurchase.previous_owner_customer_id': {

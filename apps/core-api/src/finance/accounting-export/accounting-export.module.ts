@@ -6,6 +6,8 @@ import { AccountingAllocationBackfillService } from './accounting-allocation-bac
 import { AccountingExportController } from './accounting-export.controller.js';
 import { AccountingExportReadinessController } from './accounting-export-readiness.controller.js';
 import { AccountingExportReadinessService } from './accounting-export-readiness.service.js';
+import { AccountingExportNotExportedController } from './not-exported/accounting-export-not-exported.controller.js';
+import { AccountingExportNotExportedService } from './not-exported/accounting-export-not-exported.service.js';
 import { AccountingExportService } from './accounting-export.service.js';
 
 @Module({
@@ -13,11 +15,13 @@ import { AccountingExportService } from './accounting-export.service.js';
   controllers: [
     AccountingExportController,
     AccountingExportReadinessController,
+    AccountingExportNotExportedController,
     AccountingAllocationBackfillController,
   ],
   providers: [
     AccountingExportService,
     AccountingExportReadinessService,
+    AccountingExportNotExportedService,
     AccountingAllocationBackfillService,
   ],
   exports: [AccountingExportService],

@@ -186,4 +186,23 @@ describe('EmployeeDeactivateDialog', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.getByTestId('employee-deactivate-login-blocked')).toHaveTextContent('Letzter Admin')
   })
+
+  it('AUT-3026: offers mechanics from every page and narrows them by name', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED' }] },
+    })
+    const { onConfirm } = renderDialog()
+
+    expect(useEmployees).toHaveBeenCalledWith(expect.objectContaining({ role: 'MECHANIC', fetchAll: true }))
+    const search = screen.getByRole('searchbox', { name: 'Name suchen' })
+    fireEvent.change(search, { target: { value: 'nobody' } })
+    expect(screen.getByRole('status')).toHaveTextContent('Keine Treffer')
+
+    fireEvent.change(search, { target: { value: 'mia' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    fireEvent.click(confirmButton())
+    expect(onConfirm).toHaveBeenCalledWith('e1', 'e2')
+  })
 })

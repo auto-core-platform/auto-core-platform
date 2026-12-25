@@ -147,6 +147,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inventoryValuation.deleteMany(),
   },
   {
+    table: 'cash_movement_lines',
+    clean: (p) => p.cashMovementLine.deleteMany(),
+  },
+  {
+    table: 'cash_movement_tenders',
+    clean: (p) => p.cashMovementTender.deleteMany(),
+  },
+  {
     table: 'credit_note_requests',
     clean: (p) => p.creditNoteRequest.deleteMany(),
   },
@@ -295,12 +303,26 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'external_id_mappings',
     clean: (p) => p.externalIdMapping.deleteMany(),
   },
+  { table: 'vehicle_deposits', clean: (p) => p.vehicleDeposit.deleteMany() },
   { table: 'fiscal_receipts', clean: (p) => p.fiscalReceipt.deleteMany() },
   {
     table: 'invoice_write_offs',
     clean: (p) => p.invoiceWriteOff.deleteMany(),
   },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
+  {
+    table: 'cash_movements',
+    clean: async (p) => {
+      // A correction restricts deleting its original.
+      await p.cashMovement.deleteMany({
+        where: { corrects_movement_id: { not: null } },
+      });
+      await p.cashMovement.deleteMany();
+    },
+  },
+  { table: 'cash_closings', clean: (p) => p.cashClosing.deleteMany() },
+  { table: 'register_outages', clean: (p) => p.registerOutage.deleteMany() },
+  { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
   {
     table: 'bank_legacy_filings',
     clean: (p) => p.bankLegacyFiling.deleteMany(),
@@ -507,6 +529,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'workshop_holidays', clean: (p) => p.workshopHoliday.deleteMany() },
   { table: 'site_memberships', clean: (p) => p.siteMembership.deleteMany() },
   { table: 'domain_events', clean: (p) => p.domainEvent.deleteMany() },
+  {
+    table: 'accounting_manual_bookings',
+    clean: (p) => p.accountingManualBooking.deleteMany(),
+  },
   {
     table: 'accounting_exports',
     clean: (p) => p.accountingExport.deleteMany(),

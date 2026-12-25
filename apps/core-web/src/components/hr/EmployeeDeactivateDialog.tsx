@@ -16,6 +16,8 @@ import {
   type EmployeeLoginAccessContext,
   type EmployeeLoginLockState,
 } from '@/components/hr/employee-login-access'
+import { filterPeople } from '@/components/hr/employee-search'
+import { NameSearchField } from '@/components/hr/NameSearchField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -103,13 +105,15 @@ function DeactivateDialogContent({
 }: EmployeeDeactivateDialogProps & { employee: Employee }) {
   const { t } = useTranslation(['hr', 'common'])
   const openOrdersQuery = useEmployeeOpenOrders(employee.id)
-  const mechanicsQuery = useEmployees({ role: 'MECHANIC', limit: 100 })
+  const mechanicsQuery = useEmployees({ role: 'MECHANIC', limit: 100, fetchAll: true })
   const [target, setTarget] = React.useState(UNASSIGN)
   const [lockLogin, setLockLogin] = React.useState(true)
+  const [term, setTerm] = React.useState('')
 
   const orders = openOrdersQuery.data?.orders ?? []
   const count = openOrdersQuery.data?.count ?? 0
   const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.id !== employee.id)
+  const { matches, options } = filterPeople(candidates, term, target)
   const ready = !openOrdersQuery.isLoading && !openOrdersQuery.isError
   const lockState = getEmployeeLoginLockState(employee, loginAccess)
 
@@ -148,13 +152,20 @@ function DeactivateDialogContent({
             </ul>
             <div className='space-y-2'>
               <Label htmlFor='employee-deactivate-target'>{t('employees.deactivateDialog.handover')}</Label>
+              <NameSearchField
+                label={t('nameSearch.label')}
+                value={term}
+                onChange={setTerm}
+                matchCount={matches.length}
+                onPickOnly={() => setTarget(matches[0].id)}
+              />
               <Select value={target} onValueChange={setTarget}>
                 <SelectTrigger id='employee-deactivate-target' className='min-h-11 w-full'>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={UNASSIGN}>{t('employees.deactivateDialog.unassign')}</SelectItem>
-                  {candidates.map((mechanic) => (
+                  {options.map((mechanic) => (
                     <SelectItem key={mechanic.id} value={mechanic.id}>
                       {mechanic.name}
                     </SelectItem>

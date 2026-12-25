@@ -25,7 +25,7 @@ async function installMocks(page: Page, errors: { console: string[]; failed: str
     }
   });
   await ensureDefaultScopeContextHandshake(page);
-  for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/revenue-groups', '/api/finance/accounting-export-not-exported']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
   }
   for (const path of ['/api/brands', '/api/tenant-members', '/api/finance/accounting-exports']) {

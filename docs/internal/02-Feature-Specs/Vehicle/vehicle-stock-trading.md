@@ -398,7 +398,6 @@ Invoice PDF: if `tax_mode === MARGIN_SCHEME`, print the margin-scheme legal line
 - ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0009, ADR-0011, ADR-0013
 - CRM Vehicle spec: `vehicle-management.md` (identity; not stock)
 - `docs/deletion-policy.md`
-- Incadea: Vehicle 5025400, Vehicle Ledger Entry 5025405, Differential Tax
 
 ---
 

@@ -427,6 +427,6 @@ describe('HrLeavePage', () => {
         <HrLeavePage />
       </MemoryRouter>,
     )
-    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
+    expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, fetchAll: true }))
   })
 })

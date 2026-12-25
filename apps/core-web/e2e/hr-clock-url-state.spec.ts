@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { watchForErrors } from './utils/hr-employee-mocks'
+import { expectNoPageScroll } from './utils/phone-layout'
 import { trackRequests } from './utils/settled-requests'
 
 /**
@@ -131,5 +132,49 @@ test.describe('Zeiterfassung selection in URL (AUT-1385)', () => {
     await expect(page.getByRole('button', { name: 'Stornieren' })).toBeEnabled()
     await testInfo.attach('hr-clock-inactive-employee-day-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     expect(problems).toEqual([])
+  })
+
+  test.describe('with 108 employees at 375px (AUT-3026)', () => {
+    test.use({ viewport: { width: 375, height: 812 } })
+
+    test('WHEN the link names the last of 108 employees THEN exactly that person opens and both lists find names', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const staff = Array.from({ length: 108 }, (_, index) => ({
+        id: index === 0 ? ME_ID : `aaaaaaaa-aaaa-4aaa-8aaa-${String(index).padStart(12, '0')}`,
+        name: index === 0 ? 'Thomas Brunner' : index === 107 ? 'Stefan Wallner' : `Person ${String(index).padStart(3, '0')}`,
+        role: 'MECHANIC',
+        isActive: true,
+      }))
+      const last = staff[107]
+      await mockHr(page)
+      await page.route(new RegExp(`/api/hr/attendance/${last.id}/clock`), (route) => route.fulfill(json(clock)))
+      // Registered after mockHr, so it wins: the API pages the list.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
+        const current = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+        return route.fulfill(json({
+          data: staff.slice((current - 1) * 25, current * 25),
+          meta: { total: staff.length, page: current, limit: 25, totalPages: 5 },
+        }))
+      })
+      await new AutoCorePage(page, '').navigate(`/hr/clock?employee=${last.id}`)
+
+      const select = page.getByLabel('Mitarbeiter', { exact: true })
+      await expect(select).toHaveValue(last.id)
+      await expect(select.locator('option')).toHaveCount(108)
+      await expect(page.getByTestId('attendance-employee-heading')).toContainText('Stefan Wallner')
+
+      await page.getByRole('searchbox', { name: 'Name suchen' }).fill('brunner thomas')
+      await expect(select.locator('option')).toHaveCount(2)
+
+      const overview = page.getByTestId('team-attendance-overview')
+      await expect(overview.getByRole('listitem')).toHaveCount(108)
+      await overview.getByRole('searchbox', { name: 'Im Team suchen' }).fill('wallner')
+      await expect(overview.getByRole('listitem')).toHaveCount(1)
+      await expectNoPageScroll(page)
+      await testInfo.attach('hr-clock-name-search-108-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await overview.getByRole('listitem').evaluate((row) => row.scrollIntoView({ block: 'center' }))
+      await testInfo.attach('hr-clock-team-search-108-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
   })
 })
