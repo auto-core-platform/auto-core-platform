@@ -57,6 +57,12 @@ describe('Fiscal period unlock (e2e)', () => {
         select: { id: true },
       })
     ).id;
+    // Otherwise the first unlock creates the row and adds a CREATE history entry.
+    await suite.prisma.financeSettings.upsert({
+      where: { tenant_id: suite.tenantId },
+      update: {},
+      create: { tenant_id: suite.tenantId, workshop_order_prefix: 'WO-2026-' },
+    });
   });
 
   afterAll(async () => {
