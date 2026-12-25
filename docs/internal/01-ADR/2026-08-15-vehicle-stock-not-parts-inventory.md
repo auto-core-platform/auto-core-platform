@@ -223,7 +223,7 @@ The original ADR sentences above are retained as historical context; product PDF
 
 ## Amendment (2026-12-24, AUT-4384): opening balance for cars already in stock
 
-**Status: proposed.** The Product Owner accepts or changes it. No code ships with this amendment.
+**Status: accepted** (Product Owner, 2026-12-25). No code ships with this amendment.
 
 A dealer who moves to ACP already has cars in stock. The normal purchase is not suitable for them: the receipt date would be today, the days in stock would start at zero, and the value is already in the books.
 
