@@ -307,7 +307,6 @@
       "title": "Verkauf {{saleNumber}} stornieren",
       "hintLabel": "Folgen der Stornierung",
       "effect": "Die Reservierung des Käufers endet und die Inzahlungnahme wird entfernt. Kaufvertrag und interne Aufträge bleiben. Endgültig.",
-      "deposit": "Anzahlung {{amount}}: Rückgabe separat klären.",
       "reasonLabel": "Grund",
       "finalizeBlocked": "Verkauf ist storniert",
       "reasonRequired": "Bitte einen Grund angeben",

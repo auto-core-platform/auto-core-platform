@@ -31,6 +31,10 @@ import {
   reservationColumns,
   reservationSnapshot,
 } from './vehicle-reservation.js';
+import {
+  syncReservationDeposit,
+  type DepositResolution,
+} from './vehicle-deposit.js';
 
 export const VEHICLE_SALE_NOT_DRAFT = 'VEHICLE_SALE_NOT_DRAFT';
 
@@ -50,6 +54,7 @@ type DraftSale = {
 /**
  * Cancels a DRAFT vehicle sale (AUT-4543). In one transaction the buyer's reservation ends and the
  * draft trade-in is removed. A stored contract PDF and open internal orders on the car stay.
+ * A held deposit needs the decision what happens to the money (AUT-4444).
  */
 @Injectable()
 export class VehicleSaleCancelService {
@@ -62,7 +67,11 @@ export class VehicleSaleCancelService {
     private readonly requestContext: RequestContextService,
   ) {}
 
-  async cancel(id: string, reason: string) {
+  async cancel(
+    id: string,
+    reason: string,
+    depositResolution?: DepositResolution,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const sale = await this.findDraftSale(tenantId, id);
     const siteId = assertPersistedSiteId(
@@ -81,7 +90,7 @@ export class VehicleSaleCancelService {
       // The sale row first, as at finalize: a save or an invoice cannot slip in between.
       await this.markCancelled(tx, scope, sale, reason);
       const tradeIn = await this.removeTradeIn(tx, scope, sale);
-      await this.releaseReservation(tx, scope, sale);
+      await this.releaseReservation(tx, scope, sale, depositResolution);
       await this.auditService.recordTenantMutation(
         {
           entityType: 'VehicleSale',
@@ -172,6 +181,7 @@ export class VehicleSaleCancelService {
     tx: Prisma.TransactionClient,
     { tenantId, siteId, actorUserId }: CancelScope,
     sale: DraftSale,
+    resolution: DepositResolution | undefined,
   ): Promise<void> {
     const reserved = await tx.vehicle.findFirst({
       where: {
@@ -201,6 +211,12 @@ export class VehicleSaleCancelService {
     if (released.count !== 1) {
       throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
     }
+    // Refuses without a decision on a held deposit, which rolls the whole cancellation back.
+    const depositResolution = await syncReservationDeposit(
+      tx,
+      { tenantId, siteId, vehicleId: reserved.id, actorUserId },
+      { customerId: null, amount: null, resolution },
+    );
     await this.auditService.recordTenantMutation(
       reservationAuditParams(
         reserved.id,
@@ -213,6 +229,7 @@ export class VehicleSaleCancelService {
         }),
         actorUserId,
         reserved.reservation_note !== null,
+        depositResolution,
       ),
       tx,
     );

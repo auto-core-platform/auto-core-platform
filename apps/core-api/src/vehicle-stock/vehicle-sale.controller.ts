@@ -112,7 +112,11 @@ export class VehicleSaleController {
   @Post(':id/cancel')
   cancel(@Param('id') id: string, @Body() dto: CancelVehicleSaleDto) {
     return this.costVisibility.project(
-      this.cancellation.cancel(id, dto.reason),
+      this.cancellation.cancel(
+        id,
+        dto.reason,
+        dto.reservation_deposit_resolution,
+      ),
     );
   }
 

@@ -29,6 +29,10 @@ const draftSale = {
   status: 'DRAFT',
   reservation_deposit: '1000.00',
 } as unknown as VehicleSale
+const plainSale = { ...draftSale, reservation_deposit: null }
+
+const choosePaidBack = () =>
+  fireEvent.click(screen.getByRole('radio', { name: deVehicleStock.reservation.resolutions.PAID_BACK }))
 
 const reloadSale = vi.fn()
 
@@ -72,32 +76,39 @@ afterEach(async () => {
 })
 
 describe('VehicleSaleCancellation', () => {
-  it('shows the deposit and blocks the button until a reason is typed', () => {
+  it('names the deposit and blocks the button until the money and the reason are decided', () => {
     renderCancellation(draftSale)
 
     expect(screen.getByTestId('vehicle-sale-cancel-deposit')).toHaveTextContent(formattedCurrencyPattern(1000))
     const button = screen.getByRole('button', { name: de.submit })
     expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(deVehicleStock.reservation.blocked.resolution)
+    choosePaidBack()
     expect(button).toHaveAccessibleDescription(de.reasonRequired)
     typeReason('   ')
     expect(button).toBeDisabled()
   })
 
   it('shows no deposit block without a deposit', () => {
-    renderCancellation({ ...draftSale, reservation_deposit: null })
+    renderCancellation(plainSale)
 
     expect(screen.queryByTestId('vehicle-sale-cancel-deposit')).not.toBeInTheDocument()
   })
 
   it('waits for running saves, sends the trimmed reason and reloads the page', async () => {
     renderCancellation(draftSale)
+    choosePaidBack()
     typeReason('  Kunde hat es sich anders überlegt ')
 
     await submit()
 
     expect(settlePendingSave).toHaveBeenCalledBefore(cancelSale)
     expect(flushTradeIn).toHaveBeenCalledBefore(cancelSale)
-    expect(cancelSale).toHaveBeenCalledWith({ id: 'sale-1', reason: 'Kunde hat es sich anders überlegt' })
+    expect(cancelSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      reason: 'Kunde hat es sich anders überlegt',
+      reservation_deposit_resolution: 'PAID_BACK',
+    })
     expect(toast.success).toHaveBeenCalledWith(de.done)
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onReload).toHaveBeenCalledTimes(1)
@@ -106,7 +117,7 @@ describe('VehicleSaleCancellation', () => {
   it('cancels although a waiting save was refused', async () => {
     settlePendingSave.mockRejectedValue(new Error('refused'))
     flushTradeIn.mockRejectedValue(new Error('incomplete'))
-    renderCancellation(draftSale)
+    renderCancellation(plainSale)
     typeReason('Storno')
 
     await submit()
@@ -116,7 +127,7 @@ describe('VehicleSaleCancellation', () => {
 
   it('keeps the dialog open with the reason when the server refuses', async () => {
     cancelSale.mockRejectedValue(new Error('boom'))
-    renderCancellation(draftSale)
+    renderCancellation(plainSale)
     typeReason('Storno')
 
     await submit()
@@ -129,13 +140,25 @@ describe('VehicleSaleCancellation', () => {
   it('closes and reloads when the sale is no longer a draft', async () => {
     const refusal = JSON.stringify({ code: 'VEHICLE_SALE_NOT_DRAFT', message: 'no draft' })
     cancelSale.mockImplementation(() => throwHttpError(new Response(refusal, { status: 409 }), 'failed'))
-    renderCancellation(draftSale)
+    renderCancellation(plainSale)
     typeReason('Storno')
 
     await submit()
 
     expect(reloadSale).toHaveBeenCalledBefore(onReload)
     expect(onReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the decision when a deposit was recorded meanwhile', async () => {
+    const refusal = JSON.stringify({ code: 'RESERVATION_DEPOSIT_RESOLUTION_REQUIRED', message: 'decide' })
+    cancelSale.mockImplementation(() => throwHttpError(new Response(refusal, { status: 422 }), 'failed'))
+    renderCancellation(plainSale)
+    typeReason('Storno')
+
+    await submit()
+
+    expect(reloadSale).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 
   it('names when and why a sale was cancelled', () => {

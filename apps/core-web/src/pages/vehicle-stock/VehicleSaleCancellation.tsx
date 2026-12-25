@@ -1,8 +1,9 @@
 import { useCallback, useId, useState, type RefObject } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useCancelVehicleSale, type VehicleSale } from '@/api/vehicle-stock'
+import { useCancelVehicleSale, type DepositResolution, type VehicleSale } from '@/api/vehicle-stock'
 import type { VehicleSaleTradeInHandle } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -15,10 +16,11 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDate } from '@/lib/format'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency } from '@/lib/utils'
+import { DepositResolutionField } from './deposit-fields'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 
 const REASON_MAX = 500
+const STALE_SALE_CODES = ['VEHICLE_SALE_NOT_DRAFT', 'RESERVATION_DEPOSIT_RESOLUTION_REQUIRED']
 
 type Props = {
   sale: VehicleSale | undefined
@@ -42,16 +44,25 @@ async function settleSaves({ draft, tradeInRef }: Pick<Props, 'draft' | 'tradeIn
   await tradeInRef.current?.flush().catch(() => undefined)
 }
 
+function cancelBlockReason(
+  t: TFunction<'vehicleStock'>,
+  { reason, deposit, resolution }: { reason: string; deposit: string | null; resolution: DepositResolution | null },
+) {
+  if (deposit && !resolution) return t('reservation.blocked.resolution')
+  return reason.trim() === '' ? t('sale.cancel.reasonRequired') : null
+}
+
 /** Mounted only while the dialog is open, so the reason starts empty each time. */
 function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: Props & { sale: VehicleSale }) {
   const { t } = useTranslation('vehicleStock')
   const reasonId = useId()
   const reasonHintId = useId()
   const [reason, setReason] = useState('')
+  const [resolution, setResolution] = useState<DepositResolution | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const cancel = useCancelVehicleSale()
-  const missingReason = reason.trim() === '' ? t('sale.cancel.reasonRequired') : null
-  const deposit = Number(sale.reservation_deposit ?? 0)
+  const deposit = Number(sale.reservation_deposit ?? 0) > 0 ? String(sale.reservation_deposit) : null
+  const blockedReason = cancelBlockReason(t, { reason, deposit, resolution })
 
   const finish = () => {
     onOpenChange(false)
@@ -62,16 +73,19 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
     setSubmitting(true)
     await settleSaves(saves)
     try {
-      await cancel.mutateAsync({ id: sale.id, reason: reason.trim() })
+      await cancel.mutateAsync({
+        id: sale.id,
+        reason: reason.trim(),
+        ...(deposit && resolution ? { reservation_deposit_resolution: resolution } : {}),
+      })
       toast.success(t('sale.cancel.done'))
       finish()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('sale.cancel.failed')))
-      // Invoiced or cancelled meanwhile: fetch the sale first, the cached one still says draft.
-      if (getErrorCode(error) === 'VEHICLE_SALE_NOT_DRAFT') {
-        await reloadSale()
-        finish()
-      }
+      // The sale changed meanwhile (invoiced, cancelled, deposit recorded): the cached one is out of date.
+      const code = getErrorCode(error)
+      if (code && STALE_SALE_CODES.includes(code)) await reloadSale()
+      if (code === 'VEHICLE_SALE_NOT_DRAFT') finish()
       setSubmitting(false)
     }
   }
@@ -84,10 +98,10 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
           <InfoHint label={t('sale.cancel.hintLabel')}>{t('sale.cancel.effect')}</InfoHint>
         </div>
       </DialogHeader>
-      {deposit > 0 ? (
-        <Alert data-testid="vehicle-sale-cancel-deposit">
-          <AlertDescription>{t('sale.cancel.deposit', { amount: formatCurrency(deposit) })}</AlertDescription>
-        </Alert>
+      {deposit ? (
+        <div data-testid="vehicle-sale-cancel-deposit">
+          <DepositResolutionField amount={deposit} value={resolution} onChange={setResolution} />
+        </div>
       ) : null}
       <div className="space-y-2">
         <Label htmlFor={reasonId} className={REQUIRED_LABEL_CLASS}>
@@ -112,11 +126,11 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
             pending={submitting}
             label={t('sale.cancel.submit')}
             className="max-sm:min-h-11"
-            disabled={missingReason !== null}
-            describedBy={disabledReasonDescribedBy(reasonHintId, missingReason)}
+            disabled={blockedReason !== null}
+            describedBy={disabledReasonDescribedBy(reasonHintId, blockedReason)}
             onClick={submit}
           />
-          <DisabledReason id={reasonHintId} reason={missingReason} />
+          <DisabledReason id={reasonHintId} reason={blockedReason} />
         </div>
       </DialogFooter>
     </DialogContent>

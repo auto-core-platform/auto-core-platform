@@ -22170,6 +22170,8 @@ export interface components {
         CancelVehicleSaleDto: {
             /** @description Why the sale draft is cancelled (mandatory). */
             reason: string;
+            /** @enum {string} */
+            reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
         };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";

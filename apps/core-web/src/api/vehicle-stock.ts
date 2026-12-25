@@ -902,11 +902,19 @@ export function useReverseVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'reverse'],
-    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+    mutationFn: async ({
+      id,
+      ...input
+    }: {
+      id: string
+      reason: string
+      /** Required while a deposit is held. */
+      reservation_deposit_resolution?: DepositResolution
+    }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/reverse`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify(input),
       })
       if (!response.ok) await parseError(response, 'Failed to cancel vehicle purchase')
       return response.json() as Promise<VehiclePurchaseReversalStatus>

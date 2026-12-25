@@ -71122,6 +71122,13 @@
             "type": "string",
             "description": "Why the sale draft is cancelled (mandatory).",
             "maxLength": 500
+          },
+          "reservation_deposit_resolution": {
+            "type": "string",
+            "enum": [
+              "PAID_BACK",
+              "CUSTOMER_CREDIT"
+            ]
           }
         },
         "required": [

@@ -113,6 +113,7 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       .send({
         reserved_for_customer_id: customerId,
         reservation_deposit: 1000,
+        reservation_deposit_method: 'BANK_TRANSFER',
       })
       .expect(200);
   }
@@ -163,7 +164,20 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       await prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } })
     ).trade_in_purchase_id!;
 
-    const res = await cancel(saleId).expect(201);
+    // A held deposit needs a decision; without one nothing changes.
+    const undecided = await cancel(saleId).expect(422);
+    expect(undecided.body.code).toBe('RESERVATION_DEPOSIT_RESOLUTION_REQUIRED');
+    await expect(
+      prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } }),
+    ).resolves.toMatchObject({
+      status: 'DRAFT',
+      trade_in_purchase_id: tradeInId,
+    });
+
+    const res = await cancel(saleId, admin, {
+      reason: 'Customer changed their mind',
+      reservation_deposit_resolution: 'PAID_BACK',
+    }).expect(201);
 
     expect(res.body).toMatchObject({
       status: 'CANCELLED',
@@ -184,7 +198,15 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       orderBy: { occurred_at: 'desc' },
     });
     expect(journal[0].before).toMatchObject({ deposit: '1000.00' });
-    expect(journal[0].diff).toMatchObject({ event: 'RESERVATION_RELEASED' });
+    expect(journal[0].diff).toMatchObject({
+      event: 'RESERVATION_RELEASED',
+      deposit_resolution: 'PAID_BACK',
+    });
+    await expect(
+      prisma.vehicleDeposit.findFirstOrThrow({
+        where: { vehicle_id: vehicleId },
+      }),
+    ).resolves.toMatchObject({ status: 'PAID_BACK' });
 
     await sellTo(vehicleId, otherBuyerId).expect(201);
   });
@@ -196,6 +218,11 @@ describe('Vehicle sale draft cancel (e2e)', () => {
 
     await cancel(saleId).expect(201);
 
+    await expect(
+      prisma.vehicleDeposit.findFirstOrThrow({
+        where: { vehicle_id: vehicleId },
+      }),
+    ).resolves.toMatchObject({ status: 'HELD' });
     await expect(vehicleRow(vehicleId)).resolves.toMatchObject({
       stock_status: 'RESERVED',
       reserved_for_customer_id: otherBuyerId,
@@ -241,7 +268,8 @@ describe('Vehicle sale draft cancel (e2e)', () => {
 
     const cancelled = await draftSale(await stockVehicle());
     await cancel(cancelled).expect(201);
-    await cancel(cancelled).expect(409);
+    const again = await cancel(cancelled).expect(409);
+    expect(again.body.code).toBe('VEHICLE_SALE_NOT_DRAFT');
   });
 
   it('needs a reason', async () => {
