@@ -1655,11 +1655,19 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_FACTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_MARGIN_SCHEME_UNSUPPORTED": {
       "public": true,
       "params": []
     },
     "E_INVOICE_NOT_ENTITLED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PREVIEW_STALE": {
       "public": true,
       "params": []
     },
@@ -1680,6 +1688,18 @@
       "params": []
     },
     "E_INVOICE_SELLER_DATA_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_VALIDATOR_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -2196,6 +2216,12 @@
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
+    },
+    "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
+      "public": true,
+      "params": [
+        "date"
+      ]
     },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -4336,6 +4362,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
+      "public": true,
+      "params": [
+        "purchaseNumber"
+      ]
+    },
     "PURCHASE_NUMBER_UNWRITABLE": {
       "public": false,
       "params": []
@@ -4793,6 +4825,13 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_QUANTITY_UNBILLED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "unbilledLines"
+      ]
+    },
     "SALES_ORDER_STALE": {
       "public": true,
       "params": [
@@ -4967,6 +5006,10 @@
       "params": []
     },
     "SETTLEMENT_AMOUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED": {
       "public": true,
       "params": []
     },
@@ -5966,6 +6009,38 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PAYABLE_AMOUNT_EXCEEDS_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_CASH_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_NOT_PAYABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_OFFSET_TARGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_RECEIPT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PHOTO_BUSY": {
       "public": true,
       "params": []
@@ -6167,10 +6242,6 @@
       "public": true,
       "params": []
     },
-    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
-      "public": true,
-      "params": []
-    },
     "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
       "public": true,
       "params": [
@@ -6181,7 +6252,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SELLER_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_STALE_PROPOSAL": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_STOCK_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },

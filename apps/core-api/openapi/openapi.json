@@ -6138,7 +6138,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerBlockOverrideDto"
+                "$ref": "#/components/schemas/FinalizeInvoiceDto"
               }
             }
           }
@@ -10431,7 +10431,9 @@
                 "STOCK_ADJUSTMENT",
                 "PURCHASE_INVOICE",
                 "VENDOR_CREDIT_NOTE",
-                "WRITE_OFF"
+                "WRITE_OFF",
+                "VEHICLE_PURCHASE",
+                "VEHICLE_PURCHASE_OFFSET"
               ]
             }
           },
@@ -10499,6 +10501,8 @@
                 "PURCHASE_EXPORT_TAX_KEY_MISSING",
                 "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
                 "TRADE_IN_ACCOUNT_MISSING",
+                "VEHICLE_STOCK_ACCOUNT_MISSING",
+                "VEHICLE_SELLER_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -19351,6 +19355,259 @@
         },
         "tags": [
           "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchase-payables": {
+      "get": {
+        "operationId": "VehiclePayableController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePayablePageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Payables of received vehicle purchases (AUT-4417)",
+        "tags": [
+          "vehicle-purchase-payables"
+        ]
+      }
+    },
+    "/api/vehicle-purchase-payables/{id}": {
+      "get": {
+        "operationId": "VehiclePayableController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePayableDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchase-payables"
+        ]
+      }
+    },
+    "/api/vehicle-purchase-payables/{id}/payments": {
+      "post": {
+        "operationId": "VehiclePayableController_pay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordVehiclePayablePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePayableDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchase-payables"
+        ]
+      }
+    },
+    "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
+      "post": {
+        "operationId": "VehiclePayableController_cancelPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehiclePayablePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePayableDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchase-payables"
+        ]
+      }
+    },
+    "/api/vehicle-purchase-payables/{id}/contract": {
+      "post": {
+        "operationId": "VehiclePayableController_uploadContract",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchase-payables"
+        ]
+      },
+      "get": {
+        "operationId": "VehiclePayableController_downloadContract",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchase-payables"
         ]
       }
     },
@@ -30267,6 +30524,136 @@
         },
         "tags": [
           "bays"
+        ]
+      }
+    },
+    "/api/standard-fees/available": {
+      "get": {
+        "operationId": "StandardFeeController_listAvailable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailableStandardFeeDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Standard fees of the active site, for orders",
+        "tags": [
+          "standard-fees"
+        ]
+      }
+    },
+    "/api/standard-fees": {
+      "get": {
+        "operationId": "StandardFeeController_list",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StandardFeeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Standard fees of a company (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "standard-fees"
+        ]
+      },
+      "post": {
+        "operationId": "StandardFeeController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStandardFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardFeeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a standard fee (OWNER/ADMIN)",
+        "tags": [
+          "standard-fees"
+        ]
+      }
+    },
+    "/api/standard-fees/{id}": {
+      "patch": {
+        "operationId": "StandardFeeController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStandardFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardFeeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change or hide a standard fee (OWNER/ADMIN)",
+        "tags": [
+          "standard-fees"
         ]
       }
     },
@@ -45375,6 +45762,16 @@
             "nullable": true,
             "description": "Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits."
           },
+          "vehiclePurchaseStockAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Balance account a bought vehicle is posted to (AUT-4417). 1 to 9 digits, no default."
+          },
+          "vehiclePurchaseSellerAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Creditor account of private vehicle sellers (AUT-4417). 1 to 9 digits, no default."
+          },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
           },
@@ -49166,7 +49563,7 @@
           "items"
         ]
       },
-      "CustomerBlockOverrideDto": {
+      "FinalizeInvoiceDto": {
         "type": "object",
         "properties": {
           "overrideCustomerBlock": {
@@ -49175,6 +49572,10 @@
           "blockOverrideReason": {
             "type": "string",
             "maxLength": 500
+          },
+          "dropUnbilledQuantity": {
+            "type": "boolean",
+            "description": "Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED."
           }
         }
       },
@@ -49994,6 +50395,18 @@
             "items": {
               "$ref": "#/components/schemas/UpdateInvoiceDiscountLineDto"
             }
+          }
+        }
+      },
+      "CustomerBlockOverrideDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
           }
         }
       },
@@ -54287,7 +54700,8 @@
           "BANK_TRANSFER",
           "CREDIT_REFUND",
           "CREDIT_OFFSET",
-          "TRADE_IN_OFFSET"
+          "TRADE_IN_OFFSET",
+          "PURCHASE_OFFSET"
         ]
       },
       "PaymentJournalRowDto": {
@@ -54527,7 +54941,9 @@
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
-              "WRITE_OFF"
+              "WRITE_OFF",
+              "VEHICLE_PURCHASE",
+              "VEHICLE_PURCHASE_OFFSET"
             ]
           },
           "number": {
@@ -54650,7 +55066,9 @@
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
-              "WRITE_OFF"
+              "WRITE_OFF",
+              "VEHICLE_PURCHASE",
+              "VEHICLE_PURCHASE_OFFSET"
             ]
           },
           "documentNumber": {
@@ -54681,7 +55099,9 @@
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
-              "WRITE_OFF"
+              "WRITE_OFF",
+              "VEHICLE_PURCHASE",
+              "VEHICLE_PURCHASE_OFFSET"
             ]
           },
           "number": {
@@ -55033,7 +55453,9 @@
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
-              "WRITE_OFF"
+              "WRITE_OFF",
+              "VEHICLE_PURCHASE",
+              "VEHICLE_PURCHASE_OFFSET"
             ]
           },
           "number": {
@@ -55254,7 +55676,9 @@
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
-              "WRITE_OFF"
+              "WRITE_OFF",
+              "VEHICLE_PURCHASE",
+              "VEHICLE_PURCHASE_OFFSET"
             ]
           },
           "documentCount": {
@@ -55298,6 +55722,8 @@
               "PURCHASE_EXPORT_TAX_KEY_MISSING",
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
               "TRADE_IN_ACCOUNT_MISSING",
+              "VEHICLE_STOCK_ACCOUNT_MISSING",
+              "VEHICLE_SELLER_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -55400,6 +55826,8 @@
               "PURCHASE_EXPORT_TAX_KEY_MISSING",
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
               "TRADE_IN_ACCOUNT_MISSING",
+              "VEHICLE_STOCK_ACCOUNT_MISSING",
+              "VEHICLE_SELLER_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -55434,7 +55862,9 @@
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
               "VENDOR_CREDIT_NOTE",
-              "WRITE_OFF"
+              "WRITE_OFF",
+              "VEHICLE_PURCHASE",
+              "VEHICLE_PURCHASE_OFFSET"
             ]
           },
           "number": {
@@ -62439,6 +62869,14 @@
             "type": "string",
             "nullable": true,
             "description": "Lines added by one package share this id."
+          },
+          "standardFeeAuto": {
+            "type": "boolean",
+            "description": "ACP added this standard fee line and nobody changed it since."
+          },
+          "standardFeeId": {
+            "type": "string",
+            "description": "Standard fee behind a fee line."
           }
         },
         "required": [
@@ -64515,6 +64953,11 @@
             "format": "uuid",
             "description": "Stock item of a new PART line (from the line search). Omit for a free-text part."
           },
+          "standardFeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Standard fee of a new FEE line picked from the line search."
+          },
           "standardAw": {
             "type": "number",
             "minimum": 0,
@@ -65305,6 +65748,42 @@
           "created_at"
         ]
       },
+      "WorkshopJobMediaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshop_task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "string",
+            "nullable": true
+          },
+          "read_url": {
+            "type": "string",
+            "description": "Short-lived signed URL; empty if unavailable."
+          },
+          "sent_as_finding": {
+            "type": "boolean",
+            "description": "Carried by a finding that was not rejected."
+          }
+        },
+        "required": [
+          "id",
+          "workshop_task_id",
+          "mime_type",
+          "caption",
+          "read_url",
+          "sent_as_finding"
+        ]
+      },
       "WorkshopMechanicFindingListResponseDto": {
         "type": "object",
         "properties": {
@@ -65313,10 +65792,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopMechanicFindingDto"
             }
+          },
+          "job_media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopJobMediaDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "job_media"
         ]
       },
       "CreateWorkshopEstimateQuoteDto": {
@@ -69434,6 +69920,10 @@
               "FISCAL_PERIOD_LOCKED"
             ],
             "nullable": true
+          },
+          "plateNotRestored": {
+            "type": "string",
+            "description": "Only on a cancellation: the plate from before the receipt that another car carries by now."
           }
         },
         "required": [
@@ -69450,6 +69940,387 @@
             "type": "string",
             "maxLength": 500,
             "description": "Why the purchase is cancelled."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "VehiclePayableRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "purchase_number": {
+            "type": "string"
+          },
+          "seller_name": {
+            "type": "string"
+          },
+          "seller_type": {
+            "type": "string",
+            "enum": [
+              "VENDOR",
+              "CUSTOMER"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "paid_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "open_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "refund_amount": {
+            "type": "string",
+            "description": "Decimal string: paid on a cancelled purchase, to get back"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PAID",
+              "SETTLED_BY_SALE",
+              "BOOKED_AS_BILL",
+              "CANCELLED",
+              "REFUND_DUE"
+            ]
+          },
+          "is_overdue": {
+            "type": "boolean"
+          },
+          "sale_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Sale that settles a trade-in"
+          },
+          "has_contract": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "purchase_number",
+          "seller_name",
+          "seller_type",
+          "amount",
+          "paid_amount",
+          "open_amount",
+          "refund_amount",
+          "due_date",
+          "status",
+          "is_overdue",
+          "sale_number",
+          "has_contract"
+        ]
+      },
+      "VehiclePayableSummaryDto": {
+        "type": "object",
+        "properties": {
+          "open_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "open_count": {
+            "type": "number"
+          },
+          "overdue_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          }
+        },
+        "required": [
+          "open_amount",
+          "open_count",
+          "overdue_amount"
+        ]
+      },
+      "VehiclePayablePageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehiclePayableRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/VehiclePayableSummaryDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "summary"
+        ]
+      },
+      "VehiclePayablePaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH",
+              "OFFSET"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "receipt_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "paid_at",
+          "method",
+          "amount",
+          "receipt_number",
+          "invoice_number",
+          "note",
+          "cancelled",
+          "cancel_reason"
+        ]
+      },
+      "VehiclePayableOffsetInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "outstanding": {
+            "type": "string",
+            "description": "Decimal string"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_number",
+          "outstanding"
+        ]
+      },
+      "VehiclePayableContractDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
+      "VehiclePayableDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "purchase_number": {
+            "type": "string"
+          },
+          "seller_name": {
+            "type": "string"
+          },
+          "seller_type": {
+            "type": "string",
+            "enum": [
+              "VENDOR",
+              "CUSTOMER"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "paid_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "open_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "refund_amount": {
+            "type": "string",
+            "description": "Decimal string: paid on a cancelled purchase, to get back"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PAID",
+              "SETTLED_BY_SALE",
+              "BOOKED_AS_BILL",
+              "CANCELLED",
+              "REFUND_DUE"
+            ]
+          },
+          "is_overdue": {
+            "type": "boolean"
+          },
+          "sale_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "Sale that settles a trade-in"
+          },
+          "has_contract": {
+            "type": "boolean"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehiclePayablePaymentDto"
+            }
+          },
+          "offset_invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehiclePayableOffsetInvoiceDto"
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "BANK_TRANSFER",
+                "CASH",
+                "OFFSET"
+              ]
+            }
+          },
+          "contract": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePayableContractDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "purchase_number",
+          "seller_name",
+          "seller_type",
+          "amount",
+          "paid_amount",
+          "open_amount",
+          "refund_amount",
+          "due_date",
+          "status",
+          "is_overdue",
+          "sale_number",
+          "has_contract",
+          "payments",
+          "offset_invoices",
+          "methods",
+          "contract"
+        ]
+      },
+      "RecordVehiclePayablePaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH",
+              "OFFSET"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidAt": {
+            "type": "string",
+            "description": "Calendar day YYYY-MM-DD"
+          },
+          "receiptNumber": {
+            "type": "string",
+            "description": "Cash only: number of the receipt"
+          },
+          "invoiceId": {
+            "type": "string",
+            "description": "Offset only: the open sales invoice"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "amount",
+          "paidAt"
+        ]
+      },
+      "CancelVehiclePayablePaymentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         },
         "required": [
@@ -82488,6 +83359,215 @@
           "deleted"
         ]
       },
+      "AvailableStandardFeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "netPrice": {
+            "type": "number",
+            "description": "Net price at the active site."
+          },
+          "taxRate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "netPrice",
+          "taxRate"
+        ]
+      },
+      "StandardFeeTriggerResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LABOR_OPERATION",
+              "LABOR_CATEGORY",
+              "PART",
+              "PART_REVENUE_GROUP"
+            ]
+          },
+          "refId": {
+            "type": "string",
+            "description": "Labor operation, labor category, part or revenue group id of the trigger."
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "refId",
+          "label"
+        ]
+      },
+      "StandardFeeSiteSettingDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "netPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "Own net price of the site; null keeps the company price."
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "The fee is switched off at this site."
+          }
+        },
+        "required": [
+          "siteId",
+          "disabled"
+        ]
+      },
+      "StandardFeeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "netPrice": {
+            "type": "number"
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "revenueGroupId": {
+            "type": "number",
+            "nullable": true
+          },
+          "chargeBasis": {
+            "type": "string",
+            "enum": [
+              "PER_ORDER",
+              "PER_PIECE",
+              "PER_UNIT"
+            ]
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeTriggerResponseDto"
+            }
+          },
+          "siteSettings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeSiteSettingDto"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "name",
+          "netPrice",
+          "taxRate",
+          "revenueGroupId",
+          "chargeBasis",
+          "triggers",
+          "siteSettings",
+          "isActive"
+        ]
+      },
+      "StandardFeeTriggerDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LABOR_OPERATION",
+              "LABOR_CATEGORY",
+              "PART",
+              "PART_REVENUE_GROUP"
+            ]
+          },
+          "refId": {
+            "type": "string",
+            "description": "Labor operation, labor category, part or revenue group id of the trigger."
+          }
+        },
+        "required": [
+          "kind",
+          "refId"
+        ]
+      },
+      "CreateStandardFeeDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "netPrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "taxRate": {
+            "type": "number",
+            "description": "VAT rate in percent of the company country."
+          },
+          "revenueGroupId": {
+            "type": "number",
+            "nullable": true
+          },
+          "chargeBasis": {
+            "type": "string",
+            "enum": [
+              "PER_ORDER",
+              "PER_PIECE",
+              "PER_UNIT"
+            ]
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeTriggerDto"
+            }
+          },
+          "siteSettings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeSiteSettingDto"
+            }
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False hides the fee."
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "name",
+          "netPrice",
+          "taxRate",
+          "chargeBasis"
+        ]
+      },
       "UiProfile": {
         "type": "string",
         "enum": [
@@ -85527,6 +86607,24 @@
           "difference"
         ]
       },
+      "ImportOpeningOtherDateDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "number"
+          },
+          "cutover_dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "rows",
+          "cutover_dates"
+        ]
+      },
       "ImportDocumentTotalsAmountsDto": {
         "type": "object",
         "properties": {
@@ -85857,6 +86955,14 @@
           },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
+          },
+          "opening_other_date": {
+            "description": "Stock opening dry run: rows refused because an opening of another cutover date is still in stock.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportOpeningOtherDateDto"
+              }
+            ]
           },
           "document_totals": {
             "type": "array",

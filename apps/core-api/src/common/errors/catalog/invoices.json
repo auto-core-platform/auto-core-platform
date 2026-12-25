@@ -33,6 +33,11 @@
     "de": "Differenzbesteuerte Belege gehen nicht als E-Rechnung.",
     "public": true
   },
+  "E_INVOICE_TRADE_IN_UNSUPPORTED": {
+    "en": "E-invoice required. A trade-in cannot be included yet.",
+    "de": "E-Rechnung ist Pflicht. Mit Inzahlungnahme noch nicht möglich.",
+    "public": true
+  },
   "E_INVOICE_SELLER_DATA_INCOMPLETE": {
     "en": "Seller details for the e-invoice are missing. Check the finance settings.",
     "de": "Verkäuferdaten für die E-Rechnung fehlen. Bitte in den Finanzeinstellungen prüfen.",
@@ -268,6 +273,26 @@
   "SPLIT_INVOICING_USE_APP": {
     "en": "The order has lines with a cost bearer other than customer. Create the invoices in the app.",
     "de": "Der Auftrag hat Positionen mit anderem Kostenträger als Kunde. Bitte erstellen Sie die Rechnungen in der App.",
+    "public": true
+  },
+  "E_INVOICE_PREVIEW_STALE": {
+    "en": "The invoice changed during the e-invoice check. Please try again.",
+    "de": "Beleg während der E-Rechnungsprüfung geändert. Bitte erneut versuchen.",
+    "public": true
+  },
+  "E_INVOICE_FACTS_INCOMPLETE": {
+    "en": "Data for the e-invoice is missing. Check the recipient and the lines.",
+    "de": "Angaben zur E-Rechnung fehlen. Bitte Empfänger und Positionen prüfen.",
+    "public": true
+  },
+  "E_INVOICE_VALIDATION_FAILED": {
+    "en": "The e-invoice did not pass the check. Nothing was issued.",
+    "de": "E-Rechnung hat die Prüfung nicht bestanden. Nichts wurde ausgestellt.",
+    "public": true
+  },
+  "E_INVOICE_VALIDATOR_UNAVAILABLE": {
+    "en": "The e-invoice check is not available. Please try again later.",
+    "de": "E-Rechnungsprüfung nicht erreichbar. Bitte später erneut versuchen.",
     "public": true
   }
 }

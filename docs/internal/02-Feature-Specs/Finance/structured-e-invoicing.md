@@ -67,7 +67,7 @@ Resolve the persisted document site, its seller, the effective billed customer a
 
 ### Renderer prerequisite and license boundary
 
-[ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) governs every renderer. AUT-4291 coordinates three separately reviewed implementation PRs. Close it only after AUT-4318 → AUT-4319 → AUT-4320 and their acceptance evidence. No hybrid job runs until the entire catalog, all three previews and the direct callers have moved, the browser-free image passes its negative dependency guard and immutable historical reads pass. The three sub-issues sit under the existing eleven top-level Slice 1 issues. Numbering and XML work may proceed independently.
+[ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) governs every renderer. AUT-4291 coordinates three separately reviewed implementation PRs. Close it only after AUT-4318 → AUT-4319 → AUT-4320 and their acceptance evidence. No hybrid job runs until the entire catalog, all three previews and the direct callers have moved, the browser-free image passes its negative dependency guard and immutable historical reads pass. The three sub-issues sit under the existing eleven top-level Slice 1 issues. Numbering and XML work may proceed independently. Evidence and open items: [acceptance record](typst-cutover-acceptance.md).
 
 | Phase and PR | Acceptance evidence |
 |---|---|
@@ -108,11 +108,20 @@ The TypeScript gate and serializer are local and deterministic. Assign the actua
 
 **Contention.** On stale input release locks before repeating preflight. Allow one automatic retry only for a number-only collision, subject to the same fixed deadline per attempt. Changed business inputs require user review. Exhaustion returns 409. A validator timeout returns 503 without allocation. No silent retries after unknown commit outcome. Resolve by idempotency key before any new work. Qualify this budget before release.
 
+**Measured (AUT-4295, 2026-12-25).** Local development container (4 vCPU), warm KoSIT process, one sales XRechnung per run, five runs of the e2e scenario `the pinned KoSIT rules accept the bytes`. The two values are measured separately and logged per structured issue as `E-invoice issued: attempt N, preflight X ms, commit transaction Y ms.`
+
+| Phase | Locks | Measured |
+|---|---|---|
+| Preflight: read, serialize, one KoSIT run | none | 86–192 ms |
+| Commit transaction: number, stock, snapshot, staging, outbox | held | 72–117 ms |
+
+These are not Cloud Run values and say nothing about cold start, p95 or contention; G1 validation still has to measure them.
+
 ### Publication, evidence and delivery
 
 Use separate state machines. Financial status never depends on a delivery callback.
 
-- Publication moves from STAGED to VERIFYING to READY. A transient failure moves to RETRYABLE. A mismatch goes to QUARANTINED and requires an authorized review. Claim work with a lease and compare state/version on completion. Expired claims resume the existing publication.
+- Publication moves from STAGED to VERIFYING to READY. A transient failure moves to RETRYABLE. A mismatch goes to QUARANTINED and requires an authorized review. Claim work with a lease and compare state/version on completion. Expired claims resume the existing publication. The state is stored on the `PUBLISH` outbox row (AUT-4299); `PENDING` there means STAGED, also while a ZUGFeRD hybrid is still missing.
 - Save the canonical bytes before dispatch. Upload XML with create-only generation precondition. ZUGFeRD additionally requires the full PDF/A-3b with embedded identical XML. Use native Typst PDF/A-3b with the approved modules, fonts and sRGB output intent. Before publishing, the JVM-free worker checks the sRGB OutputIntent, PDF/A identification (part 3, conformance B), Factur-X XMP including filename, type, version and level, catalog AF and name-tree identity, and `/AFRelationship /Alternative`. Re-extract the sole `factur-x.xml` and compare its SHA-256 to the committed canonical XML digest. Quarantine any mismatch. These checks do not certify full PDF/A conformance. XRechnung delivers standalone XML.
 - Persist the intended hybrid bytes or an immutable staging reference and digest before upload. A fresh rendering can change metadata. Recover lost acknowledgements by reading the expected key and verifying generation, content digest and document binding. Never substitute a newly rendered object. No partial downloads, stale cached PDF fallback or archive overwrite.
 - One dispatch record per document, recipient and idempotency key. Only READY can queue email. Recheck role, authorized site, recipient, consent, profile and delivery window on dispatch. Reuse an existing message key on retry. An ambiguous provider outcome enters review until reconciled. A new intentional resend is a separate audited action. No XML or bearer links in generic events or logs.

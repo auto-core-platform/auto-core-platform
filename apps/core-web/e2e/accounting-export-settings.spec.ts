@@ -769,7 +769,7 @@ test.describe('Accounting export settings', () => {
       await page.goto('/settings/finance?subtab=accounting-export');
 
       const accounts = DE_SETTINGS.legalEntities.profile.stockAccounts;
-      const stock = page.getByLabel(accounts.stockLabel);
+      const stock = page.getByLabel(accounts.stockLabel, { exact: true });
       const counter = page.getByLabel(accounts.counterLabel);
       await stock.scrollIntoViewIfNeeded();
       await expect(stock).toBeVisible();

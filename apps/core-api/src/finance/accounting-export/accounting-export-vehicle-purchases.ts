@@ -1,0 +1,603 @@
+import { Prisma, PurchaseTaxCode } from '@prisma/client';
+import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  isBookedAsBill,
+  loadBilledSellerInvoiceKeys,
+} from '../../vehicle-stock/payables/vehicle-payable.queries.js';
+import { vatInGross } from '../../vehicle-stock/vehicle-tax.js';
+import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
+import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import { parseAllocation } from './accounting-export-booking-rows.js';
+import { computeSnapshotHash } from './accounting-export-hash.js';
+import {
+  buildExportDocumentDateFilter,
+  buildExportInstantFilter,
+} from './accounting-export-period.js';
+import { buildPurchaseInvoiceCandidate } from './accounting-export-purchase-invoices.js';
+import { REVERSAL_SUFFIX } from './accounting-export-write-off-ids.js';
+import type {
+  AccountingExportBlocker,
+  AccountingExportBlockerCode,
+  AccountingExportBookingRow,
+  AccountingExportCandidate,
+} from './accounting-export.types.js';
+
+/**
+ * AUT-4417: a received car is posted to the vehicle stock account against the seller, an offset clears the seller
+ * against the customer's debtor account. Each is exported exactly once; a cancellation after the export gets one
+ * counter booking. Trade-ins are not loaded: the sale invoice already books them.
+ */
+
+const STANDARD_VAT_PERCENT = { DE: 19, AT: 20 } as const;
+
+const PURCHASE_SELECT = {
+  id: true,
+  purchase_number: true,
+  purchase_price: true,
+  tax_basis: true,
+  received_at: true,
+  payable_cancelled_at: true,
+  export_booked_at: true,
+  export_reversed_at: true,
+  site_id: true,
+  vendor_id: true,
+  seller_invoice_number: true,
+  vendor: { select: { id: true, name: true, account_number: true } },
+  customer: {
+    select: { first_name: true, last_name: true, company_name: true },
+  },
+} satisfies Prisma.VehiclePurchaseSelect;
+
+export type ExportVehiclePurchase = Prisma.VehiclePurchaseGetPayload<{
+  select: typeof PURCHASE_SELECT;
+}>;
+
+const OFFSET_SELECT = {
+  id: true,
+  amount: true,
+  paid_at: true,
+  cancelled_at: true,
+  export_booked_at: true,
+  export_reversed_at: true,
+  vehicle_purchase: { select: PURCHASE_SELECT },
+  invoice_payment: {
+    select: {
+      invoice: {
+        select: {
+          invoice_number: true,
+          items: { select: { accounting_snapshot: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.VehiclePurchasePaymentSelect;
+
+export type ExportVehicleOffset = Prisma.VehiclePurchasePaymentGetPayload<{
+  select: typeof OFFSET_SELECT;
+}>;
+
+function sellerName(purchase: ExportVehiclePurchase): string {
+  if (purchase.vendor) return purchase.vendor.name;
+  const customer = purchase.customer;
+  return (
+    customer?.company_name ||
+    [customer?.first_name, customer?.last_name].filter(Boolean).join(' ')
+  );
+}
+
+/** Companies keep their own creditor number; private sellers share the configured account. */
+function sellerAccount(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): string {
+  return (
+    (purchase.vendor
+      ? purchase.vendor.account_number
+      : rules.vehiclePurchaseSellerAccount
+    )?.trim() ?? ''
+  );
+}
+
+function accountBlockers(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+  needsStockAccount: boolean,
+): { code: AccountingExportBlockerCode; message: string }[] {
+  const issues: { code: AccountingExportBlockerCode; message: string }[] = [];
+  if (needsStockAccount && !rules.vehiclePurchaseStockAccount) {
+    issues.push({
+      code: 'VEHICLE_STOCK_ACCOUNT_MISSING',
+      message: 'Vehicle stock account is missing in the export profile.',
+    });
+  }
+  if (ACCOUNT_NUMBER_PATTERN.test(sellerAccount(purchase, rules))) {
+    return issues;
+  }
+  issues.push(
+    purchase.vendor
+      ? {
+          code: 'MISSING_CREDITOR_ACCOUNT',
+          message: `Vendor ${purchase.vendor.name} has no numeric creditor account.`,
+        }
+      : {
+          code: 'VEHICLE_SELLER_ACCOUNT_MISSING',
+          message:
+            'Creditor account for private vehicle sellers is missing in the export profile.',
+        },
+  );
+  return issues;
+}
+
+type PlainBooking = {
+  id: string;
+  kind: 'VEHICLE_PURCHASE' | 'VEHICLE_PURCHASE_OFFSET';
+  number: string;
+  date: string;
+  amount: Prisma.Decimal;
+  account: string;
+  counterAccount: string;
+  text: string;
+};
+
+/** One booking without tax: `account` is debited (S) against `counterAccount`. */
+function plainRow(booking: PlainBooking): AccountingExportBookingRow {
+  return {
+    documentId: booking.id,
+    documentKind: booking.kind,
+    documentNumber: booking.number,
+    documentDate: booking.date,
+    lineId: booking.id,
+    polarity: 'S',
+    net: booking.amount.toFixed(2),
+    tax: '0.00',
+    taxRate: '0.00',
+    gross: booking.amount.toFixed(2),
+    debtorAccount: booking.account,
+    revenueAccount: booking.counterAccount,
+    buKey: null,
+    bookingText: booking.text.slice(0, 60),
+  };
+}
+
+const POLARITY_REVERSED = { S: 'H', H: 'S' } as const;
+
+function asReversal(
+  candidate: AccountingExportCandidate,
+): AccountingExportCandidate {
+  const id = `${candidate.id}${REVERSAL_SUFFIX}`;
+  return {
+    ...candidate,
+    id,
+    snapshotHash: computeSnapshotHash({ reversal: candidate.snapshotHash }),
+    rows: candidate.rows.map((row) => ({
+      ...row,
+      documentId: id,
+      polarity: POLARITY_REVERSED[row.polarity],
+      bookingText: `Storno ${row.bookingText}`.slice(0, 60),
+    })),
+    blockers: candidate.blockers.map((blocker) => ({
+      ...blocker,
+      documentId: id,
+    })),
+    grossTotal: candidate.grossTotal
+      ? new Prisma.Decimal(candidate.grossTotal).neg().toFixed(2)
+      : null,
+  };
+}
+
+function toBlockers(
+  issues: { code: AccountingExportBlockerCode; message: string }[],
+  candidate: Pick<AccountingExportCandidate, 'id' | 'kind' | 'number'>,
+): AccountingExportBlocker[] {
+  return issues.map((issue) => ({
+    ...issue,
+    documentId: candidate.id,
+    documentKind: candidate.kind,
+    documentNumber: candidate.number,
+  }));
+}
+
+/** VAT shown on the seller's invoice (input tax) and EU acquisitions are booked like a supplier bill. */
+function taxedPurchaseCandidate(
+  purchase: ExportVehiclePurchase,
+  date: string,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const gross = purchase.purchase_price;
+  const intraCommunity = purchase.tax_basis === 'EU_TAX_FREE';
+  const rate = new Prisma.Decimal(
+    intraCommunity ? 0 : STANDARD_VAT_PERCENT[rules.countryIso],
+  );
+  const net = intraCommunity ? gross : gross.minus(vatInGross(gross, rate));
+  const stockAccount = rules.vehiclePurchaseStockAccount;
+  const candidate = buildPurchaseInvoiceCandidate(
+    {
+      invoice: {
+        id: purchase.id,
+        vendor_invoice_number: purchase.purchase_number,
+        invoice_date: new Date(`${date}T00:00:00.000Z`),
+        total_amount: gross,
+        legal_entity_id: null,
+        vendor: {
+          id: purchase.vendor?.id ?? '',
+          name: sellerName(purchase),
+          account_number: sellerAccount(purchase, rules),
+        },
+        lines: [
+          {
+            id: purchase.id,
+            quantity: new Prisma.Decimal(1),
+            unit_price: net,
+            tax_rate: rate,
+            tax_code: intraCommunity
+              ? PurchaseTaxCode.INTRA_COMMUNITY
+              : PurchaseTaxCode.DOMESTIC,
+            line_total: gross,
+            purchase_order_item: null,
+          },
+        ],
+      },
+      // The entity comes from the purchase's site, so it is never missing here.
+      legalEntityId: purchase.id,
+      siteId: purchase.site_id,
+    },
+    {
+      ...rules,
+      purchaseExpenseAccount: stockAccount,
+      supportsPurchaseInvoices:
+        rules.supportsPurchaseInvoices || Boolean(stockAccount),
+    },
+  );
+  const blockers = toBlockers(accountBlockers(purchase, rules, true), {
+    id: purchase.id,
+    kind: 'VEHICLE_PURCHASE',
+    number: purchase.purchase_number,
+  });
+  // The account blockers name the missing setting; the generic creditor blocker would repeat one.
+  const others = candidate.blockers
+    .filter((entry) => entry.code !== 'MISSING_CREDITOR_ACCOUNT')
+    .map((entry) => ({ ...entry, documentKind: 'VEHICLE_PURCHASE' as const }));
+  const all = [...blockers, ...others];
+  return {
+    ...candidate,
+    kind: 'VEHICLE_PURCHASE',
+    vendorId: purchase.vendor?.id,
+    blockers: all,
+    rows:
+      all.length > 0
+        ? []
+        : candidate.rows.map((row) => ({
+            ...row,
+            bookingText: `FZ ${purchase.purchase_number}`,
+          })),
+  };
+}
+
+function untaxedPurchaseCandidate(
+  purchase: ExportVehiclePurchase,
+  date: string,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const head = {
+    id: purchase.id,
+    kind: 'VEHICLE_PURCHASE' as const,
+    number: purchase.purchase_number,
+  };
+  const blockers = toBlockers(accountBlockers(purchase, rules, true), head);
+  return {
+    ...head,
+    date,
+    siteId: purchase.site_id ?? '',
+    snapshotHash: computeSnapshotHash({
+      id: purchase.id,
+      date,
+      total: purchase.purchase_price.toFixed(2),
+      creditor: sellerAccount(purchase, rules),
+      account: rules.vehiclePurchaseStockAccount ?? '',
+    }),
+    rows:
+      blockers.length > 0
+        ? []
+        : [
+            plainRow({
+              ...head,
+              date,
+              amount: purchase.purchase_price,
+              account: rules.vehiclePurchaseStockAccount!,
+              counterAccount: sellerAccount(purchase, rules),
+              text: `FZ ${purchase.purchase_number}`,
+            }),
+          ],
+    blockers,
+    partyName: sellerName(purchase),
+    vendorId: purchase.vendor?.id,
+    grossTotal: purchase.purchase_price.neg().toFixed(2),
+  };
+}
+
+export function buildVehiclePurchaseCandidate(
+  purchase: ExportVehiclePurchase,
+  isReversal: boolean,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const date = calendarDateInTimeZone(
+    isReversal ? purchase.payable_cancelled_at! : purchase.received_at!,
+  );
+  const taxed =
+    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
+  const candidate = taxed
+    ? taxedPurchaseCandidate(purchase, date, rules)
+    : untaxedPurchaseCandidate(purchase, date, rules);
+  return isReversal ? asReversal(candidate) : candidate;
+}
+
+export function buildVehicleOffsetCandidate(
+  offset: ExportVehicleOffset,
+  isReversal: boolean,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const purchase = offset.vehicle_purchase;
+  const invoice = offset.invoice_payment?.invoice;
+  const debtorAccount =
+    invoice?.items
+      .map((item) => parseAllocation(item.accounting_snapshot)?.debtorAccount)
+      .find(Boolean) ?? '';
+  const date = isReversal
+    ? calendarDateInTimeZone(offset.cancelled_at!)
+    : offset.paid_at.toISOString().slice(0, 10);
+  const head = {
+    id: offset.id,
+    kind: 'VEHICLE_PURCHASE_OFFSET' as const,
+    number: purchase.purchase_number,
+  };
+  const issues = accountBlockers(purchase, rules, false);
+  if (!debtorAccount) {
+    issues.push({
+      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      message: `Invoice ${invoice?.invoice_number ?? ''} has no frozen debtor account.`,
+    });
+  }
+  const blockers = toBlockers(issues, head);
+  const candidate: AccountingExportCandidate = {
+    ...head,
+    date,
+    siteId: purchase.site_id ?? '',
+    snapshotHash: computeSnapshotHash({
+      id: offset.id,
+      date,
+      total: offset.amount.toFixed(2),
+      creditor: sellerAccount(purchase, rules),
+      debtorAccount,
+    }),
+    rows:
+      blockers.length > 0
+        ? []
+        : [
+            plainRow({
+              ...head,
+              date,
+              amount: offset.amount,
+              account: sellerAccount(purchase, rules),
+              counterAccount: debtorAccount,
+              text: `Verr. ${purchase.purchase_number} ${invoice?.invoice_number ?? ''}`,
+            }),
+          ],
+    blockers,
+    partyName: sellerName(purchase),
+    vendorId: purchase.vendor?.id,
+    grossTotal: offset.amount.toFixed(2),
+  };
+  return isReversal ? asReversal(candidate) : candidate;
+}
+
+function entityPurchaseWhere(
+  tenantId: string,
+  legalEntityId: string,
+): Prisma.VehiclePurchaseWhereInput {
+  return {
+    tenant_id: tenantId,
+    site: { legal_entity_id: legalEntityId },
+  };
+}
+
+async function findExportPurchases(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+) {
+  const range = buildExportInstantFilter(dateFrom, dateTo);
+  const sites = await prisma.site.findMany({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: { id: true },
+  });
+  const siteIds = sites.map((site) => site.id);
+  const base: Prisma.VehiclePurchaseWhereInput = {
+    tenant_id: tenantId,
+    acquisition_kind: 'DIRECT',
+    payable_due_date: { not: null },
+  };
+  const [booked, reversed] = await Promise.all([
+    // Cancelled before any export: nothing to book and nothing to take back.
+    prisma.vehiclePurchase.findMany({
+      where: {
+        ...base,
+        site_id: { in: siteIds },
+        received_at: range,
+        payable_cancelled_at: null,
+      },
+      select: PURCHASE_SELECT,
+      orderBy: [{ received_at: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.vehiclePurchase.findMany({
+      where: {
+        ...base,
+        site_id: { in: siteIds },
+        payable_cancelled_at: range,
+        export_booked_at: { not: null },
+      },
+      select: PURCHASE_SELECT,
+      orderBy: [{ payable_cancelled_at: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
+  const keys = await loadBilledSellerInvoiceKeys(prisma, tenantId, booked);
+  return {
+    booked: booked.filter((purchase) => !isBookedAsBill(keys, purchase)),
+    reversed,
+  };
+}
+
+async function findExportOffsets(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+) {
+  const base: Prisma.VehiclePurchasePaymentWhereInput = {
+    tenant_id: tenantId,
+    method: 'OFFSET',
+    vehicle_purchase: entityPurchaseWhere(tenantId, legalEntityId),
+  };
+  const [booked, reversed] = await Promise.all([
+    prisma.vehiclePurchasePayment.findMany({
+      where: {
+        ...base,
+        paid_at: buildExportDocumentDateFilter(dateFrom, dateTo),
+        cancelled_at: null,
+      },
+      select: OFFSET_SELECT,
+      orderBy: [{ paid_at: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.vehiclePurchasePayment.findMany({
+      where: {
+        ...base,
+        cancelled_at: buildExportInstantFilter(dateFrom, dateTo),
+        export_booked_at: { not: null },
+      },
+      select: OFFSET_SELECT,
+      orderBy: [{ cancelled_at: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
+  return { booked, reversed };
+}
+
+export async function loadVehiclePurchaseCandidates(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+  rules: AccountingExportAllocationRules,
+): Promise<AccountingExportCandidate[]> {
+  const [purchases, offsets] = await Promise.all([
+    findExportPurchases(prisma, tenantId, legalEntityId, dateFrom, dateTo),
+    findExportOffsets(prisma, tenantId, legalEntityId, dateFrom, dateTo),
+  ]);
+  const written = (candidate: AccountingExportCandidate, at: Date | null) =>
+    at ? { ...candidate, alreadyExported: true } : candidate;
+  return [
+    ...purchases.booked.map((row) =>
+      written(
+        buildVehiclePurchaseCandidate(row, false, rules),
+        row.export_booked_at,
+      ),
+    ),
+    ...purchases.reversed.map((row) =>
+      written(
+        buildVehiclePurchaseCandidate(row, true, rules),
+        row.export_reversed_at,
+      ),
+    ),
+    ...offsets.booked.map((row) =>
+      written(
+        buildVehicleOffsetCandidate(row, false, rules),
+        row.export_booked_at,
+      ),
+    ),
+    ...offsets.reversed.map((row) =>
+      written(
+        buildVehicleOffsetCandidate(row, true, rules),
+        row.export_reversed_at,
+      ),
+    ),
+  ];
+}
+
+/** Site ids of the entity's vehicle bookings in the period (export scope check). */
+export async function listVehiclePurchaseSiteIds(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+): Promise<string[]> {
+  const [purchases, offsets] = await Promise.all([
+    findExportPurchases(prisma, tenantId, legalEntityId, dateFrom, dateTo),
+    findExportOffsets(prisma, tenantId, legalEntityId, dateFrom, dateTo),
+  ]);
+  return [
+    ...purchases.booked,
+    ...purchases.reversed,
+    ...[...offsets.booked, ...offsets.reversed].map(
+      (offset) => offset.vehicle_purchase,
+    ),
+  ].flatMap((purchase) => (purchase.site_id ? [purchase.site_id] : []));
+}
+
+/** Marks what a run wrote, so it is never written again; `false` when another run claimed one first. */
+export async function markVehicleBookingsExported(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  candidates: readonly AccountingExportCandidate[],
+  exportedAt: Date,
+): Promise<boolean> {
+  const idsOf = (kind: AccountingExportCandidate['kind'], reversal: boolean) =>
+    candidates
+      .filter(
+        (candidate) =>
+          candidate.kind === kind &&
+          candidate.id.endsWith(REVERSAL_SUFFIX) === reversal &&
+          candidate.rows.length > 0,
+      )
+      .map((candidate) => candidate.id.replace(REVERSAL_SUFFIX, ''));
+  const claims = [
+    {
+      model: 'purchase',
+      ids: idsOf('VEHICLE_PURCHASE', false),
+      field: 'export_booked_at',
+    },
+    {
+      model: 'purchase',
+      ids: idsOf('VEHICLE_PURCHASE', true),
+      field: 'export_reversed_at',
+    },
+    {
+      model: 'offset',
+      ids: idsOf('VEHICLE_PURCHASE_OFFSET', false),
+      field: 'export_booked_at',
+    },
+    {
+      model: 'offset',
+      ids: idsOf('VEHICLE_PURCHASE_OFFSET', true),
+      field: 'export_reversed_at',
+    },
+  ] as const;
+  for (const claim of claims) {
+    if (claim.ids.length === 0) continue;
+    const where = {
+      tenant_id: tenantId,
+      id: { in: [...claim.ids] },
+      [claim.field]: null,
+    };
+    const data = { [claim.field]: exportedAt };
+    const updated =
+      claim.model === 'purchase'
+        ? await tx.vehiclePurchase.updateMany({ where, data })
+        : await tx.vehiclePurchasePayment.updateMany({ where, data });
+    if (updated.count !== claim.ids.length) return false;
+  }
+  return true;
+}

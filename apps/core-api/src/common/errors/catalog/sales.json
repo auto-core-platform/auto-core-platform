@@ -137,6 +137,15 @@
     "public": true,
     "note": "AS-5c sales picks (AUT-1203). The sales order screen shows the message inline."
   },
+  "SALES_ORDER_QUANTITY_UNBILLED": {
+    "en": "Less is billed than ordered.",
+    "de": "Es wird weniger verrechnet als bestellt.",
+    "public": true,
+    "structuredParams": [
+      "unbilledLines"
+    ],
+    "note": "AUT-4437: issuing needs the confirmation that the unbilled order quantity is dropped."
+  },
   "SALES_STOCK_INSUFFICIENT": {
     "en": "{{itemNo}}: {{requested}} needed, {{available}} available.",
     "de": "{{itemNo}}: {{requested}} benötigt, {{available}} verfügbar.",

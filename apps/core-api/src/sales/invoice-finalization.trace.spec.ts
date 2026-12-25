@@ -137,6 +137,7 @@ describe('InvoiceFinalizationService span', () => {
       snapshotCommit,
       inventoryValuationService,
       stockMoveService,
+      { recordTenantMutation: jest.fn() } as never,
     );
 
     await service.finalizeInTransaction(
@@ -166,6 +167,7 @@ describe('InvoiceFinalizationService span', () => {
       snapshotCommit,
       inventoryValuationService,
       stockMoveService,
+      { recordTenantMutation: jest.fn() } as never,
     );
 
     await expect(
@@ -185,6 +187,7 @@ describe('InvoiceFinalizationService span', () => {
       snapshotCommit,
       inventoryValuationService,
       stockMoveService,
+      { recordTenantMutation: jest.fn() } as never,
     );
 
     await expect(

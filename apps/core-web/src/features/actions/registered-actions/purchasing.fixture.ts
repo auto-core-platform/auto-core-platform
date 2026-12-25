@@ -13,6 +13,7 @@ import {
   createVendorDetailActions,
   createVendorListActions,
 } from '../purchasing-vendor-actions'
+import { createVehiclePayableActions } from '../vehicle-payable-actions'
 import { createVendorCreditNoteActions } from '../vendor-credit-note-actions'
 
 const t = ((key: string) => key) as TFunction<'finance'>
@@ -28,6 +29,7 @@ export const registeredPurchasingActions = () => [
   // The detail page deletes with the same id as the list, so it counts only once.
   ...Object.values(createPurchaseOrderDetailActions(t)).filter((action) => action.id !== ENTITY_ACTION_IDS.purchaseOrderDelete),
   ...Object.values(createPurchaseOrderListActions(t)),
+  ...Object.values(createVehiclePayableActions(t)),
   ...Object.values(createVendorCreditNoteActions(t)),
   ...Object.values(createVendorDetailActions(t)),
   ...Object.values(createVendorListActions(t)),

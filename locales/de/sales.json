@@ -462,7 +462,12 @@
       "title": "Rechnung ausstellen?",
       "description": "Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht. Danach ist der Entwurf nicht mehr bearbeitbar.",
       "confirm": "Rechnung ausstellen",
-      "finalizing": "Rechnung wird ausgestellt…"
+      "finalizing": "Rechnung wird ausgestellt…",
+      "unbilled": {
+        "title": "Wird gestrichen und nie verrechnet:",
+        "line": "{{name}}: {{missing}} von {{ordered}} fehlen",
+        "confirm": "Rest streichen & ausstellen"
+      }
     },
     "partSearch": {
       "title": "Lager durchsuchen",

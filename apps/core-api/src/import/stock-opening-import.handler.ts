@@ -17,7 +17,10 @@ import type { DryRunRowResult, ImportJobTotals } from './import.types.js';
 import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 import { applyStockOpeningRow } from './stock-opening-import.apply.js';
 import { planStockOpeningDryRun } from './stock-opening-import.dry-run.js';
-import { addStockValueTotals } from './stock-opening-import.totals.js';
+import {
+  addOtherDateTotals,
+  addStockValueTotals,
+} from './stock-opening-import.totals.js';
 
 /** Opening stock imports (canonical stock_opening.csv) posted as INITIAL_BALANCE ledger entries. */
 export class StockOpeningImportHandler extends RowByRowImportHandler {
@@ -50,7 +53,7 @@ export class StockOpeningImportHandler extends RowByRowImportHandler {
       stock_value_control?: string;
     }>(this.prisma, input.tenantId, input.jobId);
     const totals = addStockValueTotals(
-      input.totals,
+      addOtherDateTotals(input.totals, input.rows),
       input.rows,
       options.stock_value_control ?? null,
     );

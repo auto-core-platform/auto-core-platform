@@ -6,6 +6,7 @@ import { changeUiLanguage } from '@/lib/i18n'
 import deSettings from '../../../../../../locales/de/settings.json'
 
 import { DataImportDryRunStep, type DataImportDryRunStepProps } from './data-import-dry-run-step'
+import { DataImportDryRunTotalsBadges } from './data-import-dry-run-step-panels'
 import { DEFAULT_IMPORT_OPTIONS } from './import-wizard-logic'
 
 const di = deSettings.dataImport.dryRun
@@ -139,5 +140,29 @@ describe('DataImportDryRunStep supplier price list', () => {
     cleanup()
     renderSupplierStep({}, { use_as_part_price: true })
     expect(screen.getByText(di.rerunRequired)).toBeInTheDocument()
+  })
+})
+
+describe('DataImportDryRunStep opening stock of another date (AUT-4482)', () => {
+  afterEach(cleanup)
+
+  function renderTotals(totals: Partial<ImportJob['totals']>) {
+    const value = job(2)
+    return render(<DataImportDryRunTotalsBadges job={{ ...value, totals: { ...value.totals, ...totals } }} />)
+  }
+
+  it.each([
+    ['de', 'Anfangsbestand vom 2026-03-01 vorhanden. Zeilen: 2'],
+    ['en', 'Opening stock of 2026-03-01 exists. Rows: 2'],
+  ] as const)('WHEN rows are refused for an earlier opening THEN the summary names its date in %s', async (locale, text) => {
+    await changeUiLanguage(locale)
+    renderTotals({ opening_other_date: { rows: 2, cutover_dates: ['2026-03-01'] } })
+    expect(screen.getByTestId('opening-other-date')).toHaveTextContent(text)
+    await changeUiLanguage('de')
+  })
+
+  it('WHEN no row is refused for an earlier opening THEN the summary has no such line', () => {
+    renderTotals({})
+    expect(screen.queryByTestId('opening-other-date')).toBeNull()
   })
 })

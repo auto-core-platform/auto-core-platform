@@ -71,7 +71,31 @@ export class WorkshopMechanicFindingDto {
   created_at!: string;
 }
 
+/** One photo or video a mechanic uploaded for a task of the order, sent as a finding or not. */
+export class WorkshopJobMediaDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  workshop_task_id!: string;
+
+  @ApiProperty()
+  mime_type!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  caption!: string | null;
+
+  @ApiProperty({ description: 'Short-lived signed URL; empty if unavailable.' })
+  read_url!: string;
+
+  @ApiProperty({ description: 'Carried by a finding that was not rejected.' })
+  sent_as_finding!: boolean;
+}
+
 export class WorkshopMechanicFindingListResponseDto {
   @ApiProperty({ type: [WorkshopMechanicFindingDto] })
   data!: WorkshopMechanicFindingDto[];
+
+  @ApiProperty({ type: [WorkshopJobMediaDto] })
+  job_media!: WorkshopJobMediaDto[];
 }

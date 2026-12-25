@@ -28,6 +28,8 @@ import { PayablesSummary } from './PayablesSummary'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { usePageWithinList } from './use-page-within-list'
+import { PayablesTypeSwitch } from './PayablesTypeSwitch'
+import { VehiclePayablesView } from './vehicle-payables/VehiclePayablesView'
 
 const DEFAULT_PAGE_SIZE = 10
 
@@ -36,12 +38,30 @@ function withColumnFilter(previous: ColumnFiltersState, id: string, value: strin
   return value ? [...rest, { id, value }] : rest
 }
 
-/** Open incoming bills: only posted bills with an open amount, so the status is fixed to POSTED. */
+/** Payables: supplier bills, or vehicle purchases as their own type (`?type=vehicle`, AUT-4417). */
 export default function PayablesPage() {
   const { t } = useTranslation('finance')
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
+  const vehicle = new URLSearchParams(useLocation().search).get('type') === 'vehicle'
+  return (
+    <>
+      <div className={PAGE_HEADER_ROW}>
+        <div className='min-w-0'>
+          <h1 className='text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
+          <ListSiteScopeNote />
+        </div>
+      </div>
+      <PayablesTypeSwitch vehicle={vehicle} />
+      {vehicle ? <VehiclePayablesView /> : <BillPayables />}
+    </>
+  )
+}
+
+/** Open incoming bills: only posted bills with an open amount, so the status is fixed to POSTED. */
+function BillPayables() {
+  const { t } = useTranslation('finance')
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -91,12 +111,6 @@ export default function PayablesPage() {
 
   return (
     <>
-      <div className={PAGE_HEADER_ROW}>
-        <div className='min-w-0'>
-          <h1 className='text-2xl font-semibold tracking-tight'>{t('payables.title')}</h1>
-          <ListSiteScopeNote />
-        </div>
-      </div>
       <PayablesSummary query={queryParams} onSelectDue={setDueFilter} />
       <DataTable
         columns={columns}

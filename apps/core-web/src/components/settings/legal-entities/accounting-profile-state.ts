@@ -37,6 +37,8 @@ export type ProfileFormState = {
   rzlSteuercodeVat13: string
   rzlSteuercodeVat10: string
   purchaseExpenseAccount: string
+  vehiclePurchaseStockAccount: string
+  vehiclePurchaseSellerAccount: string
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
@@ -48,6 +50,8 @@ export type ProfileFormState = {
 
 const ACCOUNT_PARAM_KEYS = [
   'purchaseExpenseAccount',
+  'vehiclePurchaseStockAccount',
+  'vehiclePurchaseSellerAccount',
   'stockAdjustmentStockAccount',
   'stockAdjustmentAccount',
   'roundingAccount',
@@ -61,6 +65,8 @@ function splitAccountParams(params: AccountingSerializerParams) {
   delete rest.datev
   const accounts = {
     purchaseExpenseAccount: '',
+    vehiclePurchaseStockAccount: '',
+    vehiclePurchaseSellerAccount: '',
     stockAdjustmentStockAccount: '',
     stockAdjustmentAccount: '',
     roundingAccount: '',
@@ -132,6 +138,8 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   const base: AccountingSerializerParams = {
     ...form.serializerParamsRest,
     purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
+    vehiclePurchaseStockAccount: blankToNull(form.vehiclePurchaseStockAccount),
+    vehiclePurchaseSellerAccount: blankToNull(form.vehiclePurchaseSellerAccount),
     stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
     stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
     roundingAccount: blankToNull(form.roundingAccount),

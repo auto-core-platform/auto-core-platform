@@ -1,3 +1,5 @@
+import type { FiskalyAccountRef } from '../common/fiskaly/fiskaly-credentials.js';
+
 export type FiskalySignAtProviderResult =
   | {
       kind: 'http';
@@ -12,12 +14,14 @@ export type FiskalySignAtProviderResult =
 
 export interface FiskalySignAtProvider {
   signReceipt(params: {
+    account: FiskalyAccountRef;
     cashRegisterId: string;
     receiptId: string;
     body: Record<string, unknown>;
   }): Promise<FiskalySignAtProviderResult>;
 
   retrieveReceipt(params: {
+    account: FiskalyAccountRef;
     cashRegisterId: string;
     receiptId: string;
   }): Promise<FiskalySignAtProviderResult>;

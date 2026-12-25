@@ -130,6 +130,14 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsUUID()
   catalogItemId?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Standard fee of a new FEE line picked from the line search.',
+  })
+  @IsOptional()
+  @IsUUID()
+  standardFeeId?: string;
+
   @ApiPropertyOptional({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
   @IsOptional()
   @IsNumber()

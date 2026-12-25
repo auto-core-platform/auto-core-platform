@@ -21,6 +21,18 @@ export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey })
 }
 
+/**
+ * AUT-4465: accepting an appointment answers with the same order. The check-in page reads the stored detail, which
+ * stays fresh for a while, so it takes the new plain values at once. The answer has fewer fields than the detail
+ * (tracked hours, approval limit check): nested values wait for the reload.
+ */
+function updateStoredOrderDetail(queryClient: QueryClient, order: WorkshopOrder) {
+  const queryKey = workshopKeys.order(order.id)
+  const plain = Object.entries(order).filter(([, value]) => value === null || ['string', 'number', 'boolean'].includes(typeof value))
+  queryClient.setQueryData<WorkshopOrder>(queryKey, (cached) => cached && { ...cached, ...Object.fromEntries(plain) })
+  void queryClient.invalidateQueries({ queryKey })
+}
+
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -35,6 +47,7 @@ export const useCreateWorkshopOrder = () => {
       return normalizeOrder(json)
     },
     onSuccess: (order) => {
+      updateStoredOrderDetail(queryClient, order)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       // The infinite list never refetches by itself: invalidation offers "Liste aktualisieren" (ADR-0035 §7).
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })

@@ -43,7 +43,7 @@ import { AccountingMappingRulesList } from './legal-entities/accounting-mapping-
 import {
   AccountingSystemFields,
   PurchaseExpenseAccountField,
-  StockAdjustmentAccountFields,
+  StockAdjustmentAccountFields, VehiclePurchaseAccountFields,
 } from './legal-entities/accounting-profile-fields'
 import {
   DATEV_PROFILE_CODE,
@@ -363,6 +363,14 @@ export function LegalEntityAccountingProfileForm({
         systemCountry={findAccountingSystem(form.profileCode)?.country}
         account={form.roundingAccount}
         steuercode={form.roundingSteuercode}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
+
+      <VehiclePurchaseAccountFields
+        profileCode={form.profileCode}
+        stockAccount={form.vehiclePurchaseStockAccount}
+        sellerAccount={form.vehiclePurchaseSellerAccount}
+        errors={fieldErrors}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 

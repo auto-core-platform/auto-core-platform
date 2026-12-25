@@ -1,0 +1,53 @@
+import type { TaskLineItemInput } from './useWorkshopTaskLineItems'
+
+/** The lines as the last save left them; `count` tells whether that answer came after an edit was made. */
+export type SavedLines = { count: number; lineItems: TaskLineItemInput[] }
+
+export function nextSavedLines(previous: SavedLines | undefined, lineItems: TaskLineItemInput[] = []): SavedLines {
+  return { count: (previous?.count ?? 0) + 1, lineItems }
+}
+
+/** The edited lines, rebased when a save answered after the edit was made. */
+export function linesToSend(
+  saved: SavedLines | undefined,
+  edit: { savedCount: number; seen: TaskLineItemInput[]; next: TaskLineItemInput[] },
+): TaskLineItemInput[] {
+  if (!saved || saved.count <= edit.savedCount) return edit.next
+  return rebaseStandardFeeLines(edit.seen, edit.next, saved.lineItems)
+}
+
+/** The values a user can change on a fee line. */
+const USER_FIELDS = ['qty', 'unitPrice', 'grossUnitPrice', 'description', 'taxRate', 'taxReason'] as const
+
+function isUnchanged(seen: TaskLineItemInput, next: TaskLineItemInput): boolean {
+  return USER_FIELDS.every((field) => (seen[field] ?? null) === (next[field] ?? null))
+}
+
+/**
+ * The server adds, resizes and removes standard fee lines while it saves (AUT-4070). A list edited before that
+ * answer arrived would undo those changes, so it takes them over; what the user changed or removed stays theirs.
+ *
+ * @param seen the lines on screen when the user made the edit
+ * @param next the edited lines
+ * @param saved the lines as the previous save left them
+ */
+function rebaseStandardFeeLines(
+  seen: TaskLineItemInput[],
+  next: TaskLineItemInput[],
+  saved: TaskLineItemInput[],
+): TaskLineItemInput[] {
+  const seenById = new Map(seen.map((line) => [line.id, line]))
+  const savedById = new Map(saved.map((line) => [line.id, line]))
+
+  const kept = next.flatMap((line) => {
+    const before = seenById.get(line.id)
+    if (!line.id || !before?.standardFeeId) return [line]
+    const current = savedById.get(line.id)
+    if (current) return [isUnchanged(before, line) ? current : line]
+    // Gone on the server: an automatic fee whose trigger was removed.
+    return before.standardFeeAuto ? [] : [line]
+  })
+  const added = saved.filter((line) => line.standardFeeAuto && !seenById.has(line.id))
+
+  return [...kept, ...added]
+}

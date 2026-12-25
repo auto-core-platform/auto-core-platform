@@ -77,7 +77,7 @@ export function buildSnapshot(
 
 type Operators = { fnArray: number[]; argsArray: unknown[] };
 
-/** Filled paths and the fill colour of every text run, in PDF points from the page bottom. */
+/** Filled and outlined paths and the fill colour of every text run, in PDF points from the page bottom. */
 function readFills({ fnArray, argsArray }: Operators) {
   const shapes: {
     fill: string;
@@ -85,6 +85,7 @@ function readFills({ fnArray, argsArray }: Operators) {
     width: number;
     height: number;
   }[] = [];
+  const outlines: { y: number; width: number; height: number }[] = [];
   const textFills = new Map<string, string>();
   const stack: { fill: string; y: number }[] = [];
   let state = { fill: '#000000', y: 0 };
@@ -102,6 +103,9 @@ function readFills({ fnArray, argsArray }: Operators) {
         width: x1 - x0,
         height: y1 - y0,
       });
+    } else if (fn === OPS.constructPath && args[0] === OPS.stroke) {
+      const [x0, y0, x1, y1] = args[2] as [number, number, number, number];
+      outlines.push({ y: state.y, width: x1 - x0, height: y1 - y0 });
     } else if (fn === OPS.showText) {
       const glyphs = args[0] as ({ unicode?: string } | number)[];
       textFills.set(
@@ -112,7 +116,7 @@ function readFills({ fnArray, argsArray }: Operators) {
       );
     }
   });
-  return { shapes, textFills };
+  return { shapes, outlines, textFills };
 }
 
 /** Page texts, fills, painted image count and the fonts of every page. */

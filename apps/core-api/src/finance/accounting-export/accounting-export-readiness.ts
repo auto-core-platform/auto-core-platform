@@ -101,6 +101,9 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   // Supplier credit notes have no page of their own; they are listed under payables.
   VENDOR_CREDIT_NOTE: '/finance/payables',
   WRITE_OFF: '/sales/invoices/:id',
+  // Payables are listed on the payables page, under the vehicle purchase type.
+  VEHICLE_PURCHASE: '/finance/payables?type=vehicle',
+  VEHICLE_PURCHASE_OFFSET: '/finance/payables?type=vehicle',
 };
 
 export function accountingExportDocumentHref(
@@ -153,6 +156,8 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   PURCHASE_INVOICE: 'purchase invoice',
   VENDOR_CREDIT_NOTE: 'supplier credit note',
   WRITE_OFF: 'write-off',
+  VEHICLE_PURCHASE: 'vehicle purchase',
+  VEHICLE_PURCHASE_OFFSET: 'vehicle purchase offset',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.

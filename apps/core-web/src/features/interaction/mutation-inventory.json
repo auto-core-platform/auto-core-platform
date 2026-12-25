@@ -16,6 +16,27 @@
       "serverConfirmedReason": "Records that the GDPR reply was sent; this is audit evidence and only counts once the server has stored it."
     },
     {
+      "operationId": "vehiclePayable.recordPayment",
+      "owningHook": "useRecordVehiclePayment",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A payment books money against a purchase; the server checks the open amount under a lock."
+    },
+    {
+      "operationId": "vehiclePayable.cancelPayment",
+      "owningHook": "useCancelVehiclePayment",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a payment reopens the payable and, for an offset, the sales invoice; only the server can decide that."
+    },
+    {
+      "operationId": "vehiclePayable.uploadContract",
+      "owningHook": "useUploadVehicleContract",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
+    },
+    {
       "operationId": "vendorCreditNote.create",
       "owningHook": "useCreateVendorCreditNote",
       "sourceFile": "api/vendor-credit-notes.ts",
@@ -364,6 +385,13 @@
       "sourceFile": "api/labor.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Price group codes are unique per tenant; the server validates the code and answers with the saved group before the list shows it."
+    },
+    {
+      "operationId": "standard-fee.save",
+      "owningHook": "useSaveStandardFee",
+      "sourceFile": "api/standard-fees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the VAT rate, revenue group, triggers and sites and answers with the saved fee before the list shows it."
     },
     {
       "operationId": "labor.operation.save",
