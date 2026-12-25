@@ -156,7 +156,9 @@ describe('PurchaseReceiptService', () => {
     mockAtpService.reserveOnHand.mockReset().mockResolvedValue(undefined);
     mockPrismaService.workshopTask.updateMany.mockReset();
     mockPrismaService.workshopOrder.findMany.mockReset().mockResolvedValue([]);
-    mockPrismaService.workshopOrder.updateMany.mockReset();
+    mockPrismaService.workshopOrder.updateMany
+      .mockReset()
+      .mockResolvedValue({ count: 1 });
     mockPrismaService.storageLocation.findFirst.mockReset();
     mockPrismaService.storageLocation.findMany.mockReset();
     mockPrismaService.storageLocation.create.mockReset();
