@@ -26,7 +26,7 @@ ACP replaces the old system of a dealership. ACP writes invoices, keeps stock, p
 
 ACP already creates booking files. The code was checked on 2026-12-25:
 
-- The export covers sales invoices, credit notes, stock corrections, supplier invoices, supplier credits and write-offs (`apps/core-api/src/finance/accounting-export/accounting-export.types.ts`).
+- The export covers sales invoices, credit notes, stock corrections, supplier invoices, supplier credits, write-offs, purchases of cars and their offsets (`apps/core-api/src/finance/accounting-export/accounting-export.types.ts`).
 - Only the DATEV profile is released. RZL and BMD are switched off by default until they are tested (`apps/core-api/src/finance/accounting-profile/accounting-profile.codes.ts`, `bmd-profile.codes.ts`).
 - Several kinds of business events never reach the accounting program. The [table below](#business-events) lists them.
 
@@ -68,7 +68,7 @@ ACP already creates booking files. The code was checked on 2026-12-25:
 | Event | State | Evidence and issue |
 |---|---|---|
 | Sales invoices (parts, workshop) | Exported | `accounting-export-candidates.ts`. RZL and BMD: only standard VAT; 0 % is left out or blocked (`accounting-export-allocation-rules.ts`), planned in AUT-3330 |
-| Vehicle sale, standard VAT | Exported | same |
+| Vehicle sale, standard VAT | Exported; with a trade-in for DATEV only, **blocked for RZL and BMD** | same, and `accounting-export-trade-in.ts` (AUT-4507) |
 | Vehicle sale, margin scheme, also with trade-in | Exported for DATEV if switched on; **missing for RZL and BMD** | `accounting-export-margin.ts`, `accounting-export-left-out.ts` |
 | Customer credit notes and their reversal | Exported | kinds `CREDIT_NOTE`, `CREDIT_NOTE_REVERSAL` |
 | **Period of supply** when it differs from the invoice date | **Missing** | The DATEV column `Leistungsdatum` exists (`datev-format.constants.ts`) but stays empty (`datev-serializer.ts`) |
@@ -104,7 +104,8 @@ ACP already creates booking files. The code was checked on 2026-12-25:
 
 | Event | State | Evidence and issue |
 |---|---|---|
-| Purchase of a car, also a trade-in | Planned | AUT-4417 |
+| Purchase of a car, and its offset against a customer invoice | Exported once | `accounting-export-vehicle-purchases.ts` (AUT-4417): vehicle stock account against the seller. Needs the accounts for vehicle stock and for private sellers |
+| Trade-in | Exported with the sale invoice, not as a purchase | `accounting-export-trade-in.ts`, `accounting-export-margin.ts`: trade-in account against the customer. It must not be entered by hand as a purchase as well |
 | **Preparation cost** (own workshop and external) | **Missing** | `VehicleLedgerEntry` `WORKSHOP_COST` and `ADJUSTMENT` are not exported. AUT-3589 covers late costs and AUT-4363 links external services to the supplier's bill; neither covers the export |
 | **Cost of the car when it is sold** | **Missing** | `VehicleLedgerEntry` `SALE` is not exported |
 | Depreciation of demo cars, bonus on a car | Planned | AUT-4487 |

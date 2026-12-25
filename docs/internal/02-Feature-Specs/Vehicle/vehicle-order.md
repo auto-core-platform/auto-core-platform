@@ -68,6 +68,7 @@ New table `vehicle_orders`, owned by tenant and site:
 | `expected_tax_basis` | `VAT_SHOWN` (default) or `EU_TAX_FREE` |
 | `vendor_id`, `supplier_order_number` | Vendor required from `ORDERED`; the number is unique per vendor when set |
 | `customer_id`, `agreed_price_gross`, `seller_employee_id` | Customer order only. The price is required as soon as a customer is set, because a sale needs a price |
+| `contract_date` | Day on which the customer signed the binding order. The [NoVA transition rule](nova-calculator.md#which-legal-snapshot-applies) needs it; it is copied to the sale |
 | `promised_date` | Date promised to the customer |
 | `expected_date` | Current date from the supplier |
 | `vin` | Optional, same check as the purchase |
@@ -94,14 +95,16 @@ New table `vehicle_orders`, owned by tenant and site:
 | Create | `DRAFT`, saved automatically |
 | "Bestellt" | Vendor required. `ORDERED` |
 | Give to a customer | Customer and agreed price are added. The audit log records it |
-| Upload signed order | PDF is stored. Price, customer and configuration are then locked |
+| Upload signed order | PDF is stored. Price, customer and configuration are then locked. List price and expected purchase price are not part of this lock, because the customer does not sign them |
 | Change after signing | "Bestellung ändern" with a reason opens them again. The page shows "new signature needed" until a new PDF is stored. Old PDFs stay |
 | Enter VIN | The VIN is stored. If expected price and model year are known, a draft purchase is created and the status is `VIN_ASSIGNED`. If one is missing, the status stays `ORDERED`, no purchase is created, and the page names the missing field. The save that adds the last missing field creates the purchase |
 | Receive | The normal receipt. In the same transaction the order becomes `RECEIVED` and, for a customer order, the car is reserved for the customer. The draft sale follows in a second step |
 
 **Draft purchase.** Vendor, make, model, year, colour, VIN, role and tax basis are taken over. ACP converts the net price: with `VAT_SHOWN` it adds the VAT of the site's country, with `EU_TAX_FREE` it takes the amount as it is. The page shows both values, so that net and gross are never mixed. The user corrects the price from the supplier's invoice. The order keeps the expected price and shows the difference.
 
-**Draft sale.** Customer, salesperson, price and lines come from the order. The contract, the reservation and the deposit refer to the same customer. Options become equipment lines of the car, with their manufacturer code. Today a car accepts only 50 free-text lines without a code, so slice A5 needs AUT-4385. A salesperson who is no longer active is left empty.
+**Draft sale.** Customer, salesperson, price and lines come from the order. The contract, the reservation and the deposit refer to the same customer. A salesperson who is no longer active is left empty.
+
+**Options.** On receipt the options become equipment lines of the car, with their manufacturer code, for stock and customer orders alike (slice A4). Today a car accepts only 50 free-text lines without a code, so slice A4 needs AUT-4385.
 
 **The receipt never fails because of the sale.** If the draft sale cannot be created, purchase and reservation stay booked. The order shows "sale missing" with the reason and the button "Verkauf anlegen". The button never creates a second sale.
 
@@ -196,8 +199,8 @@ Two different cases before the receipt, two actions. After the receipt, the sale
 | A1 | Record, number, options, dates with history, list with filters, cancel without a deposit, site deactivation check, vendor delete check, ADR amendment | – |
 | A2 | CSV import with dry run | A1 |
 | A3 | Customer order: assign, agreed price, signed PDF, withdraw; customer data export, erasure, delete check, import undo | A1 |
-| A4 | VIN creates the draft purchase, receipt closes the order and reserves the car, undo | A1, A3 |
-| A5 | Receipt creates the draft sale, "sale missing", undo with a sale | A0, A4, AUT-4385 |
+| A4 | VIN creates the draft purchase, receipt closes the order, copies the options and reserves the car, undo | A1, A3, AUT-4385 |
+| A5 | Receipt creates the draft sale, "sale missing", undo with a sale | A0, A4 |
 | A6 | Deposit on the order, decision on cancellation | A3, A4, AUT-4444; at the register also AUT-4501 |
 
 Until A4, the VIN is not offered on the order page, and the CSV import reports a VIN column as "not supported yet" without writing it. A4 adds both.

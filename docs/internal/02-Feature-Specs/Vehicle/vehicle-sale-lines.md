@@ -84,7 +84,7 @@ New table `vehicle_sale_lines` with tenant and site:
 - Margin sale: vehicle + `IN_VEHICLE_PRICE` lines − discounts.
 - Standard sale: all `STANDARD` lines − discounts. A discount line itself is not one of these lines.
 
-Pass-through money and NoVA cannot be the target of a discount, because the discount would then lower the taxed price of the car. The server refuses it. A line that has a discount cannot become `PASS_THROUGH` until the discount is removed.
+Pass-through money and NoVA cannot be the target of a discount, because the discount would then lower the taxed price of the car. The server refuses it. A line that has a discount cannot become `PASS_THROUGH` until the discount is removed. Deleting a line also deletes its discounts; the page says so before.
 
 Margin VAT, trade-in limit and ledger therefore work as before. A new field `total_gross` holds the sum of all lines and is what offer and contract show.
 
@@ -105,7 +105,7 @@ Margin VAT, trade-in limit and ledger therefore work as before. A new field `tot
 - `line_discount_value` is **net**. A gross discount is converted per target line, rounded half up: 500.00 at 19 % is 420.17.
 - **The agreed gross total always wins.** The existing rounding amount is calculated from the net discount. That is not enough: 340.00 at 19 % becomes 285.71 net, which is 339.99 gross, and the invoice would be 0.01 too high. The rounding must therefore use the agreed gross discount. Slice B1 changes this for lines that have one; other invoices stay as they are. For this, `invoice_items` gets the optional field `line_discount_gross`. It is written only for a gross discount from a vehicle sale and is passed to both places that calculate the rounding: the invoice totals and the snapshot. A test proves that both give the same total.
 - VAT is calculated per rate on the document, as on other invoices. `PASS_THROUGH` and `NOVA` are in the total but in no VAT base.
-- The amount due is `total_gross` less trade-in and deposit. Today it is calculated from `sale_price`. A trade-in on a standard sale is refused at invoicing until AUT-4507.
+- The amount due is `total_gross` less trade-in and deposit. Today it is calculated from `sale_price`. A trade-in is accepted on standard and margin sales and only lowers the open amount. It is refused only where the buyer needs a structured e-invoice; see [stock trading](vehicle-stock-trading.md#trade-in-on-the-sale-invoice-phase-b-aut-443).
 - A discount cannot be higher than its target line. The limit per role comes with AUT-4504.
 
 **Profit** = net `STANDARD` lines, or the margin sale price less margin VAT, minus the cost of the car. `PASS_THROUGH` and `NOVA` are never proceeds.
@@ -122,7 +122,7 @@ Slice B3 does this for pass-through money, slice B4 for NoVA.
 
 Austria only, and only on a standard sale. A German site does not offer the type.
 
-- "Aus Rechner übernehmen" opens the calculator with the data of the car. The proposed tax base is the net price of vehicle and accessories after discounts, because the tax base includes special equipment and accessories delivered with the car ([BMF](https://www.bmf.gv.at/themen/steuern/kraftfahrzeuge/normverbrauchsabgabe-uebersicht/fahrzeugerwerb-im-inland.html), [USP](https://www.usp.gv.at/themen/steuern-finanzen/weitere-steuern-und-abgaben/normverbrauchsabgabe-nova/fahrzeuglieferung-im-inland.html)). The user sees and can change it. Fitting and transfer are not in the proposal; this is open.
+- "Aus Rechner übernehmen" opens the calculator with the data of the car. The proposed tax base is the net price of vehicle and accessories after discounts, because the tax base includes special equipment and accessories delivered with the car ([BMF](https://www.bmf.gv.at/themen/steuern/kraftfahrzeuge/normverbrauchsabgabe-uebersicht/fahrzeugerwerb-im-inland.html), [USP](https://www.usp.gv.at/themen/steuern-finanzen/weitere-steuern-und-abgaben/normverbrauchsabgabe-nova/fahrzeuglieferung-im-inland.html)). The user sees and can change it. Fitting and transfer are not in the proposal. Both choices are assumptions until the tax adviser answers (AUT-4493).
 - The line stores input, tariff version, warnings and result. Warnings of the calculator stay visible.
 - "Von Hand" needs an amount and a source.
 - If a line in the tax base, the tax date or the CO₂ value changes, the line gets the state "check". The amount does **not** change. The invoice cannot be issued until the user takes a new result or confirms the old one.
@@ -275,5 +275,5 @@ Extras invoice (see above), several cars on one sale, financing and insurance pr
 |---|---|
 | Issues | B1 AUT-4545, B2 AUT-4549, B3 AUT-4550, B4 AUT-4555, B5 AUT-4551, B6 AUT-4552, B7 AUT-4562, B8 AUT-4560 |
 | Needs | A0 and A5 of the vehicle order; AUT-4432, AUT-3587, AUT-4364 (documents); AUT-4293 (e-invoice) |
-| Related | AUT-4507 (trade-in on a standard sale), AUT-3583 (trade-in as offset), AUT-4444 (deposit), AUT-4504 (discount limit), AUT-4445 (date of supply), AUT-3579 (tax scheme) |
+| Related | AUT-3583 (trade-in as offset), AUT-4444 (deposit), AUT-4504 (discount limit), AUT-4445 (date of supply), AUT-3579 (tax scheme) |
 | Tax adviser | AUT-4493 |

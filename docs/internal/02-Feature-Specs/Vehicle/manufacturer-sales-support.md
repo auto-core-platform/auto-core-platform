@@ -83,7 +83,7 @@ Decided by Claude for the Product Owner, 2026-12-25.
 
 A claim on a vehicle order moves to the sale when the sale is created. It is not copied.
 
-**Stock order.** Its claims stay on the order after the receipt. When a normal sale is later created for the car, all claims of the order that are not `CANCELLED` move to this sale in the same transaction. ACP finds the order through its link to the purchase of the car in the current stock cycle. A claim that is already on an earlier, ended sale stays there.
+**Stock order.** Its claims stay on the order after the receipt. When a normal sale is later created for the car, all claims of the order that are not `CANCELLED` move to this sale in the same transaction. ACP finds the order through its link to the purchase of the car in the current stock cycle. If the draft of this sale is cancelled, its claims go back to the stock order with their status; they are not cancelled. So they are already on the order when the receipt is undone afterwards. A claim on an earlier sale that was invoiced stays there.
 
 If the receipt of the car is undone, the order goes on. All claims move back to it with their status **before** the sale draft is cancelled, so an `EXPECTED` claim stays `EXPECTED`. The rule for a cancelled sale draft does not apply here.
 
@@ -136,7 +136,7 @@ If a car has a claim and somebody enters a `BONUS` row, or the other way round, 
 
 ## Edge Cases
 
-- **Sale draft cancelled** (slice A0 of the [vehicle order](vehicle-order.md)), **customer withdraws, or order cancelled:** an `EXPECTED` claim becomes `CANCELLED`. A `CLAIMED` claim stays and is marked "sale ended, check".
+- **Sale draft cancelled** (slice A0 of the [vehicle order](vehicle-order.md)), **customer withdraws, or order cancelled:** an `EXPECTED` claim becomes `CANCELLED`, except a claim that came from a [stock order](#flow-in-the-sale). A `CLAIMED` claim stays and is marked "sale ended, check".
 - **Sale taken back after the claim was sent or paid:** the claim stays and is marked "sale taken back, check repayment". A repayment is a negative receipt.
 - **Customer changes on the sale:** the claim stays and is marked for checking.
 - **Percent and the list price changes:** an `EXPECTED` amount is calculated again and the change is shown. A claimed amount never changes. An amount changed by hand stays. The sales price has no influence.
@@ -182,8 +182,9 @@ If a car has a claim and somebody enters a `BONUS` row, or the other way round, 
 | 22 | Credit note of another legal entity | Refused |
 | 23 | Receipt of the car undone, one claim expected and one sent | Both are on the order again with the same status |
 | 24 | Stock order with one claim is received, the car is sold two months later with a normal sale | The claim is on the sale with the same status, and no longer on the order |
-| 25 | Percent programme picked on an order without a list price | ACP asks for the list price first |
-| 26 | Vendor that pays a programme is deleted | Refused |
+| 25 | Case 24, but the sale draft is cancelled | The claim is on the stock order again, still expected |
+| 26 | Percent programme picked on an order without a list price | ACP asks for the list price first |
+| 27 | Vendor that pays a programme is deleted | Refused |
 
 ## Open Source Check
 
