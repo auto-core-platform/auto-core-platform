@@ -51,6 +51,10 @@ import {
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
 import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
+import {
+  loadOrderApprovalLimitCheck,
+  type ApprovalLimitCheck,
+} from './workshop-approval-limit.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -222,11 +226,13 @@ export class WorkshopIntakeService {
       siteId,
       id,
     );
-    const { tasks, legacy_ids } = await this.withDetailExtras(order);
+    const { tasks, legacy_ids, approvalLimitCheck } =
+      await this.withDetailExtras(order);
     return {
       ...order,
       tasks,
       legacy_ids,
+      approvalLimitCheck,
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
     };
@@ -238,11 +244,17 @@ export class WorkshopIntakeService {
    * detail cache adds both, so an edit never drops them.
    */
   private async withDetailExtras<
-    T extends { id: string; tasks?: Array<{ id: string }> },
+    T extends {
+      id: string;
+      site_id?: string | null;
+      approval_limit_cents?: number | null;
+      tasks?: Array<{ id: string }>;
+    },
   >(
     order: T,
   ): Promise<
     Omit<T, 'tasks'> & {
+      approvalLimitCheck: ApprovalLimitCheck | null;
       legacy_ids: LegacyId[];
       tasks: Array<NonNullable<T['tasks']>[number] & { trackedHours: number }>;
     }
@@ -265,8 +277,14 @@ export class WorkshopIntakeService {
         select: { workshop_task_id: true, started_at: true, ended_at: true },
       }),
     );
+    const approvalLimitCheck = await loadOrderApprovalLimitCheck(
+      services.prisma,
+      tenantId,
+      order,
+    );
     return {
       ...order,
+      approvalLimitCheck,
       legacy_ids: originalOrderNumbers(legacy_ids),
       tasks: orderTasks.map((task) => ({
         ...task,

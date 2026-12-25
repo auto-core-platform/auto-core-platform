@@ -28,7 +28,10 @@ import {
   wrapAndEllipsizeDecorativeText,
 } from '../document-branding/decorative-text-layout.js';
 import { findCountryPack } from '../common/country-pack/country-pack.registry.js';
-import type { InvoiceSnapshot } from './invoice-snapshot.js';
+import {
+  amountDueAfterOffset,
+  type InvoiceSnapshot,
+} from './invoice-snapshot.js';
 import type { InvoiceSnapshotV2Seller } from './invoice-snapshot-v2.js';
 import { resolveMarginSchemeLegalNote } from './margin-scheme-legal-notes.js';
 
@@ -508,6 +511,29 @@ export const buildInvoiceItemsTable = (
   `;
 };
 
+/** AUT-3583: the trade-in taken as part payment and what is left to pay; empty without one. */
+function tradeInTotalRows(
+  snapshot: InvoiceSnapshot,
+  escapeHtml: EscapeHtml,
+): string {
+  const offset = snapshot.in_kind_offset;
+  if (!offset) return '';
+  const numbers = createInvoicePdfNumberFormatter(snapshot);
+  const german = isDachRechnungSnapshot(snapshot);
+  const creditLabel = german ? 'Anrechnung Inzahlungnahme' : 'Trade-in credit';
+  const dueLabel = german ? 'Zahlbetrag' : 'Amount due';
+  const amountDue = amountDueAfterOffset(snapshot.total_gross, offset.amount);
+  return `
+        <div class="total-row">
+          <span>${escapeHtml(`${creditLabel}: ${offset.description}`)}:</span>
+          <span>${escapeHtml(numbers.formatAmount(`-${offset.amount}`))}</span>
+        </div>
+        <div class="total-row grand">
+          <span>${dueLabel}:</span>
+          <span>${escapeHtml(numbers.formatAmount(amountDue))}</span>
+        </div>`;
+}
+
 export const buildInvoiceTotalsSection = (
   snapshot: InvoiceSnapshot,
   escapeHtml: EscapeHtml,
@@ -525,7 +551,7 @@ export const buildInvoiceTotalsSection = (
         <div class="total-row grand">
           <span>${grossLabel}</span>
           <span>${escapeHtml(numbers.formatAmount(snapshot.total_gross))}</span>
-        </div>
+        </div>${tradeInTotalRows(snapshot, escapeHtml)}
       </div>
       <div class="legal-line">${escapeHtml(legalNote)}</div>
     `;

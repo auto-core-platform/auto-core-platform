@@ -537,6 +537,7 @@
       "sourceBank": "Bankabgleich",
       "booked": "Verbucht",
       "reversed": "Storniert",
+      "sourceTradeIn": "Inzahlungnahme",
       "sourceTransfer": "Überweisung (manuell)",
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}",
@@ -1954,7 +1955,7 @@
     "empty": "Heute keine Zahlungen",
     "emptyFiltered": "Keine Zahlungen für diesen Filter",
     "pageHintLabel": "So zählt das Journal",
-    "pageHint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben sind kein Geldeingang.",
+    "pageHint": "Erfasst: Tag der Eingabe. Wertstellung: Bankbuchung, Überweisungs- oder Belegdatum. Ein Storno zählt am Tag der Stornierung; der Benutzer ist, wer die Zahlung erfasst hat. Verrechnungen mit Guthaben und Inzahlungnahmen sind kein Geldeingang.",
     "recordedAt": "Erfasst {{at}}",
     "valueDate": "Wertstellung {{date}}",
     "filters": {
@@ -1975,7 +1976,8 @@
       "CARD": "Karte",
       "BANK_TRANSFER": "Überweisung",
       "CREDIT_REFUND": "Auszahlung Guthaben",
-      "CREDIT_OFFSET": "Verrechnung Guthaben"
+      "CREDIT_OFFSET": "Verrechnung Guthaben",
+      "TRADE_IN_OFFSET": "Anrechnung Inzahlungnahme"
     },
     "totals": {
       "region": "Summen",

@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { fetchWithAuth } from '@/api/client'
 import type { components } from '@/api/generated/openapi'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
+import { workshopKeys } from '@/api/workshop/keys'
 import { throwHttpError } from '@/lib/error-utils'
 
 export type WorkshopEstimate = components['schemas']['WorkshopEstimateResponseDto']
@@ -147,6 +148,8 @@ function invalidateEstimate(queryClient: ReturnType<typeof useQueryClient>, orde
     queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.order(orderId) }),
     queryClient.invalidateQueries({ queryKey: workshopCommunicationKeys.order(orderId) }),
+    // AUT-3894: sending or deciding a version changes whether the intake approval limit still counts.
+    queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) }),
   ])
 }
 

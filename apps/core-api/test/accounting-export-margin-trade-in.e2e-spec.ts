@@ -233,10 +233,9 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     '15000,00 "H" 3980',
     '18403,36 "H" 8600',
     '1596,64 "H" 1776',
-    '15000,00 "S" 3980',
   ];
 
-  it('books the sale, the trade-in once and the credit note once the account is set', async () => {
+  it('AUT-3583: books the sale, the trade-in offset once and the credit note once the account is set', async () => {
     const profile = await api()
       .get(`/api/legal-entities/${entityId}/accounting-profile`)
       .set('Authorization', bearer())

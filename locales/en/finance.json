@@ -537,6 +537,7 @@
       "sourceBank": "Bank reconciliation",
       "booked": "Booked",
       "reversed": "Reversed",
+      "sourceTradeIn": "Trade-in",
       "sourceTransfer": "Bank transfer (manual)",
       "reverse": "Reverse",
       "reversalReason": "Reason: {{reason}}",
@@ -1954,7 +1955,7 @@
     "empty": "No payments today",
     "emptyFiltered": "No payments for this filter",
     "pageHintLabel": "How the journal counts",
-    "pageHint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets are not money received.",
+    "pageHint": "Recorded: day of entry. Value date: bank booking, transfer or receipt date. A reversal counts on the day it was made; the user is who recorded the payment. Credit offsets and trade-ins are not money received.",
     "recordedAt": "Recorded {{at}}",
     "valueDate": "Value date {{date}}",
     "filters": {
@@ -1975,7 +1976,8 @@
       "CARD": "Card",
       "BANK_TRANSFER": "Bank transfer",
       "CREDIT_REFUND": "Credit payout",
-      "CREDIT_OFFSET": "Credit offset"
+      "CREDIT_OFFSET": "Credit offset",
+      "TRADE_IN_OFFSET": "Trade-in credit"
     },
     "totals": {
       "region": "Totals",

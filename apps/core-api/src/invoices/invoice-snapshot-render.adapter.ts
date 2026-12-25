@@ -27,6 +27,9 @@ export function toRenderableInvoiceSnapshot(
       : {}),
     notes: snapshot.notes,
     tax_mode: snapshot.tax_mode,
+    ...(snapshot.in_kind_offset
+      ? { in_kind_offset: snapshot.in_kind_offset }
+      : {}),
     customer: snapshot.customer,
     ...(snapshot.ordering_customer
       ? { ordering_customer: snapshot.ordering_customer }
