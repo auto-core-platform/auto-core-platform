@@ -50,3 +50,20 @@ describe('regenerating a draft with extra work (AUT-3871)', () => {
     expect(toast.success).toHaveBeenCalledWith('checkout.toast.draftRegenerated')
   })
 })
+
+describe('regenerating a draft the estimate gate refuses (AUT-3894)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('says to discard the draft and create it again with a reason', async () => {
+    regenerate.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'WORKSHOP_ESTIMATE_NOT_APPROVED', estimateNumber: 'KV-2026-0004' } },
+    })
+    const { result } = renderHook(() => useCheckoutInvoiceLink({ id: 'order-1', invoice: { id: 'inv-1' } }))
+
+    await act(() => result.current.handleRegenerateDraft())
+
+    expect(toast.error).toHaveBeenCalledWith(expect.any(String), {
+      description: 'Entwurf verwerfen und neu anlegen, um mit Begründung fortzufahren.',
+    })
+  })
+})

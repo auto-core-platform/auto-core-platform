@@ -61581,6 +61581,31 @@
           "URGENT"
         ]
       },
+      "WorkshopApprovalLimitCheckDto": {
+        "type": "object",
+        "properties": {
+          "limit_cents": {
+            "type": "number"
+          },
+          "current_gross": {
+            "type": "string",
+            "description": "Gross amount the customer pays for the order."
+          },
+          "exceeded": {
+            "type": "boolean"
+          },
+          "covers_approval": {
+            "type": "boolean",
+            "description": "The limit counts as approval: no cost estimate was sent and the order is within it."
+          }
+        },
+        "required": [
+          "limit_cents",
+          "current_gross",
+          "exceeded",
+          "covers_approval"
+        ]
+      },
       "WorkshopCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -62411,6 +62436,16 @@
           "approval_limit_cents": {
             "type": "number",
             "nullable": true
+          },
+          "approvalLimitCheck": {
+            "nullable": true,
+            "description": "AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopApprovalLimitCheckDto"
+              }
+            ]
           },
           "staging_location_id": {
             "type": "string",

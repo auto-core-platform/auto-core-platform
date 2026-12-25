@@ -5,6 +5,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
 } from '@prisma/client';
+import { loadApprovalLimitCheck } from './workshop-approval-limit.js';
 import { assertExtraWorkConfirmed } from './workshop-estimate-extra-work.js';
 
 export const ESTIMATE_NOT_APPROVED_CODE = 'WORKSHOP_ESTIMATE_NOT_APPROVED';
@@ -47,6 +48,7 @@ function findGateEstimate(
           id: true,
           version: true,
           status: true,
+          sent_at: true,
           updatedAt: true,
           approvals: {
             orderBy: { decided_at: 'desc' },
@@ -75,28 +77,13 @@ function assertExtraWorkOf(
 }
 
 /**
- * AUT-3871: the extra work check alone, for a draft that already exists (regenerate, issue). Whether a never approved
- * estimate was acknowledged was asked when the draft was created.
- */
-export async function assertOrderExtraWorkConfirmed(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  orderId: string,
-): Promise<void> {
-  const estimate = await findGateEstimate(tx, tenantId, orderId);
-  const approved = estimate?.versions.some(
-    (version) => version.status === WorkshopEstimateStatus.APPROVED,
-  );
-  if (estimate && approved) {
-    await assertExtraWorkOf(tx, tenantId, orderId, estimate);
-  }
-}
-
-/**
  * AUT-2023: an order must not be completed or invoiced while its estimate (KVA)
  * was never approved by the customer. The advisor either records the approval
  * first or proceeds with a reason, which is kept in the audit trail of the order.
  * Orders without an estimate pass; once a reason was recorded for the order, later steps (invoice draft) pass too.
+ * Regenerate and issue ask again without a reason: a draft can exist on the intake limit alone, which the order
+ * may have outgrown since.
+ * AUT-3894: while no version was sent, the intake approval limit of the customer is the approval.
  * AUT-3871: with an approved version, declined or unconfirmed extra work stops the step instead, and no reason helps.
  */
 export async function assertEstimateApprovedOrAcknowledged(
@@ -114,6 +101,15 @@ export async function assertEstimateApprovedOrAcknowledged(
     )
   ) {
     await assertExtraWorkOf(tx, tenantId, orderId, estimate);
+    return;
+  }
+  const limit = await loadApprovalLimitCheck(tx, {
+    tenantId,
+    siteId: estimate.site_id,
+    orderId,
+    versions: estimate.versions,
+  });
+  if (limit?.covers_approval) {
     return;
   }
 
