@@ -10,12 +10,12 @@ import {
 } from './invoice-snapshot-v2-test-utils.js';
 import {
   cleanupTestTenantGraph,
-  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { createRoleBearer } from './helpers/role-session.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
@@ -407,12 +407,15 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
   ] as const)(
     'role %s: list %i, create %i, change %i, available %i',
     async (role, listStatus, createStatus, updateStatus, availableStatus) => {
-      const bearer = await createMemberBearer(
+      // `available` is a site route: the member needs a site.
+      const token = await createRoleBearer(
+        app,
         basePrisma,
-        app.get(AuthService),
         tenant,
+        siteId,
         role,
       );
+      const bearer = `Bearer ${token}`;
       await send(
         'get',
         `/api/standard-fees?legalEntityId=${legalEntityId}`,
