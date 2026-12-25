@@ -95,7 +95,7 @@ Details that follow from these decisions:
 
 A delivered order cannot be cancelled, edited (except notes), picked, invoiced on the normal path or changed by the general status update: `409 SALES_ORDER_ALREADY_DELIVERED`.
 
-Slice 2 checks and updates every reader of this state: web, search, customer activity, MCP, public API, scanner integration, customer erasure and site deactivation. Customer erasure must block on it (`custom-fields/customer-erasure-blockers.ts` does not know it). Site deactivation already counts every state except `INVOICED` and `CANCELLED` as open; a test keeps it that way.
+Slice 2 checks and updates every reader of this state: web, search, customer activity, MCP, public API, scanner integration, customer erasure and site deactivation. Customer erasure must block on it (`custom-fields/customer-erasure-blockers.ts` does not know it). Site deactivation and the vehicle history (`vehicle/vehicle-detail-history.query.ts`) already treat every state except `INVOICED` and `CANCELLED` as open. This is right for `DELIVERED`, because the order is not billed yet; a test for each keeps it that way.
 
 ### Lock order
 
@@ -151,7 +151,7 @@ A tab in "Abzurechnen", with customer, site, month, number of deliveries, net, g
 
 1. Accounting opens "Sammelrechnungen" and chooses company and month.
 2. The preview shows one row per invoice recipient and site: deliveries, returns, net, VAT per rate, gross and problems. In Austria an invoice above EUR 10,000 to a company cannot be issued without its VAT ID (`AT_RECIPIENT_UID_REQUIRED`); the preview shows this before issuing.
-3. Accounting opens a row to see all lines and issues one or several rows. A row always contains all open deliveries of the month.
+3. Accounting opens a row to see all lines and issues one or several rows. A row always contains all open deliveries of the month, except when the [size limit](#protection-against-double-billing) splits a group into several rows.
 4. Each invoice is its own transaction. If one fails, the others stay valid, and the failed row shows the reason.
 5. PDF, e-mail, due date and open item work as for every invoice. The payment term starts on the invoice date.
 
@@ -259,7 +259,7 @@ Each slice can be merged alone. The platform flag for this feature stays off unt
 | 4 | Origin `COLLECTIVE_COUNTER`, snapshot v3, link table, preview and issue for one customer and month, PDF | 2, 3 |
 | 5 | Month-end screen for all customers of a company | 4 |
 | 6 | Credit note, new billing after a billing error, reversal, and all readers of invoices: receivables, revenue reports, accounting export, public API, MCP | 4 |
-| 7 | Period of supply in the accounting export ([ADR-0058](../../01-ADR/2026-12-25-bookkeeping-outside-acp.md)) | 4; needed before use in Germany |
+| 7 | Period of supply in the accounting export ([ADR-0058](../../01-ADR/2026-12-25-bookkeeping-outside-acp.md)) | The general export field needs nothing. Only its use for this invoice needs 4; needed before use in Germany |
 | 8 | Credit limit, rule "only auf Rechnung", month-end checklist | 2, AUT-4520, AUT-370 |
 | 9 | Structured e-invoice for this origin | 4 and the structured invoice writer of [ADR-0054](../../01-ADR/2026-12-22-structured-e-invoicing.md); needed before use in Germany |
 
