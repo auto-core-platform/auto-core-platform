@@ -11507,6 +11507,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the cash registers of a site (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterController_listCashRegisters"];
+        put?: never;
+        /** Create a cash register for a site (OWNER/ADMIN) */
+        post: operations["CashRegisterController_createCashRegister"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -14453,7 +14471,9 @@ export interface components {
             shop_supplies_revenue_group?: string | null;
             seller_readiness: components["schemas"]["LegalEntitySellerReadinessDto"];
             /** @enum {string} */
-            rksv_mode: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksv_mode: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
+            /** @enum {string|null} */
+            vat_taxation: "AGREED" | "RECEIVED" | null;
         };
         RzlSteuercodesDto: {
             /** @description RZL Steuercode for 20% VAT (1 to 4 digits). */
@@ -14630,7 +14650,12 @@ export interface components {
             shopSuppliesCapNet?: number | null;
             shopSuppliesRevenueGroup?: string | null;
             /** @enum {string} */
-            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
+            /**
+             * @description AGREED (Soll) or RECEIVED (Ist, § 20 UStG)
+             * @enum {string|null}
+             */
+            vatTaxation?: "AGREED" | "RECEIVED" | null;
         };
         CreateSiteOpeningHourDto: {
             weekday: number;
@@ -28357,7 +28382,7 @@ export interface components {
             invoiceId: string;
             invoiceStatus: string;
             /** @enum {string} */
-            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
             /**
              * @description Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.
              * @enum {string|null}
@@ -28450,6 +28475,27 @@ export interface components {
         CancelFiscalReceiptDto: {
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        CashRegisterDto: {
+            id: string;
+            name: string;
+            serialNumber: string | null;
+            /** @enum {string} */
+            env: "TEST" | "LIVE";
+            /** @enum {string} */
+            state: "PENDING_SETUP" | "ACTIVE" | "OUTAGE" | "DECOMMISSIONED";
+        };
+        SiteCashRegistersDto: {
+            /**
+             * @description Why no register can be created: not a German site, or another fiscal mode.
+             * @enum {string|null}
+             */
+            blocker: "COUNTRY" | "MODE" | null;
+            registers: components["schemas"]["CashRegisterDto"][];
+        };
+        CreateCashRegisterDto: {
+            /** @example Werkstatt */
+            name: string;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -51355,6 +51401,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_listCashRegisters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteCashRegistersDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_createCashRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCashRegisterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterDto"];
                 };
             };
         };
