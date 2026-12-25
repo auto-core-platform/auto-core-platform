@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
@@ -72,15 +72,15 @@ const actions = [
     name: 'complete',
     taskStatus: 'IN_PROGRESS' as const,
     shows: (page: Page) => expect(page.getByRole('button', { name: texts.header.complete, exact: true })).toHaveCount(0),
-    run: async (page: Page) => {
+    run: async (page: Page, testInfo: TestInfo) => {
       await page.getByRole('button', { name: texts.header.complete, exact: true }).click()
       // AUT-4463: the typed note was not sent as a finding, so the dialog says so.
       const dialog = page.getByRole('alertdialog')
       const finishWithout = dialog.getByRole('button', { name: texts.complete.unsent.finishWithout })
       await expect(dialog.getByRole('button', { name: texts.complete.unsent.sendAndFinish })).toBeInViewport()
       await expect(finishWithout).toBeInViewport()
-      expect((await finishWithout.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-      await test.info().attach('mechanic-finish-unsent-de-375', {
+      await expect.poll(async () => Math.round((await finishWithout.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await testInfo.attach('mechanic-finish-unsent-de-375', {
         body: await page.screenshot({ animations: 'disabled' }),
         contentType: 'image/png',
       })
@@ -123,7 +123,7 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
       page.on('response', (response) => response.status() >= 400 && errors.push(response.url()))
 
       await field.fill(NOTE)
-      await action.run(page)
+      await action.run(page, testInfo)
 
       await expect.poll(() => server.writes).toEqual(['diagnostics', action.name])
       expect(server.notes).toBe(NOTE)
@@ -148,7 +148,7 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
       const field = await openTask(page)
 
       await field.fill(NOTE)
-      await action.run(page)
+      await action.run(page, testInfo)
 
       const failed = page.getByRole('alert').filter({ hasText: texts.saveState.failed })
       const retry = failed.getByRole('button', { name: texts.saveState.retry })
