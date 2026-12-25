@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 25
     # Same image as the PR Build Check UI smoke job (tag pinned to the playwright version in package-lock.json).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host
     defaults:
       run:

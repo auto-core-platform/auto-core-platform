@@ -739,7 +739,7 @@ jobs:
     # convenient: these suites launch Chromium through PlaywrightBrowserService, and
     # check-playwright-docker-version.spec.ts pins this container.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host
     defaults:
       run:
@@ -805,7 +805,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/core-api/.typst
-          key: typst-playwright-noble-${{ runner.arch }}-${{ hashFiles('apps/core-api/src/pdf-typst/assets/typst-pin.json', 'apps/core-api/scripts/install-typst.mjs', 'apps/core-api/native/typst-sandbox.c') }}
+          key: typst-playwright-resolute-${{ runner.arch }}-${{ hashFiles('apps/core-api/src/pdf-typst/assets/typst-pin.json', 'apps/core-api/scripts/install-typst.mjs', 'apps/core-api/native/typst-sandbox.c') }}
 
       - name: Restore Jest E2E cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1344,7 +1344,7 @@ jobs:
     # runs apt-get (the Azure apt mirror stalled shards for ~10 min). The tag must match the
     # playwright version in package-lock.json (enforced by check-playwright-docker-version.spec.ts).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host
     defaults:
       run:
