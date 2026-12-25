@@ -278,7 +278,7 @@ Steuerschuld Lieferung: **Ende des Kalendermonats** der Lieferung (§ 7 Abs. 1 Z
 | **CO₂ rounding after NEDC×1.27** | Whole grams before rate/malus vs fractional (e.g. 165.1 g) |
 | **Final EUR rounding** | Cent precision vs FinanzOnline |
 | **Percent rounding** | § 6 auf-/abzurunden vs kaufmännisch at .5 |
-| **Extras on Entgelt** | Factory/dealer extras in NoVA base |
+| **Extras on Entgelt** | Factory/dealer extras in NoVA base. Until answered, the [sale lines](vehicle-sale-lines.md#nova-line) propose accessories as part of the base and leave fitting and transfer out; the user can change it |
 | **Trade-in / margin VAT** | NoVA Bemessungsgrundlage with Differenzbesteuerung |
 | **§ 6 Abs. 9 workflow** | 16,67% Vergütung on chained sale — operational steps |
 | **Goods N1 classification** | Kastenwagen vs personenbefördernd per Einzelfall (§ 2 Z 4) |

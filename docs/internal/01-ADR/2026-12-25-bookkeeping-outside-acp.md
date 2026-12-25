@@ -216,7 +216,7 @@ In this order. Each step is its own issue.
 | Step | Ticket title | Needs | Existing issue |
 |---|---|---|---|
 | 1 | Accounting export: show every event that is not exported, also stock corrections without a cost | – | AUT-4527 |
-| 2 | Accounting export: period of supply per company (slice 7 of the counter sales spec) | – | AUT-4535 |
+| 2 | Accounting export: period of supply per company (slice 7 of the counter sales spec) | – ; only its use for the counter collective invoice needs slice 4 of that spec | AUT-4535 |
 | 3 | Accounting export: customer bank payments, refunds and offsets as bookings | 1 | AUT-4531; AUT-2925 for payments without an invoice |
 | 4 | Accounting export: supplier payments with cash discount and offsets | 1, AUT-4457 | AUT-4532 |
 | 5 | Accounting export: monthly stock change for parts | 1, AUT-3146 | AUT-4533; AUT-4516 for own use |

@@ -76,7 +76,7 @@ New table `vehicle_orders`, owned by tenant and site:
 
 | New table | Content |
 |---|---|
-| `vehicle_order_options` | Position, optional manufacturer code, text, optional net list price. At least 200 rows, the same limit as AUT-4385 |
+| `vehicle_order_options` | Position, optional manufacturer code, text, optional net list price. At most 200 rows and 200 characters per text, so that every option fits on the car after AUT-4385 |
 | `vehicle_order_date_changes` | Kind (promised or expected), old date, new date, reason, source (`MANUAL`, `IMPORT`), user, time. Never changed or deleted |
 | `vehicle_order_documents` | Signed order as PDF: file, checksum, size, version, signing date, user. Never overwritten |
 
@@ -101,7 +101,7 @@ New table `vehicle_orders`, owned by tenant and site:
 
 **Draft purchase.** Vendor, make, model, year, colour, VIN, role and tax basis are taken over. ACP converts the net price: with `VAT_SHOWN` it adds the VAT of the site's country, with `EU_TAX_FREE` it takes the amount as it is. The page shows both values, so that net and gross are never mixed. The user corrects the price from the supplier's invoice. The order keeps the expected price and shows the difference.
 
-**Draft sale.** Customer, salesperson, price and lines come from the order. The contract, the reservation and the deposit refer to the same customer. Options become equipment lines of the car. A salesperson who is no longer active is left empty.
+**Draft sale.** Customer, salesperson, price and lines come from the order. The contract, the reservation and the deposit refer to the same customer. Options become equipment lines of the car, with their manufacturer code. Today a car accepts only 50 free-text lines without a code, so slice A5 needs AUT-4385. A salesperson who is no longer active is left empty.
 
 **The receipt never fails because of the sale.** If the draft sale cannot be created, purchase and reservation stay booked. The order shows "sale missing" with the reason and the button "Verkauf anlegen". The button never creates a second sale.
 
@@ -183,7 +183,7 @@ Two different cases before the receipt, two actions. After the receipt, the sale
 - **Different car delivered:** the user corrects the draft purchase. The order keeps what was ordered and shows the difference. For a customer order the sale has a warning until somebody confirms it.
 - **Price or model year unknown when the VIN arrives:** the VIN is stored, the order stays `ORDERED`. A receipt is possible only after both are entered.
 - **Customer blocked or merged:** the same rules as for a sale. A merge moves the order.
-- **Customer data:** an order that is not `RECEIVED` or `CANCELLED` blocks the erasure of its customer. Orders and signed PDFs are part of the customer data export. Erasure also covers former customers in the history. The delete check of a customer and the undo of a customer import count orders. How long a signed order must be kept was not checked.
+- **Customer data:** an order that is not `RECEIVED` or `CANCELLED` blocks the erasure of its customer. Orders and signed PDFs are part of the customer data export. Erasure also covers former customers in the history. The delete check of a customer and the undo of a customer import count orders. The delete check of a vendor counts them too (slice A1); the vendor row in `docs/deletion-policy.md` is extended. How long a signed order must be kept was not checked.
 - **VAT rate changes before delivery:** the agreed gross price stays; ACP shows a warning. Which rate counts is row 6 in AUT-4493.
 - **Two users act at once:** status changes are guarded; the second one gets "changed in the meantime".
 - **Sale draft cancelled after receipt:** the car stays in stock and is free again.
@@ -193,11 +193,11 @@ Two different cases before the receipt, two actions. After the receipt, the sale
 | Slice | Content | Needs |
 |---|---|---|
 | A0 | Cancel a vehicle sale draft, with reservation and trade-in draft | – |
-| A1 | Record, number, options, dates with history, list with filters, cancel without a deposit, site deactivation check, ADR amendment | – |
+| A1 | Record, number, options, dates with history, list with filters, cancel without a deposit, site deactivation check, vendor delete check, ADR amendment | – |
 | A2 | CSV import with dry run | A1 |
 | A3 | Customer order: assign, agreed price, signed PDF, withdraw; customer data export, erasure, delete check, import undo | A1 |
 | A4 | VIN creates the draft purchase, receipt closes the order and reserves the car, undo | A1, A3 |
-| A5 | Receipt creates the draft sale, "sale missing", undo with a sale | A0, A4 |
+| A5 | Receipt creates the draft sale, "sale missing", undo with a sale | A0, A4, AUT-4385 |
 | A6 | Deposit on the order, decision on cancellation | A3, A4, AUT-4444; at the register also AUT-4501 |
 
 Until A4, the VIN is not offered on the order page, and the CSV import reports a VIN column as "not supported yet" without writing it. A4 adds both.
@@ -235,6 +235,8 @@ Until A6, a customer order has a note field for a deposit that was booked elsewh
 | 25 | Erasure of a customer with an open order | Refused, the order is named |
 | 26 | CSV with 50 known orders, 3 new dates | 3 history rows, 47 unchanged; second run changes nothing |
 | 27 | User of another site opens the order | Not found |
+| 28 | Order with 200 options is received | All 200 are on the car with their codes; option 201 is refused on the order |
+| 29 | Vendor of an order is deleted | Refused |
 
 ## Open Source Check
 
@@ -267,7 +269,7 @@ Manufacturer interface, configurator, quotas and allocation, fleet orders as one
 
 | Field | Value |
 |---|---|
-| Issues | Slices A0 to A6: to be created |
-| Needs | AUT-4444, AUT-4501 (deposit); AUT-3338 (deposit invoice) |
-| Related | AUT-4385 (options), AUT-4417 (payable for the purchase), AUT-4510 (handover list), AUT-4432 (offer), AUT-3587 and AUT-4364 (contract), AUT-4502 (ADR-0016) |
+| Issues | A0 AUT-4543, A1 AUT-4544, A2 AUT-4547, A3 AUT-4548, A4 AUT-4554, A5 AUT-4558, A6 AUT-4559 |
+| Needs | AUT-4385 (options); AUT-4444, AUT-4501 (deposit); AUT-3338 (deposit invoice) |
+| Related | AUT-4417 (payable for the purchase), AUT-4510 (handover list), AUT-4432 (offer), AUT-3587 and AUT-4364 (contract), AUT-4502 (ADR-0016) |
 | Tax adviser | AUT-4493 |

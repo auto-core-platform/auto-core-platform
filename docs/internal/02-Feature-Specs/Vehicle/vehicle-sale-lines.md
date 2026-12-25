@@ -42,21 +42,23 @@ Decided by Claude for the Product Owner, 2026-12-25.
 | Rule | Meaning | Allowed for |
 |---|---|---|
 | `STANDARD` | VAT rate of the country: AT 20 %, DE 19 % | Standard sale, all types except NoVA |
+| `MARGIN_SCHEME` | Margin scheme; the VAT is frozen for the whole invoice as today, `tax_rate` stays empty | Margin sale, vehicle line only |
 | `IN_VEHICLE_PRICE` | Part of the price of a margin car; no own VAT | Margin sale, all extras |
 | `PASS_THROUGH` | Money paid in the customer's name; no VAT | Standard sale: registration fee, other |
 | `NOVA` | Tax line without VAT | Standard sale, NoVA only |
 
 | Type | Default on a standard sale | Margin sale (fixed) |
 |---|---|---|
-| Vehicle | `STANDARD` | Margin scheme |
+| Vehicle | `STANDARD` | `MARGIN_SCHEME` |
 | Accessory, fitting, transfer, other | `STANDARD` | `IN_VEHICLE_PRICE` |
 | Registration fee | `STANDARD` | `IN_VEHICLE_PRICE` |
 | NoVA | `NOVA` | Not offered |
+| Discount | Rule of its target line | Rule of its target line |
 
 - Every `PASS_THROUGH` needs a confirmation. It is in the audit log.
 - **Registration fee.** `PASS_THROUGH` is right only if the dealer collects and pays the amount in the name and for the account of the customer: [§ 10 (1) sentence 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html) (DE), [§ 4 (3) UStG 1994](https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004873) (AT, seen only as a search excerpt of an older version). The user confirms this and enters the receipt number of the authority. The dealer's own service or a flat price is `STANDARD`. A mixed amount needs two lines.
-- **Seller waives the margin scheme:** `IN_VEHICLE_PRICE` lines become `STANDARD`. The page shows the new VAT before saving.
-- **Waiver taken back:** `STANDARD` extras become `IN_VEHICLE_PRICE` after the same preview. Pass-through and NoVA lines must be removed first. Until slice B2 it is refused while the sale has more than the vehicle line.
+- **Seller waives the margin scheme:** the vehicle line and all `IN_VEHICLE_PRICE` lines become `STANDARD`. The page shows the new VAT before saving.
+- **Waiver taken back:** the vehicle line becomes `MARGIN_SCHEME` and `STANDARD` extras become `IN_VEHICLE_PRICE` after the same preview. Pass-through and NoVA lines must be removed first. Until slice B2 it is refused while the sale has more than the vehicle line.
 
 **Assumption (AUT-4493):** an extra delivered together with a margin car shares the car's tax treatment. [§ 25a (3) UStG](https://www.gesetze-im-internet.de/ustg_1980/__25a.html) taxes the difference between sales and purchase price of the item. It says nothing about accessories, and no source that decides this case was found. That later costs never reduce the margin is already decided ([UStAE 25a.1 (8)](https://www.steuerschroeder.de/steuergesetze/ustae/25a.1), AUT-3568): the price of the extra raises the margin VAT, its cost does not lower it.
 
@@ -70,7 +72,7 @@ New table `vehicle_sale_lines` with tenant and site:
 | `line_type`, `position`, `description` | One `VEHICLE` line per document |
 | `quantity`, `unit_price_gross`, `total_gross` | Gross, as `sale_price` today. A discount is entered as a positive amount and counts as minus |
 | `tax_rule`, `tax_rate` | See above |
-| `discount_target_line_id` | Discount only; default is the vehicle line |
+| `discount_target_line_id` | Discount only; default is the vehicle line. The target must be a `STANDARD`, `MARGIN_SCHEME` or `IN_VEHICLE_PRICE` line, never another discount |
 | `catalog_item_id` | Accessory from the parts store |
 | `workshop_task_line_item_id` | Link to the internal order |
 | `pass_through_reference`, `tax_confirmed_by`, `tax_confirmed_at` | Receipt number and confirmation |
@@ -80,7 +82,9 @@ New table `vehicle_sale_lines` with tenant and site:
 **`sale_price` stays and keeps its meaning:** the full price of the supply that is taxed with the car. The server calculates it:
 
 - Margin sale: vehicle + `IN_VEHICLE_PRICE` lines − discounts.
-- Standard sale: all `STANDARD` lines − discounts.
+- Standard sale: all `STANDARD` lines − discounts. A discount line itself is not one of these lines.
+
+Pass-through money and NoVA cannot be the target of a discount, because the discount would then lower the taxed price of the car. The server refuses it. A line that has a discount cannot become `PASS_THROUGH` until the discount is removed.
 
 Margin VAT, trade-in limit and ledger therefore work as before. A new field `total_gross` holds the sum of all lines and is what offer and contract show.
 
@@ -233,6 +237,8 @@ Not in version 1. An extra with its own VAT, pass-through money or NoVA on a mar
 | 22 | Internal order open | Lines and price can be edited; invoice refused |
 | 23 | Accessory on a vehicle order | No reservation; on receipt ACP offers the internal order |
 | 24 | NoVA account missing | Readiness check names the setting; nothing is exported as 0 % revenue |
+| 25 | Discount with a NoVA or pass-through line as target | Refused |
+| 26 | Line with a discount is changed to `PASS_THROUGH` | Refused until the discount is removed |
 
 ## Open Source Check
 
@@ -253,7 +259,7 @@ These belong in AUT-4493 and block nothing.
 
 1. Extra delivered with a margin car: part of the car price, or its own supply? Does it matter whether it is fitted?
 2. Registration fee: when is it pass-through money, and which proof is needed?
-3. NoVA on the invoice: is a line outside the VAT base right, as C-433/09 says? Do fitting and transfer belong to the base of the NoVA? The calculator spec cites § 5 (3) NoVAG for "not in the VAT base", but the paragraph does not say this.
+3. NoVA on the invoice: is a line outside the VAT base right, as C-433/09 says? Do accessories, fitting and transfer belong to the base of the NoVA? ACP proposes accessories as part of it, but not fitting and transfer. The calculator spec cites § 5 (3) NoVAG for "not in the VAT base", but the paragraph does not say this.
 4. A margin car on which NoVA is due: how is it shown? Version 1 has no NoVA line there.
 5. NoVA when a sale is taken back.
 6. VAT category for NoVA and pass-through money in an e-invoice.
@@ -267,7 +273,7 @@ Extras invoice (see above), several cars on one sale, financing and insurance pr
 
 | Field | Value |
 |---|---|
-| Issues | Slices B1 to B8: to be created |
+| Issues | B1 AUT-4545, B2 AUT-4549, B3 AUT-4550, B4 AUT-4555, B5 AUT-4551, B6 AUT-4552, B7 AUT-4562, B8 AUT-4560 |
 | Needs | A0 and A5 of the vehicle order; AUT-4432, AUT-3587, AUT-4364 (documents); AUT-4293 (e-invoice) |
 | Related | AUT-4507 (trade-in on a standard sale), AUT-3583 (trade-in as offset), AUT-4444 (deposit), AUT-4504 (discount limit), AUT-4445 (date of supply), AUT-3579 (tax scheme) |
 | Tax adviser | AUT-4493 |

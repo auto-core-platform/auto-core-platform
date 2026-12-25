@@ -51,12 +51,12 @@ Decided by Claude for the Product Owner, 2026-12-25.
 | Deadline rule | A fixed day, or a number of days after registration or handover |
 | Source of a receipt | `VENDOR_CREDIT_NOTE`, `PAYMENT` |
 
-- A percent is always a percent of the net list price of the car. The vehicle order has this price. A stock car has no such field, so the user enters it with the claim.
+- A percent is always a percent of the net list price of the car. The vehicle order has a field for it, but it is optional. If it is empty when a percent programme is picked, ACP asks for it and saves it on the order. A stock car has no such field, so the user enters it with the claim.
 - The code is unique per make and period. Two versions of one code must not overlap.
 - A programme that is used is never deleted, only switched off. A change does not touch existing claims, because they hold a frozen copy.
 - Receipts are never changed. A mistake is corrected by a counter entry with a reason.
 - The database allows one claim per programme and sale, and one per programme and vehicle order. `CANCELLED` claims do not count.
-- `docs/deletion-policy.md` gets the three tables.
+- `docs/deletion-policy.md` gets the three tables. A vendor that is the payer of a programme cannot be deleted; the delete check and the vendor row are extended in slice C1.
 
 ## Status
 
@@ -81,7 +81,11 @@ Decided by Claude for the Product Owner, 2026-12-25.
 4. Two programmes that are not combinable give a warning, not a refusal, because the terms of the manufacturer decide.
 5. "Als eingereicht markieren" stores date, amount and reference. If a registration is needed and the car has no first registration date, ACP warns. ACP does not send anything to the manufacturer.
 
-A claim on a vehicle order moves to the sale when the sale is created. It is not copied. If the receipt of the car is undone, the order goes on. All claims move back to it with their status **before** the sale draft is cancelled, so an `EXPECTED` claim stays `EXPECTED`. The rule for a cancelled sale draft does not apply here.
+A claim on a vehicle order moves to the sale when the sale is created. It is not copied.
+
+**Stock order.** Its claims stay on the order after the receipt. When a normal sale is later created for the car, all claims of the order that are not `CANCELLED` move to this sale in the same transaction. ACP finds the order through its link to the purchase of the car in the current stock cycle. A claim that is already on an earlier, ended sale stays there.
+
+If the receipt of the car is undone, the order goes on. All claims move back to it with their status **before** the sale draft is cancelled, so an `EXPECTED` claim stays `EXPECTED`. The rule for a cancelled sale draft does not apply here.
 
 **Profit.** Both values are shown side by side:
 
@@ -144,11 +148,11 @@ If a car has a claim and somebody enters a `BONUS` row, or the other way round, 
 
 | Slice | Content | Needs |
 |---|---|---|
-| C1 | Programmes: table, page, rules | – |
+| C1 | Programmes: table, page, rules, vendor delete check | – |
 | C2 | Claims in the sale, status up to claimed, refused and cancelled, profit with and without support | C1, A0 of the [vehicle order](vehicle-order.md) |
 | C3 | Receipts, match with vendor credit notes, differences | C2 |
 | C4 | List filters, margin report and CSV with both values, hint for `BONUS` rows | C3; the hint needs AUT-4487 |
-| C5 | Claims on a vehicle order | C2, A5 of the vehicle order |
+| C5 | Claims on a vehicle order, also a stock order with a later sale | C2, A5 of the vehicle order |
 
 ## Acceptance Cases
 
@@ -177,6 +181,9 @@ If a car has a claim and somebody enters a `BONUS` row, or the other way round, 
 | 21 | Two users match the last 1,000.00 of one credit note at the same time | One is saved, the other is refused |
 | 22 | Credit note of another legal entity | Refused |
 | 23 | Receipt of the car undone, one claim expected and one sent | Both are on the order again with the same status |
+| 24 | Stock order with one claim is received, the car is sold two months later with a normal sale | The claim is on the sale with the same status, and no longer on the order |
+| 25 | Percent programme picked on an order without a list price | ACP asks for the list price first |
+| 26 | Vendor that pays a programme is deleted | Refused |
 
 ## Open Source Check
 
@@ -207,7 +214,7 @@ Connection to manufacturer portals, automatic import of programmes, volume and a
 
 | Field | Value |
 |---|---|
-| Issues | Slices C1 to C5: to be created |
+| Issues | C1 AUT-4546, C2 AUT-4553, C3 AUT-4556, C4 AUT-4561, C5 AUT-4563 |
 | Needs | A0 and A5 of the vehicle order |
 | Related | AUT-4487 (bonus and depreciation), AUT-4384 (categories of the opening import), AUT-3589 (late costs), AUT-3568 (margin VAT) |
 | Tax adviser | AUT-4493 |
