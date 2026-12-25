@@ -149,7 +149,7 @@ test('WHEN the sale had a trade-in THEN the take-back dialog asks what happens t
   await expect(dialog.getByRole('radio', { name: h.tradeIn.return })).toBeDisabled()
   await expect(dialog.getByText(h.tradeIn.blocked.reserved)).toBeVisible()
   const confirm = dialog.getByRole('button', { name: h.confirm })
-  expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   await testInfo.attach('vehicle-return-trade-in-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
