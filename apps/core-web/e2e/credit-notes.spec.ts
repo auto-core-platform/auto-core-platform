@@ -1,5 +1,5 @@
 import { expectNoCriticalA11yViolations } from "./utils/a11y";
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
@@ -69,6 +69,10 @@ async function mockShellApis(page: Page) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
   }
+  // The command palette loads the bays and mechanics.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill({ json: { mechanics: [], bays: [] } }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) =>
     route.fulfill({
       json: {
@@ -81,6 +85,8 @@ async function mockShellApis(page: Page) {
     }),
   );
 }
+
+test.beforeEach(async ({ page }) => mockShellApis(page));
 
 /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
 function watchForErrors(page: Page) {
@@ -118,7 +124,6 @@ test.describe('Credit notes UI', () => {
 
   for (const status of ['DRAFT'] as const) {
     test(`AUT-1338 ${status} credit note shows quantities as 0,25 / 0,75`, async ({ page }, testInfo) => {
-      await mockShellApis(page);
       const problems = watchForErrors(page);
       const note = createMockCreditNote({
         id: CREDIT_NOTE_ID,
@@ -161,7 +166,6 @@ test.describe('Credit notes UI', () => {
   }
 
   test('AUT-1343 WHEN a draft detail opens THEN heading and browser title name invoice and customer', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     const problems = watchForErrors(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
       route.fulfill({
@@ -185,7 +189,6 @@ test.describe('Credit notes UI', () => {
   for (const width of [1280, 375]) {
     test(`AUT-2533 WHEN the credit note dialog opens (${width}px) THEN focus is on the required reason`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
-      await mockShellApis(page);
       await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
         route.fulfill({ json: finalizedInvoice }),
       );
@@ -215,7 +218,6 @@ test.describe('Credit notes UI', () => {
     test(`AUT-2548 WHEN the UI is English and the credit note dialog opens (${width}px) THEN one subtitle line shows and the hint explains`, async ({ page }, testInfo) => {
       await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY);
       await page.setViewportSize({ width, height: 900 });
-      await mockShellApis(page);
       await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
         route.fulfill({ json: finalizedInvoice }),
       );
@@ -238,7 +240,6 @@ test.describe('Credit notes UI', () => {
   }
 
   test('AUT-1347 dialog: a partial quantity shows the expected gross credit before creating', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     const problems = watchForErrors(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: finalizedInvoice }),
@@ -264,7 +265,6 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-1347 detail: lines show unit price, VAT and line amount and the customer links', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     const problems = watchForErrors(page);
     const draft = createMockCreditNote({
       id: CREDIT_NOTE_ID,
@@ -294,31 +294,19 @@ test.describe('Credit notes UI', () => {
     await expect(row).toContainText(/20\s%/);
     await expect(row).toContainText('222,50');
     await expect(page.getByRole('link', { name: 'Jane Doe' })).toHaveAttribute('href', '/customers/customer-1');
-    expect(problems).toEqual([]);
+    // The reversal card opens above the lines as soon as its state is loaded. Scrolling before that is lost: the card
+    // pushes the line out of view again.
+    await expect(page.getByTestId('credit-note-reversal')).toBeVisible();
     await testInfo.attach('credit-note-detail-lines-amounts-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
 
-    // The six-column table scrolls inside its wrapper at 375px: capture the credited line scrolled to both ends.
     await row.scrollIntoViewIfNeeded();
-    const scrollWrapper = (end: boolean) =>
-      row.evaluate((el, toEnd) => {
-        for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) {
-          if (node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX !== 'visible') {
-            node.scrollLeft = toEnd ? node.scrollWidth : 0;
-            return;
-          }
-        }
-      }, end);
-    await scrollWrapper(false);
-    await testInfo.attach('credit-note-detail-lines-table-start-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-    await scrollWrapper(true);
-    await expect(row.getByText('222,50')).toBeInViewport();
-    await testInfo.attach('credit-note-detail-lines-table-amount-de-375', {
+    await expect(row.getByText('222,50')).toBeInViewport({ ratio: 1 });
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-detail-line-net-amount-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -346,7 +334,6 @@ test.describe('Credit notes UI', () => {
   test('happy path: create draft from invoice detail and autosave on credit note detail', { tag: ['@golden-invoice'] }, async ({
     page,
   }) => {
-    await mockShellApis(page);
     const problems = watchForErrors(page);
     const draftCredit = createMockCreditNote({
       id: CREDIT_NOTE_ID,
@@ -429,7 +416,6 @@ test.describe('Credit notes UI', () => {
   });
 
   test('AUT-1338 dialog: remaining quantity and over-credit error show de-AT numbers', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     const problems = watchForErrors(page);
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
@@ -479,7 +465,6 @@ test.describe('Credit notes UI', () => {
     test(`WHEN quantity ${typed} is typed in the draft THEN autosave PATCHes ${sent} and shows no error`, async ({
       page,
     }, testInfo) => {
-      await mockShellApis(page);
       const problems = watchForErrors(page);
       const patchBodies: Array<{ lines?: Array<{ originalItemId: string; quantity: string }> }> = [];
       const draftCredit = createMockCreditNote({
@@ -620,7 +605,6 @@ test.describe('Credit notes UI', () => {
   for (const width of [1280, 375]) {
     test(`AUT-2944 WHEN an old invoice gets a credit note and the period is locked THEN the date is today and the field names the lock day (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
-      await mockShellApis(page);
       const errors = trackErrors(page, { status: 422, urlSuffix: `/api/invoices/${INVOICE_ID}/credit-notes` });
       const [year, month, day] = formatLocalDateInZone(new Date(), 'Europe/Vienna').split('-');
       const today = `${day}.${month}.${year}`;
@@ -665,7 +649,6 @@ test.describe('Credit notes UI', () => {
 
   test('AUT-2944 WHEN the invoice is dated today THEN the credit date stays valid', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await mockShellApis(page);
     const errors = trackErrors(page);
     const siteToday = formatLocalDateInZone(new Date(), 'Europe/Vienna');
     const [year, month, day] = siteToday.split('-');
@@ -691,7 +674,6 @@ test.describe('Credit notes UI', () => {
   for (const width of [1280, 375]) {
     test(`AUT-2944 WHEN a draft date is changed into a locked period THEN the field names the lock day (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
-      await mockShellApis(page);
       const errors = trackErrors(page, { status: 422, urlSuffix: `/api/credit-notes/${CREDIT_NOTE_ID}` });
       const draftCredit = createMockCreditNote({
         id: CREDIT_NOTE_ID,
@@ -826,7 +808,6 @@ test.describe('Credit notes UI', () => {
     ['1,25', '1.25'],
   ]) {
     test(`partial create sends credited line quantities: ${typed} -> ${sent}`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
-      await mockShellApis(page);
       const problems = watchForErrors(page);
       const draftCredit = createMockCreditNote({
         id: CREDIT_NOTE_ID,
@@ -1029,7 +1010,6 @@ test.describe('Credit notes UI', () => {
       await page.addInitScript((role) => {
         window.localStorage.setItem('e2e-active-role', role);
       }, scenario.role);
-      await mockShellApis(page);
       const problems = watchForErrors(page);
       const finalizedCredit = createMockCreditNote({
         id: CREDIT_NOTE_ID,
@@ -1340,15 +1320,18 @@ test.describe('Credit notes UI', () => {
   for (const width of [1280, 375]) {
     test(`AUT-2641 WHEN a field is changed and Finalize is clicked during the PATCH THEN the confirmation opens at the first click and a double-click confirm finalizes once (${width}px)`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
-      await mockShellApis(page);
       const note = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT', version: 1 });
       const patches: Array<{ reason: string; expectedVersion: number }> = [];
       const finalizes: unknown[] = [];
+      let answerSave = () => {};
+      const saveAnswered = new Promise<void>((resolve) => {
+        answerSave = resolve;
+      });
       await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), async (route) => {
         if (route.request().method() !== 'PATCH') return route.fulfill({ json: note });
         const payload = route.request().postDataJSON() as { reason: string; expectedVersion: number };
         patches.push(payload);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await saveAnswered;
         note.reason = payload.reason;
         note.version = payload.expectedVersion + 1;
         return route.fulfill({ json: note });
@@ -1366,16 +1349,18 @@ test.describe('Credit notes UI', () => {
       const finalize = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
 
       await page.locator('#credit-note-reason').fill('Falsche Menge berechnet');
-      await expect.poll(() => patches.length).toBe(1); // the autosave PATCH is running
+      await expect.poll(() => patches.length).toBe(1); // the autosave PATCH is running until answerSave()
       // Checked at once, not auto-waited: a button that is only enabled after the save would hide the lost click.
       expect(await finalize.isEnabled()).toBe(true);
-      await finalize.click({ timeout: 500 });
+      await finalize.click();
 
       const dialog = page.getByRole('alertdialog');
-      await expect(dialog).toBeVisible({ timeout: 1000 });
+      await expect(dialog).toBeVisible();
       await testInfo.attach(`credit-note-finalize-dialog-while-saving-de-${width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 
       await dialog.getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm }).dblclick();
+      expect(finalizes).toEqual([]); // finalize waits for the running save
+      answerSave();
       await expect(page.getByText(DE_FINANCE.creditNotes.detail.toast.finalized)).toBeVisible();
       await expect.poll(() => finalizes.length).toBe(1);
       expect(patches).toHaveLength(1); // the running save was waited for, neither repeated nor dropped
@@ -1503,6 +1488,13 @@ test.describe('Credit notes UI', () => {
       },
     );
 
+    await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/capped-count'), (route) =>
+      route.fulfill({ json: { count: 1, isCapped: false } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${creditNote.originalInvoiceId}`), (route) =>
+      route.fulfill({ json: { ...finalizedInvoice, id: creditNote.originalInvoiceId } }),
+    );
+
     await corePage.navigate('/finance/credit-notes');
     await expect(
       page.getByRole('heading', { name: DE_FINANCE.creditNotes.list.title, exact: true }),
@@ -1538,7 +1530,6 @@ test.describe('Credit notes UI', () => {
 
   async function mockFinalizedCreditNote(page: Page, catalogItemId: string | null) {
     const problems = watchForErrors(page);
-    await mockShellApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
       route.fulfill({
         json: createMockCreditNote({
@@ -1844,7 +1835,6 @@ test.describe('Credit notes UI', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
     async function mockList(page: Page, notes: ReturnType<typeof createMockCreditNote>[]) {
-      await mockShellApis(page);
       await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/capped-count'), (route) =>
         route.fulfill({ json: { count: notes.length, isCapped: false } }),
       );
@@ -1888,7 +1878,6 @@ const FULLY_CREDITED_ID = 'invoice-cn-full';
 
 /** Lists for the AUT-1344 flow: one open and one fully credited invoice, no credit notes yet. */
 async function mockCreateFromListApis(page: Page, rows: unknown[] = [finalizedInvoice, { ...finalizedInvoice, id: FULLY_CREDITED_ID, invoice_number: 'RE-2026-0043', credited_amount: '120.00' }]) {
-  await mockShellApis(page);
   await mockCursorList(page, { path: '/api/credit-notes', rows: [] });
   await mockCursorList(page, {
     path: '/api/sales/invoices',
@@ -2089,7 +2078,6 @@ test.describe('Credit note date when the browser day lags behind the site day', 
 
 test.describe('Credit note required reason (AUT-1346)', () => {
   test('WHEN the dialog is submitted without a reason THEN the field shows an error, is aria-invalid and has focus', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: finalizedInvoice }),
     );
@@ -2112,7 +2100,6 @@ test.describe('Credit note required reason (AUT-1346)', () => {
   });
 
   test('WHEN the draft reason is cleared THEN a field error shows and Finalize is disabled so no confirmation opens', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
       route.fulfill({ json: draft }),
@@ -2134,7 +2121,6 @@ test.describe('Credit note required reason (AUT-1346)', () => {
   });
 
   test('WHEN a draft quantity exceeds the remaining quantity THEN a field error shows and Finalize is disabled', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
       route.fulfill({ json: draft }),
@@ -2156,7 +2142,6 @@ test.describe('Credit note required reason (AUT-1346)', () => {
   });
 
   test('WHEN a partial credit is submitted without a quantity THEN an inline alert gets focus instead of a toast', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: finalizedInvoice }),
     );
@@ -2194,7 +2179,6 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
   };
 
   async function mockInvoice(page: Page) {
-    await mockShellApis(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: finalizedInvoice }),
     );
@@ -2310,7 +2294,6 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
 
   /** The one-line invoice plus a wiper blade (net 100) at the given VAT rate. */
   async function mockTwoLineInvoice(page: Page, secondRate: '10' | '20') {
-    await mockShellApis(page);
     const second = { ...finalizedInvoice.items[0], id: 'invoice-item-2', description: 'Wiper blade', tax_rate: secondRate };
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
       route.fulfill({ json: { ...finalizedInvoice, items: [...finalizedInvoice.items, second] } }),
@@ -2402,7 +2385,6 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
   });
 
   test('WHEN a draft has an amount line THEN it reads as price reduction and autosave keeps netAmount', async ({ page }, testInfo) => {
-    await mockShellApis(page);
     const problems = watchForErrors(page);
     const note = createMockCreditNote({
       id: CREDIT_NOTE_ID,
