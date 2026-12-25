@@ -10620,6 +10620,195 @@
         ]
       }
     },
+    "/api/finance/accounting-export-not-exported": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_summary",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedRowDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/items": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_items",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STOCK_CORRECTION_NO_COST",
+                "PARTS_ISSUE",
+                "GOODS_RECEIPT",
+                "CUSTOMER_BANK_PAYMENT",
+                "CUSTOMER_CREDIT",
+                "SUPPLIER_PAYMENT",
+                "INTERNAL_WORK",
+                "VEHICLE_PREPARATION_COST",
+                "VEHICLE_COST_OF_SALE",
+                "SALES_DOCUMENT_UNSUPPORTED",
+                "SUPPLIER_DOCUMENT_UNSUPPORTED"
+              ]
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/mark": {
+      "put": {
+        "operationId": "AccountingExportNotExportedController_mark",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotExportedTargetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      },
+      "delete": {
+        "operationId": "AccountingExportNotExportedController_unmark",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STOCK_CORRECTION_NO_COST",
+                "PARTS_ISSUE",
+                "GOODS_RECEIPT",
+                "CUSTOMER_BANK_PAYMENT",
+                "CUSTOMER_CREDIT",
+                "SUPPLIER_PAYMENT",
+                "INTERNAL_WORK",
+                "VEHICLE_PREPARATION_COST",
+                "VEHICLE_COST_OF_SALE",
+                "SALES_DOCUMENT_UNSUPPORTED",
+                "SUPPLIER_DOCUMENT_UNSUPPORTED"
+              ]
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
     "/api/finance/accounting-export-readiness/invoices/{invoiceId}/missing-allocations": {
       "get": {
         "operationId": "AccountingAllocationBackfillController_missing",
@@ -36614,6 +36803,76 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers": {
+      "get": {
+        "operationId": "CashRegisterController_listCashRegisters",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteCashRegistersDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List the cash registers of a site (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      },
+      "post": {
+        "operationId": "CashRegisterController_createCashRegister",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCashRegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a cash register for a site (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -45408,8 +45667,17 @@
               "OFF",
               "UNKNOWN",
               "REQUIRED_EXTERNAL_KASSE",
-              "REQUIRED_ACP_RKSV"
+              "REQUIRED_ACP_RKSV",
+              "REQUIRED_ACP_TSE"
             ]
+          },
+          "vat_taxation": {
+            "type": "string",
+            "enum": [
+              "AGREED",
+              "RECEIVED"
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -45422,7 +45690,8 @@
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
-          "rksv_mode"
+          "rksv_mode",
+          "vat_taxation"
         ]
       },
       "RzlSteuercodesDto": {
@@ -45528,6 +45797,10 @@
           "thirdCountryExpenseAccount": {
             "type": "string",
             "nullable": true
+          },
+          "writeSupplyPeriod": {
+            "type": "boolean",
+            "description": "Write date of supply and tax period into the DATEV file (AUT-4535). Off by default."
           }
         }
       },
@@ -46053,8 +46326,18 @@
               "OFF",
               "UNKNOWN",
               "REQUIRED_EXTERNAL_KASSE",
-              "REQUIRED_ACP_RKSV"
+              "REQUIRED_ACP_RKSV",
+              "REQUIRED_ACP_TSE"
             ]
+          },
+          "vatTaxation": {
+            "type": "string",
+            "enum": [
+              "AGREED",
+              "RECEIVED"
+            ],
+            "nullable": true,
+            "description": "AGREED (Soll) or RECEIVED (Ist, § 20 UStG)"
           }
         }
       },
@@ -55547,12 +55830,17 @@
             "items": {
               "$ref": "#/components/schemas/AccountingExportReadinessProfileGapDto"
             }
+          },
+          "supplyPeriodOff": {
+            "type": "boolean",
+            "description": "German legal entity whose export writes no date of supply or tax period (AUT-4535). A hint; it blocks nothing."
           }
         },
         "required": [
           "configured",
           "canGenerate",
-          "gaps"
+          "gaps",
+          "supplyPeriodOff"
         ]
       },
       "AccountingExportReadinessDocumentKindDto": {
@@ -55920,6 +56208,151 @@
           "tenantWideBlockers",
           "data",
           "meta"
+        ]
+      },
+      "ManualBookingMarkDto": {
+        "type": "object",
+        "properties": {
+          "markedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "markedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markedByName",
+          "markedAt"
+        ]
+      },
+      "NotExportedRowDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STOCK_CORRECTION_NO_COST",
+              "PARTS_ISSUE",
+              "GOODS_RECEIPT",
+              "CUSTOMER_BANK_PAYMENT",
+              "CUSTOMER_CREDIT",
+              "SUPPLIER_PAYMENT",
+              "INTERNAL_WORK",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE",
+              "SALES_DOCUMENT_UNSUPPORTED",
+              "SUPPLIER_DOCUMENT_UNSUPPORTED"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "total": {
+            "type": "string",
+            "nullable": true
+          },
+          "withoutCostCount": {
+            "type": "number"
+          },
+          "mark": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ManualBookingMarkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "kind",
+          "count",
+          "total",
+          "withoutCostCount",
+          "mark"
+        ]
+      },
+      "NotExportedItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-01-15"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "discount": {
+            "type": "string",
+            "nullable": true
+          },
+          "href": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "reference",
+          "party",
+          "quantity",
+          "amount",
+          "discount",
+          "href"
+        ]
+      },
+      "NotExportedTargetDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "example": "2026-01"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STOCK_CORRECTION_NO_COST",
+              "PARTS_ISSUE",
+              "GOODS_RECEIPT",
+              "CUSTOMER_BANK_PAYMENT",
+              "CUSTOMER_CREDIT",
+              "SUPPLIER_PAYMENT",
+              "INTERNAL_WORK",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE",
+              "SALES_DOCUMENT_UNSUPPORTED",
+              "SUPPLIER_DOCUMENT_UNSUPPORTED"
+            ]
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "month",
+          "kind"
         ]
       },
       "MissingAllocationLineDto": {
@@ -75181,6 +75614,7 @@
             "enum": [
               "CREDIT_NOTE_NOT_REVERSIBLE",
               "CREDIT_NOTE_ALREADY_REVERSED",
+              "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED",
               "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
               "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
               "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
@@ -91011,7 +91445,8 @@
               "OFF",
               "UNKNOWN",
               "REQUIRED_EXTERNAL_KASSE",
-              "REQUIRED_ACP_RKSV"
+              "REQUIRED_ACP_RKSV",
+              "REQUIRED_ACP_TSE"
             ]
           },
           "fiscalisationBlocker": {
@@ -91216,6 +91651,81 @@
         },
         "required": [
           "idempotencyKey"
+        ]
+      },
+      "CashRegisterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "env": {
+            "type": "string",
+            "enum": [
+              "TEST",
+              "LIVE"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_SETUP",
+              "ACTIVE",
+              "OUTAGE",
+              "DECOMMISSIONED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "serialNumber",
+          "env",
+          "state"
+        ]
+      },
+      "SiteCashRegistersDto": {
+        "type": "object",
+        "properties": {
+          "blocker": {
+            "type": "string",
+            "enum": [
+              "COUNTRY",
+              "MODE"
+            ],
+            "nullable": true,
+            "description": "Why no register can be created: not a German site, or another fiscal mode."
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRegisterDto"
+            }
+          }
+        },
+        "required": [
+          "blocker",
+          "registers"
+        ]
+      },
+      "CreateCashRegisterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Werkstatt"
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "SearchResultDto": {

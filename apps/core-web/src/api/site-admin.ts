@@ -39,7 +39,8 @@ export type LegalEntityRecord = {
   shop_supplies_cap_net: string | null
   shop_supplies_revenue_group: string | null
   seller_readiness: LegalEntitySellerReadiness
-  rksv_mode: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV'
+  rksv_mode: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
+  vat_taxation?: 'AGREED' | 'RECEIVED' | null
 }
 
 export type UpdateLegalEntityPayload = {
@@ -68,6 +69,7 @@ export type UpdateLegalEntityPayload = {
   shopSuppliesCapNet?: number | null
   shopSuppliesRevenueGroup?: string | null
   rksvMode?: LegalEntityRecord['rksv_mode']
+  vatTaxation?: LegalEntityRecord['vat_taxation']
 }
 
 export type AdminSiteRecord = {
@@ -195,6 +197,7 @@ export type AccountingSerializerParams = {
       reverseCharge7?: string | null
     }
     thirdCountryExpenseAccount?: string | null
+    writeSupplyPeriod?: boolean
   }
 }
 

@@ -19,6 +19,7 @@ import {
   assertIbanFreeForEntity,
   dropPromotedBankAccount,
 } from './legal-entity-bank-account.service.js';
+import { assertFiscalModeSavable } from './fiscal-mode.validation.js';
 import { assertTenantAdmin } from './site.authorization.js';
 import { isForeignKeyViolation } from './site.helpers.js';
 import { validateLegalEntityCreateInput } from './site.validator.js';
@@ -97,6 +98,8 @@ export class LegalEntityService {
     if (!existing) {
       throw new NotFoundException('Legal entity not found');
     }
+
+    assertFiscalModeSavable(existing, dto);
 
     if (
       dto.rksvMode === RksvMode.REQUIRED_ACP_RKSV &&

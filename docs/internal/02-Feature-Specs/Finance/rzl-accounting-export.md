@@ -173,6 +173,16 @@ The preview returns `leftOut` (count, signed gross sum, documents with number, d
 
 The RZL profile block (settings, export tab) says "Vorläufiges Format. Bitte vor dem ersten Import mit dem Steuerberater abstimmen." (DE/EN) with an info hint listing the 13 draft columns. The same one-line mark also sits in the export card next to Vorschau/Erstellen. It reads the profile code from the profile, or from the preview response (`profileCode`) for export-only roles without profile access. The official RZL import format is a separate effort.
 
+## Date of supply (AUT-4535)
+
+ACP writes **no date of supply and no tax period** into the RZL file. Finding of 2026-12-25:
+
+- The official Euro-Version field list recorded from source S1 (`RZL_FIBU_EURO_PUBLIC_FIELD_NAMES`) has `Beleg-Datum` and `Valuta-Datum`, and no field named for the date of supply or the UVA period.
+- What `Valuta-Datum` does for the UVA is not evidenced. It must not be used as a date of supply on a guess.
+- The S1 handbook could not be opened from the build environment on 2026-12-25 (`rzlsoftware.at` blocked), and a web search found no other statement.
+
+Before RZL gets this function, a person checks the current RZL import handbook or asks RZL which field, if any, moves a booking into another UVA period.
+
 ## Release gate
 
 - Environment variable `ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED`, default **off** (listed in `.env.example` and the env schema).

@@ -51,6 +51,7 @@ async function installMocks(page: Page, options: { exportableCount: number; canG
   await json(page, '/api/saved-views', []);
   await json(page, '/api/finance/settings', createMockFinanceSettings({ lock_date: '2026-01-31T00:00:00.000Z' }));
   await json(page, '/api/finance/revenue-groups', []);
+  await json(page, '/api/finance/accounting-export-not-exported', []);
   await json(page, '/api/brands', createMockListResponse([]));
   await json(page, '/api/tenant-members', createMockListResponse([]));
   await json(page, '/api/legal-entities', [ENTITY]);

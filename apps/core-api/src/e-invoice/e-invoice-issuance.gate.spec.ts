@@ -215,7 +215,7 @@ describe('assertEInvoiceIssuanceAllowed', () => {
       E_INVOICE_PROFILE_INACTIVE_CODE,
     ],
     [
-      'the same with the feature on, while no writer exists',
+      'the same with the feature on, but no activated profile',
       { eInvoiceApprovals: mandatory, eInvoiceSetting: active },
       {},
       E_INVOICE_PROFILE_UNSUPPORTED_CODE,

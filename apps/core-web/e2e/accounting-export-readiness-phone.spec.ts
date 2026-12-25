@@ -96,3 +96,42 @@ test.describe('Readiness summary cards on a phone (AUT-2889)', () => {
     await testInfo.attach('aut-2889-blocked-card-filter-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
+
+test.describe('Events that are not in the booking file on a phone (AUT-4527)', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test('WHEN the single items of a correction without cost are opened THEN part, quantity and "ohne Kosten" fit the phone', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockScopeContextHandshake(page);
+    await mockAccountingExportReadiness(page, {
+      documents: [],
+      notExported: {
+        rows: [{ month: '2026-11', kind: 'STOCK_CORRECTION_NO_COST', count: 1, total: null, withoutCostCount: 1, mark: null }],
+        items: [{ id: 'tx-1', date: '2026-11-15', reference: 'BRK-4711 Bremsscheibe vorne belüftet', party: null, quantity: '-2', amount: null, discount: null, href: '/inventory/i1/ledger?movement=tx-1' }],
+      },
+    });
+    await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
+
+    const card = page.getByTestId('not-exported-2026-11.STOCK_CORRECTION_NO_COST');
+    await card.getByRole('button', { name: 'Einzelposten' }).click();
+
+    await expect(card.getByRole('link', { name: 'BRK-4711 Bremsscheibe vorne belüftet' })).toBeVisible();
+    await expect(card).toContainText('Menge -2');
+    await expect(card).toContainText('ohne Kosten');
+    for (const name of ['Einzelposten', 'CSV', 'Wird von Hand gebucht']) {
+      const button = card.getByRole('button', { name });
+      await expect
+        .poll(async () => Math.round((await button.boundingBox())?.height ?? 0), { message: `${name} target` })
+        .toBeGreaterThanOrEqual(44);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, 'horizontal overflow').toBeLessThanOrEqual(0);
+    expect(errors, 'console errors').toEqual([]);
+
+    await card.scrollIntoViewIfNeeded();
+    await testInfo.attach('accounting-export-not-exported-items-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
