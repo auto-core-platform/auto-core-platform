@@ -7,7 +7,10 @@ export type AccountingExportDocumentKind =
   | 'VENDOR_CREDIT_NOTE'
   | 'WRITE_OFF'
   | 'VEHICLE_PURCHASE'
-  | 'VEHICLE_PURCHASE_OFFSET';
+  | 'VEHICLE_PURCHASE_OFFSET'
+  | 'CUSTOMER_PAYMENT'
+  | 'CUSTOMER_REFUND'
+  | 'CUSTOMER_OFFSET';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
@@ -30,6 +33,9 @@ export type AccountingExportBlockerCode =
   | 'TRADE_IN_ACCOUNT_MISSING'
   | 'VEHICLE_STOCK_ACCOUNT_MISSING'
   | 'VEHICLE_SELLER_ACCOUNT_MISSING'
+  | 'CUSTOMER_PAYMENT_SOURCE_MISSING'
+  | 'CUSTOMER_PAYMENT_ACCOUNT_MISSING'
+  | 'CUSTOMER_OFFSET_ACCOUNT_MISSING'
   | 'PURCHASE_RATED_LINE_NOT_EXPORTABLE';
 
 export type AccountingExportBlocker = {
@@ -104,17 +110,35 @@ export type AccountingExportBookingRow = {
   originalInvoiceNumber?: string;
 };
 
-type PlainBookingKind =
-  'STOCK_ADJUSTMENT' | 'VEHICLE_PURCHASE' | 'VEHICLE_PURCHASE_OFFSET';
+type CustomerMoneyKind =
+  'CUSTOMER_PAYMENT' | 'CUSTOMER_REFUND' | 'CUSTOMER_OFFSET';
 
-/** Account and counter account without tax or open item: stock adjustments, vehicle purchases and offsets. */
+type PlainBookingKind =
+  | 'STOCK_ADJUSTMENT'
+  | 'VEHICLE_PURCHASE'
+  | 'VEHICLE_PURCHASE_OFFSET'
+  | CustomerMoneyKind;
+
+/** Money movements on the customer account (AUT-4531): settled by open item, never part of a turnover sum. */
+export function isCustomerMoneyKind(
+  kind: AccountingExportDocumentKind,
+): kind is CustomerMoneyKind {
+  return (
+    kind === 'CUSTOMER_PAYMENT' ||
+    kind === 'CUSTOMER_REFUND' ||
+    kind === 'CUSTOMER_OFFSET'
+  );
+}
+
+/** Account and counter account without tax: stock adjustments, vehicle purchases, offsets and customer payments. */
 export function isPlainBookingKind(
   kind: AccountingExportDocumentKind,
 ): kind is PlainBookingKind {
   return (
     kind === 'STOCK_ADJUSTMENT' ||
     kind === 'VEHICLE_PURCHASE' ||
-    kind === 'VEHICLE_PURCHASE_OFFSET'
+    kind === 'VEHICLE_PURCHASE_OFFSET' ||
+    isCustomerMoneyKind(kind)
   );
 }
 
@@ -140,7 +164,7 @@ export type AccountingExportCandidate = {
   siteId: string;
   // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
   inventoryItemId?: string;
-  /** Invoice of a WRITE_OFF; used for the deep link. */
+  /** Invoice of a WRITE_OFF or a customer payment; used for the deep link. */
   invoiceId?: string;
   snapshotHash: string;
   rows: AccountingExportBookingRow[];

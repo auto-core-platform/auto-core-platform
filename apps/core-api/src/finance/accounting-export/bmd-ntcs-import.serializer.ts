@@ -1,4 +1,7 @@
-import { isPlainBookingKind } from './accounting-export.types.js';
+import {
+  isCustomerMoneyKind,
+  isPlainBookingKind,
+} from './accounting-export.types.js';
 import { createHash } from 'node:crypto';
 import {
   buildReadableExportFilename,
@@ -121,7 +124,10 @@ function buildBmdStockAdjustmentFields(
     Steuercode: '',
     Text: quoteBmdText(row.bookingText),
     Kostenstelle: '',
-    'OP-Nummer': '',
+    // A customer payment settles the open item of its invoice (AUT-4531).
+    'OP-Nummer': isCustomerMoneyKind(row.documentKind)
+      ? quoteBmdText(row.documentNumber)
+      : '',
   };
   return BMD_MTF_PUBLIC_FIELD_NAMES.map((name) => byName[name]);
 }

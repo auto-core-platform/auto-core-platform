@@ -223,7 +223,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Inzahlungnahme-Konto fehlt",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Fahrzeugbestandskonto fehlt",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Verkäuferkonto fehlt",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt",
+      "CUSTOMER_PAYMENT_SOURCE_MISSING": "Herkunft der Bankzahlungen fehlt",
+      "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bankkonto fehlt",
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Verrechnungskonto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -234,7 +237,10 @@
       "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
       "WRITE_OFF": "Ausbuchung",
       "VEHICLE_PURCHASE": "Fahrzeugankauf",
-      "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
+      "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+      "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
+      "CUSTOMER_REFUND": "Guthabenauszahlung",
+      "CUSTOMER_OFFSET": "Guthabenverrechnung"
     },
     "missingAccount": {
       "action": "Konto nachtragen",
@@ -278,7 +284,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Im Exportprofil das Inzahlungnahme-Konto (marginScheme.tradeInAccount) setzen.",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Im Exportprofil das Fahrzeugbestandskonto setzen.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Im Exportprofil das Verkäuferkonto für private Verkäufer setzen.",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen.",
+      "CUSTOMER_PAYMENT_SOURCE_MISSING": "Im Exportprofil wählen, woher die Bankzahlungen kommen.",
+      "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Im Exportprofil das Bank- oder Geldtransitkonto setzen.",
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Im Exportprofil das Verrechnungskonto setzen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",

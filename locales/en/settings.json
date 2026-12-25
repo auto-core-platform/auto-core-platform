@@ -2318,6 +2318,19 @@
         "info": "Purchases are posted to the vehicle stock account against the seller. Suppliers use their creditor account, private sellers the seller account. Without an account the purchase is not exported.",
         "stockLabel": "Vehicle stock account",
         "sellerLabel": "Seller account (private)"
+      },
+      "customerPayments": {
+        "title": "Customer payments",
+        "infoAria": "About customer payments in the export",
+        "info": "Payments, credit refunds and offsets are posted to the customer account. If the accounting program imports the bank statement itself, ACP does not export bank payments, but still exports offsets. Cash and card belong to the register closing.",
+        "sourceLabel": "Bank payments come from",
+        "placeholder": "Please choose",
+        "sources": {
+          "ACP": "ACP",
+          "BANK_STATEMENT": "the bank statement in the accounting program"
+        },
+        "paymentAccountLabel": "Bank or transit account",
+        "offsetAccountLabel": "Credit clearing account"
       }
     },
     "shopSupplies": {
@@ -2602,7 +2615,10 @@
         "VENDOR_CREDIT_NOTE": "Supplier credit note",
         "WRITE_OFF": "Write-off",
         "VEHICLE_PURCHASE": "Vehicle purchase",
-        "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset"
+        "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+        "CUSTOMER_PAYMENT": "Customer bank payment",
+        "CUSTOMER_REFUND": "Credit refund",
+        "CUSTOMER_OFFSET": "Credit offset"
       }
     },
     "changes": {

@@ -29,6 +29,21 @@
     "de": "Der Beleg wurde storniert.",
     "public": false
   },
+  "CUSTOMER_OFFSET_ACCOUNT_MISSING": {
+    "en": "The clearing account for credit offsets is missing in the export profile.",
+    "de": "Das Verrechnungskonto für Guthaben fehlt im Exportprofil.",
+    "public": false
+  },
+  "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
+    "en": "The bank or transit account for customer payments is missing in the export profile.",
+    "de": "Das Bank- oder Geldtransitkonto für Kundenzahlungen fehlt im Exportprofil.",
+    "public": false
+  },
+  "CUSTOMER_PAYMENT_SOURCE_MISSING": {
+    "en": "The export profile does not say where bank payments come from.",
+    "de": "Im Exportprofil fehlt die Angabe, woher Bankzahlungen kommen.",
+    "public": false
+  },
   "DEFAULT_REVENUE_GROUP_INVALID": {
     "en": "The default group must be an active revenue group.",
     "de": "Die Standardgruppe muss eine aktive Erlösgruppe sein.",

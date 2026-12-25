@@ -2318,6 +2318,19 @@
         "info": "Ankäufe werden auf das Fahrzeugbestandskonto gegen den Verkäufer gebucht. Lieferanten nutzen ihr Kreditorenkonto, private Verkäufer das Verkäuferkonto. Ohne Konto wird der Ankauf nicht exportiert.",
         "stockLabel": "Fahrzeugbestandskonto",
         "sellerLabel": "Verkäuferkonto (privat)"
+      },
+      "customerPayments": {
+        "title": "Kundenzahlungen",
+        "infoAria": "Info zu Kundenzahlungen im Export",
+        "info": "Zahlungen, Guthabenauszahlungen und Verrechnungen werden auf das Kundenkonto gebucht. Liest das Buchhaltungsprogramm den Kontoauszug selbst ein, exportiert ACP keine Bankzahlungen, Verrechnungen aber weiterhin. Bar und Karte gehören zum Kassenabschluss.",
+        "sourceLabel": "Bankzahlungen kommen",
+        "placeholder": "Bitte wählen",
+        "sources": {
+          "ACP": "aus ACP",
+          "BANK_STATEMENT": "aus dem Kontoauszug im Buchhaltungsprogramm"
+        },
+        "paymentAccountLabel": "Bank- oder Geldtransitkonto",
+        "offsetAccountLabel": "Verrechnungskonto Guthaben"
       }
     },
     "shopSupplies": {
@@ -2602,7 +2615,10 @@
         "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
         "WRITE_OFF": "Ausbuchung",
         "VEHICLE_PURCHASE": "Fahrzeugankauf",
-        "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
+        "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+        "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
+        "CUSTOMER_REFUND": "Guthabenauszahlung",
+        "CUSTOMER_OFFSET": "Guthabenverrechnung"
       }
     },
     "changes": {

@@ -78,6 +78,9 @@ function values(overrides: Record<string, unknown> = {}) {
     purchaseExpenseAccount: '5000',
     vehiclePurchaseStockAccount: '',
     vehiclePurchaseSellerAccount: '',
+    customerPaymentSource: '',
+    customerPaymentAccount: '',
+    customerOffsetAccount: '',
     stockAdjustmentStockAccount: '',
     stockAdjustmentAccount: '',
     datevPurchaseTax: {

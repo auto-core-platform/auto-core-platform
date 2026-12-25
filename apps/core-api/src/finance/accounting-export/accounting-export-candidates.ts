@@ -36,6 +36,7 @@ import {
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
 import { loadVehiclePurchaseCandidates } from './accounting-export-vehicle-purchases.js';
+import { loadCustomerPaymentCandidates } from './accounting-export-customer-payments.js';
 import { loadVendorCreditNoteCandidates } from './accounting-export-vendor-credit-notes.js';
 import { withSupplyPeriod } from './accounting-export-supply-period.js';
 import {
@@ -874,6 +875,7 @@ export async function loadAccountingExportCandidates(
     vendorCreditCandidates,
     writeOffs,
     vehicleCandidates,
+    paymentCandidates,
   ] = await Promise.all([
     prisma.invoice.findMany({
       where: {
@@ -944,6 +946,14 @@ export async function loadAccountingExportCandidates(
       dateTo,
     ),
     loadVehiclePurchaseCandidates(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      rules,
+    ),
+    loadCustomerPaymentCandidates(
       prisma,
       tenantId,
       legalEntityId,
@@ -1056,7 +1066,7 @@ export async function loadAccountingExportCandidates(
     ...invoiceCandidates,
     ...creditCandidates,
     ...writeOffCandidates,
-    ...vehicleCandidates.map((candidate) =>
+    ...[...vehicleCandidates, ...paymentCandidates].map((candidate) =>
       withRowTextBlocker(candidate, rules),
     ),
     ...stockAdjustmentCandidates,

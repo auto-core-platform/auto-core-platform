@@ -122,6 +122,7 @@ function load(
     site: { findMany: jest.fn().mockResolvedValue([]) },
     vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
     vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
+    payment: { findMany: jest.fn().mockResolvedValue([]) },
     purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
     invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
     legalEntity: { findMany: jest.fn().mockResolvedValue([]) },

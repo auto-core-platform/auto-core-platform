@@ -223,7 +223,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Vehicle stock account missing",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Seller account missing",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing",
+      "CUSTOMER_PAYMENT_SOURCE_MISSING": "Bank payment source missing",
+      "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bank account missing",
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Clearing account missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -234,7 +237,10 @@
       "VENDOR_CREDIT_NOTE": "Supplier credit note",
       "WRITE_OFF": "Write-off",
       "VEHICLE_PURCHASE": "Vehicle purchase",
-      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset"
+      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+      "CUSTOMER_PAYMENT": "Customer bank payment",
+      "CUSTOMER_REFUND": "Credit refund",
+      "CUSTOMER_OFFSET": "Credit offset"
     },
     "missingAccount": {
       "action": "Add account",
@@ -278,7 +284,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Set the vehicle stock account in the export profile.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Set the seller account for private sellers in the export profile.",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\".",
+      "CUSTOMER_PAYMENT_SOURCE_MISSING": "Choose in the export profile where bank payments come from.",
+      "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Set the bank or transit account in the export profile.",
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Set the clearing account in the export profile."
     },
     "profileGaps": {
       "editProfile": "Edit profile",

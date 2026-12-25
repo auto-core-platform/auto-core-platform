@@ -1,10 +1,7 @@
 import { Prisma, type StockAdjustmentValueSource } from '@prisma/client';
 import { planRevaluations } from '../../../inventory/revalue-unvalued-adjustments.plan.js';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
-import {
-  loadCustomerPaymentItems,
-  loadSupplierPaymentItems,
-} from './not-exported-payments.loader.js';
+import { loadSupplierPaymentItems } from './not-exported-payments.loader.js';
 import { loadStockItems } from './not-exported-stock.loader.js';
 import type { NotExportedScope } from './not-exported-scope.js';
 import {
@@ -137,58 +134,6 @@ describe('not-exported loaders', () => {
       ['issue', 'PARTS_ISSUE', '-10.00'],
       ['receipt', 'GOODS_RECEIPT', '15.00'],
     ]);
-  });
-
-  it('counts a customer credit offset once and keeps cash out', async () => {
-    const payment = (id: string, method: string, amount: string) => ({
-      id,
-      method,
-      amount: money(amount),
-      status: 'SETTLED',
-      currency: 'EUR',
-      createdAt: day('2026-03-10'),
-      updatedAt: day('2026-03-10'),
-      transfer_date: null,
-      external_receipt_date: null,
-      bank_transaction: null,
-      reversed_at: null,
-      bank_reversed_at: null,
-      fiscal_receipts: [],
-    });
-    const rows = [
-      payment('bank', 'BANK_TRANSFER', '100'),
-      payment('cash', 'CASH', '40'),
-      payment('source', 'CREDIT_OFFSET', '-30'),
-      payment('target', 'CREDIT_OFFSET', '30'),
-    ];
-    const detail = (id: string) => ({
-      id,
-      site_id: 's1',
-      invoice: {
-        id: 'inv',
-        invoice_number: 'RE-1',
-        customer: { company_name: null, first_name: 'Ada', last_name: 'L' },
-      },
-    });
-    const paymentFindMany = jest
-      .fn()
-      .mockResolvedValueOnce(rows)
-      .mockResolvedValueOnce(rows.map((row) => detail(row.id)));
-
-    const items = await loadCustomerPaymentItems(
-      scope({
-        site: findMany([{ id: 's1' }]),
-        payment: { findMany: paymentFindMany },
-      }),
-    );
-
-    expect(items.map((entry) => [entry.id, entry.kind, entry.amount])).toEqual(
-      expect.arrayContaining([
-        ['bank', 'CUSTOMER_BANK_PAYMENT', '100.00'],
-        ['source', 'CUSTOMER_CREDIT', '-30.00'],
-      ]),
-    );
-    expect(items).toHaveLength(2);
   });
 
   it('lists a supplier payment with cash discount and its cancellation, only for the own company', async () => {

@@ -1,0 +1,402 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { decodeDatevCsv } from '../src/finance/accounting-export/datev-csv.util.js';
+import { DATEV_DATA_COLUMN_INDEX } from '../src/finance/accounting-export/datev-format.constants.js';
+import type { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  closeFinancePeriod,
+  openAccountingExportFinancePeriod,
+  seedDeAccountingExportProfile,
+} from './accounting-export-test-utils.js';
+import { startBankApp } from './support/bank-recorded-transfer-app.js';
+import type { bankFixture } from './support/bank-reconciliation-fixture.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+const DEBTOR = '10000';
+const BANK = '1200';
+const CLEARING = '1360';
+const NOT_EXPORTED = '/api/finance/accounting-export-not-exported';
+const EXPORTS = '/api/finance/accounting-exports';
+
+type Booking = {
+  account: string;
+  contra: string;
+  side: string;
+  amount: string;
+  reference: string;
+};
+
+const unquote = (value: string) => value.replace(/^"|"$/g, '');
+
+/** The customer account balance of the file: debits (S) less credits (H). */
+const balanceOf = (bookings: Booking[], reference?: string) =>
+  bookings
+    .filter(
+      (row) =>
+        row.account === DEBTOR &&
+        (reference === undefined || row.reference === reference),
+    )
+    .reduce(
+      (sum, row) =>
+        sum + (row.side === 'S' ? 1 : -1) * Number(row.amount) * 100,
+      0,
+    ) / 100;
+
+describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
+  let app: INestApplication;
+  let base: PrismaService;
+  let prisma: PrismaService;
+  let fixture: Awaited<ReturnType<typeof bankFixture>>;
+  let admin: string;
+  let sales: string;
+  let tenantId: string;
+  let entityId: string;
+
+  beforeAll(async () => {
+    ({ app, base, prisma, fixture, admin, sales } = await startBankApp(
+      'aut4531',
+    ));
+    tenantId = fixture.ownership.tenant_id;
+    entityId = fixture.ownership.legal_entity_id;
+  });
+
+  afterAll(async () => teardownTestApp(app, base));
+
+  beforeEach(async () => {
+    await prisma.accountingExport.deleteMany({});
+    // Each test starts with its own payments only.
+    await prisma.payment.deleteMany({});
+    await openAccountingExportFinancePeriod(prisma, tenantId);
+  });
+
+  const useProfile = (params: Record<string, string>) =>
+    seedDeAccountingExportProfile(base, tenantId, entityId, {
+      isEnabled: true,
+      serializerParams: params,
+    });
+  const fromAcp = () =>
+    useProfile({
+      customerPaymentSource: 'ACP',
+      customerPaymentAccount: BANK,
+      customerOffsetAccount: CLEARING,
+    });
+
+  /** An issued invoice dated before the exported months, with a frozen customer account. */
+  async function invoice(number: string, gross = 120) {
+    const created = await fixture.invoice(number, gross);
+    await prisma.invoice.update({
+      where: { id: created.id },
+      data: {
+        date: new Date('2026-02-01T00:00:00.000Z'),
+        items: {
+          create: {
+            tenant_id: tenantId,
+            description: 'Brake Disc',
+            quantity: 1,
+            unit_price: gross,
+            tax_rate: 20,
+            accounting_snapshot: {
+              revenueAccount: '8400',
+              debtorAccount: DEBTOR,
+              taxMode: 'STANDARD',
+              taxRate: '20.00',
+              countryIso: 'DE',
+            },
+          },
+        },
+      },
+    });
+    return created;
+  }
+
+  const post = (path: string, body: object) =>
+    request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', admin)
+      .send(body)
+      .expect((res) => expect(res.status).toBeLessThan(300));
+
+  const pay = (invoiceId: string, amount: string, bookingDate = '2026-03-10') =>
+    post(`/api/invoices/${invoiceId}/transfer-payments`, {
+      idempotencyKey: randomUUID(),
+      bookingDate,
+      amount,
+      reference: 'Transfer',
+    });
+
+  const paymentOf = (invoiceId: string) =>
+    prisma.payment.findFirstOrThrow({
+      where: { tenant_id: tenantId, invoice_id: invoiceId },
+    });
+
+  /** Reverses through the API and dates the reversal into a past month. */
+  async function reverse(invoiceId: string, on: string) {
+    // The booking day of the payment must be open again for the reversal.
+    await openAccountingExportFinancePeriod(prisma, tenantId);
+    const payment = await paymentOf(invoiceId);
+    await post(
+      `/api/invoices/${invoiceId}/transfer-payments/${payment.id}/reverse`,
+      { reason: 'Wrong invoice' },
+    );
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { reversed_at: new Date(`${on}T10:00:00.000Z`) },
+    });
+  }
+
+  const period = (month: string) => ({
+    legalEntityId: entityId,
+    dateFrom: `2026-${month}-01`,
+    dateTo: `2026-${month}-30`,
+  });
+
+  async function preview(month = '04', token = admin) {
+    await closeFinancePeriod(base, tenantId, '2026-04-30');
+    return request(app.getHttpServer())
+      .post(`${EXPORTS}/preview`)
+      .set('Authorization', token)
+      .send(period(month));
+  }
+
+  /** Writes the month and returns the booking lines of the DATEV file. */
+  async function exportMonth(month: string): Promise<Booking[]> {
+    const previewed = await preview(month);
+    expect(previewed.body.blockers).toEqual([]);
+    const generated = await post(EXPORTS, {
+      ...period(month),
+      previewHash: previewed.body.previewHash,
+      profileVersion: previewed.body.profileVersion,
+      idempotencyKey: randomUUID(),
+      acknowledgeOverlap: true,
+    });
+    const file = await request(app.getHttpServer())
+      .get(`${EXPORTS}/${generated.body.id}/download`)
+      .set('Authorization', admin)
+      .buffer(true)
+      .parse((response, callback) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => chunks.push(chunk));
+        response.on('end', () => callback(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    return decodeDatevCsv(file.body as Buffer)
+      .trimEnd()
+      .split('\r\n')
+      .slice(2)
+      .map((line) => {
+        const fields = line.split(';');
+        const at = (index: number) => unquote(fields[index]);
+        return {
+          account: at(DATEV_DATA_COLUMN_INDEX.KONTO),
+          contra: at(DATEV_DATA_COLUMN_INDEX.GEGENKONTO),
+          side: at(DATEV_DATA_COLUMN_INDEX.SOLL_HABEN),
+          amount: at(DATEV_DATA_COLUMN_INDEX.UMSATZ).replace(',', '.'),
+          reference: at(DATEV_DATA_COLUMN_INDEX.BELEGFELD_1),
+        };
+      });
+  }
+
+  it('books one transfer for two invoices with both references, once, and clears each account', async () => {
+    await fromAcp();
+    const first = await invoice('RE-4531-1');
+    const second = await invoice('RE-4531-2', 80);
+    const transfer = await fixture.transfer('RE-4531-1 RE-4531-2', 200);
+    await prisma.bankTransaction.update({
+      where: { id: transfer.id },
+      data: { booking_date: new Date('2026-04-10T00:00:00.000Z') },
+    });
+    await post(`/api/bank-reconciliation/transactions/${transfer.id}/confirm`, {
+      expectedVersion: 1,
+      allocations: [
+        { invoiceId: first.id, amount: '120.00' },
+        { invoiceId: second.id, amount: '80.00' },
+      ],
+    });
+
+    const bookings = await exportMonth('04');
+
+    // Invoice 120.00 (debit, exported with the invoice) less the payment leaves 0.00.
+    expect(bookings).toEqual(
+      expect.arrayContaining([
+        {
+          account: DEBTOR,
+          contra: BANK,
+          side: 'H',
+          amount: '120.00',
+          reference: 'RE-4531-1',
+        },
+        {
+          account: DEBTOR,
+          contra: BANK,
+          side: 'H',
+          amount: '80.00',
+          reference: 'RE-4531-2',
+        },
+      ]),
+    );
+    expect(bookings).toHaveLength(2);
+    expect(120 + balanceOf(bookings, 'RE-4531-1')).toBe(0);
+    expect(-balanceOf(bookings)).toBe(200);
+    // Written once: a second run of the same month has nothing left.
+    expect((await preview('04')).body.rowCount).toBe(0);
+  });
+
+  it('books a credit refund and an offset once each', async () => {
+    await fromAcp();
+    const refunded = await invoice('RE-4531-3');
+    const source = await invoice('RE-4531-4');
+    const target = await invoice('RE-4531-5', 70);
+    await pay(refunded.id, '120.00');
+    await pay(source.id, '120.00');
+    // Lowering the invoice after payment leaves 50.00 of customer credit.
+    await prisma.invoice.updateMany({
+      where: { id: { in: [refunded.id, source.id] } },
+      data: { total_gross: 70 },
+    });
+    const credit = {
+      bookingDate: '2026-04-15',
+      amount: '50.00',
+    };
+    await post(`/api/invoices/${refunded.id}/credit-payouts`, {
+      ...credit,
+      idempotencyKey: randomUUID(),
+      reference: 'Refund',
+    });
+    await post(`/api/invoices/${source.id}/credit-offsets`, {
+      ...credit,
+      idempotencyKey: randomUUID(),
+      targetInvoiceId: target.id,
+    });
+
+    const bookings = await exportMonth('04');
+
+    expect(bookings).toHaveLength(3);
+    expect(bookings).toEqual(
+      expect.arrayContaining([
+        {
+          account: DEBTOR,
+          contra: BANK,
+          side: 'S',
+          amount: '50.00',
+          reference: 'RE-4531-3',
+        },
+        {
+          account: DEBTOR,
+          contra: CLEARING,
+          side: 'S',
+          amount: '50.00',
+          reference: 'RE-4531-4',
+        },
+        {
+          account: DEBTOR,
+          contra: CLEARING,
+          side: 'H',
+          amount: '50.00',
+          reference: 'RE-4531-5',
+        },
+      ]),
+    );
+  });
+
+  it('writes a counter entry for a reversed payment, also after its booking was exported', async () => {
+    await fromAcp();
+    const paid = await invoice('RE-4531-6');
+    await pay(paid.id, '120.00');
+    const booked = await exportMonth('03');
+    await reverse(paid.id, '2026-04-05');
+
+    const countered = await exportMonth('04');
+
+    expect(booked).toEqual([
+      expect.objectContaining({ side: 'H', amount: '120.00' }),
+    ]);
+    expect(countered).toEqual([
+      {
+        account: DEBTOR,
+        contra: BANK,
+        side: 'S',
+        amount: '120.00',
+        reference: 'RE-4531-6',
+      },
+    ]);
+    expect(balanceOf([...booked, ...countered])).toBe(0);
+  });
+
+  it('keeps register payments out of the file', async () => {
+    await fromAcp();
+    const paid = await invoice('RE-4531-7');
+    for (const method of ['CASH', 'CARD'] as const) {
+      await prisma.payment.create({
+        data: {
+          ...fixture.ownership,
+          site_id: fixture.site.id,
+          invoice_id: paid.id,
+          status: 'SETTLED',
+          method,
+          amount: 60,
+          currency: 'EUR',
+          idempotency_key: randomUUID(),
+          request_hash: 'register',
+          createdAt: new Date('2026-04-10T10:00:00.000Z'),
+        },
+      });
+    }
+
+    const previewed = await preview('04');
+
+    expect(previewed.body.rowCount).toBe(0);
+    expect(previewed.body.blockers).toEqual([]);
+  });
+
+  it('blocks the first export with a bank payment until accounting chose where it comes from', async () => {
+    await useProfile({ customerOffsetAccount: CLEARING });
+    const paid = await invoice('RE-4531-8');
+    await pay(paid.id, '120.00', '2026-04-10');
+
+    const previewed = await preview('04');
+
+    expect(previewed.body.blockers).toEqual([
+      expect.objectContaining({
+        code: 'CUSTOMER_PAYMENT_SOURCE_MISSING',
+        documentNumber: 'RE-4531-8',
+      }),
+    ]);
+  });
+
+  it('leaves bank payments to the bank statement but still books offsets', async () => {
+    await useProfile({
+      customerPaymentSource: 'BANK_STATEMENT',
+      customerOffsetAccount: CLEARING,
+    });
+    const source = await invoice('RE-4531-9');
+    const target = await invoice('RE-4531-10', 70);
+    await pay(source.id, '120.00', '2026-04-10');
+    await prisma.invoice.update({
+      where: { id: source.id },
+      data: { total_gross: 70 },
+    });
+    await post(`/api/invoices/${source.id}/credit-offsets`, {
+      idempotencyKey: randomUUID(),
+      bookingDate: '2026-04-15',
+      amount: '50.00',
+      targetInvoiceId: target.id,
+    });
+
+    const bookings = await exportMonth('04');
+
+    expect(bookings.map((row) => row.contra)).toEqual([CLEARING, CLEARING]);
+    const missing = await request(app.getHttpServer())
+      .get(NOT_EXPORTED)
+      .set('Authorization', admin)
+      .query(period('04'))
+      .expect(200);
+    expect(missing.body).toEqual([]);
+  });
+
+  it('refuses the preview for SALES', async () => {
+    await fromAcp();
+
+    expect((await preview('04', sales)).status).toBe(403);
+  });
+});

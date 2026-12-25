@@ -63,3 +63,14 @@ When it is on, the file carries date of supply and tax period: invoices count in
 ## Vehicle purchases
 
 Received purchases are posted once to the vehicle stock account against the seller, offsets against the receivable. Set the **Vehicle stock account** in the export profile and, for private sellers, the **Seller account**; vendors need a creditor account. While an account is missing, the readiness check says so and the export is blocked.
+
+## Customer payments
+
+Bank payments, refunded credit, offsets and their reversals are booked against the customer account, with the invoice number as reference. Cash and card payments at the register are not part of this file.
+
+In the export profile, under **Customer payments**, choose an option for **Bank payments come from**. There is no default:
+
+- **ACP:** payments and refunds are exported against the **bank or transit account**.
+- **the bank statement in the accounting program:** payments and refunds are not exported.
+
+Offsets are exported in both cases, against the **credit clearing account**. While a setting is missing, the export is blocked for periods with such events.

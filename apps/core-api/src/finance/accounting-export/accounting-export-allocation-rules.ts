@@ -8,6 +8,7 @@ import {
   resolveDatevThirdCountryExpenseAccount,
   type BmdSteuercodes,
   type DatevPurchaseTaxKeys,
+  type CustomerPaymentSource,
   type MarginSchemeSerializerParams,
   type RzlSteuercodes,
   type SteuercodesByRate,
@@ -62,6 +63,12 @@ export type AccountingExportAllocationRules = {
   vehiclePurchaseStockAccount?: string;
   /** AUT-4417: creditor account of private sellers. No default. */
   vehiclePurchaseSellerAccount?: string;
+  /** AUT-4531: where customer bank payments are booked from. No default: accounting chooses. */
+  customerPaymentSource?: CustomerPaymentSource;
+  /** AUT-4531: bank or transit account of payments and refunds. */
+  customerPaymentAccount?: string;
+  /** AUT-4531: clearing account between the two customer accounts of a credit offset. */
+  customerOffsetAccount?: string;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
   /** DATEV purchase tax keys for IG and RC at 19 % and 7 % (AUT-2885). */
@@ -249,15 +256,11 @@ function withAccountParams(
     purchaseExpenseAccount,
     vehiclePurchaseStockAccount,
     vehiclePurchaseSellerAccount,
+    customerPaymentSource,
+    customerPaymentAccount,
+    customerOffsetAccount,
   } = params;
-  if (
-    !vehiclePurchaseStockAccount &&
-    !vehiclePurchaseSellerAccount &&
-    !roundingAccount &&
-    !stockAdjustmentAccount &&
-    !stockAdjustmentStockAccount &&
-    !purchaseExpenseAccount
-  ) {
+  if (Object.keys(params).length === 0) {
     return rules;
   }
   return withPurchaseSupport({
@@ -268,6 +271,9 @@ function withAccountParams(
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
     ...(vehiclePurchaseStockAccount ? { vehiclePurchaseStockAccount } : {}),
     ...(vehiclePurchaseSellerAccount ? { vehiclePurchaseSellerAccount } : {}),
+    ...(customerPaymentSource ? { customerPaymentSource } : {}),
+    ...(customerPaymentAccount ? { customerPaymentAccount } : {}),
+    ...(customerOffsetAccount ? { customerOffsetAccount } : {}),
   });
 }
 

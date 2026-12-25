@@ -63,3 +63,14 @@ Eingeschaltet enthält die Datei Leistungsdatum und Steuerperiode: Rechnungen z�
 ## Fahrzeugankäufe
 
 Eingebuchte Ankäufe werden einmal gegen den Verkäufer auf das Fahrzeugbestandskonto gebucht, Verrechnungen gegen die Forderung. Setzen Sie im Exportprofil das **Fahrzeugbestandskonto** und für private Verkäufer das **Verkäuferkonto**; Lieferanten brauchen ein Kreditorenkonto. Solange ein Konto fehlt, meldet es die Bereitschaftsprüfung und der Export ist gesperrt.
+
+## Kundenzahlungen
+
+Bankzahlungen, ausgezahlte Guthaben, Verrechnungen und deren Stornos werden gegen das Kundenkonto gebucht, mit der Rechnungsnummer als Beleg. Zahlungen aus der Kasse (bar und Karte) stehen nicht in dieser Datei.
+
+Wählen Sie im Exportprofil unter **Kundenzahlungen** bei **Bankzahlungen kommen** aus. Es gibt keine Voreinstellung:
+
+- **aus ACP:** Zahlungen und Auszahlungen werden gegen das **Bank- oder Geldtransitkonto** exportiert.
+- **aus dem Kontoauszug im Buchhaltungsprogramm:** Zahlungen und Auszahlungen werden nicht exportiert.
+
+Verrechnungen werden in beiden Fällen gegen das **Verrechnungskonto Guthaben** exportiert. Solange eine Angabe fehlt, ist der Export für Zeiträume mit solchen Vorgängen gesperrt.

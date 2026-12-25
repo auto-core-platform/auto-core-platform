@@ -941,6 +941,9 @@ describe('AccountingExportReadinessPage', () => {
       ['PURCHASE_EXPORT_TAX_KEY_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['PURCHASE_RATED_LINE_NOT_EXPORTABLE', 'actionDocument', 'Invoice detail page'],
+      ['CUSTOMER_PAYMENT_SOURCE_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['CUSTOMER_PAYMENT_ACCOUNT_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['CUSTOMER_OFFSET_ACCOUNT_MISSING', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['CANCELLED_DOCUMENT', null, null],
     ] as const)('WHEN %s is blocked THEN the row says what to do and links as expected', async (code, action, landing) => {
       mockReadiness({ data: { ...readinessResponse, data: [blockedDoc('doc', code)] } })
