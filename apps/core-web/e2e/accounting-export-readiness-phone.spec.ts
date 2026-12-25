@@ -119,8 +119,10 @@ test.describe('Events that are not in the booking file on a phone (AUT-4527)', (
     await expect(card).toContainText('Menge -2');
     await expect(card).toContainText('ohne Kosten');
     for (const name of ['Einzelposten', 'CSV', 'Wird von Hand gebucht']) {
-      const box = (await card.getByRole('button', { name }).boundingBox())!;
-      expect(box.height, `${name} target`).toBeGreaterThanOrEqual(44);
+      const button = card.getByRole('button', { name });
+      await expect
+        .poll(async () => Math.round((await button.boundingBox())?.height ?? 0), { message: `${name} target` })
+        .toBeGreaterThanOrEqual(44);
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, 'horizontal overflow').toBeLessThanOrEqual(0);
