@@ -112,6 +112,8 @@ describe('import number format (AUT-3475)', () => {
     [ImportEntityType.LABOR_STANDARD_TIME, 'standard_aw'],
     [ImportEntityType.LABOR_PRICE_GROUP, 'hourly_rate'],
     [ImportEntityType.LABOR_PACKAGE, 'unit_price'],
+    [ImportEntityType.VEHICLE_STOCK_OPENING, 'purchase_price'],
+    [ImportEntityType.VEHICLE_STOCK_OPENING_COST, 'amount'],
   ])('applies the same rule to %s', async (entityType, field) => {
     const options: ImportJobOptions = {};
     await resolveImportNumberFormat({
@@ -124,6 +126,32 @@ describe('import number format (AUT-3475)', () => {
       options,
     });
     expect(options.thousands_dot_fields).toEqual([field]);
+  });
+
+  it('reads the thousands dot of a negative stock cost', async () => {
+    const options: ImportJobOptions = {};
+    const mapping = { amount: 'Betrag' };
+    const parsed = {
+      headers: ['Betrag'],
+      rows: [['-1.500'], ['-1.234,56']],
+      sha256: '',
+      delimiter: ';' as const,
+    };
+
+    await resolveImportNumberFormat({
+      prisma,
+      tenantId: 't1',
+      entityType: ImportEntityType.VEHICLE_STOCK_OPENING_COST,
+      mapping,
+      headers: parsed.headers,
+      rows: parsed.rows,
+      options,
+    });
+
+    expect(applyImportNumberFormat(parsed, mapping, options).rows).toEqual([
+      ['-1500'],
+      ['-1.234,56'],
+    ]);
   });
 
   it('covers NUMBER custom fields and leaves text ones alone', async () => {
@@ -188,8 +216,17 @@ describe('import number format for parts (AUT-3481)', () => {
   const headers = ['external_id', 'sku', 'name', 'unit', 'retail_price'];
   const mapping = Object.fromEntries(headers.map((h) => [h, h]));
 
-  async function retailPrices(prices: string[], options: ImportJobOptions = {}) {
-    const rows = prices.map((price, i) => [`P${i}`, `S${i}`, 'Teil', 'pcs', price]);
+  async function retailPrices(
+    prices: string[],
+    options: ImportJobOptions = {},
+  ) {
+    const rows = prices.map((price, i) => [
+      `P${i}`,
+      `S${i}`,
+      'Teil',
+      'pcs',
+      price,
+    ]);
     const parsed = { headers, rows, delimiter: ';' as const, sha256: '' };
     await resolveImportNumberFormat({
       prisma,
@@ -217,9 +254,11 @@ describe('import number format for parts (AUT-3481)', () => {
   });
 
   it('never reads "1.250" or "12.345" as thousands in a dot-decimal file', async () => {
-    await expect(
-      retailPrices(['12.50', '1.250', '12.345']),
-    ).resolves.toEqual([12.5, 1.25, undefined]);
+    await expect(retailPrices(['12.50', '1.250', '12.345'])).resolves.toEqual([
+      12.5,
+      1.25,
+      undefined,
+    ]);
   });
 
   it('asks about "1.200" on its own', async () => {

@@ -788,7 +788,6 @@ export function useReceiveVehiclePurchase() {
   })
 }
 
-/** AUT-3579: answers the tax case of a stored purchase that has none yet (old stock, trade-in). */
 export function useAddVehiclePurchasePrice() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -808,6 +807,7 @@ export function useAddVehiclePurchasePrice() {
   })
 }
 
+/** AUT-3579: answers the tax case of a stored purchase that has none yet (old stock, trade-in). */
 export function useConfirmVehiclePurchaseTax() {
   const queryClient = useQueryClient()
   return useMutation({

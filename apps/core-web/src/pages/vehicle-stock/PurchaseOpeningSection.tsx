@@ -62,7 +62,7 @@ export function PurchaseOpeningSection({ purchase }: { purchase: VehiclePurchase
   const missingPrice = priceIsMissing(purchase)
 
   return (
-    <section className="space-y-2 rounded-md border p-3 text-sm" data-testid="purchase-opening">
+    <section className="mt-4 space-y-2 rounded-md border p-3 text-sm" data-testid="purchase-opening">
       <div className="flex flex-wrap gap-2">
         <Badge variant="outline">{t('purchase.opening.badge')}</Badge>
         {sellerUnknown ? <Badge variant="secondary">{t('purchase.opening.sellerUnknown')}</Badge> : null}

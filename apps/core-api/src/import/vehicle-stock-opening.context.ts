@@ -6,6 +6,7 @@ import {
   VehiclePurchaseStatus,
   VehicleSaleStatus,
 } from '@prisma/client';
+import { withoutReversed } from '../vehicle-stock/vehicle-ledger-reversed.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { vehicleSaleVatRate } from '../vehicle-stock/vehicle-sale-vat.js';
@@ -269,7 +270,7 @@ export async function loadOpeningContext(
 export async function loadCostTargets(
   prisma: Pick<
     Prisma.TransactionClient,
-    'vehiclePurchase' | 'site' | 'storageLocation'
+    'vehiclePurchase' | 'site' | 'storageLocation' | 'vehicleLedgerEntry'
   >,
   tenantId: string,
   purchaseIdByExternalId: Map<string, string>,
@@ -295,10 +296,20 @@ export async function loadCostTargets(
       },
       ledger_entries: {
         where: { entry_type: VehicleLedgerEntryType.ADJUSTMENT },
-        select: { amount: true },
+        select: { id: true, amount: true },
       },
     },
   });
+  // A cost cancelled on the stock page no longer counts.
+  const standingCosts = new Set(
+    (
+      await withoutReversed(
+        prisma,
+        tenantId,
+        purchases.flatMap((purchase) => purchase.ledger_entries),
+      )
+    ).map((entry) => entry.id),
+  );
   const byId = new Map(purchases.map((purchase) => [purchase.id, purchase]));
   const siteById = new Map(
     [...sites].map(([code, site]) => [site.id, { code, site }]),
@@ -322,10 +333,9 @@ export async function loadCostTargets(
       receivedOn: viennaIsoDay(purchase.received_at),
       purchasePrice: purchase.purchase_price,
       vatRate: place.site.vatRate,
-      bookedCosts: purchase.ledger_entries.reduce(
-        (sum, entry) => sum.add(entry.amount),
-        new Prisma.Decimal(0),
-      ),
+      bookedCosts: purchase.ledger_entries
+        .filter((entry) => standingCosts.has(entry.id))
+        .reduce((sum, entry) => sum.add(entry.amount), new Prisma.Decimal(0)),
       open:
         purchase.status === VehiclePurchaseStatus.RECEIVED &&
         Boolean(purchase.vehicle?.stock_status) &&

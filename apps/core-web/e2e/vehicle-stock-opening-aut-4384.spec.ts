@@ -83,7 +83,7 @@ async function openDryRun(page: Page) {
       error: 0,
       vehicle_stock: {
         groups: [
-          group('DEMO', 'VAT_SHOWN', 1, '24000.00'),
+          { ...group('DEMO', 'VAT_SHOWN', 1, '24000.00'), net_value: '20000.00' },
           group('USED', 'EU_TAX_FREE', 1, '0.00', 1),
           group('USED', 'PRIVATE_SELLER', 2, '31500.00'),
         ],

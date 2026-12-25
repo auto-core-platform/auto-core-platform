@@ -102,7 +102,7 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
   beforeAll(async () => {
     suite = await createVehicleStockSuite();
     const { prisma, tenantId } = suite;
-    const job = await prisma.importJob.create({
+    const job = await suite.prisma.importJob.create({
       data: {
         tenant_id: tenantId,
         entity_type: ImportEntityType.VEHICLE,
@@ -352,6 +352,46 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
     await importCosts();
     expect((await openingPurchase('V-3')).id).not.toBe(first.id);
     expect(Number((await stockVehicle('V-3')).stock_cost_basis)).toBe(500);
+  });
+
+  it('cancels a car whose imported cost was cancelled before, and imports it again', async () => {
+    const before = await openingPurchase('V-3');
+    const cost = await suite.prisma.vehicleLedgerEntry.findFirstOrThrow({
+      where: {
+        tenant_id: suite.tenantId,
+        vehicle_purchase_id: before.id,
+        entry_type: 'ADJUSTMENT',
+        reversal_of_id: null,
+      },
+    });
+    await post(
+      `/vehicle-stock/${vehicleIds.get('V-3')}/costs/${cost.id}/reverse`,
+    ).expect(201);
+
+    await post(`/vehicle-purchases/${before.id}/reverse`)
+      .send({ reason: 'Wrong car' })
+      .expect(201);
+    await importStock();
+    await importCosts();
+
+    const again = await openingPurchase('V-3');
+    expect(again.id).not.toBe(before.id);
+    expect(Number((await stockVehicle('V-3')).stock_cost_basis)).toBe(500);
+    const page = await request(suite.app.getHttpServer())
+      .get(`/api/vehicle-purchases/${again.id}`)
+      .set('Authorization', bearer())
+      .expect(200);
+    expect(page.body.opening_import.job_id).not.toBe(
+      (
+        await suite.prisma.importJob.findFirstOrThrow({
+          where: {
+            tenant_id: suite.tenantId,
+            entity_type: ImportEntityType.VEHICLE_STOCK_OPENING,
+          },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).id,
+    );
   });
 
   it('refuses to cancel a car with a workshop cost, and a hand-booked bonus', async () => {

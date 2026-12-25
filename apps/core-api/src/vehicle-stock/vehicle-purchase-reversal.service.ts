@@ -39,6 +39,7 @@ import {
   findPurchaseReversalBlock,
   type VehiclePurchaseReversalRuleCode,
 } from './vehicle-purchase.reversal.js';
+import { withoutReversed } from './vehicle-ledger-reversed.js';
 import type { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
 
 const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
@@ -335,7 +336,7 @@ export class VehiclePurchaseReversalService {
       },
       select: { id: true, amount: true, entry_type: true },
     });
-    for (const original of originals) {
+    for (const original of await withoutReversed(tx, tenantId, originals)) {
       await this.ledger.append(
         {
           vehicleId: purchase.vehicle!.id,

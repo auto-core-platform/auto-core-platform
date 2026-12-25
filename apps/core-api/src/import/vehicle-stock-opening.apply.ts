@@ -227,6 +227,18 @@ export async function applyOpeningRow(
     purchase.id,
     ctx.job.id,
   );
+  if (payload.replaces_entity_id) {
+    // The purchase page names the file that created this purchase, not the cancelled one.
+    await tx.externalIdMapping.updateMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: ImportEntityType.VEHICLE_STOCK_OPENING,
+        source_system: ctx.job.source_system,
+        external_id: payload.external_id,
+      },
+      data: { first_seen_import_job_id: ctx.job.id },
+    });
+  }
   await recordImportRowEntityId(
     tx,
     tenantId,
