@@ -15,6 +15,8 @@ export type VehicleSaleConfirmInput = {
   customer: Pick<Customer, 'first_name' | 'last_name' | 'company_name'> | null
   price: number
   handoverDate: string
+  /** Today's site day (`YYYY-MM-DD`), the day the invoice gets. */
+  invoiceDay: string
   buyerIsConsumer: boolean
   garantieMonths: number | null
   tradeIn: TradeInSummary | null
@@ -25,6 +27,12 @@ export type VehicleSaleConfirmInput = {
   taxScheme: SaleTaxScheme
   /** Open loaner reservations of the car: the confirmation warns, it does not block. */
   loanerReservations?: readonly VehicleLoanerBooking[]
+}
+
+/** The handover date is printed as date of supply, so say when it is missing or in another month. */
+function supplyDateWarnings(t: TFunction<'vehicleStock'>, handoverDate: string, invoiceDay: string): string[] {
+  if (!handoverDate) return [t('sale.confirm.missingHandover')]
+  return handoverDate.slice(0, 7) === invoiceDay.slice(0, 7) ? [] : [t('sale.confirm.handoverOtherMonth')]
 }
 
 function loanerReservationLines(t: TFunction<'vehicleStock'>, reservations: readonly VehicleLoanerBooking[] = []): string[] {
@@ -87,7 +95,7 @@ export function buildVehicleSaleConfirmSummary(
     `${t('sale.handoverDate')}: ${input.handoverDate ? formatIsoDateOnly(input.handoverDate) : none}`,
   ]
   lines.push(...depositNotes(t, input.deposit))
-  if (!input.handoverDate) lines.push(t('sale.confirm.missingHandover'))
+  lines.push(...supplyDateWarnings(t, input.handoverDate, input.invoiceDay))
   if (vehicle && !vehicle.first_registration_date) lines.push(t('sale.confirm.missingFirstRegistration'))
   for (const notice of input.openNotices ?? []) {
     const label = [formatVehicleNoticeType(notice.type), notice.external_ref].filter(Boolean).join(' ')

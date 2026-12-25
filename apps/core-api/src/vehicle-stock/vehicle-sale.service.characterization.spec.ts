@@ -1,3 +1,4 @@
+import { ordinaryEInvoiceIssuance } from '../e-invoice/e-invoice-issuance.spec.support.js';
 import {
   ConflictException,
   NotFoundException,
@@ -291,6 +292,7 @@ describe('VehicleSaleService characterization', () => {
       auditService as unknown as AuditService,
       requestContext as unknown as RequestContextService,
       autoscout24DmsPush as unknown as Autoscout24DmsListingPushService,
+      ordinaryEInvoiceIssuance(),
     );
   });
 

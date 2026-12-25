@@ -1,3 +1,4 @@
+import { ordinaryEInvoiceIssuance } from '../e-invoice/e-invoice-issuance.spec.support.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   InvoiceTaxMode,
@@ -206,6 +207,7 @@ describe('VehicleSaleService', () => {
       auditService as unknown as AuditService,
       requestContext as unknown as RequestContextService,
       autoscout24DmsPush as unknown as Autoscout24DmsListingPushService,
+      ordinaryEInvoiceIssuance(),
     );
   });
 

@@ -204,6 +204,16 @@ export type InvoiceSnapshotV2 = {
   /** AUT-4444: deposit already received; lowers the amount to pay, not `total_gross`. */
   deposit_paid?: { amount: string; received_on: string };
   branding?: InvoiceSnapshotV2Branding;
+  /** AUT-4295: the frozen serialization inputs of a structured invoice; absent otherwise. */
+  e_invoice?: {
+    profile_code: string;
+    profile_version: string;
+    bundle_sha256: string;
+    serializer_version: string;
+    mapping_version: string;
+    /** `EInvoiceFrozenFacts` of the CII writer. */
+    facts: object;
+  };
   total_net: string;
   total_tax: string;
   total_gross: string;
