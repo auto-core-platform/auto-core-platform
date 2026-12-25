@@ -11,6 +11,7 @@ import {
   parseJestTestList,
   parseShardOption,
 } from './run-e2e-batches.mjs';
+import { isTimingSensitiveE2eSuite, timingSensitiveE2eSuiteSuffixes } from './run-e2e-isolated-suites.mjs';
 import { browserE2eSuiteSuffixes, parseGroupOption, selectE2eGroup } from './run-e2e-groups.mjs';
 
 test('chunks E2E files in order without dropping a partial final batch', () => {
@@ -191,6 +192,21 @@ test('batches hold three suites, heavy and isolated suites run alone, longest ba
     batches.map((batch) => batch.map((file) => file.slice('/r/test/'.length, -'.e2e-spec.ts'.length))),
     [['f'], ['a', 'd', 'e'], ['c'], ['stock-transfer'], ['b']],
   );
+});
+
+test('timing sensitive suites exist, run in batches of their own and land on different shards', async () => {
+  const everySuite = (await discoverE2eBatches()).flat();
+  assert.equal(everySuite.filter(isTimingSensitiveE2eSuite).length, timingSensitiveE2eSuiteSuffixes.length);
+
+  const weights = loadE2eTimings();
+  for (const count of [7, 16]) {
+    const shards = Array.from({ length: count }, (_, index) =>
+      planE2eBatches(everySuite, { group: 'api', shard: { index: index + 1, count }, weights }),
+    );
+    const own = shards.map((batches) => batches.filter((batch) => batch.some(isTimingSensitiveE2eSuite)));
+    assert.ok(own.flat().every((batch) => batch.length === 1));
+    assert.equal(own.filter((batches) => batches.length === 1).length, timingSensitiveE2eSuiteSuffixes.length);
+  }
 });
 
 test('names the shard when it plans no suites', () => {
