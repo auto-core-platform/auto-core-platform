@@ -213,6 +213,9 @@ describe('Vehicle purchase payables (e2e)', () => {
       where: { id: invoice.id },
     });
     expect(closed.status).toBe('PAID');
+    // The rest is paid out.
+    const rest = await pay(id, { amount: 700 }).expect(201);
+    expect(rest.body).toMatchObject({ status: 'PAID', open_amount: '0.00' });
 
     await cancelPayment(id, res.body.payments[0].id).expect(201);
     const reopened = await prisma.invoice.findFirstOrThrow({
@@ -273,6 +276,11 @@ describe('Vehicle purchase payables (e2e)', () => {
     expect(JSON.stringify(rows.body)).not.toMatch(/purchase_price|cost/);
     // Reading follows supplier bills (back office); paying is administration and accounting only.
     await list(bearers.SALES).expect(200);
+    // Accounting reads the payables, not the stock with its cost figures.
+    await request(http())
+      .get('/api/vehicle-stock')
+      .set('Authorization', bearers.ACCOUNTING)
+      .expect(403);
     await list(bearers.TECH).expect(403);
     await pay(id, { amount: 1 }, bearers.SALES).expect(403);
     await pay(id, { amount: 1 }, bearers.TECH).expect(403);

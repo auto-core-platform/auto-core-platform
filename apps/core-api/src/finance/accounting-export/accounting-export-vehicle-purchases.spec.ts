@@ -129,6 +129,29 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
     );
   });
 
+  it('clears the seller against the debtor account of the offset invoice', () => {
+    const candidate = buildVehicleOffsetCandidate(
+      offset({
+        revenueAccount: '8400',
+        debtorAccount: '10001',
+        taxMode: 'STANDARD',
+        taxRate: '19.00',
+        countryIso: 'DE',
+      }),
+      false,
+      rules,
+    );
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.rows).toEqual([
+      expect.objectContaining({
+        polarity: 'S',
+        gross: '300.00',
+        debtorAccount: '70000',
+        revenueAccount: '10001',
+      }),
+    ]);
+  });
+
   it('claims what it wrote and reports a booking another run claimed first', async () => {
     const candidate = buildVehiclePurchaseCandidate(purchase(), false, rules);
     const claims: unknown[] = [];
