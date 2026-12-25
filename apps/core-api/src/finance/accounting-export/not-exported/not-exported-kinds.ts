@@ -1,6 +1,6 @@
 /**
  * AUT-4527: the kinds of events that never reach the booking file (the "Missing" rows of ADR-0058). A later step
- * that exports a kind removes its loader; a single exported item drops out on its own (see `buildNotExportedSummary`).
+ * that exports a kind removes its loader; a single exported item drops out on its own (see `withoutExported`).
  */
 export const NOT_EXPORTED_KINDS = [
   'STOCK_CORRECTION_NO_COST',

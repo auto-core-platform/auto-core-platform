@@ -17,7 +17,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { downloadCsv } from '@/lib/csv'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency, formatIsoDateOnlyLocalized, formatIsoDatePartsLocalized } from '@/lib/format/display'
+import { formatCurrency, formatDate, formatIsoDatePartsLocalized } from '@/lib/format/display'
 import { notExportedCsv } from './accounting-export-not-exported-csv'
 import { NotExportedItems } from './accounting-export-not-exported-items'
 
@@ -116,7 +116,7 @@ function useNotExportedEntryActions(entries: Entry[]) {
 }
 
 function NotExportedRowCard({ entry, actions }: { entry: Entry; actions: ReturnType<typeof useNotExportedEntryActions> }) {
-  const { t, i18n } = useTranslation('finance')
+  const { t } = useTranslation('finance')
   const [open, setOpen] = useState(false)
   const { definitions, contexts, access, isPending } = actions
   const record = { entries: [entry] }
@@ -130,7 +130,7 @@ function NotExportedRowCard({ entry, actions }: { entry: Entry; actions: ReturnT
         <p className="text-sm">
           {t('accountingExportReadiness.notExported.markedBy', {
             name: entry.mark.markedByName ?? t('accountingExportReadiness.notExported.unknownUser'),
-            date: formatIsoDateOnlyLocalized(entry.mark.markedAt.slice(0, 10), i18n.language),
+            date: formatDate(entry.mark.markedAt),
           })}
         </p>
       ) : null}

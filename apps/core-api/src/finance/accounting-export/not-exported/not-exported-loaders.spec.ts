@@ -1,9 +1,11 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type StockAdjustmentValueSource } from '@prisma/client';
+import { planRevaluations } from '../../../inventory/revalue-unvalued-adjustments.plan.js';
 import type { PrismaService } from '../../../prisma/prisma.service.js';
 import {
   loadCustomerPaymentItems,
   loadSupplierPaymentItems,
 } from './not-exported-payments.loader.js';
+import { loadStockItems } from './not-exported-stock.loader.js';
 import type { NotExportedScope } from './not-exported-scope.js';
 import {
   loadInternalWorkItems,
@@ -28,7 +30,115 @@ const findMany = (rows: unknown[]) => ({
   findMany: jest.fn().mockResolvedValue(rows),
 });
 
+const movement = (part: Record<string, unknown>) => ({
+  type: 'ADJUSTMENT',
+  site_id: 's1',
+  item_id: 'item',
+  quantity: money('-2'),
+  cost_basis: null,
+  note: null,
+  reversal_of_transaction_id: null,
+  reversal_of: null,
+  reversed_by: [],
+  createdAt: day('2026-03-10'),
+  item: { sku: 'BRK', name: 'Disc' },
+  ...part,
+});
+
 describe('not-exported loaders', () => {
+  it('lists neither row of a revalued correction, whose valued replacement is an export candidate', async () => {
+    const original = movement({ id: 'original' });
+    const { planned } = planRevaluations(
+      [
+        {
+          id: 'original',
+          item_id: 'item',
+          location_id: 'loc',
+          site_id: 's1',
+          quantity: money('-2'),
+          reason: null,
+        },
+      ],
+      new Map([
+        [
+          'original',
+          {
+            unitCost: money('20'),
+            valueSource: 'AVERAGE_COST' as StockAdjustmentValueSource,
+          },
+        ],
+      ]),
+      () => 'group',
+    );
+    const [counter, replacement] = planned[0].bookings;
+    const counterRow = movement({
+      id: 'counter',
+      quantity: money('2'),
+      note: counter.note,
+      reversal_of_transaction_id: counter.reversalOfTransactionId,
+      reversal_of: original,
+      createdAt: day('2026-04-02'),
+    });
+    const load = (row: unknown) =>
+      loadStockItems(scope({ inventoryTransaction: findMany([row]) }));
+
+    // Each row in its own month: the revaluation is usually booked later.
+    expect(await load({ ...original, reversed_by: [counterRow] })).toEqual([]);
+    expect(await load(counterRow)).toEqual([]);
+    // The export takes every ADJUSTMENT that has a cost.
+    expect(replacement.type).toBe('ADJUSTMENT');
+    expect(replacement.costBasis?.toString()).toBe('20');
+  });
+
+  it.each([
+    ['same month', '2026-03-20', []],
+    ['a later month', '2026-04-20', ['original', 'reversal']],
+  ])(
+    'treats a plain reversal in the %s accordingly',
+    async (_case, reversedOn, listed) => {
+      const original = movement({ id: 'original' });
+      const reversal = movement({
+        id: 'reversal',
+        quantity: money('2'),
+        reversal_of_transaction_id: 'original',
+        reversal_of: original,
+        createdAt: day(reversedOn),
+      });
+
+      const items = await loadStockItems(
+        scope({
+          inventoryTransaction: findMany([
+            { ...original, reversed_by: [reversal] },
+            reversal,
+          ]),
+        }),
+      );
+
+      expect(items.map((row) => row.id)).toEqual(listed);
+    },
+  );
+
+  it('lists parts issues and goods receipts with their value', async () => {
+    const items = await loadStockItems(
+      scope({
+        inventoryTransaction: findMany([
+          movement({ id: 'issue', type: 'SALE_ISSUE', cost_basis: money('5') }),
+          movement({
+            id: 'receipt',
+            type: 'PURCHASE_RECEIPT',
+            quantity: money('3'),
+            cost_basis: money('5'),
+          }),
+        ]),
+      }),
+    );
+
+    expect(items.map((row) => [row.id, row.kind, row.amount])).toEqual([
+      ['issue', 'PARTS_ISSUE', '-10.00'],
+      ['receipt', 'GOODS_RECEIPT', '15.00'],
+    ]);
+  });
+
   it('counts a customer credit offset once and keeps cash out', async () => {
     const payment = (id: string, method: string, amount: string) => ({
       id,

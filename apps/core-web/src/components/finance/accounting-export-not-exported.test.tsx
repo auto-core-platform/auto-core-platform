@@ -54,7 +54,7 @@ beforeEach(() => {
   fetchMock.mockReset()
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     if (init?.method === 'PUT') {
-      rows = [{ ...row, mark: { markedByName: 'Ada Berg', markedAt: '2026-04-02T08:00:00.000Z' } }]
+      rows = [{ ...row, mark: { markedByName: 'Ada Berg', markedAt: '2026-04-01T22:30:00.000Z' } }]
       return respond(null, 204)
     }
     return respond(url.includes('/items') ? [item] : rows)
