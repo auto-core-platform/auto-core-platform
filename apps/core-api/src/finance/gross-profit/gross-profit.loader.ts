@@ -181,6 +181,35 @@ function creditFacts(credits: Iterable<CreditRow>): Map<string, CreditFacts> {
   );
 }
 
+function groupByLine<T>(
+  rows: readonly T[],
+  lineIdOf: (row: T) => string | null | undefined,
+): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const lineId = lineIdOf(row) ?? '';
+    groups.set(lineId, [...(groups.get(lineId) ?? []), row]);
+  }
+  return groups;
+}
+
+function toLineSibling(item: {
+  id: string;
+  quantity: Prisma.Decimal;
+  unit_price: Prisma.Decimal;
+  line_total: Prisma.Decimal | null;
+  invoice: { billing_round: number; fully_credited_at: Date | null };
+}): LineSibling {
+  return {
+    id: item.id,
+    // A fully credited round was billed again later: each round carries the cost once.
+    group: item.invoice.fully_credited_at
+      ? `round-${item.invoice.billing_round}`
+      : 'open',
+    net: item.line_total ?? item.quantity.mul(item.unit_price),
+  };
+}
+
 /** Cost of the workshop parts: what the stock issued for the order line (returns netted). */
 async function loadLineCosts(
   prisma: PrismaService,
@@ -221,30 +250,18 @@ async function loadLineCosts(
       },
     }),
   ]);
-  const issuesByLine = new Map<string, StockIssue[]>();
-  for (const issue of issues) {
-    const lineId = issue.parts_reservation?.workshop_task_line_item_id ?? '';
-    issuesByLine.set(lineId, [...(issuesByLine.get(lineId) ?? []), issue]);
-  }
-  const siblingsByLine = new Map<string, LineSibling[]>();
-  for (const item of siblings) {
-    const lineId = item.workshop_task_line_item_id ?? '';
-    siblingsByLine.set(lineId, [
-      ...(siblingsByLine.get(lineId) ?? []),
-      {
-        id: item.id,
-        // A fully credited round was billed again later: each round carries the cost once.
-        group: item.invoice.fully_credited_at
-          ? `round-${item.invoice.billing_round}`
-          : 'open',
-        net: item.line_total ?? item.quantity.mul(item.unit_price),
-      },
-    ]);
-  }
+  const issuesByLine = groupByLine(
+    issues,
+    (issue) => issue.parts_reservation?.workshop_task_line_item_id,
+  );
+  const siblingsByLine = groupByLine(
+    siblings,
+    (item) => item.workshop_task_line_item_id,
+  );
   return new Map(
     [...siblingsByLine].flatMap(([lineId, lines]) => [
       ...shareLineCost(
-        lines,
+        lines.map(toLineSibling),
         issuesByLine.get(lineId) ?? [],
         lineQuantities.get(lineId) as Prisma.Decimal,
       ),
