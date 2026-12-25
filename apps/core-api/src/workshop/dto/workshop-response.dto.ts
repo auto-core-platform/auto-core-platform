@@ -75,6 +75,23 @@ export class WorkshopOrderBlockerDto {
   total?: number;
 }
 
+export class WorkshopApprovalLimitCheckDto {
+  @ApiProperty()
+  limit_cents!: number;
+
+  @ApiProperty({ description: 'Gross amount the customer pays for the order.' })
+  current_gross!: string;
+
+  @ApiProperty()
+  exceeded!: boolean;
+
+  @ApiProperty({
+    description:
+      'The limit counts as approval: no cost estimate was sent and the order is within it.',
+  })
+  covers_approval!: boolean;
+}
+
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   id!: string;
@@ -191,6 +208,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   approval_limit_cents?: number | null;
+
+  @ApiProperty({
+    type: () => WorkshopApprovalLimitCheckDto,
+    required: false,
+    nullable: true,
+    description:
+      'AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved.',
+  })
+  approvalLimitCheck?: WorkshopApprovalLimitCheckDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   staging_location_id?: string | null;

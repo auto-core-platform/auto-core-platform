@@ -22766,6 +22766,218 @@
         ]
       }
     },
+    "/api/legal-entities/{id}/e-invoicing": {
+      "get": {
+        "operationId": "EInvoiceController_getSeller",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceSellerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      },
+      "patch": {
+        "operationId": "EInvoiceController_updateSeller",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEInvoiceSellerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceSellerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/customers/{id}/e-invoice-recipient": {
+      "get": {
+        "operationId": "EInvoiceController_listRecipients",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceRecipientsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      },
+      "put": {
+        "operationId": "EInvoiceController_upsertRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertEInvoiceRecipientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceRecipientDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice-recipient": {
+      "get": {
+        "operationId": "EInvoiceController_getInvoiceRecipient",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceEInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      },
+      "patch": {
+        "operationId": "EInvoiceController_updateInvoiceRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInvoiceEInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceEInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
     "/api/credit-notes/capped-count": {
       "get": {
         "operationId": "CreditNotesController_cappedCount",
@@ -61369,6 +61581,31 @@
           "URGENT"
         ]
       },
+      "WorkshopApprovalLimitCheckDto": {
+        "type": "object",
+        "properties": {
+          "limit_cents": {
+            "type": "number"
+          },
+          "current_gross": {
+            "type": "string",
+            "description": "Gross amount the customer pays for the order."
+          },
+          "exceeded": {
+            "type": "boolean"
+          },
+          "covers_approval": {
+            "type": "boolean",
+            "description": "The limit counts as approval: no cost estimate was sent and the order is within it."
+          }
+        },
+        "required": [
+          "limit_cents",
+          "current_gross",
+          "exceeded",
+          "covers_approval"
+        ]
+      },
       "WorkshopCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -62203,6 +62440,16 @@
           "approval_limit_cents": {
             "type": "number",
             "nullable": true
+          },
+          "approvalLimitCheck": {
+            "nullable": true,
+            "description": "AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopApprovalLimitCheckDto"
+              }
+            ]
           },
           "staging_location_id": {
             "type": "string",
@@ -72841,6 +73088,377 @@
           "logsTruncated",
           "auditEntriesTruncated"
         ]
+      },
+      "EInvoiceSellerResponseDto": {
+        "type": "object",
+        "properties": {
+          "entitled": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "profile_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "seller_contact_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address_scheme": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_means_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "address",
+                "tax_id",
+                "payment_means_code",
+                "iban",
+                "seller_contact_name",
+                "phone",
+                "email",
+                "electronic_address"
+              ]
+            }
+          },
+          "missing_gates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "G1_RENDERING",
+                "G1_PACKAGING",
+                "G1_VALIDATION",
+                "G2_BUNDLE",
+                "G3_ACCEPTANCE"
+              ]
+            }
+          }
+        },
+        "required": [
+          "entitled",
+          "enabled",
+          "profile_codes",
+          "seller_contact_name",
+          "electronic_address",
+          "electronic_address_scheme",
+          "payment_means_code",
+          "missing_fields",
+          "missing_gates"
+        ]
+      },
+      "UpdateEInvoiceSellerDto": {
+        "type": "object",
+        "properties": {
+          "electronic_address": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address_scheme": {
+            "type": "string",
+            "enum": [
+              "EM",
+              "0204",
+              "0088",
+              "0060",
+              "9930",
+              "9914"
+            ],
+            "nullable": true
+          },
+          "seller_contact_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_means_code": {
+            "type": "string",
+            "enum": [
+              "58",
+              "30",
+              "10"
+            ],
+            "nullable": true
+          },
+          "profile_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ZUGFERD_EN16931",
+                "XRECHNUNG_CII_3_0"
+              ]
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "profile_codes",
+          "enabled"
+        ]
+      },
+      "EInvoiceSellerOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "EInvoiceRecipientDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "customer_type": {
+            "type": "string",
+            "enum": [
+              "B2C",
+              "B2B",
+              "B2G"
+            ]
+          },
+          "required_profile": {
+            "type": "string",
+            "nullable": true
+          },
+          "preferred_profile": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address_scheme": {
+            "type": "string",
+            "nullable": true
+          },
+          "buyer_reference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "customer_type",
+          "required_profile",
+          "preferred_profile",
+          "electronic_address",
+          "electronic_address_scheme",
+          "buyer_reference"
+        ]
+      },
+      "EInvoiceRecipientsResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False while no company of the tenant uses e-invoicing."
+          },
+          "sellers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EInvoiceSellerOptionDto"
+            }
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EInvoiceRecipientDto"
+            }
+          }
+        },
+        "required": [
+          "available",
+          "sellers",
+          "recipients"
+        ]
+      },
+      "UpsertEInvoiceRecipientDto": {
+        "type": "object",
+        "properties": {
+          "electronic_address": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address_scheme": {
+            "type": "string",
+            "enum": [
+              "EM",
+              "0204",
+              "0088",
+              "0060",
+              "9930",
+              "9914"
+            ],
+            "nullable": true
+          },
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "customer_type": {
+            "type": "string",
+            "enum": [
+              "B2C",
+              "B2B",
+              "B2G"
+            ]
+          },
+          "required_profile": {
+            "type": "string",
+            "enum": [
+              "ZUGFERD_EN16931",
+              "XRECHNUNG_CII_3_0"
+            ],
+            "nullable": true
+          },
+          "preferred_profile": {
+            "type": "string",
+            "enum": [
+              "ZUGFERD_EN16931",
+              "XRECHNUNG_CII_3_0"
+            ],
+            "nullable": true
+          },
+          "buyer_reference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "customer_type"
+        ]
+      },
+      "InvoiceEInvoiceValuesDto": {
+        "type": "object",
+        "properties": {
+          "e_invoice_profile": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address_scheme": {
+            "type": "string",
+            "nullable": true
+          },
+          "buyer_reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchase_order_reference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "e_invoice_profile",
+          "electronic_address",
+          "electronic_address_scheme",
+          "buyer_reference",
+          "purchase_order_reference"
+        ]
+      },
+      "InvoiceEInvoiceResponseDto": {
+        "type": "object",
+        "properties": {
+          "relevant": {
+            "type": "boolean",
+            "description": "False while neither the seller nor the draft uses it."
+          },
+          "customer_type": {
+            "type": "string",
+            "enum": [
+              "B2C",
+              "B2B",
+              "B2G"
+            ],
+            "nullable": true
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/InvoiceEInvoiceValuesDto"
+          },
+          "defaults": {
+            "description": "What the recipient record contributes where no override is set.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceEInvoiceValuesDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "relevant",
+          "customer_type",
+          "overrides",
+          "defaults"
+        ]
+      },
+      "UpdateInvoiceEInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "electronic_address": {
+            "type": "string",
+            "nullable": true
+          },
+          "electronic_address_scheme": {
+            "type": "string",
+            "enum": [
+              "EM",
+              "0204",
+              "0088",
+              "0060",
+              "9930",
+              "9914"
+            ],
+            "nullable": true
+          },
+          "e_invoice_profile": {
+            "type": "string",
+            "enum": [
+              "ZUGFERD_EN16931",
+              "XRECHNUNG_CII_3_0"
+            ],
+            "nullable": true
+          },
+          "buyer_reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchase_order_reference": {
+            "type": "string",
+            "nullable": true
+          }
+        }
       },
       "CreditNoteStatus": {
         "type": "string",

@@ -201,7 +201,7 @@ Validation errors use stable machine codes and German user-facing messages for m
 - [WKO: Verkauf von Gebrauchtwagen](https://www.wko.at/handel/fahrzeughandel/verkauf-von-gebrauchtwagen)
 - [RIS: BGBl I 175/2021 (GRUG)](https://www.ris.bka.gv.at/eli/bgbl/I/2021/175)
 - [RIS: BGBl I 60/2026 (WaRUG)](https://www.ris.bka.gv.at/Dokumente/BgblAuth/BGBLA_2026_I_60/BGBLA_2026_I_60.html)
-- `docs/internal/02-Feature-Specs/Vehicles/pickerl-57a.md`
+- `docs/internal/02-Feature-Specs/Vehicle/pickerl-57a.md`
 - `docs/internal/02-Feature-Specs/Vehicle/vehicle-stock-trading.md`
 - `docs/internal/01-ADR/2026-08-15-vehicle-stock-not-parts-inventory.md`
 - `docs/internal/01-ADR/2026-04-12-openapi-contract-first.md`

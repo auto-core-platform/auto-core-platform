@@ -304,6 +304,8 @@ model Tenant {
   eInvoiceSettings                 LegalEntityEInvoiceSetting[]
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
+  eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
+  invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
 
   @@map("tenants")
 }
@@ -718,6 +720,13 @@ model LegalEntity {
   registration_number              String?
   registration_court               String?
   representatives                  String?
+  /// AUT-4292: XRechnung seller contact point (BT-41).
+  seller_contact_name              String?
+  /// AUT-4292: seller electronic address (BT-34) and its EAS scheme.
+  electronic_address               String?
+  electronic_address_scheme        String?
+  /// AUT-4292: UNTDID 4461 payment means code (BT-81) of the selected way to pay.
+  payment_means_code               String?
   payment_terms_days               Int                                   @default(14)
   payment_terms_text               String?
   shop_supplies_enabled            Boolean                               @default(false)
@@ -766,6 +775,7 @@ model LegalEntity {
   eInvoiceSetting                  LegalEntityEInvoiceSetting?
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
+  eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -4814,6 +4824,7 @@ model Invoice {
   updatedAt DateTime @updatedAt
   creditNoteRequests CreditNoteRequest[]
   write_offs InvoiceWriteOff[]
+  eInvoiceOverride   InvoiceEInvoiceOverride?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -9132,6 +9143,8 @@ model LegalEntityEInvoiceSetting {
   legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
   entitled        Boolean     @default(false)
   enabled         Boolean     @default(false)
+  /// AUT-4292: profile keys of the code-owned registry this seller activates.
+  profile_codes   String[]    @default([])
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -9175,6 +9188,13 @@ model EInvoiceRecipientRequirement {
   established_in_germany Boolean?
   /// Profile key the recipient mandates; null without a mandate.
   required_profile       String?
+  /// AUT-4292: ordinary profile preference, unlike the mandate above it forces nothing.
+  preferred_profile         String?
+  /// AUT-4292: buyer electronic address (BT-49) and its EAS scheme, always as a pair.
+  electronic_address        String?
+  electronic_address_scheme String?
+  /// AUT-4292: default buyer reference (BT-10).
+  buyer_reference           String?
   pdf_consent_at         DateTime?
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
@@ -9182,4 +9202,49 @@ model EInvoiceRecipientRequirement {
   @@unique([tenant_id, legal_entity_id, customer_id])
   @@index([tenant_id, customer_id])
   @@map("e_invoice_recipient_requirements")
+}
+
+enum EInvoiceReleaseGate {
+  G1_RENDERING
+  G1_PACKAGING
+  G1_VALIDATION
+  G2_BUNDLE
+  G3_ACCEPTANCE
+}
+
+/// ADR-0054 / ADR-0055: recorded proof that a gate passed for one release. Written by the platform only.
+model EInvoiceReleaseEvidence {
+  id                 String              @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant              @relation(fields: [tenant_id], references: [id])
+  legal_entity_id    String
+  legal_entity       LegalEntity         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  gate               EInvoiceReleaseGate
+  release_id         String
+  /// Rule bundle the G2 evidence covers; empty for the other gates.
+  bundle_sha256      String              @default("")
+  evidence_reference String
+  approved_by        String
+  approved_at        DateTime
+  createdAt          DateTime            @default(now())
+
+  @@unique([tenant_id, legal_entity_id, gate, release_id, bundle_sha256])
+  @@map("e_invoice_release_evidence")
+}
+
+/// AUT-4292: e-invoice facts a draft overrides; a missing value falls back to the billed party.
+model InvoiceEInvoiceOverride {
+  tenant_id                 String
+  tenant                    Tenant   @relation(fields: [tenant_id], references: [id])
+  invoice_id                String   @id
+  invoice                   Invoice  @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Cascade)
+  e_invoice_profile         String?
+  electronic_address        String?
+  electronic_address_scheme String?
+  buyer_reference           String?
+  purchase_order_reference  String?
+  updatedAt                 DateTime @updatedAt
+
+  @@unique([tenant_id, invoice_id])
+  @@map("invoice_e_invoice_overrides")
 }

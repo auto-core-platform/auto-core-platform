@@ -23,6 +23,7 @@ import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { fetchWorkshopOrderEstimate, workshopEstimateKeys } from '@/api/workshop-estimates'
 import { formatNumber } from '@/lib/format'
 import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
+import { approvalLimitAmounts } from './approval-limit'
 import { unapprovedEstimate } from './estimate-approval-logic'
 import { PartBlockerList } from './components/PartBlockerList'
 import { blockingPartLines, type PartBlockerLine } from './part-blockers'
@@ -141,9 +142,12 @@ function confirmDisabledReasonId(partsBlocked: boolean, reasonMissing: boolean):
 }
 
 /** The order refreshes after an issue or cancel in the dialog, so the blockers shrink while it stays open. */
-function useLiveBlockers(order: WorkshopOrder, taskId: string) {
+function useLiveOrder(order: WorkshopOrder, taskId: string) {
   const live = useQuery({ ...workshopOrderDetailQueryOptions(order.id), initialData: order })
-  return blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId)
+  return {
+    blockers: blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId),
+    approvalLimit: (live.data ?? order).approvalLimitCheck ?? null,
+  }
 }
 
 function FinishTimeSection({ tasks }: { tasks: WorkshopOrder['tasks'] }) {
@@ -186,17 +190,19 @@ function FinishOpenItems({ items }: { items: string[] }) {
   )
 }
 
-/** What is still open on the order (loaner, KVA, nothing billable) and whether the KVA asks for a reason. */
-function useFinishOpenItems(order: WorkshopOrder) {
+/** What is still open on the order (loaner, KVA, approval limit, nothing billable) and whether the KVA asks for a reason. */
+function useFinishOpenItems(order: WorkshopOrder, approvalLimit: WorkshopOrder['approvalLimitCheck']) {
   const { t } = useTranslation('workshop')
   const estimate = useQuery({
     queryKey: workshopEstimateKeys.order(order.id),
     queryFn: () => fetchWorkshopOrderEstimate(order.id),
   })
-  const estimateOpen = unapprovedEstimate(estimate.data ?? null) !== null
+  // AUT-3894: within the intake limit, an estimate that was never sent needs no reason.
+  const estimateOpen = !approvalLimit?.covers_approval && unapprovedEstimate(estimate.data ?? null) !== null
   const items = [
     OPEN_LOANER_STATES.has(order.loanerBooking?.status ?? '') && t('orderDetail.finishOrder.openLoaner'),
     estimateOpen && t('orderDetail.finishOrder.openEstimate', { number: estimate.data?.estimate_number ?? '' }),
+    approvalLimit?.exceeded && t('approvalLimitCheck.finish', approvalLimitAmounts(approvalLimit)),
     hasNoBillableItems(order) && t('orderDetail.finishOrder.noBillable'),
   ].filter((item): item is string => typeof item === 'string')
   return { estimateOpen, items }
@@ -214,9 +220,9 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
     decided.current = true
     onDecision(decision)
   }
-  const blockers = useLiveBlockers(order, taskId)
+  const { blockers, approvalLimit } = useLiveOrder(order, taskId)
   const lastTask = (order.tasks ?? []).find((task) => task.id === taskId)
-  const { estimateOpen, items } = useFinishOpenItems(order)
+  const { estimateOpen, items } = useFinishOpenItems(order, approvalLimit)
   const reasonMissing = estimateOpen && reason.trim() === ''
   const disabledReasonId = confirmDisabledReasonId(blockers.length > 0, reasonMissing)
 

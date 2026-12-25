@@ -32,7 +32,7 @@ Read against main `57a866a242ef68599ec68e1684ab3e19dccfc161`, 16 October 2026.
 | `apps/core-api/src/vehicle-stock/vehicle-purchase.service.ts` | Received purchase provides a stock-cycle identity. Re-purchasing the same vehicle must not resurrect an old marketplace listing. |
 | `apps/core-api/src/vehicle-stock/dto/patch-vehicle-stock.dto.ts`, `apps/core-web/src/pages/vehicle-stock/VehicleStockDetail.tsx` | Existing stock details/edit paths; add a listing tab/actions, not a second stock application. |
 | `apps/core-api/src/finance/accounting-export/accounting-export-serializer.{registry,types}.ts`, serializers and golden specs | Pure serializer port, profile registry and unsupported-profile rejection pattern. Reuse the architecture, not accounting rows/tax assumptions. |
-| `apps/core-api/src/nova-calculator/`, `docs/internal/02-Feature-Specs/Vehicles/nova-calculator.md` | Versioned calculation/preview; not an authoritative listing price or proof NoVA was paid. |
+| `apps/core-api/src/nova-calculator/`, `docs/internal/02-Feature-Specs/Vehicle/nova-calculator.md` | Versioned calculation/preview; not an authoritative listing price or proof NoVA was paid. |
 | `docs/internal/02-Feature-Specs/Workshop/tablet-check-in.md`, AUT-554 | Shared sanitising image pipeline is the dependency for AUT-565. Listing photos stay separate from check-in/signature/customer documents. |
 | `apps/core-api/src/mcp/mcp-tool-output-schemas.ts`, `mcp/AGENTS.md` | Explicit read tool schemas, tenant/site guards and policy tiers exist. AUT-573 adds listing-status read output, not publishing rights. |
 
@@ -237,5 +237,5 @@ Required CI coverage in owning PRs, not local checks in this spec task:
 ## References
 
 - [AUT-389](https://linear.app/auto-core-platform/issue/AUT-389), [AUT-553](https://linear.app/auto-core-platform/issue/AUT-553) and existing children AUT-565–573, read via Linear CLI.
-- [Vehicle stock](vehicle-stock-trading.md), [NoVA](../Vehicles/nova-calculator.md), [i18n architecture](../Platform/i18n-de-en.md), [legal texts](../Platform/i18n-legal-texts.md), [tablet/image dependency](../Workshop/tablet-check-in.md), ADR-0022 site scope and `docs/deletion-policy.md`.
+- [Vehicle stock](vehicle-stock-trading.md), [NoVA](nova-calculator.md), [i18n architecture](../Platform/i18n-de-en.md), [legal texts](../Platform/i18n-legal-texts.md), [tablet/image dependency](../Workshop/tablet-check-in.md), ADR-0022 site scope and `docs/deletion-policy.md`.
 - Public portal sources and verification dates are listed in the matrix; `Mustertabelle_AS24.xls` link was followed but its contents were unavailable to the browser reader. No authenticated pages or marketplace APIs were used.

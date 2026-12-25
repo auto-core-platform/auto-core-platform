@@ -13,6 +13,8 @@ tags:
 
 # AT settlement and one RKSV provider
 
+> **Next step (2026-12-25):** the [Austrian cash register spec](austrian-cash-register.md) extends this first slice: all VAT rates, margin-scheme cars, setup, receipt, signing after an outage, annual receipt and data export. Where the two differ, the newer spec is the target.
+
 ## Summary
 
 One human records a full on-site cash or card settlement of one already issued workshop invoice. That payment is not the invoice, and the fiskaly signature is not the payment. ACP asks fiskaly SIGN AT `1.2.6` to sign one receipt for that payment, stores the provider result, and only then marks the invoice `PAID`. A timeout keeps the same provider receipt id and reconciles it. A retry never signs a second time. The ACP fiscal path stays off until a person sets the legal entity to the fiskaly path or to an external cash register. AUT-363 stays cancelled. No workshop interview is added.

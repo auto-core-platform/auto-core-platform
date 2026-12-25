@@ -19,4 +19,17 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
     referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,
     nonEurInvoiceCount: 0, totalCustomerCredit: '0.00', creditInvoiceCount: 0, buckets: [],
   },
+
+  // AUT-4292: an invoice draft asks for its e-invoice facts; nobody uses e-invoicing.
+  '/api/invoices/:id/e-invoice-recipient': {
+    relevant: false, customer_type: null,
+    overrides: { e_invoice_profile: null, electronic_address: null, electronic_address_scheme: null, buyer_reference: null, purchase_order_reference: null },
+    defaults: { e_invoice_profile: null, electronic_address: null, electronic_address_scheme: null, buyer_reference: null, purchase_order_reference: null },
+  },
+
+  // AUT-4292: the finance settings ask for the seller facts; the company is not entitled.
+  '/api/legal-entities/:id/e-invoicing': {
+    entitled: false, enabled: false, profile_codes: [], seller_contact_name: null, electronic_address: null,
+    electronic_address_scheme: null, payment_means_code: null, missing_fields: [], missing_gates: [],
+  },
 }

@@ -1647,6 +1647,14 @@
       "public": false,
       "params": []
     },
+    "E_INVOICE_ADDRESS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_NOT_ENTITLED": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_PROFILE_INACTIVE": {
       "public": true,
       "params": []
@@ -1655,7 +1663,15 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_RELEASE_EVIDENCE_MISSING": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_REVIEW_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_SELLER_DATA_INCOMPLETE": {
       "public": true,
       "params": []
     },

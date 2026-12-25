@@ -17,6 +17,7 @@ import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
+import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
 vi.mock('@/api/workshop-estimates', async () => {
@@ -184,11 +185,14 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
 }
 
 let initialPath = '/'
+let approvalLimit: ApprovalLimitCheck | null = null
 
 function withClient(ui: ReactElement): ReactElement {
   return (
     <MemoryRouter initialEntries={[initialPath]}>
-      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <ApprovalLimitContext value={approvalLimit}>{ui}</ApprovalLimitContext>
+      </QueryClientProvider>
     </MemoryRouter>
   )
 }
@@ -224,6 +228,7 @@ function rerenderCard(view: ReturnType<typeof render>, orderStatus = 'IN_PROGRES
 beforeEach(() => {
   queryClient = new QueryClient()
   initialPath = '/'
+  approvalLimit = null
   store.versions = null
   store.sendEnabled = false
   store.customerSendBlockers = []
@@ -255,6 +260,13 @@ afterEach(() => {
 })
 
 describe('WorkshopEstimateCard', () => {
+  it('shows the exceeded intake approval limit of the order, also before an estimate exists (AUT-3894)', () => {
+    approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false }
+    renderCard()
+
+    expect(screen.getByTestId('approval-limit-line').textContent).toContain('Rückfrage nötig')
+  })
+
   it('offers creation on an open order without an estimate, and no PDF or send controls', () => {
     renderCard('INTAKE')
 

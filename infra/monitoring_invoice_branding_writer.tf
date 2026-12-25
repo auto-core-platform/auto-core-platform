@@ -47,7 +47,7 @@ resource "google_monitoring_alert_policy" "invoice_branding_writer_disabled" {
 
       Check `INVOICE_BRANDING_WRITER_ENABLED=true` on the **core-api** Cloud Run service (`cloudbuild.yaml` / `cloudbuild.staging.yaml` deploy step). The PDF worker does not carry this flag.
 
-      See `docs/internal/03-Runbooks/document-branding-archive-rollout.md`.
+      See `docs/internal/05-Runbooks/document-branding-archive-rollout.md`.
     EOT
     mime_type = "text/markdown"
   }

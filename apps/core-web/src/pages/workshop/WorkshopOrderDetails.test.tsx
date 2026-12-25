@@ -391,6 +391,20 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
   });
 
+  describe("intake approval limit (AUT-3894)", () => {
+    it("hands the order's check to the estimate card and the footer", async () => {
+      setupDefaultMocks({
+        ...baseOrder,
+        approvalLimitCheck: { limit_cents: 5000, current_gross: "113.05", exceeded: true, covers_approval: false },
+      });
+
+      renderComponent();
+
+      expect(await screen.findByTestId("approval-limit-line")).toHaveTextContent("113,05");
+      expect(screen.getByTestId("checkout-approval-limit-hint")).toHaveTextContent("50,00");
+    });
+  });
+
   describe("communication timeline", () => {
     it("is shown beside the estimate card to an estimate role", async () => {
       accessRole.role = "SALES";

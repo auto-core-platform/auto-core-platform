@@ -14,6 +14,12 @@ vi.mock("@/api/workshop-estimates", async (importOriginal) => ({
   fetchWorkshopOrderEstimate: fetchEstimate,
 }));
 
+const fetchOrder = vi.hoisted(() => vi.fn());
+vi.mock("@/api/workshop/orders", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/workshop/orders")>()),
+  fetchLatestWorkshopOrder: fetchOrder,
+}));
+
 const estimateWith = (...statuses: string[]) => ({
   estimate_number: "KV-2026-0004",
   versions: statuses.map((status) => ({
@@ -26,6 +32,7 @@ const estimateWith = (...statuses: string[]) => ({
 describe("estimate approval logic", () => {
   beforeEach(() => {
     fetchEstimate.mockReset();
+    fetchOrder.mockReset().mockResolvedValue({ approvalLimitCheck: null });
     dismissEstimateApproval();
   });
 
@@ -51,6 +58,15 @@ describe("estimate approval logic", () => {
 
     expect(await interceptEstimate("order-approved", vi.fn())).toBe(false);
     expect(await interceptEstimate("order-without", vi.fn())).toBe(false);
+    expect(getEstimateApprovalState().prompt).toBeNull();
+  });
+
+  it("does not ask when the intake approval limit covers the order (AUT-3894)", async () => {
+    fetchEstimate.mockResolvedValue(estimateWith("DRAFT"));
+    fetchOrder.mockResolvedValue({ approvalLimitCheck: { covers_approval: true } });
+
+    expect(await interceptEstimate("order-within-limit", vi.fn())).toBe(false);
+    expect(fetchOrder).toHaveBeenCalledWith("order-within-limit");
     expect(getEstimateApprovalState().prompt).toBeNull();
   });
 

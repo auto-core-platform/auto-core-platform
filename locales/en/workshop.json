@@ -2808,6 +2808,12 @@
     "notNotified": "Job total is {{current}} gross; approved was {{approved}}. Customer has not been notified about the overrun.",
     "canStillInvoice": "You can still issue the invoice."
   },
+  "approvalLimitCheck": {
+    "exceeded": "Limit {{limit}} · now {{current}} · ask the customer",
+    "within": "Limit {{limit}} · now {{current}} · within the limit",
+    "footer": "Over limit {{limit}} · ask the customer",
+    "finish": "Approval limit {{limit}} exceeded (now {{current}})."
+  },
   "costFrame": {
     "title": "Cost frame (gross)",
     "approved": "Approved (estimate)",
@@ -2871,6 +2877,7 @@
       "invoiceIssueFailed": "Failed to issue invoice",
       "issueBlockedByCustomer": "Customer blocked: {{reason}}",
       "issueUnavailable": "Invoice cannot be issued right now",
+      "estimateNotApprovedRecreate": "Discard the draft and create it again to continue with a reason.",
       "draftRegenerated": "Draft regenerated",
       "draftDiscarded": "Draft discarded",
       "draftRegenerateFailed": "Failed to regenerate draft",

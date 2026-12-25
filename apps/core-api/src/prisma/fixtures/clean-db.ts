@@ -298,6 +298,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.invoiceDunningState.deleteMany(),
   },
   {
+    table: 'invoice_e_invoice_overrides',
+    clean: (p) => p.invoiceEInvoiceOverride.deleteMany(),
+  },
+  {
     table: 'invoices',
     clean: async (p) => {
       await p.invoice.deleteMany({
@@ -479,6 +483,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'margin_rules', clean: (p) => p.marginRule.deleteMany() },
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
+  {
+    table: 'e_invoice_release_evidence',
+    clean: (p) => p.eInvoiceReleaseEvidence.deleteMany(),
+  },
   {
     table: 'e_invoice_recipient_requirements',
     clean: (p) => p.eInvoiceRecipientRequirement.deleteMany(),

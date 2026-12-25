@@ -21,11 +21,9 @@ docs/internal/
 │   ├── Purchase/
 │   ├── Sales/
 │   ├── Search/
-│   ├── Vehicle/           ← Vehicle data, stock trading, sale documents
-│   ├── Vehicles/          ← NoVA, §57a, registration, valuation
+│   ├── Vehicle/           ← Vehicle data, stock trading, sale documents, NoVA, §57a, registration, valuation
 │   └── Workshop/
 ├── 03-Component-Specs/    ← Shared UI & backend component docs
-├── 03-Runbooks/           ← Document branding rollout only
 ├── 04-Database/           ← Schema docs, migration notes, ERDs
 ├── 05-Runbooks/           ← Operational playbooks & checklists
 ├── assets/                ← Images, diagrams, attachments

@@ -1,4 +1,4 @@
-import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { draftNotApprovedToast, estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
@@ -396,6 +396,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     }
     toast.error(
       getErrorMessage(error, i18n.t('checkout.toast.invoiceIssueFailed', { ns: 'workshop' })),
+      draftNotApprovedToast(error),
     )
     return false
   }

@@ -1,8 +1,8 @@
 ---
 title: "ADR-0056: One Sales Price Resolver With Parts Price Groups and Optional Site Prices"
 date: "2026-12-24"
-status: proposed
-deciders: "Product Owner (open), Engineering Team"
+status: accepted
+deciders: "Product Owner, Engineering Team"
 linear-project: ""
 linear-milestone: ""
 tags:
@@ -17,7 +17,7 @@ tags:
 
 ## Status
 
-**Proposed** (2026-12-24). Answers the open questions of [AUT-4354](https://linear.app/auto-core-platform/issue/AUT-4354) (price groups) and [AUT-4442](https://linear.app/auto-core-platform/issue/AUT-4442) (price per site) with a recommendation. The Product Owner accepts or changes it. No schema or runtime change ships with this record. The contract is in the [feature spec](../02-Feature-Specs/Sales/parts-price-groups.md).
+**Accepted** — 2026-12-25 (Product Owner); proposed on 2026-12-24. Answers the open questions of [AUT-4354](https://linear.app/auto-core-platform/issue/AUT-4354) (price groups) and [AUT-4442](https://linear.app/auto-core-platform/issue/AUT-4442) (price per site). No schema or runtime change ships with this record. The contract is in the [feature spec](../02-Feature-Specs/Sales/parts-price-groups.md).
 
 ## Context
 

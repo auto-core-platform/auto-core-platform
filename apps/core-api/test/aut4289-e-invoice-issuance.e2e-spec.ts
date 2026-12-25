@@ -94,6 +94,19 @@ describe('E-invoice gate at issuance (AUT-4289)', () => {
         },
         update: switches,
       });
+      // AUT-4292: an activated seller needs complete data before the writer check.
+      await prisma.legalEntity.update({
+        where: { id: legalEntityId },
+        data: {
+          iban: 'AT611904300234573201',
+          email: 'buchhaltung@example.com',
+          phone: '+43 1 2345678',
+          seller_contact_name: 'Erika Muster',
+          electronic_address: 'rechnung@example.com',
+          electronic_address_scheme: 'EM',
+          payment_means_code: '58',
+        },
+      });
       const invoiceId = await createDraftInvoice();
 
       const res = await send(
