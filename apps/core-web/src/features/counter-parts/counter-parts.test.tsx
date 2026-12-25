@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@te
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
+import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineJobTarget } from '@/pages/purchase-orders/JobReservationLink'
 import type { CounterDemandLine, CounterOrderStatus, CounterPickup } from '@/api/counter-parts'
@@ -223,6 +224,18 @@ describe('counter demand and pickups (AUT-4512)', () => {
       },
       expect.anything(),
     )
+  })
+
+  it('WHEN the page has not loaded the unit and vendor texts THEN the section loads them itself', async () => {
+    // As on the real routes: purchasing and sales do not preload these.
+    i18n.removeResourceBundle('de', 'inventory')
+    i18n.removeResourceBundle('de', 'finance')
+    state.demand = [demandLine]
+    show(<CounterDemandSection />)
+    expect(await screen.findByText(/2 Stk\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wischerblatt auswählen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('combobox', { name: 'Lieferant' })).toBeTruthy()
   })
 
   it('WHEN no customer line is short THEN the section is absent', () => {
