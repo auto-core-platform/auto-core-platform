@@ -39,7 +39,7 @@ const purchase = {
 
 const versions = [{ version: 1, text_version: 'v1', created_at: new Date().toISOString() }]
 
-type Server = { status: string; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[] }
+type Server = { status: string; vinInStock: boolean; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[] }
 let server: Server
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -73,7 +73,7 @@ function answer(url: string, init?: RequestInit) {
     if (method === 'PATCH') server.upToDate = false
     return json(stored)
   }
-  if (url.startsWith('/api/vehicle-purchases/vin-check')) return json({ inStock: false, vehicleId: null })
+  if (url.startsWith('/api/vehicle-purchases/vin-check')) return json({ inStock: server.vinInStock, vehicleId: server.vinInStock ? 'v1' : null })
   if (url.startsWith('/api/vehicle-purchases/p1/reversal')) return json({ eligible: false, blockedCode: null })
   if (url.startsWith('/api/vendors/')) return json({ id: 'vendor-1', name: 'Vendor', is_active: true })
   return json({ data: [], meta: { total: 0 } })
@@ -98,7 +98,7 @@ const palette = () => renderHook(() => useCurrentRecordActions({ entity: 'vehicl
 
 beforeEach(() => {
   mocks.role = 'ADMIN'
-  server = { status: 'DRAFT', upToDate: true, sent: [], bodies: [] }
+  server = { status: 'DRAFT', vinInStock: false, upToDate: true, sent: [], bodies: [] }
   mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => answer(url, init))
 })
 afterEach(() => {
@@ -119,6 +119,22 @@ describe('contract card on the purchase page (AUT-4509)', () => {
     expect(details).toBeGreaterThanOrEqual(0)
     expect(details).toBeLessThan(server.sent.indexOf('POST /api/vehicle-purchases/p1/receive'))
     expect(server.bodies[details]).toMatchObject({ loan_open: true, loan_bank: 'Testbank', loan_amount: null })
+  })
+
+  it('stores a declared loan and asks before leaving when the purchase cannot be saved', async () => {
+    server.vinInStock = true
+    renderPage()
+    await card()
+    const vin = screen.getByRole('textbox', { name: `${deVehicleStock.purchase.vin} *` })
+    fireEvent.change(vin, { target: { value: 'WVWZZZ1JZXW000002' } })
+    fireEvent.blur(vin)
+    await screen.findByRole('link', { name: deVehicleStock.purchase.vinInStockLink })
+
+    fireEvent.change(await card(), { target: { value: 'yes' } })
+    fireEvent.click(screen.getByRole('button', { name: deVehicleStock.purchase.backAria }))
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+    expect(server.sent).toEqual(['PUT /api/vehicle-purchases/p1/purchase-contract/details'])
   })
 
   it('says that the purchase changed after an edit on the same page', async () => {

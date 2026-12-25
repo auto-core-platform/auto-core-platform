@@ -27,10 +27,13 @@ export function usePurchaseLeaveAndReceive<Stored>(options: Options<Stored>) {
   const declarations = useContractDeclarations(purchase)
   const { flush: flushPurchase } = autosave
   const { flush: flushDeclarations } = declarations
-  const flush = useCallback(
-    async () => (await flushPurchase()) && (await flushDeclarations()),
-    [flushPurchase, flushDeclarations],
-  )
+  // Both always run: the leave guard repeats `flush` until nothing is pending, so a refused purchase save must not
+  // keep the declarations from being stored.
+  const flush = useCallback(async () => {
+    const purchaseSaved = await flushPurchase()
+    const declarationsSaved = await flushDeclarations()
+    return purchaseSaved && declarationsSaved
+  }, [flushPurchase, flushDeclarations])
   const leaveGuard = useAutoSaveLeaveGuard({
     flush,
     hasPendingSave: () => autosave.hasPendingSave() || declarations.hasPendingSave(),
