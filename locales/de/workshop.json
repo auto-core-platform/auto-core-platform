@@ -2871,6 +2871,7 @@
       "invoiceIssueFailed": "Rechnung konnte nicht ausgestellt werden",
       "issueBlockedByCustomer": "Kunde gesperrt: {{reason}}",
       "issueUnavailable": "Rechnung kann gerade nicht ausgestellt werden",
+      "estimateNotApprovedRecreate": "Entwurf verwerfen und neu anlegen, um mit Begründung fortzufahren.",
       "draftRegenerated": "Entwurf neu erzeugt",
       "draftDiscarded": "Entwurf verworfen",
       "draftRegenerateFailed": "Entwurf konnte nicht neu erzeugt werden",

@@ -294,6 +294,56 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     expect(blocked.body.code).toBe('WORKSHOP_ESTIMATE_NOT_APPROVED');
   });
 
+  it('asks again on regenerate and issue once a draft made within the limit is no longer covered (AUT-3894)', async () => {
+    const { orderId, taskId } = await createOrderWithLabor(2, 80);
+    const setLimit = (approvalLimitCents: number) =>
+      prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { approval_limit_cents: approvalLimitCents },
+      });
+    const createDraft = (body: Record<string, unknown> = {}) =>
+      api()
+        .post('/api/invoices/drafts')
+        .set(adminAuth())
+        .send({ workshopOrderId: orderId, ...body });
+    const change = (invoiceId: string, step: 'regenerate' | 'issue') =>
+      api().patch(`/api/invoices/${invoiceId}/${step}`).set(adminAuth());
+    await setLimit(20000);
+    await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(201);
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set(adminAuth())
+      .send({ status: 'DONE' })
+      .expect(200);
+    const draftId = (await createDraft().expect(201)).body.id as string;
+
+    // Lines unchanged, so the draft is not stale: only the limit no longer covers the order.
+    await setLimit(10000);
+    const issue = await change(draftId, 'issue').expect(409);
+    expect(issue.body.code).toBe('WORKSHOP_ESTIMATE_NOT_APPROVED');
+
+    await setLimit(20000);
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: taskId },
+      data: { quantity: 3 },
+    });
+    const regenerate = await change(draftId, 'regenerate').expect(409);
+    expect(regenerate.body.code).toBe('WORKSHOP_ESTIMATE_NOT_APPROVED');
+
+    // The way forward: discard, then create the draft again with a reason.
+    await api().delete(`/api/invoices/${draftId}`).set(adminAuth()).expect(200);
+    const againId = (
+      await createDraft({
+        estimateOverrideReason: 'Kunde hat telefonisch zugestimmt.',
+      }).expect(201)
+    ).body.id as string;
+    await change(againId, 'regenerate').expect(200);
+    await change(againId, 'issue').expect(200);
+  });
+
   describe('push to staff (AUT-766)', () => {
     async function staffMember(
       name: string,

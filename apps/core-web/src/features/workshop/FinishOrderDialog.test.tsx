@@ -41,10 +41,14 @@ const BLOCKED = {
   ],
 } as unknown as WorkshopOrder
 
-function renderDialog(order: WorkshopOrder, onDecision = vi.fn()) {
+function renderDialog(
+  order: WorkshopOrder,
+  onDecision = vi.fn(),
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   render(
     <MemoryRouter>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <FinishOrderDialog order={order} taskId='b' onDecision={onDecision} />
       </QueryClientProvider>
     </MemoryRouter>,
@@ -195,8 +199,10 @@ describe('FinishOrderDialog (AUT-2026)', () => {
 
     it('asks for no reason when the limit covers a draft estimate', async () => {
       fetchEstimate.mockResolvedValue(draft)
-      const onDecision = renderDialog(withLimit({ limit_cents: 20000, covers_approval: true }))
-      await waitFor(() => expect(fetchEstimate).toHaveBeenCalled())
+      const client = new QueryClient()
+      const onDecision = renderDialog(withLimit({ limit_cents: 20000, covers_approval: true }), vi.fn(), client)
+      // The assertions below mean something only once the draft estimate has arrived.
+      await waitFor(() => expect(client.getQueryState(['estimates', 'order', 'order-1'])?.status).toBe('success'))
       expect(screen.queryByRole('textbox', { name: /Grund/ })).not.toBeInTheDocument()
       expect(screen.queryByText(/nicht freigegeben/)).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))

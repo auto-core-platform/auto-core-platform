@@ -2871,6 +2871,7 @@
       "invoiceIssueFailed": "Failed to issue invoice",
       "issueBlockedByCustomer": "Customer blocked: {{reason}}",
       "issueUnavailable": "Invoice cannot be issued right now",
+      "estimateNotApprovedRecreate": "Discard the draft and create it again to continue with a reason.",
       "draftRegenerated": "Draft regenerated",
       "draftDiscarded": "Draft discarded",
       "draftRegenerateFailed": "Failed to regenerate draft",
