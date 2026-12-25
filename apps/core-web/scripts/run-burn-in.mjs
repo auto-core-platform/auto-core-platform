@@ -73,25 +73,27 @@ export function planParts(specs, weights) {
   return runs.flatMap((times) => shards.map((shard) => ({ runs: times, shard })))
 }
 
+/** Adds the runs of the same test in another part to `sum`. */
+function addRuns(sum, test) {
+  for (const field of ['planned', 'runs', 'failures']) sum[field] += test[field]
+  sum.error ??= test.error
+  for (const [request, runs] of Object.entries(test.unmocked ?? {})) sum.unmocked[request] = (sum.unmocked[request] ?? 0) + runs
+}
+
+function errorsOfPart(part, index) {
+  if (!part) return [`Part ${index + 1} wrote no results, see its job log.`]
+  return part.errors.map((error) => `Part ${index + 1}: ${error}`)
+}
+
 /** Adds up the runs of every test. A part without results (null) is an error, so that the summary never reports success. */
 export function mergeResults(parts) {
-  const errors = []
   const tests = new Map()
-  for (const [index, part] of parts.entries()) {
-    if (!part) errors.push(`Part ${index + 1} wrote no results, see its job log.`)
-    for (const error of part?.errors ?? []) errors.push(`Part ${index + 1}: ${error}`)
-    for (const test of part?.tests ?? []) {
-      const sum = tests.get(testKey(test))
-      if (!sum) {
-        tests.set(testKey(test), { ...test, unmocked: { ...test.unmocked } })
-        continue
-      }
-      for (const field of ['planned', 'runs', 'failures']) sum[field] += test[field]
-      sum.error ??= test.error
-      for (const [request, runs] of Object.entries(test.unmocked ?? {})) sum.unmocked[request] = (sum.unmocked[request] ?? 0) + runs
-    }
+  for (const test of parts.flatMap((part) => part?.tests ?? [])) {
+    const key = testKey(test)
+    if (tests.has(key)) addRuns(tests.get(key), test)
+    else tests.set(key, { ...test, unmocked: { ...test.unmocked } })
   }
-  return { errors, tests: [...tests.values()] }
+  return { errors: parts.flatMap(errorsOfPart), tests: [...tests.values()] }
 }
 
 /** The requested names that are not UI smoke specs: misspelled, deleted, or visual and perf specs. */
