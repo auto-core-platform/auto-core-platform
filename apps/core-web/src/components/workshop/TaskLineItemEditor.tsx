@@ -35,6 +35,13 @@ import {
 import { useLineItemUpdates } from './useLineItemUpdates'
 import { useStagedLineRemove } from './useStagedLineRemove'
 import { LineNumberInput } from './LineNumberInput'
+import {
+  StandardFeeAutoBadge,
+  StandardFeeGroup,
+  standardFeeDraft,
+  standardFeeLineFields,
+  useStandardFeeSuggestions,
+} from './standard-fee-lines'
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
@@ -44,6 +51,7 @@ import { useFreeTextPrice } from './useFreeTextPrice'
 import { StagedLaborHint } from './StagedLaborHint'
 import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
+import type { AvailableStandardFee } from '@/api/standard-fees'
 import type {
   CatalogPartSearchItem,
   CatalogLaborSearchItem,
@@ -104,6 +112,10 @@ export interface TaskLineItem {
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
+  /** AUT-4070: the standard fee behind a fee line. */
+  standardFeeId?: string | null
+  /** AUT-4070: added by a trigger and not changed by hand since. */
+  standardFeeAuto?: boolean
   /** AUT-4368: VAT rate of a saved line and the reason of a 0 % line. */
   taxRate?: number
   taxReason?: string | null
@@ -142,6 +154,8 @@ interface StagedLineItemDraft {
   label: string
   isFreeText?: boolean
   catalogItemId?: string
+  standardFeeId?: string
+  taxRate?: number
   laborOperationId?: string
   standardAw?: number | null
   standardTimeSource?: LaborStandardTimeSource
@@ -321,10 +335,12 @@ interface SuggestionListProps {
   hasResults: boolean
   laborSuggestions: CatalogLaborSearchItem[]
   partSuggestions: CatalogPartSearchItem[]
+  feeSuggestions: AvailableStandardFee[]
   searchText: string
   onFreeText: Parameters<typeof FreeTextLineOptions>[0]['onSelect']
   onLabor: (operation: CatalogLaborSearchItem) => void
   onPart: (part: CatalogPartSearchItem) => void
+  onFee: (fee: AvailableStandardFee) => void
 }
 
 function SuggestionList({
@@ -333,16 +349,18 @@ function SuggestionList({
   hasResults,
   laborSuggestions,
   partSuggestions,
+  feeSuggestions,
   searchText,
   onFreeText,
   onLabor,
   onPart,
+  onFee,
 }: SuggestionListProps) {
   const listRef = useRef<HTMLDivElement>(null)
   // The list hangs below the input: keep it clear of the sticky totals bar and the phone nav.
   useEffect(() => {
     listRef.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [isSearchingCatalog, laborSuggestions.length, partSuggestions.length])
+  }, [isSearchingCatalog, laborSuggestions.length, partSuggestions.length, feeSuggestions.length])
   return (
     <div
       ref={listRef}
@@ -360,6 +378,7 @@ function SuggestionList({
           )}
           <LaborGroup tw={tw} items={laborSuggestions} onSelect={onLabor} />
       <PartGroup tw={tw} items={partSuggestions} onSelect={onPart} />
+      <StandardFeeGroup items={feeSuggestions} onSelect={onFee} />
       {!isSearchingCatalog && hasResults && (
             <FreeTextLineOptions text={searchText} onSelect={onFreeText} />
           )}
@@ -573,6 +592,7 @@ function TaskLineItemRow({
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <LinePriceDetails item={item} readOnly={readOnly} onDiscount={(percent) => updateLineItemDiscount(item.id, percent)} />
+          <StandardFeeAutoBadge auto={item.standardFeeAuto} />
           <LinePriceHint line={item} />
           <LineVatField
             taxRate={item.taxRate}
@@ -743,6 +763,7 @@ export function TaskLineItemEditor({
   } = useStagedLabor(laborContext, stagedLineItem, setStagedLineItem, setNewQty)
   const laborSuggestions = catalogSearch?.labor ?? STABLE_EMPTY_LABOR
   const partSuggestions = catalogSearch?.parts ?? STABLE_EMPTY_PARTS
+  const feeSuggestions = useStandardFeeSuggestions(queryForSearch, !readOnly)
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -841,6 +862,17 @@ export function TaskLineItemEditor({
     })
   }
 
+  function stageStandardFee(fee: AvailableStandardFee) {
+    setStagedLineItem(standardFeeDraft(fee))
+    setSearchQuery(fee.name)
+    setDebouncedSearchQuery('')
+    resetQty()
+    requestAnimationFrame(() => {
+      qtyInputRef.current?.focus()
+      qtyInputRef.current?.select()
+    })
+  }
+
   function stageFreeText(type: WorkshopLineItemType) {
     const text = searchQuery.trim()
     if (!text) return
@@ -861,7 +893,10 @@ export function TaskLineItemEditor({
     const firstPart = partSuggestions[0]
     if (firstPart) {
       stagePart(firstPart)
+      return
     }
+    const firstFee = feeSuggestions[0]
+    if (firstFee) stageStandardFee(firstFee)
   }
 
   function confirmStagedItem() {
@@ -880,6 +915,7 @@ export function TaskLineItemEditor({
       unitPrice,
       catalogItemId: stagedLineItem.catalogItemId ?? null,
       ...stagedPriceFields(stagedLineItem),
+      ...standardFeeLineFields(stagedLineItem),
       ...buildLaborMetadata(stagedLineItem, safeQty, stagedLaborInternalCostRate),
     }, stagedLineItem.isFreeText)
   }
@@ -916,7 +952,7 @@ export function TaskLineItemEditor({
 
   const normalizedSearchQuery = searchQuery.trim()
   const showSuggestions = !stagedLineItem && normalizedSearchQuery.length >= 2
-  const hasResults = laborSuggestions.length > 0 || partSuggestions.length > 0
+  const hasResults = [laborSuggestions, partSuggestions, feeSuggestions].some((group) => group.length > 0)
   const isSuggestionStateReady =
     normalizedSearchQuery.length >= 2 &&
     debouncedSearchQuery === normalizedSearchQuery &&
@@ -957,10 +993,12 @@ export function TaskLineItemEditor({
                   hasResults={hasResults}
                   laborSuggestions={laborSuggestions}
                   partSuggestions={partSuggestions}
+                  feeSuggestions={feeSuggestions}
                   searchText={normalizedSearchQuery}
                   onFreeText={stageFreeText}
                   onLabor={stageLaborOperation}
                   onPart={stagePart}
+                  onFee={stageStandardFee}
                 />
               )}
             </div>

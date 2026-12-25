@@ -16,6 +16,7 @@ import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils
 import { i18n } from '@/lib/i18n'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
+import { linesToSend, nextSavedLines, type SavedLines } from './rebaseStandardFeeLines'
 
 export interface TaskLineItemInput {
   id?: string
@@ -30,6 +31,8 @@ export interface TaskLineItemInput {
   actualHours?: number | null
   internalCostRate?: number | null
   catalogItemId?: string | null
+  standardFeeId?: string | null
+  standardFeeAuto?: boolean
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
@@ -63,6 +66,8 @@ export function buildUiLineItems(
     packageVersionId: item.packageVersionId,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
+    standardFeeId: item.standardFeeId ?? undefined,
+    standardFeeAuto: item.standardFeeAuto,
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     lineDiscountPercent: item.lineDiscountPercent,
@@ -88,9 +93,10 @@ function newLineFields({
   standardTimeSource,
   standardTimeFitmentId,
   priceSource,
+  standardFeeId,
 }: Pick<
   TaskLineItemInput,
-  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId' | 'priceSource'
+  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId' | 'priceSource' | 'standardFeeId'
 >): Partial<ReplaceWorkshopTaskLineItemPayload> {
   return {
     ...(type === 'PART' && catalogItemId ? { catalogItemId } : {}),
@@ -98,6 +104,7 @@ function newLineFields({
     ...(type === 'PART' && catalogItemId && priceSource ? { priceSource } : {}),
     ...(standardTimeSource ? { standardTimeSource } : {}),
     ...(standardTimeFitmentId ? { standardTimeFitmentId } : {}),
+    ...(standardFeeId ? { standardFeeId } : {}),
   }
 }
 
@@ -119,6 +126,7 @@ export function buildApiLineItemsPayload(
       catalogItemId,
       standardTimeSource,
       standardTimeFitmentId,
+      standardFeeId,
       taxRate,
       taxReason,
       lineDiscountPercent,
@@ -144,7 +152,7 @@ export function buildApiLineItemsPayload(
         // Only new lines send these; saved lines keep theirs on the server.
         Object.assign(
           payload,
-          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource }),
+          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId }),
         )
       }
 
@@ -153,13 +161,8 @@ export function buildApiLineItemsPayload(
   )
 }
 
-function readTaskLineItemsVersion(
-  updatedOrder: WorkshopOrder,
-  taskId: string,
-): number | undefined {
-  const nextVersion = updatedOrder.tasks?.find((task) => task.id === taskId)
-    ?.lineItemsVersion
-  return typeof nextVersion === 'number' ? nextVersion : undefined
+function readSavedTask(updatedOrder: WorkshopOrder, taskId: string): WorkshopTask | undefined {
+  return updatedOrder.tasks?.find((task) => task.id === taskId)
 }
 
 /**
@@ -215,6 +218,7 @@ export function useWorkshopTaskLineItems({
   const lineItemSaveSeq = useRef<Record<string, number>>({})
   const lineItemsVersionByTaskRef = useRef<Record<string, number>>({})
   const saveChainByTaskRef = useRef<Record<string, Promise<void>>>({})
+  const savedLinesByTaskRef = useRef<Record<string, SavedLines>>({})
 
   const removeTaskLineItemOverride = (taskId: string) => {
     setTaskLineItemOverrides((previous) => {
@@ -240,6 +244,11 @@ export function useWorkshopTaskLineItems({
     const nextItemsForUi = buildUiLineItems(taskId, items)
     // Read at edit time: it tells which lines the user was looking at.
     const linesPinned = taskLineItemOverrides[taskId] !== undefined
+    const edit = {
+      savedCount: savedLinesByTaskRef.current[taskId]?.count ?? 0,
+      seen: taskLineItemOverrides[taskId] ?? previousItems,
+      next: items,
+    }
 
     setTaskLineItemOverrides((previous) => ({
       ...previous,
@@ -261,13 +270,15 @@ export function useWorkshopTaskLineItems({
           orderId,
           taskId,
           expectedLineItemsVersion,
-          items: buildApiLineItemsPayload(items),
+          // A save that answered after this edit may have changed the standard fee lines.
+          items: buildApiLineItemsPayload(linesToSend(savedLinesByTaskRef.current[taskId], edit)),
           returnLocationId: options?.returnLocationId,
         })
 
-        const nextVersion = readTaskLineItemsVersion(updatedOrder, taskId)
-        if (typeof nextVersion === 'number') {
-          lineItemsVersionByTaskRef.current[taskId] = nextVersion
+        const savedTask = readSavedTask(updatedOrder, taskId)
+        if (typeof savedTask?.lineItemsVersion === 'number') {
+          lineItemsVersionByTaskRef.current[taskId] = savedTask.lineItemsVersion
+          savedLinesByTaskRef.current[taskId] = nextSavedLines(savedLinesByTaskRef.current[taskId], savedTask.lineItems)
         }
 
         if (lineItemSaveSeq.current[taskId] !== saveSeq) return
@@ -277,6 +288,7 @@ export function useWorkshopTaskLineItems({
         if (isVersionConflict(error)) {
           delete lineItemsVersionByTaskRef.current[taskId]
           delete saveChainByTaskRef.current[taskId]
+          delete savedLinesByTaskRef.current[taskId]
           removeTaskLineItemOverride(taskId)
           await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
           toast.error(
@@ -312,6 +324,7 @@ export function useWorkshopTaskLineItems({
     delete lineItemSaveSeq.current[taskId]
     delete lineItemsVersionByTaskRef.current[taskId]
     delete saveChainByTaskRef.current[taskId]
+    delete savedLinesByTaskRef.current[taskId]
   }
 
   return {

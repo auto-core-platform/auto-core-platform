@@ -202,3 +202,20 @@ describe('DataImportDryRunRows supplier offer (AUT-4367)', () => {
     expect(screen.getAllByText(deSettings.dataImport.dryRun.offerOnlyBadge)).toHaveLength(1)
   })
 })
+
+describe('DataImportDryRunRows opening of another date (AUT-4482)', () => {
+  const issue = { code: 'IMPORT_OPENING_OTHER_CUTOVER_DATE', message: 'x', params: { date: '2026-03-01' } }
+  const refused = { ...row(1, null), action: 'ERROR', errors: [issue] } as unknown as ImportJobRow
+
+  it.each([
+    ['de', 'schon einen Anfangsbestand vom 2026-03-01'],
+    ['en', 'already have an opening stock of 2026-03-01'],
+  ])('names the earlier date in %s', async (language, expected) => {
+    i18n.addResourceBundle('en', 'errors', enErrors, true, true)
+    await i18n.changeLanguage(language)
+    renderRows('CUSTOMER', [refused])
+    const text = screen.getByRole('table').textContent
+    expect(text).toContain(expected)
+    await i18n.changeLanguage('de')
+  })
+})

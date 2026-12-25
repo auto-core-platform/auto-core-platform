@@ -57,6 +57,7 @@ import {
   assertEmptyItemNoUnchanged,
   assertLineQuantityDemand,
   createNewTaskLineItems,
+  markTouchedStandardFeeLines,
   findLineReservationHistory,
   assertSubmittedQuantitiesPositive,
   handleDeletedLineItems,
@@ -629,8 +630,10 @@ export async function executeLineItemReplacement(
       taskId,
       await priceNewTaskLines(tx, { tenantId, siteId, taskId }, dto.items),
       tax,
+      siteId,
     );
     await markEditedLinesManual(tx, tenantId, existingItems, dto.items);
+    await markTouchedStandardFeeLines(tx, tenantId, existingItems, dto.items);
     await updateExistingTaskLineItems(
       {
         tx,

@@ -159,6 +159,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   catalogItemId?: string | null
   standardTimeSource?: 'VEHICLE' | 'GENERAL' | 'CHOSEN'
   standardTimeFitmentId?: string
+  standardFeeId?: string
   taxRate?: number
   taxReason?: string | null
   lineDiscountPercent?: number

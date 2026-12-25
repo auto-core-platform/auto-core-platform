@@ -22,6 +22,8 @@ describe('PurchaseInvoiceLifecycleService', () => {
         deleteMany: jest.fn(),
       },
       purchaseInvoicePayment: { count: jest.fn() },
+      site: { findMany: jest.fn().mockResolvedValue([]) },
+      vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoiceLine: {
         count: jest.fn(),
         findFirst: jest.fn(),

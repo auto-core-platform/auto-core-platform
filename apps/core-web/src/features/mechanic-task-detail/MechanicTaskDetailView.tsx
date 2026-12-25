@@ -28,6 +28,7 @@ import { ClockInStartDialog } from "./components/ClockInStartDialog";
 import { useTaskLifecycle } from "./hooks/useTaskLifecycle";
 import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
+import { useFindingSendSequence } from "./hooks/useFindingSendSequence";
 import { buildTaskHeaderActionState, hasStagedBlocker, getTaskCapabilities } from "./task-capabilities";
 import { MechanicTaskInspectionChecklist } from "./components/MechanicTaskInspectionChecklist";
 
@@ -86,6 +87,12 @@ export function MechanicTaskDetailView({
     uploading: mediaUpload.uploadState === 'uploading',
     onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
+  });
+
+  const dialogSend = useFindingSendSequence({
+    reportText: submitFinding.reportText,
+    sendPending: submitFinding.submitFindingPending,
+    finishTask: lifecycle.handleComplete,
   });
 
   const hasChecklist = hasInspectionChecklist(task);
@@ -240,9 +247,11 @@ export function MechanicTaskDetailView({
         taskId={task.taskId}
         notesValue={diagnostics.notesValue}
         sentText={submitFinding.sentText}
-        reportPending={submitFinding.submitFindingPending}
+        reportPending={dialogSend.busy}
         uploading={mediaUpload.uploadState === "uploading"}
-        onReport={(text) => void submitFinding.reportText(text)}
+        onReport={dialogSend.report}
+        unsentFileCount={mediaUpload.attachedMediaIds.length}
+        onSendAndFinish={dialogSend.sendAndFinish}
       />
 
       <PauseTaskDialog

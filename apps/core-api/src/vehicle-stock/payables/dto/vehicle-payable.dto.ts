@@ -1,0 +1,161 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { VehiclePurchasePaymentMethod } from '@prisma/client';
+import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js';
+import { VEHICLE_PAYABLE_STATUSES } from '../vehicle-payable.helpers.js';
+
+export class VehiclePayableListQueryDto {
+  @ApiPropertyOptional({ enum: ['open', 'all'] })
+  @IsOptional()
+  @IsIn(['open', 'all'])
+  status?: 'open' | 'all';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100000)
+  page?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  pageSize?: number;
+}
+
+export class RecordVehiclePayablePaymentDto {
+  @ApiProperty({ enum: VehiclePurchasePaymentMethod })
+  @IsIn(Object.values(VehiclePurchasePaymentMethod))
+  method!: VehiclePurchasePaymentMethod;
+
+  @ApiProperty()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(99999999.99)
+  amount!: number;
+
+  @ApiProperty({ description: 'Calendar day YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  paidAt!: string;
+
+  @ApiPropertyOptional({ description: 'Cash only: number of the receipt' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  receiptNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Offset only: the open sales invoice' })
+  @IsOptional()
+  @IsUUID()
+  invoiceId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class CancelVehiclePayablePaymentDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class VehiclePayableRowDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() purchase_number!: string;
+  @ApiProperty() seller_name!: string;
+  @ApiProperty({ enum: ['VENDOR', 'CUSTOMER'] }) seller_type!: string;
+  @ApiProperty({ description: 'Decimal string' }) amount!: string;
+  @ApiProperty({ description: 'Decimal string' }) paid_amount!: string;
+  @ApiProperty({ description: 'Decimal string' }) open_amount!: string;
+  @ApiProperty({
+    description: 'Decimal string: paid on a cancelled purchase, to get back',
+  })
+  refund_amount!: string;
+  @ApiProperty({ type: String, format: 'date' }) due_date!: string;
+  @ApiProperty({ enum: VEHICLE_PAYABLE_STATUSES }) status!: string;
+  @ApiProperty() is_overdue!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Sale that settles a trade-in',
+  })
+  sale_number!: string | null;
+  @ApiProperty() has_contract!: boolean;
+}
+
+export class VehiclePayableSummaryDto {
+  @ApiProperty({ description: 'Decimal string' }) open_amount!: string;
+  @ApiProperty() open_count!: number;
+  @ApiProperty({ description: 'Decimal string' }) overdue_amount!: string;
+}
+
+export class VehiclePayablePageDto {
+  @ApiProperty({ type: [VehiclePayableRowDto] })
+  data!: VehiclePayableRowDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  meta!: PaginationMetaDto;
+
+  @ApiProperty({ type: VehiclePayableSummaryDto })
+  summary!: VehiclePayableSummaryDto;
+}
+
+export class VehiclePayablePaymentDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, format: 'date' }) paid_at!: string;
+  @ApiProperty({ enum: VehiclePurchasePaymentMethod }) method!: string;
+  @ApiProperty({ description: 'Decimal string' }) amount!: string;
+  @ApiProperty({ type: String, nullable: true }) receipt_number!: string | null;
+  @ApiProperty({ type: String, nullable: true }) invoice_number!: string | null;
+  @ApiProperty({ type: String, nullable: true }) note!: string | null;
+  @ApiProperty() cancelled!: boolean;
+  @ApiProperty({ type: String, nullable: true }) cancel_reason!: string | null;
+}
+
+export class VehiclePayableOffsetInvoiceDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, nullable: true }) invoice_number!: string | null;
+  @ApiProperty({ description: 'Decimal string' }) outstanding!: string;
+}
+
+export class VehiclePayableContractDto {
+  @ApiProperty() filename!: string;
+  @ApiProperty() contentType!: string;
+  @ApiProperty() sizeBytes!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) uploadedAt!: string;
+}
+
+export class VehiclePayableDetailDto extends VehiclePayableRowDto {
+  @ApiProperty({ type: [VehiclePayablePaymentDto] })
+  payments!: VehiclePayablePaymentDto[];
+
+  @ApiProperty({ type: [VehiclePayableOffsetInvoiceDto] })
+  offset_invoices!: VehiclePayableOffsetInvoiceDto[];
+
+  @ApiProperty({ enum: VehiclePurchasePaymentMethod, isArray: true })
+  methods!: string[];
+
+  @ApiProperty({ type: VehiclePayableContractDto, nullable: true })
+  contract!: VehiclePayableContractDto | null;
+}

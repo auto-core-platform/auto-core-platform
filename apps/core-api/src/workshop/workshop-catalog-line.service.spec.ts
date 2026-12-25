@@ -88,6 +88,7 @@ describe('WorkshopCatalogLineService', () => {
       updateMany: jest.fn(),
       create: jest.fn(),
     },
+    standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
     revenueGroup: {
       findFirst: jest.fn().mockResolvedValue(null),
     },

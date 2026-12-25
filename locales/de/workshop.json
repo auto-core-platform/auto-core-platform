@@ -586,7 +586,17 @@
         "defectLine": "Mangel: {{label}} – {{note}}",
         "sendReport": "Befund an Berater senden",
         "skipReport": "Ohne Meldung abschließen",
-        "uploading": "Foto wird noch hochgeladen"
+        "uploading": "Foto wird noch hochgeladen",
+        "unsent": {
+          "line": "Nicht gesendet: {{items}}",
+          "files_one": "{{count}} Datei",
+          "files_other": "{{count}} Dateien",
+          "note": "Notiz",
+          "textLabel": "Notiz zur Datei",
+          "textMissing": "Notiz zur Datei fehlt",
+          "sendAndFinish": "Senden und abschließen",
+          "finishWithout": "Ohne Senden abschließen"
+        }
       }
     }
   },
@@ -1670,7 +1680,13 @@
       "adoptFailed": "Positionen nicht übernommen",
       "unitPrice": "je {{price}}",
       "approveNote": "„Genehmigen“ übernimmt sie nicht."
-    }
+    },
+    "media": {
+      "title": "Fotos zum Auftrag",
+      "item": "Datei {{number}}",
+      "notSent": "Nicht gesendet"
+    },
+    "loadFailed": "Befunde und Fotos nicht geladen. Seite neu laden."
   },
   "openFindings": {
     "heading": "Offene Befunde",
@@ -2635,9 +2651,12 @@
       "future": "Ende liegt in der Zukunft",
       "logged": "Alter und neuer Wert werden mit Grund protokolliert.",
       "hours": "{{hours}} h"
-    }
+    },
+    "hasMechanicNote": "Mechaniker-Notiz"
   },
   "taskLineEditor": {
+    "feeGroup": "Standardgebühren",
+    "feeAuto": "automatisch",
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
     "suggestionsAria": "Vorschläge",
     "noResults": "Keine passenden Katalogpositionen gefunden.",

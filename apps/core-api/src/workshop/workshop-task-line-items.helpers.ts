@@ -13,6 +13,7 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { recordStandardFeeDismissals } from '../standard-fee/standard-fee.sync.js';
 import {
   resolveLineTaxRate,
   type LineTaxContext,
@@ -198,6 +199,9 @@ export async function validateSubmittedLineItemIds(
         item_no: true,
         line_discount_value: true,
         price_source: true,
+        description: true,
+        standard_fee_auto: true,
+        standard_fee_id: true,
       },
     })) ?? [];
 
@@ -569,6 +573,7 @@ export async function handleDeletedLineItems(
   existingItems: Array<{
     id: string;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
+    standard_fee_id?: string | null;
   }>,
   submittedIds: string[],
   reservationHistory: LineReservationSummary[] = [],
@@ -587,6 +592,12 @@ export async function handleDeletedLineItems(
   );
 
   assertConsumedLinesReleased(consumedIds, activeReservations.length);
+  await recordStandardFeeDismissals(
+    ctx.tx,
+    ctx.tenantId,
+    ctx.taskId,
+    existingItems.filter((item) => hardDeleteIds.includes(item.id)),
+  );
 
   await executeLineDeletionsAndCancellations(ctx, hardDeleteIds, cancelIds);
 }
@@ -631,6 +642,12 @@ function workshopLinePrice(
       : {}),
   };
 }
+
+type PickedStandardFee = {
+  id: string;
+  tax_rate: Prisma.Decimal;
+  revenue_group: { name: string } | null;
+};
 
 type StoredLine = {
   id: string;
@@ -688,6 +705,77 @@ export function repricedOrRemovedPartLineIds(
     .map((line) => line.id);
 }
 
+/** AUT-4070: automatic fee lines the user changed by hand stop following their trigger. */
+export async function markTouchedStandardFeeLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  existingItems: Array<
+    StoredLine & { description: string; standard_fee_auto: boolean }
+  >,
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+): Promise<void> {
+  const submitted = new Map(items.map((item) => [item.id, item]));
+  const touched = existingItems.filter((line) => {
+    const item = submitted.get(line.id);
+    return (
+      line.standard_fee_auto &&
+      !!item &&
+      (isRepricedOrRemoved(line, item) || item.description !== line.description)
+    );
+  });
+  if (touched.length === 0) return;
+  await tx.workshopTaskLineItem.updateMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: touched.map((line) => line.id) },
+    },
+    data: { standard_fee_auto: false },
+  });
+}
+
+/** AUT-4070: a fee picked from the search takes its VAT rate and revenue group from the fee. */
+async function loadPickedStandardFees(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string | undefined,
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+) {
+  const ids = [...new Set(items.flatMap((item) => item.standardFeeId ?? []))];
+  if (ids.length === 0) return new Map<string, PickedStandardFee>();
+  const fees = await tx.standardFee.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: ids },
+      is_active: true,
+      ...(siteId ? { legal_entity: { sites: { some: { id: siteId } } } } : {}),
+    },
+    select: {
+      id: true,
+      tax_rate: true,
+      revenue_group: { select: { name: true } },
+    },
+  });
+  if (fees.length !== ids.length) {
+    throw new BadRequestException(
+      'Invalid standardFeeId: the standard fee is not available',
+    );
+  }
+  return new Map(fees.map((fee) => [fee.id, fee]));
+}
+
+function standardFeeFields(
+  item: SubmittedLineItem,
+  fee: PickedStandardFee | undefined,
+) {
+  return fee
+    ? {
+        standard_fee_id: fee.id,
+        revenue_group_name: fee.revenue_group?.name ?? null,
+        ...(item.taxRate === undefined ? { tax_rate: fee.tax_rate } : {}),
+      }
+    : {};
+}
+
 /** AUT-4368: only what was sent is written; a new line without a rate is prefilled by the database. */
 function lineTaxFields(item: SubmittedLineItem) {
   const reason = item.taxReason?.trim() || null;
@@ -721,6 +809,7 @@ export function buildNewTaskLineItemRecord(
   item: PricedSubmittedLine,
   createdAt?: Date,
   tax?: LineTaxContext,
+  fee?: PickedStandardFee,
 ): Prisma.WorkshopTaskLineItemCreateManyInput {
   const lineType = resolveWorkshopLineItemType(item.type);
   const isLabor = lineType === WorkshopLineItemType.LABOR;
@@ -746,6 +835,7 @@ export function buildNewTaskLineItemRecord(
     ...lineDiscountColumns(item.lineDiscountPercent || undefined),
     ...item.reason,
     ...lineTaxFields(item),
+    ...standardFeeFields(item, fee),
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
     standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
@@ -797,6 +887,7 @@ export async function createNewTaskLineItems(
   taskId: string,
   items: ReplaceWorkshopTaskLineItemsDto['items'],
   tax?: LineTaxContext,
+  siteId?: string,
 ): Promise<NewPartLine[]> {
   const newItems = items.filter((item) => !item.id);
   if (newItems.length === 0) {
@@ -805,6 +896,7 @@ export async function createNewTaskLineItems(
 
   const batchStart = new Date();
   const ratedItems = await withOperationCostRates(tx, tenantId, newItems);
+  const fees = await loadPickedStandardFees(tx, tenantId, siteId, newItems);
   const records = ratedItems.map((item, index) =>
     buildNewTaskLineItemRecord(
       tenantId,
@@ -812,6 +904,7 @@ export async function createNewTaskLineItems(
       item,
       lineItemCreatedAt(batchStart, index),
       tax,
+      item.standardFeeId ? fees.get(item.standardFeeId) : undefined,
     ),
   );
   await tx.workshopTaskLineItem.createMany({ data: records });

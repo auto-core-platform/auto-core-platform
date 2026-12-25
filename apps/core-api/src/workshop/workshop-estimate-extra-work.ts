@@ -34,6 +34,7 @@ const EXTRA_WORK_ORDER_SELECT = {
         select: {
           ...ORDER_LINES_SELECT.tasks.select.line_items.select,
           catalog_item_id: true,
+          standard_fee_id: true,
         },
       },
     },

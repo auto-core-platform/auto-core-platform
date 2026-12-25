@@ -35,6 +35,8 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING: 'settings',
   TRADE_IN_ACCOUNT_MISSING: 'settings',
   PURCHASE_RATED_LINE_NOT_EXPORTABLE: 'document',
+  VEHICLE_STOCK_ACCOUNT_MISSING: 'settings',
+  VEHICLE_SELLER_ACCOUNT_MISSING: 'settings',
 }
 
 const settingsHref = (legalEntityId: string, code: AccountingExportBlockerCode) =>
@@ -67,6 +69,8 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
       PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'),
       TRADE_IN_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.TRADE_IN_ACCOUNT_MISSING'),
       PURCHASE_RATED_LINE_NOT_EXPORTABLE: t('accountingExportReadiness.whatToDo.PURCHASE_RATED_LINE_NOT_EXPORTABLE'),
+      VEHICLE_STOCK_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.VEHICLE_STOCK_ACCOUNT_MISSING'),
+      VEHICLE_SELLER_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.VEHICLE_SELLER_ACCOUNT_MISSING'),
     }
     return canOpenProfile ? texts : withProfileOwner(texts, t('accountingExportReadiness.profileOwnerHint'))
   }, [t, canOpenProfile])

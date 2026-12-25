@@ -78,9 +78,9 @@ export function useSubmitMechanicFinding({
     }
   }
 
-  const send = async (text: string, replacement?: string) => {
+  const send = async (text: string, replacement?: string): Promise<boolean> => {
     const sentIds = attachedIds
-    if (!(await saveNotes(replacement))) return
+    if (!(await saveNotes(replacement))) return false
 
     if (!commandIdRef.current) {
       commandIdRef.current = generateId()
@@ -100,10 +100,12 @@ export function useSubmitMechanicFinding({
       onSent?.(sentIds)
       toast.success(t('mechanic.taskDetail.finding.toast.sentToAdvisor'))
       void refetchTask?.()
+      return true
     } catch (error) {
       toast.error(
         getErrorMessage(error, t('mechanic.taskDetail.finding.toast.sendFailed')),
       )
+      return false
     }
   }
 
@@ -111,9 +113,10 @@ export function useSubmitMechanicFinding({
     if (canSubmit) await send(notesValue.trim())
   }
 
-  /** Sends a prepared text (AUT-3190: the defect lines), which first replaces the notes. */
-  const reportText = async (text: string) => {
-    if (!disabled && !uploading && !mutation.isPending) await send(text.trim(), text)
+  /** Sends a prepared text (AUT-3190: the defect lines), which first replaces the notes. True once it is sent. */
+  const reportText = async (text: string): Promise<boolean> => {
+    if (disabled || uploading || mutation.isPending) return false
+    return send(text.trim(), text)
   }
 
   return {

@@ -319,6 +319,19 @@ export class WorkshopTaskLineItemResponseDto {
     description: 'Lines added by one package share this id.',
   })
   packageGroupId?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'ACP added this standard fee line and nobody changed it since.',
+  })
+  standardFeeAuto?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description: 'Standard fee behind a fee line.',
+  })
+  standardFeeId?: string;
 }
 
 export class WorkshopTaskResponseDto {

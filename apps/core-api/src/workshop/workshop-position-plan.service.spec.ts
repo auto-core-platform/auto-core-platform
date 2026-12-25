@@ -106,6 +106,7 @@ describe('WorkshopPositionPlanService', () => {
 
   it('skips creating tasks when the order already has plan-backed tasks', async () => {
     const tx = {
+      standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopTask: {
         count: jest.fn().mockResolvedValue(2),
         create: jest.fn(),
@@ -220,6 +221,7 @@ describe('WorkshopPositionPlanService', () => {
         Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
       ),
       },
+      standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopTask: {
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn(async (args) => {
@@ -328,6 +330,7 @@ describe('WorkshopPositionPlanService', () => {
         Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
       ),
       },
+      standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopTask: {
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn(async () => ({ id: 'task-1' })),
