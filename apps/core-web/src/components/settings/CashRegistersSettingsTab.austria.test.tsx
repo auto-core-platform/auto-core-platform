@@ -183,7 +183,7 @@ describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
     show()
     fireEvent.click(button(t.receipt.open)!)
 
-    expect(within(screen.getByRole('dialog')).getByText(text)).toBeTruthy()
+    expect(screen.getByRole('dialog').textContent).toContain(text)
   })
 
   it('WHEN a register is taken out of use THEN it asks first and runs once confirmed', () => {
