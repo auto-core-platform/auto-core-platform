@@ -60,6 +60,9 @@ test('WHEN a standard fee is created THEN it is found on an order and added with
   const workshop = new WorkshopPOM(page)
   const vehicle = { make: 'Volkswagen', model: 'Golf VII' }
   await workshop.mockOrderDetails(ORDER_ID, vehicle, lines)
+  // AUT-4461: the line search loads the customer's price group rate for free-text labor.
+  await get('/api/customers/CUST-1', () => ({ id: 'CUST-1', labor_price_group_id: null }))
+  await get('/api/labor/price-groups', () => ({ data: [] }))
   await get('/api/standard-fees/available', () => [{ id: 'fee-oil', name: fees.examples.oil, netPrice: 0.8, taxRate: 20 }])
   await get('/api/catalog/search', () => ({ labor: [], parts: [], meta: { laborCount: 0, partCount: 0, limit: 20 } }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items`), async (route) => {
