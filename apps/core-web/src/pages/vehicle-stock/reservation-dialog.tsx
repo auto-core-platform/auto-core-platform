@@ -26,8 +26,8 @@ import { toReservedCustomer } from './reserved-customer'
 import {
   defaultReservationUntil,
   depositDraft,
+  depositLeaving,
   depositPatch,
-  depositText,
   emptyDeposit,
   expectedReservation,
   hasDeposit,
@@ -76,10 +76,7 @@ function useReservationForm(vehicle: VehicleStockDetail) {
 
   const changeDraft = (change: Partial<DepositDraft>) => setDraft((current) => ({ ...current, ...change }))
   const depositInvalid = Number.isNaN(Number(draft.deposit))
-  // What the reservation written against holds; a re-read after a conflict may only now name it.
-  const held = (vehicle.reserved_at ?? null) === seen.reservedAt ? depositText(vehicle.reservation_deposit) : seen.deposit
-  /** The held money leaves the reservation: another customer, or the amount removed. */
-  const leaving = hasDeposit({ deposit: held }) && !depositInvalid && (customer?.id !== seen.customerId || !hasDeposit(draft))
+  const { held, leaving } = depositLeaving(vehicle, seen, customer?.id, draft)
   return {
     seen, customer, pickCustomer, until, setUntil, note, setNote, draft, changeDraft, resolution, setResolution,
     held, leaving, depositInvalid, conflict, setConflict, rebase,

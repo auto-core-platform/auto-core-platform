@@ -31,6 +31,7 @@ export const receivablesKeys = {
   customerOpen: (customerId: string, digest: string | undefined) =>
     [...receivablesKeys.all, 'customer-open', customerId, digest ?? 'default'] as const,
   oldestOpen: (limit: number, digest: string | undefined) => [...receivablesKeys.all, 'oldest-open', limit, digest ?? 'default'] as const,
+  openDeposits: (digest: string | undefined) => [...receivablesKeys.all, 'deposits', digest ?? 'default'] as const,
   /** Dunning notices due today: under the receivables root, so a recorded payment refreshes them. */
   dunningDue: (digest: string | undefined) => [...receivablesKeys.all, 'dunning-due', digest ?? 'default'] as const,
 }
@@ -163,7 +164,7 @@ export function useCustomerOpenReceivables(customerId: string, enabled: boolean)
 export function useOpenVehicleDeposits() {
   const gate = useScopedListGate(true)
   return useQuery<OpenVehicleDeposit[]>({
-    queryKey: [...receivablesKeys.all, 'deposits', gate.digest ?? 'default'],
+    queryKey: receivablesKeys.openDeposits(gate.digest),
     enabled: gate.enabled,
     refetchOnMount: 'always',
     queryFn: async ({ signal }) => {

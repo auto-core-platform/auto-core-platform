@@ -76,6 +76,23 @@ export function depositDraft(vehicle: VehicleStockDetail): DepositDraft {
 
 export const hasDeposit = (draft: Pick<DepositDraft, 'deposit'>) => Number(draft.deposit) > 0
 
+/**
+ * The money on the reservation written against (a re-read after a conflict may only now name it) and whether
+ * it leaves: another customer, or the amount removed.
+ */
+export function depositLeaving(
+  vehicle: VehicleStockDetail,
+  seen: SeenReservation,
+  customerId: string | undefined,
+  draft: DepositDraft,
+) {
+  const same = (vehicle.reserved_at ?? null) === seen.reservedAt
+  const held = same ? depositText(vehicle.reservation_deposit) : seen.deposit
+  const unclear = Number.isNaN(Number(draft.deposit))
+  const moves = customerId !== seen.customerId || !hasDeposit(draft)
+  return { held, leaving: hasDeposit({ deposit: held }) && !unclear && moves }
+}
+
 /** The deposit part of a reservation write. */
 export function depositPatch(draft: DepositDraft, resolution: DepositResolution | null) {
   const answer = resolution ? { reservation_deposit_resolution: resolution } : {}

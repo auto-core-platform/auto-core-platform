@@ -31,10 +31,7 @@ export class VehicleDepositsService {
         tenant_id: tenantId,
         site_id: { in: siteIds },
         status: {
-          in: [
-            VehicleDepositStatus.HELD,
-            VehicleDepositStatus.CUSTOMER_CREDIT,
-          ],
+          in: [VehicleDepositStatus.HELD, VehicleDepositStatus.CUSTOMER_CREDIT],
         },
       },
       orderBy: [{ received_on: 'asc' }, { id: 'asc' }],

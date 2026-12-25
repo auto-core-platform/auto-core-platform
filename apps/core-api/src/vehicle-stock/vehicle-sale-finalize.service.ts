@@ -26,10 +26,9 @@ import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue, tradeInOffset } from './vehicle-trade-in.js';
 import { settleWithTradeIn } from './vehicle-sale-trade-in-settlement.js';
 import {
-  creditDeposit,
   depositPaidLine,
   loadSaleDeposit,
-  markPaidWhenCovered,
+  settleSalePartPayments,
 } from './vehicle-sale-deposit-settlement.js';
 import { daysInStock } from './vehicle-stock-reports.math.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -364,22 +363,14 @@ export class VehicleSaleFinalizeService {
         amountDue,
       });
     }
-    if (deposit) {
-      await creditDeposit(tx, {
-        tenantId,
-        invoiceId: invoice.id,
-        ownership: commitmentContext.ownership,
-        deposit,
-      });
-    }
-    const status =
-      tradeIn || deposit
-        ? await markPaidWhenCovered(tx, {
-            tenantId,
-            invoiceId: invoice.id,
-            amountDue: deposit ? amountDue.sub(deposit.amount) : amountDue,
-          })
-        : invoice.status;
+    const status = await settleSalePartPayments(tx, {
+      tenantId,
+      invoice,
+      ownership: commitmentContext.ownership,
+      deposit,
+      hasTradeIn: tradeIn !== null && tradeIn !== undefined,
+      amountDue,
+    });
 
     return {
       posted,

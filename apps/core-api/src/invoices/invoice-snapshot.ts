@@ -130,7 +130,10 @@ export const amountDueAfterOffset = (
 ): string =>
   Prisma.Decimal.max(
     0,
-    offsets.reduce((rest, offset) => rest.sub(offset), new Prisma.Decimal(total)),
+    offsets.reduce(
+      (rest, offset) => rest.sub(offset),
+      new Prisma.Decimal(total),
+    ),
   ).toFixed(2);
 
 export const buildInvoiceSnapshot = (

@@ -153,7 +153,7 @@ function useEventLabels() {
 }
 
 /** The deposit of a history step, plus the one it replaced. */
-function depositHistory(entry: VehicleReservationEntry, t: TFunction<'vehicleStock'>): string {
+function depositAmounts(entry: VehicleReservationEntry, t: TFunction<'vehicleStock'>): string[] {
   const amount = Number(entry.deposit ?? 0)
   const previous = Number(entry.previous_deposit ?? 0)
   const parts: string[] = []
@@ -164,6 +164,12 @@ function depositHistory(entry: VehicleReservationEntry, t: TFunction<'vehicleSto
       ? t('reservation.previousDeposit', { amount: before })
       : t('reservation.depositLine', { amount: before }))
   }
+  return parts
+}
+
+/** The amounts of a step and, when money left the reservation, what happened to it. */
+function depositHistory(entry: VehicleReservationEntry, t: TFunction<'vehicleStock'>): string {
+  const parts = depositAmounts(entry, t)
   if (entry.deposit_resolution) parts.push(t(`reservation.resolved.${entry.deposit_resolution}`))
   return parts.length ? ` · ${parts.join(', ')}` : ''
 }

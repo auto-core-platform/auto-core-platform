@@ -90,6 +90,32 @@ async function resolveHeld(
   });
 }
 
+/** The day the money came in; kept as recorded unless the patch names one, today for a new record. */
+function receivedDay(held: VehicleDeposit | null, intent: DepositIntent) {
+  const day =
+    intent.receivedOn ??
+    held?.received_on.toISOString().slice(0, 10) ??
+    viennaToday();
+  if (day > viennaToday()) {
+    throw new UnprocessableEntityException({
+      code: RESERVATION_DEPOSIT_DATE_IN_FUTURE,
+      message: 'The deposit cannot be received in the future.',
+    });
+  }
+  return asDay(day);
+}
+
+/** A bank transfer has no register receipt. */
+function receiptOf(
+  held: VehicleDeposit | null,
+  intent: DepositIntent,
+  method: PaymentMethod,
+) {
+  if (method === PaymentMethod.BANK_TRANSFER) return null;
+  if (intent.receiptNumber === undefined) return held?.receipt_number ?? null;
+  return intent.receiptNumber?.trim() || null;
+}
+
 /** Columns of the held deposit; method, date and receipt stay as recorded unless the patch names them. */
 function depositColumns(
   held: VehicleDeposit | null,
@@ -98,22 +124,11 @@ function depositColumns(
 ) {
   const method = intent.method ?? held?.method;
   if (!method) throw depositMethodRequired();
-  const receivedOn = intent.receivedOn ?? held?.received_on.toISOString().slice(0, 10) ?? viennaToday();
-  if (receivedOn > viennaToday()) {
-    throw new UnprocessableEntityException({
-      code: RESERVATION_DEPOSIT_DATE_IN_FUTURE,
-      message: 'The deposit cannot be received in the future.',
-    });
-  }
-  const receipt =
-    intent.receiptNumber === undefined
-      ? (held?.receipt_number ?? null)
-      : intent.receiptNumber?.trim() || null;
   return {
     amount: new Prisma.Decimal(amount),
     method,
-    received_on: asDay(receivedOn),
-    receipt_number: method === PaymentMethod.BANK_TRANSFER ? null : receipt,
+    received_on: receivedDay(held, intent),
+    receipt_number: receiptOf(held, intent, method),
   };
 }
 

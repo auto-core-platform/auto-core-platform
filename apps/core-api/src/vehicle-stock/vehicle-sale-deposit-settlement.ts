@@ -51,7 +51,7 @@ function moneyDates(deposit: SaleDepositCredit) {
 }
 
 /** Books the deposit as a settled part payment of the sale invoice and marks the deposit as credited. */
-export async function creditDeposit(
+async function creditDeposit(
   tx: Prisma.TransactionClient,
   input: {
     tenantId: string;
@@ -98,8 +98,42 @@ export async function creditDeposit(
   }
 }
 
-/** With nothing left to pay the invoice is PAID. Returns the invoice status afterwards. */
-export async function markPaidWhenCovered(
+/**
+ * After the part payments of a sale invoice: credits the reservation deposit and marks the invoice PAID when
+ * nothing is left. Returns the invoice status afterwards.
+ */
+export async function settleSalePartPayments(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string;
+    invoice: { id: string; status: InvoiceStatus };
+    ownership: { siteId: string; legalEntityId: string };
+    deposit: SaleDepositCredit | null;
+    hasTradeIn: boolean;
+    /** Total less the trade-in value. */
+    amountDue: Prisma.Decimal;
+  },
+): Promise<InvoiceStatus> {
+  const { tenantId, deposit, amountDue } = input;
+  const invoiceId = input.invoice.id;
+  if (!deposit && !input.hasTradeIn) return input.invoice.status;
+  if (deposit) {
+    await creditDeposit(tx, {
+      tenantId,
+      invoiceId,
+      ownership: input.ownership,
+      deposit,
+    });
+  }
+  return markPaidWhenCovered(tx, {
+    tenantId,
+    invoiceId,
+    amountDue: deposit ? amountDue.sub(deposit.amount) : amountDue,
+  });
+}
+
+/** With nothing left to pay the invoice is PAID. */
+async function markPaidWhenCovered(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; invoiceId: string; amountDue: Prisma.Decimal },
 ): Promise<InvoiceStatus> {
