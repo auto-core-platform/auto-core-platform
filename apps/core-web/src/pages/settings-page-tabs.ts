@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react"
 import {
+    Banknote,
     Bell,
     Building2,
     Car,
@@ -29,12 +30,12 @@ import {
 import { can, canAny, type Access, type PermissionId } from "@/access/access"
 import type settings from "../../../../locales/de/settings.json"
 
-const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "notifications", "assistant"] as const
+const SETTINGS_TABS = ["finance", "cash-registers", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "notifications", "assistant"] as const
 export type SettingsTab = typeof SETTINGS_TABS[number]
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
-export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "assistant"])
+export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "cash-registers", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "assistant"])
 
 /** Members who manage the settings always see the switch; readers only once online booking is on. */
 export function canSeeOnlineBookingTab(access: Access | null | undefined, onlineBookingEnabled: boolean): boolean {
@@ -157,7 +158,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDefinition[] = [
     {
         id: "finance",
         labelKey: "groups.finance",
-        tabs: ["finance", "revenue-groups", "margin-rules"],
+        tabs: ["finance", "cash-registers", "revenue-groups", "margin-rules"],
     },
     {
         id: "system",
@@ -185,6 +186,7 @@ export const SETTINGS_SECTION_META: Record<SettingsTab, SettingsSectionMeta> = {
     "locations": { labelKey: "tabs.locations", descriptionKey: "descriptions.locations", keywordsKey: "keywords.locations", icon: Warehouse },
     "vehicle-data": { labelKey: "tabs.vehicleData", descriptionKey: "descriptions.vehicleData", keywordsKey: "keywords.vehicleData", icon: Car },
     "finance": { labelKey: "tabs.finance", descriptionKey: "descriptions.finance", keywordsKey: "keywords.finance", icon: Landmark },
+    "cash-registers": { labelKey: "tabs.cashRegisters", descriptionKey: "descriptions.cashRegisters", keywordsKey: "keywords.cashRegisters", icon: Banknote },
     "revenue-groups": { labelKey: "tabs.revenueGroups", descriptionKey: "descriptions.revenueGroups", keywordsKey: "keywords.revenueGroups", icon: Layers },
     "margin-rules": { labelKey: "tabs.marginRules", descriptionKey: "descriptions.marginRules", keywordsKey: "keywords.marginRules", icon: Percent },
     "voice-translation": { labelKey: "tabs.voiceTranslation", descriptionKey: "descriptions.voiceTranslation", keywordsKey: "keywords.voiceTranslation", icon: Languages },

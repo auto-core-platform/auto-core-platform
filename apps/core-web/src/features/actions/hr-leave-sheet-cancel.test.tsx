@@ -10,9 +10,10 @@ import { useHrLeaveRegistryActions } from './hr-actions'
 registerGermanUiForTests()
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
-vi.mock('@/api/employees', () => ({
-  useEmployees: () => ({ data: { data: [{ id: 'me', name: 'Anna Beispiel', role: 'MECHANIC', averageWorkdayMinutes: 480 }] } }),
-}))
+const employeesMock = vi.hoisted(() =>
+  vi.fn(() => ({ data: { data: [{ id: 'me', name: 'Anna Beispiel', role: 'MECHANIC', averageWorkdayMinutes: 480 }] } })),
+)
+vi.mock('@/api/employees', () => ({ useEmployees: employeesMock }))
 vi.mock('@/api/hr', () => ({ useHrMe: () => ({ data: undefined }) }))
 
 const TODAY = '2026-08-24'
@@ -58,6 +59,11 @@ function sheetCancelFor(selected: ReturnType<typeof booking>, isManager: boolean
 }
 
 describe('sheet cancel and edit for the open booking', () => {
+  it('AUT-3026: names booking owners from every employee page', () => {
+    sheetCancelFor(booking({}), true)
+    expect(employeesMock).toHaveBeenCalledWith(expect.objectContaining({ fetchAll: true }))
+  })
+
   it.each([
     ['manager, foreign booking', booking({ employeeId: 'other' }), true, true],
     ['manager, past booking', booking({ employeeId: 'other', startOn: '2026-08-01' }), true, true],

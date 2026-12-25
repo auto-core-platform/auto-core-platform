@@ -121,6 +121,7 @@ export const mockPrisma = {
     findMany: jest.fn(),
     createMany: jest.fn(),
   },
+  standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
   workshopTask: {
     findFirst: jest.fn(),
     findMany: jest.fn(),

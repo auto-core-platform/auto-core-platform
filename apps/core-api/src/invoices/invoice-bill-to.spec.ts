@@ -136,6 +136,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
       shop_supplies_revenue_group: null,
       loaner_driver_retention_months: null,
       rksv_mode: RksvMode.OFF,
+      vat_taxation: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

@@ -754,4 +754,81 @@ describe('useWorkshopTaskLineItems', () => {
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
     })
   })
+
+  describe('standard fee lines in overlapping saves (AUT-4070)', () => {
+    const oil = (qty: number) => ({
+      id: 'oil-1', type: 'PART' as const, itemNo: 'OIL', description: 'Oil', qty, unitPrice: 12,
+    })
+    const fee = (qty: number, auto = true) => ({
+      id: 'fee-1', type: 'FEE' as const, itemNo: 'GEB', description: 'Disposal', qty, unitPrice: 0.8,
+      standardFeeId: 'sf-1', standardFeeAuto: auto,
+    })
+    const filter = { type: 'PART' as const, itemNo: 'P-2', description: 'Oil filter', qty: 1, unitPrice: 20 }
+
+    const orderWith = (version: number, lineItems: object[]) =>
+      ({ id: 'order-1', tasks: [{ id: 'task-1', lineItemsVersion: version, lineItems }] }) as unknown as WorkshopOrder
+
+    /** Makes a second edit while the first save runs and returns the lines the second save sends. */
+    async function secondSaveItems(
+      start: object[],
+      first: TaskLineItemInput[],
+      firstAnswer: object[],
+      second: TaskLineItemInput[],
+    ) {
+      let answer: (order: WorkshopOrder) => void = () => undefined
+      mockMutateAsync
+        .mockImplementationOnce(() => new Promise<WorkshopOrder>((resolve) => { answer = resolve }))
+        .mockResolvedValueOnce(orderWith(2, []))
+      const tasks = [{ id: 'task-1', lineItemsVersion: 0, lineItems: start }] as unknown as WorkshopTask[]
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => tasks }),
+      )
+
+      let saves: Promise<void>[] = []
+      await act(async () => {
+        saves = [result.current.handleTaskLineItemsChange('task-1', first)]
+      })
+      await act(async () => {
+        saves.push(result.current.handleTaskLineItemsChange('task-1', second))
+      })
+      await act(async () => {
+        answer(orderWith(1, firstAnswer))
+        await Promise.all(saves)
+      })
+      return mockMutateAsync.mock.calls[1]![0].items as Array<{ id?: string; itemNo: string; qty: number }>
+    }
+
+    it('keeps the fee the first save added when a line is added meanwhile', async () => {
+      const added = { ...oil(4), id: undefined }
+      const sent = await secondSaveItems([], [added], [oil(4), fee(4)], [added, filter])
+
+      expect(sent).toContainEqual(expect.objectContaining({ id: 'fee-1', qty: 4 }))
+    })
+
+    it('takes over the new fee quantity instead of sending the old one', async () => {
+      const sent = await secondSaveItems(
+        [oil(4), fee(4)],
+        [oil(5), fee(4)],
+        [oil(5), fee(5)],
+        [oil(5), fee(4), filter],
+      )
+
+      expect(sent.map((line) => [line.itemNo, line.qty])).toEqual([['OIL', 5], ['GEB', 5], ['P-2', 1]])
+    })
+
+    it('drops the fee the server removed with its trigger', async () => {
+      const sent = await secondSaveItems([oil(4), fee(4)], [fee(4)], [], [fee(4), filter])
+
+      expect(sent.map((line) => line.itemNo)).toEqual(['P-2'])
+    })
+
+    it('keeps a fee quantity and a removal made by hand', async () => {
+      const changed = await secondSaveItems([oil(4), fee(4)], [oil(5), fee(4)], [oil(5), fee(5)], [oil(5), fee(9)])
+      expect(changed).toContainEqual(expect.objectContaining({ id: 'fee-1', qty: 9 }))
+
+      mockMutateAsync.mockClear()
+      const removed = await secondSaveItems([oil(4), fee(4)], [oil(5), fee(4)], [oil(5), fee(5)], [oil(5)])
+      expect(removed.map((line) => line.itemNo)).toEqual(['OIL'])
+    })
+  })
 })

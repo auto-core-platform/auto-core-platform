@@ -7,12 +7,23 @@ import {
 } from '@prisma/client';
 import { lockActiveSiteForLocationWrites } from '../inventory/location-deletion.helpers.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
-import { ApplyRowStaleError } from './import-apply.errors.js';
+import {
+  ApplyRowStaleError,
+  ImportRowDomainError,
+} from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import { upsertExternalMapping } from './import-external-id.store.js';
 import { recordImportRowEntityId } from './import-row-snapshot.util.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
-import { stockOpeningReference } from './stock-opening-import.logic.js';
+import {
+  otherDateIssue,
+  stateKey,
+  stockOpeningReference,
+} from './stock-opening-import.logic.js';
+import {
+  findOtherOpeningDates,
+  loadLedgerHistory,
+} from './stock-opening-other-date.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -89,6 +100,27 @@ async function createBin(
   return created.id;
 }
 
+/** An opening of another cutover date may have been booked since the dry run. */
+async function assertNoOtherDateOpening(
+  tx: Prisma.TransactionClient,
+  ctx: StockOpeningApplyContext,
+  payload: StockOpeningPayload,
+  locationId: string,
+): Promise<void> {
+  const postings = await loadLedgerHistory(tx, ctx.tenantId, {
+    site_id: payload.site_id,
+    item_id: payload.part_id,
+    location_id: locationId,
+  });
+  const date = findOtherOpeningDates(postings, payload.cutover_date).get(
+    stateKey(payload.part_id, locationId),
+  );
+  if (date !== undefined) {
+    const { code, message, params } = otherDateIssue(date);
+    throw new ImportRowDomainError(code, message, params);
+  }
+}
+
 /** Re-reads the posted opening so a concurrent change turns the planned delta stale. */
 async function assertOpeningUnchanged(
   tx: Prisma.TransactionClient,
@@ -159,6 +191,7 @@ export async function applyStockOpeningRow(
     siteId: payload.site_id,
   });
   const locationId = payload.location_id ?? (await createBin(tx, ctx, payload));
+  await assertNoOtherDateOpening(tx, ctx, payload, locationId);
   await assertOpeningUnchanged(tx, ctx, payload, locationId);
 
   const delta = new Decimal(payload.delta);

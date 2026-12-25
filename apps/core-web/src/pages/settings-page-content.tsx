@@ -57,6 +57,7 @@ import { NotificationsSettingsTab } from "@/components/settings/notifications/No
 import { LegalEntitiesSettingsTab } from "@/components/settings/LegalEntitiesSettingsTab"
 import { PurchaseContractTextNotice } from "@/components/settings/PurchaseContractTextNotice"
 import { SitesSettingsTab } from "@/components/settings/sites-settings-tab"
+import { CashRegistersSettingsTab } from "@/components/settings/CashRegistersSettingsTab"
 import { VehicleDataSettingsPanel } from "@/components/settings/vehicle-data-settings-panel"
 import { MarginRulesTab } from "@/components/settings/MarginRulesTab"
 import { DataImportSettingsTab } from "@/components/settings/data-import/DataImportSettingsTab"
@@ -293,6 +294,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
         </div>
     ),
     "sites": () => <SitesSettingsTab />,
+    "cash-registers": () => <CashRegistersSettingsTab />,
     "locations": () => <SettingsForbiddenGuard section="locations"><StorageLocationsTab /></SettingsForbiddenGuard>,
     "employees": () => <EmployeeSettingsTab />,
     "bays": () => <SettingsForbiddenGuard section="bays"><BaySettingsTab /></SettingsForbiddenGuard>,

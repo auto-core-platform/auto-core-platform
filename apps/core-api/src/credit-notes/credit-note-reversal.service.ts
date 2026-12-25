@@ -230,7 +230,11 @@ export class CreditNoteReversalService {
   ) {
     const creditNote = await db.creditNote.findFirst({
       where: { id, tenant_id: tenantId },
-      include: { original_invoice: true, items: true },
+      include: {
+        original_invoice: true,
+        items: true,
+        eInvoiceDocument: { select: { id: true } },
+      },
     });
     if (!creditNote) {
       throw new NotFoundException('Credit note not found');

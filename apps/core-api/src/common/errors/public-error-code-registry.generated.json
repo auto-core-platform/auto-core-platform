@@ -727,6 +727,14 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ADAPTER_UNKNOWN": {
       "public": true,
       "params": []
@@ -944,6 +952,10 @@
       "params": []
     },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": {
       "public": true,
       "params": []
     },
@@ -1691,6 +1703,10 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_VALIDATION_FAILED": {
       "public": true,
       "params": []
@@ -1712,6 +1728,18 @@
       "params": []
     },
     "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_TAXATION": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_TAXATION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2212,6 +2240,12 @@
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
+    },
+    "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
+      "public": true,
+      "params": [
+        "date"
+      ]
     },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -6245,10 +6279,6 @@
       "params": []
     },
     "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
-      "public": true,
-      "params": []
-    },
-    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
       "public": true,
       "params": []
     },

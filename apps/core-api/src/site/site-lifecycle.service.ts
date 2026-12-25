@@ -197,6 +197,7 @@ export class SiteLifecycleService {
             storageLocations: true,
             openingHours: true,
             holidays: true,
+            cash_registers: true,
           },
         },
       },

@@ -315,6 +315,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'StandardFeeController.listAvailable': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopOrderTasksController.replaceTaskLineItems': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,
