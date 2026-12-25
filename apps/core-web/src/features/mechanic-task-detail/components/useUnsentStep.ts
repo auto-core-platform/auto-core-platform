@@ -5,6 +5,7 @@ import { summarizeUnsentWork, textToSend, type UnsentWork } from '../unsent-work
 import type { CompletionAction } from './CompletionDialogContent'
 
 export type UnsentStepInput = UnsentWork & {
+  open: boolean
   pending: boolean
   reportPending: boolean
   onConfirm: () => void
@@ -30,6 +31,8 @@ export function useUnsentStep(input: UnsentStepInput) {
   const { t } = useTranslation('workshop')
   const [addedText, setAddedText] = useState('')
   const { note, any, needsText } = summarizeUnsentWork(input)
+  // The line ends with the dialog, and once a send has moved it into the notes (it must not go out twice).
+  if (addedText && (!input.open || !needsText)) setAddedText('')
   if (!any) return null
 
   const textMissing = needsText && !addedText.trim()
@@ -45,7 +48,7 @@ export function useUnsentStep(input: UnsentStepInput) {
     {
       label: t('mechanic.taskDetail.complete.unsent.sendAndFinish'),
       disabled: busy || input.uploading || textMissing,
-      onClick: () => input.onSendAndFinish(textToSend(input.notes, addedText)),
+      onClick: () => input.onSendAndFinish(textToSend(input.notes, needsText ? addedText : '')),
     },
   ]
 

@@ -1449,6 +1449,15 @@ describe('MechanicTaskDetailPage finishing with unsent work (AUT-4463)', () => {
     return { complete, submit, dialog: within(screen.getByRole('alertdialog')) }
   }
 
+  /** The note texts written to the server, one entry per change. */
+  const savedNotes = () => {
+    const save = asMock(mechanicApi.useSaveDiagnostics).mock.results[0].value.mutateAsync
+    const texts: string[] = save.mock.calls.map(
+      ([call]: [{ payload: { mechanicNotes: string } }]) => call.payload.mechanicNotes,
+    )
+    return texts.filter((text, index) => text !== texts[index - 1])
+  }
+
   const press = (dialog: ReturnType<typeof within>, name: string) =>
     fireEvent.click(dialog.getByRole('button', { name }))
 
@@ -1459,7 +1468,10 @@ describe('MechanicTaskDetailPage finishing with unsent work (AUT-4463)', () => {
     press(dialog, 'Send and finish')
 
     await waitFor(() => expect(complete).toHaveBeenCalledWith({ taskId: TASK_ID }))
-    expect(submit).toHaveBeenCalledOnce()
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ payload: expect.objectContaining({ media_ids: ['m1'] }) }),
+    )
+    expect(savedNotes()).toEqual(['Boot torn'])
     expect(submit.mock.invocationCallOrder[0]).toBeLessThan(complete.mock.invocationCallOrder[0])
   })
 
@@ -1488,5 +1500,46 @@ describe('MechanicTaskDetailPage finishing with unsent work (AUT-4463)', () => {
     const { dialog } = setup({})
     expect(dialog.getByRole('button', { name: 'Yes, complete' })).toBeEnabled()
     expect(dialog.queryByRole('button', { name: 'Send and finish' })).not.toBeInTheDocument()
+  })
+
+  it('sends the line of a file only once when the first send failed', async () => {
+    const submit = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ status: 'PENDING' })
+    const { complete, dialog } = setup({ mediaIds: ['m1'] }, submit)
+    fireEvent.change(dialog.getByLabelText('Note for the file'), { target: { value: 'Boot torn' } })
+    press(dialog, 'Send and finish')
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Send and finish' })).toBeEnabled())
+    expect(dialog.queryByLabelText('Note for the file')).not.toBeInTheDocument()
+    press(dialog, 'Send and finish')
+
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce())
+    expect(submit).toHaveBeenCalledTimes(2)
+    expect(savedNotes()).toEqual(['Boot torn'])
+    // Same command id and the same notes: the server can replay it.
+    expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0])
+  })
+
+  it('forgets the line of a cancelled dialog', async () => {
+    const { submit, dialog } = setup({ mediaIds: ['m1'] })
+    fireEvent.change(dialog.getByLabelText('Note for the file'), { target: { value: 'Old line' } })
+    press(dialog, 'Cancel')
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Diagnostics & Notes' }), { target: { value: 'Proper note' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Complete$/i }))
+    press(within(screen.getByRole('alertdialog')), 'Send and finish')
+
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce())
+    expect(savedNotes()).toEqual(['Proper note'])
+  })
+
+  it('cannot be cancelled or tapped again while the notes are still being saved for the send', async () => {
+    const { submit, dialog } = setup({ mediaIds: ['m1'] })
+    const save = asMock(mechanicApi.useSaveDiagnostics).mock.results[0].value.mutateAsync
+    save.mockReturnValue(new Promise(() => undefined))
+    fireEvent.change(dialog.getByLabelText('Note for the file'), { target: { value: 'Boot torn' } })
+    press(dialog, 'Send and finish')
+
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled())
+    for (const button of dialog.getAllByRole('button')) expect(button).toBeDisabled()
+    expect(submit).not.toHaveBeenCalled()
   })
 })

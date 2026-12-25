@@ -19,10 +19,11 @@ type CompleteTaskDialogProps = {
 
 const NOTHING_UNSENT: UnsentWork = { notes: '', sentText: null, fileCount: 0, uploading: false }
 
-function OpenCompleteDialog(props: Omit<CompleteTaskDialogProps, 'open' | 'onOpenChange'>) {
+function OpenCompleteDialog(props: Omit<CompleteTaskDialogProps, 'onOpenChange'>) {
   const { t } = useTranslation('workshop')
   const unsentStep = useUnsentStep({
     ...(props.unsent ?? NOTHING_UNSENT),
+    open: props.open,
     pending: props.pending,
     reportPending: props.reportPending ?? false,
     onConfirm: props.onConfirm,
@@ -30,7 +31,7 @@ function OpenCompleteDialog(props: Omit<CompleteTaskDialogProps, 'open' | 'onOpe
   })
   const view = unsentStep ?? {
     lines: [],
-    actions: [{ label: t('mechanic.taskDetail.complete.confirm'), onClick: props.onConfirm, disabled: props.pending }],
+    actions: [{ label: t('mechanic.taskDetail.complete.confirm'), onClick: props.onConfirm, disabled: props.pending || props.reportPending }],
   }
 
   return <CompletionDialogContent view={view} savingNotes={props.savingNotes} />
@@ -42,6 +43,7 @@ export function CompleteTaskDialog(props: CompleteTaskDialogProps) {
   return (
     <AlertDialog open={props.open} onOpenChange={lockedWhile(locked, props.onOpenChange)}>
       <OpenCompleteDialog
+        open={props.open}
         pending={props.pending}
         savingNotes={locked}
         onConfirm={props.onConfirm}

@@ -119,9 +119,21 @@ describe('ChecklistCompleteTaskDialog (AUT-3190)', () => {
     mockChecklist({ items: [item('1', false, 'rissig')] })
     renderDialog({ uploading: true })
 
-    const send = screen.getByRole('button', { name: copy.sendReport })
-    expect(send).toBeDisabled()
-    expect(send).toHaveAccessibleDescription(copy.uploading)
+    for (const name of [copy.sendReport, copy.unsent.finishWithout]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+      expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(copy.uploading)
+    }
+  })
+
+  it('cannot be cancelled, escaped or finished while the send runs (AUT-4463)', () => {
+    mockChecklist({ items: [item('1', false, 'rissig')] })
+    const props = renderDialog({ reportPending: true })
+
+    for (const name of [deWorkshop.actions.cancel, copy.sendReport, copy.unsent.finishWithout]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
+    expect(props.onOpenChange).not.toHaveBeenCalled()
   })
 
   it.each([

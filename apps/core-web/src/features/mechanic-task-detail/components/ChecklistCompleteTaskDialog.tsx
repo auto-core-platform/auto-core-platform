@@ -82,7 +82,8 @@ function readyView(
     lines: [statusLine(t, summary), ...defectLines, ...(unsentStep?.lines ?? [])],
     reason: props.uploading ? t('mechanic.taskDetail.complete.uploading') : undefined,
     actions: [
-      { ...confirm, label: skipLabel, variant: 'outline' },
+      // Finishing now would drop a running upload, or overtake a running send.
+      { ...confirm, label: skipLabel, variant: 'outline', disabled: confirm.disabled || props.uploading },
       {
         label: t('mechanic.taskDetail.complete.sendReport'),
         onClick: () => props.onReport(appendDefectLines(props.notesValue, defectLines)),
@@ -96,8 +97,9 @@ function readyView(
 function useGateView(props: ChecklistCompleteTaskDialogProps, goTo: GoTo): CompletionView {
   const { t } = useTranslation('workshop')
   const { data, isError } = useMechanicTaskChecklist(props.taskId)
-  const confirm: CompletionAction = { label: t('mechanic.taskDetail.complete.confirm'), onClick: props.onConfirm, disabled: props.pending }
+  const confirm: CompletionAction = { label: t('mechanic.taskDetail.complete.confirm'), onClick: props.onConfirm, disabled: props.pending || props.reportPending }
   const unsentStep = useUnsentStep({
+    open: props.open,
     notes: props.notesValue,
     sentText: props.sentText,
     fileCount: props.unsentFileCount ?? 0,
@@ -143,9 +145,11 @@ function OpenChecklistDialog(props: ChecklistCompleteTaskDialogProps) {
 }
 
 export function ChecklistCompleteTaskDialog(props: ChecklistCompleteTaskDialogProps) {
+  // A send that finishes the task must not be cancelled half way.
+  const locked = props.savingNotes || props.reportPending
   return (
-    <AlertDialog open={props.open} onOpenChange={lockedWhile(props.savingNotes, props.onOpenChange)}>
-      <OpenChecklistDialog {...props} />
+    <AlertDialog open={props.open} onOpenChange={lockedWhile(locked, props.onOpenChange)}>
+      <OpenChecklistDialog {...props} savingNotes={locked} />
     </AlertDialog>
   )
 }
