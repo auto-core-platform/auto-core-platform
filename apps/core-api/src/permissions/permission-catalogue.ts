@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 14;
+export const PERMISSION_CATALOGUE_VERSION = 15;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -807,6 +807,14 @@ const DEFINITIONS = [
   ['vehicle.valuation.create', 'Bewertung anlegen', 'Create valuation'],
   ['vehicle.valuation.read', 'Bewertungen ansehen', 'View valuations'],
   ['vehicle_notice.create', 'Fahrzeughinweis anlegen', 'Create vehicle notice'],
+  [
+    'vehicle_order.cancel',
+    'Fahrzeugbestellung stornieren',
+    'Cancel vehicle order',
+  ],
+  ['vehicle_order.create', 'Fahrzeugbestellung anlegen', 'Create vehicle order'],
+  ['vehicle_order.read', 'Fahrzeugbestellungen ansehen', 'View vehicle orders'],
+  ['vehicle_order.update', 'Fahrzeugbestellung ändern', 'Edit vehicle order'],
   [
     'vehicle_purchase.cancel',
     'Fahrzeugankauf stornieren',

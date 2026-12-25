@@ -1219,6 +1219,8 @@
       "linkPurchaseInvoices_other": "{{count}} bills",
       "linkVehiclePurchases_one": "{{count}} vehicle purchase",
       "linkVehiclePurchases_other": "{{count}} vehicle purchases",
+      "linkVehicleOrders_one": "{{count}} vehicle order",
+      "linkVehicleOrders_other": "{{count}} vehicle orders",
       "linkVendorArticles_one": "{{count}} article mapping",
       "linkVendorArticles_other": "{{count}} article mappings",
       "deleteBlockedLinks": "Cannot delete: {{links}}. Remove links first.",

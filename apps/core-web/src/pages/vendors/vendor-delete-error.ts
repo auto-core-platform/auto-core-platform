@@ -6,6 +6,7 @@ const LINK_KEYS = [
   ['purchaseOrders', 'vendors.list.linkPurchaseOrders'],
   ['purchaseInvoices', 'vendors.list.linkPurchaseInvoices'],
   ['vehiclePurchases', 'vendors.list.linkVehiclePurchases'],
+  ['vehicleOrders', 'vendors.list.linkVehicleOrders'],
   ['vendorArticles', 'vendors.list.linkVendorArticles'],
   ['vendorCreditNotes', 'vendors.list.linkVendorCreditNotes'],
 ] as const

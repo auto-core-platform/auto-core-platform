@@ -19177,6 +19177,308 @@
         ]
       }
     },
+    "/api/vehicle-orders": {
+      "get": {
+        "operationId": "VehicleOrderController_findAll",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "overdue",
+                "arrives_this_month",
+                "cancelled",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleOrderController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}": {
+      "get": {
+        "operationId": "VehicleOrderController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      },
+      "patch": {
+        "operationId": "VehicleOrderController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/order": {
+      "post": {
+        "operationId": "VehicleOrderController_markOrdered",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/dates": {
+      "post": {
+        "operationId": "VehicleOrderController_changeDate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeVehicleOrderDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/cancel": {
+      "post": {
+        "operationId": "VehicleOrderController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/copy": {
+      "post": {
+        "operationId": "VehicleOrderController_copy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
     "/api/vehicle-purchase-payables": {
       "get": {
         "operationId": "VehiclePayableController_list",
@@ -53225,6 +53527,12 @@
           "vehicle_sale_prefix": {
             "type": "string"
           },
+          "next_vehicle_order_number": {
+            "type": "number"
+          },
+          "vehicle_order_prefix": {
+            "type": "string"
+          },
           "bank_reconciliation_enabled": {
             "type": "boolean"
           },
@@ -53281,6 +53589,8 @@
           "vehicle_purchase_prefix",
           "next_vehicle_sale_number",
           "vehicle_sale_prefix",
+          "next_vehicle_order_number",
+          "vehicle_order_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
           "estimate_overrun_threshold_pct",
@@ -69440,6 +69750,557 @@
             "type": "string",
             "maxLength": 500,
             "description": "Why the purchase is cancelled."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "VehicleOrderRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ORDERED",
+              "VIN_ASSIGNED",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "promised_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expected_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "array",
+            "description": "The dates that lie before today in the time zone of the site.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PROMISED",
+                "EXPECTED"
+              ]
+            }
+          },
+          "at_risk": {
+            "type": "boolean",
+            "description": "The expected date is after the promised one."
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "make",
+          "model",
+          "variant",
+          "color",
+          "vendor_name",
+          "supplier_order_number",
+          "promised_date",
+          "expected_date",
+          "overdue",
+          "at_risk"
+        ]
+      },
+      "VehicleOrderListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "VehicleOrderListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VehicleOrderListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "VehicleOrderOptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "list_price_net": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "text",
+          "list_price_net"
+        ]
+      },
+      "VehicleOrderDateChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROMISED",
+              "EXPECTED"
+            ]
+          },
+          "old_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "new_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "IMPORT"
+            ]
+          },
+          "user_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "old_date",
+          "new_date",
+          "reason",
+          "source",
+          "user_name",
+          "createdAt"
+        ]
+      },
+      "VehicleOrderDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ORDERED",
+              "VIN_ASSIGNED",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "promised_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expected_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "array",
+            "description": "The dates that lie before today in the time zone of the site.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PROMISED",
+                "EXPECTED"
+              ]
+            }
+          },
+          "at_risk": {
+            "type": "boolean",
+            "description": "The expected date is after the promised one."
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for users who record purchases or read vehicle costs."
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionResponseDto"
+            }
+          },
+          "date_changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderDateChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "make",
+          "model",
+          "variant",
+          "color",
+          "vendor_name",
+          "supplier_order_number",
+          "promised_date",
+          "expected_date",
+          "overdue",
+          "at_risk",
+          "interior",
+          "model_year",
+          "inventory_role",
+          "list_price_net",
+          "expected_tax_basis",
+          "vendor_id",
+          "cancel_reason",
+          "cancelled_at",
+          "options",
+          "date_changes"
+        ]
+      },
+      "VehicleOrderOptionDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "CreateVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "options": {
+            "maxItems": 200,
+            "description": "Replaces all options of the order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionDto"
+            }
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "make",
+          "model"
+        ]
+      },
+      "UpdateVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "options": {
+            "maxItems": 200,
+            "description": "Replaces all options of the order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionDto"
+            }
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "ChangeVehicleOrderDateDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROMISED",
+              "EXPECTED"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required to change a promised date that is already set."
+          }
+        },
+        "required": [
+          "kind",
+          "date"
+        ]
+      },
+      "CancelVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [

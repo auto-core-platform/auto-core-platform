@@ -369,5 +369,35 @@
     "en": "The payment is already cancelled.",
     "de": "Die Zahlung ist bereits storniert.",
     "public": true
+  },
+  "VEHICLE_ORDER_CHANGED": {
+    "en": "The order was changed in the meantime. Please reload.",
+    "de": "Die Bestellung wurde inzwischen geändert. Bitte neu laden.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CLOSED": {
+    "en": "A cancelled or received order cannot be changed.",
+    "de": "Eine stornierte oder erhaltene Bestellung ist nicht änderbar.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DATE_INVALID": {
+    "en": "Please enter a valid date.",
+    "de": "Bitte ein gültiges Datum eingeben.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DATE_REASON_REQUIRED": {
+    "en": "Changing the promised date needs a reason.",
+    "de": "Eine Änderung des zugesagten Termins braucht einen Grund.",
+    "public": true
+  },
+  "VEHICLE_ORDER_SUPPLIER_NUMBER_TAKEN": {
+    "en": "This order number is already used for the supplier.",
+    "de": "Diese Bestellnummer ist beim Lieferanten schon vergeben.",
+    "public": true
+  },
+  "VEHICLE_ORDER_VENDOR_REQUIRED": {
+    "en": "Please choose a supplier first.",
+    "de": "Bitte zuerst einen Lieferanten wählen.",
+    "public": true
   }
 }

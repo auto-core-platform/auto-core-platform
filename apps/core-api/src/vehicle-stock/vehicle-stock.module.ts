@@ -15,6 +15,8 @@ import { KaufvertragPdfSnapshotService } from './kaufvertrag/kaufvertrag-pdf.sna
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { VehicleOrderController } from './orders/vehicle-order.controller.js';
+import { VehicleOrderService } from './orders/vehicle-order.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
@@ -66,6 +68,7 @@ import {
   ],
   controllers: [
     VehiclePurchaseController,
+    VehicleOrderController,
     VehiclePayableController,
     VehicleSaleController,
     VehicleStockController,
@@ -77,6 +80,7 @@ import {
     VehicleLedgerService,
     VehicleCostService,
     VehiclePurchaseService,
+    VehicleOrderService,
     VehiclePurchaseReversalService,
     VehiclePurchaseTaxService,
     VehiclePurchaseOpeningService,

@@ -79,6 +79,12 @@ export class FinanceSettingsResponseDto {
   vehicle_sale_prefix!: string;
 
   @ApiProperty()
+  next_vehicle_order_number!: number;
+
+  @ApiProperty()
+  vehicle_order_prefix!: string;
+
+  @ApiProperty()
   bank_reconciliation_enabled!: boolean;
 
   @ApiProperty()
