@@ -71,7 +71,7 @@ ACP already creates booking files. The code was checked on 2026-12-25:
 | Vehicle sale, standard VAT | Exported | same |
 | Vehicle sale, margin scheme, also with trade-in | Exported for DATEV if switched on; **missing for RZL and BMD** | `accounting-export-margin.ts`, `accounting-export-left-out.ts` |
 | Customer credit notes and their reversal | Exported | kinds `CREDIT_NOTE`, `CREDIT_NOTE_REVERSAL` |
-| **Period of supply** when it differs from the invoice date | **Missing** | The DATEV column `Leistungsdatum` exists (`datev-format.constants.ts`) but stays empty (`datev-serializer.ts`) |
+| **Period of supply** when it differs from the invoice date | Exported for DATEV if switched on; **missing for RZL and BMD** | `accounting-export-supply-period.ts`; format findings in the three export specs (AUT-4535) |
 | Write-off of small amounts and cash discount | Exported | `accounting-export-write-offs.ts` |
 | Bad debts | Planned | AUT-4237: write-off with VAT correction. The export is not named there and must be added |
 | Core charges | Planned | AUT-644 |

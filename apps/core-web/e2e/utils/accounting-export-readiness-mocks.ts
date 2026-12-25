@@ -150,7 +150,7 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
         dateTo: url.searchParams.get('dateTo'),
         periodClosed: true,
         lockDate: null,
-        exportProfile: { configured: true, canGenerate: true, gaps: [] },
+        exportProfile: { configured: true, canGenerate: true, gaps: [], supplyPeriodOff: false },
         summary: { ...summaryOf(inPeriod), ...options.summary },
         tenantWideBlockers: [],
         data: matching.slice((current - 1) * limit, current * limit),

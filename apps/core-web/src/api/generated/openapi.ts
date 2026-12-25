@@ -14488,6 +14488,8 @@ export interface components {
         DatevSerializerParamsDto: {
             purchaseTaxKeys?: components["schemas"]["DatevPurchaseTaxKeysDto"];
             thirdCountryExpenseAccount?: string | null;
+            /** @description Write date of supply and tax period into the DATEV file (AUT-4535). Off by default. */
+            writeSupplyPeriod?: boolean;
         };
         MarginSchemeSerializerParamsDto: {
             /** @description Lifts the margin-scheme export block for this legal entity on the DATEV profile (AUT-369). Off by default. */
@@ -17407,6 +17409,8 @@ export interface components {
             canGenerate: boolean;
             /** @description Every reason the profile cannot produce an export; the same gaps the settings panel shows. */
             gaps: components["schemas"]["AccountingExportReadinessProfileGapDto"][];
+            /** @description German legal entity whose export writes no date of supply or tax period (AUT-4535). A hint; it blocks nothing. */
+            supplyPeriodOff: boolean;
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */

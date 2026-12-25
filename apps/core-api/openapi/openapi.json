@@ -45484,6 +45484,10 @@
           "thirdCountryExpenseAccount": {
             "type": "string",
             "nullable": true
+          },
+          "writeSupplyPeriod": {
+            "type": "boolean",
+            "description": "Write date of supply and tax period into the DATEV file (AUT-4535). Off by default."
           }
         }
       },
@@ -55424,12 +55428,17 @@
             "items": {
               "$ref": "#/components/schemas/AccountingExportReadinessProfileGapDto"
             }
+          },
+          "supplyPeriodOff": {
+            "type": "boolean",
+            "description": "German legal entity whose export writes no date of supply or tax period (AUT-4535). A hint; it blocks nothing."
           }
         },
         "required": [
           "configured",
           "canGenerate",
-          "gaps"
+          "gaps",
+          "supplyPeriodOff"
         ]
       },
       "AccountingExportReadinessDocumentKindDto": {

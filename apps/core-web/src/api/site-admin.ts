@@ -195,6 +195,7 @@ export type AccountingSerializerParams = {
       reverseCharge7?: string | null
     }
     thirdCountryExpenseAccount?: string | null
+    writeSupplyPeriod?: boolean
   }
 }
 
