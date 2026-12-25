@@ -24,6 +24,10 @@
       "body": "die Arbeiten an Ihrem Fahrzeug {{vehicleLabel}} sind abgeschlossen. Sie können Ihr Fahrzeug bei uns abholen.",
       "footer": "Diese E-Mail betrifft Ihren Auftrag Nr. {{orderNumber}}."
     },
+    "salesPickup": {
+      "subject": "Ihre Teile sind abholbereit ({{orderNumber}})",
+      "body": "die bestellten Teile zu Ihrem Auftrag Nr. {{orderNumber}} sind da. Sie können sie bei uns abholen."
+    },
     "tyreDisposalConfirmation": {
       "subject": "Entsorgung Ihrer Räder: {{setLabel}}",
       "body": "Sie haben uns am {{consentDate}} gesagt, dass wir Ihre Räder {{setLabel}} entsorgen dürfen. Das machen wir ab {{disposalDate}}.",

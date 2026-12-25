@@ -16,7 +16,7 @@ export function QuickEntryPrice({
   return (
     <div className='mt-2'>
       <label className='flex items-center gap-2 text-xs text-muted-foreground'>
-        {t('taskLineEditor.colUnitPrice')}
+        {t(price.isLabor ? 'taskLineEditor.newRateLabel' : 'taskLineEditor.colUnitPrice')}
         <Input
           ref={inputRef}
           value={price.text}
@@ -26,7 +26,8 @@ export function QuickEntryPrice({
             event.preventDefault()
             onAdd()
           }}
-          aria-label={t('taskLineEditor.newPriceAria')}
+          aria-label={t(price.isLabor ? 'taskLineEditor.newRateAria' : 'taskLineEditor.newPriceAria')}
+          aria-required={price.isLabor || undefined}
           aria-invalid={price.error ? true : undefined}
           aria-describedby={price.error ? NEW_PRICE_ERROR_ID : undefined}
           inputMode='decimal'

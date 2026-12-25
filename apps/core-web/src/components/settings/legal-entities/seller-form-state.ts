@@ -21,6 +21,7 @@ export type SellerFormState = {
   paymentTermsDays: string
   paymentTermsText: string
   rksvMode: LegalEntityRecord['rksv_mode']
+  vatTaxation: NonNullable<LegalEntityRecord['vat_taxation']> | ''
 }
 
 export function toFormState(entity: LegalEntityRecord): SellerFormState {
@@ -44,7 +45,23 @@ export function toFormState(entity: LegalEntityRecord): SellerFormState {
       entity.payment_terms_days === null ? '' : String(entity.payment_terms_days),
     paymentTermsText: entity.payment_terms_text ?? '',
     rksvMode: entity.rksv_mode ?? 'OFF',
+    vatTaxation: entity.vat_taxation ?? '',
   }
+}
+
+/** Why the server would refuse ACP with TSE for this answer on taxation; null when it can be saved. */
+export function fiscalModeBlocker(
+  form: Pick<SellerFormState, 'rksvMode' | 'vatTaxation'>,
+): 'required' | 'refused' | null {
+  if (form.rksvMode !== 'REQUIRED_ACP_TSE') return null
+  if (form.vatTaxation === '') return 'required'
+  return form.vatTaxation === 'RECEIVED' ? 'refused' : null
+}
+
+/** A refused combination keeps the saved mode in the PATCH, so the other fields still save. */
+export function keepSavedFiscalMode(form: SellerFormState, saved: SellerFormState): SellerFormState {
+  if (!fiscalModeBlocker(form)) return form
+  return { ...form, rksvMode: saved.rksvMode, vatTaxation: saved.vatTaxation }
 }
 
 /** The server compacts UID/IBAN/BIC. */
@@ -126,6 +143,7 @@ export function buildSellerUpdatePayload(
     paymentTermsDays,
     paymentTermsText: normalizeOptionalFormString(form.paymentTermsText),
     rksvMode: form.rksvMode,
+    vatTaxation: form.vatTaxation || null,
   }
 }
 

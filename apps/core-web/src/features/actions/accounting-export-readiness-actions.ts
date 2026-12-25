@@ -1,4 +1,4 @@
-import { CalendarDays, FileDown, FilterX, Hash, ListPlus, Lock } from 'lucide-react'
+import { CalendarDays, FileDown, FileSpreadsheet, FilterX, Hand, Hash, ListPlus, Lock, Undo2 } from 'lucide-react'
 import { canUpdateVendor } from './action-role-predicates'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
@@ -110,5 +110,51 @@ export function createAccountingExportCloseMonthAction(
     isAllowed: (access) => can(access, 'finance.lock_date.advance'),
     isEnabled: () => true,
     run: (_record, { closeMonth }) => closeMonth(),
+  }
+}
+
+/** A row of "not in the booking file"; `label` names kind and month for the Cmd+K entry. */
+export type NotExportedEntry = { key: string; label: string }
+
+type NotExportedActionDefinition<TEntry extends NotExportedEntry> = EntityActionDefinition<
+  { entries: TEntry[] },
+  { run: (entry: TEntry) => void }
+>
+
+/** The row button passes its one row; Cmd+K passes every row on screen and lists them as entries. */
+function notExportedAction<TEntry extends NotExportedEntry>(
+  base: Pick<NotExportedActionDefinition<TEntry>, 'id' | 'label' | 'icon' | 'isAllowed'>,
+): NotExportedActionDefinition<TEntry> {
+  return {
+    ...base,
+    kind: 'run',
+    isEnabled: ({ entries }) => entries.length > 0,
+    children: ({ entries }, { run }) =>
+      entries.map((entry) => ({ id: `${base.id}.${entry.key}`, label: entry.label, run: () => run(entry) })),
+    run: ({ entries }, { run }) => run(entries[0]),
+  }
+}
+
+/** "Booked by hand" marks of the events that are not in the booking file, and their CSV (AUT-4527). */
+export function createNotExportedActions<TEntry extends NotExportedEntry>(t: TFunction<'finance'>) {
+  return {
+    mark: notExportedAction<TEntry>({
+      id: ids.accountingExportReadinessMarkByHand,
+      label: t('accountingExportReadiness.notExported.mark'),
+      icon: Hand,
+      isAllowed: (access) => can(access, 'accounting_export.create'),
+    }),
+    unmark: notExportedAction<TEntry>({
+      id: ids.accountingExportReadinessUnmarkByHand,
+      label: t('accountingExportReadiness.notExported.unmark'),
+      icon: Undo2,
+      isAllowed: (access) => can(access, 'accounting_export.create'),
+    }),
+    csv: notExportedAction<TEntry>({
+      id: ids.accountingExportReadinessNotExportedCsv,
+      label: t('accountingExportReadiness.notExported.csv'),
+      icon: FileSpreadsheet,
+      isAllowed: (access) => can(access, 'accounting_export.read'),
+    }),
   }
 }

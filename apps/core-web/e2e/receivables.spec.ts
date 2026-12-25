@@ -169,6 +169,7 @@ async function mockReceivables(
     requests.summary.push(url)
     return route.fulfill(json(summaryOf(pick(url.searchParams))))
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/deposits'), (route) => route.fulfill(json({ items: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/export.csv'), (route) => {
     const url = new URL(route.request().url())
     requests.csv.push(url)

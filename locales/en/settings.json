@@ -64,7 +64,8 @@
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events.",
     "autosign": "Set up e-signatures with autosign.",
-    "assistant": "Choose which actions the assistant may take."
+    "assistant": "Choose which actions the assistant may take.",
+    "cashRegisters": "Create cash registers for each site."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -91,7 +92,8 @@
     "scanner": "autoscan, Barcode, Scan, Duplicates",
     "webhooks": "Webhook, Event, Callback, URL, Interface",
     "autosign": "autosign, signature, tablet, AVV, estimate",
-    "assistant": "assistant, agent, AI, rules, approval"
+    "assistant": "assistant, agent, AI, rules, approval",
+    "cashRegisters": "cash register till tse cash book"
   },
   "tabs": {
     "finance": "Finance",
@@ -118,7 +120,8 @@
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
     "autosign": "autosign",
-    "assistant": "What may the assistant do?"
+    "assistant": "What may the assistant do?",
+    "cashRegisters": "Cash registers"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
@@ -1287,6 +1290,7 @@
       "VEHICLE": "Vehicle",
       "VendorCreditNote": "Supplier credit note",
       "Vehicle": "Vehicle",
+      "VehicleDeposit": "Vehicle deposit",
       "VehicleInspectionRecord": "Vehicle inspection",
       "VehicleLedgerEntry": "Vehicle ledger entry",
       "VehicleMakeAlias": "Make alias",
@@ -1876,6 +1880,7 @@
       "city": "City",
       "region": "State (holidays)",
       "regionNone": "None",
+      "pickupReminderDays": "Parts pickup period (days)",
       "more": "More details",
       "timezone": "Time zone",
       "holidayCountry": "Holiday country",
@@ -2138,7 +2143,18 @@
         "off": "Off",
         "unknown": "Unknown",
         "externalKasse": "External Kasse",
-        "acpRksv": "ACP RKSV (fiskaly) – unavailable"
+        "acpRksv": "ACP RKSV (fiskaly) – unavailable",
+        "acpTse": "ACP with TSE"
+      },
+      "taxation": {
+        "label": "VAT taxation",
+        "placeholder": "Please choose",
+        "agreed": "Agreed payments (accrual)",
+        "received": "Payments received (cash basis)",
+        "required": "The fiscal mode is saved once you answer this.",
+        "refused": "Not possible with cash-basis taxation. Mode not saved.",
+        "hintLabel": "About VAT taxation",
+        "info": "A payment at the ACP register is recorded without VAT. This only fits a company taxed on agreed payments. A company taxed on payments received (§ 20 UStG) cannot use ACP as its register yet. In the mode “ACP with TSE”, ACP does not take cash or card payments yet."
       }
     },
     "profile": {
@@ -2211,6 +2227,12 @@
           "label": "Third-country expense account",
           "infoAria": "Note on third-country expense account",
           "info": "No tax key; dedicated expense account for third-country bills. Post import VAT separately."
+        },
+        "supplyPeriod": {
+          "label": "Export date of supply",
+          "note": "Agree this with your tax office.",
+          "infoAria": "Note on the date of supply",
+          "info": "Writes date of supply and tax period of invoices and credit notes into the DATEV file. Invoices count in the month of supply, credit notes in their own month. Run a test import first."
         }
       },
       "rzl": {
@@ -3784,5 +3806,35 @@
     "saved": "Rule saved",
     "saveFailed": "Rule could not be saved",
     "loadFailed": "Rules could not be loaded"
+  },
+  "cashRegisters": {
+    "title": "Cash registers",
+    "site": "Site",
+    "createButton": "Add register",
+    "create": "Create",
+    "name": "Name",
+    "namePlaceholder": "e.g. Workshop",
+    "nameRequired": "Enter a name.",
+    "created": "Register created",
+    "createFailed": "Could not create the register",
+    "loadFailed": "Could not load the registers",
+    "empty": "No register yet.",
+    "noSites": "No site yet.",
+    "serial": "Serial number",
+    "blockedCountry": "Setup for Austrian sites comes later.",
+    "blockedMode": "The legal entity's fiscal mode is not “ACP with TSE”.",
+    "openLegalEntities": "Open legal entities",
+    "hintLabel": "About cash registers",
+    "info": "A new register is not yet set up at the TSE and takes no payments. Test registers do not create valid receipts.",
+    "state": {
+      "PENDING_SETUP": "Not set up",
+      "ACTIVE": "Active",
+      "OUTAGE": "Outage",
+      "DECOMMISSIONED": "Out of use"
+    },
+    "env": {
+      "TEST": "Test environment",
+      "LIVE": "Live"
+    }
   }
 }

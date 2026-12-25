@@ -84,6 +84,8 @@ export type EInvoiceLine = EInvoiceQuantity & {
 };
 
 export type EInvoiceDocument = {
+  /** BG-3: the invoice a credit note corrects (381); null for an invoice (380). */
+  correction: { number: string; date: string } | null;
   number: string;
   issueDate: string;
   supplyFrom: string;
@@ -107,21 +109,35 @@ export type EInvoiceDocument = {
   };
 };
 
+/** The frozen snapshot of an invoice or of a credit note. */
+export type EInvoiceSnapshot = Omit<InvoiceSnapshotV2, 'document_kind'> & {
+  document_kind: 'INVOICE' | 'CREDIT_NOTE';
+};
+
 export type EInvoiceStandardInvoiceInput = {
   profile: EInvoiceProfile;
   invoiceNumber: string;
-  snapshot: InvoiceSnapshotV2;
+  snapshot: EInvoiceSnapshot;
   facts: EInvoiceFrozenFacts;
 };
 
 const text = (value: string | null | undefined) => value?.trim() || null;
 
-function assertTaxCase({ snapshot }: EInvoiceStandardInvoiceInput): void {
+export function assertTaxCase({
+  snapshot,
+}: Pick<EInvoiceStandardInvoiceInput, 'snapshot'>): void {
   // AUT-3583: a trade-in lowers the amount due, and its e-invoice mapping is not approved.
   if (snapshot.in_kind_offset) {
     throw new EInvoiceMappingError(
       'UNSUPPORTED_PAYMENT',
       'A trade-in taken as part payment cannot be written yet.',
+    );
+  }
+  // AUT-4444: the same holds for a deposit already received.
+  if (snapshot.deposit_paid) {
+    throw new EInvoiceMappingError(
+      'UNSUPPORTED_PAYMENT',
+      'A deposit already received cannot be written yet.',
     );
   }
   if (
@@ -166,7 +182,7 @@ const billedLine = (
       : new Prisma.Decimal(item.line_discount_value),
 });
 
-function mismatch(what: string): never {
+export function mismatch(what: string): never {
   throw new EInvoiceMappingError(
     'AMOUNT_MISMATCH',
     `The frozen ${what} differs from the core calculation.`,
@@ -179,7 +195,7 @@ type CoreInput = [
   discountValue: Prisma.Decimal | null,
 ];
 
-function assertLinesMatch(snapshot: InvoiceSnapshotV2, core: CoreInput): void {
+function assertLinesMatch(snapshot: EInvoiceSnapshot, core: CoreInput): void {
   const amounts = computeStandardInvoiceBilledLineAmounts(...core);
   for (const item of snapshot.items) {
     if (amounts.get(item.id)?.net.toFixed(2) !== item.net) {
@@ -189,7 +205,7 @@ function assertLinesMatch(snapshot: InvoiceSnapshotV2, core: CoreInput): void {
 }
 
 function assertBucketsMatch(
-  { tax_breakdown }: InvoiceSnapshotV2,
+  { tax_breakdown }: EInvoiceSnapshot,
   core: CoreInput,
 ): void {
   const key = (bucket: { rate: string; net: string; tax: string }) =>
@@ -200,7 +216,7 @@ function assertBucketsMatch(
   }
 }
 
-function assertTotalsMatch(snapshot: InvoiceSnapshotV2, core: CoreInput): void {
+function assertTotalsMatch(snapshot: EInvoiceSnapshot, core: CoreInput): void {
   const totals = computeStandardInvoiceTotals(...core);
   const rounding = new Prisma.Decimal(snapshot.rounding_amount ?? 0);
   if (totals.totalNet.toFixed(2) !== snapshot.total_net) mismatch('net total');
@@ -283,7 +299,7 @@ function sellerParty({
   };
 }
 
-function buyerParty({
+export function buyerParty({
   snapshot: { customer },
   facts,
 }: EInvoiceStandardInvoiceInput): EInvoiceParty {
@@ -322,7 +338,7 @@ function missingBuyerFacts(
   return checks.filter(([, present]) => !present).map(([field]) => field);
 }
 
-function assertComplete(
+export function assertComplete(
   { profile, invoiceNumber, snapshot, facts }: EInvoiceStandardInvoiceInput,
   buyer: EInvoiceParty,
 ): void {
@@ -376,19 +392,18 @@ function line(
   };
 }
 
-export function projectStandardInvoice(
+/** The public facts of a document whose amounts the caller has already confirmed. */
+export function projectDocument(
   input: EInvoiceStandardInvoiceInput,
+  buyer: EInvoiceParty,
 ): EInvoiceDocument {
-  assertTaxCase(input);
-  const buyer = buyerParty(input);
-  assertComplete(input, buyer);
-  reconcileWithCore(input);
   const { invoiceNumber, snapshot, facts } = input;
   const meansCode = facts.seller.paymentMeansCode ?? '';
   // 10 is cash: it pays into no account.
   const transfer = meansCode !== '10';
   const rounding = new Prisma.Decimal(snapshot.rounding_amount ?? 0);
   return {
+    correction: null,
     number: invoiceNumber,
     issueDate: snapshot.date,
     supplyFrom: snapshot.supply_date_from,
@@ -421,4 +436,14 @@ export function projectStandardInvoice(
       due: snapshot.total_gross,
     },
   };
+}
+
+export function projectStandardInvoice(
+  input: EInvoiceStandardInvoiceInput,
+): EInvoiceDocument {
+  assertTaxCase(input);
+  const buyer = buyerParty(input);
+  assertComplete(input, buyer);
+  reconcileWithCore(input);
+  return projectDocument(input, buyer);
 }

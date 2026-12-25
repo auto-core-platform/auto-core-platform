@@ -77,7 +77,7 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
       const notice = page.getByTestId('sale-deposit');
       await expect(notice).toContainText(money('1.000,00'));
       await expect(notice).toContainText(money('14.000,00'));
-      await expect(notice).toContainText(deVehicleStock.sale.deposit.notOnInvoice);
+      await expect(notice).toContainText(deVehicleStock.sale.deposit.creditedOnInvoice);
       await notice.scrollIntoViewIfNeeded();
       await expectNoPageScroll(page);
       await shot(page, testInfo, `sale-deposit-form-de-${viewport.name}`);
@@ -86,7 +86,7 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
       const dialog = page.getByRole('alertdialog');
       await expect(dialog).toContainText(money('1.000,00'));
       await expect(dialog).toContainText(money('14.000,00'));
-      await expect(dialog).toContainText(deVehicleStock.sale.deposit.notOnInvoice);
+      await expect(dialog).toContainText(deVehicleStock.sale.deposit.creditedOnInvoice);
       await shot(page, testInfo, `sale-deposit-confirm-de-${viewport.name}`);
 
       const finalized = page.waitForRequest((req) => req.url().includes(`/api/vehicle-sales/${SALE_ID}/finalize`));
@@ -132,7 +132,7 @@ test('WHEN the language is English THEN deposit and rest read in English', async
   await page.goto(`/vehicle-stock/sales/${SALE_ID}`);
 
   const notice = page.getByTestId('sale-deposit');
-  await expect(notice).toContainText(enVehicleStock.sale.deposit.notOnInvoice);
+  await expect(notice).toContainText(enVehicleStock.sale.deposit.creditedOnInvoice);
   await expect(notice).toContainText(enVehicleStock.reservation.depositLine.replace(' {{amount}}', ''));
   await shot(page, testInfo, 'sale-deposit-form-en-desktop');
 });

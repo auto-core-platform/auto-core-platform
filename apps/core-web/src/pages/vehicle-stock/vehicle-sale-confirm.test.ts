@@ -81,12 +81,12 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain('offen.')
   })
 
-  it('lists the deposit and the rest and warns that the invoice does not show it (AUT-3575)', () => {
+  it('lists the deposit and the rest and says the invoice credits it (AUT-4444)', () => {
     const text = buildVehicleSaleConfirmSummary(t, { ...complete, deposit: { amount: 1000, rest: 18990 } })
     expect(text).toContain('Anzahlung')
     expect(text).toContain('1.000')
     expect(text).toContain('18.990')
-    expect(text).toContain(deVehicleStock.sale.deposit.notOnInvoice)
+    expect(text).toContain(deVehicleStock.sale.deposit.creditedOnInvoice)
     expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain('Anzahlung')
   })
 })

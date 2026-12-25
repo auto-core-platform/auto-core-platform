@@ -93,6 +93,12 @@
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
+  "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": {
+    "en": "Blocked: e-credit notes cannot be reversed yet.",
+    "de": "Gesperrt: E-Gutschriften sind noch nicht stornierbar.",
+    "public": true,
+    "note": "AUT-4296: no structured counter document yet (ADR-0054 §4)."
+  },
   "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": {
     "en": "Blocked: the workshop order is not completed.",
     "de": "Gesperrt: Der Auftrag ist nicht abgeschlossen.",

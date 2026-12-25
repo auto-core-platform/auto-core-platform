@@ -19,6 +19,8 @@ export const DATEV_DATA_COLUMN_INDEX = {
   BELEGFELD_1: 10,
   BELEGFELD_2: 11,
   BUCHUNGSTEXT: 13,
+  LEISTUNGSDATUM: 114,
+  DATUM_ZUORD_STEUERPERIODE: 115,
 } as const;
 
 /** Pinned Buchungsstapel 13 column headers (125 fields). */

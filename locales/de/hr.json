@@ -861,5 +861,12 @@
     "min": "{{count}} Min.",
     "days_one": "{{days}} Tag",
     "days_other": "{{days}} Tage"
+  },
+  "nameSearch": {
+    "label": "Name suchen",
+    "team": "Im Team suchen",
+    "hits_one": "{{count}} Treffer",
+    "hits_other": "{{count}} Treffer",
+    "none": "Keine Treffer"
   }
 }

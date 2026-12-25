@@ -24,6 +24,10 @@ import {
   findFinalizeLedgerEntries,
   findSaleForFinalize,
 } from './vehicle-sale.finalize.js';
+import {
+  depositPaidLine,
+  loadSaleDeposit,
+} from './vehicle-sale-deposit-settlement.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 
@@ -127,12 +131,15 @@ export function vehicleSaleCandidate(
       ownership,
       new Date(),
     );
+    // The same deposit finalize credits, so the preflight judges the invoice that would be written (AUT-4444).
+    const deposit = await loadSaleDeposit(tx, tenantId, sale);
     const prepared = await snapshotCommit.prepareV2Snapshot({
       tx,
       tenantId,
       invoice,
       lockInvoiceRow: false,
       lockLogo: false,
+      depositPaid: deposit ? depositPaidLine(deposit) : undefined,
       commitmentContext: {
         tenantId,
         sourceIdentity,
@@ -146,7 +153,6 @@ export function vehicleSaleCandidate(
       customer: sale.customer,
       supplyDate: prepared.supplyTo,
       taxMode: InvoiceTaxMode.STANDARD,
-      structuredInvoice: true,
     });
     if (!structured) return null;
     return buildEInvoiceCandidate(

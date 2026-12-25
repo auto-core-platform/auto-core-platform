@@ -12,6 +12,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { AccountingAllocationBackfillDialog } from './accounting-allocation-backfill-dialog'
+import { AccountingExportNotExported } from '@/components/finance/accounting-export-not-exported'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
 import { AccountingExportCreateAction } from './AccountingExportCreateAction'
 import { useCanOpenExportProfile } from './accounting-export-readiness-actions'
@@ -179,6 +180,9 @@ function ReadinessResults({ state }: { state: ReturnType<typeof useAccountingExp
         setGlobalFilter={state.changeSearch}
       />
       {resetAction}
+      {filters ? (
+        <AccountingExportNotExported legalEntityId={filters.legalEntityId} dateFrom={filters.dateFrom} dateTo={filters.dateTo} />
+      ) : null}
       <AccountingAllocationBackfillDialog target={backfill.target} onClose={backfill.close} />
       {creditorDialog.vendor ? (
         <CreditorAccountDialog

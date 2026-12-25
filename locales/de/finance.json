@@ -109,6 +109,48 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "notExported": {
+      "title": "Nicht in der Buchungsdatei",
+      "hintLabel": "Hinweis zur Liste",
+      "info": "Diese Ereignisse muss die Buchhaltung von Hand buchen. Nicht gelistet, weil ACP sie nicht erfasst: Herstellerzuschüsse ohne Lieferantengutschrift. Der Leistungszeitraum steht noch nicht in der Datei.",
+      "nothingMissing": "Nichts fehlt",
+      "loading": "Wird geladen …",
+      "loadError": "Liste konnte nicht geladen werden",
+      "entries_one": "{{count}} Eintrag",
+      "entries_other": "{{count}} Einträge",
+      "noCost": "ohne Kosten",
+      "withoutCost": "{{count}} ohne Kosten",
+      "items": "Einzelposten",
+      "mark": "Wird von Hand gebucht",
+      "unmark": "Markierung entfernen",
+      "markedBy": "Wird von Hand gebucht · {{name}}, {{date}}",
+      "csv": "CSV",
+      "more": "Mehr laden",
+      "unknownUser": "Unbekannt",
+      "columns": {
+        "date": "Datum",
+        "reference": "Beleg / Teil",
+        "party": "Partner",
+        "quantity": "Menge",
+        "amount": "Betrag",
+        "discount": "Skonto"
+      },
+      "quantity": "Menge {{value}}",
+      "discount": "Skonto {{value}}",
+      "kinds": {
+        "STOCK_CORRECTION_NO_COST": "Bestandskorrektur ohne Kosten",
+        "PARTS_ISSUE": "Teileausgang",
+        "GOODS_RECEIPT": "Wareneingang und Retouren",
+        "CUSTOMER_BANK_PAYMENT": "Kundenzahlung per Bank",
+        "CUSTOMER_CREDIT": "Guthaben ausgezahlt oder verrechnet",
+        "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
+        "INTERNAL_WORK": "Interne Arbeit",
+        "VEHICLE_PREPARATION_COST": "Aufbereitungskosten Fahrzeug",
+        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeugverkauf",
+        "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
+        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format"
+      }
+    },
     "creditorAccount": {
       "action": "Kreditorenkonto eintragen",
       "label": "Kreditorennr. *",
@@ -292,6 +334,11 @@
       "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
+    },
+    "supplyPeriodOff": {
+      "text": "Leistungsdatum wird nicht exportiert.",
+      "note": "Mit dem Steuerbüro abstimmen.",
+      "link": "Einschalten"
     }
   },
   "creditNotes": {
@@ -561,7 +608,8 @@
       "sourcePurchaseOffset": "Verrechnung Ankauf",
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}",
-      "reversedBy": "Storniert von {{name}}"
+      "reversedBy": "Storniert von {{name}}",
+      "sourceDeposit": "Anzahlung"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
     "blocked": {
@@ -2084,7 +2132,29 @@
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
-    "draftNumber": "Ohne Nummer"
+    "draftNumber": "Ohne Nummer",
+    "deposits": {
+      "title": "Anzahlungen ohne Verkauf",
+      "summary": "{{count}} · {{total}}",
+      "empty": "Keine offenen Anzahlungen.",
+      "failed": "Anzahlungen konnten nicht geladen werden.",
+      "held": "Reserviert",
+      "credit": "Kundenguthaben",
+      "payBack": "Zurückzahlen",
+      "payBackPalette": "Anzahlung zurückzahlen",
+      "payBackTitle": "Anzahlung zurückzahlen?",
+      "payBackDescription": "{{amount}} an {{name}} als zurückgezahlt vermerken. Das kann nicht rückgängig gemacht werden.",
+      "cancel": "Abbrechen",
+      "paidBack": "Als zurückgezahlt vermerkt.",
+      "payBackFailed": "Rückzahlung konnte nicht gespeichert werden.",
+      "noMethod": "Zahlungsart fehlt",
+      "by": "von {{name}}",
+      "methods": {
+        "CASH": "Bar",
+        "CARD": "Karte",
+        "BANK_TRANSFER": "Überweisung"
+      }
+    }
   },
   "customerCredit": {
     "label": "Guthaben Kunde",
