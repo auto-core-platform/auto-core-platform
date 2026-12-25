@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
+import * as standardFeesApi from '@/api/standard-fees'
 import { initI18n } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
 import { TaskLineItemEditor } from './TaskLineItemEditor'
@@ -10,6 +11,7 @@ const tle = deWorkshop.taskLineEditor
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
+vi.mock('@/api/standard-fees')
 
 const unrelated = {
   id: 'op-1', code: 'AW-9', description: 'Klimaservice', hourlyRate: 142, standardHours: 1, timeSource: 'OPERATION',
@@ -44,6 +46,7 @@ describe('TaskLineItemEditor free-text labor rate (AUT-4461)', () => {
     vi.useFakeTimers()
     mockSuggestions([])
     mockGroupRate(null)
+    vi.mocked(standardFeesApi.useAvailableStandardFees).mockReturnValue({ data: [] } as never)
     vi.mocked(laborApi.useLaborOperation).mockReturnValue({ data: null, isFetching: false } as never)
   })
 
