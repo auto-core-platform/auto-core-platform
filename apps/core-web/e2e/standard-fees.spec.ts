@@ -6,6 +6,7 @@ import { WorkshopPOM } from './pom/WorkshopPOM'
 import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { mockCommonSettingsApi } from './utils/settings-api-mocks'
+import { trackErrors } from './utils/track-errors'
 
 const ORDER_ID = 'WS-STANDARD-FEE-001'
 const fees = deSettings.legalEntities.standardFees
@@ -16,6 +17,7 @@ test.use({ viewport: { width: 375, height: 800 } })
 test('WHEN a standard fee is created THEN it is found on an order and added with two clicks (AUT-4070)', async ({
   page,
 }, testInfo) => {
+  const errors = trackErrors(page)
   const entity = createMockLegalEntity()
   const saved: Array<Record<string, unknown>> = []
   const lines: unknown[] = []
@@ -73,5 +75,6 @@ test('WHEN a standard fee is created THEN it is found on an order and added with
   const line = page.locator('[data-line-item-id="li-0"]')
   await expect(line).toContainText(fees.examples.oil)
   await line.scrollIntoViewIfNeeded()
+  expect(errors).toEqual([])
   await testInfo.attach('standard-fee-picked-on-order-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
