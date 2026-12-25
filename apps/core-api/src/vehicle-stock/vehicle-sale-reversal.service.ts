@@ -203,6 +203,15 @@ export class VehicleSaleReversalService {
       tx,
     );
     await this.carryBackIntoStock(tx, sale, purchasePrice, takenBackAt);
+    await this.recordReversalAudit(tx, sale, tenantId, tradeInChoice);
+  }
+
+  private async recordReversalAudit(
+    tx: Prisma.TransactionClient,
+    sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
+    tenantId: string,
+    tradeInChoice: VehicleSaleTradeInChoice,
+  ): Promise<void> {
     await this.auditService.recordTenantMutation(
       {
         entityType: 'VehicleSale',
