@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from '../../src/document-branding/theme-v1.js';
-import { createReadyDocumentBrandLogo } from '../invoice-pdf-archive-test-support.js';
+import { createReadyDocumentBrandLogo } from '../invoice-branding-archive-test-utils.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
