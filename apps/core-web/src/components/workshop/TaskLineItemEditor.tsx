@@ -716,10 +716,12 @@ function stagedPriceFields({ priceSource, lineDiscountPercent }: StagedLineItemD
 function resolveAddDisabledReason(
   isStagedLaborMetadataLoading: boolean,
   stagedLineItem: StagedLineItemDraft | null,
+  missingRate: boolean,
   tw: TFunction<'workshop'>,
 ): string | null {
   if (isStagedLaborMetadataLoading) return tw('taskLineEditor.loadingLaborMeta')
   if (needsLaborTimeChoice(stagedLineItem)) return tw('taskLineEditor.addNeedsTime')
+  if (missingRate) return tw('taskLineEditor.addNeedsRate')
   return stagedLineItem ? null : tw('taskLineEditor.addNeedsItem')
 }
 
@@ -742,7 +744,7 @@ export function TaskLineItemEditor({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
   const { setNewQty, error: newQtyError, resetQty, validateQty, inputProps: qtyInputProps } = useQuickEntryQty()
   const [stagedLineItem, setStagedLineItem] = useState<StagedLineItemDraft | null>(null)
-  const [freeTextPrice, freeTextPriceRef] = useFreeTextPrice()
+  const [freeTextPrice, freeTextPriceRef] = useFreeTextPrice(stagedLineItem, laborContext, searchQuery)
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null)
   const [poppedQtyRowId, setPoppedQtyRowId] = useState<string | null>(null)
   const itemInputRef = useRef<HTMLInputElement | null>(null)
@@ -876,12 +878,12 @@ export function TaskLineItemEditor({
   function stageFreeText(type: WorkshopLineItemType) {
     const text = searchQuery.trim()
     if (!text) return
-    const draft = buildFreeTextDraft(type, text, laborSuggestions[0]?.hourlyRate)
+    const draft = buildFreeTextDraft(type, text)
     setStagedLineItem(draft)
     setSearchQuery(text)
     setDebouncedSearchQuery('')
     resetQty()
-    freeTextPrice.start(draft.unitPrice)
+    freeTextPrice.start()
   }
 
   function stageFromKeyboard() {
@@ -959,7 +961,7 @@ export function TaskLineItemEditor({
     !isSearchingCatalog &&
     hasResults
   const isStagedLaborMetadataLoading = isStagedLaborLoading(stagedLineItem, isFetchingStagedLaborOperation)
-  const addDisabledReason = resolveAddDisabledReason(isStagedLaborMetadataLoading, stagedLineItem, tw)
+  const addDisabledReason = resolveAddDisabledReason(isStagedLaborMetadataLoading, stagedLineItem, freeTextPrice.missingRate, tw)
   const visibleLineItems = withoutCancelledLineItems(lineItems)
   const partsSubtotal = sumLineItems(visibleLineItems, 'PART')
   const feesSubtotal = sumLineItems(visibleLineItems, 'FEE')
@@ -1006,9 +1008,9 @@ export function TaskLineItemEditor({
               ref={qtyInputRef}
               {...qtyInputProps}
               onKeyDown={handleQtyKeyDown}
-              aria-label={tw('taskLineEditor.newQtyAria')}
+              aria-label={tw(freeTextPrice.qtyKeys.aria)}
               inputMode='decimal'
-              placeholder={tw('taskLineEditor.qtyPlaceholder')}
+              placeholder={tw(freeTextPrice.qtyKeys.placeholder)}
               className='h-8 text-xs text-right'
               disabled={!stagedLineItem}
             />
@@ -1030,7 +1032,7 @@ export function TaskLineItemEditor({
             stagedLabel={stagedLineItem?.label ?? null}
           />
           <LaborTimeChoice draft={stagedLineItem} onChoose={chooseLaborTime} />
-          <StagedLaborHint draft={stagedLineItem} />
+          <StagedLaborHint draft={freeTextPrice.hintDraft} />
           <StagedPartPrice draft={stagedLineItem} />
         </div>
       )}

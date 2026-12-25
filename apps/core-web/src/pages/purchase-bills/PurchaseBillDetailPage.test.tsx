@@ -326,7 +326,7 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       fireEvent.change(within(dialog).getByLabelText(CANCEL.reason), { target: { value: 'Zahlendreher' } })
       fireEvent.click(within(dialog).getByRole('button', { name: CANCEL.confirm }))
       await within(dialog).findByRole('button', { name: deFinance.purchaseBills.counterEntry.confirm })
-      // The date field's mount effect may still be pending here; it would overwrite a date typed before it ran.
+      // The new date field's mount effect must have run, or it overwrites the text a test types right away.
       await act(async () => {})
       return dialog
     }
