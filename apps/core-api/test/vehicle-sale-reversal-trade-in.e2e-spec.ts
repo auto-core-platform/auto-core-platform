@@ -134,6 +134,17 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
       where: { invoice_id: sold.invoiceId, method: 'TRADE_IN_OFFSET' },
     });
     expect(offset.status).toBe('REVERSED');
+    const settlement = await request(http())
+      .get(`/api/invoices/${sold.invoiceId}/settlement`)
+      .set('Authorization', auth())
+      .expect(200);
+    expect(settlement.body.bankPayments).toEqual([
+      expect.objectContaining({
+        method: 'TRADE_IN_OFFSET',
+        status: 'REVERSED',
+        reversalReason: null,
+      }),
+    ]);
     const stockCar = await suite.prisma.vehicle.findFirstOrThrow({
       where: { id: sold.vehicleId },
     });

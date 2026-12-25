@@ -103,6 +103,10 @@ describe('VehicleSaleTradeInReturnService (AUT-4418)', () => {
         data: expect.objectContaining({ status: 'REVERSED' }),
       }),
     );
+    // The invoice page prints a reversal reason as it is, so the system reversal stores none.
+    expect(tx.payment.updateMany.mock.calls[0][0]).not.toHaveProperty(
+      'data.reversal_reason',
+    );
     expect(purchases.cancelTradeInTx).toHaveBeenCalledTimes(1);
     expect(purchases.deactivateListing).not.toHaveBeenCalled();
     await afterCommit();

@@ -164,7 +164,10 @@ export class VehicleSaleTradeInReturnService {
     );
   }
 
-  /** The payment journal shows the reversed part payment with its own counter line. */
+  /**
+   * The payment journal shows the reversed part payment with its own counter line. No `reversal_reason`:
+   * the invoice page prints that field as a user's text, and a fixed system text would not be translated.
+   */
   private async reversePartPayment(
     tx: Prisma.TransactionClient,
     sale: TradeInSale,
@@ -181,7 +184,6 @@ export class VehicleSaleTradeInReturnService {
       data: {
         status: PaymentStatus.REVERSED,
         reversed_at: new Date(),
-        reversal_reason: RETURN_REASON,
       },
     });
   }
