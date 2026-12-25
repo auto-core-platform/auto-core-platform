@@ -269,9 +269,7 @@ function belowCostField(
   const price = new Prisma.Decimal(line.unit_price);
   // The line discount (percent, AUT-4354) counts: what is billed is compared with the cost.
   const net = price.mul(100 - Number(line.line_discount_value ?? 0)).div(100);
-  return cost != null && price.gt(0) && net.lt(cost)
-    ? { belowCost: true }
-    : {};
+  return cost != null && price.gt(0) && net.lt(cost) ? { belowCost: true } : {};
 }
 
 /** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
