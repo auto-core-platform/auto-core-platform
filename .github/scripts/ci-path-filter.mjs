@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeRepoPath } from './codeowners-match-lib.mjs'
-import { listChangedPathsAgainstBase } from './risk-from-paths.mjs'
+import { parseGitDiffNameOnlyZ } from './risk-from-paths.mjs'
 
 export const ALL_TRUE_OUTPUTS = Object.freeze({
   backend: true,
@@ -55,7 +56,6 @@ const DOCS_AND_AUXILIARY_EXACT = new Set([
   '.github/workflows/docs-links.yaml',
   '.github/workflows/pr-body.yaml',
   '.github/workflows/pr-hints.yaml',
-  '.github/workflows/pilot-name-guard.yaml',
   '.github/workflows/gate-override.yaml',
   'tools/docs-i18n-pages.mjs',
   'tools/patch-docs-json-i18n.mjs',
@@ -66,7 +66,6 @@ const DOCS_AND_AUXILIARY_SCRIPT_PREFIXES = [
   '.github/scripts/adr-links.',
   '.github/scripts/docs-check',
   '.github/scripts/migration-overlap-check',
-  '.github/scripts/pilot-name-guard',
   '.github/scripts/risk-from-paths',
   '.github/scripts/ui-screenshots-check',
   '.github/scripts/verify-gate-override',
@@ -227,16 +226,26 @@ export function classifyChangedPaths(paths) {
   return out
 }
 
+/**
+ * Shards per job. Goal: a pull request run under 5 minutes, a merge queue run under 10.
+ * GitHub runs at most 180 jobs of this account at once and the queue builds 5 entries in parallel, so a queue entry has at
+ * most 36 jobs at the same time. Nobody waits for the run on main, so it takes the fewest. Every plan runs all tests of these jobs.
+ */
+const SHARDS_PULL_REQUEST = { backend_e2e: 17, backend_e2e_browser: 1, backend_unit: 5, backend_lint: 2, frontend_unit: 4 }
+const SHARDS_MERGE_QUEUE = { backend_e2e: 6, backend_e2e_browser: 1, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
+const SHARDS_ELSEWHERE = { backend_e2e: 4, backend_e2e_browser: 1, backend_unit: 2, backend_lint: 1, frontend_unit: 2 }
+
 /** Playwright UI smoke shards: every UI test in the full run, golden-path tests plus changed specs on a PR. */
-/** The merge queue waits for the slowest shard, so it gets more of them than every other run. */
-export const UI_SMOKE_QUEUE_SHARDS = 10
-export const UI_SMOKE_MAX_SHARDS = 6
-export const UI_SMOKE_PR_MIN_SHARDS = 2
+export const UI_SMOKE_QUEUE_SHARDS = 18
+export const UI_SMOKE_SHARDS = 6
+export const UI_SMOKE_PR_MIN_SHARDS = 3
+export const UI_SMOKE_PR_MAX_SHARDS = 8
 /** Measured test time of the @golden-* and @smoke selection (seconds, see apps/core-web/scripts/e2e-shard-weights.json). */
-export const UI_SMOKE_PR_BASE_SECONDS = 520
-/** Target test time per PR shard: 4 workers make it about 2.5 minutes. */
-export const UI_SMOKE_PR_SECONDS_PER_SHARD = 600
-const DEFAULT_SPEC_WEIGHT = 15
+export const UI_SMOKE_PR_BASE_SECONDS = 920
+/** Target test time per PR shard: 4 workers make it about 2 minutes. */
+export const UI_SMOKE_PR_SECONDS_PER_SHARD = 450
+/** Mean of the measured specs. Same value as in apps/core-web/scripts/run-e2e-sharded.mjs. */
+const DEFAULT_SPEC_WEIGHT = 24
 
 function isUiSmokeSpec(lowerPath) {
   return (
@@ -253,19 +262,24 @@ function shardList(count) {
 
 /**
  * How the Playwright UI smoke job runs. Pull requests run the @golden-* and @smoke tests plus every UI spec the PR adds
- * or changes (`pr` mode); merge queue, main, and manual runs run the whole suite (`full`, 10 shards in the queue and 6 elsewhere).
- * A PR gets 2 shards, and one more per 600 s of changed spec weight, up to 6.
+ * or changes (`pr` mode); merge queue, main, and manual runs run the whole suite (`full`, 18 shards in the queue and 6 elsewhere).
+ * Main skips the suite when the merge queue already passed the same commit; one job then only publishes the bundle baseline.
+ * A PR gets 3 shards, and one more per 450 s of test time above that, up to 8.
  * Changed specs are a space-separated list relative to apps/core-web (`e2e/foo.spec.ts`); deleted ones are
  * dropped by the runner.
  *
  * @param {string} eventName
  * @param {string[]} changedPaths
  * @param {Record<string, number>} [fileWeights]  e2e-shard-weights.json (`e2e/foo.spec.ts` -> seconds)
- * @returns {{ ui_smoke_mode: 'pr' | 'full', ui_smoke_shards: string, ui_smoke_changed_specs: string }}
+ * @param {boolean} [queuePassed]  a merge queue run of this commit succeeded
+ * @returns {{ ui_smoke_mode: 'pr' | 'full' | 'baseline', ui_smoke_shards: string, ui_smoke_changed_specs: string }}
  */
-export function planUiSmoke(eventName, changedPaths, fileWeights = {}) {
+export function planUiSmoke(eventName, changedPaths, fileWeights = {}, queuePassed = false) {
+  if (eventName === 'push' && queuePassed) {
+    return { ui_smoke_mode: 'baseline', ui_smoke_shards: shardList(1), ui_smoke_changed_specs: '' }
+  }
   if (eventName !== 'pull_request') {
-    const shards = eventName === 'merge_group' ? UI_SMOKE_QUEUE_SHARDS : UI_SMOKE_MAX_SHARDS
+    const shards = eventName === 'merge_group' ? UI_SMOKE_QUEUE_SHARDS : UI_SMOKE_SHARDS
     return { ui_smoke_mode: 'full', ui_smoke_shards: shardList(shards), ui_smoke_changed_specs: '' }
   }
   const specs = new Set()
@@ -280,7 +294,7 @@ export function planUiSmoke(eventName, changedPaths, fileWeights = {}) {
     0,
   )
   const shards = Math.min(
-    UI_SMOKE_MAX_SHARDS,
+    UI_SMOKE_PR_MAX_SHARDS,
     Math.max(UI_SMOKE_PR_MIN_SHARDS, Math.ceil((UI_SMOKE_PR_BASE_SECONDS + changedSeconds) / UI_SMOKE_PR_SECONDS_PER_SHARD)),
   )
   return {
@@ -288,6 +302,31 @@ export function planUiSmoke(eventName, changedPaths, fileWeights = {}) {
     ui_smoke_shards: shardList(shards),
     ui_smoke_changed_specs: [...specs].sort().join(' '),
   }
+}
+
+/**
+ * Matrix lists of the other sharded jobs. The two production images build side by side on a pull request and in one job elsewhere.
+ *
+ * @param {string} eventName
+ * @returns {Record<string, string>}
+ */
+export function planShards(eventName) {
+  const shards =
+    { pull_request: SHARDS_PULL_REQUEST, merge_group: SHARDS_MERGE_QUEUE }[eventName] ?? SHARDS_ELSEWHERE
+  return {
+    ...Object.fromEntries(Object.entries(shards).map(([job, count]) => [`${job}_shards`, shardList(count)])),
+    pdf_image_targets: JSON.stringify(eventName === 'pull_request' ? ['worker', 'api'] : ['worker api']),
+  }
+}
+
+/**
+ * The files a pull request changes, read from the merge commit that GitHub checks out: its first parent is the target branch.
+ * That needs only two commits of history. Throws when HEAD is no merge commit, so that the job fails instead of skipping checks.
+ */
+export function listPullRequestPaths(repoRoot) {
+  const git = (...args) => execFileSync('git', args, { cwd: repoRoot, stdio: ['ignore', 'pipe', 'inherit'] })
+  git('rev-parse', '--verify', 'HEAD^2')
+  return parseGitDiffNameOnlyZ(git('diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD'))
 }
 
 function readShardWeights(repoRoot) {
@@ -312,19 +351,21 @@ export function runCiPathFilterCli(env = process.env, deps = {}) {
   if (eventName !== 'pull_request') {
     outputs = { ...ALL_TRUE_OUTPUTS }
   } else {
-    const baseRef = env.BASE_REF || 'main'
-    changedPaths = deps.changedPaths ?? listChangedPathsAgainstBase(repoRoot, baseRef)
+    changedPaths = deps.changedPaths ?? listPullRequestPaths(repoRoot)
     outputs = classifyChangedPaths(changedPaths)
   }
 
   const lines = Object.entries(outputs).map(([k, v]) => `${k}=${v ? 'true' : 'false'}`)
   const fileWeights = deps.fileWeights ?? readShardWeights(repoRoot)
-  const uiSmokeLines = Object.entries(planUiSmoke(eventName, changedPaths, fileWeights)).map(([k, v]) => `${k}=${v}`)
+  // A manual run can try out the shards of another event. It still runs every job.
+  const shardPlan = env.CI_SHARD_PLAN || eventName
+  const uiSmoke = planUiSmoke(shardPlan, changedPaths, fileWeights, env.CI_QUEUE_PASSED === 'true')
+  const planLines = Object.entries({ ...uiSmoke, ...planShards(shardPlan) }).map(([k, v]) => `${k}=${v}`)
   if (env.GITHUB_OUTPUT) {
-    appendFileSync(env.GITHUB_OUTPUT, `${[...lines, ...uiSmokeLines].join('\n')}\n`, 'utf8')
+    appendFileSync(env.GITHUB_OUTPUT, `${[...lines, ...planLines].join('\n')}\n`, 'utf8')
   }
   console.log(`CI path filter (${eventName}): ${lines.join(', ')}`)
-  console.log(`UI smoke plan: ${uiSmokeLines.join(', ')}`)
+  console.log(`Shard plan (${shardPlan}): ${planLines.join(', ')}`)
   return outputs
 }
 

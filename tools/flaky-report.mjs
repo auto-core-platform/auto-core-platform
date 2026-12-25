@@ -26,8 +26,8 @@ const WORKFLOW = 'flaky-report.yaml'
 const STATE_BRANCH = 'main'
 const STATE_ARTIFACT = 'flaky-report-state'
 const STATE_FILE = /^state\.json$/
-// Only the whole log of a job, at the top level of the archive: "4_Frontend UI Smoke (shard 3_6).txt".
-const SHARD_LOG = /^\d+_(?:Frontend UI Smoke|UI Full Regression|(Frontend Lint, Build and Unit Tests)) \(shard (\d+)_\d+\)\.txt$/
+// Only the whole log of a job, at the top level of the archive: "4_Frontend UI Smoke (shard 3_6).txt". The unit test job had another name before.
+const SHARD_LOG = /^\d+_(?:Frontend UI Smoke|UI Full Regression|(Frontend Unit Tests|Frontend Lint, Build and Unit Tests)) \(shard (\d+)_\d+\)\.txt$/
 
 export function createClient({ repo, token, apiUrl = 'https://api.github.com', fetchImpl = fetch }) {
   return async (route, { method = 'GET', body } = {}) => {

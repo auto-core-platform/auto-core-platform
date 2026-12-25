@@ -28,6 +28,8 @@ const HELPER_PATTERNS = [
   /^apps\/core-api\/src\/.*\/__fixtures__\//,
   /^apps\/core-api\/src\/.*\.(fixture|test-helper)\.[^/]+$/,
   /^apps\/core-web\/src\/test\//,
+  // In the wrong vitest pool a test fails for another reason than the bug.
+  /^apps\/core-web\/scripts\/vitest-forks-files\.ts$/,
   /^apps\/core-web\/src\/.*\/__fixtures__\//,
   /^apps\/core-web\/src\/.*\.(fixture|test-helper)\.[^/]+$/,
   /^apps\/core-web\/e2e\/utils\//,

@@ -221,6 +221,34 @@ The original ADR sentences above are retained as historical context; product PDF
 
 ---
 
+## Amendment (2026-12-24, AUT-4384): opening balance for cars already in stock
+
+**Status: proposed.** The Product Owner accepts or changes it. No code ships with this amendment.
+
+A dealer who moves to ACP already has cars in stock. The normal purchase is not suitable for them: the receipt date would be today, the days in stock would start at zero, and the value is already in the books.
+
+1. **An opening car is a `VehiclePurchase` with `acquisition_kind = OPENING_BALANCE`** (new enum value). Sale, days in stock, tax scheme and gross profit then work without special cases.
+2. **Dates and costs are the real ones.** `received_at` is the original receipt date. The purchase price is one `PURCHASE` row. Each later cost is its own `ADJUSTMENT` row with its category and date. Depreciation and bonuses are such rows with a negative amount and need two new cost categories. None of them is ever added to or taken from the purchase price, because only the purchase price counts for the margin VAT (AUT-3568).
+3. **The purchase price has the same meaning as in a normal purchase:** with shown VAT it is the gross amount of the seller's invoice (exception for another VAT rate: see the spec), otherwise the amount paid. ACP takes the input VAT out itself.
+4. **The tax basis is required** (`VehiclePurchase.tax_basis`, AUT-3579). A missing value is an error for the row, never a silent default.
+5. **The intake rules stay:** dealer stock has no owner, and the car stands on a vehicle lot of its site.
+6. **Never in the accounting export.** Purchases are not exported today. Any future export of purchases or vehicle costs must leave out opening purchases and their rows, recognised by the enum value, not by an empty "exported at" field, which a later job could fill.
+7. **A car without a purchase price needs a physical check** before the import: it may be a new car without an invoice, or an old record of a car that is gone.
+8. **No batch undo in the first version.** The import engine blocks undo for financial imports on purpose. A wrong car is cancelled one by one while it has no later activity; mistakes in the file are found in the rehearsal.
+9. **Order:** customers, vendors and vehicles first, then opening stock, then its costs.
+
+**Open source first** (read 2026-12-24, nothing installed): no mature open source dealer system with an opening import for stock cars was found. [AutoDS](https://github.com/agilasoftph/autods) (MIT, for ERPNext) marks opening cost rows and does not post them; [ERPNext](https://github.com/frappe/erpnext) (GPL-3.0) refuses an opening row when the item already has movements; [Dealer AI](https://github.com/clwest/dealer-ai) (MIT) has a repeatable CSV import with a dry run. These ideas are used, no code is copied. ACP has the import engine, dry run and external IDs already. **Result: build two handlers in the existing import.**
+
+| Alternative | Reason rejected |
+|---|---|
+| Ledger row without a purchase | Sale and tax need the purchase; every report would need a second path |
+| Normal purchase, typed by hand | Wrong dates, too slow for hundreds of cars |
+| Boolean `is_opening` next to `acquisition_kind` | Two fields that can contradict each other |
+
+Details: [spec section "Opening balance"](../02-Feature-Specs/Vehicle/vehicle-stock-trading.md#opening-balance-for-cars-already-in-stock-aut-4384).
+
+---
+
 ## Linear Tracking
 
 | Field | Value |

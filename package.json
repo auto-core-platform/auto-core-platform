@@ -38,7 +38,6 @@
     "aggregate-gates:test": "node --test .github/scripts/aggregate-gates.test.mjs",
     "ci-path-filter:test": "node --test .github/scripts/ci-path-filter.test.mjs .github/scripts/locale-namespace-guard.test.mjs",
     "migration-overlap-check:test": "node --test .github/scripts/migration-overlap-check.test.mjs",
-    "pilot-name-guard:test": "node --test .github/scripts/pilot-name-guard.test.mjs",
     "risk-from-paths:test": "node --test .github/scripts/risk-from-paths.test.mjs",
     "ui-screenshots-check:test": "node --test .github/scripts/ui-screenshots-check.test.mjs",
     "interaction-baselines:check": "node tools/check-interaction-baselines.mjs --base origin/main",

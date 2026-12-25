@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { SafeTrans } from "@/lib/i18n"
+import { SafeTrans } from "@/lib/i18n/SafeTrans"
 import { getErrorMessage } from "@/lib/error-utils"
 import { toast } from "sonner"
 import { Plus, ChevronRight, ChevronDown, Loader2, GripVertical, Pencil, Trash2 } from "lucide-react"

@@ -10,7 +10,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const defaultWebRoot = path.resolve(scriptDir, '..')
 const defaultWeightsPath = path.join(scriptDir, 'e2e-shard-weights.json')
 const playwrightCli = path.resolve(defaultWebRoot, '../../node_modules/@playwright/test/cli.js')
-const DEFAULT_SPEC_WEIGHT = 15
+const DEFAULT_SPEC_WEIGHT = 24
 /** Separator of a --test-list line: `[project] › file › describe › title`. */
 const TITLE_SEPARATOR = ' \u203a '
 

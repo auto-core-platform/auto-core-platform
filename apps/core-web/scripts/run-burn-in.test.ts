@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -10,14 +10,14 @@ import BurnInReporter from '../e2e-burn-in/reporter.mjs'
 import { UNMOCKED_API_ANNOTATION, recordUnmockedApi } from '../e2e-burn-in/unmocked-api'
 import { describeUnmockedApi } from '../e2e/fixtures/unmocked-api-message'
 import { UNMOCKED_API_HEADER, e2eMarkUnmockedApiPlugin } from '../vite-plugins/e2e-mark-unmocked-api'
-import { planBurnIn, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
+import { mergeResults, planBurnIn, planParts, readPart, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
 
 describe('planBurnIn', () => {
   it('takes the shortest specs first and names the ones over the budget', () => {
     const weights = { 'e2e/heavy.spec.ts': 90, 'e2e/a.spec.ts': 20 }
-    // The new spec has no weight yet and counts with the default of 15.
+    // The new spec has no weight yet and counts with the default of 24, more than the 20 of a.spec.ts.
     expect(planBurnIn(['e2e/heavy.spec.ts', 'e2e/a.spec.ts', 'e2e/new.spec.ts'], weights, 100)).toEqual({
-      selected: ['e2e/new.spec.ts', 'e2e/a.spec.ts'],
+      selected: ['e2e/a.spec.ts', 'e2e/new.spec.ts'],
       leftOut: ['e2e/heavy.spec.ts'],
     })
   })
@@ -31,9 +31,71 @@ describe('planBurnIn', () => {
   })
 })
 
+describe('planParts', () => {
+  const planOf = (seconds: number) => planParts(['e2e/a.spec.ts'], { 'e2e/a.spec.ts': seconds })
+
+  it.each([
+    [9, [10]],
+    [19, [10]],
+    [36, [5, 5]],
+    [43, [4, 3, 3]],
+    [94, [2, 2, 2, 2, 2]],
+    [152, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
+  ])('splits the ten runs of %i s of test time into %j', (seconds, runs) => {
+    expect(planOf(seconds)).toEqual(runs.map((times) => ({ runs: times, shard: '1/1' })))
+  })
+
+  it('splits the tests too when a single spec is over the budget', () => {
+    expect(planOf(358)).toEqual(Array.from({ length: 10 }, () => [{ runs: 1, shard: '1/2' }, { runs: 1, shard: '2/2' }]).flat())
+  })
+
+  it('always plans ten runs of every shard', () => {
+    for (let seconds = 1; seconds < 400; seconds += 1) {
+      const parts = planOf(seconds)
+      for (const shard of new Set(parts.map((part) => part.shard))) {
+        expect(parts.filter((part) => part.shard === shard).reduce((sum, { runs }) => sum + runs, 0)).toBe(10)
+      }
+    }
+  })
+
+  it('gives a new spec without a weight more parts than an average one', () => {
+    expect(planParts(['e2e/new.spec.ts'], {}).map(({ runs }) => runs)).toEqual([3, 3, 2, 2])
+  })
+})
+
 const passed = { project: 'chromium', file: 'e2e/a.spec.ts', title: 'works', planned: 10, runs: 10, failures: 0, error: null }
 
 const onlyA = { selected: ['e2e/a.spec.ts'], leftOut: [] }
+
+describe('mergeResults', () => {
+  const part = (extra: object = {}) => ({ errors: [], tests: [{ ...passed, planned: 5, runs: 5, unmocked: { 'GET /api/x': 1 }, ...extra }] })
+
+  it('adds up the runs of the same test and keeps the first error', () => {
+    const { errors, tests } = mergeResults([part(), part({ failures: 2, error: 'too early', unmocked: { 'GET /api/x': 2, 'GET /api/y': 1 } })])
+    expect(errors).toEqual([])
+    expect(tests).toEqual([{ ...passed, failures: 2, error: 'too early', unmocked: { 'GET /api/x': 3, 'GET /api/y': 1 } }])
+  })
+
+  it('keeps tests apart that differ only in the project', () => {
+    expect(mergeResults([part(), part({ project: 'chromium-mobile' })]).tests).toHaveLength(2)
+  })
+
+  it('never reports success when a part is missing or broke', () => {
+    const merged = mergeResults([part(), null, { errors: ['Timed out'], tests: [] }])
+    expect(merged.errors).toEqual(['Part 2 wrote no results, see its job log.', 'Part 3: Timed out'])
+    expect(toBurnInSummary(merged, onlyA)).toContain('### UI burn-in incomplete: 5 of 5 runs (advisory)')
+  })
+})
+
+describe('readPart', () => {
+  it('treats a missing or half written file as a part without results', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'burn-in-parts-'))
+    writeFileSync(path.join(dir, 'burn-in-results-1.json'), '{"errors":[],"tests":[]}')
+    writeFileSync(path.join(dir, 'burn-in-results-2.json'), '{"errors":[],"tes')
+    expect([1, 2, 3].map((number) => readPart(dir, number))).toEqual([{ errors: [], tests: [] }, null, null])
+    rmSync(dir, { recursive: true })
+  })
+})
 
 describe('unknownSpecs', () => {
   it('finds misspelled names and accepts both path styles', () => {

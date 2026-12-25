@@ -21,11 +21,24 @@ describe('pipeImportCsvToStorage', () => {
     });
   }
 
-  it('counts limit-1, limit, and rejects limit+1 data rows', async () => {
+  describe('with a row limit', () => {
     const limit = 5;
     const previous = process.env.IMPORT_MAX_ROW_COUNT;
-    process.env.IMPORT_MAX_ROW_COUNT = String(limit);
-    try {
+
+    // In hooks, not in the test: a test that timed out runs on and would remove the limit while its retry needs it.
+    beforeEach(() => {
+      process.env.IMPORT_MAX_ROW_COUNT = String(limit);
+    });
+
+    afterEach(() => {
+      if (previous === undefined) {
+        delete process.env.IMPORT_MAX_ROW_COUNT;
+      } else {
+        process.env.IMPORT_MAX_ROW_COUNT = previous;
+      }
+    });
+
+    it('counts limit-1, limit, and rejects limit+1 data rows', async () => {
       const under = await pipeCsv(csvWithDataRows(limit - 1));
       expect(under.dataRowCount).toBe(limit - 1);
 
@@ -37,13 +50,7 @@ describe('pipeImportCsvToStorage', () => {
           code: IMPORT_ERROR_CODES.ROW_LIMIT_EXCEEDED,
         },
       });
-    } finally {
-      if (previous === undefined) {
-        delete process.env.IMPORT_MAX_ROW_COUNT;
-      } else {
-        process.env.IMPORT_MAX_ROW_COUNT = previous;
-      }
-    }
+    });
   });
 
   it('stores every data row for batch size and batch size+1 (background slice parity)', async () => {
