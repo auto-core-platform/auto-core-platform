@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditInventoryItemDialog } from './EditInventoryItemDialog'
 import * as inventoryApi from '@/api/inventory'
 import { deInventory } from '@/test/de-inventory'
+import deErrors from '../../../../../locales/de/errors.json'
 
 vi.mock('@/api/inventory')
 vi.mock('@/api/margin-rules', () => ({
@@ -266,7 +267,7 @@ describe('InventoryItemForm', () => {
     unmount()
     refuse({ data: { code: 'CATALOG_ITEM_CHANGED' } })
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes.CATALOG_ITEM_CHANGED))
   })
 
   it('keeps the opened values and revision when the item is refetched behind the open dialog (AUT-4435)', async () => {
