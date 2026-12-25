@@ -24858,6 +24858,80 @@
         ]
       }
     },
+    "/api/parts-price-import": {
+      "post": {
+        "operationId": "PriceImportController_run",
+        "parameters": [
+          {
+            "name": "apply",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parts_groups": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_lists": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_list_items": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_groups": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_rules": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "customers": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceImportResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
     "/api/catalog/search": {
       "get": {
         "operationId": "CatalogController_search",
@@ -75352,17 +75426,17 @@
         "type": "object",
         "properties": {
           "customer_id": {
-            "type": "object",
+            "type": "string",
             "format": "uuid",
             "nullable": true
           },
           "bill_to_customer_id": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "Bill-to customer of the document; decides before customer_id."
           },
           "vehicle_id": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "Needed for the payer of warranty and internal lines."
           },
@@ -75933,6 +76007,144 @@
           "is_active",
           "newest_price_date",
           "price_count"
+        ]
+      },
+      "PriceImportCountsDto": {
+        "type": "object",
+        "properties": {
+          "part_groups": {
+            "type": "number"
+          },
+          "price_lists": {
+            "type": "number"
+          },
+          "list_prices": {
+            "type": "number"
+          },
+          "groups": {
+            "type": "number"
+          },
+          "rules": {
+            "type": "number"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "customers": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "part_groups",
+          "price_lists",
+          "list_prices",
+          "groups",
+          "rules",
+          "parts",
+          "customers"
+        ]
+      },
+      "PriceImportIssueDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "File name without .csv."
+          },
+          "row": {
+            "type": "number",
+            "description": "Line in the file, the header being line 1."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "row",
+          "reason",
+          "value"
+        ]
+      },
+      "PriceImportOverlapDto": {
+        "type": "object",
+        "properties": {
+          "group_code": {
+            "type": "string"
+          },
+          "first_sequence": {
+            "type": "number"
+          },
+          "second_sequence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "group_code",
+          "first_sequence",
+          "second_sequence"
+        ]
+      },
+      "PriceImportGroupCustomersDto": {
+        "type": "object",
+        "properties": {
+          "group_code": {
+            "type": "string"
+          },
+          "customer_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "group_code",
+          "customer_count"
+        ]
+      },
+      "PriceImportResultDto": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview or when a row failed."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PriceImportCountsDto"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportIssueDto"
+            }
+          },
+          "expired_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportIssueDto"
+            }
+          },
+          "overlaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportOverlapDto"
+            }
+          },
+          "customers_per_group": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportGroupCustomersDto"
+            }
+          }
+        },
+        "required": [
+          "applied",
+          "counts",
+          "errors",
+          "expired_rules",
+          "overlaps",
+          "customers_per_group"
         ]
       },
       "CatalogExternalPartsItemDto": {

@@ -7775,6 +7775,22 @@ export interface paths {
         patch: operations["PartsPricingController_updatePriceList"];
         trace?: never;
     };
+    "/api/parts-price-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PriceImportController_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/search": {
         parameters: {
             query?: never;
@@ -23459,11 +23475,11 @@ export interface components {
         };
         ResolvePartsPricesDto: {
             /** Format: uuid */
-            customer_id?: Record<string, never> | null;
+            customer_id?: string | null;
             /** @description Bill-to customer of the document; decides before customer_id. */
-            bill_to_customer_id?: Record<string, never> | null;
+            bill_to_customer_id?: string | null;
             /** @description Needed for the payer of warranty and internal lines. */
-            vehicle_id?: Record<string, never> | null;
+            vehicle_id?: string | null;
             cost_bearer?: components["schemas"]["CostBearer"] | null;
             part_ids: string[];
         };
@@ -23621,6 +23637,41 @@ export interface components {
             /** @description Newest valid_from of the prices in this list (YYYY-MM-DD). */
             newest_price_date: string | null;
             price_count: number;
+        };
+        PriceImportCountsDto: {
+            part_groups: number;
+            price_lists: number;
+            list_prices: number;
+            groups: number;
+            rules: number;
+            parts: number;
+            customers: number;
+        };
+        PriceImportIssueDto: {
+            /** @description File name without .csv. */
+            file: string;
+            /** @description Line in the file, the header being line 1. */
+            row: number;
+            reason: string;
+            value: string;
+        };
+        PriceImportOverlapDto: {
+            group_code: string;
+            first_sequence: number;
+            second_sequence: number;
+        };
+        PriceImportGroupCustomersDto: {
+            group_code: string;
+            customer_count: number;
+        };
+        PriceImportResultDto: {
+            /** @description False for a preview or when a row failed. */
+            applied: boolean;
+            counts: components["schemas"]["PriceImportCountsDto"];
+            errors: components["schemas"]["PriceImportIssueDto"][];
+            expired_rules: components["schemas"]["PriceImportIssueDto"][];
+            overlaps: components["schemas"]["PriceImportOverlapDto"][];
+            customers_per_group: components["schemas"]["PriceImportGroupCustomersDto"][];
         };
         CatalogExternalPartsItemDto: {
             externalId: string;
@@ -44187,6 +44238,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceListResponseDto"];
+                };
+            };
+        };
+    };
+    PriceImportController_run: {
+        parameters: {
+            query?: {
+                apply?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    parts_groups?: string;
+                    /** Format: binary */
+                    parts_price_lists?: string;
+                    /** Format: binary */
+                    parts_price_list_items?: string;
+                    /** Format: binary */
+                    parts_price_groups?: string;
+                    /** Format: binary */
+                    parts_price_rules?: string;
+                    /** Format: binary */
+                    parts?: string;
+                    /** Format: binary */
+                    customers?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceImportResultDto"];
                 };
             };
         };

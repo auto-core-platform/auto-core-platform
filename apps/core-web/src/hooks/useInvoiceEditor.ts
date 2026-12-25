@@ -1,3 +1,5 @@
+import type { PriceNoteProps } from '@/components/parts/PriceNote'
+import type { components } from '@/api/generated/openapi'
 import { useState, useMemo, useCallback } from 'react'
 import { generateId } from '@/lib/id'
 import type { Customer } from '../api/types'
@@ -23,6 +25,10 @@ export interface InvoiceEditorItem {
     /** Read-only: the discount stored on the draft line (e.g. taken over from a sales order). */
     line_discount_type?: DiscountType | null
     line_discount_value?: number | string | null
+    /** AUT-4354: set on a picked part so the server prices it; `MANUAL` once the price is typed over. */
+    price_source?: components['schemas']['PriceSource']
+    /** Why a picked part costs what it costs; shown under the line, never sent. */
+    price_note?: PriceNoteProps
 }
 
 /** Discount of one draft line in money; 0 for lines without a stored discount. */
@@ -137,9 +143,12 @@ export function useInvoiceEditor() {
                 !current.catalog_item_id &&
                 updates.description !== undefined &&
                 updates.description !== current.description
+            // A typed price is the user's own: the server keeps it instead of pricing the line.
+            const typedPrice = updates.unit_price !== undefined && updates.price_source === undefined
             newItems[index] = {
                 ...current,
                 ...updates,
+                ...(typedPrice && current.price_source ? { price_source: 'MANUAL' as const, price_note: undefined } : {}),
                 ...(loseDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
                 ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
             }

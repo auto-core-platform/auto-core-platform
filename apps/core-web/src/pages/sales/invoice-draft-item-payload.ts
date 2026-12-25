@@ -10,6 +10,7 @@ export function invoiceEditorLineToPayloadItem(
     | 'quantity'
     | 'unit_price'
     | 'tax_rate'
+    | 'price_source'
   >,
 ): CreateInvoicePayload['items'][number] {
   return {
@@ -21,5 +22,6 @@ export function invoiceEditorLineToPayloadItem(
     quantity: item.quantity,
     unitPrice: item.unit_price,
     taxRate: item.tax_rate,
+    ...(item.price_source ? { priceSource: item.price_source } : {}),
   }
 }

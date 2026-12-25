@@ -2709,7 +2709,10 @@
       "GENERAL": "Zeit: allgemein",
       "CHOSEN": "Zeit: gewählt"
     },
-    "addNeedsTime": "Erst eine Zeit wählen"
+    "addNeedsTime": "Erst eine Zeit wählen",
+    "discount": "Rabatt %",
+    "discountAria": "Rabatt in Prozent für {{name}}",
+    "discountValue": "Rabatt {{percent}} %"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",

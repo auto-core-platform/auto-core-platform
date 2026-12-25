@@ -11,12 +11,13 @@ import {
 } from 'class-validator';
 
 export class ResolvePartsPricesDto {
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
   @IsOptional()
   @IsUUID()
   customer_id?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
     nullable: true,
     description:
       'Bill-to customer of the document; decides before customer_id.',
@@ -26,6 +27,7 @@ export class ResolvePartsPricesDto {
   bill_to_customer_id?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
     nullable: true,
     description: 'Needed for the payer of warranty and internal lines.',
   })

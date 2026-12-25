@@ -35,6 +35,9 @@ export interface TaskLineItemInput {
   partExecutionStatus?: string | null
   standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
   standardTimeFitmentId?: string | null
+  lineDiscountPercent?: number
+  priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
+  priceGroupCode?: string | null
 }
 
 export function buildUiLineItems(
@@ -58,6 +61,9 @@ export function buildUiLineItems(
     taxReason: item.taxReason,
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
+    lineDiscountPercent: item.lineDiscountPercent,
+    priceSource: item.priceSource,
+    priceGroupCode: item.priceGroupCode,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
 }
@@ -76,12 +82,15 @@ function newLineFields({
   catalogItemId,
   standardTimeSource,
   standardTimeFitmentId,
+  priceSource,
 }: Pick<
   TaskLineItemInput,
-  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId'
+  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId' | 'priceSource'
 >): Partial<ReplaceWorkshopTaskLineItemPayload> {
   return {
     ...(type === 'PART' && catalogItemId ? { catalogItemId } : {}),
+    // The server prices a new part line unless the price is manual.
+    ...(type === 'PART' && catalogItemId && priceSource ? { priceSource } : {}),
     ...(standardTimeSource ? { standardTimeSource } : {}),
     ...(standardTimeFitmentId ? { standardTimeFitmentId } : {}),
   }
@@ -107,6 +116,8 @@ export function buildApiLineItemsPayload(
       standardTimeFitmentId,
       taxRate,
       taxReason,
+      lineDiscountPercent,
+      priceSource,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -119,6 +130,7 @@ export function buildApiLineItemsPayload(
         actualHours: actualHours ?? null,
         internalCostRate: internalCostRate ?? null,
         ...lineVatFields({ taxRate, taxReason }),
+        ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
       }
 
       if (id && !isClientTempLineItemId(id)) {
@@ -127,7 +139,7 @@ export function buildApiLineItemsPayload(
         // Only new lines send these; saved lines keep theirs on the server.
         Object.assign(
           payload,
-          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId }),
+          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource }),
         )
       }
 

@@ -20,7 +20,7 @@ function rangeIsInvalid(rule: PriceRuleDto): boolean {
   return rangeWithoutBasis || emptyRange;
 }
 
-function ruleIsInvalid(rule: PriceRuleDto): boolean {
+export function ruleIsInvalid(rule: PriceRuleDto): boolean {
   const emptyDates =
     !!rule.valid_from && !!rule.valid_to && rule.valid_from > rule.valid_to;
   // A price list only with the price list basis, and always with it.

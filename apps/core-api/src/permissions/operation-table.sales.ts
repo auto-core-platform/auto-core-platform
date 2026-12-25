@@ -590,6 +590,7 @@ export const SALES_OPERATIONS: OperationTable = {
   'MarginRuleController.patch': op('margin_rule.update', ADMINS, 'tenant'),
   'MarginRuleController.delete': op('margin_rule.delete', ADMINS, 'tenant'),
   // AUT-4354: resolving follows creating a document; reading follows customers and parts, writing is admin-only.
+  'PriceImportController.run': op('margin_rule.create', ADMINS, 'tenant'),
   'PartsPricingController.resolve': op(
     'invoice.draft.create',
     BACK_OFFICE,

@@ -1,8 +1,12 @@
+import { resolvePartsPrices, type ResolvedPartsPrice } from '@/api/parts-pricing'
+import type { components } from '@/api/generated/openapi'
+import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
+import { LineDiscountField } from './LineDiscountField'
 import { useEffect, useRef, useState } from 'react'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { partBrandDescription, stripLeadingNoBrand } from '@/lib/part-line-text'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
-import type { KeyboardEvent } from 'react'
+import type { Dispatch, KeyboardEvent, SetStateAction } from 'react'
 import { motion } from 'framer-motion'
 import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react'
 import type { TFunction } from 'i18next'
@@ -72,6 +76,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+type PriceSource = components['schemas']['PriceSource']
+
 export interface TaskLineItem {
   id: string
   type: WorkshopLineItemType
@@ -104,6 +110,10 @@ export interface TaskLineItem {
   returnLocationId?: string | null
   returnLocationLabel?: string | null
   onOrderQty?: number
+  /** AUT-4354: line discount in percent and why the part costs what it costs. */
+  lineDiscountPercent?: number
+  priceSource?: PriceSource
+  priceGroupCode?: string | null
 }
 
 export interface TaskLineItemEditorProps {
@@ -131,6 +141,9 @@ interface StagedLineItemDraft {
   timeReason?: StagedLaborTime['timeReason']
   hint?: LaborResolvedHint | null
   isResolving?: boolean
+  priceSource?: PriceSource
+  lineDiscountPercent?: number
+  priceNote?: PriceNoteProps
 }
 
 const STABLE_EMPTY_LABOR: CatalogLaborSearchItem[] = []
@@ -363,6 +376,7 @@ interface TaskLineItemRowProps {
   updateLaborActualHours: (id: string, hours: number | null) => void
   updateLineItemQuantity: (id: string, qty: number) => void
   updateLineItemUnitPrice: (id: string, price: number) => void
+  updateLineItemDiscount: (id: string, percent: number) => void
   updateLineItemVat: (id: string, vat: LineVat) => void
 }
 
@@ -463,6 +477,30 @@ function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity
   )
 }
 
+/** Discount and price group of a part line. */
+function LinePriceDetails({
+  item,
+  readOnly,
+  onDiscount,
+}: {
+  item: TaskLineItem
+  readOnly: boolean
+  onDiscount: (percent: number) => void
+}) {
+  const { t } = useTranslation('workshop')
+  if (item.type !== 'PART') return null
+  const percent = item.lineDiscountPercent ?? 0
+  return (
+    <>
+      <PriceNote groupCode={item.priceSource === 'MANUAL' ? null : item.priceGroupCode} />
+      {!readOnly && <LineDiscountField value={percent} lineName={lineName(item)} onCommit={onDiscount} />}
+      {readOnly && percent > 0 && (
+        <p className="text-xs text-muted-foreground">{t('taskLineEditor.discountValue', { percent })}</p>
+      )}
+    </>
+  )
+}
+
 /**
  * Below 30rem of editor width (an open task on a phone) each line is a stacked card instead of a table row, so
  * Menge and Einzelpreis stay on screen without sideways scrolling: type, number and delete on top, the description,
@@ -495,6 +533,7 @@ function TaskLineItemRow({
   updateLaborActualHours,
   updateLineItemQuantity,
   updateLineItemUnitPrice,
+  updateLineItemDiscount,
   updateLineItemVat,
 }: TaskLineItemRowProps) {
   return (
@@ -521,6 +560,7 @@ function TaskLineItemRow({
           <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
+          <LinePriceDetails item={item} readOnly={readOnly} onDiscount={(percent) => updateLineItemDiscount(item.id, percent)} />
           <LineVatField
             taxRate={item.taxRate}
             taxReason={item.taxReason}
@@ -583,6 +623,61 @@ function TaskLineItemRow({
       )}
     </TableRow>
   )
+}
+
+function stagedPrice(price: ResolvedPartsPrice): Partial<StagedLineItemDraft> {
+  const discount = Number(price.discount_percent)
+  return {
+    unitPrice: Number(price.unit_price),
+    priceSource: price.price_source,
+    lineDiscountPercent: discount > 0 ? discount : undefined,
+    priceNote: {
+      groupCode: price.price_group_code,
+      ruleName: price.rule_name,
+      belowCost: price.below_cost,
+      noPrice: price.no_price,
+    },
+  }
+}
+
+/** A part from stock is priced by the server. */
+function serverPricedDraft(catalogItemId: string | null | undefined): Pick<StagedLineItemDraft, 'priceSource'> {
+  return catalogItemId ? { priceSource: 'COMMON_PRICE' } : {}
+}
+
+/** The server's price for this customer while the part is still staged; it prices the line again on save. */
+async function showStagedPartPrice(
+  partId: string | null | undefined,
+  context: LaborResolveContext | undefined,
+  setDraft: Dispatch<SetStateAction<StagedLineItemDraft | null>>,
+) {
+  if (!partId) return
+  const [price] = await resolvePartsPrices({
+    customer_id: context?.customerId ?? null,
+    bill_to_customer_id: context?.billToCustomerId ?? null,
+    vehicle_id: context?.vehicleId ?? null,
+    part_ids: [partId],
+  }).catch(() => [])
+  if (price) setDraft((draft) => (draft?.catalogItemId === partId ? { ...draft, ...stagedPrice(price) } : draft))
+}
+
+function StagedPartPrice({ draft }: { draft: StagedLineItemDraft | null }) {
+  const { t } = useTranslation('workshop')
+  if (!draft?.priceSource) return null
+  return (
+    <div className="text-xs" data-testid="staged-part-price">
+      {formatCurrency(draft.unitPrice)}
+      {draft.lineDiscountPercent ? ` · ${t('taskLineEditor.discountValue', { percent: draft.lineDiscountPercent })}` : ''}
+      <PriceNote {...draft.priceNote} />
+    </div>
+  )
+}
+
+function stagedPriceFields({ priceSource, lineDiscountPercent }: StagedLineItemDraft) {
+  return {
+    ...(priceSource ? { priceSource } : {}),
+    ...(lineDiscountPercent ? { lineDiscountPercent } : {}),
+  }
 }
 
 function resolveAddDisabledReason(
@@ -720,7 +815,9 @@ export function TaskLineItemEditor({
       unitPrice: part.retailPrice ?? 0,
       label: `${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`,
       catalogItemId: part.catalogItemId ?? undefined,
+      ...serverPricedDraft(part.catalogItemId),
     })
+    void showStagedPartPrice(part.catalogItemId, laborContext, setStagedLineItem)
     setSearchQuery(`${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`)
     setDebouncedSearchQuery('')
     resetQty()
@@ -768,6 +865,7 @@ export function TaskLineItemEditor({
       qty: safeQty,
       unitPrice: stagedLineItem.unitPrice,
       catalogItemId: stagedLineItem.catalogItemId ?? null,
+      ...stagedPriceFields(stagedLineItem),
       ...buildLaborMetadata(stagedLineItem, safeQty, stagedLaborInternalCostRate),
     })
   }
@@ -790,7 +888,14 @@ export function TaskLineItemEditor({
     confirmStagedItem()
   }
 
-  const { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemVat, updateLaborActualHours, removeLineItem } =
+  const {
+    updateLineItemQuantity,
+    updateLineItemUnitPrice,
+    updateLineItemDiscount,
+    updateLineItemVat,
+    updateLaborActualHours,
+    removeLineItem,
+  } =
     useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
   const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } =
     useStagedLineRemove(lineItems, removeLineItem, onLineItemsChange)
@@ -873,6 +978,7 @@ export function TaskLineItemEditor({
           />
           <LaborTimeChoice draft={stagedLineItem} onChoose={chooseLaborTime} />
           <StagedLaborHint draft={stagedLineItem} />
+          <StagedPartPrice draft={stagedLineItem} />
         </div>
       )}
 
@@ -915,6 +1021,7 @@ export function TaskLineItemEditor({
                   updateLaborActualHours={updateLaborActualHours}
                   updateLineItemQuantity={updateLineItemQuantity}
                   updateLineItemUnitPrice={updateLineItemUnitPrice}
+                  updateLineItemDiscount={updateLineItemDiscount}
                   updateLineItemVat={updateLineItemVat}
                 />
               ))}

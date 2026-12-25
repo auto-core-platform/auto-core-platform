@@ -284,7 +284,7 @@ export class PartsPricingService {
   }
 
   /** Keeps rule ids; a removed rule that a line used is deactivated, not deleted. */
-  private async replaceRules(
+  async replaceRules(
     tx: Prisma.TransactionClient,
     tenantId: string,
     groupId: string,

@@ -832,5 +832,10 @@
   },
   "pdfPreview": {
     "openInNewTab": "In neuem Tab öffnen"
+  },
+  "partsPrice": {
+    "group": "Preisgruppe {{code}}",
+    "belowCost": "Unter dem Einkaufspreis",
+    "noPrice": "Kein Preis hinterlegt"
   }
 }

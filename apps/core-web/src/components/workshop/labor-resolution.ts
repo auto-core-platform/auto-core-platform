@@ -10,6 +10,8 @@ export function laborQtyText(hours: number | null): string {
 export interface LaborResolveContext {
   vehicleId?: string | null
   customerId?: string | null
+  /** Invoice recipient, whose parts price group decides before the customer's. */
+  billToCustomerId?: string | null
   /** Service date (ISO `yyyy-MM-dd`) that selects the price-group rate; empty = today. */
   date?: string | null
 }
