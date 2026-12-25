@@ -1,9 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import {
-  encryptSecretEnvelope,
-  resolveSecretKek,
-  secretEnvelopeContext,
-} from '../common/crypto/secret-envelope.js';
+import { resolveSecretKek } from '../common/crypto/secret-envelope.js';
 import type { EInvoiceValidationEvidence } from '../finance/einvoice/einvoice-validator.client.js';
 import { E_INVOICE_UNIT_MAPPING_VERSION } from '../finance/einvoice/einvoice-units.js';
 import { hashInvoiceSnapshot } from '../invoices/invoice-snapshot-hash.js';
@@ -26,6 +22,7 @@ import {
   assertEInvoiceIssuanceAllowed,
   type EInvoiceIssuanceInput,
 } from './e-invoice-issuance.gate.js';
+import { sealEInvoiceStage } from './e-invoice-stage.js';
 
 /** What the lock-free preflight proved about one candidate. Built on the server only. */
 export type EInvoicePreflight = {
@@ -59,14 +56,13 @@ export type EInvoiceStaging = {
 function stagedXml(tenantId: string, documentId: string, xml: Buffer) {
   const kek = resolveSecretKek();
   if (!kek) throw eInvoiceValidatorUnavailable();
-  return Buffer.from(
-    encryptSecretEnvelope(
-      xml.toString('utf8'),
-      secretEnvelopeContext('e-invoice-stage', tenantId, documentId),
-      kek,
-    ),
-    'utf8',
-  );
+  return sealEInvoiceStage({
+    tenantId,
+    documentId,
+    kind: 'XML',
+    bytes: xml,
+    kek,
+  });
 }
 
 async function persistStaging(
@@ -131,6 +127,7 @@ export async function openEInvoiceCommit(
   const structured = await assertEInvoiceIssuanceAllowed(tx, {
     ...gate,
     structuredInvoice: true,
+    hasTradeIn: Boolean(prepared.snapshot.in_kind_offset),
   });
   if (!structured && !preflight) {
     return { seal: () => prepared.snapshot, persist: () => Promise.resolve() };

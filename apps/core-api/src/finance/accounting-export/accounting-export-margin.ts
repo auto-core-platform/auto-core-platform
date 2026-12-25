@@ -82,7 +82,7 @@ function readMarginLines(lineGrosses: string[]): MarginLines | null {
     : null;
 }
 
-const TRADE_IN_ACCOUNT_MISSING_MESSAGE =
+export const TRADE_IN_ACCOUNT_MISSING_MESSAGE =
   'The trade-in account (marginScheme.tradeInAccount) is not configured for this export profile.';
 
 /**

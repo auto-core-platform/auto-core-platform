@@ -304,11 +304,6 @@
     "public": true,
     "note": "AUT-4418: why the traded-in car cannot be returned with a sale take-back."
   },
-  "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
-    "en": "Vehicle sale standard trade in unsupported.",
-    "de": "Bei Regelbesteuerung ist keine Inzahlungnahme auf der Rechnung möglich.",
-    "public": true
-  },
   "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
     "en": "Vehicle sale tax basis unconfirmed.",
     "de": "Bitte zuerst den Steuerfall im Ankauf speichern.",

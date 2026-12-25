@@ -9405,6 +9405,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/standard-fees/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Standard fees of the active site, for orders */
+        get: operations["StandardFeeController_listAvailable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/standard-fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Standard fees of a company (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["StandardFeeController_list"];
+        put?: never;
+        /** Create a standard fee (OWNER/ADMIN) */
+        post: operations["StandardFeeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/standard-fees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change or hide a standard fee (OWNER/ADMIN) */
+        patch: operations["StandardFeeController_update"];
+        trace?: never;
+    };
     "/api/me/permissions": {
         parameters: {
             query?: never;
@@ -19535,6 +19587,10 @@ export interface components {
             packageVersionId?: string | null;
             /** @description Lines added by one package share this id. */
             packageGroupId?: string | null;
+            /** @description ACP added this standard fee line and nobody changed it since. */
+            standardFeeAuto?: boolean;
+            /** @description Standard fee behind a fee line. */
+            standardFeeId?: string;
         };
         WorkshopTaskResponseDto: {
             id: string;
@@ -20187,6 +20243,11 @@ export interface components {
              * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
              */
             catalogItemId?: string;
+            /**
+             * Format: uuid
+             * @description Standard fee of a new FEE line picked from the line search.
+             */
+            standardFeeId?: string;
             standardAw?: number;
             /**
              * @description Where the time of a new LABOR line comes from; kept unchanged on existing lines.
@@ -25665,6 +25726,62 @@ export interface components {
             /** @example true */
             deleted: boolean;
         };
+        AvailableStandardFeeDto: {
+            id: string;
+            name: string;
+            /** @description Net price at the active site. */
+            netPrice: number;
+            taxRate: number;
+        };
+        StandardFeeTriggerResponseDto: {
+            /** @enum {string} */
+            kind: "LABOR_OPERATION" | "LABOR_CATEGORY" | "PART" | "PART_REVENUE_GROUP";
+            /** @description Labor operation, labor category, part or revenue group id of the trigger. */
+            refId: string;
+            label: string;
+        };
+        StandardFeeSiteSettingDto: {
+            /** Format: uuid */
+            siteId: string;
+            /** @description Own net price of the site; null keeps the company price. */
+            netPrice?: number | null;
+            /** @description The fee is switched off at this site. */
+            disabled: boolean;
+        };
+        StandardFeeResponseDto: {
+            id: string;
+            legalEntityId: string;
+            name: string;
+            netPrice: number;
+            taxRate: number;
+            revenueGroupId: number | null;
+            /** @enum {string} */
+            chargeBasis: "PER_ORDER" | "PER_PIECE" | "PER_UNIT";
+            triggers: components["schemas"]["StandardFeeTriggerResponseDto"][];
+            siteSettings: components["schemas"]["StandardFeeSiteSettingDto"][];
+            isActive: boolean;
+        };
+        StandardFeeTriggerDto: {
+            /** @enum {string} */
+            kind: "LABOR_OPERATION" | "LABOR_CATEGORY" | "PART" | "PART_REVENUE_GROUP";
+            /** @description Labor operation, labor category, part or revenue group id of the trigger. */
+            refId: string;
+        };
+        CreateStandardFeeDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            name: string;
+            netPrice: number;
+            /** @description VAT rate in percent of the company country. */
+            taxRate: number;
+            revenueGroupId?: number | null;
+            /** @enum {string} */
+            chargeBasis: "PER_ORDER" | "PER_PIECE" | "PER_UNIT";
+            triggers?: components["schemas"]["StandardFeeTriggerDto"][];
+            siteSettings?: components["schemas"]["StandardFeeSiteSettingDto"][];
+            /** @description False hides the fee. */
+            isActive?: boolean;
+        };
         /**
          * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
          * @enum {string}
@@ -26618,6 +26735,10 @@ export interface components {
             control: string | null;
             difference: string | null;
         };
+        ImportOpeningOtherDateDto: {
+            rows: number;
+            cutover_dates: string[];
+        };
         ImportDocumentTotalsAmountsDto: {
             row_count: number;
             /** @description Net total (two decimals; signed for a difference). */
@@ -26713,6 +26834,8 @@ export interface components {
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
             supplier_offer_only?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
+            /** @description Stock opening dry run: rows refused because an opening of another cutover date is still in stock. */
+            opening_other_date?: components["schemas"]["ImportOpeningOtherDateDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
             open_orders?: components["schemas"]["ImportOpenOrderCheckDto"];
@@ -47585,6 +47708,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BayDeactivationImpactDto"];
+                };
+            };
+        };
+    };
+    StandardFeeController_listAvailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableStandardFeeDto"][];
+                };
+            };
+        };
+    };
+    StandardFeeController_list: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardFeeResponseDto"][];
+                };
+            };
+        };
+    };
+    StandardFeeController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStandardFeeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardFeeResponseDto"];
+                };
+            };
+        };
+    };
+    StandardFeeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStandardFeeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardFeeResponseDto"];
                 };
             };
         };

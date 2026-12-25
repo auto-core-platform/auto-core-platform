@@ -366,6 +366,13 @@
       "serverConfirmedReason": "Price group codes are unique per tenant; the server validates the code and answers with the saved group before the list shows it."
     },
     {
+      "operationId": "standard-fee.save",
+      "owningHook": "useSaveStandardFee",
+      "sourceFile": "api/standard-fees.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the VAT rate, revenue group, triggers and sites and answers with the saved fee before the list shows it."
+    },
+    {
       "operationId": "labor.operation.save",
       "owningHook": "useSaveLaborOperation",
       "sourceFile": "api/labor.ts",
