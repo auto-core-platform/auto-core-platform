@@ -43,6 +43,7 @@ import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { useHistoryReveal } from '@/components/hr/useHistoryReveal'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
 import { shiftReviewNotes } from '@/components/hr/shift-review'
+import { ClockEmployeeSelect } from '@/components/hr/ClockEmployeeSelect'
 import { AttendanceViewSwitch } from '@/components/hr/AttendanceViewSwitch'
 import { MonthAttendanceSection } from '@/components/hr/MonthAttendanceSection'
 import { MyAttendanceSection } from '@/components/hr/MyAttendanceSection'
@@ -746,23 +747,12 @@ type ManagerPunchControlsProps = {
 function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps) {
   return (
     <div className='flex flex-wrap items-end gap-3 max-sm:flex-col max-sm:items-stretch max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11' data-testid='hr-clock-manager-actions'>
-      <div className='space-y-1'>
-        <label htmlFor='attendance-employee' className='text-sm font-medium'>{t('clock.employee')}</label>
-        <select data-list-filter
-          id='attendance-employee'
-          value={selection.selectedEmployeeId}
-          disabled={selection.isEmployeesLoading}
-          onChange={(event) => selection.setSelectedEmployeeId(event.target.value)}
-          className='flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base max-lg:min-h-11 pointer-coarse:min-h-11 sm:w-auto sm:min-w-48 md:text-sm'
-        >
-          {!selection.selectedEmployeeId ? <option value='' disabled>{t('clock.employeeNotFound.placeholder')}</option> : null}
-          {selection.employeeOptions.map((employee) => (
-            <option key={employee.id} value={employee.id}>
-              {employee.isActive ? employee.name : `${employee.name} (${t('clock.inactiveSuffix')})`}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ClockEmployeeSelect
+        employees={selection.employeeOptions}
+        value={selection.selectedEmployeeId}
+        disabled={selection.isEmployeesLoading}
+        onChange={selection.setSelectedEmployeeId}
+      />
       <AttendancePunchBar
         state={selection.state ?? 'CLOCKED_OUT'}
         statusLabel={selection.state ? undefined : t('clock.unavailable')}

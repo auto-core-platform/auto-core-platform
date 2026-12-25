@@ -85,6 +85,7 @@ export const settingsGroups = [
     pages: [
       'settings/finance',
       'settings/legal-entities',
+      'settings/cash-registers',
       'settings/document-branding',
       'settings/revenue-groups',
     ],

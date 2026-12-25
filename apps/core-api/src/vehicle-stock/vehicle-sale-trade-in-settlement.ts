@@ -1,14 +1,9 @@
 import { InvoiceStatus, PaymentMethod, PaymentStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
-import {
-  bindStatusUpdateMany,
-  guardedStatusUpdate,
-} from '../common/utils/status-transition.js';
 
 /**
  * Books the trade-in car as a settled part payment of the sale invoice (AUT-3583): the invoice keeps the
- * full sale price and only its open amount drops. With nothing left to pay the invoice is PAID.
- * Returns the invoice status afterwards.
+ * full sale price and only its open amount drops.
  */
 export async function settleWithTradeIn(
   tx: Prisma.TransactionClient,
@@ -18,9 +13,8 @@ export async function settleWithTradeIn(
     ownership: { siteId: string; legalEntityId: string };
     recordedByUserId: string | undefined;
     allowance: Prisma.Decimal;
-    amountDue: Prisma.Decimal;
   },
-): Promise<InvoiceStatus> {
+): Promise<void> {
   const key = `trade-in-offset:${input.invoiceId}`;
   await tx.payment.create({
     data: {
@@ -39,13 +33,4 @@ export async function settleWithTradeIn(
       bank_reopen_status: InvoiceStatus.FINALIZED,
     },
   });
-  if (!input.amountDue.isZero()) return InvoiceStatus.FINALIZED;
-  await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
-    id: input.invoiceId,
-    tenantId: input.tenantId,
-    from: InvoiceStatus.FINALIZED,
-    to: InvoiceStatus.PAID,
-    conflictMessage: 'Invoice was already transitioned by another request',
-  });
-  return InvoiceStatus.PAID;
 }

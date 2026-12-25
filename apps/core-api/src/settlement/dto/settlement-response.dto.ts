@@ -168,6 +168,11 @@ class BankPaymentHistoryItemDto {
   })
   manual!: boolean;
 
+  @ApiPropertyOptional({
+    description: 'True for a reservation deposit credited at invoice issue.',
+  })
+  deposit?: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   reversalReason!: string | null;
 
@@ -194,7 +199,13 @@ export class SettlementResponseDto {
   invoiceStatus!: string;
 
   @ApiPropertyOptional({
-    enum: ['OFF', 'UNKNOWN', 'REQUIRED_EXTERNAL_KASSE', 'REQUIRED_ACP_RKSV'],
+    enum: [
+      'OFF',
+      'UNKNOWN',
+      'REQUIRED_EXTERNAL_KASSE',
+      'REQUIRED_ACP_RKSV',
+      'REQUIRED_ACP_TSE',
+    ],
   })
   rksvMode?: string;
 

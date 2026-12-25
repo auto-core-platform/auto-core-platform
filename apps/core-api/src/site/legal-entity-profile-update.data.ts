@@ -50,6 +50,10 @@ export function buildLegalEntityProfileUpdateData(
     data.rksv_mode = dto.rksvMode;
   }
 
+  if (dto.vatTaxation !== undefined) {
+    data.vat_taxation = dto.vatTaxation;
+  }
+
   return data;
 }
 

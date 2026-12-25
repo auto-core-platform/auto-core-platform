@@ -6,6 +6,7 @@ import {
   VehicleSaleStatus,
   WarrantyClaimStatus,
   WorkshopOrderPurpose,
+  VehicleDepositStatus,
   WorkshopOrderStatus,
 } from '@prisma/client';
 import {
@@ -78,6 +79,7 @@ export type ErasureBlockerPrismaClient = Pick<
   | 'invoice'
   | 'legacyDocument'
   | 'vehicle'
+  | 'vehicleDeposit'
   | 'workshopOrder'
   | 'salesOrder'
   | 'vehicleSale'
@@ -208,7 +210,24 @@ async function checkVehicleDepositBlockers(
     },
   });
 
-  return vehicles.map((vehicle) => ({
+  // AUT-4444: a deposit kept as customer credit is still owed to the customer.
+  const kept = await client.vehicleDeposit.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      status: VehicleDepositStatus.CUSTOMER_CREDIT,
+    },
+    select: { id: true, amount: true },
+  });
+  const keptCredits: ErasureBlockerItem[] = kept.map((deposit) => ({
+    category: 'OPEN_CREDIT',
+    id: deposit.id,
+    reference: deposit.id,
+    amount: deposit.amount.toFixed(2),
+    currency: 'EUR',
+  }));
+
+  const reserved: ErasureBlockerItem[] = vehicles.map((vehicle) => ({
     category: 'OPEN_CREDIT',
     id: vehicle.id,
     reference: vehicle.plate ?? vehicle.vin ?? vehicle.id,
@@ -217,6 +236,7 @@ async function checkVehicleDepositBlockers(
       .toFixed(2),
     currency: 'EUR',
   }));
+  return [...reserved, ...keptCredits];
 }
 
 /** Every issued invoice of the completed order is credited in full, so nothing of it counts as billed. */

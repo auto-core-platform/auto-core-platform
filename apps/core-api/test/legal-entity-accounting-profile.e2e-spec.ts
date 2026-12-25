@@ -40,8 +40,12 @@ describe('Legal entity accounting profile (e2e)', () => {
   });
 
   afterEach(async () => {
-    await cleanupTestTenantGraph(prisma, tenantA.tenantId).catch(() => undefined);
-    await cleanupTestTenantGraph(prisma, tenantB.tenantId).catch(() => undefined);
+    await cleanupTestTenantGraph(prisma, tenantA.tenantId).catch(
+      () => undefined,
+    );
+    await cleanupTestTenantGraph(prisma, tenantB.tenantId).catch(
+      () => undefined,
+    );
   });
 
   afterAll(async () => {
@@ -96,6 +100,57 @@ describe('Legal entity accounting profile (e2e)', () => {
     expect(response.body.client_number).toBe('1');
     expect(response.body.version).toBe(2);
     expect(response.body.mapping_readiness.is_ready).toBe(false);
+  });
+
+  it('AUT-4535: saves the date of supply switch, and readiness stops hinting at it', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
+    const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantA.tenantId },
+    });
+    await tenantPrisma.legalEntity.update({
+      where: { id: entity.id },
+      data: { country_iso: 'DE' },
+    });
+    const url = `/legal-entities/${entity.id}/accounting-profile`;
+    const patch = (body: object) =>
+      request(app.getHttpServer())
+        .patch(url)
+        .set('Authorization', authHeader(tenantA))
+        .send(body)
+        .expect(200);
+    // Any valid range will do: the hint does not depend on the documents.
+    const day = entity.createdAt.toISOString().slice(0, 10);
+    const supplyPeriodOff = async () => {
+      const response = await request(app.getHttpServer())
+        .get('/finance/accounting-export-readiness')
+        .query({
+          legalEntityId: entity.id,
+          dateFrom: day,
+          dateTo: day,
+        })
+        .set('Authorization', authHeader(tenantA))
+        .expect(200);
+      return response.body.exportProfile.supplyPeriodOff as boolean;
+    };
+    const initial = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', authHeader(tenantA))
+      .expect(200);
+    expect(await supplyPeriodOff()).toBe(true);
+
+    const on = await patch({
+      expectedVersion: initial.body.version,
+      serializerParams: { datev: { writeSupplyPeriod: true } },
+    });
+    expect(on.body.serializer_params.datev.writeSupplyPeriod).toBe(true);
+    expect(await supplyPeriodOff()).toBe(false);
+
+    const off = await patch({
+      expectedVersion: on.body.version,
+      serializerParams: { datev: { writeSupplyPeriod: false } },
+    });
+    expect(off.body.serializer_params.datev?.writeSupplyPeriod).toBeUndefined();
+    expect(await supplyPeriodOff()).toBe(true);
   });
 
   it('drops incomplete mapping rules while saving other profile fields', async () => {

@@ -463,6 +463,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'ReceivablesController.deposits': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'ReceivablesController.payBackDeposit': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'ReceivablesController.exportCsv': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
@@ -507,6 +519,28 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'AccountingExportReadinessController.drafts': op(
     'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'AccountingExportNotExportedController.summary': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'AccountingExportNotExportedController.items': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'AccountingExportNotExportedController.mark': op(
+    'accounting_export.create',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'AccountingExportNotExportedController.unmark': op(
+    'accounting_export.create',
     ADMINS_ACCOUNTING,
     'tenant',
   ),

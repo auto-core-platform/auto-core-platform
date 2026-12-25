@@ -30,6 +30,7 @@ export function toRenderableInvoiceSnapshot(
     ...(snapshot.in_kind_offset
       ? { in_kind_offset: snapshot.in_kind_offset }
       : {}),
+    ...(snapshot.deposit_paid ? { deposit_paid: snapshot.deposit_paid } : {}),
     customer: snapshot.customer,
     ...(snapshot.ordering_customer
       ? { ordering_customer: snapshot.ordering_customer }

@@ -15,6 +15,7 @@ import {
 export type JournalScope = {
   tenantId: string;
   siteIds: string[];
+  legalEntityId?: string;
   method?: PaymentMethod;
 };
 
@@ -43,7 +44,7 @@ export function loadJournalSources(
   prisma: PrismaService,
   scope: JournalScope,
   period: JournalPeriod,
-  take: number,
+  take?: number,
 ): Promise<JournalSource[]> {
   return prisma.payment.findMany({
     where: {
@@ -51,6 +52,7 @@ export function loadJournalSources(
       site_id: { in: scope.siteIds },
       status: { in: [...JOURNAL_STATUSES] },
       ...(scope.method ? { method: scope.method } : {}),
+      ...(scope.legalEntityId ? { legal_entity_id: scope.legalEntityId } : {}),
       OR: periodWhere(period),
     },
     select: {
@@ -84,6 +86,7 @@ function detailSelect(tenantId: string) {
   return {
     id: true,
     status: true,
+    site_id: true,
     transfer_reference: true,
     external_receipt_number: true,
     bank_transaction: { select: { reference_text: true } },

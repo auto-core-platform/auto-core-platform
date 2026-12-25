@@ -99,6 +99,7 @@ for (const viewport of viewports) {
         },
       );
 
+      await page.route(AutoCorePage.apiRouteMatcher('/api/labor/price-groups'), (route) => route.fulfill({ json: { data: [] } })); // free-text labor rate (AUT-4461)
       await workshop.gotoOrder(WORKSHOP_ORDER_ID);
       await workshop.openTask('General Inspection');
       await workshop.searchCatalog('brake');

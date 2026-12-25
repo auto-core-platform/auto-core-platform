@@ -3,7 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
-status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); not implemented"
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), no payment yet"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -13,7 +13,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; nothing here is implemented yet.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; only slice 1 is implemented.
 
 ## User Stories
 
@@ -46,7 +46,7 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 | 7 | Accounting export of the register | 5 |
 | 8 | Deposits | 3, AUT-4444 |
 
-Before the first cutover of a real site these slices are finished: in Germany 1 to 7; in Austria 1, 4, 5 and 7 together with AT 1 to AT 3.
+Before the first cutover of a real site where ACP is the register, these slices are finished: in Germany 1 to 7; in Austria 1, the shared part of 3, 4, 5 and 7, together with AT 1 to AT 3.
 
 ## Slice 1: Mode and Data Model
 
@@ -65,7 +65,7 @@ Before the first cutover of a real site these slices are finished: in Germany 1 
 
 - In every movement the sum of the lines equals the sum of the tenders.
 - `payments` gets the nullable column `cash_movement_id`. There is one payment row per invoice **and** payment kind, because `Payment.method` has one value. Its idempotency key is the key of the movement plus a running number. Cash is assigned first, to the invoices in the order shown.
-- From `PENDING` on, amounts, times, references and request of a movement never change, and no row is deleted. Only the signing state (along the table in slice 3), the answer, the closing number, the export state and one late TSE answer are filled in. Austria: a request rejected by the provider may get a second version, see the [Austrian spec](austrian-cash-register.md).
+- As soon as a movement has left `DRAFT` (also into `CANCELLED` or `NOT_REQUIRED`), amounts, times, references and request of it never change, and no row is deleted. Only the signing state (along the table in slice 3), the answer, the closing number, the export state and one late TSE answer are filled in. Austria: a request rejected by the provider may get a second version, see the [Austrian spec](austrian-cash-register.md).
 - Every table has `tenant_id` and the site.
 - **After a restore of the database** a movement number that was already signed must not be used again. A register that signed anything after the restore point is therefore taken out of use at the provider and replaced by a new register with a new serial number.
 - Setting the mode asks how the company is taxed. For a company taxed on payments received (§ 20 UStG) the mode is refused with a clear message.
@@ -202,6 +202,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 ## Slice 8: Deposits
 
 - After AUT-4444. A deposit needs a customer; order and stock car are optional.
+- A stock-car deposit is recorded on the reservation (AUT-4444: received day, payment type, person) and credited to the sale invoice. It is already a payment there and must not be booked a second time; accounting lists open ones on the open items page.
 - **Until this slice is finished, the register takes no deposit**, in both countries. The customer pays it by bank transfer, accounting books it, and the order carries a note with the amount. "Other money in" must not be used for it. A site that needs deposits at the counter goes live only after this slice.
 - Business case `Anzahlungseinstellung`. The final invoice is written outside the register and deducts the deposit there. Whether the register then also needs a movement `Anzahlungsaufloesung` is decided with this slice and asked in AUT-4493.
 - VAT of a deposit: the rate of the later sale. For a margin-scheme car the assumption is 0 % on the register receipt, because the margin is not known yet. This is an open point for the tax adviser (AUT-4493).
