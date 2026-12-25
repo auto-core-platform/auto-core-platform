@@ -16,7 +16,10 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
+import { restoreEnv } from './support/estimate-test-app.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { asBinary } from './support/binary-response.js';
+import { readPdfText } from './pdf-text-test-utils.js';
 import {
   cleanupTestUsers,
   createTenantAwarePrisma,
@@ -61,15 +64,11 @@ describe('Workshop estimate PDF (e2e)', () => {
   const adminAuth = () => ({ Authorization: `Bearer ${adminToken}` });
 
   function getPdf(versionId: string, token = adminToken) {
-    return api()
-      .get(`/api/workshop/estimates/${versionId}/pdf`)
-      .set('Authorization', `Bearer ${token}`)
-      .buffer(true)
-      .parse((res, callback) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk: Buffer) => chunks.push(chunk));
-        res.on('end', () => callback(null, Buffer.concat(chunks)));
-      });
+    return asBinary(
+      api()
+        .get(`/api/workshop/estimates/${versionId}/pdf`)
+        .set('Authorization', `Bearer ${token}`),
+    );
   }
 
   function signedTask(
@@ -452,12 +451,16 @@ describe('Workshop estimate PDF (e2e)', () => {
     try {
       const rendersBefore = renderSpy.mock.calls.length;
 
-      const preview = await api()
-        .get(`/api/workshop/estimates/${versionId}/preview`)
-        .set(adminAuth())
-        .expect(200);
-      expect(preview.body.html).toContain('draft-watermark');
-      expect(preview.body.html).toContain('[fehlt]');
+      const preview = await asBinary(
+        api()
+          .get(`/api/workshop/estimates/${versionId}/preview`)
+          .set(adminAuth()),
+      ).expect(200);
+      expect(preview.headers['content-type']).toBe('application/pdf');
+      expect(preview.headers['cache-control']).toBe('no-store');
+      const { text } = await readPdfText(preview.body as Buffer);
+      expect(text).toContain('ENTWURF');
+      expect(text).toContain('[fehlt]');
 
       const refused = await api()
         .post(`/api/workshop/estimates/${versionId}/send`)
@@ -482,11 +485,14 @@ describe('Workshop estimate PDF (e2e)', () => {
     }
   });
 
-  it('refuses a TECH session and another tenant on the PDF request and the download', async () => {
+  it('refuses a TECH session and another tenant on the preview, the PDF request and the download', async () => {
     const versionId = await createDraftEstimate();
-    await sendVersion(versionId);
     const tech = { Authorization: `Bearer ${await createTechToken()}` };
     const other = { Authorization: `Bearer ${otherAdminToken}` };
+    const preview = `/api/workshop/estimates/${versionId}/preview`;
+    await api().get(preview).set(tech).expect(403);
+    await api().get(preview).set(other).expect(404);
+    await sendVersion(versionId);
 
     await api()
       .post(`/api/workshop/estimates/${versionId}/pdf`)
@@ -630,11 +636,3 @@ describe('Workshop estimate PDF (e2e)', () => {
     }
   });
 });
-
-function restoreEnv(name: string, value: string | undefined): void {
-  if (value === undefined) {
-    delete process.env[name];
-  } else {
-    process.env[name] = value;
-  }
-}

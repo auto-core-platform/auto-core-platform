@@ -12,7 +12,10 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
+import {
+  resolveLineTaxRate,
+  type LineTaxContext,
+} from '../invoices/line-tax-rate.js';
 import { convertGrossUnitPriceToNet } from '../invoices/invoice-snapshot-v2.js';
 import {
   isActiveSlice,
@@ -26,6 +29,7 @@ import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
 } from './workshop-line-item-type.helpers.js';
+import { auditChosenLaborTimes } from './workshop-labor-time-audit.js';
 
 export interface DeleteLineItemsContext {
   tx: Prisma.TransactionClient;
@@ -154,9 +158,10 @@ export async function incrementTaskLineItemsVersion(
     data: { line_items_version: { increment: 1 } },
   });
   if (versionUpdate.count !== 1) {
-    throw new ConflictException(
-      'Workshop task line items changed; please reload and retry',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT',
+      message: 'Workshop task line items changed; please reload and retry',
+    });
   }
 }
 
@@ -181,10 +186,14 @@ export async function validateSubmittedLineItemIds(
       },
       select: {
         id: true,
+        type: true,
         quantity: true,
         unit_price: true,
+        gross_unit_price: true,
+        tax_rate: true,
         part_execution_status: true,
         catalog_item_id: true,
+        item_no: true,
       },
     })) ?? [];
 
@@ -258,6 +267,24 @@ export function assertSubmittedQuantitiesPositive(
 ): void {
   if (dto.items.some((item) => item.qty < 0.001)) {
     throw new BadRequestException('qty must not be less than 0.001');
+  }
+}
+
+/** The DTO lets an existing line pass without a number; only a line stored that way may keep it empty. */
+export function assertEmptyItemNoUnchanged(
+  existingItems: Array<{ id: string; item_no: string }>,
+  dto: ReplaceWorkshopTaskLineItemsDto,
+): void {
+  const storedWithout = new Set(
+    existingItems.filter((item) => item.item_no === '').map((item) => item.id),
+  );
+  const refused = dto.items.findIndex(
+    (item) => item.itemNo === '' && !storedWithout.has(item.id ?? ''),
+  );
+  if (refused >= 0) {
+    throw new BadRequestException([
+      `items.${refused}.itemNo should not be empty`,
+    ]);
   }
 }
 
@@ -376,6 +403,7 @@ function assertSingleLineDemand(
   requestedQuantity: Prisma.Decimal,
   reservationHistory: LineReservationSummary[],
   activeStatuses: Set<PartsReservationStatus>,
+  options?: { isDeleted?: boolean; returnLocationId?: string },
 ): void {
   const lineReservations = reservationHistory.filter(
     (reservation) => reservation.workshop_task_line_item_id === lineId,
@@ -385,6 +413,20 @@ function assertSingleLineDemand(
       sum.add(new Prisma.Decimal(reservation.quantity_consumed)),
     new Prisma.Decimal(0),
   );
+  if (requestedQuantity.lessThan(consumedQuantity)) {
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
+      message:
+        'Consumed parts must have their issue undone before reducing quantity or removing the line',
+    });
+  }
+  if (
+    options?.isDeleted &&
+    options?.returnLocationId &&
+    consumedQuantity.eq(0)
+  ) {
+    return;
+  }
   const activeCommitment = calculateLineActiveCommitment(
     lineReservations,
     activeStatuses,
@@ -398,9 +440,11 @@ function assertSingleLineDemand(
   );
 
   if (requestedQuantity.lessThan(minimumQuantity)) {
-    throw new ConflictException(
-      'Workshop line quantity cannot be reduced below allocated or consumed demand',
-    );
+    throw new ConflictException({
+      code: 'WORKSHOP_LINE_HAS_STAGED_PARTS',
+      message:
+        'Workshop line quantity cannot be reduced below allocated or consumed demand',
+    });
   }
 }
 
@@ -428,6 +472,10 @@ export function assertLineQuantityDemand(
       requestedQuantity,
       reservationHistory,
       activeStatuses,
+      {
+        isDeleted: !submittedQuantities.has(line.id),
+        returnLocationId: dto.returnLocationId,
+      },
     );
   }
 }
@@ -548,11 +596,25 @@ function toDecimalOrNull(
 function workshopLinePrice(
   item: SubmittedLineItem,
   previousPrice?: Prisma.Decimal,
+  tax?: LineTaxContext,
+  storedRate?: Prisma.Decimal | null,
 ) {
   if (item.grossUnitPrice != null) {
+    // The database recomputes the net price from the rate it stores for the line (AUT-4368).
+    const ownRate = item.taxRate ?? storedRate;
+    if (ownRate == null && !tax) {
+      throw new Error('A gross price needs the VAT rate of the line');
+    }
+    const rate =
+      ownRate == null
+        ? resolveLineTaxRate(
+            { type: resolveWorkshopLineItemType(item.type) },
+            tax!,
+          )
+        : new Prisma.Decimal(ownRate);
     const gross = new Prisma.Decimal(item.grossUnitPrice);
     return {
-      unit_price: convertGrossUnitPriceToNet(gross, DEFAULT_VAT_RATE),
+      unit_price: convertGrossUnitPriceToNet(gross, rate),
       gross_unit_price: gross,
     };
   }
@@ -566,11 +628,72 @@ function workshopLinePrice(
   };
 }
 
+type StoredLine = {
+  id: string;
+  type: WorkshopLineItemType;
+  quantity: Prisma.Decimal;
+  unit_price: Prisma.Decimal;
+  gross_unit_price: Prisma.Decimal | null;
+  tax_rate?: Prisma.Decimal | null;
+};
+
+function keepsStoredPrice(line: StoredLine, item: SubmittedLineItem): boolean {
+  const { grossUnitPrice } = item;
+  // Without any rate the net price cannot be worked back: compare the gross price itself.
+  if (grossUnitPrice != null && (item.taxRate ?? line.tax_rate) == null) {
+    return !!line.gross_unit_price?.equals(grossUnitPrice);
+  }
+  const price = workshopLinePrice(item, undefined, undefined, line.tax_rate);
+  if (!line.unit_price.equals(price.unit_price.toDecimalPlaces(2)))
+    return false;
+  if (price.gross_unit_price == null || line.gross_unit_price == null)
+    return true;
+  return line.gross_unit_price.equals(price.gross_unit_price);
+}
+
+function isRepricedOrRemoved(
+  line: StoredLine,
+  item: SubmittedLineItem | undefined,
+): boolean {
+  if (!item) return true;
+  if (!line.quantity.equals(item.qty) || !keepsStoredPrice(line, item))
+    return true;
+  return item.taxRate !== undefined && !line.tax_rate?.equals(item.taxRate);
+}
+
+/** Stored part lines that the submitted list would remove, or change in quantity, price or VAT rate (AUT-4393). */
+export function repricedOrRemovedPartLineIds(
+  existingItems: StoredLine[],
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+): string[] {
+  const submitted = new Map(items.map((item) => [item.id, item]));
+  return existingItems
+    .filter((line) => line.type === WorkshopLineItemType.PART)
+    .filter((line) => isRepricedOrRemoved(line, submitted.get(line.id)))
+    .map((line) => line.id);
+}
+
+/** AUT-4368: only what was sent is written; a new line without a rate is prefilled by the database. */
+function lineTaxFields(item: SubmittedLineItem) {
+  const reason = item.taxReason?.trim() || null;
+  return {
+    ...(item.taxRate === undefined
+      ? {}
+      : { tax_rate: new Prisma.Decimal(item.taxRate) }),
+    ...(item.taxRate !== undefined && item.taxRate !== 0
+      ? { tax_reason: null }
+      : item.taxReason === undefined
+        ? {}
+        : { tax_reason: reason }),
+  };
+}
+
 export function buildNewTaskLineItemRecord(
   tenantId: string,
   taskId: string,
   item: ReplaceWorkshopTaskLineItemsDto['items'][number],
   createdAt?: Date,
+  tax?: LineTaxContext,
 ): Prisma.WorkshopTaskLineItemCreateManyInput {
   const lineType = resolveWorkshopLineItemType(item.type);
   const isLabor = lineType === WorkshopLineItemType.LABOR;
@@ -592,9 +715,11 @@ export function buildNewTaskLineItemRecord(
     item_no: item.itemNo,
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
-    ...workshopLinePrice(item),
+    ...workshopLinePrice(item, undefined, tax),
+    ...lineTaxFields(item),
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
+    standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
     actual_hours: isLabor ? toDecimalOrNull(item.actualHours) : null,
     internal_cost_rate: isLabor ? toDecimalOrNull(item.internalCostRate) : null,
     cost_bearer: item.costBearer ?? null,
@@ -605,11 +730,44 @@ export function buildNewTaskLineItemRecord(
   };
 }
 
+/**
+ * AUT-4413: a caller without the cost right never reads an operation's internal cost, so a new labor line without
+ * a rate takes it here.
+ */
+async function withOperationCostRates(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+): Promise<ReplaceWorkshopTaskLineItemsDto['items']> {
+  const unrated = items.filter(
+    (item) =>
+      resolveWorkshopLineItemType(item.type) === WorkshopLineItemType.LABOR &&
+      item.internalCostRate == null &&
+      item.laborOperationId,
+  );
+  if (unrated.length === 0) return items;
+  const operations = await tx.laborOperation.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: unrated.map((item) => item.laborOperationId!) },
+    },
+    select: { id: true, internal_cost: true },
+  });
+  const costs = new Map(operations.map((row) => [row.id, row.internal_cost]));
+  return items.map((item) => {
+    const cost = unrated.includes(item)
+      ? costs.get(item.laborOperationId!)
+      : null;
+    return cost == null ? item : { ...item, internalCostRate: Number(cost) };
+  });
+}
+
 export async function createNewTaskLineItems(
   tx: Prisma.TransactionClient,
   tenantId: string,
   taskId: string,
   items: ReplaceWorkshopTaskLineItemsDto['items'],
+  tax?: LineTaxContext,
 ): Promise<NewPartLine[]> {
   const newItems = items.filter((item) => !item.id);
   if (newItems.length === 0) {
@@ -617,15 +775,18 @@ export async function createNewTaskLineItems(
   }
 
   const batchStart = new Date();
-  const records = newItems.map((item, index) =>
+  const ratedItems = await withOperationCostRates(tx, tenantId, newItems);
+  const records = ratedItems.map((item, index) =>
     buildNewTaskLineItemRecord(
       tenantId,
       taskId,
       item,
       lineItemCreatedAt(batchStart, index),
+      tax,
     ),
   );
   await tx.workshopTaskLineItem.createMany({ data: records });
+  await auditChosenLaborTimes(tx, tenantId, newItems, records);
   return records.map((record) => ({
     id: record.id as string,
     type: record.type,
@@ -681,10 +842,13 @@ export function computePartItemExecutionStatus(
   if (consumed.gte(new Prisma.Decimal(requestedQty))) {
     return WorkshopPartLineExecutionStatus.CONSUMED;
   }
-  const hasStaged = lineReservations.some((reservation) =>
-    new Prisma.Decimal(reservation.quantity_staged).gt(0),
+  const staged = lineReservations.reduce(
+    (sum, reservation) =>
+      sum.add(new Prisma.Decimal(reservation.quantity_staged)),
+    new Prisma.Decimal(0),
   );
-  if (hasStaged) {
+  // A raised quantity leaves a rest to pick, so the line is open again (AUT-4076).
+  if (staged.gt(0) && consumed.add(staged).gte(requestedQty)) {
     return WorkshopPartLineExecutionStatus.STAGED;
   }
   return WorkshopPartLineExecutionStatus.PENDING_PICK;
@@ -751,11 +915,13 @@ export function buildExistingLineItemUpdateData(
   item: ExistingLineItemToUpdate,
   partStatus?: WorkshopPartLineExecutionStatus,
   previousPrice?: Prisma.Decimal,
+  tax?: LineTaxContext,
 ): Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput {
   const data: Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput = {
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
-    ...workshopLinePrice(item, previousPrice),
+    ...workshopLinePrice(item, previousPrice, tax),
+    ...lineTaxFields(item),
   };
   assignLaborLineFields(data, item);
   assignCostBearerLineFields(data, item);
@@ -770,6 +936,7 @@ export async function executeExistingLineItemUpdates(
   existingItems: ExistingLineItemToUpdate[],
   partExecutionStatusById: Map<string, WorkshopPartLineExecutionStatus>,
   previousPrices?: ReadonlyMap<string, Prisma.Decimal>,
+  tax?: LineTaxContext,
 ): Promise<void> {
   await Promise.all(
     existingItems.map((item) =>
@@ -784,6 +951,7 @@ export async function executeExistingLineItemUpdates(
           item,
           partExecutionStatusById.get(item.id),
           previousPrices?.get(item.id),
+          tax,
         ),
       }),
     ),
@@ -794,6 +962,7 @@ export async function updateExistingTaskLineItems(
   ctx: UpdateTaskLineItemsContext,
   items: ReplaceWorkshopTaskLineItemsDto['items'],
   previousPrices?: ReadonlyMap<string, Prisma.Decimal>,
+  tax?: LineTaxContext,
 ): Promise<void> {
   const existingItemsToUpdate = items.filter(
     (item): item is ExistingLineItemToUpdate => Boolean(item.id),
@@ -837,6 +1006,7 @@ export async function updateExistingTaskLineItems(
     existingItemsToUpdate,
     partExecutionStatusById,
     previousPrices,
+    tax,
   );
 }
 

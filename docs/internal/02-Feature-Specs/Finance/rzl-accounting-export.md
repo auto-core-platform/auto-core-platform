@@ -2,7 +2,8 @@
 title: "RZL Accounting Export (ACP-RZL-AT-EUR-1)"
 date: "2026-10-12"
 module: "Finance"
-status: implementation-draft
+status: draft
+status-note: "implementation draft: code on main, profile disabled, not verified by RZL or an accountant"
 linear-issue: "https://linear.app/auto-core-platform/issue/AUT-350"
 linear-hardening: "https://linear.app/auto-core-platform/issue/AUT-521"
 linear-project: "https://linear.app/auto-core-platform/project/legal-invoicing-and-accounting-export-e2ee5c7e7695"
@@ -102,7 +103,7 @@ Booking record `B` (13 fields):
 | BUCHUNGSART | `AR` for an invoice, `AG` for a credit note (see Buchungsarten) |
 | BELEGDATUM | Frozen document date, `DD.MM.YYYY` |
 | BELEGNUMMER | The document's own number (`RE-…` or `CN-…`), quoted |
-| SOLL_HABEN | `S` for an invoice line, `H` for a credit line. Must match the document kind. |
+| SOLL_HABEN | `S` for an invoice line, `H` for a credit line. Must match the document kind, except for negative lines (AUT-2942) and a negative rounding adjustment (AUT-2898), which use the opposite side. |
 | BETRAG | Frozen gross of the line, decimal comma, positive |
 | KONTO | Frozen debtor account (the collective debtor, see Debtor convention) |
 | GEGENKONTO | Frozen revenue account of the line's allocation |
@@ -150,7 +151,7 @@ Reasons: ADR-0023 forbids inferring an exempt, reverse-charge or intra-community
 
 Documents the profile cannot book however it is configured do not block the run. They are left out of the file and reported with the run:
 
-- `UNSUPPORTED_EXPORT_TAX_MODE` (margin scheme without an enabled margin profile, 0 % lines, negative rounding with RZL),
+- `UNSUPPORTED_EXPORT_TAX_MODE` (margin scheme without an enabled margin profile, 0 % lines),
 - `CANCELLED_DOCUMENT` (a cancelled invoice has no posting; it is not exported, with or without a credit note),
 - `PURCHASE_PROFILE_UNSUPPORTED` and `PURCHASE_TAX_RATE_UNSUPPORTED` (AUT-2430).
 
@@ -247,7 +248,7 @@ ACP draft file choices not confirmed by a live RZL import.
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
-- **Candidate selection**: Valued `ADJUSTMENT` transactions (`cost_basis != null`) in the legal entity and period (`createdAt`), including adjustments already present in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (DATEV spec, “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued adjustments are omitted.
+- **Candidate selection**: Valued `ADJUSTMENT` transactions (`cost_basis != null`) in the legal entity and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895), including adjustments already present in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (DATEV spec, “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued adjustments are omitted.
 - **Amount & polarity**: Signed extended Wert (`quantity × cost_basis`) rounded to 2 decimals, emitted with `SOLL_HABEN` `S` (plus) or `H` (minus), `BUCHUNGSART` `BV`, and empty `OP_BELEGNUMMER` / `OP_MODUS`.
 - **Tax & account mapping**: `STEUERCODE` is always empty (no fixed VAT key). `GEGENKONTO` uses `serializerParams.stockAdjustmentAccount` when configured with the Steuerberater, and stays empty when unmapped without blocking the export.
 

@@ -18,6 +18,8 @@ import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view
 import { MechanicQueuePunch, MechanicQueuePunchChip } from './MechanicQueuePunch'
 import { MechanicQueueStatus } from './MechanicQueueStatus'
 import { useClockErrorToast } from './useClockErrorToast'
+import { MechanicLeaveNoticesBanner } from '@/components/hr/MechanicLeaveNoticesBanner'
+import { OwnAttendanceChanges } from '@/components/hr/AttendanceChange'
 import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 
@@ -116,6 +118,7 @@ export default function MechanicQueuePage() {
         </div>
       </div>
       <MechanicQueuePunchChip clockResponse={clockResponse} clockError={clockError} />
+      <MechanicLeaveNoticesBanner />
 
       <Input
         type="search"
@@ -134,6 +137,7 @@ export default function MechanicQueuePage() {
         onPrefetch={prefetchTaskDetail}
         timeZone={clockResponse?.timezone}
       />
+      <OwnAttendanceChanges changes={clockResponse?.ownChanges} timezone={clockResponse?.timezone} />
       {notificationsOpen ? (
         <MechanicNotificationsSheet onClose={() => setNotificationsOpen(false)} />
       ) : null}

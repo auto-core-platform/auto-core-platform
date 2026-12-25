@@ -12,6 +12,7 @@ export const TYRE_PREPARE_STATES = ['OK', 'TYRE_PREPARE_TOO_MANY'] as const;
 export type TyrePrepareState = (typeof TYRE_PREPARE_STATES)[number];
 
 export const TYRE_PREPARE_SET_SOURCES = [
+  'ASSIGNED',
   'ORDER_LINK',
   'SEASON',
   'ALL_STORED',
@@ -28,6 +29,19 @@ export class TyrePrepareQueryDto {
   @IsString()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date?: string;
+}
+
+export class TyrePrepareOtherOwnerDto {
+  @ApiProperty({
+    description: "The set's customer no longer holds the vehicle.",
+  })
+  previousOwner!: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Omitted without customer.read.',
+  })
+  name?: string;
 }
 
 export class TyrePrepareItemDto {
@@ -51,6 +65,12 @@ export class TyrePrepareItemDto {
     description: 'Omitted without customer.read.',
   })
   customerName?: string;
+
+  @ApiPropertyOptional({
+    type: TyrePrepareOtherOwnerDto,
+    description: 'Set when the set belongs to another customer than the order.',
+  })
+  otherOwner?: TyrePrepareOtherOwnerDto;
 
   @ApiProperty()
   tyreSetId!: string;
@@ -79,6 +99,17 @@ export class TyrePrepareItemDto {
 
   @ApiProperty({ enum: TYRE_PREPARE_SET_SOURCES })
   setSource!: TyrePrepareSetSource;
+
+  @ApiProperty({
+    description:
+      'Several sets fit and none is assigned (or the assigned one left storage): the set is to be clarified.',
+  })
+  needsSetChoice!: boolean;
+
+  @ApiProperty({
+    description: 'The order accepts an outgoing set assignment (customer job).',
+  })
+  setAssignable!: boolean;
 
   @ApiProperty()
   prepared!: boolean;

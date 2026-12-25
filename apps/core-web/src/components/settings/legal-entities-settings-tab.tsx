@@ -1,683 +1,71 @@
 import * as React from 'react'
+import { RoundingAccountFields } from '@/components/settings/rounding-account-fields'
 import { InfoHint } from '@/components/ui/info-hint'
-import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
-import { LegalEntityBankAccounts } from './legal-entity-bank-accounts'
 import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
-
+import { RZL_PROFILE_CODE } from './accounting-export-target-label'
+import { DatevPurchaseTaxSettings } from './datev-purchase-tax-settings'
 import {
   type AccountingMappingRule,
-  type AccountingProfileRecord,
   type LegalEntityRecord,
   type SourceCategoryDefinition,
-  type UpdateAccountingProfilePayload,
-  type UpdateLegalEntityPayload,
   useAccountingProfile,
   useCreateLegalEntity,
   useLegalEntities,
   useUpdateAccountingProfile,
   useUpdateLegalEntity,
-  type AccountingSerializerParams,
 } from '@/api/site-admin'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
-import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
-import { StatusBadge } from '@/components/status/StatusBadge'
-import { ReadinessBadge, ReadyMark } from './readiness-badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { useDebouncedAutoSave, type DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { guardedNavigation } from '@/lib/navigation-guard'
-import { PurchaseLeaveDialog } from '@/pages/vehicle-stock/use-purchase-leave-guard'
-import { useAutoSaveLeaveGuard } from './useAutoSaveLeaveGuard'
-import { useIsMobile } from '@/hooks/use-mobile'
-import { i18n } from '@/lib/i18n'
-import { saveSellerSnapshot } from './legal-entity-seller-save'
-import { getSourceCategoryLabel } from './source-category-label'
-import {
-  validateSellerFields,
-  type SellerFieldErrors,
-  type SellerValidatedField,
-} from '@/lib/legal-entity-seller-validation'
-import { formatPercent } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import {
   applySuggestedRevenueAccounts,
   countApplicableSuggestions,
   findCategoriesWithoutAccount,
-  isSameCategory,
   mergeOptionalCategories,
 } from './accounting-mapping-suggestions'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
-import { ShopSuppliesCard } from './ShopSuppliesCard'
-import { LegalEntityAccountingSummary } from './LegalEntityAccountingSummary'
-import { LegalEntitySectionNav } from './LegalEntitySectionNav'
-import type { LegalEntitySection } from './legal-entity-sections'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
-import { Textarea } from '@/components/ui/textarea'
+import {
+  chartAfterSystemChange,
+  keepSavedInvalidFields,
+  profileSaveIndicatorStatus,
+  useProfileFieldValidation,
+} from './accounting-profile-field-validation'
+import { ProfileInput } from './accounting-profile-input'
+import { AccountingMappingRulesList } from './legal-entities/accounting-mapping-rules'
+import {
+  AccountingSystemFields,
+  PurchaseExpenseAccountField,
+  StockAdjustmentAccountFields,
+} from './legal-entities/accounting-profile-fields'
+import {
+  DATEV_PROFILE_CODE,
+  PROFILE_MAPPINGS_ANCHOR,
+  type ProfileFormState,
+  buildProfileUpdatePayload,
+  findAccountingSystem,
+  supportsPurchaseExpenseAccount,
+  toProfileFormState,
+  unsupportedProfileReasonKey,
+  upsertMappingRule,
+} from './legal-entities/accounting-profile-state'
+import { LegalEntitiesList } from './legal-entities/legal-entities-list'
+import { LegalEntityDetail } from './legal-entities/legal-entity-detail'
+import { LegalEntityNameField } from './legal-entities/legal-entity-name-field'
+import { ProfileReadinessBox } from './legal-entities/readiness-boxes'
+import { RzlExportSettings } from './legal-entities/rzl-export-settings'
 
-type SellerFormState = {
-  name: string
-  addressStreet: string
-  addressLine2: string
-  addressZip: string
-  addressCity: string
-  taxNumber: string
-  vatId: string
-  iban: string
-  bic: string
-  bankName: string
-  email: string
-  phone: string
-  registrationNumber: string
-  registrationCourt: string
-  representatives: string
-  paymentTermsDays: string
-  paymentTermsText: string
-  rksvMode: LegalEntityRecord['rksv_mode']
-}
-
-function toFormState(entity: LegalEntityRecord): SellerFormState {
-  return {
-    name: entity.name,
-    addressStreet: entity.address_street ?? '',
-    addressLine2: entity.address_line2 ?? '',
-    addressZip: entity.address_zip ?? '',
-    addressCity: entity.address_city ?? '',
-    taxNumber: entity.tax_number ?? '',
-    vatId: entity.vat_id ?? '',
-    iban: entity.iban ?? '',
-    bic: entity.bic ?? '',
-    bankName: entity.bank_name ?? '',
-    email: entity.email ?? '',
-    phone: entity.phone ?? '',
-    registrationNumber: entity.registration_number ?? '',
-    registrationCourt: entity.registration_court ?? '',
-    representatives: entity.representatives ?? '',
-    paymentTermsDays:
-      entity.payment_terms_days === null ? '' : String(entity.payment_terms_days),
-    paymentTermsText: entity.payment_terms_text ?? '',
-    rksvMode: entity.rksv_mode ?? 'OFF',
-  }
-}
-
-const SERVER_NORMALIZED_FIELDS = [
-  ['vatId', 'vat_id'],
-  ['iban', 'iban'],
-  ['bic', 'bic'],
-] as const
-
-/** Server compacts UID/IBAN/BIC: take its value over, unless the user kept typing. */
-function adoptServerNormalizedIdentifiers(
-  current: SellerFormState,
-  sent: SellerFormState,
-  result: LegalEntityRecord,
-): SellerFormState {
-  const next = { ...current }
-  for (const [formKey, recordKey] of SERVER_NORMALIZED_FIELDS) {
-    if (current[formKey] === sent[formKey]) {
-      next[formKey] = result[recordKey] ?? ''
-    }
-  }
-  return next
-}
-
-function normalizeOptionalFormString(value: string): string | null {
-  const trimmed = value.trim()
-  return trimmed.length === 0 ? null : trimmed
-}
-
-function getPaymentTermsDaysError(
-  value: string,
-  t: TFunction<'settings'>,
-): string | null {
-  const trimmed = value.trim()
-  if (trimmed === '') {
-    return t('legalEntities.seller.errors.paymentTermsDaysRequired')
-  }
-  if (!/^\d+$/.test(trimmed)) {
-    return t('legalEntities.seller.errors.paymentTermsDaysRange')
-  }
-  const parsed = Number.parseInt(trimmed, 10)
-  if (parsed < 0 || parsed > 365) {
-    return t('legalEntities.seller.errors.paymentTermsDaysRange')
-  }
-  return null
-}
-
-function buildUpdatePayload(
-  entityId: string,
-  form: SellerFormState,
-): UpdateLegalEntityPayload {
-  const paymentTermsDays = Number.parseInt(form.paymentTermsDays.trim(), 10)
-
-  return {
-    id: entityId,
-    name: form.name.trim(),
-    addressStreet: normalizeOptionalFormString(form.addressStreet),
-    addressLine2: normalizeOptionalFormString(form.addressLine2),
-    addressZip: normalizeOptionalFormString(form.addressZip),
-    addressCity: normalizeOptionalFormString(form.addressCity),
-    taxNumber: normalizeOptionalFormString(form.taxNumber),
-    vatId: normalizeOptionalFormString(form.vatId),
-    iban: normalizeOptionalFormString(form.iban),
-    bic: normalizeOptionalFormString(form.bic),
-    bankName: normalizeOptionalFormString(form.bankName),
-    email: normalizeOptionalFormString(form.email),
-    phone: normalizeOptionalFormString(form.phone),
-    registrationNumber: normalizeOptionalFormString(form.registrationNumber),
-    registrationCourt: normalizeOptionalFormString(form.registrationCourt),
-    representatives: normalizeOptionalFormString(form.representatives),
-    paymentTermsDays,
-    paymentTermsText: normalizeOptionalFormString(form.paymentTermsText),
-    rksvMode: form.rksvMode,
-  }
-}
-
-function SellerFieldError({ field, errors }: { field: SellerValidatedField; errors: SellerFieldErrors }) {
-  const code = errors[field]
-  if (!code) return null
-  return (
-    <p id={`seller-${field}-error`} role="alert" className="text-xs text-destructive">
-      {i18n.t(`errors:codes.${code}`)}
-    </p>
-  )
-}
-
-function sellerFieldA11y(field: SellerValidatedField, errors: SellerFieldErrors) {
-  return {
-    'aria-invalid': Boolean(errors[field]),
-    'aria-describedby': errors[field] ? `seller-${field}-error` : undefined,
-    className: 'max-sm:min-h-11',
-  }
-}
-
-function formatMissingField(field: string, countryIso: 'AT' | 'DE', t: TFunction<'settings'>) {
-  switch (field) {
-    case 'tax_number_or_vat_id':
-      return t('legalEntities.seller.missing.taxNumberOrVatId')
-    case 'vat_id':
-      return countryIso === 'AT'
-        ? t('legalEntities.seller.missing.vatIdAt')
-        : t('legalEntities.seller.missing.vatIdDe')
-    case 'payment_terms_days':
-      return t('legalEntities.seller.missing.paymentTermsDays')
-    case 'payment_terms_text':
-      return t('legalEntities.seller.missing.paymentTermsText')
-    case 'address_street':
-      return t('legalEntities.seller.missing.addressStreet')
-    case 'address_zip':
-      return t('legalEntities.seller.missing.addressZip')
-    case 'address_city':
-      return t('legalEntities.seller.missing.addressCity')
-    default:
-      return field.replaceAll('_', ' ')
-  }
-}
-
-const RZL_PROFILE_CODE = 'ACP-RZL-AT-EUR-1'
-const PROFILE_MAPPINGS_ANCHOR = 'profile-mappings'
-const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1'
-const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
-const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
-const BMD_PROFILE_CODE = 'ACP-BMD-AT-EUR-1'
-const BMD_FORMAT_VERSION = 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1'
-const RZL_STEUERCODE_SUGGESTIONS = { vat20: '20', vat13: '13', vat10: '10' } as const
-
-type ProfileFormState = {
-  advisorNumber: string
-  clientNumber: string
-  accountLength: string
-  defaultDebtorAccount: string
-  fiscalYearStartMonth: string
-  chart: string
-  profileCode: string
-  formatVersion: string
-  isEnabled: boolean
-  mappingRules: AccountingMappingRule[]
-  rzlFirmNumber: string
-  rzlCostCenterLength: string
-  rzlSteuercodeVat20: string
-  rzlSteuercodeVat13: string
-  rzlSteuercodeVat10: string
-  purchaseExpenseAccount: string
-  stockAdjustmentStockAccount: string
-  stockAdjustmentAccount: string
-  /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
-  serializerParamsRest: AccountingSerializerParams
-}
-
-const ACCOUNT_PARAM_KEYS = [
-  'purchaseExpenseAccount',
-  'stockAdjustmentStockAccount',
-  'stockAdjustmentAccount',
-] as const
-
-/** Splits the account fields this form edits from the stored keys it only passes through. */
-function splitAccountParams(params: AccountingSerializerParams) {
-  const rest = { ...params }
-  delete rest.rzl
-  const accounts = { purchaseExpenseAccount: '', stockAdjustmentStockAccount: '', stockAdjustmentAccount: '' }
-  for (const key of ACCOUNT_PARAM_KEYS) {
-    accounts[key] = params[key] ?? ''
-    delete rest[key]
-  }
-  return { accounts, rest }
-}
-
-function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState {
-  const { accounts, rest: serializerParamsRest } = splitAccountParams(profile.serializer_params)
-  return {
-    ...accounts,
-    serializerParamsRest,
-    advisorNumber: profile.advisor_number ?? '',
-    clientNumber: profile.client_number ?? '',
-    accountLength:
-      profile.account_length === null ? '' : String(profile.account_length),
-    defaultDebtorAccount: profile.default_debtor_account ?? '',
-    fiscalYearStartMonth:
-      profile.fiscal_year_start_month === null
-        ? ''
-        : String(profile.fiscal_year_start_month),
-    chart: profile.chart ?? '',
-    profileCode: profile.profile_code ?? '',
-    formatVersion: profile.format_version ?? '',
-    isEnabled: profile.is_enabled,
-    mappingRules: profile.mapping_rules,
-    rzlFirmNumber: profile.serializer_params.rzl?.firmNumber ?? '',
-    rzlCostCenterLength:
-      profile.serializer_params.rzl?.costCenterLength == null
-        ? ''
-        : String(profile.serializer_params.rzl.costCenterLength),
-    rzlSteuercodeVat20: profile.serializer_params.rzl?.steuercodes?.vat20 ?? '',
-    rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
-    rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
-  }
-}
-
-const ACCOUNTING_SYSTEMS = [
-  { key: 'datev', profileCode: DATEV_PROFILE_CODE, formatVersion: DATEV_FORMAT_VERSION, country: 'DE' },
-  { key: 'rzl', profileCode: RZL_PROFILE_CODE, formatVersion: RZL_FORMAT_VERSION, country: 'AT' },
-  { key: 'bmd', profileCode: BMD_PROFILE_CODE, formatVersion: BMD_FORMAT_VERSION, country: 'AT' },
-] as const
-
-function findAccountingSystem(profileCode: string) {
-  return ACCOUNTING_SYSTEMS.find((system) => system.profileCode === profileCode)
-}
-
-/** Plain-language reason why the selected profile cannot export yet. */
-function unsupportedProfileReasonKey(profileCode: string, countryIso: string | null | undefined) {
-  const system = findAccountingSystem(profileCode)
-  if (!system) return profileCode === '' ? 'none' : 'unknown'
-  if (system.key === 'bmd') return 'bmd'
-  if (system.country !== countryIso) return system.key === 'datev' ? 'countryDatev' : 'countryRzl'
-  return 'unknown'
-}
-
-function AccountingSystemFields({
-  profileCode,
-  onSelect,
-}: {
-  profileCode: string
-  onSelect: (profileCode: string) => void
-}) {
-  const { t } = useTranslation('settings')
-  const known = findAccountingSystem(profileCode)
-  return (
-    <div className="grid gap-2 md:col-span-2">
-      <Label htmlFor="profile-system">{t('legalEntities.profile.fields.system')}</Label>
-      <Select value={profileCode === '' ? undefined : profileCode} onValueChange={onSelect}>
-        <SelectTrigger id="profile-system" className="min-h-11">
-          <SelectValue placeholder={t('legalEntities.profile.system.placeholder')} />
-        </SelectTrigger>
-        <SelectContent>
-          {ACCOUNTING_SYSTEMS.map((system) => (
-            <SelectItem key={system.key} value={system.profileCode}>
-              {t(`legalEntities.profile.system.options.${system.key}`)}
-            </SelectItem>
-          ))}
-          {profileCode !== '' && !known ? (
-            <SelectItem value={profileCode} disabled>
-              {t('legalEntities.profile.system.other')}
-            </SelectItem>
-          ) : null}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
-
-function blankToNull(value: string): string | null {
-  const trimmed = value.trim()
-  return trimmed === '' ? null : trimmed
-}
-
-function buildSerializerParams(form: ProfileFormState, isRzl: boolean): AccountingSerializerParams {
-  const base: AccountingSerializerParams = {
-    ...form.serializerParamsRest,
-    purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
-    stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
-    stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
-  }
-  if (!isRzl) return base
-  const costCenterLength =
-    form.rzlCostCenterLength.trim() === ''
-      ? null
-      : Number.parseInt(form.rzlCostCenterLength, 10)
-  return {
-    ...base,
-    rzl: {
-      firmNumber: blankToNull(form.rzlFirmNumber),
-      costCenterLength,
-      steuercodes: {
-        vat20: blankToNull(form.rzlSteuercodeVat20),
-        vat13: blankToNull(form.rzlSteuercodeVat13),
-        vat10: blankToNull(form.rzlSteuercodeVat10),
-      },
-    },
-  }
-}
-
-function supportsPurchaseExpenseAccount(profileCode: string, countryIso: string): boolean {
-  return (
-    (profileCode === DATEV_PROFILE_CODE && countryIso === 'DE') ||
-    (profileCode === RZL_PROFILE_CODE && countryIso === 'AT')
-  )
-}
-
-function PurchaseExpenseAccountField({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (value: string) => void
-}) {
-  const { t } = useTranslation('settings')
-  return (
-    <div className="grid max-w-sm gap-2">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor="profile-purchase-expense-account">
-          {t('legalEntities.profile.purchaseExpenseAccount.label')}
-        </Label>
-        <InfoHint label={t('legalEntities.profile.purchaseExpenseAccount.infoAria')}>
-          {t('legalEntities.profile.purchaseExpenseAccount.info')}
-        </InfoHint>
-      </div>
-      <Input
-        id="profile-purchase-expense-account"
-        inputMode="numeric"
-        pattern="[0-9]{1,9}"
-        maxLength={9}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </div>
-  )
-}
-
-function StockAdjustmentAccountFields({
-  profileCode,
-  stockAccount,
-  counterAccount,
-  onChange,
-}: {
-  profileCode: string
-  stockAccount: string
-  counterAccount: string
-  onChange: (patch: { stockAdjustmentStockAccount?: string; stockAdjustmentAccount?: string }) => void
-}) {
-  const { t } = useTranslation('settings')
-  if (!findAccountingSystem(profileCode)) return null
-  return (
-    <div className="grid max-w-sm gap-3">
-      <div className="flex items-center gap-1.5">
-        <h3 className="font-medium">{t('legalEntities.profile.stockAccounts.title')}</h3>
-        <InfoHint label={t('legalEntities.profile.stockAccounts.infoAria')}>
-          {t('legalEntities.profile.stockAccounts.info')}
-        </InfoHint>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="profile-stock-adjustment-stock-account">
-          {t('legalEntities.profile.stockAccounts.stockLabel')}
-        </Label>
-        <Input
-          id="profile-stock-adjustment-stock-account"
-          inputMode="numeric"
-          pattern="[0-9]{1,9}"
-          maxLength={9}
-          value={stockAccount}
-          onChange={(event) => onChange({ stockAdjustmentStockAccount: event.target.value })}
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="profile-stock-adjustment-account">
-          {t('legalEntities.profile.stockAccounts.counterLabel')}
-        </Label>
-        <Input
-          id="profile-stock-adjustment-account"
-          inputMode="numeric"
-          pattern="[0-9]{1,9}"
-          maxLength={9}
-          value={counterAccount}
-          onChange={(event) => onChange({ stockAdjustmentAccount: event.target.value })}
-        />
-      </div>
-    </div>
-  )
-}
-
-function findMappingRule(
-  rules: AccountingMappingRule[],
-  category: SourceCategoryDefinition,
-): AccountingMappingRule | undefined {
-  return rules.find(
-    (rule) =>
-      rule.sourceCategoryKey === category.key &&
-      rule.taxMode === category.taxMode &&
-      rule.taxRate === category.taxRate,
-  )
-}
-
-function upsertMappingRule(
-  rules: AccountingMappingRule[],
-  category: SourceCategoryDefinition,
-  updates: Partial<AccountingMappingRule>,
-): AccountingMappingRule[] {
-  const existing = findMappingRule(rules, category)
-  const nextRule: AccountingMappingRule = {
-    sourceCategoryKey: category.key,
-    sourceCategoryLabel: category.label,
-    taxMode: category.taxMode,
-    taxRate: category.taxRate,
-    revenueAccount: existing?.revenueAccount ?? category.suggestedRevenueAccount ?? '',
-    taxTreatment: existing?.taxTreatment ?? 'automatic',
-    buKey: existing?.buKey ?? null,
-    ...updates,
-  }
-
-  const withoutCurrent = rules.filter(
-    (rule) =>
-      !(
-        rule.sourceCategoryKey === category.key &&
-        rule.taxMode === category.taxMode &&
-        rule.taxRate === category.taxRate
-      ),
-  )
-
-  return [...withoutCurrent, nextRule]
-}
-
-function buildProfileUpdatePayload(
-  legalEntityId: string,
-  version: number,
-  form: ProfileFormState,
-): UpdateAccountingProfilePayload {
-  const accountLength =
-    form.accountLength.trim() === '' ? null : Number.parseInt(form.accountLength, 10)
-  const fiscalYearStartMonth =
-    form.fiscalYearStartMonth.trim() === ''
-      ? null
-      : Number.parseInt(form.fiscalYearStartMonth, 10)
-  const isRzl = form.profileCode === RZL_PROFILE_CODE
-
-  return {
-    legalEntityId,
-    expectedVersion: version,
-    advisorNumber: form.advisorNumber,
-    clientNumber: form.clientNumber,
-    accountLength,
-    defaultDebtorAccount: form.defaultDebtorAccount,
-    fiscalYearStartMonth,
-    chart: form.chart,
-    profileCode: form.profileCode,
-    formatVersion: isRzl ? RZL_FORMAT_VERSION : form.formatVersion,
-    isEnabled: form.isEnabled,
-    mappingRules: form.mappingRules.filter(
-      (rule) => rule.revenueAccount.trim().length > 0,
-    ),
-    ...(isRzl || form.profileCode === DATEV_PROFILE_CODE
-      ? { serializerParams: buildSerializerParams(form, isRzl) }
-      : {}),
-  }
-}
-
-function formatRzlExportMissingField(field: string, t: TFunction<'settings'>) {
-  switch (field) {
-    case 'firm_number':
-      return t('legalEntities.profile.exportMissing.firmNumber')
-    case 'steuercode_vat20':
-      return t('legalEntities.profile.exportMissing.steuercodeVat20')
-    case 'steuercode_vat13':
-      return t('legalEntities.profile.exportMissing.steuercodeVat13')
-    case 'steuercode_vat10':
-      return t('legalEntities.profile.exportMissing.steuercodeVat10')
-    case 'format_version':
-      return t('legalEntities.profile.exportMissing.formatVersion')
-    case 'chart':
-      return t('legalEntities.profile.exportMissing.chart')
-    case 'account_length':
-      return t('legalEntities.profile.exportMissing.accountLength')
-    case 'default_debtor_account':
-      return t('legalEntities.profile.exportMissing.defaultDebtorAccount')
-    default:
-      return field.replaceAll('_', ' ')
-  }
-}
-
-function formatProfileMissingField(field: string, t: TFunction<'settings'>) {
-  switch (field) {
-    case 'advisor_number':
-      return t('legalEntities.profile.missing.advisorNumber')
-    case 'client_number':
-      return t('legalEntities.profile.missing.clientNumber')
-    case 'account_length':
-      return t('legalEntities.profile.missing.accountLength')
-    case 'default_debtor_account':
-      return t('legalEntities.profile.missing.defaultDebtorAccount')
-    case 'mapping_rules':
-      return t('legalEntities.profile.missing.mappingRules')
-    default:
-      return field.replaceAll('_', ' ')
-  }
-}
-
-function ProfileReadinessBox({
-  readiness,
-  unmappedCategories,
-}: {
-  readiness: { is_ready: boolean; missing_fields: string[] }
-  unmappedCategories: readonly SourceCategoryDefinition[]
-}) {
-  const { t } = useTranslation('settings')
-  if (readiness.is_ready) return null
-  return (
-    <>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <ReadinessBadge
-          isReady={false}
-          incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
-          missingList={readiness.missing_fields.map((field) => formatProfileMissingField(field, t)).join(', ')}
-        />
-      </div>
-      <p className="mt-2 break-words text-sm text-muted-foreground">
-        {t('legalEntities.missingPrefix', {
-          fields: formatProfileMissingFields(readiness.missing_fields, unmappedCategories, t),
-        })}{' '}
-        {unmappedCategories.length > 0 ? (
-          <a className="inline-flex min-h-11 items-center text-primary underline" href={`#${PROFILE_MAPPINGS_ANCHOR}`}>
-            {t('legalEntities.profile.mappings.open')}
-          </a>
-        ) : null}
-      </p>
-    </>
-  )
-}
-
-function SellerReadinessBox({
-  readiness,
-  countryIso,
-}: {
-  readiness: { is_ready: boolean; missing_fields: string[] }
-  countryIso: 'AT' | 'DE'
-}) {
-  const { t } = useTranslation('settings')
-  const row = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'
-  if (readiness.is_ready) {
-    return (
-      <div className={row}>
-        <ReadyMark label={t('legalEntities.seller.ready')} />
-      </div>
-    )
-  }
-  const missing = readiness.missing_fields.map((field) => formatMissingField(field, countryIso, t)).join(', ')
-  return (
-    <>
-      <div className={row}>
-        <ReadinessBadge
-          isReady={false}
-          incompleteLabel={t('legalEntities.table.incompleteBadge', { count: readiness.missing_fields.length })}
-          missingList={missing}
-        />
-      </div>
-      <p className="mt-2 break-words text-sm text-muted-foreground">{t('legalEntities.missingPrefix', { fields: missing })}</p>
-    </>
-  )
-}
-
-function formatProfileMissingFields(
-  fields: readonly string[],
-  unmappedCategories: readonly SourceCategoryDefinition[],
-  t: TFunction<'settings'>,
-) {
-  return fields
-    .map((field) =>
-      field === 'mapping_rules' && unmappedCategories.length > 0
-        ? t('legalEntities.profile.mappings.missingNamed', { count: unmappedCategories.length })
-        : formatProfileMissingField(field, t),
-    )
-    .join(', ')
-}
-
+/**
+ * Stays in this file: the compact-copy allowlist lists its `mappings.description` hint under this path,
+ * and that baseline may only shrink, so the entry cannot move to another file.
+ */
 export function LegalEntityAccountingProfileForm({
   entity,
   onSaveStatusChange,
@@ -691,9 +79,16 @@ export function LegalEntityAccountingProfileForm({
   const [form, setForm] = React.useState<ProfileFormState | null>(null)
   const [version, setVersion] = React.useState(1)
   const lastSavedRef = React.useRef('')
+  // The stored form for rendering; `lastSavedRef` serves the save callback.
+  const [savedForm, setSavedForm] = React.useState<ProfileFormState | null>(null)
   const updateMutationRef = React.useRef(updateMutation)
   const versionRef = React.useRef(1)
   const previousEntityIdRef = React.useRef(entity.id)
+  const { fieldErrors, hasInvalidInput, toFieldError, clearRejected } = useProfileFieldValidation(
+    form,
+    entity.country_iso,
+    savedForm,
+  )
 
   React.useEffect(() => {
     updateMutationRef.current = updateMutation
@@ -710,6 +105,7 @@ export function LegalEntityAccountingProfileForm({
       setVersion(profile.version)
       versionRef.current = profile.version
       lastSavedRef.current = JSON.stringify(nextForm)
+      setSavedForm(nextForm)
       previousEntityIdRef.current = entity.id
       return
     }
@@ -720,38 +116,50 @@ export function LegalEntityAccountingProfileForm({
       setVersion(profile.version)
       versionRef.current = profile.version
       lastSavedRef.current = JSON.stringify(nextForm)
+      setSavedForm(nextForm)
     }
   }, [entity.id, form, profile])
 
   const saveProfile = React.useCallback(
     async (snapshot: ProfileFormState, signal: AbortSignal) => {
-      const serialized = JSON.stringify(snapshot)
+      const sendable = keepSavedInvalidFields(snapshot, JSON.parse(lastSavedRef.current) as ProfileFormState)
+      const serialized = JSON.stringify(sendable)
       if (serialized === lastSavedRef.current) {
         return
       }
 
-      const updated = await updateMutationRef.current.mutateAsync(
-        buildProfileUpdatePayload(entity.id, versionRef.current, snapshot),
-      )
+      const updated = await updateMutationRef.current
+        .mutateAsync(buildProfileUpdatePayload(entity.id, versionRef.current, sendable))
+        .catch((error: unknown) => {
+          throw toFieldError(error, sendable)
+        })
       if (signal.aborted) {
         return
       }
 
+      clearRejected()
       lastSavedRef.current = serialized
+      setSavedForm(sendable)
       versionRef.current = updated.version
       setVersion(updated.version)
     },
-    [entity.id],
+    [clearRejected, entity.id, toFieldError],
   )
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, setUnsaveableInput } = useDebouncedAutoSave({
     save: saveProfile,
     shouldSave: () => true,
   })
 
+  // After every change: the change itself resets the mark.
   React.useEffect(() => {
-    onSaveStatusChange?.(saveStatus)
-  }, [onSaveStatusChange, saveStatus])
+    setUnsaveableInput(hasInvalidInput)
+  }, [form, hasInvalidInput, setUnsaveableInput])
+
+  const shownStatus = profileSaveIndicatorStatus(saveStatus, fieldErrors)
+  React.useEffect(() => {
+    onSaveStatusChange?.(shownStatus)
+  }, [onSaveStatusChange, shownStatus])
 
   const updateForm = (updater: (current: ProfileFormState) => ProfileFormState) => {
     setForm((current) => {
@@ -796,7 +204,7 @@ export function LegalEntityAccountingProfileForm({
         <div>
           <h2 className="font-medium">{t('legalEntities.profile.title')}</h2>
         </div>
-        <DocumentSaveIndicator status={saveStatus} />
+        <DocumentSaveIndicator status={shownStatus} />
       </div>
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
@@ -809,7 +217,9 @@ export function LegalEntityAccountingProfileForm({
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="profile-advisor-number">{t('legalEntities.profile.fields.advisorNumber')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={32}
             id="profile-advisor-number"
             value={form.advisorNumber}
             onChange={(event) =>
@@ -819,7 +229,9 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-client-number">{t('legalEntities.profile.fields.clientNumber')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={32}
             id="profile-client-number"
             value={form.clientNumber}
             onChange={(event) =>
@@ -829,7 +241,8 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-account-length">{t('legalEntities.profile.fields.accountLength')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
             id="profile-account-length"
             type="number"
             min={1}
@@ -842,7 +255,9 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-debtor-account">{t('legalEntities.profile.fields.defaultDebtorAccount')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={16}
             id="profile-debtor-account"
             value={form.defaultDebtorAccount}
             onChange={(event) =>
@@ -855,7 +270,8 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-fiscal-year-start">{t('legalEntities.profile.fields.fiscalYearStartMonth')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
             id="profile-fiscal-year-start"
             type="number"
             min={1}
@@ -871,7 +287,9 @@ export function LegalEntityAccountingProfileForm({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-chart">{t('legalEntities.profile.fields.chart')}</Label>
-          <Input
+          <ProfileInput
+            errors={fieldErrors}
+            maxLength={32}
             id="profile-chart"
             value={form.chart}
             onChange={(event) =>
@@ -885,6 +303,7 @@ export function LegalEntityAccountingProfileForm({
             updateForm((current) => ({
               ...current,
               profileCode,
+              chart: chartAfterSystemChange(profileCode, current.chart, savedForm),
               formatVersion: findAccountingSystem(profileCode)?.formatVersion ?? current.formatVersion,
               isEnabled: current.profileCode === profileCode ? current.isEnabled : false,
             }))
@@ -893,117 +312,33 @@ export function LegalEntityAccountingProfileForm({
       </div>
 
       {form.profileCode === DATEV_PROFILE_CODE && entity.country_iso === 'DE' ? (
-        <div className="flex items-center justify-between rounded-md border border-border p-4">
-          <div>
-            <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
-          </div>
-          <Checkbox
-            checked={form.isEnabled}
-            onCheckedChange={(checked) =>
-              updateForm((current) => ({ ...current, isEnabled: checked === true }))
-            }
-          />
-        </div>
-      ) : form.profileCode === RZL_PROFILE_CODE && entity.country_iso === 'AT' ? (
         <div className="space-y-4">
-          <div className="space-y-3 rounded-md border border-border p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.title')}</p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
-                onClick={() =>
-                  updateForm((current) => ({
-                    ...current,
-                    rzlSteuercodeVat20: RZL_STEUERCODE_SUGGESTIONS.vat20,
-                    rzlSteuercodeVat13: RZL_STEUERCODE_SUGGESTIONS.vat13,
-                    rzlSteuercodeVat10: RZL_STEUERCODE_SUGGESTIONS.vat10,
-                  }))
-                }
-              >
-                {t('legalEntities.profile.rzl.useSuggested')}
-              </Button>
-            </div>
-            <RzlDraftFormatNotice />
-            <div className="grid gap-4 md:grid-cols-4">
-              <div className="grid gap-2">
-                <Label htmlFor="profile-rzl-firm-number">{t('legalEntities.profile.rzl.firmNumber')}</Label>
-                <Input
-                  id="profile-rzl-firm-number"
-                  maxLength={32}
-                  value={form.rzlFirmNumber}
-                  onChange={(event) =>
-                    updateForm((current) => ({ ...current, rzlFirmNumber: event.target.value }))
-                  }
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="profile-rzl-steuercode-20">{t('legalEntities.profile.rzl.steuercode20')}</Label>
-                <Input
-                  id="profile-rzl-steuercode-20"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={form.rzlSteuercodeVat20}
-                  onChange={(event) =>
-                    updateForm((current) => ({ ...current, rzlSteuercodeVat20: event.target.value }))
-                  }
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="profile-rzl-steuercode-13">{t('legalEntities.profile.rzl.steuercode13')}</Label>
-                <Input
-                  id="profile-rzl-steuercode-13"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={form.rzlSteuercodeVat13}
-                  onChange={(event) =>
-                    updateForm((current) => ({ ...current, rzlSteuercodeVat13: event.target.value }))
-                  }
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="profile-rzl-steuercode-10">{t('legalEntities.profile.rzl.steuercode10')}</Label>
-                <Input
-                  id="profile-rzl-steuercode-10"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={form.rzlSteuercodeVat10}
-                  onChange={(event) =>
-                    updateForm((current) => ({ ...current, rzlSteuercodeVat10: event.target.value }))
-                  }
-                />
-              </div>
-            </div>
-          </div>
           <div className="flex items-center justify-between rounded-md border border-border p-4">
             <div>
-              <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.rzl.enabledTitle')}</p>
-              {profile.serializer_released ? null : (
-                <p className="text-sm text-muted-foreground">{t('legalEntities.profile.rzl.notReleased')}</p>
-              )}
+              <p className="text-sm font-medium text-foreground">{t('legalEntities.profile.datev.title')}</p>
             </div>
             <Checkbox
               checked={form.isEnabled}
-              disabled={!profile.serializer_released && !form.isEnabled}
               onCheckedChange={(checked) =>
                 updateForm((current) => ({ ...current, isEnabled: checked === true }))
               }
             />
           </div>
-          {profile.export_missing_fields.length > 0 ? (
-            <p className="text-sm text-warning">
-              {t('legalEntities.profile.exportMissingLine', {
-                fields: profile.export_missing_fields
-                  .map((field) => formatRzlExportMissingField(field, t))
-                  .join(', '),
-              })}
-            </p>
-          ) : null}
+          <DatevPurchaseTaxSettings
+            legalEntityId={entity.id}
+            purchaseExpenseAccount={form.purchaseExpenseAccount}
+            values={form.datevPurchaseTax}
+            errors={fieldErrors}
+            onChange={(patch) =>
+              updateForm((current) => ({
+                ...current,
+                datevPurchaseTax: { ...current.datevPurchaseTax, ...patch },
+              }))
+            }
+          />
         </div>
+      ) : form.profileCode === RZL_PROFILE_CODE && entity.country_iso === 'AT' ? (
+        <RzlExportSettings form={form} profile={profile} errors={fieldErrors} updateForm={updateForm} />
       ) : (
         <p className="text-sm text-muted-foreground">
           {t('legalEntities.profile.unsupported.lead', {
@@ -1017,16 +352,25 @@ export function LegalEntityAccountingProfileForm({
       {supportsPurchaseExpenseAccount(form.profileCode, entity.country_iso) ? (
         <PurchaseExpenseAccountField
           value={form.purchaseExpenseAccount}
+          errors={fieldErrors}
           onChange={(purchaseExpenseAccount) =>
             updateForm((current) => ({ ...current, purchaseExpenseAccount }))
           }
         />
       ) : null}
 
+      <RoundingAccountFields
+        systemCountry={findAccountingSystem(form.profileCode)?.country}
+        account={form.roundingAccount}
+        steuercode={form.roundingSteuercode}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
+
       <StockAdjustmentAccountFields
         profileCode={form.profileCode}
         stockAccount={form.stockAdjustmentStockAccount}
         counterAccount={form.stockAdjustmentAccount}
+        errors={fieldErrors}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 
@@ -1062,634 +406,12 @@ export function LegalEntityAccountingProfileForm({
           )}
           optionalCategories={profile.optional_source_categories}
           mappingRules={form.mappingRules}
+          errors={fieldErrors}
           onUpdateMappingField={updateMappingField}
         />
       </div>
 
       <p className="text-xs text-muted-foreground">{t('legalEntities.profile.version', { version })}</p>
-    </div>
-  )
-}
-
-function RevenueAccountField({
-  id,
-  category,
-  rule,
-  optional = false,
-  onUpdateMappingField,
-}: {
-  id?: string
-  category: SourceCategoryDefinition
-  /** Optional extra-rate rows may stay empty: no missing styling or text. */
-  optional?: boolean
-  rule: AccountingMappingRule | undefined
-  onUpdateMappingField: (
-    category: SourceCategoryDefinition,
-    updates: Partial<AccountingMappingRule>,
-  ) => void
-}) {
-  const { t } = useTranslation('settings')
-  const value = rule?.revenueAccount ?? ''
-  const isMissing = !optional && value.trim().length === 0
-  const suggestion = category.suggestedRevenueAccount?.trim() ?? ''
-
-  return (
-    <div className="grid gap-1">
-      <Input
-        id={id}
-        value={value}
-        aria-label={t('legalEntities.profile.mappings.revenueAccount')}
-        aria-invalid={isMissing}
-        className={cn('min-h-11', isMissing && 'border-destructive italic')}
-        placeholder={suggestion}
-        onChange={(event) =>
-          onUpdateMappingField(category, {
-            revenueAccount: event.target.value,
-          })
-        }
-      />
-      {isMissing ? (
-        <span className="text-xs text-destructive">
-          {t('legalEntities.profile.mappings.rowMissing')}
-          {suggestion ? ` · ${t('legalEntities.profile.mappings.suggestion', { account: suggestion })}` : ''}
-        </span>
-      ) : null}
-    </div>
-  )
-}
-
-function AccountingMappingRuleCard({
-  category,
-  rule,
-  optional,
-  onUpdateMappingField,
-}: {
-  category: SourceCategoryDefinition
-  rule: AccountingMappingRule | undefined
-  optional: boolean
-  onUpdateMappingField: (
-    category: SourceCategoryDefinition,
-    updates: Partial<AccountingMappingRule>,
-  ) => void
-}) {
-  const { t } = useTranslation('settings')
-  const rowKey = `${category.key}:${category.taxMode}:${category.taxRate}`
-  const treatment = rule?.taxTreatment ?? 'automatic'
-
-  return (
-    <li className="space-y-3 rounded-md border border-border p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-medium text-sm">{getSourceCategoryLabel(category, t)}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {category.taxMode === 'MARGIN_SCHEME'
-            ? t('legalEntities.profile.mappings.margin')
-            : formatPercent(Number(category.taxRate))}
-        </span>
-      </div>
-      <div className="grid gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor={`mapping-rev-${rowKey}`}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
-          <RevenueAccountField
-            id={`mapping-rev-${rowKey}`}
-            category={category}
-            rule={rule}
-            optional={optional}
-            onUpdateMappingField={onUpdateMappingField}
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`mapping-treat-${rowKey}`}>{t('legalEntities.profile.mappings.treatment')}</Label>
-          <Select
-            value={treatment}
-            onValueChange={(value) =>
-              onUpdateMappingField(category, {
-                taxTreatment: value as AccountingMappingRule['taxTreatment'],
-                buKey: value === 'automatic' ? null : rule?.buKey ?? '',
-              })
-            }
-          >
-            <SelectTrigger id={`mapping-treat-${rowKey}`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="automatic">{t('legalEntities.profile.mappings.automatic')}</SelectItem>
-              <SelectItem value="manual_bu">{t('legalEntities.profile.mappings.manualBu')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`mapping-bu-${rowKey}`}>{t('legalEntities.profile.mappings.buKey')}</Label>
-          <Input
-            id={`mapping-bu-${rowKey}`}
-            value={rule?.buKey ?? ''}
-            disabled={treatment !== 'manual_bu'}
-            onChange={(event) =>
-              onUpdateMappingField(category, { buKey: event.target.value })
-            }
-          />
-        </div>
-      </div>
-    </li>
-  )
-}
-
-function AccountingMappingRulesList({
-  categories,
-  optionalCategories,
-  mappingRules,
-  onUpdateMappingField,
-}: {
-  categories: SourceCategoryDefinition[]
-  optionalCategories: SourceCategoryDefinition[]
-  mappingRules: AccountingMappingRule[]
-  onUpdateMappingField: (
-    category: SourceCategoryDefinition,
-    updates: Partial<AccountingMappingRule>,
-  ) => void
-}) {
-  const { t } = useTranslation('settings')
-  const isMobile = useIsMobile()
-  const isOptional = (category: SourceCategoryDefinition) =>
-    optionalCategories.some((candidate) => isSameCategory(candidate, category))
-
-  if (isMobile) {
-    return (
-      <ul className="space-y-3">
-        {categories.map((category) => (
-          <AccountingMappingRuleCard
-            key={`${category.key}:${category.taxMode}:${category.taxRate}`}
-            category={category}
-            rule={findMappingRule(mappingRules, category)}
-            optional={isOptional(category)}
-            onUpdateMappingField={onUpdateMappingField}
-          />
-        ))}
-      </ul>
-    )
-  }
-
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('legalEntities.profile.mappings.category')}</TableHead>
-          <TableHead>{t('legalEntities.profile.mappings.tax')}</TableHead>
-          <TableHead>{t('legalEntities.profile.mappings.revenueAccount')}</TableHead>
-          <TableHead>{t('legalEntities.profile.mappings.treatment')}</TableHead>
-          <TableHead>{t('legalEntities.profile.mappings.buKey')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {categories.map((category) => {
-          const rule = findMappingRule(mappingRules, category)
-          return (
-            <TableRow key={`${category.key}:${category.taxMode}:${category.taxRate}`}>
-              <TableCell className="font-medium">{getSourceCategoryLabel(category, t)}</TableCell>
-              <TableCell>
-                {category.taxMode === 'MARGIN_SCHEME'
-                  ? t('legalEntities.profile.mappings.margin')
-                  : formatPercent(Number(category.taxRate))}
-              </TableCell>
-              <TableCell>
-                <RevenueAccountField
-                  category={category}
-                  rule={rule}
-                  optional={isOptional(category)}
-                  onUpdateMappingField={onUpdateMappingField}
-                />
-              </TableCell>
-              <TableCell>
-                <Select
-                  value={rule?.taxTreatment ?? 'automatic'}
-                  onValueChange={(value) =>
-                    onUpdateMappingField(category, {
-                      taxTreatment: value as AccountingMappingRule['taxTreatment'],
-                      buKey: value === 'automatic' ? null : rule?.buKey ?? '',
-                    })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="automatic">{t('legalEntities.profile.mappings.automatic')}</SelectItem>
-                    <SelectItem value="manual_bu">{t('legalEntities.profile.mappings.manualBu')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </TableCell>
-              <TableCell>
-                <Input
-                  value={rule?.buKey ?? ''}
-                  disabled={(rule?.taxTreatment ?? 'automatic') !== 'manual_bu'}
-                  onChange={(event) =>
-                    onUpdateMappingField(category, { buKey: event.target.value })
-                  }
-                />
-              </TableCell>
-            </TableRow>
-          )
-        })}
-      </TableBody>
-    </Table>
-  )
-}
-
-function LegalEntitySellerForm({
-  entity,
-  onSaved,
-}: {
-  entity: LegalEntityRecord
-  onSaved: (entity: LegalEntityRecord) => void
-}) {
-  const { t } = useTranslation('settings')
-  const updateMutation = useUpdateLegalEntity()
-  const [form, setForm] = React.useState<SellerFormState>(() => toFormState(entity))
-  const lastSavedFormRef = React.useRef<SellerFormState>(toFormState(entity))
-  const [serverErrors, setServerErrors] = React.useState<SellerFieldErrors>({})
-  const serverErrorsRef = React.useRef(serverErrors)
-  const updateMutationRef = React.useRef(updateMutation)
-
-  React.useEffect(() => {
-    updateMutationRef.current = updateMutation
-    serverErrorsRef.current = serverErrors
-  })
-
-  const saveSellerSettings = React.useCallback(
-    async (snapshot: SellerFormState, signal: AbortSignal) => {
-      const outcome = await saveSellerSnapshot({
-        snapshot,
-        saved: lastSavedFormRef.current,
-        country: entity.country_iso,
-        serverErrors: serverErrorsRef.current,
-        send: (sendable) =>
-          updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
-        onServerIssues: (issues) => {
-          // Also in the ref: a leave request waiting for this save reads it before the next render.
-          serverErrorsRef.current = { ...serverErrorsRef.current, ...issues }
-          setServerErrors((current) => ({ ...current, ...issues }))
-        },
-      })
-      if (!outcome || signal.aborted) {
-        return
-      }
-      lastSavedFormRef.current = adoptServerNormalizedIdentifiers(
-        outcome.sent,
-        outcome.sent,
-        outcome.result,
-      )
-      setForm((current) =>
-        adoptServerNormalizedIdentifiers(current, outcome.sent, outcome.result),
-      )
-      onSaved(outcome.result)
-    },
-    [entity.country_iso, entity.id, onSaved],
-  )
-
-  const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
-
-  const { saveStatus, triggerAutoSave, flush, hasPendingSave } = useDebouncedAutoSave({
-    save: saveSellerSettings,
-    shouldSave: (snapshot) =>
-      snapshot.name.trim().length > 0 &&
-      getPaymentTermsDaysError(snapshot.paymentTermsDays, t) === null,
-  })
-
-  const fieldErrors: SellerFieldErrors = { ...serverErrors, ...validateSellerFields(form, entity.country_iso) }
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0
-  // While name or payment terms are unusable nothing is saved, so then any typed change would be lost.
-  const unsaveable = paymentTermsDaysError !== null || form.name.trim().length === 0
-  const leaveGuard = useAutoSaveLeaveGuard({
-    flush,
-    hasPendingSave,
-    saveFailed: saveStatus === 'error',
-    isInputInvalid: () =>
-      Object.keys(validateSellerFields(form, entity.country_iso)).length > 0 ||
-      Object.keys(serverErrorsRef.current).length > 0 ||
-      (unsaveable && JSON.stringify(form) !== JSON.stringify(lastSavedFormRef.current)),
-  })
-
-  const updateField = <K extends keyof SellerFormState>(key: K, value: SellerFormState[K]) => {
-    setServerErrors((current) => {
-      if (!(key in current)) return current
-      const rest = { ...current }
-      delete rest[key as SellerValidatedField]
-      return rest
-    })
-    setForm((current) => {
-      const next = { ...current, [key]: value }
-      triggerAutoSave(next)
-      return next
-    })
-  }
-
-  const readiness = entity.seller_readiness
-
-  return (
-    <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
-      <PurchaseLeaveDialog
-        namespace="settings"
-        open={leaveGuard.dialogOpen}
-        onCancel={leaveGuard.cancel}
-        onDiscard={leaveGuard.discard}
-      />
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-1.5">
-          <h2 className="font-medium">{entity.name}</h2>
-          <InfoHint label={t('legalEntities.seller.countryInfoAria')}>
-              {t('legalEntities.seller.countryInfo')}
-            </InfoHint>
-        </div>
-        <DocumentSaveIndicator status={saveStatus} />
-      </div>
-      {hasFieldErrors ? (
-        <p role="status" className="text-xs text-destructive">
-          {t('legalEntities.seller.invalidFieldsNotSaved')}
-        </p>
-      ) : null}
-
-      <div className="rounded-md border border-border bg-muted/50 p-4">
-        <SellerReadinessBox readiness={readiness} countryIso={entity.country_iso} />
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.legalName')}</Label>
-          <Input
-            id="seller-name"
-            aria-required
-            value={form.name}
-            onChange={(event) => updateField('name', event.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="seller-street">{t('legalEntities.seller.fields.street')}</Label>
-          <Input
-            id="seller-street"
-            value={form.addressStreet}
-            onChange={(event) => updateField('addressStreet', event.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-line2">{t('legalEntities.seller.fields.line2')}</Label>
-          <Input
-            id="seller-line2"
-            value={form.addressLine2}
-            onChange={(event) => updateField('addressLine2', event.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-zip">{t('legalEntities.seller.fields.zip')}</Label>
-          <Input
-            id="seller-zip"
-            value={form.addressZip}
-            onChange={(event) => updateField('addressZip', event.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-city">{t('legalEntities.seller.fields.city')}</Label>
-          <Input
-            id="seller-city"
-            value={form.addressCity}
-            onChange={(event) => updateField('addressCity', event.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="seller-tax-number">
-            {entity.country_iso === 'DE'
-              ? t('legalEntities.seller.fields.taxNumberDe')
-              : t('legalEntities.seller.fields.taxNumber')}
-          </Label>
-          <Input
-            id="seller-tax-number"
-            value={form.taxNumber}
-            onChange={(event) => updateField('taxNumber', event.target.value)}
-            {...sellerFieldA11y('taxNumber', fieldErrors)}
-          />
-          <SellerFieldError field="taxNumber" errors={fieldErrors} />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-vat-id">
-            {entity.country_iso === 'AT'
-              ? t('legalEntities.seller.fields.vatIdAt')
-              : t('legalEntities.seller.fields.vatIdDe')}
-          </Label>
-          <Input
-            id="seller-vat-id"
-            value={form.vatId}
-            onChange={(event) => updateField('vatId', event.target.value)}
-            {...sellerFieldA11y('vatId', fieldErrors)}
-          />
-          <SellerFieldError field="vatId" errors={fieldErrors} />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="seller-iban">{t('legalEntities.seller.fields.iban')}</Label>
-          <Input
-            id="seller-iban"
-            value={form.iban}
-            onChange={(event) => updateField('iban', event.target.value)}
-            {...sellerFieldA11y('iban', fieldErrors)}
-          />
-          <SellerFieldError field="iban" errors={fieldErrors} />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-bic">{t('legalEntities.seller.fields.bic')}</Label>
-          <Input
-            id="seller-bic"
-            value={form.bic}
-            onChange={(event) => updateField('bic', event.target.value)}
-            {...sellerFieldA11y('bic', fieldErrors)}
-          />
-          <SellerFieldError field="bic" errors={fieldErrors} />
-        </div>
-        <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-bank-name">{t('legalEntities.seller.fields.bankName')}</Label>
-          <Input
-            id="seller-bank-name"
-            value={form.bankName}
-            onChange={(event) => updateField('bankName', event.target.value)}
-          />
-        </div>
-        <LegalEntityBankAccounts legalEntityId={entity.id} />
-
-        <div className="grid gap-2">
-          <Label htmlFor="seller-email">{t('legalEntities.seller.fields.email')}</Label>
-          <Input
-            id="seller-email"
-            type="email"
-            value={form.email}
-            onChange={(event) => updateField('email', event.target.value)}
-            {...sellerFieldA11y('email', fieldErrors)}
-          />
-          <SellerFieldError field="email" errors={fieldErrors} />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-phone">{t('legalEntities.seller.fields.phone')}</Label>
-          <Input
-            id="seller-phone"
-            type="tel"
-            autoComplete="tel"
-            value={form.phone}
-            onChange={(event) => updateField('phone', event.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="seller-registration-number">{t('legalEntities.seller.fields.registrationNumber')}</Label>
-          <Input
-            id="seller-registration-number"
-            value={form.registrationNumber}
-            onChange={(event) => updateField('registrationNumber', event.target.value)}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-registration-court">{t('legalEntities.seller.fields.registrationCourt')}</Label>
-          <Input
-            id="seller-registration-court"
-            value={form.registrationCourt}
-            onChange={(event) => updateField('registrationCourt', event.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-representatives">{t('legalEntities.seller.fields.representatives')}</Label>
-          <Textarea
-            id="seller-representatives"
-            className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            value={form.representatives}
-            onChange={(event) => updateField('representatives', event.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-rksv-mode">{t('legalEntities.seller.fields.rksvMode')}</Label>
-          <Select
-            value={form.rksvMode}
-            onValueChange={(value) =>
-              updateField('rksvMode', value as LegalEntityRecord['rksv_mode'])
-            }
-          >
-            <SelectTrigger id="seller-rksv-mode">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="OFF">{t('legalEntities.seller.rksv.off')}</SelectItem>
-              <SelectItem value="UNKNOWN">{t('legalEntities.seller.rksv.unknown')}</SelectItem>
-              <SelectItem value="REQUIRED_EXTERNAL_KASSE">{t('legalEntities.seller.rksv.externalKasse')}</SelectItem>
-              <SelectItem value="REQUIRED_ACP_RKSV" disabled>
-                {t('legalEntities.seller.rksv.acpRksv')}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="seller-payment-days" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.paymentTermsDays')}</Label>
-          <Input
-            id="seller-payment-days"
-            type="number"
-            min={0}
-            max={365}
-            aria-required
-            className="max-sm:min-h-11"
-            aria-invalid={Boolean(paymentTermsDaysError)}
-            aria-describedby={paymentTermsDaysError ? 'seller-payment-days-error' : undefined}
-            value={form.paymentTermsDays}
-            onChange={(event) => updateField('paymentTermsDays', event.target.value)}
-          />
-          {paymentTermsDaysError ? (
-            <p id="seller-payment-days-error" role="alert" className="text-xs text-destructive">
-              {paymentTermsDaysError}
-            </p>
-          ) : null}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="seller-payment-text">{t('legalEntities.seller.fields.paymentTermsText')}</Label>
-          <Textarea
-            id="seller-payment-text"
-            className="min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            value={form.paymentTermsText}
-            onChange={(event) => updateField('paymentTermsText', event.target.value)}
-          />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function LegalEntityNameField({
-  value,
-  error,
-  existing,
-  onChange,
-  onOpenExisting,
-}: {
-  value: string
-  error: string | null
-  existing: LegalEntityRecord | undefined
-  onChange: (value: string) => void
-  onOpenExisting: (id: string) => void
-}) {
-  const { t } = useTranslation('settings')
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor="legal-entity-name" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.create.nameLabel')}</Label>
-      <Input
-        id="legal-entity-name"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={t('legalEntities.create.namePlaceholder')}
-        aria-required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? 'legal-entity-name-error' : undefined}
-      />
-      {error ? (
-        <p
-          id="legal-entity-name-error"
-          role="alert"
-          className="flex flex-wrap items-center gap-x-3 text-sm text-destructive"
-        >
-          <span>{error}</span>
-          {existing ? (
-            <button
-              type="button"
-              className="min-h-11 font-medium underline underline-offset-4"
-              onClick={() => onOpenExisting(existing.id)}
-            >
-              {t('legalEntities.create.openExisting')}
-            </button>
-          ) : null}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-/** Form sections stay mounted while hidden so a pending autosave survives a section switch. */
-function LegalEntityDetail({
-  entity,
-  section,
-  onSaved,
-}: {
-  entity: LegalEntityRecord
-  section: LegalEntitySection
-  onSaved: (entity: LegalEntityRecord) => void
-}) {
-  return (
-    <div className="space-y-4">
-      <LegalEntitySectionNav entityId={entity.id} section={section} />
-      <div hidden={section !== 'invoice-data'}>
-        <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
-      </div>
-      <div hidden={section !== 'shop-supplies'}>
-        <ShopSuppliesCard entity={entity} onSaved={onSaved} />
-      </div>
-      {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
-      <div hidden={section !== 'branding'}>
-        <DocumentBrandingSettings entity={entity} />
-      </div>
     </div>
   )
 }
@@ -1830,133 +552,6 @@ export function LegalEntitiesSettingsTab({ initialEntityId = null }: { initialEn
           onSaved={setSelectedEntity}
         />
       ) : null}
-    </div>
-  )
-}
-
-function LegalEntitiesList({
-  entities,
-  selectedEntityId,
-  isUpdating,
-  onSelect,
-  onToggleActive,
-}: {
-  entities: LegalEntityRecord[]
-  selectedEntityId: string | null
-  isUpdating: boolean
-  onSelect: (id: string) => void
-  onToggleActive: (id: string, isActive: boolean) => void
-}) {
-  const { t } = useTranslation('settings')
-  const isMobile = useIsMobile()
-  const renderReadiness = (entity: LegalEntityRecord) => (
-    <ReadinessBadge
-      isReady={entity.seller_readiness.is_ready}
-      readyLabel={t('legalEntities.table.readyBadge')}
-      incompleteLabel={t('legalEntities.table.incompleteBadge', {
-        count: entity.seller_readiness.missing_fields.length,
-      })}
-      missingList={entity.seller_readiness.missing_fields
-        .map((field) => formatMissingField(field, entity.country_iso, t))
-        .join(', ')}
-    />
-  )
-  const renderActive = (entity: LegalEntityRecord) => (
-    <StatusBadge status={entity.is_active ? 'ACTIVE' : 'INACTIVE'} />
-  )
-
-  if (isMobile) {
-    return (
-      <ul className="divide-y rounded-lg border bg-card shadow-sm">
-        {entities.map((entity) => (
-          <li
-            key={entity.id}
-            className={cn(
-              'flex items-start justify-between gap-3 p-3',
-              entity.id === selectedEntityId && 'bg-muted/50',
-            )}
-          >
-            <button
-              type="button"
-              aria-pressed={entity.id === selectedEntityId}
-              onClick={() => onSelect(entity.id)}
-              className="min-h-11 min-w-0 flex-1 space-y-1 text-left"
-            >
-              <span className="block break-words font-medium">{entity.name}</span>
-              <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <span>{entity.country_iso}</span>
-                <span className="inline-flex items-center gap-1">
-                  <span>{t('legalEntities.table.readiness')}</span>
-                  {renderReadiness(entity)}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span>{t('legalEntities.table.status')}</span>
-                  {renderActive(entity)}
-                </span>
-              </span>
-            </button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              disabled={isUpdating}
-              onClick={() => onToggleActive(entity.id, entity.is_active)}
-            >
-              {entity.is_active
-                ? t('legalEntities.table.deactivate')
-                : t('legalEntities.table.reactivate')}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    )
-  }
-
-  return (
-    <div className="rounded-lg border bg-card shadow-sm">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('legalEntities.table.name')}</TableHead>
-            <TableHead>{t('legalEntities.table.country')}</TableHead>
-            <TableHead>{t('legalEntities.table.readiness')}</TableHead>
-            <TableHead>{t('legalEntities.table.status')}</TableHead>
-            <TableHead className="text-right">{t('legalEntities.table.actions')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {entities.map((entity) => (
-            <TableRow
-              key={entity.id}
-              data-state={entity.id === selectedEntityId ? 'selected' : undefined}
-              className={entity.id === selectedEntityId ? 'bg-muted/50' : undefined}
-              onClick={() => onSelect(entity.id)}
-            >
-              <TableCell className="font-medium">{entity.name}</TableCell>
-              <TableCell>{entity.country_iso}</TableCell>
-              <TableCell>{renderReadiness(entity)}</TableCell>
-              <TableCell>{renderActive(entity)}</TableCell>
-              <TableCell className="text-right">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isUpdating}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onToggleActive(entity.id, entity.is_active)
-                  }}
-                >
-                  {entity.is_active
-                    ? t('legalEntities.table.deactivate')
-                    : t('legalEntities.table.reactivate')}
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
     </div>
   )
 }

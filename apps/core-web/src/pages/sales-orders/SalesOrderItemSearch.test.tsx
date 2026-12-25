@@ -4,7 +4,7 @@ import * as inventoryApi from '@/api/inventory'
 import { deSales } from '@/test/de-sales'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 
-vi.mock('@/api/inventory', () => ({ useInventory: vi.fn() }))
+vi.mock('@/api/inventory', () => ({ useInventory: vi.fn(), useSalesOrderParts: vi.fn() }))
 
 const part = (id: string, sku: string) => ({ id, sku, name: `Teil ${sku}`, price: 10, quantity_available: 3 })
 const LONGER = part('p-long', 'OF-1025-VAL')

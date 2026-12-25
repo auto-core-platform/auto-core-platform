@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { applyImportNumberFormat } from './import-number-format.js';
 import * as Sentry from '@sentry/node';
 import { ImportJobStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
@@ -49,6 +50,7 @@ import {
 import {
   readWorkerCsvBatchFromRanges,
   byteOffsetAfterPersistedRows,
+  readImportCsvFileSlices,
 } from './import-csv-stream.util.js';
 import { mergeTechnicalRetryBatch } from './import-technical-retry.js';
 import { deleteImportJobUpload } from './import-upload-delete.util.js';
@@ -297,7 +299,7 @@ export class ImportWorkerOrchestration {
     if (!worker || !upload) {
       return;
     }
-    const handler = handlers[job.entity_type as ImplementedImportEntityType];
+    const handler = handlers[job.entity_type];
     const mapping = job.mapping_json as Record<string, string>;
     const totals = job.totals_json as ImportJobTotals;
     if (worker.dry_run_reconcile_active) {
@@ -368,12 +370,17 @@ export class ImportWorkerOrchestration {
             sourceSystem: job.source_system,
             mapping,
             options,
+            fileSlices: () =>
+              readImportCsvFileSlices(
+                (start, end) => fileStorage.readByteRange(upload, start, end),
+                job.file_sha256,
+              ),
             planBudget: {
               deadlineMs: chunkDeadlineMs,
               rowNoOffset: startOffset + 1,
             },
           },
-          parsedBatch,
+          applyImportNumberFormat(parsedBatch, mapping, options),
         );
         const processed = startOffset + rows.length;
         const mergedTotals = mergeDryRunBatchTotals(totals, rows, processed);
@@ -675,6 +682,7 @@ export class ImportWorkerOrchestration {
       rows,
       applyOptions: effectiveOptions,
       effectiveOptions,
+      inWorker: true,
     });
     const jobForApply = {
       ...job,

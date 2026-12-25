@@ -22,6 +22,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
                     toast:
                         "group toast motion-reduce:!transition-none motion-reduce:!animate-none group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
                     description: "group-[.toast]:text-muted-foreground",
+                    // Sonner draws a 20px "×"; on phones the invisible area around it makes the 44px touch target.
+                    closeButton:
+                        "max-sm:after:absolute max-sm:after:content-[''] max-sm:after:-top-2.5 max-sm:after:-left-2.5 max-sm:after:-right-4 max-sm:after:-bottom-4",
                     actionButton:
                         "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground max-sm:min-h-11 max-sm:min-w-11 max-sm:px-3",
                     cancelButton:

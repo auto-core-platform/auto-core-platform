@@ -27,7 +27,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 
 ## Contract scope and file registry
 
-**Version `1.1`.** [Version 1.0](migration-csv-format-v1.0.md) is preserved byte-for-byte as accepted in PR #900; validators select the exact version and never reinterpret a 1.0 bundle with these new dictionaries. Existing 1.0 core column meanings are unchanged. The four normative domain specifications below are part of this revision, not unimplemented outlines.
+**Version `1.1`.** [Version 1.0](migration-csv-format-v1.0.md) is preserved as accepted in PR #900, apart from the AUT-4338 clarification of rule 8 (column meaning unchanged); validators select the exact version and never reinterpret a 1.0 bundle with these new dictionaries. Existing 1.0 core column meanings are unchanged. The four normative domain specifications below are part of this revision, not unimplemented outlines.
 
  One bundle represents one source company, one extraction snapshot and one cutover date. Multiple companies require separate bundles and namespaces, mapped to separate legal entities in the same tenant. The bundle may contain a subset of files for rehearsal or staged migration. Missing files mean **not supplied**, not empty or deleted; every supplied file must be listed exactly once in the manifest, including header-only files.
 
@@ -64,7 +64,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 5. `id` = case-sensitive opaque text, 1–128 characters, including leading zeroes; no trimming, numeric conversion or case folding. Each data row has a stable `external_id`, unique within its logical file/entity and company namespace. Child rows have their own IDs. `code` = 1–128 characters; `text` = up to 255 unless a row states otherwise; `multiline` = up to 4,000. Empty optional IDs mean no reference.
 6. `date` = a real Gregorian `YYYY-MM-DD`; timestamp = a real UTC `YYYY-MM-DDTHH:mm:ssZ`. `year` = integer 1900–2100. Booleans are exactly `true` or `false`. Enum tokens are case-sensitive uppercase ACP values. Countries use ISO 3166-1 alpha-2; currency v1 is `EUR`. No locale-formatted numbers, grouping, exponent, NaN, infinity or leading `+`.
 7. `money` = nonnegative decimal with exactly two fraction digits and at most eight integer digits; `qty` = nonnegative decimal with exactly three fraction digits and at most seven integer digits. No negative zero. Quantities/prices/totals use decimal arithmetic, never binary floating point. Rates and unit prices are **net**. Source gross prices and source labor units are converted upstream; never infer VAT or time conversion from a label.
-8. `hours` uses the money lexical shape (two decimal places, nonnegative) but denotes **decimal hours**, not currency. ACP's `standard_aw` currently represents allocated hours. For example, 12 source units at 12 units/hour become `1.00`. The extractor uses the verified source unit basis and rounds half-up to 0.01 hour; record conversion evidence in rehearsal documentation outside the canonical rows. A missing source basis blocks extraction of those times.
+8. `hours` uses the money lexical shape (two decimal places, nonnegative) but denotes **decimal hours**, not currency. Despite its name, the `standard_aw` column holds decimal hours, never AW units. ACP stores AW units, so the import converts: `AW = hours × 60 / minutes per AW` (the make's OEM concern value, else the tenant value, default 6), half-up to 2 decimals (AUT-4338). The dry-run shows the hours and warns below 0.05 h or above 20 h. For example, 12 source units at 12 units/hour become `1.00`. The extractor uses the verified source unit basis and rounds half-up to 0.01 hour; record conversion evidence in rehearsal documentation outside the canonical rows. A missing source basis blocks extraction of those times.
 9. Defaults and lengths here are the canonical validator's bounds; target-domain validation can additionally block an apply. There is no truncation, guessed enum fallback or fabricated required business value. Validation reports filename, logical row number (first data row = 1), external ID, field and stable error code; raw personal data is not copied into general logs.
 
 ## Ownership, references and apply rules
@@ -80,6 +80,8 @@ References ending in `_external_id` resolve through the same tenant/company name
 Apply stages follow ADR-0031: master data → parties/notices → labor/parts → opening stock → tyres → open orders → history → open items. Within master data, import customer identities and vendors first; resolve customer price-group/bill-to edges after price groups/customer identities exist. Within labor, price groups and operation identities precede standard times and packages; package items follow package versions and referenced parts/labor. Dry-run checks the full dependency graph first.
 
 For 1.1 actual source-evidence business dates use the approved source legal entity timezone (AT Europe/Vienna; DE Europe/Berlin), never the host clock. Actual performed/document/storage/activity dates cannot postdate that calendar date of extracted_at or cutover_date, whichever is earlier. Future due/planned dates are expressly exempt. The mapping is approved configuration, not user-supplied authorization. Open-item snapshots additionally declare their actual as-of date as specified by AUT-650; a future rehearsal cutover is not evidence of future accounting balances.
+
+Every dry run of every import type names, as a row warning, each filled column that the import does not read (today: vehicles `engine_code` and `inventory_role`, labor operations `is_active`).
 
 ## Defined file dictionaries
 
@@ -102,13 +104,13 @@ Table order is the exact header order. Optional text/date/reference values defau
 | address_city | O text | Address. |
 | address_country | O country | No guessed default in the wire format; target creation may use its documented AT default when blank. |
 | salutation | O enum | MR, MS, NEUTRAL, COMPANY; AUT-624/639. |
-| title | O text | Academic/personal title. |
-| title_suffix | O text | Post-name title. |
-| letter_salutation | O text | Explicit greeting override; no embedded newline. |
-| block_level | O enum | NONE, INVOICING, ALL; creation default NONE. |
-| block_reason | O text | Required when supplied block_level is INVOICING or ALL. |
-| payment_terms_days | O integer | 0–3650; no guessed payment term when blank. |
-| payment_terms_text | O text | Agreed payment wording. |
+| title | O text | Academic/personal title; up to 60, one line. |
+| title_suffix | O text | Post-name title; up to 60, one line. |
+| letter_salutation | O text | Explicit greeting override; up to 200, no embedded newline. |
+| block_level | O enum | NONE, INVOICING, ALL; creation default NONE. An import sets or raises a block and never lowers or removes one (row warning). With `fill_empty_only`, a stored block stays. |
+| block_reason | O text | Required when supplied block_level is INVOICING or ALL; up to 500. Without such a level it is not imported (row warning). |
+| payment_terms_days | O integer | 0–365 (the bound of the customer record); no guessed payment term when blank. |
+| payment_terms_text | O text | Agreed payment wording; up to 1,000. |
 | bill_to_external_id | O id | CUSTOMER reference; no self, cycles or chains longer than one edge (AUT-638). |
 | labor_price_group_code | O code | Resolve unique labor_price_groups.code of the tenant at apply time. Unknown code: row warning, customer imported without group. Import `labor_price_groups.csv` first. |
 | last_activity_date | O date | Latest qualifying business activity, not extraction timestamp; must not be after cutover_date. |
@@ -186,7 +188,7 @@ Only actual parts belong here; vehicles/equipment are excluded upstream. Externa
 | part_external_id | R id | PART reference. |
 | site_code | R code | Explicit configured site owned by the bundle's legal entity. |
 | bin_code | R code | Unique configured bin path/code within that site. |
-| quantity | R qty | Absolute physical on-hand snapshot, zero allowed; negative is error. |
+| quantity | R qty | Absolute physical on-hand snapshot, zero allowed; negative is error. Items in a piece unit (e.g. `Stk`) need a whole number. |
 | unit_cost | R money | Net cost per part unit; quantity unit is the referenced part.unit. |
 
 One row per resolved `(part, site, location, cutover_date)`; two external IDs resolving to the same tuple error. Effective date is manifest cutover_date; reference_id is `migration-opening:<cutover_date>`. AUT-626 posts INITIAL_BALANCE through inventory services, never direct stock-cache writes. Replay unchanged is no-op; changed rehearsal quantity posts only the authorized delta and is refused after any subsequent non-opening movement. Cost-only differences also block automatic apply pending explicit reconciliation; do not disguise them as quantity deltas. Missing bins follow a reviewed AUT-626 site-local creation/default mapping with warning, not creation of a site or legal entity.
@@ -215,7 +217,7 @@ Upsert by `(tenant, code)` with an `ExternalIdMapping` for `external_id`; an unc
 | make | R text | Plain make name, alias-resolved. |
 | code | R code | Original operation code within that make. |
 | description | R text | Display text. |
-| standard_aw | R hours | Allocated time in decimal hours. |
+| standard_aw | R hours | Allocated time in decimal hours; the import converts it to AW (rule 8). |
 | hourly_rate | R money | Strictly positive net EUR per hour. |
 | internal_cost | O money | Existing operation internal-cost meaning; no automatic rate conversion. |
 | category_name | O text | Exact tenant LaborCategory name; unknown warns and leaves category unset on creation. |
@@ -234,13 +236,13 @@ The make prefix plus the original code produces the tenant-unique ACP LaborOpera
 | year_from | O year | Inclusive lower bound; blank unbounded. |
 | year_to | O year | Inclusive upper bound; blank unbounded; if both supplied, from <= to. |
 | engine_code | O text | Optional exact vehicle engine-code qualifier. |
-| standard_aw | R hours | Fitment-specific allocated hours, overrides operation default. |
+| standard_aw | R hours | Fitment-specific allocated hours, converted like the operation time (rule 8); overrides operation default. |
 
 Resolve operation by `(resolved make, original code)`: the make-prefixed operation code of the tenant (same prefix rule and `labor_make_prefixes` option as `labor_operations.csv`). Import `labor_operations.csv` first; an unknown operation is a row error, and so is a code that belongs to an operation of another make (two makes can share a default prefix). An existing operation keeps its code when `labor_make_prefixes` changes, so use the same prefix option as in the operation import; otherwise every row is an unknown-operation error.
 
-Import behavior (AUT-1176): upsert a `LaborFitment` per row, matched within the operation by `(make, model, year_from, year_to, engine_code)` (make via brand or alias, model and engine case-insensitive). A new key creates a fitment with `standard_aw`; a matching key with another `standard_aw` is updated only with `update_existing`; an unchanged re-run is a no-op. `ExternalIdMapping` records `external_id`. `standard_aw` must be greater than zero with at most 2 decimals; `year_from` must not be after `year_to`. A repeated key in one file is a row error. An `external_id` mapped to a fitment with another key is a row error. Fitments of other origin with a different key are never changed or deleted; the import never deletes fitments missing from the file. The import checks identical keys only; the overlap rules below are checked by the extractor.
+Import behavior (AUT-1176): upsert a `LaborFitment` per row, matched within the operation by `(make, model, year_from, year_to, engine_code)` (make via brand or alias, model and engine case-insensitive). A new key creates a fitment with `standard_aw`; a matching key with another `standard_aw` is updated only with `update_existing`; an unchanged re-run is a no-op. `ExternalIdMapping` records `external_id`. `standard_aw` must be greater than zero with at most 2 decimals; `year_from` must not be after `year_to`. A repeated key in one file is a row error. An `external_id` mapped to a fitment with another key is a row error. Fitments of other origin with a different key are never changed or deleted; the import never deletes fitments missing from the file. A row that adds a time (a new key, or filling a fitment without a time) and overlaps a stored time or an earlier row of the file (rules below) is a row error `IMPORT_LABOR_FITMENT_OVERLAP`; the check is repeated at apply. Changing the value of a fitment that already has a time is allowed, so stored overlaps can be corrected. Overlaps already stored are not changed; `../Labor/labor-time-overlaps.sql` lists them.
 
-Reject overlapping year intervals for the same operation/model/engine qualifier; reject overlaps between an unqualified engine row and a specific-engine row for the same model, so matching a vehicle is never ambiguous. No match uses operation.standard_aw. Customer labor-price-group rate overrides operation.hourly_rate (AUT-637); imported money/time never silently rewrites a committed invoice.
+Reject overlapping year intervals for the same operation/model/engine qualifier; reject overlaps between an unqualified engine row and a specific-engine row for the same model, so matching a vehicle is never ambiguous. Where stored times still differ for one vehicle (or depend on a missing engine code), ACP returns `AMBIGUOUS` with the candidates and the user chooses (AUT-4329). No match uses operation.standard_aw. Customer labor-price-group rate overrides operation.hourly_rate (AUT-637); imported money/time never silently rewrites a committed invoice.
 
 ### `labor_packages.csv`
 

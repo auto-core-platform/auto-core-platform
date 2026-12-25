@@ -317,9 +317,22 @@ describe('AccountingExportService.list (characterisation)', () => {
     accountingExport: { findMany: jest.fn<() => Promise<unknown>>() },
     site: { findMany: jest.fn<() => Promise<unknown>>() },
     siteMembership: { findMany: jest.fn<() => Promise<unknown>>() },
+    legalEntityAccountingProfile: { findMany: async () => [] },
+    tenantMember: { findMany: jest.fn<() => Promise<unknown>>() },
   };
 
   beforeEach(() => {
+    mockLoadCandidates.mockResolvedValue([]);
+    prisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user: {
+          id: 'user-1',
+          firstName: 'Ada',
+          lastName: 'Admin',
+          email: 'a@example.com',
+        },
+      },
+    ]);
     prisma.accountingExport.findMany.mockResolvedValue(runs);
     prisma.site.findMany.mockResolvedValue([
       { id: 's1', code: 'S1', name: 'One', is_active: true },
@@ -341,6 +354,27 @@ describe('AccountingExportService.list (characterisation)', () => {
   );
   const list = (query: Record<string, unknown>) => listService.list(query);
 
+  it('AUT-2893: names the creator and the profile and searches the file name', async () => {
+    prisma.accountingExport.findMany.mockResolvedValue([
+      {
+        ...runs[0],
+        file_name: 'RZL_Default-Workshop_2025-01_0001.csv',
+      },
+      runs[1],
+    ]);
+
+    const result = await list({ search: 'default-workshop' });
+
+    expect(result.data).toEqual([
+      expect.objectContaining({
+        id: 'run-ok-1',
+        filename: 'RZL_Default-Workshop_2025-01_0001.csv',
+        createdByName: 'Ada Admin',
+        profileCode: 'ACP-DATEV-DE-SKR03-1',
+      }),
+    ]);
+  });
+
   it('drops runs with inactive or uncovered sites', async () => {
     const result = await list({});
     expect(result.data.map((row) => row.id)).toEqual([
@@ -349,6 +383,11 @@ describe('AccountingExportService.list (characterisation)', () => {
       'run-ok-3',
     ]);
     expect(result.meta).toEqual({ total: 3, page: 1, limit: 25, pageCount: 1 });
+    expect(result.data[0].changesSinceRun).toEqual({
+      added: [],
+      changed: [],
+      cancelled: [],
+    });
   });
 
   it('paginates the authorised runs and reports pageCount', async () => {
@@ -416,5 +455,44 @@ describe('AUT-2226: unwritable booking text blocks preview and generate', () => 
     );
     expect(mockSerialize).not.toHaveBeenCalled();
     expect(tx.accountingExport.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('AUT-2885: preview names the bills with an assumed export tax rate', () => {
+  const bill = (id: string, extra: Record<string, unknown>) => ({
+    id,
+    kind: 'PURCHASE_INVOICE',
+    number: `ER-${id}`,
+    date: '2025-01-15',
+    grossTotal: '-100.00',
+    rows: [],
+    blockers: [],
+    ...extra,
+  });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockCollectBlockers.mockReturnValue([]);
+    mockFlatten.mockReturnValue([]);
+  });
+
+  it('lists assumed bills by number or id, without known rates and left-out bills', async () => {
+    mockLoadCandidates.mockResolvedValue([
+      bill('1', { exportTaxRateAssumed: true }),
+      bill('2', { exportTaxRateAssumed: true, number: null }),
+      bill('3', {}),
+      bill('4', {
+        exportTaxRateAssumed: true,
+        blockers: [
+          { code: 'PURCHASE_RATED_LINE_NOT_EXPORTABLE', message: 'rated' },
+        ],
+      }),
+    ]);
+    const { service } = buildService();
+
+    const result = await service.preview(dto);
+
+    expect(result.assumedTaxRateBillNumbers).toEqual(['ER-1', '2']);
+    expect(result.leftOut.documentCount).toBe(1);
   });
 });

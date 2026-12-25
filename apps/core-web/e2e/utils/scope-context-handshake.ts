@@ -33,6 +33,19 @@ export async function mockScopeContextHandshake(
   await mockEmptyPurchaseOrderHistory(page);
   await mockDefaultPurchaseTaxPolicy(page);
   await mockDefaultLegalEntities(page);
+  for (const hrRoute of [
+    /\/api\/hr\/leave\/pending(\?.*)?$/,
+    /\/api\/hr\/leave\/notices(\?.*)?$/,
+    /\/api\/hr\/me\/leave\/notices(\?.*)?$/,
+  ]) {
+    await page.context().route(
+      hrRoute,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+          : route.fallback(),
+    );
+  }
   scoped.__acpScopeHandshakeInstalled = true;
 }
 

@@ -13,6 +13,10 @@ import VehicleStockDetail from './VehicleStockDetail'
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
+vi.mock('@/api/vehicle-stock-photos', async (original) => ({
+  ...await original<typeof import('@/api/vehicle-stock-photos')>(),
+  useVehicleStockPhotos: () => ({ data: [] }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/workshop', () => ({
   useCreateWorkshopOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -20,6 +24,7 @@ vi.mock('@/api/workshop', () => ({
   useWorkshopOrders: vi.fn(),
 }))
 vi.mock('@/api/customers', () => ({
+  useCustomer: () => ({ data: undefined }),
   useCustomers: () => ({ data: { data: [{ id: 'cust-9', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }] } }),
 }))
 
@@ -135,13 +140,11 @@ describe('VehicleStockDetail (AUT-659)', () => {
     expect(table.getByText(/250,00/)).toBeInTheDocument()
   })
 
-  it.each(['NEW', 'DEMO'])('WHEN the vehicle is %s THEN "Verkaufen" is disabled with the reason', (role) => {
+  it.each(['NEW', 'DEMO'])('WHEN the vehicle is %s THEN "Verkaufen" stays enabled', (role) => {
     mockDetail({ data: { ...stockVehicle, inventory_role: role } })
     renderPage()
 
-    const sell = screen.getByRole('button', { name: deVehicleStock.stockDetail.sell, hidden: true })
-    expect(sell).toBeDisabled()
-    expect(screen.getByText(deVehicleStock.stockDetail.sellUnsupportedRole, { selector: '[hidden], *' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deVehicleStock.stockDetail.sell, hidden: true })).toBeEnabled()
   })
 
   it('WHEN the vehicle is USED THEN "Verkaufen" stays enabled', () => {
@@ -169,6 +172,8 @@ describe('VehicleStockDetail (AUT-659)', () => {
 
     expect(mutateAsync).toHaveBeenCalledWith({
       reserved_for_customer_id: 'cust-9',
+      expected_reserved_for_customer_id: null,
+      expected_reserved_at: null,
       reserved_until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       reservation_note: null,
       reservation_deposit: null,

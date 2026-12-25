@@ -5,16 +5,42 @@ import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
 import { invoiceNumberTableMocks } from '../finance/legal-entity-finance-settings.spec.support.js';
 
 esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
-  loadLockedOrderForDraft: async () => ({ id: 'wo-1' }),
+  loadLockedOrderForDraft: async () => ({ id: 'wo-1', status: 'COMPLETED' }),
   assertDraftMatchesOrder: async () => undefined,
   executeRegenerateDraftInvoice: async () => undefined,
   executeDiscardDraftInvoice: async () => undefined,
 }));
 
-const { assertInvoiceEligibleForIssue, executeIssueInvoice } =
-  await import('./invoice-issue.helpers.js');
+const {
+  assertInvoiceEligibleForIssue,
+  assertOrderCompletedForIssue,
+  executeIssueInvoice,
+} = await import('./invoice-issue.helpers.js');
 
 describe('invoice-issue.helpers', () => {
+  describe('assertOrderCompletedForIssue (AUT-4051)', () => {
+    it('throws 409 with its own code for a reopened order', () => {
+      expect(() =>
+        assertOrderCompletedForIssue({
+          status: WorkshopOrderStatus.IN_PROGRESS,
+        }),
+      ).toThrow(
+        expect.objectContaining({
+          status: 409,
+          response: expect.objectContaining({
+            code: 'INVOICE_ISSUE_ORDER_NOT_COMPLETED',
+          }),
+        }),
+      );
+    });
+
+    it('passes for a completed order', () => {
+      expect(() =>
+        assertOrderCompletedForIssue({ status: WorkshopOrderStatus.COMPLETED }),
+      ).not.toThrow();
+    });
+  });
+
   describe('assertInvoiceEligibleForIssue', () => {
     it('throws BadRequestException when invoice has no workshop_order_id', () => {
       expect(() =>
@@ -71,6 +97,8 @@ describe('invoice-issue.helpers', () => {
       lockInvoiceRow: jest.fn().mockResolvedValue(undefined),
       prepareV2Snapshot: jest.fn().mockResolvedValue({
         snapshot: { schema_version: 2 },
+        ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        supplyTo: new Date(),
       }),
       persistV2Snapshot: jest.fn().mockResolvedValue(undefined),
     };
@@ -248,7 +276,8 @@ describe('invoice-issue.helpers', () => {
         });
       mockTx.invoice.updateMany.mockResolvedValue({ count: 1 });
       mockTx.invoiceSequence.upsert.mockResolvedValue({ current: 6 });
-      mockTx.invoice.count.mockResolvedValueOnce(1);
+      // The first count is the number check of the issuance, then the sibling drafts.
+      mockTx.invoice.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
 
       await executeIssueInvoice(mockTx as any, {
         authorizedSiteIds: ['site-1'],

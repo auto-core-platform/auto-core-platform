@@ -215,6 +215,39 @@ describe('workshop-capacity.mechanics', () => {
       expect(row.days[0].orders).toHaveLength(1);
     });
 
+    it('halves capacity for a half-day leave and records absenceDayPart', () => {
+      const [row] = buildCapacityMechanics({
+        mechanics: [
+          mechanic({
+            leaves: [
+              {
+                startOn: '2026-10-12',
+                endOn: '2026-10-12',
+                dayPart: 'MORNING',
+              },
+            ],
+          }),
+        ],
+        days,
+        orders: [
+          order({
+            orderId: 'a',
+            localDate: '2026-10-12',
+            plannedLaborHours: new Prisma.Decimal(2),
+          }),
+        ],
+        siteId: SITE,
+      });
+      expect(row.days[0]).toMatchObject({
+        absence: 'LEAVE',
+        absenceDayPart: 'MORNING',
+        capacityHours: 4,
+        bookedHours: 2,
+        freeHours: 2,
+        isOverbooked: false,
+      });
+    });
+
     it('does not mix up the orders of two mechanics', () => {
       const rows = buildCapacityMechanics({
         mechanics: [mechanic(), mechanic({ id: 'm-2', name: 'Florian' })],
@@ -387,6 +420,46 @@ describe('workshop-capacity.mechanics', () => {
         availableHours: 28.5,
         mechanicCount: null,
         presentMechanicCount: null,
+      });
+    });
+
+    it('counts a half-day leave mechanic with half their hours (21.25 h for 3x8.5h)', () => {
+      const eightHalf = schedule({
+        days: [1, 2, 3].map((weekday) => ({
+          weekday,
+          is_working: true,
+          start_time: '07:30',
+          end_time: '16:30',
+          break_minutes: 30,
+        })),
+      });
+      const staffing = buildCapacityStaffing({
+        mechanics: [
+          mechanic({ id: 'a', name: 'Florian', schedules: [eightHalf] }),
+          mechanic({ id: 'b', name: 'Petra', schedules: [eightHalf] }),
+          mechanic({
+            id: 'c',
+            name: 'Lukas Hofer',
+            schedules: [eightHalf],
+            leaves: [
+              {
+                startOn: '2026-10-12',
+                endOn: '2026-10-12',
+                dayPart: 'MORNING',
+              },
+            ],
+          }),
+        ],
+        days: week,
+        siteId: SITE,
+      });
+      const [mon] = buildCapacityDays(week, [], 3, staffing);
+      expect(mon).toMatchObject({
+        availableHours: 21.25,
+        mechanicCount: 3,
+        presentMechanicCount: 3,
+        absentMechanicNames: ['Lukas Hofer'],
+        absentMechanics: [{ name: 'Lukas Hofer', dayPart: 'MORNING' }],
       });
     });
   });

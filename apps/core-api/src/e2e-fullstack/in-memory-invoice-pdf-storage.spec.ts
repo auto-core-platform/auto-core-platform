@@ -1,3 +1,4 @@
+import { FROZEN_LOGO_FIXTURE_PNG } from './frozen-logo-fixture.js';
 import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
@@ -54,6 +55,6 @@ describe('installInMemoryInvoicePdfStorage branding reads', () => {
   it('returns the fixture bytes for test buckets', async () => {
     const bytes = await brandingStorage.readGeneration('test-bucket', 'k', '1');
 
-    expect(bytes.toString()).toBe('AUT-323 frozen logo fixture');
+    expect(bytes).toEqual(FROZEN_LOGO_FIXTURE_PNG);
   });
 });

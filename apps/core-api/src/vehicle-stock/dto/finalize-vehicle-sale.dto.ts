@@ -1,0 +1,57 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { MaxVehiclePrice } from './vehicle-price-limit.js';
+
+export class ConfirmedTradeInDto {
+  @ApiProperty({ description: 'VIN of the confirmed trade-in vehicle.' })
+  @IsString()
+  @MaxLength(17)
+  vin!: string;
+
+  @ApiProperty({ description: 'Confirmed trade-in value.' })
+  @IsNumber()
+  @MaxVehiclePrice()
+  allowance!: number;
+}
+
+export class ConfirmedVehicleSaleDto {
+  @ApiProperty()
+  @IsNumber()
+  @MaxVehiclePrice()
+  sale_price!: number;
+
+  @ApiProperty()
+  @IsUUID()
+  customer_id!: string;
+
+  @ApiProperty({
+    type: ConfirmedTradeInDto,
+    nullable: true,
+    description: 'Null when the user confirmed a sale without a trade-in.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @ValidateNested()
+  @Type(() => ConfirmedTradeInDto)
+  trade_in!: ConfirmedTradeInDto | null;
+}
+
+export class FinalizeVehicleSaleDto {
+  @ApiPropertyOptional({
+    type: ConfirmedVehicleSaleDto,
+    description:
+      'What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ConfirmedVehicleSaleDto)
+  confirmed?: ConfirmedVehicleSaleDto;
+}

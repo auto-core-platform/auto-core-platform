@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { formatLocalDateInZone } from '../src/lib/format/timezone'
 
 /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
 function watchForErrors(page: Page) {
@@ -18,6 +19,10 @@ function watchForErrors(page: Page) {
 
 /** Shell background calls that have no backend in the mocked e2e run. */
 async function mockShellCalls(page: Page) {
+  // The phone punch sheet names the person (AUT-3023).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ employee: { name: 'Lukas Hofer' } }) }),
+  )
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -237,6 +242,97 @@ test.describe('Mechanic queue card navigation', () => {
     expect(problems).toEqual([])
   })
 
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 820, height: 1180 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`queue card keeps title, order number and plate readable at ${viewport.width}px (AUT-3192)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const problems = watchForErrors(page)
+      await mockShellCalls(page)
+      // Bay, "today" schedule and ready-by together are what squeezed the title; times come from the browser clock.
+      const [start, end, today] = await page.evaluate(() => {
+        const at = (hour: number) => {
+          const d = new Date()
+          d.setHours(hour, 0, 0, 0)
+          return d
+        }
+        const now = new Date()
+        const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        return [at(10).toISOString(), at(23).toISOString(), day]
+      })
+      const titles = [
+        'Ölservice nach Herstellervorgabe',
+        'Klimaanlage prüfen und befüllen',
+        'Bremsscheiben und Bremsbeläge an der Vorderachse erneuern', // 57 characters
+        'Zahnriemen, Wasserpumpe und Spannrolle prüfen und erneuern.', // 60 characters
+      ]
+      const data = titles.map((taskTitle, index) => ({
+        taskId: `t-${index}`,
+        taskTitle,
+        taskStatus: 'NOT_STARTED',
+        orderId: `order-${index}`,
+        orderNumber: `WO-2026-006${index}`,
+        reportedComplaint: null,
+        vehicle: { id: 'v1', make: 'Volkswagen', model: 'Golf VII Variant', year: 2018, plate: 'W-12345AB' },
+        bay: { id: 'bay-1', name: 'Hebebühne 1' },
+        sequence: index + 1,
+        scheduledDate: today,
+        orderScheduledStartAt: start,
+        orderScheduledEndAt: end,
+        partLines: [],
+        updatedAt: '2026-08-27T10:00:00.000Z',
+      }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+        }),
+      )
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+      for (const [index, title] of titles.entries()) {
+        const card = page.getByRole('link', { name: new RegExp(`WO-2026-006${index}`) })
+        const heading = card.getByRole('heading', { name: title })
+        await expect(heading).toBeVisible()
+        if (viewport.width >= 768 && viewport.width <= 1024) {
+          // Neither cut off horizontally (ellipsis) nor vertically (line clamp).
+          expect(
+            await heading.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+          ).toBe(true)
+        }
+        for (const text of [`WO-2026-006${index}`, 'W-12345AB']) {
+          const lines = await card
+            .getByText(text, { exact: true })
+            .evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))
+          expect(lines).toBe(1)
+        }
+      }
+
+      const first = page.getByRole('link', { name: /WO-2026-0060/ })
+      const headingBox = (await first.getByRole('heading').boundingBox())!
+      const bayBox = (await first.getByText('Hebebühne 1').boundingBox())!
+      const orderBox = (await first.getByText('WO-2026-0060', { exact: true }).boundingBox())!
+      if (viewport.width > 1024) {
+        expect(bayBox.x).toBeGreaterThan(headingBox.x + headingBox.width)
+      } else {
+        expect(bayBox.y).toBeGreaterThan(orderBox.y + orderBox.height - 1)
+      }
+      await testInfo.attach(`mechanic-queue-readable-titles-de-${viewport.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+  }
+
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellCalls(page)
@@ -277,12 +373,12 @@ test.describe('Mechanic queue card navigation', () => {
     })
 
     await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
-    await expect(page.getByText('Batterie testen')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Batterie testen' })).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toBeVisible()
 
     await page.getByRole('button', { name: 'Gehen' }).click()
 
-    await expect(page.getByText('Batterie testen')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Batterie testen' })).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
     // AUT-1381: receipt with the punch time (12:02 Vienna) and a polite live region for the badge.
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Ausgestempelt um 12:02 · Aufgabe Batterie testen pausiert' })
@@ -391,6 +487,88 @@ test.describe('Mechanic queue card navigation', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('WHEN a TECH opens the punch sheet on a tablet and taps "Meine Zeiten" THEN the own days and month total show (AUT-3021)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'TECH'))
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    const summary = { workMinutes: 432, pauseMinutes: 30, doctorMinutes: 0, runningSince: null, breakMissing: false }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [], summary })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+      route.fulfill(json({ employee: { id: 'emp-1', name: 'Lukas Hofer', role: 'MECHANIC' }, clockState: 'CLOCKED_OUT', timezone: 'Europe/Vienna' })),
+    )
+    // Day and times come from the requested range, so the test holds on any date.
+    const firstOfRange = (url: string) => new URL(url).searchParams.get('from') ?? ''
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/events'), (route) => {
+      const day = firstOfRange(route.request().url())
+      const event = (type: string, time: string) => ({ id: type, employeeId: 'emp-1', type, source: 'SELF', occurredAt: `${day}T${time}:00.000Z`, voided: false, needsReview: false })
+      return route.fulfill(json([event('CLOCK_IN', '06:00'), event('CLOCK_OUT', '14:30')]))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance/day-totals'), (route) =>
+      route.fulfill(json([{ employeeId: 'emp-1', day: firstOfRange(route.request().url()), workMinutes: 480, pauseMinutes: 30, doctorMinutes: 0, incomplete: false, shifts: [{ startAt: `${firstOfRange(route.request().url())}T06:00:00.000Z`, endAt: `${firstOfRange(route.request().url())}T14:30:00.000Z`, workMinutes: 480, pauseMinutes: 30, doctorMinutes: 0, running: false }] }])),
+    )
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await page.getByRole('navigation').getByRole('button', { name: 'Stempeln' }).click()
+    await expect(page.getByTestId('punch-today')).toHaveText('Heute 7:12 h · Pause 0:30 h')
+    await page.getByRole('dialog').getByRole('link', { name: 'Meine Zeiten' }).click()
+
+    await expect(page).toHaveURL(/\/mechanic\/times$/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1, name: 'Meine Zeiten' })).toBeVisible()
+    await expect(page.getByTestId('my-month-work')).toContainText('8:00 h')
+    await expect(page.getByTestId(/^my-day-/)).toContainText('8:00 h')
+    await testInfo.attach('mechanic-my-times-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN a mechanic asks for a forgotten break in the punch sheet THEN the request is sent and listed as open (AUT-3022)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+    )
+    // Yesterday from the real clock: a fixed date would turn into "in the future" or out of range.
+    const yesterday = formatLocalDateInZone(new Date(Date.now() - 86_400_000), 'Europe/Vienna')
+    const mine: Record<string, unknown>[] = []
+    let sent: Record<string, unknown> | null = null
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/attendance-requests'), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill(json(mine))
+      sent = route.request().postDataJSON() as Record<string, unknown>
+      const created = {
+        id: 'req-1', employeeId: 'emp-1', employeeName: 'Max Muster', eventId: null, type: 'PAUSE', previousOccurredAt: null,
+        occurredAt: sent.occurredAt, endsAt: sent.endsAt, reason: sent.reason, status: 'PENDING', decisionNote: null, createdAt: sent.occurredAt,
+      }
+      mine.push(created)
+      return route.fulfill(json(created, 201))
+    })
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await page.getByRole('navigation').getByRole('button', { name: 'Stempeln' }).click()
+    await page.getByRole('button', { name: 'Korrektur beantragen' }).click()
+    const dialog = page.getByTestId('attendance-request-dialog')
+    await dialog.getByLabel('Datum').fill(yesterday)
+    await dialog.getByLabel('Von').fill('12:00')
+    await dialog.getByLabel('Bis').fill('12:30')
+    await dialog.getByLabel('Grund').fill('Pause vergessen')
+    await testInfo.attach('attendance-request-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Antrag senden' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(sent).toMatchObject({ type: 'PAUSE', reason: 'Pause vergessen' })
+    // Scoped to the sheet: the wide-screen queue head holds the same section, hidden at this width.
+    await expect(page.getByRole('dialog').getByTestId('my-attendance-requests')).toContainText('Offen')
+    await testInfo.attach('attendance-request-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
 
   test('Phone punch sheet confirms the punch with the time at 375px (AUT-1381)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })

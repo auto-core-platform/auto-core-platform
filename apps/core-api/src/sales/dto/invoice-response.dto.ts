@@ -34,6 +34,16 @@ export class InvoiceItemResponseDto {
   @ApiProperty({ type: String, example: '10.00' })
   unit_price!: string;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    example: '35.00',
+    description:
+      'Price incl. VAT of a line agreed gross; the totals follow it to the cent.',
+  })
+  gross_unit_price?: string | null;
+
   @ApiProperty()
   tax_rate!: number;
 
@@ -62,6 +72,12 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'The automatic shop supplies surcharge line.',
+  })
+  is_shop_supplies?: boolean;
 }
 
 export class InvoiceTaxBucketDto {
@@ -111,6 +127,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
   status!: InvoiceStatus;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    description: 'Send back as `expectedUpdatedAt` when saving a draft.',
+  })
+  updatedAt?: string;
 
   @ApiProperty({
     type: [Number],
@@ -185,6 +209,12 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty()
   due_date!: Date;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the due date was set by hand; otherwise it is computed from the issue day.',
+  })
+  due_date_manual?: boolean;
 
   @ApiPropertyOptional({
     type: String,

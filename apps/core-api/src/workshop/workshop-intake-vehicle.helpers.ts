@@ -1,6 +1,8 @@
 import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
+import { customerCountry } from '../customer/customer-company-country.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
+import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
   normalizePlate,
   withPlateNormalized,
@@ -23,6 +25,7 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { findIntakeCustomerMatch } from './workshop-intake-customer-match.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
+import { lockRegisterIntake } from './workshop-register-lock.js';
 import {
   VEHICLE_IDENTITY_RESET,
   normalizeVehicleIdentityValue,
@@ -138,7 +141,7 @@ export async function createNewIntakeVehicle(
         make: dto.make,
         make_brand_id: await resolveVehicleMakeBrandId(tx, tenantId, dto.make),
         model: dto.model,
-        year: dto.year,
+        year: dto.year ?? UNKNOWN_VEHICLE_YEAR,
       }),
       select: { id: true },
     });
@@ -238,6 +241,7 @@ interface EmailMatchCandidate {
   id: string;
   first_name: string;
   last_name: string;
+  company_name: string | null;
   phone: string | null;
 }
 
@@ -264,7 +268,9 @@ function matchConflict(
     code: EMAIL_MATCH_CODE,
     message: 'A matching customer already exists.',
     candidateCustomerId: customer.id,
-    candidateName: `${customer.first_name} ${customer.last_name}`.trim(),
+    candidateName:
+      `${customer.first_name} ${customer.last_name}`.trim() ||
+      (customer.company_name ?? ''),
     // Only set when the typed email belongs to the candidate (AUT-2403): phone and name matches leave it out.
     ...(emailMatch ? { candidateEmailMatch: true } : {}),
     ...(customer.phone ? { candidatePhone: customer.phone } : {}),
@@ -345,7 +351,11 @@ export async function computeCustomerId(
       address_street: (dto.addressStreet ?? '').trim(),
       address_zip: (dto.addressZip ?? '').trim(),
       address_city: (dto.addressCity ?? '').trim(),
-      address_country: dto.addressCountry?.trim() || 'AT',
+      address_country: await customerCountry(
+        prisma,
+        tenantId,
+        dto.addressCountry,
+      ),
     }),
   });
   return customer.id;
@@ -428,10 +438,11 @@ export async function executeRegisterIntake(
   dto: RegisterIntakeDto,
 ) {
   assertVehicleVin(dto.vin);
-  await assertIntakeVinFreeOrConfirmed(prisma, tenantId, dto);
-  const customerId = await computeCustomerId(prisma, tenantId, dto);
-
+  // Check and writes share one locked transaction (AUT-4016); a refused vehicle leaves no orphan customer.
   return prisma.$transaction(async (tx) => {
+    await lockRegisterIntake(tx, tenantId, dto);
+    await assertIntakeVinFreeOrConfirmed(tx, tenantId, dto);
+    const customerId = await computeCustomerId(tx, tenantId, dto);
     return resolveIntakeVehicle(tx, tenantId, dto, customerId);
   });
 }

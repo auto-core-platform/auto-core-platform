@@ -1,0 +1,136 @@
+{
+  "ANNAHME_CHECK": {
+    "en": "Annahme check.",
+    "de": "Annahme-Check.",
+    "public": false
+  },
+  "DEVICE_BINDING_MISMATCH": {
+    "en": "Device binding mismatch.",
+    "de": "Gerätebindung stimmt nicht überein.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "EXCHANGE_NOT_CONFIGURED": {
+    "en": "Exchange not configured.",
+    "de": "Wechselkurs ist nicht konfiguriert.",
+    "public": false
+  },
+  "EXTERNAL_RESULT_CONFLICT": {
+    "en": "External result conflict.",
+    "de": "Konflikt mit externem Ergebnis.",
+    "public": false
+  },
+  "IMPLAUSIBLE_MEASUREMENT": {
+    "en": "Implausible measurement.",
+    "de": "Unplausible Messung.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "INVALID_ASSESSMENT_TIMESTAMP": {
+    "en": "Invalid assessment timestamp.",
+    "de": "Ungültiger Zeitstempel der Begutachtung.",
+    "public": false
+  },
+  "INVALID_CATALOG_MANIFEST": {
+    "en": "Invalid catalog manifest.",
+    "de": "Ungültiges Katalogmanifest.",
+    "public": false
+  },
+  "INVALID_CODES_JSON": {
+    "en": "Invalid codes json.",
+    "de": "Die Steuercodes haben ein ungültiges Format.",
+    "public": false
+  },
+  "INVALID_DOCUMENT_REFERENCE": {
+    "en": "Invalid document reference.",
+    "de": "Ungültiger Belegverweis.",
+    "public": false
+  },
+  "INVALID_EVIDENCE_PAYLOAD": {
+    "en": "Invalid evidence payload.",
+    "de": "Ungültige Nachweisdaten.",
+    "public": false
+  },
+  "INVALID_INSPECTION_PAYLOAD": {
+    "en": "Invalid inspection payload.",
+    "de": "Ungültige Inspektionsdaten.",
+    "public": false
+  },
+  "INVALID_MEASUREMENT_PAYLOAD": {
+    "en": "Invalid measurement payload.",
+    "de": "Ungültige Messdaten.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "MEASUREMENT_CONFLICT": {
+    "en": "Measurement conflict.",
+    "de": "Messkonflikt.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "NOT_CONFIGURED": {
+    "en": "The official catalogue is not enabled for this tenant yet.",
+    "de": "Der offizielle Katalog ist für Ihren Betrieb noch nicht freigeschaltet.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "OUT_OF_SCOPE": {
+    "en": "No verified application scope exists for this vehicle.",
+    "de": "Für dieses Fahrzeug liegt kein nachgewiesener Anwendungsbereich vor.",
+    "public": false
+  },
+  "PROVIDER_READ_FAILED": {
+    "en": "Provider read failed.",
+    "de": "Anbieter konnte nicht gelesen werden.",
+    "public": false
+  },
+  "RESULT_UNCONFIRMED": {
+    "en": "Result unconfirmed.",
+    "de": "Ergebnis nicht bestätigt.",
+    "public": false
+  },
+  "REVIEW_REQUIRED": {
+    "en": "The preview expired or changed. Please review again.",
+    "de": "Die Vorschau ist abgelaufen oder hat sich geändert. Bitte erneut prüfen.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "SOURCE_CONFLICT": {
+    "en": "Multiple catalogue versions overlap. Manual clarification required.",
+    "de": "Mehrere Katalogversionen überschneiden sich. Manuelle Klärung erforderlich.",
+    "public": false
+  },
+  "STALE_CATALOG": {
+    "en": "The catalogue version is outdated and must be reviewed again.",
+    "de": "Die Katalogversion ist veraltet und muss erneut geprüft werden.",
+    "public": false
+  },
+  "STATION_MISMATCH": {
+    "en": "Station mismatch.",
+    "de": "Station stimmt nicht überein.",
+    "public": false
+  },
+  "UNKNOWN_CODE": {
+    "en": "The selected catalogue code is unknown.",
+    "de": "Der gewählte Katalogcode ist unbekannt.",
+    "public": false
+  },
+  "UNSUPPORTED_SCHEMA_VERSION": {
+    "en": "This catalogue format is not supported.",
+    "de": "Dieses Katalogformat wird nicht unterstützt.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "UNSUPPORTED_UNIT": {
+    "en": "Unsupported unit.",
+    "de": "Einheit wird nicht unterstützt.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  },
+  "VEHICLE_IDENTITY_MISMATCH": {
+    "en": "Vehicle identity mismatch.",
+    "de": "Fahrzeugidentität stimmt nicht überein.",
+    "public": true,
+    "note": "AUT-592 §57a C3 brake measurement import (pickerl device contracts)."
+  }
+}

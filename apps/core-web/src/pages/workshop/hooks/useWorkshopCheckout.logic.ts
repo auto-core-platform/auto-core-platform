@@ -1,6 +1,8 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
+import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
-import { parseDiscountValue } from '@/lib/discount'
+import { parseDecimalInput } from '@/lib/decimal-input'
 import { formatInvoiceNumber } from '@/lib/format'
 import type { DiscountType, Invoice } from '@/api/types'
 import { EMPTY_DISCOUNT_STATE, type DiscountState } from './useWorkshopCalculations'
@@ -14,6 +16,16 @@ export interface InvoiceLineDiscountUpdate {
   id: string
   discountType: DiscountType | null
   discountValue: number | null
+}
+
+/**
+ * The discount as the server takes it. Only an empty field or 0 means "no discount". Text that is no number keeps
+ * its type without an amount, so the server refuses it with an error and a stored discount is never removed.
+ */
+export function toDiscountPayload({ type, value }: DiscountState): Omit<InvoiceLineDiscountUpdate, 'id'> {
+  const amount = parseDecimalInput(value)
+  const none = !type || !value.trim() || amount === 0
+  return none ? { discountType: null, discountValue: null } : { discountType: type, discountValue: amount }
 }
 
 export function buildInvoiceLineDiscountUpdates(
@@ -33,14 +45,7 @@ export function buildInvoiceLineDiscountUpdates(
     )
     if (!invoiceItem) continue
 
-    const discountValue = discount.type
-      ? parseDiscountValue(discount.value)
-      : null
-    lineItemUpdatesById[invoiceItem.id] = {
-      id: invoiceItem.id,
-      discountType: discount.type,
-      discountValue,
-    }
+    lineItemUpdatesById[invoiceItem.id] = { id: invoiceItem.id, ...toDiscountPayload(discount) }
   }
 
   return Object.values(lineItemUpdatesById)
@@ -58,21 +63,55 @@ export interface OpenCheckoutTask {
 }
 
 /** Why "Rechnungsentwurf anlegen" is disabled; null when it is not blocked by the order state. */
-export type DraftBlockReason =
+export type DraftBlockReason = (
   | { kind: 'openTasks'; tasks: OpenCheckoutTask[] }
   | { kind: 'notCompleted' }
+) & {
+  /** Set when it blocks issuing an existing draft instead of creating one. */
+  step?: 'issue'
+}
 
 export function getDraftBlockReason(params: {
   orderStatus?: string
   activeInvoiceId: string | null
   tasks: Array<{ id: string; title: string; status: string }>
 }): DraftBlockReason | null {
-  if (params.activeInvoiceId || !params.orderStatus || params.orderStatus === 'COMPLETED') return null
-  if (params.orderStatus === 'INVOICED' || params.orderStatus === 'CANCELLED') return null
-  const tasks = params.tasks
-    .filter((task) => task.status !== 'DONE')
-    .map(({ id, title }) => ({ id, title }))
+  return params.activeInvoiceId ? null : orderNotCompletedReason(params.orderStatus, params.tasks)
+}
+
+/** AUT-4051: a draft exists but the order was reopened, e.g. by a task added afterwards. */
+export function getIssueBlockReason(params: {
+  orderStatus?: string
+  invoiceStatus: string | null
+  tasks: Array<{ id: string; title: string; status: string }>
+}): DraftBlockReason | null {
+  if (params.invoiceStatus !== 'DRAFT') return null
+  const reason = orderNotCompletedReason(params.orderStatus, params.tasks)
+  return reason && { ...reason, step: 'issue' }
+}
+
+/** The one reason the checkout shows: creating is blocked without a draft, issuing with one. */
+export function getCheckoutBlockReason(params: {
+  orderStatus?: string
+  activeInvoiceId: string | null
+  invoiceStatus: string | null
+  tasks: Array<{ id: string; title: string; status: string }>
+}): DraftBlockReason | null {
+  return params.activeInvoiceId ? getIssueBlockReason(params) : getDraftBlockReason(params)
+}
+
+function orderNotCompletedReason(
+  orderStatus: string | undefined,
+  allTasks: Array<{ id: string; title: string; status: string }>,
+): DraftBlockReason | null {
+  if (!orderStatus || ['COMPLETED', 'INVOICED', 'CANCELLED'].includes(orderStatus)) return null
+  const tasks = allTasks.filter((task) => task.status !== 'DONE').map(({ id, title }) => ({ id, title }))
   return tasks.length > 0 ? { kind: 'openTasks', tasks } : { kind: 'notCompleted' }
+}
+
+function primaryActionKey(openInvoice: boolean, rebill: boolean) {
+  if (openInvoice) return 'checkout.openInvoice'
+  return rebill ? 'checkout.rebill' : 'checkout.primaryAction'
 }
 
 export function getCheckoutCapabilities(params: {
@@ -82,6 +121,9 @@ export function getCheckoutCapabilities(params: {
   isLocked: boolean
   isCreateDraftPending: boolean
   isIssuePending: boolean
+  orderInvoices?: Array<{ status?: string }> | null
+  /** AUT-4049: an invoice of this order was credited in full and no new one exists yet. */
+  isCredited?: boolean
 }) {
   const canCreateDraftInCheckout =
     !params.activeInvoiceId &&
@@ -94,14 +136,19 @@ export function getCheckoutCapabilities(params: {
     !params.isIssuePending
   const isInvoicedWithLinkedInvoice =
     params.orderStatus === 'INVOICED' && !!params.activeInvoiceId
-  const primaryCheckoutActionLabel = isInvoicedWithLinkedInvoice
-    ? i18n.t('checkout.openInvoice', { ns: 'workshop' })
-    : i18n.t('checkout.primaryAction', { ns: 'workshop' })
+  const primaryCheckoutActionLabel = i18n.t(
+    primaryActionKey(isInvoicedWithLinkedInvoice, !!params.isCredited && !params.activeInvoiceId && params.orderStatus === 'COMPLETED'),
+    { ns: 'workshop' },
+  )
 
   return {
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     isInvoicedWithLinkedInvoice,
+    // A draft locks no task (AUT-4051); any other invoice of the order does, credited or not. Unknown status locks.
+    hasIssuedInvoice:
+      (!!params.activeInvoiceId && params.invoiceStatus !== 'DRAFT') ||
+      !!params.orderInvoices?.some((invoice) => invoice.status !== 'DRAFT'),
     primaryCheckoutActionLabel,
   }
 }
@@ -172,6 +219,8 @@ export async function executeCreateDraftInvoice(
     reason?: string
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
+    /** Creates the draft again once declined or unconfirmed extra work is settled (AUT-3871). */
+    retry?: () => void
   },
 ): Promise<string | null> {
   try {
@@ -190,6 +239,11 @@ export async function executeCreateDraftInvoice(
     }
     return invoice.id
   } catch (error: unknown) {
+    const extraWork = estimateGate ? extraWorkConflictOf(error) : null
+    if (estimateGate && extraWork) {
+      void requestExtraWork({ orderId, conflict: extraWork, resume: () => estimateGate.retry?.() })
+      return null
+    }
     const estimateNumber = estimateGate ? estimateNotApprovedNumber(error) : null
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)
@@ -270,6 +324,10 @@ export async function executeIssueInvoiceWithDiscounts(params: {
   override?: { overrideCustomerBlock: true; blockOverrideReason: string }
   /** Receives the missing customer fields of a 422 customer-incomplete answer, instead of the generic toast. */
   onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
+  /** Receives a taken invoice number, which the dialog shows with the way to the settings. */
+  onNumberTaken?: (notice: InvoiceNumberTakenNotice) => void
+  /** Called instead of the error toast while extra work is declined or unconfirmed (AUT-3871). */
+  onExtraWork?: (conflict: ExtraWorkConflict) => void
 }): Promise<boolean> {
   const {
     activeInvoiceId,
@@ -280,6 +338,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     issueInvoice,
     override,
     onCustomerIncomplete,
+    onNumberTaken,
+    onExtraWork,
   } = params
 
   try {
@@ -307,9 +367,24 @@ export async function executeIssueInvoiceWithDiscounts(params: {
       onCustomerIncomplete(missing)
       return false
     }
+    const extraWork = extraWorkConflictOf(error)
+    if (extraWork && onExtraWork) {
+      onExtraWork(extraWork)
+      return false
+    }
+    const numberTaken = invoiceNumberTakenNotice(error)
+    if (numberTaken && onNumberTaken) {
+      onNumberTaken(numberTaken)
+      return false
+    }
     toast.error(
       getErrorMessage(error, i18n.t('checkout.toast.invoiceIssueFailed', { ns: 'workshop' })),
     )
     return false
   }
+}
+
+/** AUT-4049: an invoice of the order was credited in full. */
+export function hasCreditedInvoice(order: { invoices?: Array<{ fully_credited_at?: unknown }> } | undefined): boolean {
+  return !!order?.invoices?.some((invoice) => !!invoice.fully_credited_at)
 }

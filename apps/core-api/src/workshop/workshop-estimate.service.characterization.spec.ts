@@ -87,6 +87,26 @@ describe('WorkshopEstimateService characterization', () => {
       });
     }
 
+    it('refuses a send whose expected total differs and freezes nothing (AUT-3874)', async () => {
+      const harness = buildWorkshopEstimateServiceHarness();
+      wireSendSuccess(harness);
+
+      const error = await harness.service
+        .sendVersion(HARNESS_VERSION_ID, {
+          notifyCustomerByEmail: false,
+          expectedTotalGross: '120.00',
+        })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'ESTIMATE_TOTAL_CHANGED',
+      });
+      expect(
+        harness.tx.workshopEstimateVersion.updateMany,
+      ).not.toHaveBeenCalled();
+    });
+
     it('rejects a non-draft version inside the transaction', async () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopEstimateVersion.findFirst.mockResolvedValue({

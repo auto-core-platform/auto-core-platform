@@ -179,10 +179,19 @@ export class PlatformAdminService {
         is_active: true,
         createdAt: true,
         user: {
-          select: { id: true, email: true, firstName: true, lastName: true },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            firebaseUid: true,
+          },
         },
       },
     });
+    const statuses = await this.tenantMembers.resolveMemberInvitationStatuses(
+      members.map((member) => member.user.firebaseUid),
+    );
     return members
       .map((member) => ({
         id: member.id,
@@ -194,6 +203,7 @@ export class PlatformAdminService {
             .join(' ') || null,
         role: member.role,
         isActive: member.is_active,
+        invitationStatus: statuses.get(member.user.firebaseUid ?? '') ?? null,
         createdAt: member.createdAt,
       }))
       .sort(
@@ -208,6 +218,25 @@ export class PlatformAdminService {
     dto: InvitePlatformTenantAdminDto,
     actor: AuthenticatedUser,
   ) {
+    await this.assertTenantActive(id);
+    return this.tenantMembers.inviteIntoTenantAsPlatformAdmin(id, dto, actor);
+  }
+
+  async resendInvite(id: string, memberId: string, actor: AuthenticatedUser) {
+    await this.assertTenantActive(id);
+    return this.tenantMembers.resendInviteAsPlatformAdmin(id, memberId, actor);
+  }
+
+  async reactivateMember(
+    id: string,
+    memberId: string,
+    actor: AuthenticatedUser,
+  ) {
+    await this.assertTenantActive(id);
+    return this.tenantMembers.reactivateAsPlatformAdmin(id, memberId, actor);
+  }
+
+  private async assertTenantActive(id: string): Promise<void> {
     const tenant = await this.systemPrisma.tenant.findFirst({
       where: { id },
       select: { id: true, is_active: true },
@@ -224,11 +253,6 @@ export class PlatformAdminService {
         message: 'Tenant is inactive.',
       });
     }
-    return this.tenantMembers.inviteIntoTenantAsPlatformAdmin(
-      tenant.id,
-      dto,
-      actor,
-    );
   }
 
   async update(

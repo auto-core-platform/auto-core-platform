@@ -13,6 +13,7 @@ import {
   loadLaborMakeLookup,
   normalizeLaborMakePrefixes,
 } from './labor-operation-make.js';
+import { loadAwMinutesByBrand } from './labor-import-hours.js';
 import {
   normalizeStandardTimeRow,
   planStandardTimeDryRunRow,
@@ -31,6 +32,7 @@ async function loadContext(
     operations,
     fitments,
     { canonicalMakeByKey, brandIdByMake },
+    awMinutesFor,
   ] = await Promise.all([
     prisma.externalIdMapping.findMany({
       where: {
@@ -45,9 +47,16 @@ async function loadContext(
     }),
     prisma.laborFitment.findMany({ where: { tenant_id: tenantId } }),
     loadLaborMakeLookup(prisma, tenantId),
+    loadAwMinutesByBrand(prisma, tenantId),
   ]);
   const fitmentByKey: StandardTimeMatchContext['fitmentByKey'] = new Map();
+  const qualifiersByOperation: StandardTimeMatchContext['qualifiersByOperation'] =
+    new Map();
   for (const fitment of fitments) {
+    if (fitment.standard_aw !== null) {
+      const list = qualifiersByOperation.get(fitment.labor_operation_id) ?? [];
+      qualifiersByOperation.set(fitment.labor_operation_id, [...list, fitment]);
+    }
     fitmentByKey.set(
       standardTimeKey(fitment.labor_operation_id, fitment, canonicalMakeByKey),
       {
@@ -69,8 +78,10 @@ async function loadContext(
     ),
     brandIdByMake,
     fitmentByKey,
+    qualifiersByOperation,
     fitmentIds: new Set(fitments.map((f) => f.id)),
     canonicalMakeByKey,
+    awMinutesFor,
     makePrefixes: normalizeLaborMakePrefixes(options.labor_make_prefixes),
     externalIdSeenInFile: new Map<string, number>(),
     keySeenInFile: new Map<string, number>(),

@@ -35,6 +35,7 @@ import {
 } from './credit-note-detail-sections'
 import { useCreditNoteAccess, useCreditNoteActions } from './useCreditNoteActions'
 import { useCreditNoteDraft } from './useCreditNoteDraft'
+import { CreditNoteReversalCard } from './CreditNoteReversalCard'
 import { CreditNoteStockReturnHint } from './CreditNoteStockReturnHint'
 import { CreditNoteVehicleReturnHint } from './CreditNoteVehicleReturnHint'
 import { getStockReturnLines } from '@/lib/credit-note-stock-return'
@@ -155,7 +156,7 @@ function CreditNoteHeaderActions({
           />
         </>
       ) : null}
-      {creditNote.status === 'FINALIZED' ? <CreditNotePrintButton creditNote={creditNote} access={access} /> : null}
+      {creditNote.status === 'FINALIZED' || creditNote.status === 'REVERSED' ? <CreditNotePrintButton creditNote={creditNote} access={access} /> : null}
     </>
   )
 }
@@ -269,7 +270,12 @@ export default function CreditNoteDetailPage() {
             vehicleSaleId={originalInvoice?.vehicle_sale_id}
             access={access}
           />
-          <CreditNoteStockReturnHint lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
+          <CreditNoteStockReturnHint creditNoteId={creditNote.id} lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
+          <CreditNoteReversalCard
+            creditNote={creditNote}
+            hasStockLines={stockReturnLines.length > 0}
+            access={access}
+          />
           <CreditedLinesCard
             creditNote={creditNote}
             originalInvoice={originalInvoice}

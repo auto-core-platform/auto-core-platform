@@ -74,7 +74,7 @@ beforeEach(() => {
   useBays.mockClear()
 })
 
-function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect', vehicleId: string | null = 'vehicle-1', outboundWarning?: TyreOutboundWarning) {
+function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'inspect', vehicleId: string | null = 'vehicle-1', outboundWarning?: TyreOutboundWarning) {
   const onOpenChange = vi.fn()
   render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} season="SUMMER" outboundWarning={outboundWarning} />)
   return onOpenChange
@@ -117,12 +117,28 @@ describe('TyreSetActionDialog', () => {
   })
 
   it.each([
-    ['check-in', true], ['move', true], ['check-out', false], ['dispose', false], ['inspect', false],
+    ['check-in', true], ['move', true], ['check-out', false], ['inspect', false],
   ] as const)('enables location fetching only when needed for %s', async (action, enabled) => {
     renderDialog(action)
     await screen.findByRole('dialog')
     expect(useLocations).toHaveBeenCalledWith({ enabled })
     expect(Boolean(screen.queryByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))).toBe(enabled)
+  })
+
+  it('preselects the known rim type on Einlagern and sends only a changed one', async () => {
+    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="check-in" currentSet={{ rimType: 'STEEL' }} />)
+    expect(await screen.findByRole('radio', { name: 'Stahlfelge' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Nur Reifen' }))
+    fireEvent.click(screen.getByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Rack 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-in', body: expect.objectContaining({ rimType: 'NONE' }) }))
+  })
+
+  it.each(['check-out', 'move', 'inspect'] as const)('asks for no rim type on %s', async (action) => {
+    renderDialog(action)
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('radio', { name: 'Alufelge' })).toBeNull()
   })
 
   it('renders no free UUID textbox for the workshop order', async () => {
@@ -148,7 +164,7 @@ describe('TyreSetActionDialog', () => {
   })
 
   it.each([' b-03 ', ''])('rejects the same rack with the bin "%s" at the bin field and accepts a changed bin', async (typed) => {
-    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" currentBinLabel="B-03" />)
+    render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" currentSet={{ binLabel: 'B-03' }} />)
     fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
     fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
     fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.bin), { target: { value: typed } })
@@ -256,7 +272,7 @@ describe('TyreSetActionDialog', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-out', body: { locationId: undefined, odometer: undefined, note: undefined, workshopOrderId: undefined } }))
   })
 
-  it.each(['move', 'dispose'] as const)('does not offer measurements for %s', async (action) => {
+  it.each(['move'] as const)('does not offer measurements for %s', async (action) => {
     renderDialog(action)
     await screen.findByRole('dialog')
     expect(screen.queryByRole('checkbox', { name: 'Reifenmessung erfassen' })).not.toBeInTheDocument()

@@ -166,7 +166,7 @@ export class WorkshopEstimateService {
     return this.pdf.getPdf(scope, versionId);
   }
 
-  async getDraftPreview(versionId: string): Promise<{ html: string }> {
+  async getDraftPreview(versionId: string): Promise<Buffer> {
     const scope = await this.resolveScope();
     return this.pdf.renderDraftPreview(scope, versionId);
   }

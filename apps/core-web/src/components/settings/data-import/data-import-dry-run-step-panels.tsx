@@ -152,6 +152,7 @@ type DryRunToolbarProps = {
   rowFilter: ImportRowFilter
   onRowFilterChange: (filter: ImportRowFilter) => void
   onDownloadErrorRows: () => void
+  priceFilters?: boolean
 }
 
 export function DataImportDryRunToolbar(props: DryRunToolbarProps) {
@@ -183,6 +184,14 @@ export function DataImportDryRunToolbar(props: DryRunToolbarProps) {
             <SelectItem value="CREATE">{t('dataImport.dryRun.filter.create')}</SelectItem>
             <SelectItem value="UPDATE">{t('dataImport.dryRun.filter.update')}</SelectItem>
             <SelectItem value="SKIP">{t('dataImport.dryRun.filter.skip')}</SelectItem>
+            {props.priceFilters ? (
+              <>
+                <SelectItem value="BELOW_COST">
+                  {t('dataImport.dryRun.filter.belowCost')}
+                </SelectItem>
+                <SelectItem value="NO_MARKUP">{t('dataImport.dryRun.filter.noMarkup')}</SelectItem>
+              </>
+            ) : null}
           </SelectContent>
         </Select>
       </div>

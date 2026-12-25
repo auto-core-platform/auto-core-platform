@@ -3,7 +3,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../../src/lib/i18n/constants'
 import { AutoCorePage } from '../pom/AutoCorePage'
 import deSales from '../../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../../locales/en/sales.json' with { type: 'json' }
-import { createMockInvoiceDraft } from './mock-factories'
+import { createMockInvoiceDraft, createMockListResponse } from './mock-factories'
 import { mockScopeContextHandshake } from './scope-context-handshake'
 import { trackErrors } from './track-errors'
 
@@ -25,7 +25,7 @@ export async function openInvoiceDraft(
   page: Page,
   locale: 'de' | 'en',
   draft: ReturnType<typeof createMockInvoiceDraft> = createMockInvoiceDraft(),
-  inventory: unknown = { data: [], total: 0 },
+  inventory: unknown = createMockListResponse([]),
   orderNumber?: string,
 ) {
   const problems = trackErrors(page)

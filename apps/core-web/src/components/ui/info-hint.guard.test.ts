@@ -52,9 +52,9 @@ describe('InfoHint guard', () => {
       'components/settings/MarginRulesTab.tsx': ['marginRules.activeRules.infoAria', 'marginRules.activeRules.description'],
       'components/settings/accounting-export-settings-panel.tsx': [
         'accountingExport.header.info',
-        'accountingExport.preview.blockersNote',
         'accountingExport.history.info',
       ],
+      'components/settings/accounting-export-preview-card.tsx': ['accountingExport.preview.blockersNote'],
       'components/settings/data-import/data-import-source-step.tsx': [
         'dataImport.consent.infoAria',
         'dataImport.consent.description',
@@ -66,9 +66,9 @@ describe('InfoHint guard', () => {
       ],
       'components/settings/legal-entities-settings-tab.tsx': [
         'legalEntities.profile.mappings.description',
-        'legalEntities.seller.countryInfo',
         'legalEntities.create.countryInfo',
       ],
+      'components/settings/legal-entities/seller-form.tsx': ['legalEntities.seller.countryInfo'],
       'pages/agent/AgentSupervisionPage.tsx': ['banner.infoAria', 'banner.description'],
       'components/settings/VoiceTranslationSettingsTab.tsx': ['voiceTranslation.credentialInfoAria', 'voiceTranslation.credentialInfo'],
       'components/vehicles/VehicleGewaehrleistungSection.tsx': ['gewaehrleistungSection.repairsNoteAria', 'gewaehrleistungSection.repairsNote'],

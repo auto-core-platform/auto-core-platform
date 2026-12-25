@@ -1,3 +1,11 @@
+---
+title: "Agent Supervision (AUT-401)"
+date: "2026-10-06"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Agent Supervision (AUT-401)
 
 ## Summary
@@ -67,20 +75,30 @@ Permission matrix (`agent.supervision.read`, `agent.proposal.read`, `.approve`, 
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/agent-proposals` | Lists proposals for tenant. Supports `status` and `limit` query parameters. |
+| `GET` | `/api/agent-proposals` | Lists proposals for tenant, newest first. Supports `status`, `q`, `created_from`, `created_to`, `limit` and `cursor` query parameters; returns `next_cursor` and, on the first page, `total`. |
 | `POST` | `/api/agent-proposals/:id/approve` | Re-evaluates policy rules, executes payload with atomic CAS idempotency lock, records approver and trace ID. |
 | `POST` | `/api/agent-proposals/:id/reject` | Marks proposal `REJECTED` with optional reason and audit logs the rejection. Executes no payload. |
+| `POST` | `/api/agent-proposals/:id/complete-manually` | Closes a pending `HUMAN_ONLY` proposal as done by the caller: status `EXECUTED`, `decided_by`, `decided_at`, agent action log entry. Executes no payload; repeating it changes nothing. Permission `agent.proposal.apply`, same `SALES` scope as approve. Other tiers answer `422`, rejected or failed proposals `409`. |
 | `POST` | `/api/agent-proposals` | Creates proposal (for agent workers and test seeding). |
+
+Refused decisions (`approve`, `apply`, `reject`; `batch-apply` reports the code as `error_code` per ID):
+
+| Status | Code | When |
+|---|---|---|
+| `422` | `AGENT_PROPOSAL_EXPIRED` | The proposal is past its deadline. |
+| `409` | `AGENT_PROPOSAL_ALREADY_DECIDED` | Another person already decided it, or its status does not allow the decision. |
+| `422` | `AGENT_PROPOSAL_MANUAL_ONLY` | `HUMAN_ONLY` tier or exceeded policy limits (approval). |
+| `400` | `AGENT_PROPOSAL_NOT_EXECUTABLE` | No automatic execution exists for the action type (approval). |
 
 ## Safety Invariants
 
 1. **Policy Re-Evaluation at Approval Time**:
    - A proposal created when a policy was lenient may not execute if the policy was tightened before approval.
    - Approval re-runs `AgentPolicyService.evaluate(...)` against current tenant and platform rules.
-   - If the action evaluates to `HUMAN_ONLY` or monetary limits are exceeded, approval throws `400 Bad Request` and refuses execution.
+   - If the action evaluates to `HUMAN_ONLY` or monetary limits are exceeded, approval answers `422 AGENT_PROPOSAL_MANUAL_ONLY` and refuses execution.
 2. **Atomic Idempotency Guard (Double-Approve Protection)**:
    - Uses Prisma atomic `updateMany({ where: { id, tenant_id, status: 'PENDING' } })`.
-   - If two supervisors click Approve concurrently, exactly one succeeds in claiming the proposal. The loser receives the already approved proposal without re-dispatching the payload.
+   - If two supervisors click Approve concurrently, exactly one succeeds in claiming the proposal. The payload is never dispatched twice. A second person gets `409 AGENT_PROPOSAL_ALREADY_DECIDED`; a repeat by the same person (double click, retry) stays `200` with the decided proposal. The same applies to a second reject.
 3. **Audit Trail & Trace Propagation**:
    - Logs decision maker and trace ID into `AgentActionLog` with actor type `USER` and `onBehalfOfUserId`.
    - Sub-operations link their ADR-0015 audit log entries via `request_id = trace_id`.
@@ -95,8 +113,9 @@ Accessible in `apps/core-web` under route `/agent/supervision`, gated by runtime
   - Displays pending proposal cards with formatted actions, agent names, creation times, target entity references, and EUR currency amounts. The agent name is the one the agent registered (for example `mcp:<client>`), the same name the matching Activity row shows. It falls back to the agent ID in the payload, then to the generic word `agent`.
   - Decided proposals (visible under "Show all statuses") show `Decided by` with the person's name or email.
   - Expandable JSON details panel for dry-run preview diffs and payload arguments.
-  - **Critical Safety Guard**: Actions with tier `HUMAN_ONLY` do not render an Approve button; instead, they render a prominent "Do this manually" notice.
+  - **Critical Safety Guard**: Actions with tier `HUMAN_ONLY` do not render an Approve button; instead, while pending they offer a link to the record (draft invoice, order, sales order, vehicle or customer) and "Mark as done" (AUT-2797). A card marked done shows "Done manually by … on …".
   - Reject opens a modal dialog allowing an optional rejection reason.
+  - **Preview warnings** (`warnings`, field `diff[].warning`, customer `duplicate_candidates`): a pending card shows them in a yellow box above the buttons, the approve button reads "Apply anyway" and asks for confirmation (button and Cmd+K alike). Bulk approval leaves these proposals out and names them. Mileage is shown as `35.120 km` (DE).
   - A successful Approve shows the toast "Proposal approved"; a successful reject shows "Proposal rejected". A failed Approve or reject shows the error toast only.
 - **Activity Tab**:
   - Displays historic agent actions from `GET /api/agent-actions`.

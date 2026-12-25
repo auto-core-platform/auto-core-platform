@@ -1,0 +1,6 @@
+# Generated files: GitHub collapses them in diffs. Regenerate commands: agents.md, "Generated files".
+/apps/core-api/openapi/openapi.json linguist-generated=true
+/apps/core-api/src/common/errors/public-error-code-registry.generated.json linguist-generated=true
+/apps/core-web/src/access/permission-ids.generated.ts linguist-generated=true
+/apps/core-web/src/access/role-permissions.generated.json linguist-generated=true
+/apps/core-web/src/api/generated/** linguist-generated=true

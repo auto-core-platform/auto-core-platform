@@ -202,6 +202,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       matchedCount: 0,
       ignoredCount: 0,
       followUpCount: 0,
+      unmatchedForeignCount: 1,
     });
     const filtered = await get('transactions/summary?q=huber', ownerA).expect(
       200,
@@ -209,6 +210,14 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
     expect(filtered.body).toMatchObject({
       unmatchedCount: 2,
       unmatchedOpenAmount: '2326.80',
+    });
+    // AUT-2920: the foreign booking is named apart, filtered like the count.
+    expect(filtered.body).toMatchObject({ unmatchedForeignCount: 0 });
+    const swiss = await get('transactions/summary?q=swiss', ownerA).expect(200);
+    expect(swiss.body).toMatchObject({
+      unmatchedCount: 1,
+      unmatchedOpenAmount: '0.00',
+      unmatchedForeignCount: 1,
     });
     const empty = await get('transactions/summary?q=nobody', ownerA).expect(
       200,
@@ -240,6 +249,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
         matchedCount: 1,
         ignoredCount: 0,
         followUpCount: 1,
+        unmatchedForeignCount: 1,
       });
       const list = await get(
         'transactions?status=UNMATCHED&includePartial=true',
@@ -248,6 +258,106 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       expect(names(list.body)).toContain('Muster GmbH');
     } finally {
       await setPartial(false);
+    }
+  });
+
+  it('AUT-2931: finds the transaction by allocated invoice number, customer, part and rest amount', async () => {
+    const transfer = await runWithTenantContext(tenantAId, async () => {
+      const where = { tenant_id: tenantAId };
+      const row = await prismaA.bankTransaction.findFirstOrThrow({
+        where: { ...where, bank_ref: 'REF-S-3' },
+      });
+      const site = await prismaA.site.findFirstOrThrow({ where });
+      const customer = await prismaA.customer.create({
+        data: { ...where, first_name: 'Zora', last_name: 'Quellmalz' },
+      });
+      const invoice = await prismaA.invoice.create({
+        data: {
+          ...where,
+          site_id: site.id,
+          legal_entity_id: row.legal_entity_id,
+          customer_id: customer.id,
+          invoice_number: 'RE-SRCH-0076',
+          status: 'PAID',
+          date: row.booking_date,
+          due_date: row.booking_date,
+          total_gross: 2040,
+          total_net: 1700,
+          total_tax: 340,
+        },
+      });
+      await prismaA.payment.create({
+        data: {
+          ...where,
+          site_id: site.id,
+          legal_entity_id: row.legal_entity_id,
+          invoice_id: invoice.id,
+          bank_transaction_id: row.id,
+          status: 'SETTLED',
+          method: 'BANK_TRANSFER',
+          amount: 2040,
+          currency: 'EUR',
+          idempotency_key: 'aut-2931-search',
+          request_hash: 'aut-2931-search',
+        },
+      });
+      await prismaA.bankTransaction.updateMany({
+        where: { ...where, id: row.id },
+        data: { status: 'MATCHED', has_open_remainder: true },
+      });
+      return { row, invoice };
+    });
+    try {
+      // 2076.80 paid, 2040.00 allocated, 36.80 left over.
+      for (const q of ['RE-SRCH-0076', 'quellmalz zora', '2040,00', '36,80']) {
+        const res = await get(
+          `transactions?status=MATCHED&q=${encodeURIComponent(q)}`,
+          ownerA,
+        ).expect(200);
+        expect(names(res.body)).toEqual(['Huber Bau KG']);
+        const summary = await get(
+          `transactions/summary?q=${encodeURIComponent(q)}`,
+          ownerA,
+        ).expect(200);
+        expect(summary.body).toMatchObject({ matchedCount: 1 });
+      }
+      const miss = await get('transactions?q=RE-SRCH-9999', ownerA).expect(200);
+      expect(miss.body.data).toEqual([]);
+
+      const byId = await get(
+        `transactions?status=MATCHED&transaction_id=${transfer.row.id}`,
+        ownerA,
+      ).expect(200);
+      expect(names(byId.body)).toEqual(['Huber Bau KG']);
+      await get('transactions?transaction_id=nope', ownerA).expect(400);
+      await get(
+        `transactions?transaction_id=${transfer.row.id}`,
+        salesA,
+      ).expect(403);
+      const foreign = await get(
+        `transactions?transaction_id=${transfer.row.id}`,
+        ownerB,
+      ).expect(200);
+      expect(foreign.body.data).toEqual([]);
+      const foreignSearch = await get(
+        'transactions?q=RE-SRCH-0076',
+        ownerB,
+      ).expect(200);
+      expect(foreignSearch.body.data).toEqual([]);
+    } finally {
+      await runWithTenantContext(tenantAId, async () => {
+        const where = { tenant_id: tenantAId };
+        await prismaA.payment.deleteMany({
+          where: { ...where, invoice_id: transfer.invoice.id },
+        });
+        await prismaA.invoice.deleteMany({
+          where: { ...where, id: transfer.invoice.id },
+        });
+        await prismaA.bankTransaction.updateMany({
+          where: { ...where, id: transfer.row.id },
+          data: { status: 'UNMATCHED', has_open_remainder: false },
+        });
+      });
     }
   });
 
@@ -269,6 +379,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
       matchedCount: 0,
       ignoredCount: 0,
       followUpCount: 0,
+      unmatchedForeignCount: 0,
     });
     const list = await get('transactions?q=huber', ownerB).expect(200);
     expect(list.body.data).toEqual([]);

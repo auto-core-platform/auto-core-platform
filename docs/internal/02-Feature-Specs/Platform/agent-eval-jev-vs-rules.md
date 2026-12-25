@@ -1,3 +1,11 @@
+---
+title: "Jev vs deterministic rules evaluation"
+date: "2026-10-06"
+module: "Platform"
+status: reference
+tags: [evaluation, platform, agent]
+---
+
 # Jev vs deterministic rules evaluation
 
 ## Method

@@ -1,0 +1,78 @@
+{
+  "EVENT_NOT_PUSHABLE": {
+    "en": "This event has no push message",
+    "de": "Für dieses Ereignis gibt es keine Push-Nachricht.",
+    "public": false
+  },
+  "LEASE_EXPIRED": {
+    "en": "Lease expired.",
+    "de": "Lease abgelaufen.",
+    "public": false
+  },
+  "MAX_ATTEMPTS_EXCEEDED": {
+    "en": "Max attempts exceeded.",
+    "de": "Maximale Versuchsanzahl überschritten.",
+    "public": false
+  },
+  "MESSAGE_INCOMPLETE": {
+    "en": "The outbox row has no sender name, subject or body",
+    "de": "Der Nachricht fehlen Absendername, Betreff oder Text.",
+    "public": false
+  },
+  "MESSAGE_INVALID": {
+    "en": "The outbox row has a value that is unsafe in an email header",
+    "de": "Die Nachricht enthält ungültige Zeichen und kann nicht versendet werden.",
+    "public": false
+  },
+  "PUSH_MESSAGE_REJECTED": {
+    "en": "The push provider rejected the message as invalid",
+    "de": "Der Push-Dienst hat die Nachricht als ungültig abgelehnt.",
+    "public": false
+  },
+  "PUSH_PROVIDER_UNAVAILABLE": {
+    "en": "Push provider unavailable.",
+    "de": "Der Push-Dienst hat die Nachricht nicht angenommen. Sie wird erneut versucht.",
+    "public": false
+  },
+  "PUSH_QUIET_HOURS_EQUAL": {
+    "en": "Start and end of the quiet hours must differ. Choose different times.",
+    "de": "Beginn und Ende der Ruhezeiten müssen sich unterscheiden. Bitte unterschiedliche Zeiten wählen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "RECIPIENT_INVALID": {
+    "en": "The recipient is not one plain address",
+    "de": "Der Empfänger ist keine einzelne einfache Adresse.",
+    "public": false
+  },
+  "RECIPIENT_MISSING": {
+    "en": "The outbox row has no recipient address",
+    "de": "Der Nachricht fehlt eine Empfängeradresse.",
+    "public": false
+  },
+  "SENDER_NOT_CONFIGURED": {
+    "en": "The sender address is not configured",
+    "de": "Die Absenderadresse ist nicht konfiguriert.",
+    "public": false
+  },
+  "STALE_UNSENT": {
+    "en": "The notice was not sent within the sending window",
+    "de": "Die Mitteilung wurde nicht innerhalb des Sendezeitraums versendet.",
+    "public": false
+  },
+  "UNEXPECTED_ERROR": {
+    "en": "Unexpected sender error",
+    "de": "Unerwarteter Absenderfehler.",
+    "public": false
+  },
+  "UNSUPPORTED_CHANNEL": {
+    "en": "This channel has no sender",
+    "de": "Für diesen Kanal gibt es keinen Absender.",
+    "public": false
+  },
+  "WEEKLY_REPORT_RATE_LIMIT": {
+    "en": "Weekly report rate limit.",
+    "de": "Limit für Wochenbericht erreicht.",
+    "public": false
+  }
+}

@@ -215,6 +215,8 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   afterAll(async () => {
+    await tenantPrisma.purchaseInvoice.deleteMany();
+    await tenantPrisma.vendor.deleteMany();
     await tenantPrisma.creditNoteItem.deleteMany();
     await tenantPrisma.creditNote.deleteMany();
     await tenantPrisma.creditNoteSequence.deleteMany();
@@ -429,6 +431,12 @@ describe('Accounting export readiness (e2e)', () => {
           blockedCount: 0,
         },
         {
+          kind: 'CREDIT_NOTE_REVERSAL',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
           kind: 'STOCK_ADJUSTMENT',
           documentCount: 0,
           exportableCount: 0,
@@ -436,6 +444,18 @@ describe('Accounting export readiness (e2e)', () => {
         },
         {
           kind: 'PURCHASE_INVOICE',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
+          kind: 'VENDOR_CREDIT_NOTE',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
+          kind: 'WRITE_OFF',
           documentCount: 0,
           exportableCount: 0,
           blockedCount: 0,
@@ -548,7 +568,11 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   it('RD-03: paginates the listed documents in period order', async () => {
-    const page2 = await readinessRequest({ limit: 2, page: 2 }).expect(200);
+    const page2 = await readinessRequest({
+      sortField: 'date',
+      limit: 2,
+      page: 2,
+    }).expect(200);
 
     expect(page2.body.meta).toEqual({
       total: 6,
@@ -557,6 +581,28 @@ describe('Accounting export readiness (e2e)', () => {
       pageCount: 3,
     });
     expect(idsOf(page2.body)).toEqual([ids.atInvoice, ids.entityNoSite]);
+  });
+
+  it('AUT-2889: lists blocked documents first by default and filters by status within the own tenant', async () => {
+    const all = await readinessRequest().expect(200);
+    const statuses = (body: { data: { status: string }[] }) =>
+      body.data.map((row) => row.status);
+    expect(statuses(all.body)).toEqual([
+      'BLOCKED',
+      'BLOCKED',
+      'BLOCKED',
+      'EXPORTABLE',
+      'EXPORTABLE',
+      'EXPORTABLE',
+    ]);
+
+    const blocked = await readinessRequest({ status: 'BLOCKED' }).expect(200);
+    expect(statuses(blocked.body)).toEqual(['BLOCKED', 'BLOCKED', 'BLOCKED']);
+    expect(blocked.body.meta.total).toBe(blocked.body.summary.blockedCount);
+
+    // The status filter does not open another tenant's entity.
+    await readinessRequest({ status: 'BLOCKED' }, authTokenB).expect(404);
+    await readinessRequest({ status: 'MAYBE' }).expect(400);
   });
 
   it('RD-03b: sorts the listed documents on the server before paging', async () => {
@@ -989,5 +1035,87 @@ describe('Accounting export readiness (e2e)', () => {
     ).toEqual(
       expect.arrayContaining([[ids.entityNoSite, 'CANCELLED_DOCUMENT']]),
     );
+  });
+
+  function draftCountsRequest(
+    query: { dateTo: string; dateFrom?: string },
+    token = authTokenA,
+  ) {
+    return request(app.getHttpServer())
+      .get(`${READINESS_PATH}/drafts`)
+      .query({ legalEntityId: deEntityId, ...query })
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+  /** A day `offset` days after the second DE invoice's, read from that record. */
+  async function dayAfterInvoice(offset: number) {
+    const invoice = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: ids.de2 },
+      select: { date: true },
+    });
+    const day = new Date(invoice.date);
+    day.setUTCDate(day.getUTCDate() + offset);
+    return day.toISOString().slice(0, 10);
+  }
+
+  it('RD-11 (AUT-2894): counts draft bills and draft credit notes dated in the range, not posted ones or other days', async () => {
+    const vendor = await tenantPrisma.vendor.create({
+      data: { tenant_id: tenantA.tenantId, name: 'AUT-2894 Vendor' },
+    });
+    const bill = (day: string, status: 'DRAFT' | 'POSTED') =>
+      tenantPrisma.purchaseInvoice.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          vendor_id: vendor.id,
+          legal_entity_id: deEntityId,
+          vendor_invoice_number: `AUT-2894-${day}-${status}`,
+          status,
+          invoice_date: new Date(`${day}T00:00:00.000Z`),
+          due_date: new Date(`${day}T00:00:00.000Z`),
+          total_amount: 316.8,
+        },
+      });
+
+    // The range is the month after the invoice's, so no seeded document is in it.
+    const [first, creditDay, afterCredit, middle, last, beyond] =
+      await Promise.all([12, 21, 22, 26, 41, 42].map(dayAfterInvoice));
+    const counts = async (dateFrom?: string) => {
+      const query = dateFrom ? { dateFrom, dateTo: last } : { dateTo: last };
+      return (await draftCountsRequest(query).expect(200)).body;
+    };
+
+    expect(await counts(first)).toEqual({
+      purchaseInvoices: 0,
+      creditNotes: 0,
+    });
+
+    await bill(first, 'DRAFT');
+    await bill(last, 'DRAFT');
+    await bill(middle, 'POSTED');
+    await bill(beyond, 'DRAFT');
+    await createDraftCredit(ids.de2, creditDay);
+
+    expect(await counts(first)).toEqual({
+      purchaseInvoices: 2,
+      creditNotes: 1,
+    });
+    expect(await counts(afterCredit)).toEqual({
+      purchaseInvoices: 1,
+      creditNotes: 0,
+    });
+    // Without a start (first lock date) every draft up to the date counts.
+    expect(await counts()).toEqual({ purchaseInvoices: 2, creditNotes: 1 });
+  });
+
+  it('RD-12 (AUT-2894): refuses draft counts for TECH and SALES and hides another tenant', async () => {
+    const query = { dateTo: await dayAfterInvoice(0) };
+    for (const role of ['TECH', 'SALES'] as const) {
+      const member = await seedMemberWithoutSiteAccess('aut2894', role);
+      await draftCountsRequest(
+        query,
+        createTestAuthToken(authService, member),
+      ).expect(403);
+    }
+    await draftCountsRequest(query, authTokenB).expect(404);
   });
 });

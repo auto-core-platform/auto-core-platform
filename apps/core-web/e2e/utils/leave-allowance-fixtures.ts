@@ -15,6 +15,7 @@ export const employee = {
   leaveBalanceYear: 2026,
   remainingLeaveMinutes: OLD_MINUTES,
   entitledLeaveMinutes: OLD_MINUTES,
+  leaveEntitlementMonths: 12,
   averageWorkdayMinutes: AVG_MINUTES,
 }
 
@@ -37,6 +38,21 @@ export const schedule = {
   history: [],
 }
 
+// AUT-3041: 5 x 8.5 h became 5 x 4 h with leave booked before the switch, which stays in the entitled minutes.
+export const HALF_DAY_MINUTES = 240
+export const convertedEmployee = {
+  ...employee,
+  annualLeaveMinutes: 5647,
+  averageWorkdayMinutes: HALF_DAY_MINUTES,
+}
+export const halfDaySchedule = {
+  current: {
+    ...schedule.current,
+    days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ ...workday(weekday, weekday <= 5), endTime: weekday <= 5 ? '12:00' : null, breakMinutes: 0 })),
+  },
+  history: [],
+}
+
 // AUT-2282: hire date ahead, so no current schedule; the server list reports the earliest future version's average.
 export const FUTURE_AVG_MINUTES = 462
 export const FUTURE_OLD_DAYS = 24
@@ -46,6 +62,7 @@ export const futureHireEmployee = {
   annualLeaveMinutes: FUTURE_OLD_DAYS * FUTURE_AVG_MINUTES,
   remainingLeaveMinutes: FUTURE_OLD_DAYS * FUTURE_AVG_MINUTES,
   entitledLeaveMinutes: 0,
+  leaveEntitlementMonths: 0,
   averageWorkdayMinutes: FUTURE_AVG_MINUTES,
 }
 export const futureSchedule = {

@@ -9,6 +9,7 @@ export const DE_SHELL = {
     salesOrders: 'Kundenaufträge',
     salesInvoices: 'Verkaufsrechnungen',
     workshopOrders: 'Werkstattaufträge',
+    hr: 'Personal',
   },
   favorites: {
     empty:

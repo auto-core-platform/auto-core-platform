@@ -6,6 +6,7 @@ import {
 } from './pickerl-date.util.js';
 import { pickerlStatusForDueMonth } from './compute-pickerl-due.js';
 import {
+  ANNUAL_UNRECORDED_OVERDUE_MONTHS,
   resolvePickerlRuleSet,
   type PickerlRuleSetId,
 } from './pickerl-rule-sets.js';
@@ -107,7 +108,10 @@ function fromIndex(idx: number): YearMonth {
  * Due month index intervals per raw status on `today`. Months before the scanned span are OVERDUE and
  * months after it are OK; inside, the real tolerance rules (incl. the 2027 transition) decide.
  */
-function rawStatusIntervals(today: Date): Record<RawStatus, Interval[]> {
+function rawStatusIntervals(
+  today: Date,
+  annual: boolean,
+): Record<RawStatus, Interval[]> {
   const ruleSet = resolvePickerlRuleSet(today);
   const todayIdx = monthIndex({
     year: today.getUTCFullYear(),
@@ -126,6 +130,7 @@ function rawStatusIntervals(today: Date): Record<RawStatus, Interval[]> {
     today,
     fromIndex(first),
     ruleSet,
+    annual,
   ) as RawStatus;
   for (let idx = first + 1; idx <= last + 1; idx += 1) {
     const status =
@@ -135,6 +140,7 @@ function rawStatusIntervals(today: Date): Record<RawStatus, Interval[]> {
             today,
             fromIndex(idx),
             ruleSet,
+            annual,
           ) as RawStatus);
     if (status !== runStatus) {
       result[runStatus].push({ gte: runStart, lte: idx - 1 });
@@ -197,6 +203,48 @@ function inIntervals(
   intervals: Interval[],
 ): Prisma.VehicleWhereInput {
   return anyOf(intervals.map((interval) => ({ [column]: interval })));
+}
+
+/** Due month intervals per raw status, separately for normal and annual vehicles (AUT-3664). */
+interface StatusIntervals {
+  normal: Record<RawStatus, Interval[]>;
+  annual: Record<RawStatus, Interval[]>;
+}
+
+function inStatuses(
+  column: DueColumn,
+  intervals: StatusIntervals,
+  statuses: RawStatus[],
+): Prisma.VehicleWhereInput {
+  return anyOf(
+    (['normal', 'annual'] as const).map((kind) => ({
+      pickerl_annual: kind === 'annual',
+      ...inIntervals(
+        column,
+        statuses.flatMap((status) => intervals[kind][status]),
+      ),
+    })),
+  );
+}
+
+/** Annual vehicles that count as OVERDUE without any inspection record; see `computePickerlDue`. */
+function annualUnrecordedOverdue(
+  column: DueColumn,
+  intervals: StatusIntervals,
+  today: Date,
+): Prisma.VehicleWhereInput {
+  const earliest =
+    monthIndex({
+      year: today.getUTCFullYear(),
+      month: today.getUTCMonth() + 1,
+    }) - ANNUAL_UNRECORDED_OVERDUE_MONTHS;
+  return {
+    pickerl_annual: true,
+    AND: [
+      inIntervals(column, intervals.annual.OVERDUE),
+      { [column]: { gte: earliest } },
+    ],
+  };
 }
 
 /** Vehicles named by vehicle/due month pairs of this bucket (rows without due month match by id only). */
@@ -347,7 +395,10 @@ export function buildPickerlDueBuckets(
   filter: PickerlDueBucketFilter,
 ): PickerlDueBucket[] {
   const column = pickerlDueColumn(filter.today);
-  const intervals = rawStatusIntervals(filter.today);
+  const intervals: StatusIntervals = {
+    normal: rawStatusIntervals(filter.today, false),
+    annual: rawStatusIntervals(filter.today, true),
+  };
   const maxIdx = filter.windowEndDate
     ? maxDueIdxInWindow(filter.windowEndDate)
     : null;
@@ -378,24 +429,46 @@ export function buildPickerlDueBuckets(
   const unforced = { pickerl_forced_unknown: false };
   const noRecord = { pickerl_record_month_idx: null };
   const hasRecord = { pickerl_record_month_idx: { not: null } };
+  const recentUnrecorded = annualUnrecordedOverdue(
+    column,
+    intervals,
+    filter.today,
+  );
 
   const all: PickerlDueBucket[] = [
-    // A due list without a record never calls a vehicle OVERDUE: that is UNKNOWN (no inspection recorded).
+    // Without a record a vehicle is UNKNOWN (no inspection recorded), not OVERDUE; the one exception
+    // are annual vehicles that were due within the last year.
     withDue(
       'OVERDUE',
-      [unforced, hasRecord, inIntervals(column, intervals.OVERDUE)],
+      [
+        unforced,
+        {
+          OR: [
+            { AND: [hasRecord, inStatuses(column, intervals, ['OVERDUE'])] },
+            { AND: [noRecord, recentUnrecorded] },
+          ],
+        },
+      ],
       { windowed: false, nullDue: false },
     ),
     // Past the due month but still tolerated; like OVERDUE it is part of every window (AUT-1809).
-    withDue('IN_GRACE', [unforced, inIntervals(column, intervals.IN_GRACE)], {
-      windowed: false,
-      nullDue: false,
-    }),
-    withDue('DUE_SOON', [unforced, inIntervals(column, intervals.DUE_SOON)], {
-      windowed: true,
-      nullDue: false,
-    }),
-    withDue('OK', [unforced, inIntervals(column, intervals.OK)], {
+    withDue(
+      'IN_GRACE',
+      [unforced, inStatuses(column, intervals, ['IN_GRACE'])],
+      {
+        windowed: false,
+        nullDue: false,
+      },
+    ),
+    withDue(
+      'DUE_SOON',
+      [unforced, inStatuses(column, intervals, ['DUE_SOON'])],
+      {
+        windowed: true,
+        nullDue: false,
+      },
+    ),
+    withDue('OK', [unforced, inStatuses(column, intervals, ['OK'])], {
       windowed: true,
       nullDue: false,
     }),
@@ -407,11 +480,8 @@ export function buildPickerlDueBuckets(
         {
           OR: [
             hasRecord,
-            inIntervals(column, [
-              ...intervals.IN_GRACE,
-              ...intervals.DUE_SOON,
-              ...intervals.OK,
-            ]),
+            inStatuses(column, intervals, ['IN_GRACE', 'DUE_SOON', 'OK']),
+            recentUnrecorded,
           ],
         },
       ],
@@ -423,7 +493,13 @@ export function buildPickerlDueBuckets(
         {
           OR: [
             { [column]: null },
-            { AND: [noRecord, inIntervals(column, intervals.OVERDUE)] },
+            {
+              AND: [
+                noRecord,
+                inStatuses(column, intervals, ['OVERDUE']),
+                { NOT: recentUnrecorded },
+              ],
+            },
           ],
         },
       ],

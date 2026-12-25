@@ -37,7 +37,7 @@ function tenantDay(offsetDays: number): string {
   return formatLocalDateInZone(date, TIMEZONE)
 }
 
-function booking(id: string, startOn: string, status: 'BOOKED' | 'CANCELLED' = 'BOOKED', leaveType = 'VACATION') {
+function booking(id: string, startOn: string, status: 'BOOKED' | 'REQUESTED' | 'CANCELLED' = 'BOOKED', leaveType = 'VACATION') {
   return { id, employeeId: 'emp-1', startOn, endOn: startOn, status, leaveType, minutesCharged: 480, note: null }
 }
 
@@ -120,11 +120,16 @@ describe('MechanicLeavePage', () => {
     expect(screen.getByTestId('leave-booking-sheet').getAttribute('data-average')).toBe('480')
   })
 
-  it('offers cancel only for future booked leave and cancels after confirmation', async () => {
+  it.each(['BOOKED', 'REQUESTED'] as const)('offers cancel only for future %s leave and cancels after confirmation', async (status) => {
     apiMocks.cancel.mockImplementation((_id: string, options: { onSuccess: () => void }) => options.onSuccess())
+    mockLeaveByYear({
+      current: [booking('past', tenantDay(-10), status), booking('future', tenantDay(10), status), booking('gone', tenantDay(20), 'CANCELLED')],
+      next: [],
+    })
     renderPage()
     const cancelButtons = await screen.findAllByRole('button', { name: 'Stornieren' })
     expect(cancelButtons).toHaveLength(1)
+    expect(findSmallTouchTargets(document.body)).toEqual([])
     fireEvent.click(cancelButtons[0]!)
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent(/Urlaub von Lukas Hofer, .+–.+ \(.+\) stornieren\? Die Tage werden dem Resturlaub gutgeschrieben\./)

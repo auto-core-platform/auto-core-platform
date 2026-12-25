@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
+import { VendorCreditNotesCard } from '@/features/vendor-credit-notes/VendorCreditNotesCard'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
-import { canUpdateVendor } from '@/features/actions/action-role-predicates'
+import { canManageVendorBank, canUpdateVendor } from '@/features/actions/action-role-predicates'
 import { useVendor, useVendorArticles } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -112,6 +113,7 @@ export default function VendorDetail() {
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         <div className='min-w-0 space-y-6 lg:col-span-1'>
           <VendorPayablesSummary vendorId={vendor.id} />
+          <VendorCreditNotesCard vendorId={vendor.id} vendorName={vendor.name} />
           <VendorContactCard
             vendor={vendor}
             canEdit={canEdit}
@@ -122,11 +124,11 @@ export default function VendorDetail() {
             onDismissField={dismissField}
           />
           <VendorAddressCard
-            key={`${vendor.id}:${vendor.address_street}:${vendor.address_zip}:${vendor.address_city}:${vendor.address_country}:${vendor.vat_id}`}
+            key={`address:${vendor.id}`}
             vendor={vendor}
             canEdit={canEdit}
           />
-          <VendorBankCard key={`${vendor.id}:${vendor.iban}:${vendor.bic}`} vendor={vendor} canEdit={canEdit} />
+          <VendorBankCard key={`bank:${vendor.id}`} vendor={vendor} canEdit={canManageVendorBank(access)} />
           <VendorPaymentTermsCard
             key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
             vendor={vendor}

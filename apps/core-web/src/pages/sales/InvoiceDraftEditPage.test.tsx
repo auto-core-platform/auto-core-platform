@@ -18,7 +18,7 @@ import type { Customer } from '@/api/types'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/format'
-import { format } from 'date-fns'
+import { addDays, format } from 'date-fns'
 
 const mockNavigate = vi.fn()
 
@@ -179,6 +179,26 @@ describe('InvoiceDraftEditPage autosave', () => {
     renderPage()
     expect(screen.queryByTestId('invoice-draft-read-only')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeInTheDocument()
+  })
+
+  it('WHEN a note save stored a failed autosave change THEN leaving neither sends it again nor reports it (AUT-3322)', async () => {
+    const updateMutation = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(mockInvoice)
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    const { unmount } = renderPage()
+    fireEvent.change(screen.getByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder), {
+      target: { value: 'Brake pads premium' },
+    })
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1), { timeout: DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 4 })
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.draft.internalNotesEmpty }))
+    const field = screen.getByRole('textbox', { name: deSales.invoices.draft.internalNotesAria })
+    fireEvent.change(field, { target: { value: 'B' } })
+    fireEvent.blur(field)
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deSales.invoices.draft.internalNotesSaved))
+    unmount()
+
+    expect(updateMutation).toHaveBeenCalledTimes(2)
+    expect(toast.error).toHaveBeenCalledTimes(1)
   })
 
   it('auto-saves draft updates for a sales-order-sourced invoice', async () => {
@@ -719,37 +739,35 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(screen.queryByText('€-20.00')).not.toBeInTheDocument()
     })
 
-    it('shows the invoice and due dates in the date fields', async () => {
+    it('shows no invoice date field and an empty due date while the term is automatic', async () => {
       renderPage()
 
-      expect(await screen.findByLabelText(deSales.invoices.draft.invoiceDate)).toHaveValue(
-        format(new Date(mockInvoice.date), 'dd.MM.yyyy'),
-      )
-      expect(screen.getByLabelText(deSales.invoices.draft.dueDate)).toHaveValue(
-        format(new Date(mockInvoice.due_date), 'dd.MM.yyyy'),
-      )
+      expect(await screen.findByTestId('invoice-draft-date')).toHaveTextContent(deSales.invoices.draft.setOnIssue)
+      expect(screen.queryByLabelText(deSales.invoices.draft.invoiceDate)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(deSales.invoices.draft.dueDate)).toHaveValue('')
     })
 
-    it('updates the invoice date field when another date is picked', async () => {
+    it('shows a stored hand-set due date and does not save it again on open', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
+      const manualDay = addDays(new Date(), 30)
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: invoiceWith({ due_date: `${format(manualDay, 'yyyy-MM-dd')}T12:00:00.000Z`, due_date_manual: true }),
+        isLoading: false,
+        error: null,
+      })
+
       renderPage()
 
-      const dateField = await screen.findByLabelText(deSales.invoices.draft.invoiceDate)
-      fireEvent.change(dateField, { target: { value: '25.09.2026' } })
+      expect(await screen.findByLabelText(deSales.invoices.draft.dueDate)).toHaveValue(
+        format(manualDay, 'dd.MM.yyyy'),
+      )
+      await waitForDebounce()
+      expect(updateMutation).not.toHaveBeenCalled()
 
-      expect(dateField).toHaveValue('25.09.2026')
-    })
-
-    it.each([
-      ['invoice date', deSales.invoices.draft.invoiceDate],
-      ['due date', deSales.invoices.draft.dueDate],
-    ] as const)('keeps the page and disables finalize when the %s is cleared', async (_label, fieldLabel) => {
-      renderPage()
-
-      const dateField = await screen.findByLabelText(fieldLabel)
-      fireEvent.change(dateField, { target: { value: '' } })
-
-      expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateRequired)
-      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+      fireEvent.change(screen.getByLabelText(deSales.invoices.draft.dueDate), { target: { value: '' } })
+      await waitFor(() => expect(updateMutation).toHaveBeenCalled())
+      expect(updateMutation.mock.calls[0][0].payload.dueDate).toBeNull()
     })
 
     it('autosaves once a customer is picked on an otherwise complete draft', async () => {
@@ -824,7 +842,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       fireEvent.click(await screen.findByText('Bremsscheibe'))
 
       expect(await screen.findByDisplayValue('Bremsscheibe')).toBeInTheDocument()
-      expect(screen.getByDisplayValue('45')).toBeInTheDocument()
+      expect(screen.getByDisplayValue('45,00')).toBeInTheDocument()
       await waitFor(
         () => {
           expect(updateMutation).toHaveBeenCalledWith(
@@ -1105,34 +1123,17 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(updateMutation).toHaveBeenCalledTimes(1)
     })
 
-    it('does not save a changed invoice date on its own', async () => {
-      // The invoice date is not sent; the due date is, once the user set it (AUT-2427).
-      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
-      mockUpdate(updateMutation)
-
-      renderPage()
-      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.invoiceDate), {
-        target: { value: '25.09.2026' },
-      })
-      await waitForDebounce()
-
-      expect(updateMutation).not.toHaveBeenCalled()
-    })
-
     it('sends only a due date set by hand with the finalize payload', async () => {
-      // Current behavior, kept as-is in this refactor; persisting dates is a separate ticket.
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
       mockFinalize(
         vi.fn().mockResolvedValue({ ...mockInvoice, status: 'FINALIZED', invoice_number: 'RE-2026-0001' }),
       )
+      const manualDay = addDays(new Date(), 30)
 
       renderPage()
-      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.invoiceDate), {
-        target: { value: '25.09.2026' },
-      })
-      fireEvent.change(screen.getByLabelText(deSales.invoices.draft.dueDate), {
-        target: { value: '20.10.2026' },
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+        target: { value: format(manualDay, 'dd.MM.yyyy') },
       })
       openFinalizeDialog()
       confirmFinalize()
@@ -1148,7 +1149,7 @@ describe('InvoiceDraftEditPage autosave', () => {
         'supplyDateFrom',
         'supplyDateTo',
       ])
-      expect(updateMutation.mock.calls[0][0].payload.dueDate).toBe('2026-10-20')
+      expect(updateMutation.mock.calls[0][0].payload.dueDate).toBe(format(manualDay, 'yyyy-MM-dd'))
     })
 
     it('shows the stored supply period and keeps it unchanged in the payload', async () => {

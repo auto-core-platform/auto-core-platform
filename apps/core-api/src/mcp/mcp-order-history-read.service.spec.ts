@@ -464,6 +464,34 @@ describe('McpOrderHistoryReadService', () => {
       ).not.toContain('WKO_GUIDANCE_NOT_RIS_VERIFIED');
     });
 
+    it('AUT-3664 returns the annual due month and status of an annual vehicle', async () => {
+      // First registered 12/2025: due 12/2026 when annual, 12/2028 as a normal car.
+      jest.useFakeTimers({ now: new Date('2026-12-10T12:00:00.000Z') });
+      vehicle.findFirst.mockResolvedValue({
+        id: VEHICLE_ID,
+        make: 'Testmarke',
+        model: 'Modell T',
+        year: 2025,
+        plate: 'TS-100 A',
+        first_registration_date: new Date('2025-12-05T00:00:00.000Z'),
+        pickerl_annual: true,
+        inspection_records: [],
+      });
+
+      const result = await service.getVehicleHistory({
+        vehicle_id: VEHICLE_ID,
+      });
+      jest.useRealTimers();
+
+      expect(vehicle.findFirst.mock.calls[0][0].select).toEqual(
+        expect.objectContaining({ pickerl_annual: true }),
+      );
+      expect(result.pickerl_due).toMatchObject({
+        due_month: '2026-12',
+        status: 'DUE_SOON',
+      });
+    });
+
     it('returns identity, Pickerl status, orders, the newest ten inspections, and the first document page', async () => {
       const result = await service.getVehicleHistory({
         vehicle_id: VEHICLE_ID,

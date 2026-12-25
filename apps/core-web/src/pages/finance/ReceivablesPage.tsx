@@ -6,12 +6,14 @@ import { useReceivablesSummary } from '@/api/receivables'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ReceivablesExportButton } from '@/components/finance/receivables-export'
 import { ReceivablesFilterBar } from '@/components/finance/receivables-filter-bar'
 import { ReceivablesSummaryHeader } from '@/components/finance/receivables-summary'
 import { ReceivableCustomersTable, ReceivableInvoicesTable } from '@/components/finance/receivables-tables'
+import { useDataTableUrl } from '@/hooks/use-data-table-url'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -27,7 +29,7 @@ import {
 /** Table state of the other tab does not carry over (the customer list has its own sort). */
 function withoutTableState(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params)
-  for (const key of ['sortField', 'sortDirection', 'page', 'pageSize', 'search']) next.delete(key)
+  for (const key of ['sortField', 'sortDirection', 'page', 'pageSize']) next.delete(key)
   return next
 }
 
@@ -39,6 +41,7 @@ export default function ReceivablesPage() {
   const access = useAccess()
   const session = useAuthSession().data
   const [searchParams, setSearchParams] = useSearchParams()
+  const { updateSearch } = useDataTableUrl()
   const filter = parseReceivablesFilter(searchParams)
   const tab = parseReceivablesTab(searchParams)
   const summary = useReceivablesSummary(filter, canReadReceivables(access))
@@ -47,6 +50,15 @@ export default function ReceivablesPage() {
   const setFilter = useCallback(
     (next: ReceivablesFilter) => setSearchParams((previous) => withReceivablesFilter(previous, next)),
     [setSearchParams],
+  )
+  // Through the table's URL writer: both write after a pause, and neither may drop what the other has just written.
+  const setSearch = useCallback(
+    (search: string | undefined) =>
+      updateSearch((current) => ({
+        next: withReceivablesFilter(current, { ...parseReceivablesFilter(current), search }),
+        replace: true,
+      })),
+    [updateSearch],
   )
   const setTab = (next: ReceivablesTab) =>
     setSearchParams((previous) => {
@@ -67,7 +79,12 @@ export default function ReceivablesPage() {
       <PageHeader
         className='mb-0'
         title={t('receivables.title')}
-        description={summary.data ? t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) }) : undefined}
+        description={
+          <>
+            {summary.data ? <p>{t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) })}</p> : null}
+            <ListSiteScopeNote />
+          </>
+        }
         actions={
           <>
             {showBankLink ? (
@@ -86,7 +103,7 @@ export default function ReceivablesPage() {
         activeBucket={filter.bucket}
         onBucketChange={(bucket) => setFilter({ ...filter, bucket })}
       />
-      <ReceivablesFilterBar filter={filter} onChange={setFilter} />
+      <ReceivablesFilterBar filter={filter} onChange={setFilter} onSearchChange={setSearch} />
       <Tabs value={tab} onValueChange={(value) => setTab(value === 'customers' ? 'customers' : 'invoices')}>
         <TabsList>
           <TabsTrigger value='invoices' className='max-sm:min-h-11'>

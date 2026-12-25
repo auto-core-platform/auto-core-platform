@@ -87,7 +87,7 @@ const fixtures = vi.hoisted(() => ({
     draftSourceAssetId: null as string | null,
     draftSourceAsset: null as DocumentBrandAsset | null,
   },
-  previewHtml: "<!doctype html><p>SAMPLE — NOT AN INVOICE</p>",
+  previewPdf: new Blob(["%PDF-1.4"], { type: "application/pdf" }),
   previewWarnings: [] as string[],
   profileError: null as unknown,
   assetStatus: {
@@ -170,7 +170,7 @@ vi.mock("@/api/document-branding", async (importOriginal) => {
       mutateAsync: vi.fn(),
       isPending: false,
       data: {
-        html: fixtures.previewHtml,
+        pdf: fixtures.previewPdf,
         warnings: fixtures.previewWarnings,
         themeHash: "a".repeat(64),
       },
@@ -290,12 +290,15 @@ describe("DocumentBrandingSettings", () => {
     expect(screen.getByRole("button", { name: branding.actions.discardDraft })).toBeTruthy();
   });
 
-  it("renders the sample only in a sandboxed frame", () => {
+  it("shows the sample PDF in a frame through an object URL", () => {
+    const createObjectURL = vi.fn(() => "blob:sample");
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+
     render(<DocumentBrandingSettings entity={entity} />);
 
     const preview = screen.getByTitle(branding.preview.iframeTitle);
-    expect(preview.getAttribute("sandbox")).toBe("");
-    expect(preview.getAttribute("srcdoc")).toContain("SAMPLE — NOT AN INVOICE");
+    expect(preview.getAttribute("src")).toBe("blob:sample");
+    expect(createObjectURL).toHaveBeenCalledWith(fixtures.previewPdf);
   });
 
   it("shows the bounded PNG logo upload control with a German hint", () => {

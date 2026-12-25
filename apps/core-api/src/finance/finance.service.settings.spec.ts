@@ -24,10 +24,12 @@ function build(
     salesLock?: Date | null;
     workshopLock?: Date | null;
     entities?: Array<{ id: string }>;
+    invoiceNumbers?: string[];
   } = {},
 ) {
   const fake = createFinanceFakeTx({
     tenantId: TENANT_ID,
+    invoiceNumbers: options.invoiceNumbers,
     entities: options.entities ?? [{ id: LE_SALES }, { id: LE_WORKSHOP }],
     sites: { [SITE_SALES]: LE_SALES, [SITE_WORKSHOP]: LE_WORKSHOP },
     entityRows: options.entities
@@ -263,6 +265,55 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
     });
   });
 
+  describe('advanceLockDate (AUT-2891)', () => {
+    it('moves the lock date of the requested entity without an admin role', async () => {
+      const { service, row } = build({ role: 'ACCOUNTING' });
+      await expect(
+        service.advanceLockDate('2026-11-30', LE_WORKSHOP),
+      ).resolves.toEqual({
+        legal_entity_id: LE_WORKSHOP,
+        lock_date: '2026-11-30',
+      });
+      expect(row(LE_WORKSHOP)?.lock_date).toEqual(
+        new Date('2026-11-30T00:00:00.000Z'),
+      );
+      expect(row(LE_SALES)?.lock_date).toBeNull();
+    });
+
+    it.each([
+      { next: '2026-09-30', code: 'FISCAL_LOCK_DATE_CANNOT_REWIND' },
+      { next: '2026-12-07', code: 'FISCAL_LOCK_DATE_MUST_BE_PAST' },
+    ])('rejects $next with 422 $code', async ({ next, code }) => {
+      const { service, row } = build({
+        role: 'ACCOUNTING',
+        salesLock: OPEN_LOCK,
+      });
+      await expect(service.advanceLockDate(next)).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({ code }),
+      });
+      expect(row(LE_SALES)?.lock_date).toEqual(OPEN_LOCK);
+    });
+
+    it('rejects a legal entity of another tenant with 404', async () => {
+      const { service } = build({ role: 'ACCOUNTING' });
+      await expect(
+        service.advanceLockDate('2026-11-30', 'le-foreign'),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('rejects a tenant without legal entity with 404', async () => {
+      const { service } = build({
+        role: 'ACCOUNTING',
+        entities: [],
+        activeSite: null,
+      });
+      await expect(
+        service.advanceLockDate('2026-11-30'),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
   describe('invoice number series', () => {
     const year = calendarYearInTimeZone(NOW, 'Europe/Vienna');
 
@@ -304,28 +355,105 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
       ).toBe(5);
     });
 
-    it('rejects a next number not above the highest issued with 409', async () => {
-      const { service, mocks, row } = withSequence(5);
+    const YEAR = calendarYearInTimeZone(NOW, 'Europe/Vienna');
+
+    function issue(
+      ctx: ReturnType<typeof build>,
+      number: string,
+      tenantId = TENANT_ID,
+    ) {
+      ctx.invoiceRows.push({
+        id: `inv-${number}-${tenantId}`,
+        tenant_id: tenantId,
+        invoice_number: number,
+      });
+    }
+
+    it('rejects a next number not above the highest issued invoice with 409', async () => {
+      const ctx = withSequence(5);
+      issue(ctx, `RE-${YEAR}-0005`);
       await expect(
-        service.updateSettings({ next_invoice_number: 5 }),
+        ctx.service.updateSettings({ next_invoice_number: 5 }),
       ).rejects.toMatchObject({
         response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '5' },
       });
-      expect(mocks.invoiceSequence.updateMany).not.toHaveBeenCalled();
-      expect(row(LE_SALES)?.next_invoice_number).toBe(1);
+      expect(ctx.mocks.invoiceSequence.updateMany).not.toHaveBeenCalled();
+      expect(ctx.row(LE_SALES)?.next_invoice_number).toBe(1);
     });
 
-    it('reports the concurrent value when the conditional update matches no row', async () => {
-      const { service, mocks } = withSequence(5);
-      mocks.invoiceSequence.updateMany.mockResolvedValue({ count: 0 });
-      mocks.invoiceSequence.findFirst
-        .mockResolvedValueOnce({ id: 's1', current: 5 })
-        .mockResolvedValue({ id: 's1', current: 8 });
-      await expect(
-        service.updateSettings({ next_invoice_number: 6 }),
-      ).rejects.toMatchObject({
-        response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '8' },
+    it('lets a mistyped jump be taken back to the highest issued invoice + 1', async () => {
+      const ctx = withSequence(500);
+      issue(ctx, `RE-${YEAR}-0500`);
+      await ctx.service.updateSettings({ next_invoice_number: 900_501 });
+      expect(ctx.sequenceRows[0].current).toBe(900_500);
+
+      const result = await ctx.service.updateSettings({
+        next_invoice_number: 501,
       });
+      expect(result.next_invoice_number).toBe(501);
+      expect(ctx.sequenceRows[0].current).toBe(500);
+    });
+
+    it('compares numbers numerically, beyond the four-digit padding', async () => {
+      const ctx = withSequence(10_000);
+      issue(ctx, `RE-${YEAR}-9999`);
+      issue(ctx, `RE-${YEAR}-10000`);
+      await expect(
+        ctx.service.updateSettings({ next_invoice_number: 10_000 }),
+      ).rejects.toMatchObject({ response: { highestIssued: '10000' } });
+    });
+
+    it('ignores invoices of another tenant, another series and another year', async () => {
+      const ctx = withSequence(900);
+      issue(ctx, `RE-${YEAR}-0800`, 'tenant-2');
+      issue(ctx, `RE2-${YEAR}-0700`);
+      issue(ctx, `RE-${YEAR - 1}-0600`);
+      issue(ctx, `RE-${YEAR}-7-CORRECTION`);
+      await ctx.service.updateSettings({ next_invoice_number: 1 });
+      expect(ctx.sequenceRows[0].current).toBe(0);
+    });
+
+    it('locks the entity settings row before reading the issued numbers', async () => {
+      const { service, mocks } = withSequence(5);
+      await service.updateSettings({ next_invoice_number: 3 });
+      expect(
+        mocks.legalEntityFinanceSettings.update.mock.invocationCallOrder[0],
+      ).toBeLessThan(mocks.invoice.findMany.mock.invocationCallOrder[0]);
+    });
+
+    it('takes back a number with more than six digits only above the issued one', async () => {
+      const ctx = withSequence(1_000_000);
+      issue(ctx, `RE-${YEAR}-1000000`);
+      await expect(
+        ctx.service.updateSettings({ next_invoice_number: 500 }),
+      ).rejects.toMatchObject({ response: { highestIssued: '1000000' } });
+    });
+
+    it('ignores a longer number the series never counted to', async () => {
+      const ctx = withSequence(3);
+      issue(ctx, `RE-${YEAR}-20260001`);
+      await ctx.service.updateSettings({ next_invoice_number: 2 });
+      expect(ctx.sequenceRows[0].current).toBe(1);
+    });
+
+    it('rejects a prefix change back to one with higher numbers and keeps the counter', async () => {
+      const ctx = withSequence(2);
+      issue(ctx, `ALT-${YEAR}-0040`);
+      await expect(
+        ctx.service.updateSettings({ invoice_prefix: 'ALT-{YYYY}-' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'INVOICE_NUMBER_ALREADY_USED',
+          nextFreeNumber: '41',
+        },
+      });
+      expect(ctx.sequenceRows[0].current).toBe(2);
+    });
+
+    it('keeps the counter when the new prefix has no higher number', async () => {
+      const ctx = withSequence(12);
+      await ctx.service.updateSettings({ invoice_prefix: 'NEU-{YYYY}-' });
+      expect(ctx.sequenceRows[0].current).toBe(12);
     });
 
     it('stores the trimmed prefix for the entity and mirrors the primary one', async () => {
@@ -547,5 +675,79 @@ describe('invoice number in the new year (AUT-3467)', () => {
     await expect(service.getSettings(LE_SALES)).resolves.toMatchObject({
       next_invoice_number: 2,
     });
+  });
+});
+
+describe('number series against issued invoices (AUT-3468)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const year = calendarYearInTimeZone(NOW, 'Europe/Vienna');
+  const issued = Array.from(
+    { length: 78 },
+    (_, index) => `RE-${year}-${String(index + 1).padStart(4, '0')}`,
+  );
+
+  it('rejects a literal year prefix whose first number is taken and names the free one', async () => {
+    const { service, row, mocks } = build({ invoiceNumbers: issued });
+
+    await expect(
+      service.updateSettings({
+        invoice_prefix: `RE-${year}-`,
+        next_invoice_number: 1,
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'INVOICE_NUMBER_ALREADY_USED',
+        takenNumber: `RE-${year}-0001`,
+        nextFreeNumber: '79',
+        legalEntityId: LE_SALES,
+      },
+    });
+    expect(row(LE_SALES)?.invoice_prefix).toBe('RE-{YYYY}-');
+    expect(mocks.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: TENANT_ID }),
+      }),
+    );
+  });
+
+  it('rejects a changed prefix alone when its circle starts at a taken number', async () => {
+    const { service } = build({ invoiceNumbers: issued });
+
+    await expect(
+      service.updateSettings({ invoice_prefix: `RE-${year}-` }),
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_NUMBER_ALREADY_USED', nextFreeNumber: '79' },
+    });
+  });
+
+  it('accepts the named free number', async () => {
+    const { service, row } = build({ invoiceNumbers: issued });
+
+    await service.updateSettings({
+      invoice_prefix: `RE-${year}-`,
+      next_invoice_number: 79,
+    });
+
+    expect(row(LE_SALES)?.invoice_prefix).toBe(`RE-${year}-`);
+  });
+
+  it('accepts a prefix without issued invoices and ignores other digit formats', async () => {
+    const { service, row } = build({
+      invoiceNumbers: [`AR-${year}0001`, 'AR-1', 'AR-X'],
+    });
+
+    await service.updateSettings({
+      invoice_prefix: 'AR-',
+      next_invoice_number: 1,
+    });
+
+    expect(row(LE_SALES)?.invoice_prefix).toBe('AR-');
   });
 });

@@ -1,0 +1,317 @@
+{
+  "ADVERTISING_BLOCK_CONSENT_INVALID": {
+    "en": "This consent does not count as new proof.",
+    "de": "Diese Einwilligung gilt nicht als neuer Nachweis.",
+    "public": true
+  },
+  "ADVERTISING_BLOCK_EVIDENCE_REQUIRED": {
+    "en": "Removing needs a reason or a new consent.",
+    "de": "Zum Aufheben ist ein Grund oder eine neue Einwilligung nötig.",
+    "public": true
+  },
+  "ADVERTISING_BLOCK_NOT_ACTIVE": {
+    "en": "This block is no longer active.",
+    "de": "Diese Sperre ist nicht mehr aktiv.",
+    "public": true
+  },
+  "COMMUNICATION_CONTROLLER_REQUIRED": {
+    "en": "controller_legal_entity_id is required when more than one legal entity is active.",
+    "de": "Bitte wählen Sie den verantwortlichen Betrieb aus, da mehrere Betriebe aktiv sind.",
+    "public": true
+  },
+  "CONSENT_CONTACT_POINT_REQUIRED": {
+    "en": "Consent needs a contact address for this channel.",
+    "de": "Ohne hinterlegte E-Mail-Adresse oder Telefonnummer kann keine Einwilligung erteilt werden.",
+    "public": true
+  },
+  "CUSTOMER_BILL_TO_CHAIN": {
+    "en": "The bill-to customer already has its own bill-to or is already a bill-to.",
+    "de": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",
+    "public": true
+  },
+  "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": {
+    "en": "The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.",
+    "de": "Der Rechnungsempfänger wurde nicht gefunden. Bitte prüfen Sie die Nummer; der Kunde wird ohne Rechnungsempfänger importiert.",
+    "public": false
+  },
+  "CUSTOMER_BILL_TO_NOT_FOUND": {
+    "en": "Bill-to customer not found.",
+    "de": "Rechnungsempfänger nicht gefunden.",
+    "public": true
+  },
+  "CUSTOMER_BILL_TO_SELF": {
+    "en": "A customer cannot be its own bill-to.",
+    "de": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
+    "public": true
+  },
+  "CUSTOMER_BLOCKED_INVOICING": {
+    "en": "Customer is blocked for invoicing.",
+    "de": "Für diesen Kunden dürfen keine Rechnungen ausgestellt werden, da eine Rechnungssperre aktiv ist.",
+    "public": true
+  },
+  "CUSTOMER_BLOCKED_ORDERS": {
+    "en": "Customer is blocked for new orders and estimates.",
+    "de": "Für diesen Kunden dürfen keine neuen Aufträge oder Kostenvoranschläge angelegt werden, da eine Vollsperre aktiv ist.",
+    "public": true
+  },
+  "CUSTOMER_BLOCK_FORBIDDEN": {
+    "en": "Only OWNER or ADMIN can change customer block settings.",
+    "de": "Nur Inhaber oder Administratoren dürfen den Sperrstatus eines Kunden ändern.",
+    "public": true
+  },
+  "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": {
+    "en": "Only an OWNER can override a customer block.",
+    "de": "Nur Inhaber dürfen eine Kundensperre aufheben.",
+    "public": true
+  },
+  "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": {
+    "en": "A reason is required to override a customer block.",
+    "de": "Bitte geben Sie einen Grund für die Aufhebung der Kundensperre an.",
+    "public": true
+  },
+  "CUSTOMER_EMAIL_IN_USE": {
+    "en": "The email already belongs to another customer. The row is created as its own customer without email.",
+    "de": "Die E-Mail gehört schon zu einem anderen Kunden. Die Zeile wird als eigener Kunde ohne E-Mail angelegt.",
+    "public": true
+  },
+  "CUSTOMER_EMAIL_TAKEN": {
+    "en": "This email already belongs to {{existingCustomerName}}.",
+    "de": "Diese E-Mail gehört bereits zu {{existingCustomerName}}.",
+    "public": true,
+    "params": [
+      "existingCustomerId",
+      "existingCustomerName"
+    ],
+    "note": "Names the customer of the same tenant that already uses the email (AUT-1238)."
+  },
+  "CUSTOMER_ERASE_LOANER_OUT": {
+    "en": "Loaner {{plates}} is still with the customer.",
+    "de": "Ersatzwagen {{plates}} ist noch beim Kunden.",
+    "public": true,
+    "params": [
+      "plates",
+      "reservations"
+    ],
+    "note": "AUT-3987: names the loaner plates the customer still has, and the reservations to be cancelled."
+  },
+  "CUSTOMER_ERASE_OPEN_RESERVATIONS": {
+    "en": "Open loaner reservations: {{reservations}}. Confirm to cancel them.",
+    "de": "Offene Ersatzwagen-Reservierungen: {{reservations}}. Zum Stornieren bestätigen.",
+    "public": true,
+    "params": [
+      "reservations"
+    ],
+    "note": "AUT-3987: names the loaner plates the customer still has, and the reservations to be cancelled."
+  },
+  "CUSTOMER_ERASE_TYRE_SETS_STORED": {
+    "en": "Tyre sets in storage ({{count}}): {{numbers}}. Check out or dispose of them first.",
+    "de": "Reifensätze im Lager ({{count}}): {{numbers}}. Bitte zuerst ausgeben oder entsorgen.",
+    "public": true,
+    "params": [
+      "count",
+      "numbers"
+    ],
+    "structuredParams": [
+      "tyreSets"
+    ],
+    "note": "AUT-4169: number and numbers of the stored tyre sets that block a GDPR erasure."
+  },
+  "CUSTOMER_ERASURE_BLOCKED": {
+    "en": "Erasure not possible. Open items: {{count}} (receivables {{totalAmount}}, credits {{totalCredit}}). Complete them first or schedule the erasure.",
+    "de": "Löschung nicht möglich. Offene Vorgänge: {{count}} (Forderungen {{totalAmount}}, Guthaben {{totalCredit}}). Bitte zuerst abschließen oder die Löschung vormerken.",
+    "public": true,
+    "params": [
+      "count",
+      "totalAmount",
+      "totalCredit",
+      "currency"
+    ]
+  },
+  "CUSTOMER_ERASURE_RECEIVED_IN_FUTURE": {
+    "en": "The receipt date must not be in the future.",
+    "de": "Das Eingangsdatum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "CUSTOMER_ERASURE_REPLY_PENDING": {
+    "en": "Reply to the customer first and mark the reply as done.",
+    "de": "Bitte zuerst dem Kunden antworten und die Antwort als beantwortet markieren.",
+    "public": true
+  },
+  "CUSTOMER_HAS_ACTIVE_REFERENCES": {
+    "en": "This customer has linked orders, invoices or tyre sets and cannot be deleted. Block it (All blocked) or use GDPR erasure (customer record, “Data protection”).",
+    "de": "Dieser Kunde hat verknüpfte Aufträge, Rechnungen oder Reifensätze und kann nicht gelöscht werden. Sperren Sie ihn (Vollsperre) oder nutzen Sie die DSGVO-Löschung (Kundenakte, „Datenschutz“).",
+    "public": true,
+    "note": "Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes."
+  },
+  "CUSTOMER_HAS_SIGNATURE_PROOF": {
+    "en": "This customer cannot be deleted: signature proof exists, for example the signed privacy declaration. Use erasure processing or wait for the retention period to end.",
+    "de": "Dieser Kunde kann nicht gelöscht werden: Es liegt ein Unterschriftsnachweis vor, zum Beispiel die unterschriebene Datenschutzerklärung. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
+    "public": true
+  },
+  "CUSTOMER_HAS_VEHICLES": {
+    "en": "This customer is still linked to vehicles and cannot be deleted. Reassign or remove the vehicles first.",
+    "de": "Dieser Kunde ist noch Fahrzeugen zugeordnet und kann nicht gelöscht werden. Ordnen Sie die Fahrzeuge zuerst neu zu oder entfernen Sie sie.",
+    "public": true,
+    "note": "Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes."
+  },
+  "CUSTOMER_HAS_VEHICLE_PARTIES": {
+    "en": "This customer is still listed on a vehicle. End the party first.",
+    "de": "Dieser Kunde ist noch einem Fahrzeug zugeordnet. Beenden Sie zuerst die Zuordnung.",
+    "public": true,
+    "note": "Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes."
+  },
+  "CUSTOMER_IDENTITY_INCOMPLETE": {
+    "en": "Customer data incomplete: name, street, ZIP and city are required.",
+    "de": "Kundendaten unvollständig: Name, Straße, PLZ und Ort sind nötig.",
+    "public": true,
+    "structuredParams": [
+      "missingFields"
+    ],
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422. AUT-2461: the client names the missing customer fields and links to the customer."
+  },
+  "CUSTOMER_IS_BILL_TO": {
+    "en": "This customer is the bill-to on orders. Remove it there first.",
+    "de": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
+    "public": true,
+    "note": "Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes."
+  },
+  "CUSTOMER_IS_COST_BEARER_PAYER": {
+    "en": "This customer cannot be deleted because they are set as a cost bearer. Remove them from the cost bearer assignments first.",
+    "de": "Dieser Kunde kann nicht gelöscht werden, weil er als Kostenträger hinterlegt ist. Entfernen Sie ihn zuerst aus den Kostenträger-Zuordnungen.",
+    "public": true
+  },
+  "CUSTOMER_MERGE_CHANGED": {
+    "en": "A customer changed in the meantime. Please try again.",
+    "de": "Ein Kunde wurde inzwischen geändert. Bitte erneut versuchen.",
+    "public": true
+  },
+  "CUSTOMER_MERGE_ERASED": {
+    "en": "Erased (anonymised) customers cannot be merged.",
+    "de": "Gelöschte (anonymisierte) Kunden lassen sich nicht zusammenführen.",
+    "public": true
+  },
+  "CUSTOMER_MERGE_INVOICE_CONFLICT": {
+    "en": "Both customers are invoiced for the same order, so they cannot be merged.",
+    "de": "Beide Kunden haben eine Rechnung zum selben Auftrag. Zusammenführen ist nicht möglich.",
+    "public": true
+  },
+  "CUSTOMER_MERGE_OPEN_SIGNATURE": {
+    "en": "Both customers have an open privacy signature. Cancel one first.",
+    "de": "Beide Kunden haben eine offene Datenschutz-Unterschrift. Brechen Sie zuerst eine ab.",
+    "public": true
+  },
+  "CUSTOMER_MERGE_SAME": {
+    "en": "A customer cannot be merged with itself.",
+    "de": "Ein Kunde kann nicht mit sich selbst zusammengeführt werden.",
+    "public": true
+  },
+  "CUSTOMER_NAME_REQUIRED": {
+    "en": "Enter a name: last or first name, or the company name for companies.",
+    "de": "Bitte einen Namen eingeben: Nachname oder Vorname, bei Firmen den Firmennamen.",
+    "public": true
+  },
+  "CUSTOMER_NOT_FOUND": {
+    "en": "Customer not found.",
+    "de": "Kunde nicht gefunden.",
+    "public": true
+  },
+  "CUSTOMER_NO_CHANGES": {
+    "en": "No changes to save.",
+    "de": "Die übermittelten Änderungen entsprechen den aktuellen Kundendaten.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
+    "en": "Only accounting, admins or owners change payment terms.",
+    "de": "Das Zahlungsziel ändern nur Buchhaltung, Admin oder Inhaber.",
+    "public": true
+  },
+  "CUSTOMER_PRICE_GROUP_INACTIVE": {
+    "en": "Customer price group inactive.",
+    "de": "Die Preisgruppe ist inaktiv.",
+    "public": false
+  },
+  "CUSTOMER_PRICE_GROUP_NOT_FOUND": {
+    "en": "Customer price group not found.",
+    "de": "Preisgruppe nicht gefunden.",
+    "public": false
+  },
+  "CUSTOMER_PROPOSAL_INVALID": {
+    "en": "CUSTOMER_PROPOSAL_INVALID: not a customer create proposal",
+    "de": "Der Kundenvorschlag ist ungültig oder unvollständig.",
+    "public": false
+  },
+  "CUSTOMER_PROPOSAL_VALUE_INVALID": {
+    "en": "A value in the customer proposal is empty or invalid.",
+    "de": "Ein Wert im Kundenvorschlag ist leer oder ungültig.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CUSTOMER_RETENTION_BLOCKS_DELETE": {
+    "en": "This customer cannot be deleted while contact preferences or consent proof are retained. Use erasure processing or wait for the retention period to end.",
+    "de": "Dieser Kunde kann nicht gelöscht werden, solange Kontakteinstellungen oder Einwilligungsnachweise aufbewahrt werden. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
+    "public": true
+  },
+  "CUSTOMER_STALE_PROPOSAL": {
+    "en": "Customer data changed since the proposal. Propose again.",
+    "de": "Die Kundendaten haben sich seit dem Vorschlag geändert. Bitte neu vorschlagen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "CUSTOMER_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-2470: invalid customer phone (field_issues of CUSTOMER_VALIDATION_FAILED)."
+  },
+  "CUSTOMER_VAT_ID_INVALID": {
+    "en": "The VAT ID is invalid. Check the format for Austria or Germany.",
+    "de": "Die UID ist ungültig. Bitte prüfen Sie das Format für Österreich oder Deutschland.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "DUPLICATE_CUSTOMER": {
+    "en": "A customer with this email or VAT ID already exists.",
+    "de": "Ein Kunde mit derselben E-Mail oder UID existiert bereits.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "PRIVACY_OBJECTION_EVIDENCE_REQUIRED": {
+    "en": "Removing needs a new consent and a reason.",
+    "de": "Zum Aufheben sind eine neue Einwilligung und ein Grund nötig.",
+    "public": true
+  },
+  "PRIVACY_PAPER_ALREADY_RECORDED": {
+    "en": "This paper is already recorded.",
+    "de": "Dieses Papier ist schon erfasst.",
+    "public": true,
+    "note": "Privacy declaration signature requests (AUT-2734)."
+  },
+  "PRIVACY_PAPER_DATE_INVALID": {
+    "en": "The date must not be in the future.",
+    "de": "Das Datum darf nicht in der Zukunft liegen.",
+    "public": true,
+    "note": "Privacy declaration signature requests (AUT-2734)."
+  },
+  "PRIVACY_PAPER_TYPE_UNSUPPORTED": {
+    "en": "PDF, JPG or PNG only.",
+    "de": "Nur PDF, JPG oder PNG.",
+    "public": true,
+    "note": "Privacy declaration signature requests (AUT-2734)."
+  },
+  "PRIVACY_PAPER_UNKNOWN_CONSENT": {
+    "en": "The consent is not part of this version.",
+    "de": "Die Einwilligung gehört nicht zu dieser Fassung.",
+    "public": true,
+    "note": "Privacy declaration signature requests (AUT-2734)."
+  },
+  "PRIVACY_RECIPIENT_EMAIL_REQUIRED": {
+    "en": "A link by email needs a recipient email.",
+    "de": "Für den Link per E-Mail wird eine E-Mail-Adresse benötigt.",
+    "public": true,
+    "note": "Privacy declaration signature requests (AUT-2734)."
+  }
+}

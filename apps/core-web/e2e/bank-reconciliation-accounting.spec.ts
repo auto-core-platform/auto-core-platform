@@ -100,6 +100,7 @@ async function open(page: Page, handlers: Handlers) {
             },
             booked_until: '2026-11-30',
             gaps: [],
+            balance_issues: [],
           },
         ],
       }),
@@ -282,6 +283,21 @@ test.describe('Bank reconciliation accounting export (AUT-1331)', () => {
       contentType: 'image/png',
     })
   })
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN the export hint is opened at ${viewport.width}px THEN it names manual transfers and the minus on reversals (AUT-2930)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const errors = await open(page, { batches: [], followUp: [] })
+      await page.getByRole('button', { name: A.exportHintLabel }).click()
+      await expect(page.getByText(A.exportHint)).toBeVisible()
+      await expect(page.getByText(/Art „Manuell“.*Betrag mit Minus/)).toBeVisible()
+      await testInfo.attach(`aut-2930-export-hint-manual-and-minus-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
 
   test('links to the export readiness page (de, 1280)', async ({ page }) => {
     await open(page, { batches: [], followUp: [] })

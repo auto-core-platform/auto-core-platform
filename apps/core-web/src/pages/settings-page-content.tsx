@@ -2,6 +2,7 @@ import * as React from "react"
 import { SettingsForbiddenGuard } from "@/components/settings/SettingsForbiddenGuard"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -51,6 +52,7 @@ import { WebhooksSection } from "@/components/settings/WebhooksSection"
 import { ScannerSettingsTab } from "@/components/settings/scanner/ScannerSettingsTab"
 import { AutosignSettingsTab } from "@/components/settings/autosign/AutosignSettingsTab"
 import { VoiceTranslationSettingsTab } from "@/components/settings/VoiceTranslationSettingsTab"
+import { AgentRulesSettingsTab } from "@/components/settings/AgentRulesSettingsTab"
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
 import { NotificationsSettingsTab } from "@/components/settings/notifications/NotificationsSettingsTab"
 import { LegalEntitiesSettingsTab } from "@/components/settings/LegalEntitiesSettingsTab"
@@ -257,6 +259,7 @@ function FinanceSection({
                 canSeeExportProfile={canSeeExportProfile}
                 canEdit={canManageTeam}
                 openExportProfile={openExportProfile}
+                unlockRequested={searchParams.get('action') === ENTITY_ACTION_IDS.financePeriodUnlock}
             />
             <LockDateAlertDialog form={finance} />
         </>
@@ -317,6 +320,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
         </div>
     ),
     "notifications": () => <NotificationsSettingsTab />,
+    "assistant": () => <AgentRulesSettingsTab />,
 }
 
 function SettingsSectionPanel({

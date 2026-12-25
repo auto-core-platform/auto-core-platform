@@ -27,6 +27,7 @@ export type LineInput = {
   unitPrice: number;
   taxRate?: number;
   taxCode?: PurchaseTaxCode;
+  exportTaxRate?: number | null;
 };
 
 /** VAT rates an incoming bill may carry; `defaultRate` is the standard rate preselected for domestic lines. */
@@ -68,6 +69,7 @@ export type CalculatedLineData = {
   unit_price: number;
   tax_rate: number;
   tax_code: PurchaseTaxCode;
+  export_tax_rate: number | null;
   line_total: Prisma.Decimal;
 };
 
@@ -284,12 +286,79 @@ export function calculateLineAmounts(
       unit_price: line.unitPrice,
       tax_rate: taxRate,
       tax_code: taxCode,
+      export_tax_rate: resolveExportTaxRate(
+        taxCode,
+        line.exportTaxRate,
+        policy,
+      ),
       line_total: lineTotal,
     };
   });
   if (linesData.length > 0) assertPurchaseInvoiceTotalPositive(totalAmount);
 
   return { linesData, totalAmount };
+}
+
+type ExistingLineRate = {
+  purchase_order_item_id: string | null;
+  description: string;
+  export_tax_rate: Prisma.Decimal | null;
+};
+
+/**
+ * An update replaces all lines, and lines have no stable identity. An item that
+ * omits `exportTaxRate` keeps the stored rate only if every stored line with the
+ * same key (order item, else same description) has that same rate.
+ */
+export function carryOverExportTaxRates(
+  items: LineInput[],
+  existing: readonly ExistingLineRate[],
+): LineInput[] {
+  const keyOf = (orderItemId: string | null | undefined, text: string) =>
+    orderItemId ?? `text:${text.trim()}`;
+  const storedRates = new Map<string, Set<number | null>>();
+  for (const line of existing) {
+    const key = keyOf(line.purchase_order_item_id, line.description);
+    const rates = storedRates.get(key) ?? new Set<number | null>();
+    rates.add(
+      line.export_tax_rate === null ? null : Number(line.export_tax_rate),
+    );
+    storedRates.set(key, rates);
+  }
+  return items.map((item) => {
+    if (item.exportTaxRate !== undefined) return item;
+    const rates = storedRates.get(
+      keyOf(item.purchaseOrderItemId, item.description),
+    );
+    if (rates?.size !== 1) return item;
+    const [rate] = rates;
+    return rate === null ? item : { ...item, exportTaxRate: rate };
+  });
+}
+
+export function resolveExportTaxRate(
+  taxCode: PurchaseTaxCode,
+  exportTaxRate: number | null | undefined,
+  policy: PurchaseTaxPolicy,
+): number | null {
+  // Only the DE (DATEV) export uses a reference rate; other countries store none.
+  if (
+    policy.country !== 'DE' ||
+    (taxCode !== PurchaseTaxCode.INTRA_COMMUNITY &&
+      taxCode !== PurchaseTaxCode.REVERSE_CHARGE)
+  ) {
+    return null;
+  }
+  if (exportTaxRate !== undefined && exportTaxRate !== null) {
+    if (exportTaxRate !== 19 && exportTaxRate !== 7) {
+      throw new BadRequestException({
+        code: 'PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID',
+        message: 'Der Export-Steuersatz muss 19 % oder 7 % sein.',
+      });
+    }
+    return exportTaxRate;
+  }
+  return 19;
 }
 
 function poItemNotFound(): NotFoundException {

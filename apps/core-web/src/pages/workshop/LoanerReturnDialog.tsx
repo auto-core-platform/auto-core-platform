@@ -9,10 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
+import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
+import { useLoanerReturnBilling } from './use-loaner-return-billing'
 import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
 
@@ -31,11 +34,14 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
+  const { billing, setBilling, dirty } = useLoanerReturnBilling(form.dirty)
+  const discard = useLoanerDiscardGuard(dirty, onClose)
+  const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
     preview,
     costForm: form.costForm,
-    values: form,
+    values: { ...form, billing },
     validate: form.validate,
     onOdometerRejected: form.setServerOdometerError,
     onAmountRejected: form.setServerAmountError,
@@ -46,7 +52,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   return (
     <>
       <LoanerDamageFollowUpDialog followUp={followUp} onClose={onClose} />
-      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={Boolean(booking) && !followUp} onOpenChange={(open) => !open && discard.requestClose()}>
         <DialogContent className='max-w-lg'>
           <DialogHeader>
             <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
@@ -55,18 +61,34 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
             {booking?.odometerOut !== undefined ? (
               <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
             ) : null}
-            <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
+            <LoanerReturnFormFields
+              form={form}
+              billing={billing}
+              onBillingChange={setBilling}
+              booking={booking}
+              preview={preview}
+              previewFailed={previewFailed}
+            />
             <DialogFooter className='gap-2 sm:gap-0'>
               <DialogClose asChild>
                 <Button type='button' variant='outline'>
                   {t('actions.cancel')}
                 </Button>
               </DialogClose>
-              <Button type='submit' className='h-11 px-6 text-base' disabled={isPending || previewFailed}>
-                {t('loaner.saveReturn')}
-              </Button>
+              <div className='flex flex-col gap-1 sm:items-end'>
+                <Button
+                  type='submit'
+                  className='h-11 px-6 text-base'
+                  disabled={isPending || previewFailed || form.damage.photoPending}
+                  aria-describedby={disabledReasonDescribedBy('return-save-reason', photoReason)}
+                >
+                  {t('loaner.saveReturn')}
+                </Button>
+                <DisabledReason id='return-save-reason' reason={photoReason} />
+              </div>
             </DialogFooter>
           </form>
+          <LoanerDiscardPrompt guard={discard} />
         </DialogContent>
       </Dialog>
     </>

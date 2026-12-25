@@ -1,3 +1,4 @@
+import { FROZEN_LOGO_FIXTURE_PNG } from '../src/e2e-fullstack/frozen-logo-fixture.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { INestApplication } from '@nestjs/common';
@@ -19,7 +20,6 @@ import type {
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 
 const TEST_PDF_BYTES = Buffer.from('AUT-323 immutable archive fixture');
-const TEST_LOGO_BYTES = Buffer.from('AUT-323 frozen logo fixture');
 const PDF_MIME_TYPE = 'application/pdf';
 const logoReadCallsByApp = new WeakMap<
   INestApplication,
@@ -42,11 +42,9 @@ type ArchiveTestState = {
 
 export function installFakeInvoiceArchiveStorage(
   app: INestApplication,
-  logoBytes = TEST_LOGO_BYTES,
+  logoBytes = FROZEN_LOGO_FIXTURE_PNG,
 ) {
-  const invoicePdfService = app
-    .select(InvoicesModule)
-    .get(InvoicePdfService);
+  const invoicePdfService = app.select(InvoicesModule).get(InvoicePdfService);
   const dependencies = invoicePdfService as unknown as {
     renderer: InvoicePdfRenderer;
     storage: PdfStorage;
@@ -219,7 +217,7 @@ export function installFakeInvoiceArchiveStorage(
     readKeys,
     logoReadCalls,
     pdfBytes: Buffer.from(TEST_PDF_BYTES),
-    logoBytes: Buffer.from(TEST_LOGO_BYTES),
+    logoBytes: Buffer.from(FROZEN_LOGO_FIXTURE_PNG),
   };
 }
 
@@ -321,8 +319,8 @@ export async function createReadyDocumentBrandLogo(
       bucket: 'aut323-test-brand-assets',
       object_key: `logos/${tenantId}/${legalEntityId}/${suffix}.png`,
       object_generation: '17',
-      sha256: hashBytes(TEST_LOGO_BYTES),
-      byte_length: TEST_LOGO_BYTES.length,
+      sha256: hashBytes(FROZEN_LOGO_FIXTURE_PNG),
+      byte_length: FROZEN_LOGO_FIXTURE_PNG.length,
       detected_mime_type: 'image/png',
       pixel_width: 120,
       pixel_height: 40,

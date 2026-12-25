@@ -3,6 +3,7 @@ import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTenantAwarePrisma } from './tenant-test-utils.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { InvoicePdfService } from '../src/invoices/invoice-pdf.service.js';
 import { InvoicesModule } from '../src/invoices/invoices.module.js';
 import { MARGIN_SCHEME_LEGAL_NOTES } from '../src/invoices/margin-scheme-legal-notes.js';
@@ -32,6 +33,7 @@ describe('Vehicle stock trading (e2e)', () => {
   let createAndReceive: VehicleStockSuite['createAndReceive'];
 
   beforeAll(async () => {
+    installTypst();
     ({
       app,
       basePrisma,
@@ -197,7 +199,13 @@ describe('Vehicle stock trading (e2e)', () => {
     expect(committed.snapshot).toMatchObject({
       tax_mode: 'MARGIN_SCHEME',
       seller: { country_iso: 'AT' },
-      margin: { calculation_profile: 'vehicle-margin-v1' },
+      margin: {
+        calculation_profile: 'vehicle-margin-v2',
+        cost_basis: '10000.00',
+        purchase_price: '10000.00',
+        margin_tax: '333.33',
+        tax_rate: '20.00',
+      },
     });
 
     // The archive fixture stubs the renderer for this suite; restore the real one for this render only.

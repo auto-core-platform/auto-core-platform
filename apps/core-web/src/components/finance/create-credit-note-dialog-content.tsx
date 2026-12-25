@@ -7,10 +7,8 @@ import {
   useCreateCreditNote,
   useInvoiceCreditContext,
 } from '@/api/useCreditNotes'
-import { CreditBalanceHint } from '@/components/finance/credit-note-balance-hint'
-import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-credit-note-amount-lines-table'
-import { CreateCreditNotePartialLinesTable } from '@/components/finance/create-credit-note-partial-lines-table'
-import { useAmountCreditLines } from '@/components/finance/use-amount-credit-lines'
+import { CreditLinesFields, CreditPreview } from '@/components/finance/credit-lines-form-fields'
+import { useCreditLinesForm } from '@/components/finance/use-credit-lines-form'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
@@ -23,28 +21,13 @@ import {
 } from '@/components/ui/dialog'
 import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { isAfterDateInput, isBeforeDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
-import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
 import { DEFAULT_SITE_TIMEZONE, defaultCreditNoteDate, isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
 import { formatDateShort, formatIsoDateOnlyLocalized } from '@/lib/format'
-import { formatCurrency } from '@/lib/utils'
-import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
-import {
-  parseCreditQuantity,
-  validateCreditQuantity,
-  type CreditQuantityValidation,
-} from '@/lib/credit-note-quantity'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 type CreateCreditNoteDialogProps = {
   invoice: Invoice
@@ -53,179 +36,6 @@ type CreateCreditNoteDialogProps = {
   onCreated: (creditNoteId: string) => void
   /** Site time zone for the pre-filled date (today there); defaults to the platform site. */
   siteTimezone?: string
-}
-
-type DialogMode = 'FULL' | 'PARTIAL' | 'AMOUNT'
-
-type PartialLineState = {
-  originalItemId: string
-  description: string
-  remainingQuantity: string
-  quantity: string
-  unitPrice: string
-  remainingGross: string
-  remainingNet?: string
-  remainingTax?: string
-  originalQuantity?: string
-  originalNet?: string
-  originalTax?: string
-}
-
-/** True when quantities are typed on negative lines only: such a credit would charge the customer, so it is blocked. */
-function onlyNegativeLinesSelected(lines: PartialLineState[]): boolean {
-  const typed = lines.filter((line) => parseCreditQuantity(toApiDecimalString(line.quantity)) !== null)
-  return typed.length > 0 && typed.every((line) => Number(line.remainingNet) < 0)
-}
-
-/** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
-function CreditPreview({
-  invoice,
-  mode,
-  remainingLines,
-  partialLines,
-  partialLineErrors,
-  amountGross,
-}: {
-  invoice: Invoice
-  mode: DialogMode
-  remainingLines: Array<{ remainingGross: string }> | undefined
-  partialLines: PartialLineState[]
-  partialLineErrors: Map<string, CreditQuantityValidation>
-  amountGross: number
-}) {
-  const { t } = useTranslation('finance')
-  if (!remainingLines) return null
-  const gross =
-    mode === 'FULL'
-      ? sumGross(remainingLines)
-      : mode === 'AMOUNT'
-        ? amountGross
-        : sumPartialPreview(partialLines, partialLineErrors)
-
-  return (
-    <div className="space-y-1">
-      <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
-        {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
-      </p>
-      <CreditBalanceHint invoice={invoice} previewGross={gross} />
-    </div>
-  )
-}
-
-type CreatePayloadInput = {
-  mode: DialogMode
-  date: string
-  reason: string
-  amountLines: Array<{ originalItemId: string; netAmount: string }>
-  quantityLines: Array<{ originalItemId: string; quantity: string }>
-}
-
-/** Request body of the draft: amount credits and quantity credits are both `PARTIAL` on the API. */
-function buildCreatePayload({ mode, date, reason, amountLines, quantityLines }: CreatePayloadInput) {
-  const lines = mode === 'AMOUNT' ? amountLines : mode === 'PARTIAL' ? quantityLines : undefined
-  return { date, reason: reason.trim(), mode: mode === 'AMOUNT' ? ('PARTIAL' as const) : mode, lines }
-}
-
-/** First reason that blocks creating the draft; null when the form may be submitted. */
-function submitBlocker(
-  reason: string,
-  mode: DialogMode,
-  selectedCount: number,
-  invalidCount: number,
-  negativeOnly: boolean,
-): SubmitBlocker | null {
-  if (!reason.trim()) return 'reason'
-  if (mode === 'FULL') return null
-  if (mode === 'PARTIAL' && negativeOnly) return 'negativeOnly'
-  const [required, fix] = mode === 'AMOUNT' ? (['amountRequired', 'fixAmounts'] as const) : (['partialRequired', 'fixQuantities'] as const)
-  if (selectedCount === 0) return required
-  return invalidCount > 0 ? fix : null
-}
-
-function ReasonField({
-  inputRef,
-  value,
-  invalid,
-  dateFilled,
-  onChange,
-}: {
-  inputRef: React.Ref<HTMLInputElement>
-  value: string
-  invalid: boolean
-  /** The date is already filled, so the first field that needs input is the reason. */
-  dateFilled: boolean
-  onChange: (value: string) => void
-}) {
-  const { t } = useTranslation('finance')
-  return (
-    <>
-      <Label htmlFor="credit-reason" className="after:ml-0.5 after:text-destructive after:content-['*']">
-        {t('columns.reason')}
-      </Label>
-      <Input
-        id="credit-reason"
-        ref={inputRef}
-        value={value}
-        data-dialog-autofocus={dateFilled ? true : undefined}
-        aria-required
-        aria-invalid={invalid}
-        aria-describedby={invalid ? 'credit-reason-error' : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={t('creditNotes.createDialog.reasonPlaceholder')}
-      />
-      {invalid ? (
-        <p id="credit-reason-error" role="alert" className="text-xs text-destructive">
-          {t('creditNotes.createDialog.toast.reasonRequired')}
-        </p>
-      ) : null}
-    </>
-  )
-}
-
-function QuantityError({
-  blocker,
-  errorRef,
-}: {
-  blocker: Exclude<SubmitBlocker, 'reason'> | null
-  errorRef: React.Ref<HTMLParagraphElement>
-}) {
-  const { t } = useTranslation('finance')
-  if (!blocker) return null
-  return (
-    <p ref={errorRef} tabIndex={-1} role="alert" className="text-xs text-destructive">
-      {t(`creditNotes.createDialog.toast.${blocker}`)}
-    </p>
-  )
-}
-
-type SubmitBlocker = 'reason' | 'negativeOnly' | 'partialRequired' | 'fixQuantities' | 'amountRequired' | 'fixAmounts'
-
-/** Which submit blocker is shown inline, plus the refs to move focus to its message. */
-function useSubmitGuard(
-  open: boolean,
-  reason: string,
-  mode: DialogMode,
-  selectedCount: number,
-  invalidCount: number,
-  negativeOnly: boolean,
-) {
-  const [submitError, setSubmitError] = React.useState<SubmitBlocker | null>(null)
-  const reasonRef = React.useRef<HTMLInputElement>(null)
-  const quantityErrorRef = React.useRef<HTMLParagraphElement>(null)
-  React.useEffect(() => {
-    if (open) setSubmitError(null)
-  }, [open])
-  const liveBlocker = submitBlocker(reason, mode, selectedCount, invalidCount, negativeOnly)
-  const reasonInvalid = submitError === 'reason' && liveBlocker === 'reason'
-  const quantityError = submitError !== 'reason' && liveBlocker === submitError ? liveBlocker : null
-  /** True when submitting may go ahead; otherwise shows the blocker inline and focuses it. */
-  const check = () => {
-    setSubmitError(liveBlocker)
-    if (!liveBlocker) return true
-    window.setTimeout(() => (liveBlocker === 'reason' ? reasonRef : quantityErrorRef).current?.focus(), 0)
-    return false
-  }
-  return { reasonRef, quantityErrorRef, reasonInvalid, quantityError, check }
 }
 
 function CreditDateField({
@@ -272,34 +82,6 @@ function CreditDateField({
   )
 }
 
-function CorrectionTypeField({
-  mode,
-  onChange,
-  locked,
-}: {
-  mode: DialogMode
-  onChange: (mode: DialogMode) => void
-  locked: boolean
-}) {
-  const { t } = useTranslation('finance')
-  return (
-    <div className="space-y-2">
-      <Label>{t('creditNotes.createDialog.correctionType')}</Label>
-      <Select value={mode} onValueChange={(value: DialogMode) => onChange(value)} disabled={locked}>
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="FULL">{t('creditNotes.createDialog.modeFull')}</SelectItem>
-          <SelectItem value="PARTIAL">{t('creditNotes.createDialog.modePartial')}</SelectItem>
-          <SelectItem value="AMOUNT">{t('creditNotes.createDialog.modeAmount')}</SelectItem>
-        </SelectContent>
-      </Select>
-      {locked && <p className="text-xs text-muted-foreground">{t('creditNotes.createDialog.marginSchemeHint')}</p>}
-    </div>
-  )
-}
-
 /** Credit date state of the dialog: pre-filled with today, checked against invoice date, today and a reported lock. */
 function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string) {
   const [date, setDate] = React.useState(() => defaultCreditNoteDate(invoiceDate, siteTimezone))
@@ -327,68 +109,47 @@ function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string)
   }
 }
 
-/** Invoice lines that still have a quantity and a (positive or negative) net left; negative lines are listed too. */
-function buildPartialLines(
-  items: Invoice['items'],
-  remainingLines: NonNullable<ReturnType<typeof useInvoiceCreditContext>['data']>['remainingLines'],
-): PartialLineState[] {
-  const remainingByItemId = new Map(remainingLines.map((line) => [line.originalItemId, line]))
-  return items.flatMap((item): PartialLineState[] => {
-    const remaining = remainingByItemId.get(item.id)
-    if (!remaining || Number(remaining.remainingQuantity) <= 0 || Number(remaining.remainingNet) === 0) return []
-    return [
-      {
-        originalItemId: item.id,
-        description: item.description,
-        remainingQuantity: remaining.remainingQuantity,
-        quantity: '',
-        unitPrice: item.unit_price,
-        remainingGross: remaining.remainingGross,
-        remainingNet: remaining.remainingNet,
-        remainingTax: remaining.remainingTax,
-        originalQuantity: remaining.originalQuantity,
-        originalNet: remaining.originalNet,
-        originalTax: remaining.originalTax,
-      },
-    ]
-  })
-}
-
 /** Nothing left to refund (e.g. only +50 and -50 remain): no draft can be created, so say so up front. */
 function useNothingLeftToCredit(context: { coverageStatus?: string } | undefined) {
   const { t } = useTranslation('finance')
-  const blocked = context?.coverageStatus === 'FULLY_CREDITED'
-  const reason = blocked ? t('creditNotes.createDialog.fullyCredited') : null
-  return { blocked, reason, describedBy: disabledReasonDescribedBy('credit-fully-credited', reason) }
+  const reason = context?.coverageStatus === 'FULLY_CREDITED' ? t('creditNotes.createDialog.fullyCredited') : null
+  return { reason }
 }
 
 function CreateDraftFooter({
   pending,
   invalid,
   creditContext,
+  discountReason,
   onCancel,
   onCreate,
 }: {
   pending: boolean
   invalid: boolean
+  discountReason: string | null
   creditContext: { coverageStatus?: string } | undefined
   onCancel: () => void
   onCreate: () => void
 }) {
   const { t } = useTranslation('finance')
   const nothingLeft = useNothingLeftToCredit(creditContext)
+  const reason = nothingLeft.reason ?? discountReason
   return (
     <>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           {t('actions.cancel')}
         </Button>
-        <Button onClick={onCreate} disabled={pending || invalid || nothingLeft.blocked} aria-describedby={nothingLeft.describedBy}>
+        <Button
+          onClick={onCreate}
+          disabled={pending || invalid || reason !== null}
+          aria-describedby={disabledReasonDescribedBy('credit-create-blocked', reason)}
+        >
           {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           {t('actions.createDraft')}
         </Button>
       </DialogFooter>
-      <DisabledReason id="credit-fully-credited" reason={nothingLeft.reason} className="text-right" />
+      <DisabledReason id="credit-create-blocked" reason={reason} className="text-right" />
     </>
   )
 }
@@ -408,71 +169,17 @@ export function CreateCreditNoteDialog({
   const createMutation = useCreateCreditNote()
   const { data: creditContext, isLoading: isCreditContextLoading } =
     useInvoiceCreditContext(open ? invoice.id : '')
-  const isMarginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
-  const [mode, setMode] = React.useState<DialogMode>('FULL')
   const credit = useCreditDate(open, invoice.date.slice(0, 10), siteTimezone)
-  const [reason, setReason] = React.useState('')
-  const [partialLines, setPartialLines] = React.useState<PartialLineState[]>([])
-
-  React.useEffect(() => {
-    if (!open) return
-    setMode('FULL')
-    setReason('')
-    setPartialLines([])
-  }, [invoice.date, open])
-
-  React.useEffect(() => {
-    if (!open || mode !== 'PARTIAL' || !creditContext) return
-
-    setPartialLines(buildPartialLines(invoice.items, creditContext.remainingLines))
-  }, [creditContext, invoice.items, mode, open])
-
-  const partialLineErrors = React.useMemo(() => {
-    if (mode !== 'PARTIAL') return new Map<string, CreditQuantityValidation>()
-
-    const errors = new Map<string, CreditQuantityValidation>()
-    partialLines.forEach((line) => {
-      if (!line.quantity.trim()) return
-      const error = validateCreditQuantity(line.quantity, line.remainingQuantity)
-      if (error) {
-        errors.set(line.originalItemId, error)
-      }
-    })
-    return errors
-  }, [mode, partialLines])
-
-  const selectedPartialLines = partialLines
-    .map((line) => ({
-      originalItemId: line.originalItemId,
-      quantity: toApiDecimalString(line.quantity),
-    }))
-    .filter((line) => parseCreditQuantity(line.quantity) !== null)
-
-  const amount = useAmountCreditLines(open, mode === 'AMOUNT', creditContext, invoice.items)
-  const isAmountMode = mode === 'AMOUNT'
-  const guard = useSubmitGuard(
-    open,
-    reason,
-    mode,
-    isAmountMode ? amount.selectedCount : selectedPartialLines.length,
-    isAmountMode ? amount.errors.size : partialLineErrors.size,
-    onlyNegativeLinesSelected(partialLines),
-  )
+  const form = useCreditLinesForm(invoice, open, creditContext)
 
   const handleCreate = async () => {
     if (credit.invalid) return
-    if (!guard.check()) return
+    if (!form.guard.check()) return
 
     try {
       const creditNote = await createMutation.mutateAsync({
         invoiceId: invoice.id,
-        payload: buildCreatePayload({
-          mode,
-          date: credit.date,
-          reason,
-          amountLines: amount.apiLines,
-          quantityLines: selectedPartialLines,
-        }),
+        payload: { date: credit.date, ...form.payload() },
       })
       toast.success(t('creditNotes.createDialog.toast.created'))
       onOpenChange(false)
@@ -487,7 +194,7 @@ export function CreateCreditNoteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl" fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>{t('creditNotes.createDialog.title')}</DialogTitle>
           <div className="flex items-center gap-2">
@@ -513,48 +220,27 @@ export function CreateCreditNoteDialog({
             invalid={credit.invalid}
           />
 
-          <div className="space-y-2">
-            <ReasonField inputRef={guard.reasonRef} value={reason} invalid={guard.reasonInvalid} dateFilled={credit.date !== ''} onChange={setReason} />
-          </div>
-
-          <CorrectionTypeField mode={mode} onChange={setMode} locked={isMarginScheme} />
-
-          {mode === 'PARTIAL' ? (
-            <CreateCreditNotePartialLinesTable
-              isCreditContextLoading={isCreditContextLoading}
-              partialLines={partialLines}
-              partialLineErrors={partialLineErrors}
-              onPartialLinesChange={setPartialLines}
-            />
-          ) : null}
-          {isAmountMode ? (
-            <CreateCreditNoteAmountLinesTable
-              isCreditContextLoading={isCreditContextLoading}
-              lines={amount.lines}
-              unit={amount.unit}
-              errors={amount.errors}
-              onUnitChange={amount.changeUnit}
-              onLinesChange={amount.setLines}
-            />
-          ) : null}
-          <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
-          <CreditPreview
+          <CreditLinesFields
             invoice={invoice}
-            mode={mode}
-            remainingLines={creditContext?.remainingLines}
-            partialLines={partialLines}
-            partialLineErrors={partialLineErrors}
-            amountGross={amount.previewGross}
+            form={form}
+            isCreditContextLoading={isCreditContextLoading}
+            autoFocusReason={credit.date !== ''}
+            withTotalDiscount
           />
         </div>
 
-        <CreateDraftFooter
-          pending={createMutation.isPending}
-          invalid={credit.invalid}
-          creditContext={creditContext}
-          onCancel={() => onOpenChange(false)}
-          onCreate={() => void handleCreate()}
-        />
+        {/* Pinned below the scrolling body, so the sum stays in view (AUT-2953). */}
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
+          <CreditPreview invoice={invoice} form={form} remainingLines={creditContext?.remainingLines} />
+          <CreateDraftFooter
+            pending={createMutation.isPending}
+            invalid={credit.invalid}
+            creditContext={creditContext}
+            discountReason={form.amount.blockReason}
+            onCancel={() => onOpenChange(false)}
+            onCreate={guardDateSave(handleCreate)}
+          />
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

@@ -2,7 +2,7 @@
 title: "Workshop Planner Calendar"
 date: "2026-08-21"
 module: "Workshop"
-status: approved
+status: accepted
 linear-project: "Workshop Planner Calendar"
 linear-milestone: "Spec review"
 tags:
@@ -462,6 +462,8 @@ On Start Service / order create for a vehicle:
 1. Look up `SCHEDULED` orders for `vehicle_id` in this tenant.
 2. If one or more: choose `min(|scheduled_start_at - now|)`, then `updateMany` where `{ id, status: SCHEDULED }` → `INTAKE`, set odometer/fuel/issue. If `count === 0`, another request already promoted it → fall through to create **only if** no remaining `SCHEDULED`/`INTAKE`/`IN_PROGRESS` order exists for that vehicle; otherwise `409` with the live order id.
 3. If none: create `INTAKE` as today.
+
+**Second appointment (AUT-3776):** a planned create (planner, booking package, online accept) is allowed next to a live order when their days (site time zone) do not overlap. A started order also occupies today; an appointment without a start counts as today.
 
 Do not silently create a second active job for the same vehicle while one is `SCHEDULED`/`INTAKE`/`IN_PROGRESS`. Walk-ins for a different vehicle are unaffected.
 

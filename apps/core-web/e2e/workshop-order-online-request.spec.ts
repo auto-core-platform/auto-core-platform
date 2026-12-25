@@ -13,8 +13,12 @@ const ONLINE_REQUEST = {
 
 const CATALOG_PROVIDER_SETTINGS = { oemConcerns: [] }
 
-function order(onlineBookingRequest: typeof ONLINE_REQUEST | null) {
+type OnlineRequest = typeof ONLINE_REQUEST & { requester?: { name: string; phone: string | null } | null }
+
+function order(onlineBookingRequest: OnlineRequest | null, callbackPhone: string | null = null, notes: string | null = null) {
   return {
+    notes,
+    callback_phone: callbackPhone,
     ...createMockWorkshopOrder({
       id: ORDER_ID,
       order_number: 'WO-2026-0011',
@@ -40,10 +44,10 @@ function trackBrowserProblems(page: Page) {
   return problems
 }
 
-async function openOrder(page: Page, language: 'de' | 'en', onlineBookingRequest: typeof ONLINE_REQUEST | null) {
+async function openOrder(page: Page, language: 'de' | 'en', onlineBookingRequest: OnlineRequest | null, callbackPhone: string | null = null, notes: string | null = null) {
   await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
-    route.fulfill({ status: 200, json: order(onlineBookingRequest) }),
+    route.fulfill({ status: 200, json: order(onlineBookingRequest, callbackPhone, notes) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/communications`), (route) => route.fulfill({ json: { data: [] } }))
@@ -100,6 +104,47 @@ for (const { width, height } of [
       await expect(badge).toContainText('Appointment type: §57a-Begutachtung')
       await expect(badge).toContainText('Customer message: Bitte bis Freitag fertig')
       await testInfo.attach(`aut-1884-online-request-badge-en-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+
+    for (const [language, label] of [['de', 'Angefragt von'], ['en', 'Requested by']] as const) {
+      test(`AUT-3778: WHEN name and number differ from the customer THEN the order shows who asked and the callback number (${language})`, async ({ page }, testInfo) => {
+        const problems = trackBrowserProblems(page)
+        const requester = { name: 'Petra Mustermann', phone: '+43 699 11122233' }
+        await openOrder(page, language, { ...ONLINE_REQUEST, requester }, requester.phone)
+        await expect(page.getByTestId('order-online-request')).toContainText(`${label} Petra Mustermann · +43 699 11122233`)
+        await expect(page.getByRole('link', { name: requester.phone })).toHaveAttribute('href', 'tel:+4369911122233')
+        await testInfo.attach(`aut-3778-order-requester-${language}-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(problems).toEqual([])
+      })
+    }
+
+    test('AUT-3778: WHEN a request was added to this order THEN the internal note names who asked, with the number', async ({ page }, testInfo) => {
+      const problems = trackBrowserProblems(page)
+      const note = 'Online-Buchungsanfrage: Service: Wann ist das Auto fertig? · Angefragt von Petra Mustermann · +43 699 11122233'
+      await openOrder(page, 'de', null, '+43 699 11122233', note)
+      const line = page.getByText(note)
+      await line.scrollIntoViewIfNeeded()
+      await expect(line).toBeVisible()
+      await testInfo.attach(`aut-3778-order-attach-note-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
+    })
+
+    test('AUT-3778: WHEN the request matches the customer THEN no requester line is shown', async ({ page }, testInfo) => {
+      const problems = trackBrowserProblems(page)
+      await openOrder(page, 'de', { ...ONLINE_REQUEST, requester: null })
+      await expect(page.getByTestId('order-online-request')).toContainText('Terminart')
+      await expect(page.getByTestId('order-online-request')).not.toContainText('Angefragt von')
+      await testInfo.attach(`aut-3778-order-no-requester-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

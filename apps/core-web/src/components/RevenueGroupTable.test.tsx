@@ -6,7 +6,10 @@ import type { RevenueGroup } from '@/api/types'
 import deSettings from '../../../../locales/de/settings.json'
 
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-vi.mock('@/components/RevenueGroupRowActions', () => ({ RevenueGroupRowActions: () => null }))
+vi.mock('@/components/RevenueGroupRowActions', () => ({
+  RevenueGroupRowActions: () => null,
+  SetDefaultRevenueGroupButton: () => null,
+}))
 
 const group = (id: number, tax_rate: number): RevenueGroup => ({
   id,
@@ -41,7 +44,7 @@ describe('RevenueGroupTable tax rate', () => {
 
 describe('RevenueGroupTable missing assignment (AUT-2599)', () => {
   it('shows the red "Fehlt bei" line with a "Zuordnung öffnen" link to the accounting profile', () => {
-    const assignments = new Map([[1, { missing: [{ id: 'le-1', name: 'Werkstatt Nord' }] }]])
+    const assignments = new Map([[1, { missing: [{ id: 'le-1', name: 'Werkstatt Nord' }], deviating: [] }]])
     render(
       <MemoryRouter>
         <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
@@ -53,8 +56,21 @@ describe('RevenueGroupTable missing assignment (AUT-2599)', () => {
     expect(link).toHaveAttribute('href', '/settings/finance?subtab=accounting-export&legalEntityId=le-1')
   })
 
+  it('shows the differing profile account instead of "assigned" (AUT-3466)', () => {
+    const entity = { id: 'le-1', name: 'Werkstatt Nord' }
+    const assignments = new Map([[1, { missing: [], deviating: [{ entity, account: '4005' }] }]])
+    render(
+      <MemoryRouter>
+        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Werkstatt Nord: Abweichend, Profil 4005')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Zuordnung öffnen: Werkstatt Nord' })).toBeInTheDocument()
+    expect(screen.queryByText(deSettings.revenueGroups.table.assigned)).not.toBeInTheDocument()
+  })
+
   it('shows no text and no link for an assigned group', () => {
-    const assignments = new Map([[1, { missing: [] }]])
+    const assignments = new Map([[1, { missing: [], deviating: [] }]])
     render(
       <MemoryRouter>
         <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />

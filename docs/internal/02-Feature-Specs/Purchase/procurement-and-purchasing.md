@@ -2,7 +2,7 @@
 title: "Procurement & Purchase Orders"
 date: "2026-04-12"
 module: "Purchase"
-status: approved
+status: accepted
 linear-project: "N/A"
 linear-milestone: "N/A"
 tags:
@@ -66,6 +66,13 @@ tags:
 *Invariant:* When moving from `DRAFT` to `POSTED`, the transaction date is checked against `FinanceSettings.lock_date`.
 
 ---
+
+## Goods receipt reversal and correction (AUT-3287)
+
+- A whole receipt can be taken back with a mandatory reason (`POST /api/purchase-orders/:id/receipts/:receiptId/reverse`). Stock (negative `PURCHASE_RECEIPT` ledger rows at their own cost), received quantity, order status, parts reservations and the job tote change in one transaction.
+- Refused when the receipt is already reversed, the order is cancelled, the goods are billed, or they are consumed, reserved elsewhere or moved. Receipts booked before this change have no ledger link and cannot be reversed (no backfill).
+- Delivery note number, receipt date (not in the future) and note can be corrected afterwards (`PATCH .../receipts/:receiptId`); the order history logs old and new value.
+- Both need the permission to receive goods (`purchase.order.receive`).
 
 ## UX Compliance
 

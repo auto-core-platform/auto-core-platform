@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import {
   LeaveDayPart,
+  LeaveNoticeKind,
+  LeaveNoticeScope,
   LeaveRequestStatus,
   LeaveType,
   type Prisma,
@@ -22,6 +24,7 @@ import type {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
+  LeaveNoticeResponseDto,
   LeaveSettingsDto,
   LeaveBalanceResponseDto,
   LeavePreviewPartDto,
@@ -35,6 +38,11 @@ import type {
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import {
+  recordLeaveNoticeInTx,
+  recordLeaveRequestedOutboxInTx,
+  toLeaveNoticeDto,
+} from './hr-leave-notices.helper.js';
 import type {
   CreateLeaveBookingInput,
   LeaveBalanceAdjustmentInput,
@@ -54,17 +62,26 @@ import {
   toLeaveRequestDto,
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
+  currentYearAllowanceChange,
+  lockAnnualLeaveMinutes,
+  lockEmployeeForLeave,
   minutesToHours,
   splitDateRangeByYear,
   validateDateRange,
   validateLeaveTransition,
 } from './hr-leave.helpers.js';
+import {
+  accruedLeaveMinutes,
+  loadLeaveCountry,
+  type LeaveCountry,
+} from './hr-leave.entitlement.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
 function entitledBalance(
   balance: { allowance_minutes: number; carryover_minutes: number },
   hiredOn: Date | null | undefined,
   year: number,
+  country: LeaveCountry,
 ) {
   return {
     ...balance,
@@ -72,8 +89,30 @@ function entitledBalance(
       balance.allowance_minutes,
       hiredOn,
       year,
+      country,
     ),
   };
+}
+
+/** Hint only: earned leave when the booked total goes beyond it in the first six months, else null. */
+function exceededAccrual(input: {
+  annualMinutes: number;
+  allowanceMinutes: number;
+  hiredOn: Date | null;
+  startOn: Date;
+  country: LeaveCountry;
+  usage: { bookedMinutes: number; carryoverMinutes: number };
+}): number | null {
+  const accrued = accruedLeaveMinutes(
+    input.annualMinutes,
+    input.hiredOn,
+    input.startOn,
+    input.country,
+  );
+  if (accrued === null) return null;
+  const available =
+    Math.min(accrued, input.allowanceMinutes) + input.usage.carryoverMinutes;
+  return input.usage.bookedMinutes > available ? available : null;
 }
 
 type LeaveDb = Prisma.TransactionClient | PrismaService;
@@ -141,6 +180,7 @@ export class HrLeaveService {
       balance.allowance_minutes,
       me.hired_on,
       year,
+      await loadLeaveCountry(this.prisma, tenantId),
     );
     const carryoverMinutes = balance.carryover_minutes;
     const remainingMinutes = calculateRemainingLeaveMinutes(
@@ -262,6 +302,8 @@ export class HrLeaveService {
     const dayPart = resolveDayPart(query.dayPart, query.startOn, query.endOn);
     const calendar = await this.workdayService.loadTenantCalendar(tenantId);
 
+    const country = await loadLeaveCountry(this.prisma, tenantId);
+
     const parts: LeavePreviewPartDto[] = [];
     for (const range of ranges) {
       const counted = await this.workdayService.countChargeable(
@@ -298,6 +340,7 @@ export class HrLeaveService {
         },
         target.hired_on,
         range.year,
+        country,
       );
       const remainingBeforeMinutes = calculateRemainingLeaveMinutes(
         entitled.allowance_minutes,
@@ -311,6 +354,23 @@ export class HrLeaveService {
         remainingBeforeMinutes,
         remainingAfterMinutes: remainingBeforeMinutes - minutes,
         bookable: minutes <= remainingBeforeMinutes,
+        accruedMinutes: exceededAccrual({
+          annualMinutes:
+            balance?.allowance_minutes ?? target.annual_leave_minutes,
+          allowanceMinutes: entitled.allowance_minutes,
+          hiredOn: target.hired_on,
+          startOn: range.startOnDate,
+          country,
+          usage: await this.usageAgainstAccrual({
+            tenantId,
+            employeeId: target.id,
+            hiredOn: target.hired_on,
+            year: range.year,
+            bookedMinutes: alreadyBooked + minutes,
+            carryoverMinutes: entitled.carryover_minutes,
+            earlierParts: parts,
+          }),
+        }),
       });
     }
 
@@ -360,21 +420,84 @@ export class HrLeaveService {
       }
     }
 
-    const updated = await this.prisma.leaveRequest.update({
-      where: {
-        tenant_id_id: {
-          tenant_id: tenantId,
-          id: booking.id,
+    const actorUserId = me ? null : await this.resolvePostgresUserId();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.leaveRequest.update({
+        where: {
+          tenant_id_id: {
+            tenant_id: tenantId,
+            id: booking.id,
+          },
         },
-      },
-      data: {
-        status: LeaveRequestStatus.CANCELLED,
-        cancel_reason: normalizeCancelReason(dto),
-      },
-      include: { employee: true },
+        data: {
+          status: LeaveRequestStatus.CANCELLED,
+          cancel_reason: normalizeCancelReason(dto),
+        },
+        include: { employee: true },
+      });
+
+      await this.recordCancellationNoticeInTx(tx, {
+        tenantId,
+        me,
+        actorUserId,
+        booking,
+        saved,
+      });
+
+      return saved;
     });
 
     return toLeaveRequestDto(updated);
+  }
+
+  private async recordCancellationNoticeInTx(
+    tx: Prisma.TransactionClient,
+    params: {
+      tenantId: string;
+      me: { id: string } | null;
+      actorUserId: string | null;
+      booking: {
+        status: LeaveRequestStatus;
+        employee?: { user_id: string | null } | null;
+      };
+      saved: {
+        id: string;
+        employee_id: string;
+        start_on: Date;
+        end_on: Date;
+        cancel_reason: string | null;
+      };
+    },
+  ): Promise<void> {
+    const { tenantId, me, actorUserId, booking, saved } = params;
+    if (me && booking.status === LeaveRequestStatus.BOOKED) {
+      await recordLeaveNoticeInTx(tx, {
+        tenantId,
+        leaveRequestId: saved.id,
+        employeeId: saved.employee_id,
+        scope: LeaveNoticeScope.MANAGER,
+        kind: LeaveNoticeKind.CANCELLED_BY_EMPLOYEE,
+        startOn: saved.start_on,
+        endOn: saved.end_on,
+        reason: saved.cancel_reason,
+      });
+      return;
+    }
+    const isSelfManagedByOffice =
+      !me &&
+      (!booking.employee?.user_id || actorUserId !== booking.employee.user_id);
+    if (isSelfManagedByOffice) {
+      await recordLeaveNoticeInTx(tx, {
+        tenantId,
+        leaveRequestId: saved.id,
+        employeeId: saved.employee_id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        kind: LeaveNoticeKind.CANCELLED_BY_OFFICE,
+        startOn: saved.start_on,
+        endOn: saved.end_on,
+        reason: saved.cancel_reason,
+      });
+    }
   }
 
   async listTeamLeave(
@@ -463,8 +586,10 @@ export class HrLeaveService {
       dayPart,
     );
 
+    const actorUserId = await this.resolvePostgresUserId();
+    const country = await loadLeaveCountry(this.prisma, tenantId);
     const updated = await this.prisma.$transaction(async (tx) => {
-      await this.lockEmployeeForLeave(tx, tenantId, existing.employee_id);
+      await lockEmployeeForLeave(tx, tenantId, existing.employee_id);
 
       // Re-check under the lock: a parallel request may have cancelled it.
       const current = await tx.leaveRequest.findFirst({
@@ -498,13 +623,18 @@ export class HrLeaveService {
           tenantId,
           existing.employee_id,
           range.year,
-          entitledBalance(balance, existing.employee.hired_on, range.year),
+          entitledBalance(
+            balance,
+            existing.employee.hired_on,
+            range.year,
+            country,
+          ),
           minutesCharged,
           existing.id,
         );
       }
 
-      return this.executeLeaveUpdate(
+      const saved = await this.executeLeaveUpdate(
         tx,
         tenantId,
         existing.id,
@@ -513,6 +643,23 @@ export class HrLeaveService {
         dayPart,
         dto.note,
       );
+
+      if (
+        !existing.employee.user_id ||
+        actorUserId !== existing.employee.user_id
+      ) {
+        await recordLeaveNoticeInTx(tx, {
+          tenantId,
+          leaveRequestId: saved.id,
+          employeeId: saved.employee_id,
+          scope: LeaveNoticeScope.EMPLOYEE,
+          kind: LeaveNoticeKind.UPDATED,
+          startOn: saved.start_on,
+          endOn: saved.end_on,
+        });
+      }
+
+      return saved;
     });
 
     return toLeaveRequestDto(updated);
@@ -544,7 +691,6 @@ export class HrLeaveService {
       currentYear,
       allowanceMinutes: dto.allowanceMinutes,
       carryoverMinutes: dto.carryoverMinutes,
-      defaultAllowanceMinutes: employee.annual_leave_minutes,
       hiredOn: employee.hired_on,
     });
     const { balance: saved, remainingMinutes } = result;
@@ -622,29 +768,135 @@ export class HrLeaveService {
     const tenantId = await this.tenantContext.getTenantId();
     const decidedByUserId = await this.resolvePostgresUserId();
 
-    // Compare-and-set: only an open request can be decided, exactly once.
-    const result = await this.prisma.leaveRequest.updateMany({
-      where: { id, tenant_id: tenantId, status: LeaveRequestStatus.REQUESTED },
-      data: {
-        ...data,
-        decided_by_user_id: decidedByUserId,
-        decided_at: new Date(),
-      },
-    });
-    const row = await this.prisma.leaveRequest.findFirst({
-      where: { id, tenant_id: tenantId },
-      include: { employee: { select: { id: true, name: true, role: true } } },
-    });
-    if (!row) {
-      throw new NotFoundException(`Leave request ${id} not found`);
-    }
-    if (result.count === 0) {
-      throw new ConflictException({
-        code: LEAVE_ERROR_CODES.NOT_PENDING,
-        message: 'Leave request is not awaiting a decision',
+    const row = await this.prisma.$transaction(async (tx) => {
+      // Compare-and-set: only an open request can be decided, exactly once.
+      const result = await tx.leaveRequest.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: LeaveRequestStatus.REQUESTED,
+        },
+        data: {
+          ...data,
+          decided_by_user_id: decidedByUserId,
+          decided_at: new Date(),
+        },
       });
-    }
+      const found = await tx.leaveRequest.findFirst({
+        where: { id, tenant_id: tenantId },
+        include: { employee: { select: { id: true, name: true, role: true } } },
+      });
+      if (!found) {
+        throw new NotFoundException(`Leave request ${id} not found`);
+      }
+      if (result.count === 0) {
+        throw new ConflictException({
+          code: LEAVE_ERROR_CODES.NOT_PENDING,
+          message: 'Leave request is not awaiting a decision',
+        });
+      }
+      await recordLeaveNoticeInTx(tx, {
+        tenantId,
+        leaveRequestId: found.id,
+        employeeId: found.employee_id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        kind:
+          data.status === LeaveRequestStatus.BOOKED
+            ? LeaveNoticeKind.APPROVED
+            : LeaveNoticeKind.REJECTED,
+        startOn: found.start_on,
+        endOn: found.end_on,
+        reason: data.reject_reason,
+      });
+      return found;
+    });
     return toLeaveRequestDto(row);
+  }
+
+  async listMyLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    const me = await this.identityService.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.leaveNotice.findMany({
+      where: {
+        tenant_id: tenantId,
+        employee_id: me.id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        read_at: null,
+      },
+      orderBy: [{ createdAt: 'desc' }],
+    });
+    return rows.map((row) => toLeaveNoticeDto(row));
+  }
+
+  async markMyLeaveNoticeRead(id: string): Promise<void> {
+    const me = await this.identityService.resolveMe();
+    const tenantId = await this.tenantContext.getTenantId();
+    const result = await this.prisma.leaveNotice.updateMany({
+      where: {
+        id,
+        tenant_id: tenantId,
+        employee_id: me.id,
+        scope: LeaveNoticeScope.EMPLOYEE,
+        read_at: null,
+      },
+      data: { read_at: new Date() },
+    });
+    if (result.count === 0) {
+      const exists = await this.prisma.leaveNotice.findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          employee_id: me.id,
+          scope: LeaveNoticeScope.EMPLOYEE,
+        },
+        select: { id: true },
+      });
+      if (!exists) {
+        throw new NotFoundException(`Leave notice ${id} not found`);
+      }
+    }
+  }
+
+  async listManagerLeaveNotices(): Promise<LeaveNoticeResponseDto[]> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.leaveNotice.findMany({
+      where: {
+        tenant_id: tenantId,
+        scope: LeaveNoticeScope.MANAGER,
+        read_at: null,
+      },
+      orderBy: [{ createdAt: 'desc' }],
+      include: { employee: { select: { name: true } } },
+    });
+    return rows.map((row) => toLeaveNoticeDto(row));
+  }
+
+  async markManagerLeaveNoticeRead(id: string): Promise<void> {
+    this.identityService.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const result = await this.prisma.leaveNotice.updateMany({
+      where: {
+        id,
+        tenant_id: tenantId,
+        scope: LeaveNoticeScope.MANAGER,
+        read_at: null,
+      },
+      data: { read_at: new Date() },
+    });
+    if (result.count === 0) {
+      const exists = await this.prisma.leaveNotice.findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          scope: LeaveNoticeScope.MANAGER,
+        },
+        select: { id: true },
+      });
+      if (!exists) {
+        throw new NotFoundException(`Leave notice ${id} not found`);
+      }
+    }
   }
 
   private async requiresApproval(tenantId: string): Promise<boolean> {
@@ -667,11 +919,18 @@ export class HrLeaveService {
       currentYear,
       allowanceMinutes,
       carryoverMinutes,
-      defaultAllowanceMinutes,
       hiredOn,
     } = input;
 
+    const country = await loadLeaveCountry(this.prisma, tenantId);
     return this.prisma.$transaction(async (tx) => {
+      // Same lock order as bookings and the schedule conversion: employee first, then balance.
+      const annualMinutes = await lockAnnualLeaveMinutes(
+        tx,
+        tenantId,
+        employeeId,
+      );
+
       const balance = await tx.employeeLeaveBalance.upsert({
         where: {
           tenant_id_employee_id_year: {
@@ -684,12 +943,15 @@ export class HrLeaveService {
           tenant_id: tenantId,
           employee_id: employeeId,
           year,
-          allowance_minutes: allowanceMinutes ?? defaultAllowanceMinutes,
+          allowance_minutes: allowanceMinutes ?? annualMinutes,
           carryover_minutes: carryoverMinutes ?? 0,
         },
         update: {
           ...(allowanceMinutes !== undefined && {
-            allowance_minutes: allowanceMinutes,
+            allowance_minutes:
+              year === currentYear
+                ? currentYearAllowanceChange(annualMinutes, allowanceMinutes)
+                : allowanceMinutes,
           }),
           ...(carryoverMinutes !== undefined && {
             carryover_minutes: carryoverMinutes,
@@ -714,32 +976,18 @@ export class HrLeaveService {
         year,
       );
       const remainingMinutes = calculateRemainingLeaveMinutes(
-        entitledAllowanceMinutes(balance.allowance_minutes, hiredOn, year),
+        entitledAllowanceMinutes(
+          balance.allowance_minutes,
+          hiredOn,
+          year,
+          country,
+        ),
         balance.carryover_minutes,
         booked,
       );
 
       return { balance, remainingMinutes };
     });
-  }
-
-  /**
-   * Serializes leave bookings per employee: the no-op write takes the row
-   * lock of the employee, which is held until the surrounding transaction
-   * ends. Concurrent bookings of the same employee queue up behind it.
-   */
-  private async lockEmployeeForLeave(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    employeeId: string,
-  ): Promise<void> {
-    const locked = await tx.employee.updateMany({
-      where: { id: employeeId, tenant_id: tenantId },
-      data: { updatedAt: new Date() },
-    });
-    if (locked.count === 0) {
-      throw new NotFoundException(`Employee ${employeeId} not found`);
-    }
   }
 
   private async executeLeaveUpdate(
@@ -932,6 +1180,39 @@ export class HrLeaveService {
     return aggregate._sum.minutes_charged ?? 0;
   }
 
+  /**
+   * What counts against the leave earned since hire. In the year after the hire year that includes the
+   * vacation of the hire year and of earlier parts of this request; its carryover is that same leave.
+   */
+  private async usageAgainstAccrual(input: {
+    tenantId: string;
+    employeeId: string;
+    hiredOn: Date | null;
+    year: number;
+    bookedMinutes: number;
+    carryoverMinutes: number;
+    earlierParts: LeavePreviewPartDto[];
+  }): Promise<{ bookedMinutes: number; carryoverMinutes: number }> {
+    const { hiredOn, year, bookedMinutes, carryoverMinutes } = input;
+    if (!hiredOn || year !== hiredOn.getUTCFullYear() + 1) {
+      return { bookedMinutes, carryoverMinutes };
+    }
+    const hireYearMinutes = await this.sumBookedMinutes(
+      this.prisma,
+      input.tenantId,
+      input.employeeId,
+      year - 1,
+    );
+    const requestedMinutes = input.earlierParts.reduce(
+      (sum, part) => sum + part.minutesCharged,
+      0,
+    );
+    return {
+      bookedMinutes: bookedMinutes + hireYearMinutes + requestedMinutes,
+      carryoverMinutes: 0,
+    };
+  }
+
   private async createLeaveBooking(
     input: CreateLeaveBookingInput,
   ): Promise<LeaveRequestResponseDto> {
@@ -959,8 +1240,9 @@ export class HrLeaveService {
       dayPart,
     );
 
+    const country = await loadLeaveCountry(this.prisma, tenantId);
     const created = await this.prisma.$transaction(async (tx) => {
-      await this.lockEmployeeForLeave(tx, tenantId, employeeId);
+      await lockEmployeeForLeave(tx, tenantId, employeeId);
 
       const rows = [];
       for (const { range, minutesCharged } of parts) {
@@ -980,32 +1262,40 @@ export class HrLeaveService {
             tenantId,
             employeeId,
             range.year,
-            entitledBalance(balance, hiredOn, range.year),
+            entitledBalance(balance, hiredOn, range.year, country),
             minutesCharged,
           );
         }
 
-        rows.push(
-          await tx.leaveRequest.create({
-            data: {
-              tenant_id: tenantId,
-              employee_id: employeeId,
-              start_on: range.startOnDate,
-              end_on: range.endOnDate,
-              status,
-              leave_type: leaveType,
-              minutes_charged: minutesCharged,
-              day_part: dayPart,
-              note: note?.trim() || null,
-              created_by_user_id: createdByUserId,
+        const createdRow = await tx.leaveRequest.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employeeId,
+            start_on: range.startOnDate,
+            end_on: range.endOnDate,
+            status,
+            leave_type: leaveType,
+            minutes_charged: minutesCharged,
+            day_part: dayPart,
+            note: note?.trim() || null,
+            created_by_user_id: createdByUserId,
+          },
+          include: {
+            employee: {
+              select: { id: true, name: true, role: true },
             },
-            include: {
-              employee: {
-                select: { id: true, name: true, role: true },
-              },
-            },
-          }),
-        );
+          },
+        });
+        if (status === LeaveRequestStatus.REQUESTED) {
+          await recordLeaveRequestedOutboxInTx(tx, {
+            tenantId,
+            leaveRequestId: createdRow.id,
+            employeeId,
+            startOn: range.startOnDate,
+            endOn: range.endOnDate,
+          });
+        }
+        rows.push(createdRow);
       }
       return rows[0];
     });

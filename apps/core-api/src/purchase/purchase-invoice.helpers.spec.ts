@@ -9,6 +9,7 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts as calculateLineAmountsWithPolicy,
+  carryOverExportTaxRates,
   purchaseTaxPolicyForCountry,
   resolvePurchaseTaxPolicy,
   sumLineTotals,
@@ -257,10 +258,87 @@ describe('purchase-invoice.helpers', () => {
           unit_price: 50,
           tax_rate: 20,
           tax_code: 'DOMESTIC',
+          export_tax_rate: null,
           line_total: expect.anything(),
         },
       ]);
       expect(result.linesData[0].line_total.toNumber()).toBe(120);
+    });
+
+    it('defaults export_tax_rate to 19 for DE IG/RC lines, allows 7, and keeps null for AT or domestic/third-country (AUT-2885)', () => {
+      const deResult = calculateLineAmountsWithPolicy(
+        [
+          {
+            description: 'IG 19 default',
+            quantity: 1,
+            unitPrice: 100,
+            taxCode: 'INTRA_COMMUNITY',
+          },
+          {
+            description: 'RC 7 explicit',
+            quantity: 1,
+            unitPrice: 50,
+            taxCode: 'REVERSE_CHARGE',
+            exportTaxRate: 7,
+          },
+          {
+            description: 'Drittland',
+            quantity: 1,
+            unitPrice: 40,
+            taxCode: 'THIRD_COUNTRY',
+          },
+        ],
+        'tenant-1',
+        DE_POLICY,
+      );
+      expect(deResult.linesData.map((l) => [l.tax_rate, l.export_tax_rate])).toEqual([
+        [0, 19],
+        [0, 7],
+        [0, null],
+      ]);
+
+      const atResult = calculateLineAmountsWithPolicy(
+        [
+          {
+            description: 'AT IG',
+            quantity: 1,
+            unitPrice: 100,
+            taxCode: 'INTRA_COMMUNITY',
+          },
+          {
+            // The web form sends 19 with every IG/RC line, also for AT.
+            description: 'AT RC with a sent reference rate',
+            quantity: 1,
+            unitPrice: 100,
+            taxCode: 'REVERSE_CHARGE',
+            exportTaxRate: 19,
+          },
+        ],
+        'tenant-1',
+        AT_POLICY,
+      );
+      expect(atResult.linesData.map((l) => l.export_tax_rate)).toEqual([
+        null,
+        null,
+      ]);
+    });
+
+    it('rejects exportTaxRate other than 19 or 7 on IG/RC lines (AUT-2885)', () => {
+      expect(() =>
+        calculateLineAmountsWithPolicy(
+          [
+            {
+              description: 'IG invalid rate',
+              quantity: 1,
+              unitPrice: 100,
+              taxCode: 'INTRA_COMMUNITY',
+              exportTaxRate: 20,
+            },
+          ],
+          'tenant-1',
+          DE_POLICY,
+        ),
+      ).toThrow();
     });
 
     it('should compute net, tax, and line total with custom tax rate', () => {
@@ -630,5 +708,66 @@ describe('purchase-invoice.helpers', () => {
       expect(source).not.toMatch(/totalAmount\s*\+=/);
       expect(source).not.toMatch(/lineNet\s*\*\s*\(/);
     });
+  });
+});
+
+describe('carryOverExportTaxRates (AUT-2885)', () => {
+  const stored = [
+    {
+      purchase_order_item_id: null,
+      description: 'EU part',
+      export_tax_rate: new Prisma.Decimal(7),
+    },
+  ];
+  const item = { description: 'EU part', quantity: 2, unitPrice: 10 };
+
+  it('keeps the stored 7 when the update omits exportTaxRate', () => {
+    expect(carryOverExportTaxRates([item], stored)[0].exportTaxRate).toBe(7);
+  });
+
+  it('lets a sent rate win and leaves unknown lines alone', () => {
+    expect(
+      carryOverExportTaxRates([{ ...item, exportTaxRate: 19 }], stored)[0]
+        .exportTaxRate,
+    ).toBe(19);
+    expect(
+      carryOverExportTaxRates([{ ...item, description: 'Other' }], stored)[0]
+        .exportTaxRate,
+    ).toBeUndefined();
+  });
+
+  const duplicate = (rate: number | null) => ({
+    ...stored[0],
+    export_tax_rate: rate === null ? null : new Prisma.Decimal(rate),
+  });
+
+  it.each([
+    ['19 loaded first', [19, 7]],
+    ['7 loaded first', [7, 19]],
+    ['one without a rate', [7, null]],
+  ])(
+    'carries nothing over for duplicates with different rates (%s), even after one is deleted',
+    (_name, rates) => {
+      const lines = rates.map(duplicate);
+      expect(
+        carryOverExportTaxRates([item], lines)[0].exportTaxRate,
+      ).toBeUndefined();
+      expect(
+        carryOverExportTaxRates([item, item], lines).map(
+          (line) => line.exportTaxRate,
+        ),
+      ).toEqual([undefined, undefined]);
+    },
+  );
+
+  it('keeps the rate of duplicates that all agree, whatever was deleted or reordered', () => {
+    const other = { ...stored[0], description: 'Other' };
+    const lines = [duplicate(7), { ...other, export_tax_rate: null }, duplicate(7)];
+    expect(
+      carryOverExportTaxRates(
+        [{ ...item, description: 'Other' }, item],
+        lines,
+      ).map((line) => line.exportTaxRate),
+    ).toEqual([undefined, 7]);
   });
 });

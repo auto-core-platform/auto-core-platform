@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
-import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, MutationObserver } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -15,6 +15,8 @@ import * as estimateApi from '@/api/workshop-estimates'
 import type { WorkshopEstimateOverrunWarning } from '@/api/workshop-estimates'
 import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { LineNumberInput } from './LineNumberInput'
+import { workshopKeys } from '@/api/workshop'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
 vi.mock('@/api/workshop-estimates', async () => {
@@ -120,6 +122,7 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
     overrun_warning: null,
     send_enabled: false,
     customer_send_blockers: [],
+    live_total_gross: '216.00',
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
@@ -480,7 +483,7 @@ describe('WorkshopEstimateCard', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     await waitFor(() => expect(reviseMutateAsync).toHaveBeenCalledWith(ORDER_ID))
     await waitFor(() =>
-      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v2', notifyCustomerByEmail: false }),
+      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v2', notifyCustomerByEmail: false, expectedTotalGross: '216.00' }),
     )
   })
 
@@ -553,7 +556,7 @@ describe('WorkshopEstimateCard', () => {
     const firstDialog = await screen.findByRole('dialog')
     expect(within(firstDialog).getByText('Version 1 übergeben?')).toBeTruthy()
     fireEvent.click(within(firstDialog).getByRole('button', { name: 'Drucken und aushändigen' }))
-    await waitFor(() => expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false }))
+    await waitFor(() => expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false, expectedTotalGross: '216.00' }))
     rerenderCard(view)
     expect(screen.getByTestId('estimate-version-1').textContent).toContain('Gesendet')
 
@@ -569,7 +572,7 @@ describe('WorkshopEstimateCard', () => {
     const secondDialog = await screen.findByRole('dialog')
     expect(within(secondDialog).getByText('Version 2 übergeben?')).toBeTruthy()
     fireEvent.click(within(secondDialog).getByRole('button', { name: 'Drucken und aushändigen' }))
-    await waitFor(() => expect(sendMutateAsync).toHaveBeenLastCalledWith({ orderId: ORDER_ID, versionId: 'v2', notifyCustomerByEmail: false }))
+    await waitFor(() => expect(sendMutateAsync).toHaveBeenLastCalledWith({ orderId: ORDER_ID, versionId: 'v2', notifyCustomerByEmail: false, expectedTotalGross: '216.00' }))
     rerenderCard(view)
     expect(screen.getByTestId('estimate-version-1').textContent).toContain('Ersetzt')
     expect(screen.getByTestId('estimate-version-2').textContent).toContain('Gesendet')
@@ -654,7 +657,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Per E-Mail senden' }))
 
     await waitFor(() =>
-      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: true }),
+      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: true, expectedTotalGross: '216.00' }),
     )
     expect(downloadMock).not.toHaveBeenCalled()
     expect(updateCustomerMutateAsync).not.toHaveBeenCalled()
@@ -681,7 +684,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     fireEvent.click(send)
 
     await waitFor(() =>
-      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: true }),
+      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: true, expectedTotalGross: '216.00' }),
     )
     expect(updateCustomerMutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { contact_email_ok: true } })
     expect(updateCustomerMutateAsync.mock.invocationCallOrder[0]).toBeLessThan(
@@ -697,7 +700,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
 
     await waitFor(() =>
-      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false }),
+      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false, expectedTotalGross: '216.00' }),
     )
     expect(updateCustomerMutateAsync).not.toHaveBeenCalled()
     await waitFor(() =>
@@ -725,7 +728,7 @@ describe('WorkshopEstimateCard send dialog', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     await waitFor(() =>
-      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false }),
+      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false, expectedTotalGross: '216.00' }),
     )
   })
 
@@ -990,5 +993,72 @@ describe('next steps after the customer decided (AUT-1926)', () => {
     store.versions = [{ ...sentVersion('v1', 1), status }]
     renderCard(orderStatus, isLocked)
     expect(screen.queryByTestId('estimate-next-steps')).toBeNull()
+  })
+})
+
+describe('WorkshopEstimateCard send gate (AUT-3874)', () => {
+  const draft = () => {
+    store.versions = [DRAFT_V2]
+    store.sendEnabled = true
+    orderCustomer = CUSTOMER
+    customerRecord.contact_email_ok = true
+  }
+
+  it('shows the gross total the customer gets in the send dialog', async () => {
+    draft()
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
+
+    const amount = await screen.findByTestId('estimate-send-amount')
+    expect(amount.textContent?.replace(/\s/g, ' ')).toBe('Version 2 · € 216,00 brutto')
+  })
+
+  it('locks sending with a reason while a line field is invalid, and jumps to it', () => {
+    draft()
+    syncStore()
+    render(
+      withClient(
+        <>
+          <LineNumberInput kind='price' value={100} ariaLabel='Einzelpreis' onCommit={vi.fn()} />
+          {card()}
+        </>,
+      ),
+    )
+    const price = screen.getByRole('textbox', { name: 'Einzelpreis' })
+    fireEvent.change(price, { target: { value: 'abc' } })
+    fireEvent.blur(price)
+
+    expect(screen.getByRole('button', { name: 'An Kunden senden' })).toHaveProperty('disabled', true)
+    expect(screen.getByText('Ungültiges Feld in den Positionen.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Zum Feld' }))
+    expect(document.activeElement).toBe(price)
+
+    fireEvent.change(price, { target: { value: '250' } })
+    fireEvent.blur(price)
+    expect(screen.getByRole('button', { name: 'An Kunden senden' })).toHaveProperty('disabled', false)
+  })
+
+  it('keeps the dialog buttons locked and hides the amount while the lines are being saved', async () => {
+    draft()
+    let finishSave = () => {}
+    const save = new MutationObserver(queryClient, {
+      mutationKey: workshopKeys.taskLineItemsSave(),
+      mutationFn: () => new Promise<void>((resolve) => (finishSave = resolve)),
+    })
+    void save.mutate()
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Positionen werden gespeichert…')).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Per E-Mail senden' })).toHaveProperty('disabled', true)
+    expect(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' })).toHaveProperty('disabled', true)
+    expect(within(dialog).queryByTestId('estimate-send-amount')).toBeNull()
+
+    act(() => finishSave())
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Per E-Mail senden' })).toHaveProperty('disabled', false),
+    )
+    expect(sendMutateAsync).not.toHaveBeenCalled()
   })
 })

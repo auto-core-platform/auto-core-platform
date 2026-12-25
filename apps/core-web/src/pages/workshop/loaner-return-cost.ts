@@ -20,6 +20,13 @@ export function initialReturnCostForm(preview: LoanerReturnCostPreview): LoanerR
   return { bearer: 'CUSTOMER', amount: centsToEuroInput(preview.suggestedCents), reason: '' }
 }
 
+/** The user changed something of the proposed cost. */
+export function isReturnCostEdited(form: LoanerReturnCostForm | null, preview: LoanerReturnCostPreview | undefined): boolean {
+  if (!form || !preview) return false
+  const proposal = initialReturnCostForm(preview)
+  return form.bearer !== proposal.bearer || form.amount !== proposal.amount || form.reason !== proposal.reason
+}
+
 /** A reason is needed when the proposal is changed or the customer does not pay. */
 export function loanerCostNeedsReason(form: LoanerReturnCostForm, preview: LoanerReturnCostPreview): boolean {
   return form.bearer !== 'CUSTOMER' || parseEuroToCents(form.amount) !== preview.suggestedCents
@@ -52,4 +59,9 @@ export function buildReturnCostPayload(
 
 export function formatLoanerDailyRate(cents: number | null | undefined, emptyLabel: string): string {
   return cents == null ? emptyLabel : formatCurrency(cents / 100)
+}
+
+/** An own invoice needs a customer-borne amount and no order it goes onto instead. */
+export function canInvoiceSeparately(form: LoanerReturnCostForm | null, orderId: string): boolean {
+  return !orderId && form?.bearer === 'CUSTOMER' && (parseEuroToCents(form.amount) ?? 0) > 0
 }

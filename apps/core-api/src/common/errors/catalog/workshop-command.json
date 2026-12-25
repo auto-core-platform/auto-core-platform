@@ -1,0 +1,118 @@
+{
+  "AUDIO_EMPTY": {
+    "en": "The recording is empty.",
+    "de": "Die Sprachaufnahme ist leer.",
+    "public": true,
+    "note": "Workshop command operational codes."
+  },
+  "AUDIO_TOO_LARGE": {
+    "en": "The recording exceeds 25 MiB.",
+    "de": "Die Sprachaufnahme ist größer als 25 MB.",
+    "public": true,
+    "note": "Workshop command operational codes."
+  },
+  "AUDIO_UNSUPPORTED_TYPE": {
+    "en": "This audio format is not supported.",
+    "de": "Dieses Audioformat wird nicht unterstützt.",
+    "public": true,
+    "note": "Workshop command operational codes."
+  },
+  "COMMAND_ID_REUSED": {
+    "en": "This command ID has already been used. Please start a new command.",
+    "de": "Diese Befehls-ID wurde bereits verwendet. Bitte starten Sie einen neuen Befehl.",
+    "public": true,
+    "note": "Workshop command operational codes."
+  },
+  "CONTRACT_VERSION_UNSUPPORTED": {
+    "en": "This command schema version is not supported.",
+    "de": "Diese Version des Befehlsschemas wird nicht unterstützt.",
+    "public": true,
+    "note": "Workshop command operational codes."
+  },
+  "DURATION_REQUIRED": {
+    "en": "A duration is required for this service.",
+    "de": "Für diese Leistung ist eine Dauer erforderlich.",
+    "public": true,
+    "note": "Workshop command operational codes."
+  },
+  "HUMAN_ONLY_EXCLUDED": {
+    "en": "This action requires manual handling and is not proposed automatically.",
+    "de": "Diese Aktion bleibt bei einer Person und wird nicht vorgeschlagen.",
+    "public": true
+  },
+  "INTENT_INCOMPLETE": {
+    "en": "The command is not complete yet. Please answer the clarification question.",
+    "de": "Der Befehl ist noch nicht vollständig. Bitte beantworten Sie die Rückfrage.",
+    "public": true
+  },
+  "LOANER_NOT_PERMITTED": {
+    "en": "Your role does not have permission to reserve a loaner vehicle.",
+    "de": "Ihre Rolle darf keinen Leihwagen reservieren.",
+    "public": true
+  },
+  "LOCALE_UNSUPPORTED": {
+    "en": "This locale is not supported for workshop commands.",
+    "de": "Diese Sprache wird für Werkstattbefehle nicht unterstützt.",
+    "public": true
+  },
+  "PLAN_STALE": {
+    "en": "The plan was not reviewed or has changed since review. Please review it again.",
+    "de": "Die Vorschau ist veraltet oder wurde noch nicht geprüft. Bitte prüfen Sie den Befehl erneut.",
+    "public": true
+  },
+  "RESOURCE_AMBIGUOUS": {
+    "en": "Multiple resources match. Please choose one.",
+    "de": "Die Angabe ist nicht eindeutig. Bitte treffen Sie eine Auswahl.",
+    "public": true
+  },
+  "RESOURCE_MISSING": {
+    "en": "No available resource found at the active site.",
+    "de": "Für diese Angabe fehlt ein passender Eintrag.",
+    "public": true
+  },
+  "SELECTION_NOT_OFFERED": {
+    "en": "The selection was not offered. Please choose from the provided options.",
+    "de": "Die gewählte Option wurde nicht angeboten. Bitte wählen Sie aus der Liste.",
+    "public": true
+  },
+  "SESSION_NOT_FOUND": {
+    "en": "This command has expired. Please enter it again.",
+    "de": "Dieser Werkstattbefehl ist abgelaufen. Bitte formulieren Sie ihn neu.",
+    "public": true
+  },
+  "SITE_MISMATCH": {
+    "en": "The specified site is not the active site.",
+    "de": "Der genannte Standort ist nicht der aktive Standort.",
+    "public": true
+  },
+  "TEXT_TOO_LONG": {
+    "en": "The entered text is too long.",
+    "de": "Der eingegebene Text ist zu lang.",
+    "public": true
+  },
+  "TIME_CONTRADICTORY": {
+    "en": "The specified times contradict each other. Please select one.",
+    "de": "Die Zeitangaben widersprechen sich.",
+    "public": true
+  },
+  "TIME_IN_PAST": {
+    "en": "The appointment date is in the past.",
+    "de": "Der Termin liegt in der Vergangenheit.",
+    "public": true
+  },
+  "TRANSCRIPT_EMPTY": {
+    "en": "The recording did not contain recognizable speech.",
+    "de": "In der Aufnahme war keine Sprache erkennbar.",
+    "public": true
+  },
+  "UNSUPPORTED_GRAMMAR": {
+    "en": "The command could not be interpreted reliably.",
+    "de": "Diesen Satz kann der Werkstattbefehl nicht sicher deuten.",
+    "public": true
+  },
+  "UNSUPPORTED_SERVICE": {
+    "en": "This service is not available in the local catalog.",
+    "de": "Diese Leistung ist nicht in der lokalen Liste.",
+    "public": true
+  }
+}

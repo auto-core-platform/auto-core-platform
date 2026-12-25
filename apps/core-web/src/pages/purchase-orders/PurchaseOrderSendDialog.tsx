@@ -30,13 +30,15 @@ export function PurchaseOrderSendDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   po: PurchaseOrder;
-  beforeSend: () => Promise<unknown> | undefined;
+  /** Resolves `false` when the order must not go out, e.g. a quantity was not saved. */
+  beforeSend: () => Promise<boolean> | undefined;
   onMarkOnly: () => void;
 }) {
   const { t, i18n } = useTranslation("finance");
   const language: Language = i18n.language?.startsWith("en") ? "en" : "de";
   const [recipient, setRecipient] = useState(po.vendor?.email ?? "");
   const [isPreviewing, setIsPreviewing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const send = useSendPurchaseOrder();
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function PurchaseOrderSendDialog({
   const preview = async () => {
     setIsPreviewing(true);
     try {
-      await beforeSend();
+      if ((await beforeSend()) === false) return;
       const blob = await fetchPurchaseOrderPdf(po.id, language);
       triggerBlobDownload(blob, `${po.order_number}.pdf`);
     } catch (error: unknown) {
@@ -58,13 +60,16 @@ export function PurchaseOrderSendDialog({
 
   const submit = async () => {
     const email = recipient.trim();
+    setIsSubmitting(true);
     try {
-      await beforeSend();
+      if ((await beforeSend()) === false) return;
       await send.mutateAsync({ id: po.id, recipientEmail: email, language });
       toast.success(t("purchaseOrders.detail.send.sent", { email }));
       onOpenChange(false);
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("purchaseOrders.detail.send.sendFailed")));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -95,6 +100,7 @@ export function PurchaseOrderSendDialog({
             type="button"
             variant="outline"
             className="max-sm:min-h-11"
+            disabled={isSubmitting}
             onClick={() => {
               onOpenChange(false);
               onMarkOnly();
@@ -103,7 +109,7 @@ export function PurchaseOrderSendDialog({
             {t("purchaseOrders.detail.send.markOnly")}
           </Button>
           <SubmitButtonPending
-            pending={send.isPending}
+            pending={isSubmitting || send.isPending}
             label={t("purchaseOrders.detail.send.submit")}
             className="max-sm:min-h-11"
             disabled={recipient.trim() === ""}

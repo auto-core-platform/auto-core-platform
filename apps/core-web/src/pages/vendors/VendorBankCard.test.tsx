@@ -9,7 +9,7 @@ import deFinance from '../../../../../locales/de/finance.json'
 import { VendorBankCard } from './VendorBankCard'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const vendor = {
   id: 'vendor-1',
@@ -32,12 +32,12 @@ function json(status: number, body: unknown) {
   return { ok: status < 400, status, json: async () => body } as Response
 }
 
-function renderCard() {
+function renderCard({ stored = null as string | null, canEdit = true } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <VendorBankCard vendor={vendor} canEdit />
+        <VendorBankCard vendor={{ ...vendor, iban: stored }} canEdit={canEdit} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -68,7 +68,7 @@ describe('VendorBankCard (AUT-1828)', () => {
     fireEvent.click(screen.getByRole('button', { name: deFinance.vendors.detail.bank.save }))
 
     await waitFor(() => expect(putBodies).toHaveLength(1))
-    expect(putBodies[0]).toMatchObject({ iban: 'AT61 1904 3002 3457 3201', bic: 'BKAUATWW' })
+    expect(putBodies[0]).toMatchObject({ iban: VALID_IBAN, bic: 'BKAUATWW', expected: { iban: '', bic: '' } })
   })
 
   it('blocks an invalid IBAN at the field with the translated error code and sends nothing', async () => {
@@ -110,5 +110,36 @@ describe('VendorBankCard (AUT-1828)', () => {
     expect(list).toHaveTextContent('buchhaltung@example.test')
     expect(list).toHaveTextContent('AT61************3201')
     expect(list).not.toHaveTextContent(VALID_IBAN)
+  })
+})
+
+describe('VendorBankCard IBAN confirmation (AUT-3702)', () => {
+  const bank = deFinance.vendors.detail.bank
+
+  it('blocks replacing a stored IBAN until name and date are given, then sends them', async () => {
+    renderCard({ stored: VALID_IBAN })
+    expect(screen.queryByTestId('vendor-bank-confirmation')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('IBAN'), { target: { value: 'DE89370400440532013000' } })
+    const save = screen.getByRole('button', { name: bank.save })
+    expect(save).toBeDisabled()
+    expect(save).toHaveAccessibleDescription(bank.confirmMissing)
+
+    fireEvent.change(screen.getByLabelText(`${bank.confirmName} *`), { target: { value: 'Frau Huber' } })
+    fireEvent.change(screen.getByLabelText(`${bank.confirmDate} *`), { target: { value: '15.01.2020' } })
+    fireEvent.click(save)
+
+    await waitFor(() => expect(putBodies).toHaveLength(1))
+    expect(putBodies[0]).toMatchObject({
+      iban: 'DE89370400440532013000',
+      bankConfirmation: { contactName: 'Frau Huber', confirmedOn: '2020-01-15' },
+    })
+  })
+
+  it('shows masked values read-only without the bank right', () => {
+    renderCard({ stored: 'AT61************3201', canEdit: false })
+    expect(screen.getByLabelText('IBAN')).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: bank.save })).not.toBeInTheDocument()
+    expect(screen.getByText(bank.readOnlyHint)).toBeInTheDocument()
   })
 })

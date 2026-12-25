@@ -90,7 +90,9 @@ export const RZL_CURRENCY = 'EUR';
 export const RZL_BUCHUNGSART_BY_DOCUMENT_KIND = {
   INVOICE: 'AR',
   CREDIT_NOTE: 'AG',
+  CREDIT_NOTE_REVERSAL: 'AR',
   PURCHASE_INVOICE: 'ER',
+  VENDOR_CREDIT_NOTE: 'ER',
   STOCK_ADJUSTMENT: 'BV',
 } as const;
 
@@ -103,7 +105,11 @@ export const RZL_BUCHUNGSART_BY_DOCUMENT_KIND = {
 export const RZL_OP_MODUS_BY_DOCUMENT_KIND = {
   INVOICE: 'E',
   CREDIT_NOTE: 'M',
+  // AUT-2954: reopens the open item of the original invoice.
+  CREDIT_NOTE_REVERSAL: 'E',
   PURCHASE_INVOICE: 'E',
+  // Reduces the bill it refers to; a note without bill reference opens its own item (see serializer).
+  VENDOR_CREDIT_NOTE: 'M',
   STOCK_ADJUSTMENT: '',
 } as const;
 

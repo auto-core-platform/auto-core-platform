@@ -58,12 +58,12 @@
       "updated": "Mandant gespeichert",
       "createFailed": "Mandant konnte nicht angelegt werden.",
       "updateFailed": "Mandant konnte nicht gespeichert werden.",
-      "invited": "Admin eingeladen",
       "inviteFailed": "Admin konnte nicht eingeladen werden.",
       "createdInviteFailed": "Mandant angelegt. Einladung an {{email}} fehlgeschlagen – bitte im Detail erneut einladen.",
       "activated": "Mandant aktiviert",
       "deactivated": "Mandant deaktiviert",
-      "featuresUpdated": "Funktionen aktualisiert"
+      "featuresUpdated": "Funktionen aktualisiert",
+      "resendFailed": "Einladung konnte nicht erneut gesendet werden."
     },
     "invite": {
       "title": "Admin einladen",
@@ -148,12 +148,36 @@
       "scopeInfo": "Gilt nur für diesen Mandanten und wirkt sofort für alle seine Nutzer.",
       "srDescription": "Bestätigung für die Änderung der Mandanten-Funktion."
     },
+    "existingMember": {
+      "active": "Diese Person ist bereits {{role}}.",
+      "inactive": "Diese Person ist bereits {{role}}, aber deaktiviert.",
+      "resend": "Einladung erneut senden",
+      "reactivate": "Freischalten",
+      "confirmTitle": "Mitglied freischalten?",
+      "confirmDescription": "{{email}} erhält wieder Zugriff als {{role}}.",
+      "reactivated": "Mitglied freigeschaltet",
+      "reactivateFailed": "Mitglied konnte nicht freigeschaltet werden."
+    },
     "members": {
       "title": "Mitglieder",
       "empty": "Noch keine Mitglieder.",
       "loadFailed": "Mitglieder konnten nicht geladen werden.",
       "active": "Aktiv",
-      "inactive": "Inaktiv"
+      "inactive": "Inaktiv",
+      "invited": "Eingeladen",
+      "resend": "Erneut senden"
+    },
+    "inviteResult": {
+      "sent": "E-Mail gesendet an {{email}}.",
+      "notSent": "E-Mail an {{email}} konnte nicht gesendet werden.",
+      "existing": "{{email}} hat schon ein Konto und kann sich sofort anmelden.",
+      "noticeSent": "Hinweis per E-Mail gesendet.",
+      "noticeNotSent": "Hinweis-E-Mail nicht gesendet. Bitte selbst informieren.",
+      "noLink": "Kein Link verfügbar.",
+      "link": "Einladungslink",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert",
+      "copyFailed": "Link konnte nicht kopiert werden."
     }
   }
 }

@@ -21,6 +21,7 @@ import {
 } from '@prisma/client';
 import {
   buildLoanerFeeLineItemData,
+  loadLoanerFeeVatRate,
   LOANER_FEE_DESCRIPTION,
 } from '../workshop/workshop-loaner-fee.helpers.js';
 import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
@@ -31,6 +32,7 @@ import type { CreateLoanerBookingDto } from './dto/loaner-booking.dto.js';
 import type {
   HandOverLoanerBookingDto,
   ReturnLoanerBookingDto,
+  CorrectLoanerReturnDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
 import type {
@@ -40,8 +42,11 @@ import type {
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
 import { getLoanerNow } from './loaner-clock.js';
+import { fleetListHolderFilter } from './loaner-fleet-holder.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
+  listLoanerBookingDamages,
   listLoanerVehicleDamages,
   recordLoanerDamages,
 } from './loaner-damage.helpers.js';
@@ -49,8 +54,10 @@ import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 import {
   assertHandOverOdometerPlausible,
+  assertReturnOdometerPlausible,
   findLoanerLastOdometer,
 } from './loaner-odometer.helpers.js';
+import { applyLoanerReturnCorrection } from './loaner-return-correction.helpers.js';
 import { advanceVehicleMileage } from '../workshop/workshop-odometer.helpers.js';
 import {
   computeLoanerReturnCost,
@@ -59,6 +66,8 @@ import {
 import {
   loanerAlreadyReturnedException,
   loanerFeeReasonRequiredException,
+  loanerCorrectionReasonRequiredException,
+  loanerReturnNotCorrectableException,
   loanerFleetDeleteBlockedException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
@@ -78,6 +87,13 @@ import {
 } from './loaner.errors.js';
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
+  isWorkshopOrderBilled,
+  loanerCustomerSharePct,
+  LOANER_ORDER_CLOSED_FOR_BILLING,
+  LOANER_ORDER_CLOSED_FOR_NEW_LOAN,
+  toLoanerFeeColumns,
+} from './loaner-fee.helpers.js';
+import {
   mapLoanerBooking,
   mapLoanerVehicle,
   type LoanerBookingResponse,
@@ -93,6 +109,7 @@ const LOANER_VEHICLE_INCLUDE = {
       year: true,
       plate: true,
       vin: true,
+      customer_id: true,
     },
   },
 } as const;
@@ -251,7 +268,9 @@ export class LoanerVehiclesService {
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        ...(query.includeInactive ? {} : { active: true }),
+        ...(query.includeInactive
+          ? {}
+          : { active: true, ...fleetListHolderFilter(tenantId) }),
       },
       include: LOANER_VEHICLE_INCLUDE,
       orderBy: [{ display_name: 'asc' }],
@@ -429,6 +448,7 @@ export class LoanerVehiclesService {
         site_id: siteId,
         active: true,
         status: { not: LoanerVehicleStatus.RETIRED },
+        vehicle: { is: { customer_id: null } },
       },
       include: LOANER_VEHICLE_INCLUDE,
       orderBy: [{ display_name: 'asc' }],
@@ -486,7 +506,12 @@ export class LoanerVehiclesService {
     const limit = filters.limit;
     const canReadCustomer = await this.canReadCustomer();
     const rows = await this.prisma.loanerBooking.findMany({
-      where: buildLoanerBookingListWhere(tenantId, siteId, filters),
+      where: buildLoanerBookingListWhere(
+        tenantId,
+        siteId,
+        filters,
+        getLoanerNow(),
+      ),
       include: bookingListInclude(canReadCustomer),
       orderBy: [{ planned_from: 'desc' }, { id: 'desc' }],
       ...(limit ? { take: limit + 1 } : {}),
@@ -517,6 +542,16 @@ export class LoanerVehiclesService {
       bookingDetailInclude(canReadCustomer),
     );
     return mapLoanerBooking(row, canReadCustomer);
+  }
+
+  async getBookingDamages(id: string) {
+    this.authorization.assertReadAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    return listLoanerBookingDamages(this.prisma, tenantId, booking);
   }
 
   async createBooking(dto: CreateLoanerBookingDto) {
@@ -611,6 +646,7 @@ export class LoanerVehiclesService {
         site_id: input.siteId,
         id: input.loanerVehicleId,
       },
+      include: { vehicle: { select: { customer_id: true } } },
     });
     if (!fleetVehicle) {
       throw new NotFoundException(
@@ -734,12 +770,7 @@ export class LoanerVehiclesService {
       : existing.planned_to;
     this.assertPlannedRange(plannedFrom, plannedTo);
     if (extendingHandedOver) {
-      await this.assertNoFollowUpConflict(
-        tenantId,
-        siteId,
-        existing,
-        plannedTo,
-      );
+      await this.assertExtensionFree(tenantId, siteId, existing, dto);
     }
 
     if (dto.plannedFrom !== undefined || dto.plannedTo !== undefined) {
@@ -972,6 +1003,11 @@ export class LoanerVehiclesService {
     }
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        await this.lockAndAssertStillHouseVehicle(
+          tx,
+          tenantId,
+          fleetVehicle.vehicle_id,
+        );
         if (early) {
           const conflict = await this.findOverlappingPeriod(tx, {
             tenantId,
@@ -1095,7 +1131,23 @@ export class LoanerVehiclesService {
       throw loanerOdometerInInvalidException(existing.odometer_out);
     }
 
+    if (dto.workshopOrderId) {
+      await this.assertWorkshopOrderInSite(
+        tenantId,
+        siteId,
+        dto.workshopOrderId,
+        existing.customer_id,
+        LOANER_ORDER_CLOSED_FOR_BILLING,
+      );
+    }
+
     const now = getLoanerNow();
+    assertReturnOdometerPlausible(
+      existing,
+      dto.odometerIn,
+      now,
+      dto.confirmOdometerJump,
+    );
     const fee = await this.resolveReturnFee(
       tenantId,
       siteId,
@@ -1119,6 +1171,9 @@ export class LoanerVehiclesService {
           odometer_in: dto.odometerIn,
           fuel_in: dto.fuelIn,
           damage_notes_in: dto.damageNotesIn ?? null,
+          ...(dto.workshopOrderId && {
+            workshop_order_id: dto.workshopOrderId,
+          }),
           ...(fee.notes !== undefined && { notes: fee.notes }),
         },
       });
@@ -1149,12 +1204,18 @@ export class LoanerVehiclesService {
         booking.loaner_vehicle.vehicle_id,
         dto.odometerIn,
       );
-      const feeOutcome = await this.attachReturnFeeLine(tx, {
+      const { feeOutcome, lineItemId } = await this.attachReturnFeeLine(tx, {
         tenantId,
         siteId,
         orderId: booking.workshop_order_id,
         ...fee,
       });
+      if (fee.feeCents > 0) {
+        await tx.loanerBooking.updateMany({
+          where: { tenant_id: tenantId, id },
+          data: toLoanerFeeColumns(fee, lineItemId),
+        });
+      }
       return { booking, feeOutcome, newDamageCount, vehicleStatus };
     });
 
@@ -1164,6 +1225,84 @@ export class LoanerVehiclesService {
       newDamageCount: updated.newDamageCount,
       vehicleStatus: updated.vehicleStatus,
     };
+  }
+
+  /** The newest return of a fleet vehicle, the only one that can be corrected. */
+  async getLastReturn(loanerVehicleId: string) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    await this.findFleetVehicleOrThrow(tenantId, siteId, loanerVehicleId);
+    const canReadCustomer = await this.canReadCustomer();
+    const booking = await this.prisma.loanerBooking.findFirst({
+      where: {
+        tenant_id: tenantId,
+        loaner_vehicle_id: loanerVehicleId,
+        status: LoanerBookingStatus.RETURNED,
+      },
+      orderBy: { returned_at: 'desc' },
+      include: bookingListInclude(canReadCustomer),
+    });
+    return {
+      booking: booking ? mapLoanerBooking(booking, canReadCustomer) : null,
+    };
+  }
+
+  async correctReturn(id: string, dto: CorrectLoanerReturnDto) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const existing = await this.findBookingOrThrow(tenantId, siteId, id);
+    if (
+      existing.status !== LoanerBookingStatus.RETURNED ||
+      !existing.returned_at
+    ) {
+      throw loanerReturnNotCorrectableException();
+    }
+    if (!dto.reason) {
+      throw loanerCorrectionReasonRequiredException();
+    }
+    if (
+      existing.odometer_out != null &&
+      dto.odometerIn < existing.odometer_out
+    ) {
+      throw loanerOdometerInInvalidException(existing.odometer_out);
+    }
+    if (dto.odometerIn !== existing.odometer_in) {
+      assertReturnOdometerPlausible(
+        existing,
+        dto.odometerIn,
+        existing.returned_at,
+        dto.confirmOdometerJump,
+      );
+    }
+    const fleetVehicle = await this.findFleetVehicleOrThrow(
+      tenantId,
+      siteId,
+      existing.loaner_vehicle_id,
+    );
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await applyLoanerReturnCorrection(tx, {
+        tenantId,
+        siteId,
+        booking: existing,
+        vehicleId: fleetVehicle.vehicle_id,
+        dto,
+        reason: dto.reason,
+        now: getLoanerNow(),
+      });
+      return tx.loanerBooking.findFirstOrThrow({
+        where: { tenant_id: tenantId, id },
+        include: LOANER_BOOKING_INCLUDE,
+      });
+    });
+
+    return mapLoanerBooking(updated, await this.canReadCustomer());
   }
 
   private async throwReturnNotAllowed(
@@ -1259,12 +1398,22 @@ export class LoanerVehiclesService {
       where: { tenant_id: tenantId },
       select: { split_invoicing_enabled: true },
     });
+    const orderInvoiced =
+      booking.workshop_order_id && order
+        ? await isWorkshopOrderBilled(this.prisma, {
+            tenantId,
+            orderId: booking.workshop_order_id,
+            status: order.status,
+            costBearer: CostBearer.CUSTOMER,
+          })
+        : false;
     return {
       ...cost,
       splitInvoicingEnabled: settings?.split_invoicing_enabled === true,
       fuelOut: booking.fuel_out,
       workshopOrderId: booking.workshop_order_id,
-      orderInvoiced: order?.status === WorkshopOrderStatus.INVOICED,
+      customerId: booking.customer_id,
+      orderInvoiced,
     };
   }
 
@@ -1314,33 +1463,42 @@ export class LoanerVehiclesService {
       costBearer: CostBearer;
       feeReason: string | null;
     },
-  ): Promise<NonNullable<LoanerBookingResponse['feeOutcome']>> {
+  ): Promise<{
+    feeOutcome: NonNullable<LoanerBookingResponse['feeOutcome']>;
+    lineItemId?: string;
+  }> {
     const { tenantId, orderId, cost, feeCents, costBearer, feeReason } = params;
-    if (!orderId) return 'NO_ORDER';
-    if (feeCents === 0) return 'NOT_CHARGED';
+    if (!orderId) return { feeOutcome: 'NO_ORDER' };
+    if (feeCents === 0) return { feeOutcome: 'NOT_CHARGED' };
     const order = await tx.workshopOrder.findFirst({
       where: { tenant_id: tenantId, id: orderId, site_id: params.siteId },
       select: { status: true },
     });
-    if (!order) return 'NO_ORDER';
-    if (order.status === WorkshopOrderStatus.INVOICED) return 'ORDER_INVOICED';
+    if (!order) return { feeOutcome: 'NO_ORDER' };
+    const billed = await isWorkshopOrderBilled(tx, {
+      tenantId,
+      orderId,
+      status: order.status,
+      costBearer,
+    });
+    if (billed) return { feeOutcome: 'ORDER_INVOICED' };
 
     const taskId = await this.findOrCreateFeeTaskId(tx, tenantId, orderId);
     const line = buildLoanerFeeLineItemData({
       tenantId,
       workshopTaskId: taskId,
       ...resolveLoanerFeeLineAmount(cost, feeCents),
+      vatRate: await loadLoanerFeeVatRate(tx, tenantId, params.siteId),
     });
-    await tx.workshopTaskLineItem.create({
+    const created = await tx.workshopTaskLineItem.create({
       data: {
         ...line,
         cost_bearer: costBearer,
-        customer_share_pct:
-          costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0),
+        customer_share_pct: loanerCustomerSharePct(costBearer),
         fitment_notes: feeReason,
       },
     });
-    return 'ATTACHED';
+    return { feeOutcome: 'ATTACHED', lineItemId: created.id };
   }
 
   /** Handed-over loaners whose planned return has passed. */
@@ -1428,6 +1586,7 @@ export class LoanerVehiclesService {
         createdAt: true,
         planned_from: true,
         planned_to: true,
+        loaner_vehicle_id: true,
         loaner_vehicle: { select: { site_id: true } },
       },
       orderBy: [{ planned_to: 'asc' }],
@@ -1442,7 +1601,7 @@ export class LoanerVehiclesService {
         reason: notPickedUp ? 'LOANER_NOT_PICKED_UP' : 'LOANER_RETURN_OVERDUE',
         created_at: row.createdAt,
         due_at: notPickedUp ? row.planned_from : row.planned_to,
-        record_link: '/workshop/loaner-vehicles',
+        record_link: `/workshop/loaner-vehicles?vehicle=${row.loaner_vehicle_id}`,
         allowed_action: 'OPEN_RECORD' as const,
       };
     });
@@ -1620,9 +1779,32 @@ export class LoanerVehiclesService {
     return message.includes('loaner_bookings_one_handed_over_per_vehicle');
   }
 
+  /** A sale may have committed since the fleet row was read; the lock makes both wait for each other. */
+  private async lockAndAssertStillHouseVehicle(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+  ): Promise<void> {
+    await lockVehicleForPartyWrite(tx, tenantId, vehicleId);
+    const current = await tx.vehicle.findFirst({
+      where: { tenant_id: tenantId, id: vehicleId },
+      select: { customer_id: true },
+    });
+    if (current?.customer_id) {
+      throw loanerFleetNotBookableException();
+    }
+  }
+
   private assertFleetBookable(
-    vehicle: Pick<LoanerVehicle, 'active' | 'status'>,
+    vehicle: Pick<LoanerVehicle, 'active' | 'status'> & {
+      vehicle?: { customer_id: string | null } | null;
+    },
   ): void {
+    if (vehicle.vehicle?.customer_id) {
+      throw loanerFleetNotBookableException(
+        'This vehicle now belongs to a customer and cannot be lent.',
+      );
+    }
     if (!vehicle.active) {
       throw loanerFleetNotBookableException(
         'This loaner vehicle is inactive and cannot be booked.',
@@ -1674,18 +1856,34 @@ export class LoanerVehiclesService {
     return row;
   }
 
-  /** A handed-over booking may only get a new return date. */
+  /** A handed-over booking may only get a new return date or a workshop order. */
   private assertOnlyPlannedToChange(dto: UpdateLoanerBookingDto): void {
     if (
       dto.plannedFrom !== undefined ||
       dto.customerId !== undefined ||
-      dto.workshopOrderId !== undefined ||
       dto.notes !== undefined
     ) {
       throw loanerInvalidHandoverStateException(
-        'Only the planned return date of a handed-over booking can be changed.',
+        'Only the planned return date and the workshop order of a handed-over booking can be changed.',
       );
     }
+  }
+
+  /** A car that is out may only be extended into a period no follow-up booking needs. */
+  private async assertExtensionFree(
+    tenantId: string,
+    siteId: string,
+    existing: Parameters<LoanerVehiclesService['assertNoFollowUpConflict']>[2],
+    dto: UpdateLoanerBookingDto,
+  ) {
+    // Only an order link is changed: an already overdue car must not block it.
+    if (dto.plannedTo === undefined) return;
+    await this.assertNoFollowUpConflict(
+      tenantId,
+      siteId,
+      existing,
+      this.parseDate(dto.plannedTo, 'plannedTo'),
+    );
   }
 
   /** Reports the next active booking of the vehicle that the new end would overlap. */
@@ -1783,7 +1981,11 @@ export class LoanerVehiclesService {
   private async assertUpdatedOrderLink(
     tenantId: string,
     siteId: string,
-    existing: { customer_id: string; workshop_order_id: string | null },
+    existing: {
+      customer_id: string;
+      workshop_order_id: string | null;
+      status: LoanerBookingStatus;
+    },
     dto: UpdateLoanerBookingDto,
   ) {
     // `null` removes the link, so there is nothing left to protect.
@@ -1796,7 +1998,12 @@ export class LoanerVehiclesService {
       orderId,
       dto.customerId ?? existing.customer_id,
       // An already linked order stays valid for notes/date edits; only new links must be open.
-      orderId === existing.workshop_order_id,
+      // A car that is out may still get its (completed, not yet invoiced) repair order.
+      orderId === existing.workshop_order_id
+        ? []
+        : existing.status === LoanerBookingStatus.HANDED_OVER
+          ? LOANER_ORDER_CLOSED_FOR_BILLING
+          : LOANER_ORDER_CLOSED_FOR_NEW_LOAN,
     );
   }
 
@@ -1805,7 +2012,7 @@ export class LoanerVehiclesService {
     siteId: string,
     workshopOrderId: string,
     customerId: string,
-    skipOpenCheck = false,
+    closedStatuses: readonly WorkshopOrderStatus[] = LOANER_ORDER_CLOSED_FOR_NEW_LOAN,
   ) {
     const order = await this.prisma.workshopOrder.findFirst({
       where: {
@@ -1820,24 +2027,19 @@ export class LoanerVehiclesService {
         `Workshop order ${workshopOrderId} not found`,
       );
     }
-    this.assertOrderMatchesBooking(order, customerId, skipOpenCheck);
+    this.assertOrderMatchesBooking(order, customerId, closedStatuses);
   }
 
-  /** The order must belong to the booking's customer and still be open (not completed/invoiced). */
+  /** The order must belong to the booking's customer and not be in one of the closed statuses. */
   private assertOrderMatchesBooking(
     order: { customer_id: string | null; status: WorkshopOrderStatus },
     customerId: string,
-    skipOpenCheck = false,
+    closedStatuses: readonly WorkshopOrderStatus[] = LOANER_ORDER_CLOSED_FOR_NEW_LOAN,
   ) {
     if (order.customer_id !== customerId) {
       throw loanerOrderCustomerMismatchException();
     }
-    if (
-      !skipOpenCheck &&
-      (order.status === WorkshopOrderStatus.COMPLETED ||
-        order.status === WorkshopOrderStatus.INVOICED ||
-        order.status === WorkshopOrderStatus.CANCELLED)
-    ) {
+    if (closedStatuses.includes(order.status)) {
       throw loanerOrderNotOpenException();
     }
   }

@@ -213,6 +213,8 @@ describe('client-safe HTTP error codes', () => {
   it('lists every accounting-export HTTP exception code', () => {
     const codes = accountingExportHttpExceptionCodes();
     expect(codes).toEqual([
+      'ACCOUNTING_ALLOCATION_NOT_MISSING',
+      'ACCOUNTING_DEBTOR_ACCOUNT_MISSING',
       'EXPORT_BLOCKED',
       'EXPORT_EMPTY_PERIOD',
       'EXPORT_IDEMPOTENCY_CONFLICT',
@@ -586,6 +588,7 @@ describe('client-safe allowlist parity', () => {
     const codes = clientFacingImportCodes();
 
     expect(codes).toEqual([
+      'IMPORT_AMBIGUOUS_NUMBER_FORMAT',
       'IMPORT_AMBIGUOUS_VENDOR',
       'IMPORT_APPLY_FAILED',
       'IMPORT_APPLY_INTERRUPTED',
@@ -606,6 +609,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_DUPLICATE_EMAIL_IN_FILE',
       'IMPORT_DUPLICATE_EXTERNAL_ID_IN_FILE',
       'IMPORT_DUPLICATE_SKU_IN_FILE',
+      'IMPORT_EAN_EXCEL_NOTATION',
       'IMPORT_EMPTY_FILE',
       'IMPORT_FILE_TOO_LARGE',
       'IMPORT_GROUP_TOO_LARGE',
@@ -630,22 +634,31 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_JOB_NOT_UNDOABLE',
       'IMPORT_JOB_PURGED',
       'IMPORT_JOB_STALE',
+      'IMPORT_JOB_UNDO_FAILED',
       'IMPORT_LABOR_CODE_CONFLICT',
       'IMPORT_LABOR_CODE_OTHER_MAKE',
       'IMPORT_LABOR_CODE_REQUIRED',
       'IMPORT_LABOR_DESCRIPTION_REQUIRED',
       'IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED',
+      'IMPORT_LABOR_FITMENT_OVERLAP',
       'IMPORT_MAPPING_PROFILE_EXISTS',
       'IMPORT_NATURAL_KEY_CONFLICT',
       'IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION',
       'IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS',
       'IMPORT_PART_NAME_REQUIRED',
       'IMPORT_PART_NAME_TOO_LONG',
+      'IMPORT_PRICE_BELOW_COST',
       'IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE',
+      'IMPORT_PRICE_LOSS_REQUIRES_ACCEPTANCE',
+      'IMPORT_PRICE_NO_MARKUP',
       'IMPORT_ROW_LIMIT_EXCEEDED',
       'IMPORT_ROW_STALE',
+      'IMPORT_RRP_UNREADABLE',
       'IMPORT_SKU_REQUIRED',
       'IMPORT_SKU_TOO_LONG',
+      'IMPORT_SNAPSHOT_NOT_CURRENT',
+      'IMPORT_SNAPSHOT_NO_PREVIOUS',
+      'IMPORT_SNAPSHOT_REPLACEMENT_REQUIRES_CONFIRMATION',
       'IMPORT_SOURCE_ALREADY_EXISTS',
       'IMPORT_SOURCE_NOT_FOUND',
       'IMPORT_STORAGE_UNAVAILABLE',
@@ -671,6 +684,7 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED',
       'IMPORT_VENDOR_NAME_REQUIRED',
       'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
+      'IMPORT_ZERO_COST',
       'PRICE_JUMP_EXCEEDED',
       'RRP_MISSING_FOR_MARGIN_RULE',
     ]);
@@ -694,6 +708,7 @@ describe('client-safe allowlist parity', () => {
       'CUSTOM_FIELD_KEY_CONFLICT',
       'CUSTOM_FIELD_LIMIT_EXCEEDED',
       'CUSTOM_FIELD_NOT_FOUND',
+      'CUSTOM_FIELD_NUMBER_INVALID',
       'CUSTOM_FIELD_PURPOSE_REQUIRED',
       'CUSTOM_FIELD_REORDER_INVALID',
       'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
@@ -777,7 +792,7 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
     expect(missingFromRegistry).toEqual([]);
   });
 
-  // Independent of the registry (the generator derives it from the allowlist): every domain code that a
+  // Independent of the registry (the allowlist is derived from it): every domain code that a
   // service throws through an HTTP exception must be allowlisted, unless it is a known internal gap.
   it('allowlists every thrown domain code except the reviewed internal baseline', () => {
     const unlisted = [

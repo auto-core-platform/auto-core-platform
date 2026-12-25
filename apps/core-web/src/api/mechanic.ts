@@ -203,8 +203,9 @@ export function useUpdateMechanicTaskChecklist() {
 }
 
 
-export function useMechanicQueue() {
+export function useMechanicQueue(options?: { enabled?: boolean }) {
   return useQuery<MechanicQueueResponse>({
+    enabled: options?.enabled ?? true,
     queryKey: mechanicQueueKeys.queue(),
     queryFn: async () => {
       const response = await fetchWithAuth("/api/mechanic/queue");
@@ -244,7 +245,7 @@ export function useMechanicTaskDetail(taskId: string) {
 }
 
 /** AUT-2999: offline fails at once with a plain "not saved" text; nothing is queued for the reconnect. */
-async function fetchMechanicWrite(input: string, init: RequestInit): Promise<Response> {
+async function fetchMechanicWrite(input: string, init: Parameters<typeof fetchWithAuth>[1]): Promise<Response> {
   try {
     return await fetchWithAuth(input, init);
   } catch (error) {
@@ -366,6 +367,8 @@ export function useCompleteTask() {
   });
 }
 
+const DIAGNOSTICS_SAVE_TIMEOUT_MS = 15_000;
+
 type SaveDiagnosticsVariables = {
   taskId: string;
   payload: SaveDiagnosticsPayload;
@@ -406,6 +409,8 @@ export function useSaveDiagnostics() {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          // Writing the same notes again is harmless, so a hung request may end and be retried (AUT-3187).
+          timeoutMs: DIAGNOSTICS_SAVE_TIMEOUT_MS,
         },
       );
       if (!response.ok) {

@@ -180,6 +180,35 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('bereits komplett')
   })
 
+  // The delayed jump to the scan field after a tote choice must not pull the cursor out of a quantity field.
+  it('leaves the cursor in a quantity field that was entered right after choosing the tote', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder(null as never), isLoading: false })
+    Element.prototype.scrollIntoView = vi.fn()
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    act(() => vi.runAllTimers())
+    const chooseTote = (name: RegExp) => {
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(screen.getByRole('option', { name }))
+    }
+
+    chooseTote(/TOTE-01/)
+    act(() => vi.advanceTimersByTime(30))
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+    screen.getByLabelText(qtyLabel).focus()
+    act(() => vi.runAllTimers())
+    expect(screen.getByLabelText(qtyLabel)).toHaveFocus()
+
+    chooseTote(/TOTE-02/)
+    act(() => vi.runAllTimers())
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+  })
+
   // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
   it('prefills the open quantity and shows picked and open per line after a partial pick', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
@@ -549,7 +578,7 @@ describe('WorkshopOrderPickDrawer', () => {
   // AUT-1023: genuinely non-eligible work orders still show the warning after loading finishes.
   it('shows the not-eligible warning once a non-eligible order has finished loading', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
-      data: createOrder('tote-1', 2, 'SCHEDULED'),
+      data: createOrder('tote-1', 2, 'COMPLETED'),
       isLoading: false,
     })
 

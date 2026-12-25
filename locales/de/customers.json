@@ -1,8 +1,6 @@
 {
   "consent": {
     "noEffect": "Ohne Wirkung: keine Adresse hinterlegt",
-    "noEmail": "Keine E-Mail-Adresse hinterlegt",
-    "goToEmail": "Zum E-Mail-Feld",
     "tab": "Kontaktpräferenzen",
     "title": "Kontaktpräferenzen",
     "description": "Marketing- und Auftragskontakt für diesen Kunden (je Rechtsträger).",
@@ -33,13 +31,22 @@
       "NO_CONTACT_POINT": "Kein Kontaktweg",
       "SOFT_OPT_IN_INCOMPLETE": "Opt-in unvollständig"
     },
-    "textRequired": "Bitte den dem Kunden gezeigten Einwilligungstext eingeben.",
-    "textShown": "Dem Kunden gezeigter Einwilligungstext",
     "grantDialogTitle": "Marketing-Einwilligung erfassen",
     "revokeDialogTitle": "Marketing-Einwilligung widerrufen",
     "confirmGrant": "Bestätigen und speichern",
     "confirmRevoke": "Widerruf bestätigen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "noContact": "Keine E-Mail-Adresse oder Telefonnummer",
+    "lockedNoEmail": "{{channels}} gesperrt: keine E-Mail-Adresse",
+    "lockedNoPhone": "{{channels}} gesperrt: keine Telefonnummer",
+    "lockedNoText": "Ohne Vorlagentext nicht wählbar",
+    "textWithVersion": "Einwilligungstext · Fassung {{version}}",
+    "noTemplate": "Keine veröffentlichte Datenschutzerklärung mit Einwilligungstexten.",
+    "noTemplateShort": "Keine Vorlage veröffentlicht",
+    "openTemplateSettings": "Vorlage veröffentlichen",
+    "textsNotLoaded": "Einwilligungstext noch nicht geladen",
+    "grantNoneSelected": "Mindestens ein Feld ankreuzen",
+    "goToContact": "Zu den Kontaktdaten"
   },
   "search": {
     "selectPlaceholder": "Kunde wählen…",
@@ -87,14 +94,18 @@
     "filters": {
       "restricted": "Altbestand (DSGVO-eingeschränkt)",
       "hidden": "{{count}} ausgeblendet",
-      "privacyStale": "DSGVO veraltet"
-    }
+      "privacyStale": "DSGVO veraltet",
+      "advertisingBlocked": "Werbung gesperrt"
+    },
+    "deleteBlockedAskAdmin": "Verknüpfte Aufträge, Rechnungen oder Reifensätze. Bitte Administrator fragen."
   },
   "peek": {
     "titleFallback": "Kunde",
     "notFound": "Kunde nicht gefunden."
   },
   "detail": {
+    "noContactPerson": "Keine Ansprechperson",
+    "addContactPerson": "Ergänzen",
     "loading": "Kundendetails werden geladen…",
     "loadFailed": "Kunde konnte nicht geladen werden: {{message}}",
     "notFound": "Kunde nicht gefunden.",
@@ -107,6 +118,12 @@
     "liftRestrictionConfirm": "Altbestand-Einschränkung für diesen Kunden aufheben?",
     "liftRestrictionSuccess": "Einschränkung aufgehoben",
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
+    "emailConfirmation": {
+      "confirmed": "E-Mail bestätigt",
+      "confirm": "E-Mail bestätigen",
+      "confirmNew": "Neue Adresse bestätigt?",
+      "unconfirmed": "E-Mail nicht bestätigt"
+    },
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "addVehicle": "Neues Fahrzeug",
@@ -126,12 +143,17 @@
       "zipMismatch": "PLZ passt nicht zu {{country}} ({{format}})",
       "countryMismatch": "PLZ {{zip}} passt nicht zu {{country}} ({{format}})",
       "countryMismatchInline": "PLZ {{zip}} passt nicht zum neuen Land – Adresse zusammen ändern",
-      "format": { "AT": "4 Ziffern", "DE": "5 Ziffern" },
+      "format": {
+        "AT": "4 Ziffern",
+        "DE": "5 Ziffern"
+      },
       "editBlock": "Adresse zusammen ändern",
       "blockTitle": "Adresse ändern",
       "save": "Adresse speichern",
       "cancel": "Abbrechen"
     },
+    "contactMore": "Mehr",
+    "contactLess": "Weniger",
     "contactInformation": "Kontaktdaten",
     "neededForOrders": "Für Aufträge nötig",
     "addressIncomplete": "Unvollständig",
@@ -211,6 +233,17 @@
       "sales": "Verkauf",
       "service": "Werkstatt"
     },
+    "invoices": {
+      "due": "Fällig",
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "onlyOpen": "Nur offene",
+      "openTotal": "Offen gesamt",
+      "overdueTotal": "davon überfällig",
+      "noOpen": "Keine offenen Rechnungen",
+      "openLoadFailed": "Offene Beträge nicht geladen.",
+      "retry": "Erneut laden"
+    },
     "tables": {
       "orderNumber": "Auftrag Nr.",
       "type": "Typ",
@@ -269,15 +302,27 @@
       "default_bill_to_customer_id": "Standard-Rechnungsempfänger",
       "labor_price_group_id": "Preisgruppe Arbeit",
       "custom_fields": "Zusatzfelder",
-      "dunning_block": "Mahnsperre"
+      "dunning_block": "Mahnsperre",
+      "mail_stop": "Werbesperre",
+      "privacy_objection": "DSGVO-Widerspruch"
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
+    "legacyOpenItemsOldest": "Ältester Stand: {{date}}",
     "legacyOpenItemsDetail_one": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
     "legacyOpenItemsDetail_other": "{{count}} Posten, davon {{overdue}} überfällig, Stand {{date}}",
-    "legacyOverdueFlag": "Vorsystem: überfällige Posten – Buchhaltung klären",
+    "legacyOpenItemsDetailMixed_one": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
+    "legacyOpenItemsDetailMixed_other": "{{count}} Posten, davon {{overdue}} überfällig, ältester Stand {{date}}",
+    "legacyCredit": "Vorsystem: Guthaben {{amount}}",
+    "legacyCreditToOffset_one": "Vorsystem: Guthaben {{amount}}, {{count}} Posten zu verrechnen",
+    "legacyCreditToOffset_other": "Vorsystem: Guthaben {{amount}}, {{count}} Posten zu verrechnen",
+    "legacyBalancedToOffset_one": "Vorsystem: ausgeglichen, {{count}} Posten zu verrechnen",
+    "legacyBalancedToOffset_other": "Vorsystem: ausgeglichen, {{count}} Posten zu verrechnen",
+    "overdueInvoicesHint": "Überfällige Rechnungen – Buchhaltung klären",
+    "overdueInvoicesHintAsOf": "Vorsystem-Stand {{date}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
     "receivablesBadgeOpen": "Offen {{open}}",
+    "receivablesBadgeLink": "{{amounts}} – Offene Posten anzeigen",
     "newEstimate": "Neuer Kostenvoranschlag"
   },
   "dialog": {
@@ -286,6 +331,11 @@
     "updated": "Kunde aktualisiert",
     "created": "Kunde angelegt",
     "saveFailed": "Kunde konnte nicht gespeichert werden",
+    "duplicate": {
+      "exists": "{{customer}} gibt es schon",
+      "open": "Diesen Kunden öffnen",
+      "createAnyway": "Trotzdem neu anlegen"
+    },
     "openExisting": "Kunden öffnen",
     "moreDetails": "Weitere Angaben",
     "requiredHint": "* Pflichtfeld",
@@ -334,7 +384,9 @@
         "integer": "Bitte eine ganze Zahl eingeben.",
         "range": "Bitte 0 bis {{max}} Tage eingeben."
       },
-      "save": "Speichern"
+      "save": "Speichern",
+      "readOnlyHint": "Ändern: Buchhaltung, Admin oder Inhaber.",
+      "readOnlyHintLabel": "Wer ändert das Zahlungsziel?"
     },
     "priceGroup": {
       "label": "Preisgruppe",
@@ -446,7 +498,8 @@
       "newVersionOpen": "Neue Fassung offen",
       "lastSigned": "Zuletzt: Fassung {{version}} am {{date}}",
       "requestOpen": "Anfrage offen seit {{date}}",
-      "never": "Noch nie unterschrieben"
+      "never": "Noch nie unterschrieben",
+      "currentPaper": "Aktuell: Fassung {{version}} auf Papier unterschrieben am {{date}}"
     },
     "actions": {
       "open": "Datenschutzerklärung öffnen",
@@ -456,10 +509,21 @@
       "showLink": "Link anzeigen",
       "refresh": "Status aktualisieren",
       "withdraw": "Anfrage zurückziehen",
-      "signedPdf": "Nachweis-PDF"
+      "signedPdf": "Nachweis-PDF",
+      "printTemplate": "Vorlage drucken",
+      "paper": "Papierunterschrift erfassen",
+      "paperProof": "Nachweis Papier",
+      "resend": "Neu senden"
+    },
+    "template": {
+      "setUp": "Vorlage einrichten",
+      "askAdmin": "Administrator fragen"
     },
     "reasons": {
-      "noTemplate": "Keine veröffentlichte Vorlage für diesen Kundentyp",
+      "noTemplate": {
+        "PRIVATE": "Für Privatkunden ist keine Vorlage veröffentlicht",
+        "COMPANY": "Für Firmenkunden ist keine Vorlage veröffentlicht"
+      },
       "noConnection": "Keine autosign-Verbindung für diese Firma",
       "paused": "autosign-Verbindung pausiert",
       "noTablet": "Kein Tablet aktiv",
@@ -475,7 +539,8 @@
       "linkEmailSent": "Link per E-Mail gesendet",
       "handoutCreated": "Link wird vorbereitet",
       "refreshed": "Status aktualisiert",
-      "withdrawn": "Anfrage zurückgezogen"
+      "withdrawn": "Anfrage zurückgezogen",
+      "paperSaved": "Papierunterschrift gespeichert"
     },
     "errors": {
       "generic": "Aktion nicht möglich. Bitte erneut versuchen.",
@@ -489,7 +554,13 @@
       "SIGNATURE_LINK_NOT_AVAILABLE": "Der Link ist nicht mehr verfügbar.",
       "SIGNED_DOCUMENT_NOT_AVAILABLE": "Kein unterschriebenes PDF vorhanden.",
       "AUTOSIGN_UNREACHABLE": "autosign ist nicht erreichbar.",
-      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert."
+      "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert.",
+      "PRIVACY_PAPER_ALREADY_RECORDED": "Dieses Papier ist schon erfasst.",
+      "PRIVACY_PAPER_TYPE_UNSUPPORTED": "Nur PDF, JPG oder PNG.",
+      "PRIVACY_PAPER_DATE_INVALID": "Das Datum darf nicht in der Zukunft liegen.",
+      "PRIVACY_PAPER_UNKNOWN_CONSENT": "Die Einwilligung gehört nicht zu dieser Fassung.",
+      "PURCHASE_DOCUMENT_TOO_LARGE": "Die Datei ist größer als 10 MB.",
+      "PURCHASE_DOCUMENT_REQUIRED": "Bitte eine Datei wählen."
     },
     "notApplied": {
       "title": "Nicht übernommene Angaben",
@@ -499,13 +570,235 @@
     },
     "source": {
       "signature": "Unterschrift (autosign)",
-      "line": "Quelle: {{source}} vom {{date}} – {{purposes}}"
+      "line": "Quelle: {{source}} vom {{date}} – {{purposes}}",
+      "paper": "Unterschrift (Papier)"
     },
     "timeline": {
       "receipt": "Datenschutzerklärung Fassung {{version}} unterschrieben",
       "receiptNote": "Hinweis zur Kenntnis genommen, keine Einwilligung.",
       "version": "Fassung {{version}}",
-      "showText": "Gezeigten Text anzeigen"
+      "showText": "Gezeigten Text anzeigen",
+      "signedOn": "Unterschrieben am {{date}}",
+      "paperRecordedBy": "Quelle: Papier – erfasst von {{name}}"
+    },
+    "paper": {
+      "version": "Fassung",
+      "date": "Unterschrieben am",
+      "file": "Foto oder Scan",
+      "consents": "Angekreuzte Einwilligungen",
+      "save": "Speichern",
+      "blocked": {
+        "dateAndFile": "Datum und Datei fehlen",
+        "date": "Datum fehlt",
+        "file": "Datei fehlt",
+        "fileTooLarge": "Datei größer als 10 MB"
+      }
+    },
+    "attempt": {
+      "failed": "Senden am {{date}} fehlgeschlagen ({{channel}}): {{reason}}",
+      "rejected": "Anfrage vom {{date}} abgelehnt ({{channel}}): {{reason}}",
+      "expired": "Anfrage vom {{date}} abgelaufen ({{channel}}): nicht rechtzeitig unterschrieben",
+      "cancelled": "Anfrage vom {{date}} abgebrochen ({{channel}}): {{reason}}",
+      "channel": {
+        "TABLET": "Tablet",
+        "LINK_EMAIL": "Link per E-Mail",
+        "LINK_HANDOUT": "Link übergeben"
+      },
+      "failureReason": {
+        "PROVIDER_REJECTED": "von autosign nicht angenommen",
+        "CLIENT_UNKNOWN": "Tablet nicht mehr registriert",
+        "DOCUMENT_TOO_LARGE": "Dokument zu groß",
+        "EXTERNAL_LINKS_DISABLED": "Links in autosign ausgeschaltet",
+        "PROVIDER_EMAIL_FAILED": "E-Mail über autosign fehlgeschlagen",
+        "PROVIDER_UNAVAILABLE": "autosign nicht erreichbar",
+        "CONNECTION_UNAVAILABLE": "autosign-Verbindung nicht verfügbar",
+        "TEMPLATE_MISSING": "Vorlage nicht mehr verfügbar",
+        "OTHER": "technischer Fehler"
+      },
+      "cancelReason": {
+        "WITHDRAWN": "zurückgezogen",
+        "TEMPLATE_SUPERSEDED": "neue Vorlagenfassung",
+        "CUSTOMER_ERASED": "Kunde gelöscht",
+        "OTHER": "nicht abgeschlossen"
+      }
     }
+  },
+  "erasure": {
+    "cardTitle": "DSGVO-Löschung",
+    "cardDescription": "Prüft offene Vorgänge vor der Anonymisierung.",
+    "legalHintLabel": "Rechtlicher Hinweis zur Aufbewahrung",
+    "legalHintText": "Nach Art. 17 Abs. 3 DSGVO bleiben Daten für offene Vorgänge erhalten; Rechnungen werden für die gesetzliche Aufbewahrungsfrist aufbewahrt.",
+    "loadFailed": "Löschstatus konnte nicht geladen werden.",
+    "loading": "Offene Vorgänge werden geladen …",
+    "statusReason": "Offene Vorgänge müssen geladen sein",
+    "requestButton": "Löschung vormerken",
+    "disabledBlockedReason": "Offene Vorgänge verhindern die sofortige Löschung",
+    "blockedSummary": "Löschung gesperrt. Offene Vorgänge: {{count}} ({{amount}})",
+    "totalReceivables": "Forderungen {{amount}}",
+    "totalCredits": "Guthaben {{amount}}",
+    "blockedSummaryNoAmount": "Löschung gesperrt. Offene Vorgänge: {{count}}",
+    "readyToEraseHint": "Keine offenen Vorgänge. Die personenbezogenen Daten können jetzt anonymisiert werden.",
+    "readyBanner": "Löschung jetzt möglich – bitte durch Bestätigung auslösen.",
+    "pendingSummary": "Löschung vorgemerkt am {{requestedAt}}. Antwortfrist: {{dueAt}}.",
+    "marketingLocked": "Werbung gesperrt",
+    "replyTaskTitle": "Aufgabe: Antwort an den Kunden",
+    "replyDue": "Frist: {{date}}",
+    "replyCompleted": "Beantwortet",
+    "copyReply": "Text kopieren",
+    "replyCopied": "Antwortentwurf kopiert.",
+    "replyCopyFailed": "Kopieren fehlgeschlagen.",
+    "markReplied": "Als beantwortet markieren",
+    "responseCompleteSuccess": "Aufgabe als beantwortet markiert.",
+    "responseCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden.",
+    "requestSuccess": "Löschung vorgemerkt und Werbung gesperrt.",
+    "requestFailed": "Löschung konnte nicht vorgemerkt werden.",
+    "replyDraft": "Sie haben am {{date}} die Löschung Ihrer Daten verlangt. Derzeit ist noch offen: {{list}}. Solange brauchen wir Ihren Namen, Ihre Kontaktdaten und die zugehörigen Unterlagen, um die Vorgänge abzuschließen und Rechtsansprüche geltend zu machen, auszuüben oder zu verteidigen (Art. 17 Abs. 3 lit. e DSGVO). Wir nutzen diese Daten für nichts anderes und senden Ihnen keine Werbung mehr. Danach löschen wir Ihre Daten. Rechnungen müssen wir für die gesetzliche Aufbewahrungsfrist aufbewahren (Art. 17 Abs. 3 lit. b DSGVO). Sie können sich bei der Datenschutzbehörde beschweren oder Ihr Recht bei Gericht geltend machen.",
+    "replyDraftNoOpenItems": "Sie haben am {{date}} die Löschung Ihrer Daten verlangt. Es ist nichts mehr offen, daher löschen wir Ihre Daten. Rechnungen müssen wir für die gesetzliche Aufbewahrungsfrist aufbewahren (Art. 17 Abs. 3 lit. b DSGVO). Sie können sich bei der Datenschutzbehörde beschweren oder Ihr Recht bei Gericht geltend machen.",
+    "requestWarning": "Werbung wird sofort gesperrt. Aufheben können das nur Inhaber oder Admin mit neuer Einwilligung.",
+    "receivedOn": "Eingegangen am",
+    "receivedOnReason": "Gültiges Eingangsdatum eingeben",
+    "confirmRequest": "Jetzt vormerken",
+    "cancelRequest": "Abbrechen",
+    "disabledReplyReason": "Zuerst die Antwort an den Kunden als beantwortet markieren",
+    "replyFirstHint": "Zuerst dem Kunden antworten: den Text erhalten Sie nach dem Vormerken.",
+    "legacyHint": "Altposten: neuen Stand importieren oder unter „Offene Posten Vorsystem“ den Altbestand abschließen.",
+    "creditedHint": "Voll gutgeschriebener Auftrag: neu verrechnen. Wird nichts mehr verrechnet, im Auftrag Positionen entfernen oder Preis auf 0 setzen.",
+    "states": {
+      "eligible": "Löschung möglich",
+      "blocked": "Gesperrt",
+      "pendingBlocked": "Löschung vorgemerkt",
+      "pendingReply": "Antwort offen",
+      "readyForErasure": "Löschung jetzt möglich",
+      "erased": "Anonymisiert"
+    },
+    "categories": {
+      "OPEN_INVOICE": "Offene Rechnung",
+      "OPEN_LEGACY_ITEM": "Offener Altposten",
+      "OPEN_CREDIT": "Offenes Guthaben",
+      "OPEN_WORKSHOP_ORDER": "Offener Werkstattauftrag",
+      "OPEN_SALES_ORDER": "Offener Verkaufsauftrag",
+      "OPEN_WARRANTY_CLAIM": "Offener Gewährleistungsfall",
+      "STORED_TYRE_SET": "Reifensatz im Lager",
+      "LOANER_OUT": "Ersatzwagen beim Kunden",
+      "OPEN_LOANER_FEE": "Leihkosten noch zu verrechnen"
+    }
+  },
+  "advertisingBlock": {
+    "blockedTitle": "Werbung gesperrt",
+    "historyTitle": "Frühere Werbesperre",
+    "hintLabel": "Hinweis zur Werbesperre",
+    "scope": "Sperrt Werbung und Erinnerungen. Nachrichten zu Aufträgen und Rechnungen bleiben erlaubt.",
+    "origin": "Herkunft: {{source}} · {{date}}",
+    "originImport": "Import",
+    "originStaff": "Mitarbeiter",
+    "dateUnknown": "Datum unbekannt",
+    "removed": "aufgehoben am {{date}} von {{name}}",
+    "newConsent": "Neue Einwilligung vorhanden. Die Sperre gilt weiter.",
+    "adminOnly": "Aufheben nur durch Inhaber oder Admin",
+    "set": "Werbesperre setzen",
+    "setTitle": "Werbesperre setzen",
+    "setText": "Der Kunde will keine Werbung.",
+    "cancel": "Abbrechen",
+    "keep": "Sperre behalten",
+    "saved": "Werbesperre gesetzt",
+    "failed": "Sperre konnte nicht gespeichert werden",
+    "useConsent": "Neue Einwilligung als Nachweis",
+    "reason": "Grund",
+    "reasonRequired": "Grund *",
+    "missingEither": "Grund oder neue Einwilligung fehlt",
+    "missingConsent": "Neue Einwilligung fehlt",
+    "missingReason": "Grund fehlt",
+    "objectionStillApplies": "DSGVO-Widerspruch gilt weiter (Aufheben: Inhaber/Admin)",
+    "mail_stop": {
+      "title": "Werbesperre",
+      "remove": "Sperre aufheben",
+      "removeTitle": "Werbesperre aufheben",
+      "rule": "Grund oder neue Einwilligung nötig.",
+      "stillApplies": "Neue Einwilligung erfasst. Die Werbesperre gilt weiter.",
+      "removedToast": "Werbesperre aufgehoben",
+      "notActive": "Keine Werbesperre aktiv"
+    },
+    "privacy_objection": {
+      "title": "DSGVO-Widerspruch",
+      "remove": "Widerspruch aufheben",
+      "removeTitle": "Widerspruch aufheben",
+      "rule": "Neue Einwilligung und Grund nötig.",
+      "stillApplies": "Neue Einwilligung erfasst. Der Widerspruch gilt weiter.",
+      "removedToast": "Widerspruch aufgehoben",
+      "notActive": "Kein Widerspruch aktiv"
+    }
+  },
+  "gdpr": {
+    "title": "Datenschutz",
+    "infoLabel": "Hinweis zum Datenschutz",
+    "infoText": "Auskunft (Art. 15) und Datenexport (Art. 20) werden als JSON-Datei heruntergeladen. „Daten löschen“ anonymisiert die Kundendaten; Belege bleiben wegen gesetzlicher Aufbewahrungspflichten erhalten. Frist für Anfragen: ein Monat.",
+    "access": "Auskunft herunterladen",
+    "export": "Daten exportieren",
+    "erase": "Daten löschen",
+    "searchKeywords": "DSGVO GDPR Datenschutz Auskunft Export Löschung löschen Art. 15 17 20 vormerken",
+    "files": {
+      "access": "auskunft",
+      "export": "datenexport"
+    },
+    "downloaded": "Datei heruntergeladen",
+    "downloadFailed": "Download fehlgeschlagen",
+    "erased": "Kundendaten gelöscht",
+    "alreadyErased": "Daten waren bereits gelöscht",
+    "eraseFailed": "Löschen fehlgeschlagen",
+    "dialog": {
+      "title": "Daten unwiderruflich löschen",
+      "retry": "Erneut laden",
+      "nameLabel": "Zur Bestätigung „{{name}}“ eingeben",
+      "typeNameReason": "Name des Kunden eingeben",
+      "cancelReservations": "Reservierungen stornieren",
+      "confirmReservationsReason": "Stornierung der Reservierungen bestätigen",
+      "cancel": "Abbrechen"
+    }
+  },
+  "merge": {
+    "action": "Zusammenführen",
+    "title": "Mit anderem Kunden zusammenführen",
+    "keywords": "dublette doppelt zusammenlegen zusammenführen",
+    "info": "Diese Akte geht in der Zielakte auf und lässt sich nicht wiederherstellen. Ausgestellte Belege bleiben unverändert. Ein Widerruf gilt weiter.",
+    "infoAria": "Hinweise zum Zusammenführen",
+    "target": "Zielkunde *",
+    "targetNone": "Zielkunde wählen",
+    "targetSearch": "Kunde suchen…",
+    "targetLoading": "Suche…",
+    "targetEmpty": "Kein Treffer",
+    "targetClear": "Zielkunde entfernen",
+    "loading": "Vorschau wird geladen…",
+    "thisRecord": "Diese Akte",
+    "targetRecord": "Zielakte",
+    "after": "Danach",
+    "records": "Umfang",
+    "empty": "–",
+    "confirm": "Endgültig zusammenführen",
+    "cancel": "Abbrechen",
+    "merged": "Kunden zusammengeführt",
+    "reasonTarget": "Zielkunde wählen",
+    "reasonPreview": "Vorschau wird geladen",
+    "reasonBlocked": "Zusammenführen nicht möglich",
+    "groups": {
+      "name": "Name",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "address": "Adresse",
+      "vatId": "UID",
+      "paymentTerms": "Zahlungsbedingungen",
+      "language": "Sprache"
+    },
+    "counts": {
+      "vehicles": "Fahrzeuge",
+      "workshopOrders": "Werkstattaufträge",
+      "salesOrders": "Kundenaufträge",
+      "invoices": "Rechnungen",
+      "legacyDocuments": "Altbelege",
+      "tyreSets": "Reifensätze",
+      "notes": "Notizen"
+    },
+    "paymentTermsKept": "Die Zielakte behält ihre Werte.",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage"
   }
 }

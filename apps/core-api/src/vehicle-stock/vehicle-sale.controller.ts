@@ -24,11 +24,14 @@ import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
 import { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
+import { FinalizeVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
 import { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
 import { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
 import { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
+import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
+import { SetVehicleSaleMarginWaiverDto } from './dto/set-vehicle-sale-margin-waiver.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 /** Client errors (4xx) will not succeed on retry, so the task is dropped. Server errors are retried. */
@@ -67,6 +70,7 @@ export class VehicleSaleController {
     private readonly reversal: VehicleSaleReversalService,
     private readonly kaufvertragPdf: VehicleSaleKaufvertragPdfService,
     private readonly costVisibility: VehicleCostVisibility,
+    private readonly tax: VehicleSaleTaxService,
   ) {}
 
   @Post()
@@ -84,9 +88,21 @@ export class VehicleSaleController {
     return this.costVisibility.project(this.transitions.updateDraft(id, dto));
   }
 
+  @Put(':id/margin-waiver')
+  setMarginWaiver(
+    @Param('id') id: string,
+    @Body() dto: SetVehicleSaleMarginWaiverDto,
+  ) {
+    return this.costVisibility.project(
+      this.tax.setMarginWaiver(id, dto.waived),
+    );
+  }
+
   @Post(':id/finalize')
-  finalize(@Param('id') id: string) {
-    return this.costVisibility.project(this.finalizer.finalize(id));
+  finalize(@Param('id') id: string, @Body() dto: FinalizeVehicleSaleDto) {
+    return this.costVisibility.project(
+      this.finalizer.finalize(id, dto.confirmed),
+    );
   }
 
   @Get(':id/reversal')

@@ -2,7 +2,7 @@
 title: "{{title}}"
 date: "{{date}}"
 module: ""
-status: draft
+status: draft  # draft | proposed | accepted | implemented | superseded | reference
 linear-project: ""
 linear-milestone: ""
 tags:
@@ -117,6 +117,8 @@ tags:
 
 ### Frontend
 
+- [ ] Component tests (vitest) for input checks, formats, error texts, permissions and state logic.
+- [ ] Playwright only for a flow across pages or browser behaviour; extend the existing spec of the page (`agents.md`).
 - [ ] Visual QA in browser after implementation.
 
 ---

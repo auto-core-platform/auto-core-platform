@@ -606,3 +606,48 @@ describe('planTyreSetRows', () => {
     );
   });
 });
+
+describe('tyre set wheel columns (AUT-3481)', () => {
+  const columns = [
+    'tread_depth_fl',
+    'tread_depth_fr',
+    'tread_depth_rl',
+    'tread_depth_rr',
+    'dot_code_fl',
+    'dot_code_fr',
+    'dot_code_rl',
+    'dot_code_rr',
+  ];
+  const mapping = {
+    ...IDENTITY_MAPPING,
+    ...Object.fromEntries(columns.map((c) => [c, c])),
+  };
+  const plan = (overrides: Record<string, string>) =>
+    planTyreSetRows(
+      [{ rowNo: 2, record: makeRecord(overrides) }],
+      mapping,
+      makeCtx(),
+    )[0];
+
+  it.each([
+    ['tread_depth_fl', '25'],
+    ['tread_depth_fr', 'abc'],
+    ['dot_code_rl', '9924'],
+  ])('names the column of a bad value: %s = %s', (field, value) => {
+    const result = plan({ positions_json: '', [field]: value });
+    expect(result.action).toBe(ImportRowAction.ERROR);
+    expect(result.errors).toContainEqual(expect.objectContaining({ field }));
+  });
+
+  it('rejects positions_json together with wheel columns', () => {
+    const result = plan({ tread_depth_fl: '5,0' });
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({ field: 'positions_json' }),
+    );
+  });
+
+  it('accepts a row without any wheel detail', () => {
+    const result = plan({ positions_json: '' });
+    expect(result.errors).toEqual([]);
+  });
+});

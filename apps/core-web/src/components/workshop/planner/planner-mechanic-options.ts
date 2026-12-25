@@ -5,11 +5,12 @@ import type { WorkshopResourcesResponse } from '@/api/workshop'
 import { buildPlannerMechanicOptions } from '@/features/workshop/planner/planner-mechanic-availability'
 import type { PlannerMechanicContextValue } from './planner-mechanic-context'
 
-/** Active mechanics of the workshop with absence and load on a local date, for the booking menu and the drop question. */
+/** Active mechanics of the workshop with absence and load for a booking slot on a local date, for the booking menu and the drop question. */
 export function buildContextMechanicOptions(
   resources: WorkshopResourcesResponse | undefined,
   context: PlannerMechanicContextValue,
   date: string,
+  slot: { startAt: string; endAt: string },
 ) {
   return buildPlannerMechanicOptions({
     mechanics: (resources?.mechanics ?? [])
@@ -21,6 +22,7 @@ export function buildContextMechanicOptions(
     holidays: context.holidays,
     timezone: context.timezone,
     date,
+    slot,
   })
 }
 

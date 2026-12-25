@@ -1,0 +1,134 @@
+{
+  "AGENT_POLICY_LOOSER_THAN_PLATFORM": {
+    "en": "Agent policy looser than platform.",
+    "de": "Die Agenten-Richtlinie ist lockerer als die Plattformvorgabe.",
+    "public": true
+  },
+  "AGENT_POLICY_UNKNOWN_ACTION_TYPE": {
+    "en": "Agent policy unknown action type.",
+    "de": "Unbekannter Aktionstyp in der Agenten-Richtlinie.",
+    "public": true
+  },
+  "AGENT_POLICY_VERSION_CONFLICT": {
+    "en": "Agent policy version conflict.",
+    "de": "Konflikt der Agenten-Richtlinien-Version.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_ACTION_NOT_PERMITTED": {
+    "en": "You cannot approve this action with your role.",
+    "de": "Diese Aktion dürfen Sie mit Ihrer Rolle nicht freigeben.",
+    "public": true,
+    "note": "AUT-2792: SALES sees the card but may not approve an action closed to its role. The card shows the hint."
+  },
+  "AGENT_PROPOSAL_ACTION_TYPE_UNKNOWN": {
+    "en": "Unknown action type. The proposal was not created.",
+    "de": "Unbekannter Aktionstyp: Der Vorschlag wurde nicht angelegt.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_ACTION_UNAVAILABLE": {
+    "en": "This action cannot be run again.",
+    "de": "Diese Aktion kann nicht erneut ausgeführt werden.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_ALREADY_DECIDED": {
+    "en": "This proposal was already decided.",
+    "de": "Der Vorschlag wurde bereits entschieden.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_ALREADY_RESUBMITTED": {
+    "en": "Agent proposal already resubmitted.",
+    "de": "Dieser Vorschlag wurde bereits erneut vorgelegt.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_CUSTOMER_CHANGED": {
+    "en": "The customer data changed in the meantime.",
+    "de": "Die Kundendaten wurden inzwischen geändert.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_DATA_CHANGED": {
+    "en": "The data changed in the meantime.",
+    "de": "Die Daten wurden inzwischen geändert.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_EMAIL_TAKEN": {
+    "en": "The email address or VAT ID is already taken.",
+    "de": "E-Mail-Adresse oder UID ist bereits vergeben.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_EXPIRED": {
+    "en": "The proposal has expired.",
+    "de": "Der Vorschlag ist abgelaufen.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_MANUAL_ONLY": {
+    "en": "Perform this action manually.",
+    "de": "Nur manuell ausführbar.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_NOT_EXECUTABLE": {
+    "en": "This cannot run automatically.",
+    "de": "Keine automatische Ausführung möglich.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_NOT_EXPIRED": {
+    "en": "Agent proposal not expired.",
+    "de": "Dieser Vorschlag ist noch nicht abgelaufen.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_ORDER_CANCELLED": {
+    "en": "Order is cancelled.",
+    "de": "Der Auftrag ist storniert.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_ORDER_INVOICED": {
+    "en": "Order is already invoiced.",
+    "de": "Der Auftrag ist bereits abgerechnet.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_ORDER_LOCKED": {
+    "en": "Order can no longer be changed.",
+    "de": "Der Auftrag ist nicht mehr änderbar.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_PAYLOAD_INVALID": {
+    "en": "The action details are invalid or incomplete.",
+    "de": "Die Angaben der Aktion sind ungültig oder unvollständig.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_TARGET_CHANGED": {
+    "en": "Order changed since the proposal.",
+    "de": "Der Auftrag hat sich seit dem Vorschlag geändert.",
+    "public": true
+  },
+  "AGENT_PROPOSAL_VEHICLE_EXISTS": {
+    "en": "The vehicle already exists.",
+    "de": "Das Fahrzeug existiert bereits.",
+    "public": true
+  },
+  "CAPABILITY_UNAVAILABLE": {
+    "en": "This feature is unavailable for the active legal entity.",
+    "de": "Diese Funktion ist für die aktive Rechtseinheit nicht verfügbar.",
+    "public": true
+  },
+  "MCP_ARGUMENT_CONFLICT": {
+    "en": "Part ID and SKU refer to different parts. Send only one or matching values.",
+    "de": "Teile-ID und SKU gehören zu verschiedenen Teilen. Nur eines senden oder passende Werte.",
+    "public": true
+  },
+  "MCP_COMMAND_IDEMPOTENCY_CONFLICT": {
+    "en": "This Idempotency-Key was already used with different data.",
+    "de": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",
+    "public": true
+  },
+  "MCP_COMMAND_IN_FLIGHT": {
+    "en": "A request with this key is still being processed. Retry shortly with the same key.",
+    "de": "Dieser Befehl wird noch ausgeführt. Bitte versuchen Sie es in Kürze erneut.",
+    "public": true
+  },
+  "MCP_SESSION_LIMIT_REACHED": {
+    "en": "Mcp session limit reached.",
+    "de": "Zu viele offene MCP-Sitzungen. Bitte eine Sitzung schließen.",
+    "public": true,
+    "note": "AUT-2753: per-user and per-tenant MCP session cap (429)."
+  }
+}

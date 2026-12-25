@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomerDetailResponse, createMockInventoryCount, createMockStockTransfer, createMockWorkshopOrder } from './utils/mock-factories';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
+import { trackRequests } from './utils/settled-requests';
 
 /**
  * The Cmd+K palette answers from one POST /api/search/stream. The API is mocked; the session is the
@@ -77,6 +79,28 @@ async function mockSearch(
       body: groups.map((group) => `${JSON.stringify(group)}\n`).join(''),
     });
   });
+}
+
+/** What the dashboard cards load. Unmocked they get 502 and ask again a second later, just when the palette leaves the page. */
+const DASHBOARD_ANSWERS: Record<string, unknown> = {
+  '/api/dashboard-widgets': { data: [], defaultsOffered: true },
+  '/api/vehicles/pickerl-due': { data: [], meta: { total: 0 } },
+  '/api/vehicle-stock/gewaehrleistung-due': { data: [], meta: { total: 0 } },
+  '/api/vehicle-stock/reports/stock-age': { data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } },
+  '/api/reports/workshop-kpi-targets': null,
+  '/api/reports/workshop-kpis': null,
+  '/api/customers': { data: [], meta: { total: 0 } },
+  '/api/vehicles': { data: [], meta: { total: 0 } },
+  '/api/inventory': { data: [], meta: { total: 0 } },
+  '/api/workshop/orders': { data: [], meta: { total: 0 } },
+  '/api/workshop/resources': [],
+};
+
+async function mockDashboard(page: Page) {
+  await ensureDefaultScopeContextHandshake(page);
+  for (const [path, json] of Object.entries(DASHBOARD_ANSWERS)) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }));
+  }
 }
 
 /** Console errors, page errors, failed API requests and search responses >= 400 of the flow. */
@@ -283,6 +307,8 @@ test.describe('AUT-663: global search palette', () => {
         await page.keyboard.press('ControlOrMeta+k');
         await page.keyboard.type('ab');
         await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveValue('ab');
+        // Closing while the search still runs cancels it, which `errors` would report.
+        await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveCount(0);
         await expect(field).toBeFocused();
@@ -695,6 +721,8 @@ test.describe('AUT-663: global search palette', () => {
     const requests: SearchRequest[] = []
     const id = 'a0000000-0000-4000-8000-0000000000b2'
     const errors = collectErrors(page)
+    const requestsSettled = trackRequests(page)
+    await mockDashboard(page)
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory-counts/${id}`), (route) =>
       route.fulfill({
         status: 200,
@@ -720,24 +748,30 @@ test.describe('AUT-663: global search palette', () => {
       await expect(option).toBeInViewport()
       await testInfo.attach(`inventory-count-hit-palette-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     }
+    await requestsSettled()
     await input.press('Enter')
     await expect(page).toHaveURL(new RegExp(`/inventory-counts/${id}$`))
     await expect(page.getByText('IV-2026-0002').first()).toBeVisible()
-    // Dashboard widget requests still in flight are aborted by the navigation: they are not part of this flow.
-    expect(errors.filter((error) => !/vehicle-stock|workshop-kpis/.test(error))).toEqual([])
+    expect(errors).toEqual([])
     await testInfo.attach('inventory-count-detail-after-palette-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('AUT-2132: WHEN Cmd+K searches "Inventur" THEN the page Inventuren is offered', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
+    const requestsSettled = trackRequests(page)
+    await mockDashboard(page)
     await mockSearch(page, [], async () => [])
     await page.goto('/dashboard')
 
     const input = await openPalette(page)
+    // The option shows before the debounced search is sent; leaving earlier would cancel it.
+    const searched = page.waitForResponse('**/api/search/stream')
     await input.fill('Inventur')
     const option = page.getByRole('option', { name: /Inventuren/ })
     await expect(option).toBeVisible()
     await testInfo.attach('inventory-counts-page-palette-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await searched
+    await requestsSettled()
     await input.press('Enter')
     await expect(page).toHaveURL(/\/inventory-counts$/)
     expect(errors).toEqual([])
@@ -747,6 +781,8 @@ test.describe('AUT-663: global search palette', () => {
     const requests: SearchRequest[] = []
     const id = 'a0000000-0000-4000-8000-0000000000a6'
     const errors = collectErrors(page)
+    const requestsSettled = trackRequests(page)
+    await mockDashboard(page)
     await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${id}`), (route) =>
       route.fulfill({
         status: 200,
@@ -777,6 +813,7 @@ test.describe('AUT-663: global search palette', () => {
         contentType: 'image/png',
       })
     }
+    await requestsSettled()
     await input.press('Enter')
     await expect(page).toHaveURL(new RegExp(`/stock-transfers/${id}$`))
     await expect(page.getByText('TR-2026-0006').first()).toBeVisible()
@@ -789,6 +826,8 @@ test.describe('AUT-663: global search palette', () => {
 
   test('AUT-1685: WHEN Cmd+K searches "Umlager" on the dashboard THEN "Neue Umlagerung" opens the create dialog', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
+    const requestsSettled = trackRequests(page)
+    await mockDashboard(page)
     // The stock transfer list answers with a plain array, not a paged response.
     await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -800,6 +839,8 @@ test.describe('AUT-663: global search palette', () => {
     await page.goto('/dashboard')
 
     const input = await openPalette(page)
+    // The option shows before the debounced search is sent; leaving earlier would cancel it.
+    const searched = page.waitForResponse('**/api/search/stream')
     await input.fill('Umlager')
     const action = page.getByRole('option', { name: /Neue Umlagerung/ })
     await expect(action).toBeVisible()
@@ -807,6 +848,8 @@ test.describe('AUT-663: global search palette', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    await searched
+    await requestsSettled()
     await action.click()
     await expect(page).toHaveURL(/\/stock-transfers\?action=stockTransfer\.create/)
     await expect(page.getByRole('dialog')).toBeVisible()
@@ -819,10 +862,14 @@ test.describe('AUT-663: global search palette', () => {
   ] as const) {
     test(`AUT-1730: WHEN Cmd+K searches "${term}" THEN the report opens on its tab`, async ({ page }, testInfo) => {
       const errors = collectErrors(page)
+      const requestsSettled = trackRequests(page)
+      await mockDashboard(page)
       await mockSearch(page, [], async () => [])
       await page.goto('/dashboard')
 
       const input = await openPalette(page)
+      // The option shows before the debounced search is sent; leaving earlier would cancel it.
+      const searched = page.waitForResponse('**/api/search/stream')
       await input.fill(term)
       const action = page.getByRole('option', { name: option })
       await expect(action).toBeVisible()
@@ -830,6 +877,8 @@ test.describe('AUT-663: global search palette', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      await searched
+      await requestsSettled()
       await action.click()
       await expect(page).toHaveURL(tab === 'margin' ? /\/vehicle-stock\/reports\?tab=margin/ : /\/vehicle-stock\/reports/)
       expect(errors).toEqual([])
@@ -1012,4 +1061,60 @@ test.describe('AUT-2610: office palette prefixes and document-prefix hits', () =
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe('AUT-3020: time clock from Cmd+K', () => {
+  const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111';
+  const day = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false };
+  const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: day };
+  const employee = { id: EMPLOYEE_ID, name: 'Thomas Brunner', role: 'MECHANIC', isActive: true };
+
+  async function mockClockPage(page: Page) {
+    const answers: [string | RegExp, unknown][] = [
+      ['/api/saved-views', []],
+      ['/api/hr/me', { employee: { ...employee, hiredOn: '2020-01-01', annualLeaveMinutes: 12875 }, clockState: 'CLOCKED_OUT', remainingLeaveMinutes: 12875, timezone: clock.timezone }],
+      ['/api/hr/me/clock', clock],
+      ['/api/hr/leave', []],
+      ['/api/hr/attendance', []],
+      [/\/api\/hr\/attendance\/day-totals/, []],
+      [/\/api\/hr\/attendance\/summary/, day],
+      [/\/api\/hr\/attendance\/[^/]+\/clock/, clock],
+      ['/api/employees', { data: [employee], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } }],
+    ];
+    for (const [path, body] of answers) {
+      await page.route(typeof path === 'string' ? AutoCorePage.apiRouteMatcher(path) : path, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+      );
+    }
+  }
+
+  test('WHEN each time clock term is typed in Cmd+K THEN Enter opens the time clock or its month evaluation at 375px', async ({ page }, testInfo) => {
+    const clockTerms = ['Zeiterfassung', 'Stempeluhr', 'stempeln', 'Anwesenheit', 'Kommen', 'Gehen', 'Pause', 'time clock', 'attendance'];
+    const monthTerms = ['Lohn', 'Monatsauswertung'];
+    await mockSearch(page, [], async () => []);
+    await mockClockPage(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/dashboard');
+    const selected = page.locator('[cmdk-item][aria-selected="true"]');
+
+    // Month and clock hits alternate, so every Enter has to change the URL.
+    for (const [index, term] of clockTerms.entries()) {
+      const monthTerm = monthTerms[index % monthTerms.length];
+      let input = await openPalette(page);
+      await input.fill(term);
+      await expect(selected).toContainText('Zeiterfassung');
+      if (index === 0) {
+        await expect(page.getByRole('option', { name: /Monatsauswertung/ })).toBeVisible();
+        await testInfo.attach('time-clock-palette-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+      }
+      await input.press('Enter');
+      await expect(page).toHaveURL(/\/hr\/clock$/);
+
+      input = await openPalette(page);
+      await input.fill(monthTerm);
+      await expect(selected).toContainText('Monatsauswertung');
+      await input.press('Enter');
+      await expect(page).toHaveURL(/\/hr\/clock\?view=month$/);
+    }
+  });
 });

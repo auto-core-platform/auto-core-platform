@@ -2,7 +2,7 @@ import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/feat
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
-import type { BookingRequestItem } from '@/api/online-booking'
+import type { BookingRequestHistoryItem, BookingRequestItem } from '@/api/online-booking'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { createBookingRequestActions } from '@/features/actions/booking-request-actions'
@@ -11,12 +11,17 @@ import {
   loanerBookingActionId,
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
+  LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
+import { createLoanerFeeActions } from '@/features/actions/loaner-fee-actions'
+import type { OpenLoanerFee } from '@/api/loaner-fees'
+import { createLoanerHistoryActions, isWhoHadAnswerShown } from '@/features/actions/loaner-history-actions'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
 import type { CustomerNote } from '@/api/customers'
+import type { CustomerErasureStatus } from '@/api/customer-gdpr'
 import { createCustomerNoteActions, type useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
 import type { EntityActionChild, EntityActionDefinition } from '@/features/actions/entity-action'
 import type { VehiclePartyResponse } from '@/api/vehicles'
@@ -33,6 +38,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
+import { createCustomerGdprActions } from '@/features/actions/customer-gdpr-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import {
@@ -110,10 +116,13 @@ type PaletteRecords = {
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
+  loanerFees?: OpenLoanerFee[]
   bookingRequests?: BookingRequestItem[]
+  decidedBookingRequests?: BookingRequestHistoryItem[]
   loanerBooking?: LoanerBooking
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
+  customerErasure?: CustomerErasureStatus
   vehicle?: Vehicle
   vehicleParties?: VehiclePartyResponse[]
   vehicleNotices?: VehicleNotice[]
@@ -361,7 +370,7 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describe,
   )
-  if (!vehicle) return fleetItems
+  if (!vehicle) return [...fleetItems, ...loanerFeeItems(input, describe)]
   const bookings = (input.records.loanerBookings ?? [])
     .filter((booking) => booking.loanerVehicleId === vehicle.id)
     .map((booking) => ({
@@ -375,7 +384,18 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describe,
   )
-  return [...fleetItems, ...bookingItems]
+  return [...fleetItems, ...bookingItems, ...loanerFeeItems(input, describe)]
+}
+
+/** Open loaner cost of the fleet page: invoice draft and waiver, one entry per open loan. */
+function loanerFeeItems(input: PaletteSectionInput, describe: () => string): PaletteContextAction[] {
+  return mapRegistryActionsToPalette(
+    createLoanerFeeActions(input.translations.workshop),
+    input.access,
+    { id: 'loaner-fees', fees: input.records.loanerFees ?? [] },
+    { navigate: input.runContexts.workshop.navigate },
+    describe,
+  )
 }
 
 /** The booking request list: accept and reject offer one entry per open request (the page opens its dialog). */
@@ -383,12 +403,23 @@ function bookingRequestItems(input: PaletteSectionInput): PaletteContextAction[]
   const requests = (input.records.bookingRequests ?? []).map((request) => ({
     id: request.id,
     label: `${request.customerName} · ${request.plate}`,
+    separateAllowed: request.openOrder?.separateAllowed,
   }))
   const workshop = input.translations.workshop
   return mapRegistryActionsToPalette(
     createBookingRequestActions(workshop),
     input.access,
-    { id: 'booking-requests', requests },
+    {
+      id: 'booking-requests',
+      requests,
+      decided: (input.records.decidedBookingRequests ?? [])
+        .filter((request) => !request.anonymized)
+        .map((request) => ({
+          id: request.id,
+          label: `${request.customerName} · ${request.plate}`,
+          hold: request.retentionHold,
+        })),
+    },
     input.runContexts.workshop,
     () => workshop('bookingRequests.title'),
   )
@@ -407,6 +438,19 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
 }
 
+/** The "who had the car" page: print the answer on screen and export the chosen vehicle's loans. */
+function loanerHistoryItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const vehicleId = new URLSearchParams(window.location.search).get(LOANER_VEHICLE_SEARCH_PARAM)
+  return mapRegistryActionsToPalette(
+    createLoanerHistoryActions(workshop),
+    input.access,
+    { vehicleId, hasAnswer: isWhoHadAnswerShown() },
+    {},
+    () => workshop('loaner.whoHad.title'),
+  )
+}
+
 /** The tote slip page: prints the slip like its page button. */
 function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
   const label = input.translations.workshop('toteSlip.print')
@@ -422,7 +466,8 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, addVehicle, privacy, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const customerActions = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, privacy, grant, revoke, merge } = customerActions
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -451,6 +496,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     }),
   })) : []
 
+  const record = { ...customer, erasure: input.records.customerErasure ?? null }
   return buildCustomerPaletteContextActions(
     [
       ...createCustomerRowActions(input.translations.customers),
@@ -458,13 +504,18 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
       addVehicle,
       privacy,
+      ...createCustomerGdprActions(input.translations.customers),
       grant,
       revoke,
+      customerActions.setAdvertisingBlock,
+      customerActions.removeAdvertisingBlock,
+      customerActions.liftPrivacyObjection,
+      merge,
       actions.create,
       ...noteGroups,
     ],
     input.access,
-    customer,
+    record,
     context,
     input.translations.nav,
   )
@@ -475,7 +526,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicle) return []
   const t = input.translations.vehicles
   const context = input.runContexts.vehicle
-  const { edit, startService, changeCustomer, addParty, addNotice, back, copyVin } = createVehiclePageActions(t)
+  const { edit, startService, changeCustomer, addParty, addCampaign, addNotice, back, copyVin } = createVehiclePageActions(t)
   const onEnd = context.onEndParty
   const activeParties = input.records.vehicleParties?.filter((party) => party.is_active) ?? []
   const endAction = createVehiclePartyEndAction(t)
@@ -498,7 +549,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
     ...buildVehiclePaletteContextActions(
       [
         ...createVehicleRowActions(t),
-        edit, startService, changeCustomer, addParty, addNotice,
+        edit, startService, changeCustomer, addParty, addCampaign, addNotice,
         ...(context.pathname === APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id) ? [back] : []),
       ],
       input.access,
@@ -604,7 +655,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     purchaseOrder.status,
   )
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.reverseReceipt, actions.correctReceipt, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,
@@ -644,9 +695,11 @@ const PALETTE_ITEMS: Record<
   tyre_set: tyreSetItems,
   loaner_vehicle: loanerVehicleItems,
   loaner_booking: loanerBookingItems,
+  loaner_history: loanerHistoryItems,
   pick_tote_slip: toteSlipItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
+  credit_note_request: () => [],
   sales_order: salesOrderItems,
   purchase_order: purchaseOrderItems,
   vendor: vendorItems,
@@ -672,6 +725,7 @@ const PALETTE_ITEMS: Record<
   hr_leave: () => [],
   hr_employee: () => [],
   workshop_holiday: () => [],
+  import_job: () => [],
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {

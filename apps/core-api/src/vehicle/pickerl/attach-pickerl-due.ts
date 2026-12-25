@@ -1,4 +1,7 @@
-import { computePickerlDue } from './compute-pickerl-due.js';
+import {
+  AUSTAUSCHPLAKETTE_WARNING_CODE,
+  computePickerlDue,
+} from './compute-pickerl-due.js';
 import { computePickerlNextSuggestion } from './compute-pickerl-next-suggestion.js';
 import {
   selectPickerlComputationRecords,
@@ -8,6 +11,7 @@ import {
 
 type VehicleWithPickerlFields = {
   first_registration_date?: Date | string | null;
+  pickerl_annual?: boolean;
   inspection_records?: PickerlRecordSourceRow[];
   pickerl_barriers?: PickerlBarrierFlags;
 };
@@ -35,14 +39,23 @@ export function attachPickerlDue<T extends VehicleWithPickerlFields>(
   );
   const latestRecord = orderedRecords[orderedRecords.length - 1];
   const base = computePickerlDue(
-    { first_registration_date: vehicle.first_registration_date },
+    {
+      first_registration_date: vehicle.first_registration_date,
+      pickerl_annual: vehicle.pickerl_annual,
+    },
     selection.records,
     onDate,
   );
+  // No Austauschplakette after a heavy defect (negative result without a later positive one).
+  const warnings = pickerl_barriers?.negativeBarrier
+    ? base.warnings.filter(
+        (warning) => warning.code !== AUSTAUSCHPLAKETTE_WARNING_CODE,
+      )
+    : base.warnings;
   const pickerl_due = {
     ...base,
     status: selection.forceUnknown ? 'UNKNOWN' : base.status,
-    warnings: [...base.warnings, ...selection.extraWarnings],
+    warnings: [...warnings, ...selection.extraWarnings],
     last_inspected_on: formatInspectionDate(latestRecord?.inspected_on),
     next_suggestion: computePickerlNextSuggestion(
       vehicle.first_registration_date
@@ -50,6 +63,8 @@ export function attachPickerlDue<T extends VehicleWithPickerlFields>(
         : null,
       orderedRecords,
       onDate,
+      null,
+      vehicle.pickerl_annual,
     ),
   };
   return {

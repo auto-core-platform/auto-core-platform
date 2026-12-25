@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, WorkshopOrderPurpose } from '@prisma/client';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
 import type { WorkshopCheckInPdfEmbeddedMedia } from './workshop-pdf-check-in.assets.js';
 
@@ -18,6 +18,7 @@ export type WorkshopOrderForPdf = {
   id: string;
   order_number: string;
   status: string;
+  purpose: WorkshopOrderPurpose;
   odometer: number | null;
   fuel_level: number | null;
   reported_issue: string | null;

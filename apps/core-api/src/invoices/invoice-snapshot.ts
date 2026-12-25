@@ -1,3 +1,4 @@
+import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import {
   CustomerType,
   InvoiceTaxMode,
@@ -79,7 +80,10 @@ export type InvoiceSnapshot = {
   currency?: 'EUR';
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   document_kind?: 'INVOICE' | 'CREDIT_NOTE';
-  credit_title?: 'Stornorechnung' | 'Rechnungskorrektur';
+  credit_title?:
+    'Stornorechnung' | 'Rechnungskorrektur' | 'Storno der Gutschrift';
+  /** AUT-2954: set on the "Storno der Gutschrift" only. */
+  reversed_credit_note?: { number: string; date: string };
   original_document?: {
     id: string;
     number: string;
@@ -154,7 +158,7 @@ export const buildInvoiceSnapshot = (
       : null,
 
     items: invoice.items.map((item) => ({
-      description: item.description,
+      description: descriptionWithTaxReason(item.description, item.tax_reason),
       quantity: decimalToString(item.quantity),
       unit_price: decimalToString(item.unit_price),
       tax_rate: decimalToString(item.tax_rate),

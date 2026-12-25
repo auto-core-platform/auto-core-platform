@@ -7,6 +7,7 @@ import {
 } from './mcp-tool-handler.spec.support.js';
 import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 describe('generate_weekly_report_pdf MCP tool', () => {
   const context = HANDLER_SPEC_CONTEXT;
@@ -51,6 +52,7 @@ describe('generate_weekly_report_pdf MCP tool', () => {
       writePipeline as unknown as McpWritePipelineService,
       pendingActionExecutors as never,
       {} as never,
+      passThroughCostVisibility,
     );
   });
 

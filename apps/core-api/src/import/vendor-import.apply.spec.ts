@@ -192,4 +192,46 @@ describe('vendor-import.apply', () => {
     });
     expect(data.address_zip).toBeUndefined();
   });
+
+  it.each([false, true])(
+    'keeps stored brands for an empty brand list (fill_empty_only %p)',
+    async (fillEmptyOnly) => {
+      const tx = createTxMock();
+      const stored = {
+        id: 'vendor-1',
+        name: 'Old',
+        account_number: '70001',
+        email: null,
+        supportedBrands: [{ id: 1 }],
+      };
+      tx.vendor.findFirst.mockResolvedValue(stored);
+      tx.vendor.update.mockResolvedValue(stored);
+
+      await applyVendorImportRow(
+        tx as unknown as Prisma.TransactionClient,
+        {
+          ...ctx,
+          job: {
+            ...ctx.job,
+            options_json: { fill_empty_only: fillEmptyOnly },
+          },
+        },
+        {
+          row_no: 1,
+          action: ImportRowAction.UPDATE,
+          entity_id: 'vendor-1',
+          external_id: 'V-001',
+          normalized_json: {
+            external_id: 'V-001',
+            name: 'Old',
+            account_number: '70001',
+            brand_ids: [],
+          },
+        },
+      );
+
+      const data = tx.vendor.update.mock.calls[0]?.[0].data;
+      expect(data.supportedBrands).toBeUndefined();
+    },
+  );
 });

@@ -1,4 +1,6 @@
 import { test, expect, type Locator } from '@playwright/test'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import {
   DE_WORKSHOP,
@@ -195,6 +197,8 @@ test.describe('Blueprint: Workshop Board', () => {
                 customer: { id: 'cust-5', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
                 vehicle: { id: 'veh-5', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
                 completedAt: new Date().toISOString(),
+                status: 'COMPLETED',
+                invoiceState: 'NONE',
               },
             ],
           }),
@@ -211,6 +215,56 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('board-column-unassigned')).not.toContainText('WO-2026-0005')
 
       await testInfo.attach(`board-completed-section-de-${viewport.width}`, {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors, 'no console or network errors').toEqual([])
+    })
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`AUT-3738 WHEN finished cars have no, a draft, an open or a paid invoice THEN each card names the state (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize(viewport)
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      const states = [
+        ['NONE', 'Keine Rechnung', 'COMPLETED'],
+        ['DRAFT', 'Entwurf', 'COMPLETED'],
+        ['OPEN', 'Rechnung offen', 'INVOICED'],
+        ['PAID', 'Bezahlt', 'INVOICED'],
+      ] as const
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+        route.fulfill({
+          json: {
+            data: [],
+            completed: states.map(([invoiceState, , status], index) => ({
+              id: `ws-state-${invoiceState}`,
+              orderNumber: `WO-2026-008${index}`,
+              customer: null,
+              vehicle: { id: `veh-${index}`, make: 'Skoda', model: 'Fabia', year: 2019, plate: `MD-10${index}AB` },
+              completedAt: new Date().toISOString(),
+              status,
+              invoiceState,
+            })),
+          },
+        }),
+      )
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+      for (const [invoiceState, label] of states) {
+        await expect(page.getByTestId(`board-completed-invoice-ws-state-${invoiceState}`)).toHaveText(label)
+      }
+      const section = page.getByTestId('board-column-completed')
+      // The column is there in "Nach Arbeitsplatz" too, not only in the default view.
+      await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
+      await expect(section.getByTestId('board-completed-invoice-ws-state-DRAFT')).toBeVisible()
+      await section.scrollIntoViewIfNeeded()
+      await testInfo.attach(`board-pickup-invoice-states-de-${viewport.width}`, {
         body: await section.screenshot(),
         contentType: 'image/png',
       })
@@ -257,14 +311,17 @@ test.describe('Blueprint: Workshop Board', () => {
         tasks: [{ id: 't-9', title: 'Bremsen', status: 'WAITING_CUSTOMER', mechanicId: null, lineItems: [] }],
       }),
       statusOrder('st-6', 'WO-2026-0006', { status: 'COMPLETED' }),
+      statusOrder('st-10', 'WO-2026-0010', { status: 'INTAKE', estimateState: 'PENDING' }),
+      // Planned appointment with unpicked parts: stays planned (AUT-3746).
+      statusOrder('st-11', 'WO-2026-0011', { status: 'SCHEDULED', partsStatus: 'WAITING' }),
       statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
-      // COMPLETED with a draft invoice: not in the pickup section, so the lane keeps it (AUT-2648).
-      statusOrder('st-8', 'WO-2026-0008', { status: 'COMPLETED', hasDraftInvoice: true }),
+      // COMPLETED with a draft invoice and already handed over: not in the pickup section, so the lane keeps it.
+      statusOrder('st-8', 'WO-2026-0008', { status: 'COMPLETED', handedOver: true }),
     ]
 
     /**
-     * Like the real API: INVOICED orders only come back when `includeDone=true` is asked for (status view). COMPLETED,
-     * uninvoiced orders are never in `data`, only in `completed` (pickup section), so they show exactly once (AUT-2648).
+     * Like the real API: INVOICED orders in `data` only come back when `includeDone=true` is asked for (status view).
+     * Cars in the pickup section (`completed`) are never also in `data`, so they show exactly once (AUT-2648).
      */
     async function setup(page: import('@playwright/test').Page, failBoard = false, empty = false) {
       const boardUrls: string[] = []
@@ -281,7 +338,7 @@ test.describe('Blueprint: Workshop Board', () => {
         const data = empty
           ? []
           : statusOrders.filter((order) => (order.status === 'COMPLETED'
-              ? includeDone && order.hasDraftInvoice === true
+              ? includeDone && order.handedOver === true
               : order.status !== 'INVOICED' || includeDone))
         const completed = empty
           ? []
@@ -292,6 +349,8 @@ test.describe('Blueprint: Workshop Board', () => {
                 customer: { id: 'cust-6', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
                 vehicle: { id: 'veh-6', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
                 completedAt: new Date().toISOString(),
+                status: 'COMPLETED',
+                invoiceState: 'NONE',
               },
             ]
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data, completed }) })
@@ -299,7 +358,7 @@ test.describe('Blueprint: Workshop Board', () => {
       return boardUrls
     }
 
-    test('WHEN "Nach Status" is chosen THEN the URL carries view=status and Wartet lists parts and approval waits', async ({ page }, testInfo) => {
+    test('WHEN "Nach Status" is chosen THEN the URL carries view=status and Wartet lists estimate, parts and approval waits', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.addInitScript(() => window.localStorage.removeItem('workshop-board-view-mode'))
       const boardUrls = await setup(page)
@@ -310,8 +369,11 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page).toHaveURL(/[?&]view=status/)
 
       const waiting = page.getByTestId('board-column-waiting')
-      await expect(waiting.getByText('WO-2026-0003')).toBeVisible()
+      // Unpicked parts alone are no wait (AUT-3746).
+      await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0003')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0004')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0010')).toBeVisible()
+      await expect(page.getByTestId('board-column-scheduled').getByText('WO-2026-0011')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0009')).toBeVisible()
       await expect(waiting.getByText('WO-2026-0005')).toHaveCount(0)
       await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0005')).toBeVisible()
@@ -322,7 +384,7 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0006')).toHaveCount(1)
       await expect(page.getByText('WO-2026-0006')).toHaveCount(1)
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0007')).toHaveCount(0)
-      // Completed with a draft invoice is not "abholbereit", so it stays in the lane and never vanishes.
+      // A handed-over car is not "abholbereit"; it stays in the lane of the day.
       await expect(page.getByTestId('board-column-done').getByText('WO-2026-0008')).toHaveCount(1)
       await expect(page.getByTestId('board-column-completed').getByText('WO-2026-0008')).toHaveCount(0)
       await expect(waiting.getByText('WO-2026-0007')).toHaveCount(0)
@@ -366,11 +428,68 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(card.getByRole('button')).toHaveCount(2)
       await expect(card.getByTestId('parts-status-st-3')).toBeVisible()
       await expect(card.locator('[data-dnd-grip-handle]')).toHaveCount(0)
+      await expect(page.getByTestId('order-card-waiting-reason-st-10')).toHaveText('Grund: KVA ausstehend')
+      await expect(page.getByTestId('order-card-waiting-reason-st-4')).toHaveText('Grund: Teile fehlen')
+      await expect(page.getByTestId('order-card-waiting-reason-st-9')).toHaveText('Grund: Pause: Kunde')
       await testInfo.attach('status-view-readonly-de-1920', {
         body: await page.getByTestId('board-column-waiting').screenshot(),
         contentType: 'image/png',
       })
     })
+
+    for (const locale of ['de', 'en'] as const) {
+      test(`WHEN the waiting hint is opened THEN it states the rule (${locale}, AUT-3746)`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+        await page.setViewportSize({ width: 375, height: 812 })
+        await setup(page)
+        const messages = locale === 'de' ? deWorkshop : enWorkshop
+        await new AutoCorePage(page, messages.board.title).navigate('/workshop/board?view=status')
+        const waiting = page.getByTestId('board-column-waiting')
+        await waiting.scrollIntoViewIfNeeded()
+        await expect(page.getByTestId('order-card-waiting-reason-st-10')).toContainText(
+          messages.orderCard.waitingReasons.estimatePending,
+        )
+        await testInfo.attach(`status-view-waiting-reason-${locale}-375`, {
+          body: await waiting.screenshot(),
+          contentType: 'image/png',
+        })
+        await waiting.getByRole('button', { name: messages.board.statusWaitingHintAria }).click()
+        await expect(page.getByText(messages.board.statusWaitingHint)).toBeVisible()
+        await testInfo.attach(`status-view-waiting-hint-${locale}-375`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
+
+    for (const decision of ['APPROVED', 'DECLINED'] as const) {
+      test(`WHEN the sent estimate is ${decision} THEN the order leaves Wartet (AUT-3746)`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await setup(page)
+        let estimateState: string = 'PENDING'
+        await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+          route.fulfill({
+            json: { data: [statusOrder('st-10', 'WO-2026-0010', { status: 'INTAKE', estimateState })], completed: [] },
+          }),
+        )
+        await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+        await expect(page.getByTestId('board-column-waiting').getByText('WO-2026-0010')).toBeVisible()
+
+        estimateState = decision
+        await page.reload()
+
+        await expect(page.getByTestId('board-column-intake').getByText('WO-2026-0010')).toBeVisible()
+        await expect(page.getByTestId('board-column-waiting').getByText('WO-2026-0010')).toHaveCount(0)
+        await expect(page.getByTestId('order-card-waiting-reason-st-10')).toHaveCount(0)
+        await testInfo.attach(`status-view-estimate-${decision.toLowerCase()}-de-1920`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
 
     test('WHEN the board has no orders THEN all five lanes show the empty text', async ({ page }, testInfo) => {
       await setup(page, false, true)

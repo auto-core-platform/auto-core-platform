@@ -27,7 +27,11 @@ describe('WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS skipIf', () => {
   ])('for %s with route guard flag %s skips: %s', (url, flag, expected) => {
     expect(
       skipIf(
-        contextFor({ originalUrl: url, workshopEstimatePreviewThrottle: flag }),
+        contextFor({
+          originalUrl: url,
+          previewThrottles:
+            flag && new Set([WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS.name]),
+        }),
       ),
     ).toBe(expected);
   });

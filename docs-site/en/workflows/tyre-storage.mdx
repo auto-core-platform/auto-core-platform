@@ -5,7 +5,7 @@ description: "Store customer tyre sets, record tyre measurements, and check thei
 
 **Tyre storage** tracks tyre sets per customer vehicle: storage location, check-in and check-out, and due dates for seasonal changeover. The **Tyre report** shows the latest recorded tyre measurement with an evaluation for each wheel.
 
-Owners, administrators, and advisors can check sets in and out. Mechanics can view tyre sets, inspect their condition, and record measurements, but cannot check sets in or out.
+Owners, administrators, and advisors can check sets in and out. Mechanics search their own site under **Storage** by plate, bin or TS number and can check sets in and out, move them, inspect their condition, and record measurements. Disposal and the storage fee stay with the office.
 
 | Task | Where you work |
 | --- | --- |
@@ -78,7 +78,7 @@ On the workshop order, **Take tyre photo** stores the photo for that wheel posit
 
     **Store tyre set** is one dialog with sections **Set**, **Measurement**, and **Storage**: steps on the phone, one page with anchors on desktop, and a single **Check in** button. Under **Bin**, a **Next free bin: …** button suggests the next free bin; a click fills it in. You can also start from the customer card: **Tyre storage** → **Store tyre set**. After saving, the tyre set detail opens. **Ctrl+K** offers **Store tyre set**. On the vehicle, chips for stored sets show the bin and **Swap** with the date.
 
-    **Due for swap** groups by **Today**, **Tomorrow**, **Day after tomorrow**, **Later** and **No appointment**, with **Urgent** or **Borderline** and an **Appt.** link to the order. Planner blocks show the rack and **Urgent**.
+    **Due for swap** groups by **Today**, **Tomorrow**, **Day after tomorrow**, **Later** and **No appointment**, with **Urgent** or **Borderline** and an **Appt.** link to the order. Planner blocks show the rack and **Urgent**. **Send reminder** shows a preview first. Each customer gets one email listing all selected sets. Skipped with a reason: customers with a booked appointment, with a full block, reminded within the last 14 days, and customers without an email address or consent.
 
     With no rack, the picker says **No tyre rack created yet.** and **Create location**. Create type **Customer storage** under [Storage locations](/en/settings/storage-locations).
   </Accordion>

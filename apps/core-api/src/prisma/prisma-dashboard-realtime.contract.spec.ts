@@ -13,9 +13,17 @@ import {
 
 /**
  * Exhaustive on purpose: a new DashboardEntityType without a model here fails the typecheck (AUT-2508). ESTIMATE is
- * the one type with no model: it is emitted explicitly after commit by EstimateRealtimeService, never by the extension.
+ * emitted explicitly after commit by EstimateRealtimeService, and
+ * WORKSHOP_CAPACITY is a signal derived from several models (prisma-dashboard-realtime.capacity.spec.ts);
+ * LEGACY_OPEN_ITEM_SNAPSHOT is emitted once per publish by the import handler (AUT-2985).
  */
-const MODEL_BY_TYPE: Record<Exclude<DashboardEntityType, 'ESTIMATE'>, string> = {
+const MODEL_BY_TYPE: Record<
+  Exclude<
+    DashboardEntityType,
+    'ESTIMATE' | 'WORKSHOP_CAPACITY' | 'LEGACY_OPEN_ITEM_SNAPSHOT'
+  >,
+  string
+> = {
   PURCHASE_ORDER: 'PurchaseOrder',
   PURCHASE_INVOICE: 'PurchaseInvoice',
   WORKSHOP_ORDER: 'WorkshopOrder',

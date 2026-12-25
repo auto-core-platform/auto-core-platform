@@ -58,6 +58,9 @@ export class PurchaseInvoiceLineResponseDto {
   @ApiProperty({ enum: PurchaseTaxCode, enumName: 'PurchaseTaxCode' })
   tax_code!: PurchaseTaxCode;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  export_tax_rate?: number | null;
+
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
 }
@@ -74,6 +77,11 @@ export class PurchaseInvoicePaymentUserDto {
 
   @ApiProperty()
   email!: string;
+}
+
+export class PurchaseInvoicePaymentCreditNoteDto {
+  @ApiProperty()
+  credit_number!: string;
 }
 
 export class PurchaseInvoicePaymentResponseDto {
@@ -98,6 +106,14 @@ export class PurchaseInvoicePaymentResponseDto {
     nullable: true,
   })
   recorded_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentCreditNoteDto,
+    required: false,
+    nullable: true,
+    description: 'Set when the row is a supplier credit offset (AUT-2779).',
+  })
+  vendor_credit_note?: PurchaseInvoicePaymentCreditNoteDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   cancelled_at?: Date | null;
@@ -128,6 +144,20 @@ export class PurchaseInvoiceDocumentResponseDto {
 
   @ApiProperty({ type: String, example: '2026-12-09T10:00:00.000Z' })
   uploadedAt!: Date;
+}
+
+export class PurchaseInvoiceRefDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  invoice_number?: string | null;
+
+  @ApiProperty()
+  vendor_invoice_number!: string;
+
+  @ApiProperty({ required: false })
+  invoice_date?: Date;
 }
 
 export class PurchaseInvoiceResponseDto {
@@ -183,6 +213,16 @@ export class PurchaseInvoiceResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    example: '2.00',
+    description:
+      'Skonto still to be had while the deadline runs (list rows only); null after a payment.',
+  })
+  skonto_amount?: string | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 
@@ -200,6 +240,22 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: String, example: '100.00' })
   open_amount!: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '83.33',
+    description: 'Net total of the lines (list rows only).',
+  })
+  net_amount?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '16.67',
+    description: 'VAT: total minus net (list rows only).',
+  })
+  tax_amount?: string;
 
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
@@ -231,6 +287,29 @@ export class PurchaseInvoiceResponseDto {
     description: 'Original supplier document (detail only).',
   })
   document?: PurchaseInvoiceDocumentResponseDto | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Original bill reversed by this counter-entry (AUT-2878).',
+  })
+  reverses_invoice_id?: string | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceRefDto,
+    required: false,
+    nullable: true,
+    description: 'Summary of the reversed bill (detail only).',
+  })
+  reverses_invoice?: PurchaseInvoiceRefDto | null;
+
+  @ApiProperty({
+    type: () => [PurchaseInvoiceRefDto],
+    required: false,
+    description: 'Counter-entries reversing this bill (detail only).',
+  })
+  reversals?: PurchaseInvoiceRefDto[];
 
   @ApiProperty()
   createdAt!: Date;
@@ -305,6 +384,12 @@ export class PurchaseInvoiceSummaryResponseDto {
 
   @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
   due_soon!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  skonto!: PurchaseInvoiceSummaryBucketDto;
+
+  @ApiProperty({ type: () => PurchaseInvoiceSummaryBucketDto })
+  pay_week!: PurchaseInvoiceSummaryBucketDto;
 }
 
 export class PurchaseTaxPolicyResponseDto {

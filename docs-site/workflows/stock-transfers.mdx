@@ -17,6 +17,12 @@ Lager, Serviceberater und Administratoren legen Umlagerungen an. Mechaniker verb
   <Step title="Versenden und empfangen">
     Markieren Sie versendete Mengen, wenn die Ware losgeht. Am Zielstandort den Empfang bestätigen. Bei Erfolg zeigt ein Toast **Ware empfangen** und die Positionsliste spiegelt den Empfang wider; schlägt der Vorgang fehl, zeigt ACP **Umlagerung konnte nicht empfangen werden**.
   </Step>
+  <Step title="Rückbuchen und annehmen">
+    **Nicht empfangene zurückbuchen** startet den Rückweg (außer beim Grund **Nicht angekommen**, siehe nächster Schritt): Die Ware zählt als unterwegs und ist noch nicht verfügbar. Bei **Falsch geliefert** können Sie Teilenummer oder Freitext zum gelieferten Teil erfassen. Der Quellstandort bestätigt mit **Rückware angekommen?** die Ankunft und wählt je Position **Zurück ins Regal** (mit Lagerplatz) oder **Beschädigt, gesperrt**. Transportschäden werden immer gesperrt. Gesperrte Ware ist nicht frei verfügbar. Ist erst ein Teil angekommen, wählen Sie die fehlende Position ab; sie bleibt unterwegs. Der **Verlauf** zeigt die Meldung des Rückwegs und die Annahme getrennt, jeweils mit Name und Zeit.
+  </Step>
+  <Step title="Nicht angekommen klären">
+    Meldet der Zielstandort über **Nicht empfangene zurückbuchen** den Grund **Nicht angekommen**, wird nichts zurückgebucht: Die Menge bleibt unterwegs und ist an keinem Standort verfügbar. Der Quellstandort findet die offene Klärung unter **Zu erledigen** und wählt **Doch gefunden, zurück ins Regal** oder **Verlust ausbuchen** (mit Grund; braucht das Recht für Bestandskorrekturen). Die Verlustbuchung trägt Wert, Grund und Bezug zur Umlagerung. Fehlt ein Wert, hinterlegen Sie zuerst einen Einkaufspreis beim Artikel.
+  </Step>
   <Step title="Lagerplätze je Position">
     In der Positionsliste einer Umlagerung sehen Sie **Quell-Lagerplatz** und **Ziel-Lagerplatz** je Zeile (auch auf dem Smartphone unter den Mengen). **Packzettel drucken** (freigegeben oder versendet, Quellstandort) und **Lieferschein drucken** (ab Versand) erzeugen das PDF. **Stornieren** stoppt eine eigene Umlagerung vor dem Versand: **Umlagerung stornieren?** mit **Grund (optional)**; der Grund steht danach als **Stornierungsgrund** in der Umlagerung. **Ablehnen** öffnet **Umlagerungsanfrage ablehnen?** mit **Grund** (**Nicht vorrätig**, **Selbst benötigt**, **Falsches Teil**).
   </Step>

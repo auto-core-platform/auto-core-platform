@@ -30,6 +30,7 @@ import {
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { hasUnfinishedPayment } from './settlement-provider.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   assertSiteReadAccess,
@@ -207,7 +208,8 @@ export class CustomerCreditMovementService {
         target.legal_entity_id !== source.legal_entity_id ||
         !isSettleable(target.status) ||
         targetBalance.pending.gt(0) ||
-        !targetBalance.outstanding.gt(0)
+        !targetBalance.outstanding.gt(0) ||
+        (await hasUnfinishedPayment(tx, ctx.tenantId, target.id))
       ) {
         throw transferConflict(
           TRANSFER_ERROR_CODES.CREDIT_OFFSET_TARGET_INVALID,

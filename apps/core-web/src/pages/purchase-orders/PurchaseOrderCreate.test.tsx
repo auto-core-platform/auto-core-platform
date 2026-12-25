@@ -113,4 +113,64 @@ describe('PurchaseOrderCreate vendor search', () => {
     renderPage('/purchase-orders/new?vendorId=foreign')
     expect(await screen.findByRole('button', { name: 'Bestellung anlegen' })).toBeDisabled()
   })
+
+  describe('with a vendor from the vendor file (AUT-3704)', () => {
+    const search = () => screen.getByRole('combobox', { name: 'Lieferant' })
+    const marked = () => screen.getAllByRole('option').filter((row) => row.getAttribute('data-selected') === 'true')
+    const enter = () => fireEvent.keyDown(search(), { key: 'Enter' })
+    const open = async () => {
+      renderPage('/purchase-orders/new?vendorId=vendor-3')
+      await screen.findByRole('button', { name: 'Bestellung anlegen' })
+    }
+    const createdFor = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Bestellung anlegen' }))
+      await screen.findByText('order-list')
+      return takeQueuedPurchaseOrderCreate()?.vendorId
+    }
+
+    it('marks only that vendor and names it above the create button', async () => {
+      await open()
+      expect(marked()).toHaveLength(1)
+      expect(marked()[0]).toHaveTextContent('Birner')
+      expect(screen.getByTestId('po-create-vendor')).toHaveTextContent('Lieferant: Birner')
+    })
+
+    it('marks the "recently used" row once when the vendor is listed twice', async () => {
+      window.localStorage.setItem('purchase-order-recent-vendors', JSON.stringify(['vendor-3']))
+      await open()
+      expect(marked()).toEqual([screen.getAllByRole('option')[0]])
+    })
+
+    it('Enter without a search text keeps the preselection, even with the pointer on another row', async () => {
+      await open()
+      fireEvent.pointerMove(screen.getByText('Bosch Automotive'))
+      enter()
+      expect(await createdFor()).toBe('vendor-3')
+    })
+
+    it('marks the vendor again after the search is cleared', async () => {
+      await open()
+      fireEvent.change(search(), { target: { value: 'Mahle' } })
+      expect(marked()[0]).toHaveTextContent('Mahle Filter')
+      fireEvent.change(search(), { target: { value: '' } })
+      expect(marked()).toHaveLength(1)
+      expect(marked()[0]).toHaveTextContent('Birner')
+      enter()
+      expect(await createdFor()).toBe('vendor-3')
+    })
+
+    it('Enter with a search text still picks the match', async () => {
+      await open()
+      fireEvent.change(search(), { target: { value: 'Mahle' } })
+      enter()
+      expect(await createdFor()).toBe('vendor-2')
+    })
+
+    it('Enter after an arrow key still picks the row moved to', async () => {
+      await open()
+      fireEvent.keyDown(search(), { key: 'ArrowUp' })
+      enter()
+      expect(await createdFor()).toBe('vendor-2')
+    })
+  })
 })

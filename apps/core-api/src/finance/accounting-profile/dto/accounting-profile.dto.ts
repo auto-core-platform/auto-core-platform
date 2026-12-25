@@ -142,6 +142,58 @@ export class MarginSchemeSerializerParamsDto {
   @IsString()
   @Matches(/^[0-9]{1,9}$/)
   vatAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 9,
+    description:
+      'Ledger account for the trade-in line of a margin-scheme sale (1 to 9 digits). Required to export such a sale.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  tradeInAccount?: string | null;
+}
+
+export class DatevPurchaseTaxKeysDto {
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  intraCommunity19?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  intraCommunity7?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  reverseCharge19?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  reverseCharge7?: string | null;
+}
+
+export class DatevSerializerParamsDto {
+  @ApiPropertyOptional({ type: DatevPurchaseTaxKeysDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DatevPurchaseTaxKeysDto)
+  purchaseTaxKeys?: DatevPurchaseTaxKeysDto;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  thirdCountryExpenseAccount?: string | null;
 }
 
 export class AccountingProfileSerializerParamsDto {
@@ -210,6 +262,12 @@ export class AccountingProfileSerializerParamsDto {
   @ValidateNested()
   @Type(() => BmdSerializerParamsDto)
   bmd?: BmdSerializerParamsDto;
+
+  @ApiPropertyOptional({ type: DatevSerializerParamsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DatevSerializerParamsDto)
+  datev?: DatevSerializerParamsDto;
 
   @ApiPropertyOptional({ type: MarginSchemeSerializerParamsDto })
   @IsOptional()

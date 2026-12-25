@@ -216,7 +216,7 @@ A key with a write scope keeps working for its read scopes when the flag is off.
 
 **Rotation with two secrets.**
 
-- An endpoint has at most **two active secrets**. Rotating adds a new secret and gives the old one an expiry (default 24 h, at most 7 days). While both are active, each delivery carries both signatures, separated by a space in `webhook-signature`, as Standard Webhooks allows. After expiry the old secret is deleted. A third secret cannot be added while two are active: **409 `WEBHOOK_SECRET_LIMIT_REACHED`**.
+- An endpoint has at most **two active secrets**. Rotating adds a new secret and gives the old one an expiry (default 24 h, at most 7 days). While both are active, each delivery carries both signatures, separated by a space in `webhook-signature`, as Standard Webhooks allows. After expiry the old secret is deleted. A third secret cannot be added while two are active: **409 `WEBHOOK_SECRET_LIMIT_REACHED`**, unless the request confirms that the previous one is invalidated now (AUT-3514).
 
 **Fan-out, retries, dead letter, auto-disable, replay.**
 
@@ -253,7 +253,7 @@ A key with a write scope keeps working for its read scopes when the flag is off.
 
 ### 11. Error codes
 
-New codes go into `client-safe-http-error-codes` and the public registry: `API_KEY_SCOPE_EXCEEDS_CREATOR`, `API_KEY_OWNER_LACKS_SCOPE`, `PUBLIC_API_WRITE_DISABLED`, `PUBLIC_API_WRITE_LEGAL_CONFIRMATION_REQUIRED`, `PUBLIC_API_PROPOSAL_LIMIT_REACHED`, `PUBLIC_API_APPOINTMENT_INVALID`, `PUBLIC_API_SLOT_UNAVAILABLE`, `PUBLIC_API_SITE_INVALID`, `IDEMPOTENCY_KEY_REQUIRED`, `WEBHOOKS_NOT_CONFIGURED`, `WEBHOOK_URL_NOT_ALLOWED`, `WEBHOOK_SECRET_LIMIT_REACHED`. The existing `MCP_COMMAND_IDEMPOTENCY_CONFLICT` and `MCP_COMMAND_IN_FLIGHT` are added to the client-safe list, since public clients now receive them.
+New codes go into `apps/core-api/src/common/errors/catalog/<module>.json` with `public: true`, followed by `npm run error-codes:generate`: `API_KEY_SCOPE_EXCEEDS_CREATOR`, `API_KEY_OWNER_LACKS_SCOPE`, `PUBLIC_API_WRITE_DISABLED`, `PUBLIC_API_WRITE_LEGAL_CONFIRMATION_REQUIRED`, `PUBLIC_API_PROPOSAL_LIMIT_REACHED`, `PUBLIC_API_APPOINTMENT_INVALID`, `PUBLIC_API_SLOT_UNAVAILABLE`, `PUBLIC_API_SITE_INVALID`, `IDEMPOTENCY_KEY_REQUIRED`, `WEBHOOKS_NOT_CONFIGURED`, `WEBHOOK_URL_NOT_ALLOWED`, `WEBHOOK_SECRET_LIMIT_REACHED`. The existing `MCP_COMMAND_IDEMPOTENCY_CONFLICT` and `MCP_COMMAND_IN_FLIGHT` are added to the client-safe list, since public clients now receive them.
 
 ### 12. Out of scope (v1)
 

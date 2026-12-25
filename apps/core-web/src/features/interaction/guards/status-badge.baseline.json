@@ -32,7 +32,6 @@
     "features/workshop/check-in/WorkshopCheckInFlow.tsx::tinted-tone",
     "features/workshop/components/WorkshopOrderPickDrawer.tsx::tinted-tone",
     "pages/agent/components/ApprovalsTab.proposalCard.tsx::tinted-tone",
-    "pages/agent/components/ApprovalsTab.tsx::tinted-tone",
     "pages/agent/components/DecisionShadowTab.tsx::tinted-tone",
     "pages/agent/components/TraceAuditDetailDialog.tsx::tinted-tone",
     "pages/mechanic/MechanicQueueStatus.tsx::tinted-tone",

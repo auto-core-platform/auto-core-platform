@@ -28,7 +28,8 @@ export interface CreateDraftInvoiceInput {
   estimateOverrideReason?: string
 }
 
-export function useCreateDraftInvoice() {
+/** `afterCreate` runs before the order refetch links the new draft, e.g. to store entered discounts on it. */
+export function useCreateDraftInvoice(afterCreate?: (created: CreateDraftInvoiceResponse) => Promise<void>) {
   const queryClient = useQueryClient()
     return useMutation({
     mutationKey: [...invoiceKeys.all, 'create-draft'],
@@ -42,11 +43,33 @@ export function useCreateDraftInvoice() {
       if (!response.ok) {
         await throwHttpError(response, i18n.t('common:apiErrors.invoices.createDraftFailed'))
       }
-      return response.json() as Promise<CreateDraftInvoiceResponse>
+      const created = (await response.json()) as CreateDraftInvoiceResponse
+      await afterCreate?.(created)
+      return created
     },
     onSuccess: (_invoice, input) => {
       const orderId = typeof input === 'string' ? input : input.orderId
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+    },
+  })
+}
+
+/** AUT-4049: reopens an invoiced order so that new lines can go on an additional invoice. */
+export function useStartSupplementaryBilling() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'supplementary-billing'],
+    mutationFn: async (orderId: string) => {
+      const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/supplementary-billing`, {
+        method: 'POST',
+      })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('workshop:billingNotice.supplementaryFailed'))
+      }
+    },
+    onSuccess: (_result, orderId) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
     },
@@ -79,6 +102,8 @@ export function useUpdateInvoiceDiscount() {
     },
     onSuccess: (invoice) => {
       queryClient.setQueryData(invoiceKeys.detail(invoice.id), invoice)
+      // The invoice list shows the same total as the draft.
+      queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
     },
   })
 }
@@ -203,16 +228,11 @@ export async function generateAndDownloadInvoicePdf(
 }
 
 
-export interface InvoicePreview {
-  html: string
-  draft: boolean
-}
-
-/** The customer document as HTML for a sandboxed frame. A draft is watermarked; nothing is stored. */
-export async function fetchInvoicePreview(invoiceId: string): Promise<InvoicePreview> {
+/** The customer document as PDF. A draft is watermarked; nothing is stored. */
+export async function fetchInvoicePreview(invoiceId: string): Promise<Blob> {
   const response = await fetchWithAuth(`${INVOICES_API}/${invoiceId}/preview`)
   if (!response.ok) {
     await throwHttpError(response, i18n.t('sales:invoices.detail.previewError'))
   }
-  return (await response.json()) as InvoicePreview
+  return response.blob()
 }

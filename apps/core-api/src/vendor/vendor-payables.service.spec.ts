@@ -44,6 +44,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
   const prisma = {
     vendor: { findFirst: jest.fn() },
     purchaseInvoice: { findMany: jest.fn(), count: jest.fn() },
+    vendorCreditNote: { findMany: jest.fn() },
   };
 
   beforeEach(async () => {
@@ -60,6 +61,36 @@ describe('VendorPayablesService (AUT-1841)', () => {
     }).compile();
     service = module.get(VendorPayablesService);
     prisma.vendor.findFirst.mockResolvedValue({ id: 'v1' });
+    prisma.vendorCreditNote.findMany.mockResolvedValue([]);
+  });
+
+  it('subtracts the open supplier credit and lists a vendor that only has credit (AUT-2779)', async () => {
+    prisma.purchaseInvoice.findMany.mockResolvedValue([
+      bill({ total_amount: '100.00' }),
+    ]);
+    prisma.vendorCreditNote.findMany.mockResolvedValue([
+      {
+        vendor_id: 'v1',
+        total_amount: '60.00',
+        offsets: [{ amount: '10.00', discount_amount: '0' }],
+      },
+      { vendor_id: 'v2', total_amount: '25.00', offsets: [] },
+    ]);
+
+    await expect(service.byVendor(NOW)).resolves.toEqual([
+      expect.objectContaining({
+        vendor_id: 'v1',
+        open_amount: '50.00',
+        credit_amount: '50.00',
+        open_count: 1,
+      }),
+      expect.objectContaining({
+        vendor_id: 'v2',
+        open_amount: '-25.00',
+        credit_amount: '25.00',
+        open_count: 0,
+      }),
+    ]);
   });
 
   it('sums open and overdue over all posted bills, minus payments and Skonto', async () => {
@@ -74,6 +105,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
     ]);
     await expect(service.forVendor('v1', NOW)).resolves.toEqual({
       open_amount: '943.20',
+      credit_amount: '0.00',
       overdue_amount: '763.20',
       open_count: 3,
       overdue_count: 1,
@@ -81,6 +113,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
     expect(prisma.purchaseInvoice.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: 't1',
       status: 'POSTED',
+      reverses_invoice_id: null,
+      reversals: { none: { status: { not: 'CANCELLED' } } },
       vendor_id: 'v1',
     });
   });
@@ -89,6 +123,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
     prisma.purchaseInvoice.findMany.mockResolvedValue([]);
     await expect(service.forVendor('v1', NOW)).resolves.toEqual({
       open_amount: '0.00',
+      credit_amount: '0.00',
       overdue_amount: '0.00',
       open_count: 0,
       overdue_count: 0,
@@ -126,6 +161,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
       {
         vendor_id: 'v1',
         open_amount: '100.00',
+        credit_amount: '0.00',
         overdue_amount: '100.00',
         open_count: 1,
         overdue_count: 1,
@@ -133,6 +169,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
       {
         vendor_id: 'v2',
         open_amount: '10.00',
+        credit_amount: '0.00',
         overdue_amount: '0.00',
         open_count: 1,
         overdue_count: 0,
@@ -146,6 +183,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
       invoice_number: 'ER-1',
       vendor_invoice_number: 'X-1',
       invoice_date: PAST,
+      reverses_invoice_id: null,
+      reversals: [],
       ...bill(),
       ...over,
     });
@@ -155,6 +194,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
         row({ id: 'a' }),
         row({ id: 'b', status: 'PAID' }),
         row({ id: 'c', status: 'DRAFT' }),
+        row({ id: 'd', reversals: [{ id: 'rev-1' }] }),
+        row({ id: 'e', reverses_invoice_id: 'a' }),
       ]);
       prisma.purchaseInvoice.count.mockResolvedValue(23);
       const page = await service.listInvoices(
@@ -173,6 +214,9 @@ describe('VendorPayablesService (AUT-1841)', () => {
           ['a', '100.00', true],
           ['b', '0.00', false],
           ['c', '0.00', false],
+          // A reversed bill and its counter-entry are settled, even past their due date (AUT-2878).
+          ['d', '0.00', false],
+          ['e', '0.00', false],
         ],
       );
       const args = prisma.purchaseInvoice.findMany.mock.calls[0][0];
@@ -190,6 +234,8 @@ describe('VendorPayablesService (AUT-1841)', () => {
         tenant_id: 't1',
         vendor_id: 'v1',
         status: 'POSTED',
+        reverses_invoice_id: null,
+        reversals: { none: { status: { not: 'CANCELLED' } } },
       });
     });
   });

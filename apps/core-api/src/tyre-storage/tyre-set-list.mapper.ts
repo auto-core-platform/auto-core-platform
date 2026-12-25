@@ -1,5 +1,11 @@
 import type { Prisma } from '@prisma/client';
 import type { TyreSetResponseDto } from './dto/tyre-set.dto.js';
+import { hasOtherHolder } from './tyre-set-owner.js';
+import { customerLabel } from '../search/providers/search-format.js';
+import {
+  billedStorageFeePeriod,
+  type StorageFeeState,
+} from './tyre-storage-fee.helpers.js';
 
 type TyreSetListRow = Prisma.TyreSetGetPayload<{
   include: {
@@ -7,14 +13,16 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
       select: {
         first_name: true;
         last_name: true;
+        company_name: true;
         phone: true;
         email: true;
       };
     };
-    vehicle: { select: { plate: true } };
+    vehicle: { select: { plate: true; customer_id: true } };
     location: { select: { code: true } };
   };
-}>;
+}> &
+  StorageFeeState;
 
 /** List-row mapping aligned with {@link TyreStorageService} list responses (no events). */
 export function toTyreSetListRowDto(
@@ -44,14 +52,15 @@ export function toTyreSetListRowDto(
     plannedSwapOn: row.planned_swap_on?.toISOString().slice(0, 10) ?? null,
     swapRemindedAt: row.swap_reminded_at?.toISOString() ?? null,
     binLabel: row.bin_label,
-    storageFeePeriod: row.storage_fee_period,
+    storageFeePeriod: billedStorageFeePeriod(row),
     ...(canReadCustomer
       ? {
-          customerName: `${row.customer.first_name} ${row.customer.last_name}`,
+          customerName: customerLabel(row.customer),
           customerPhone: row.customer.phone,
           customerEmail: row.customer.email,
         }
       : {}),
     vehiclePlate: row.vehicle?.plate ?? null,
+    otherHolder: hasOtherHolder(row.customer_id, row.vehicle?.customer_id),
   };
 }

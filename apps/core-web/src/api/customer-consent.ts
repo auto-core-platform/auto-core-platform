@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import { customerKeys } from './customers'
+import type { components } from './generated/openapi'
+
+export type ConsentTexts = components['schemas']['ConsentTextsResponseDto']
+export type ConsentGrantsPayload = components['schemas']['RecordConsentGrantsDto']
 
 export type CommunicationPreferenceRow = {
   channel: string
@@ -47,6 +51,10 @@ export const consentKeys = {
     ['customer-consent', 'history', customerId] as const,
   history: (customerId: string, controllerLegalEntityId?: string | null) =>
     ['customer-consent', 'history', customerId, controllerLegalEntityId ?? null] as const,
+  texts: (customerId: string, controllerLegalEntityId?: string | null) =>
+    ['customer-consent', 'texts', customerId, controllerLegalEntityId ?? null] as const,
+  /** In the consent family, so a signature event or a privacy command re-reads the block too (AUT-4333). */
+  advertisingBlock: (customerId: string) => ['customer-consent', 'advertising-block', customerId] as const,
 }
 
 function buildConsentUrl(
@@ -95,8 +103,50 @@ export function useCustomerCommunicationHistory(
   })
 }
 
-export function useRecordCommunicationEvent(customerId: string) {
+function useInvalidateConsent(customerId: string) {
   const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) }),
+      queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) }),
+      queryClient.invalidateQueries({ queryKey: consentKeys.advertisingBlock(customerId) }),
+      queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) }),
+    ])
+}
+
+/** Wording and version of the published privacy declaration template; read when the grant dialog opens (AUT-2832). */
+export function useCustomerConsentTexts(customerId: string, controllerLegalEntityId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: consentKeys.texts(customerId, controllerLegalEntityId),
+    queryFn: () =>
+      fetchJsonWithAuth<ConsentTexts>(
+        `/api/customers/${customerId}/consent-texts${
+          controllerLegalEntityId ? `?controller_legal_entity_id=${encodeURIComponent(controllerLegalEntityId)}` : ''
+        }`,
+        'Failed to load consent texts',
+      ),
+    enabled,
+    staleTime: 0,
+  })
+}
+
+export function useRecordConsentGrants(customerId: string) {
+  const invalidate = useInvalidateConsent(customerId)
+  return useMutation({
+    mutationKey: [...consentKeys.all, 'record-grants'],
+    mutationFn: (body: ConsentGrantsPayload) =>
+      fetchJsonWithAuth<unknown>(`/api/customers/${customerId}/consent-grants`, 'Failed to record consent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    // Also after a failure (stale revision, lost answer). Awaited, so the next save sends the current revision.
+    onSettled: () => invalidate(),
+  })
+}
+
+export function useRecordCommunicationEvent(customerId: string) {
+  const invalidate = useInvalidateConsent(customerId)
   return useMutation({
     mutationKey: [...consentKeys.all, 'record-event'],
     mutationFn: (body: Record<string, unknown>) =>
@@ -110,9 +160,7 @@ export function useRecordCommunicationEvent(customerId: string) {
         },
       ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) })
-      void queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) })
-      void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
+      void invalidate()
     },
   })
 }

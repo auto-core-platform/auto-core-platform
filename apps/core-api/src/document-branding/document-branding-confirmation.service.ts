@@ -16,6 +16,7 @@ import {
   startGraceForReleasedProfileLogos,
   validateIdempotencyKey,
 } from './document-branding-profile.rules.js';
+import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { validateDocumentBrandTheme } from './theme-v1.js';
 
 type DraftTheme = ReturnType<typeof validateDocumentBrandTheme>;
@@ -62,6 +63,13 @@ export class DocumentBrandingConfirmationService {
 
         const currentUser = await this.profiles.requireActiveUser(tenantId);
         const draftTheme = loadDraftTheme(profile);
+        // A confirmed letterhead is printed on every later document; a reset drops the draft.
+        if (!reset && draftTheme) {
+          assertPdfRenderableText([
+            draftTheme.headerText,
+            draftTheme.footerText,
+          ]);
+        }
         await requireReadyLogo(
           tx.documentBrandAsset,
           tenantId,

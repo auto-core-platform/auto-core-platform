@@ -1,3 +1,4 @@
+import { i18n } from '@/lib/i18n'
 import { estimateQueryRoots } from '@/api/estimate-query-keys'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from '@/api/client'
@@ -8,7 +9,6 @@ import { throwHttpError } from '@/lib/error-utils'
 export type WorkshopEstimate = components['schemas']['WorkshopEstimateResponseDto']
 export type WorkshopEstimateVersionSummary = components['schemas']['WorkshopEstimateVersionSummaryDto']
 export type WorkshopEstimateVersionDetail = components['schemas']['WorkshopEstimateVersionDetailDto']
-export type WorkshopEstimatePreview = components['schemas']['WorkshopEstimatePreviewDto']
 export type WorkshopEstimateOverrunWarning = components['schemas']['WorkshopEstimateOverrunWarningDto']
 export type WorkshopEstimateStatus = WorkshopEstimateVersionSummary['status']
 export type WorkshopEstimateListRow = components['schemas']['WorkshopEstimateListRowDto']
@@ -81,10 +81,13 @@ export function workshopEstimatePdfPath(versionId: string): string {
   return `${WORKSHOP_API}/estimates/${versionId}/pdf`
 }
 
-/** The unsent draft as the customer will see it: watermarked HTML for a sandboxed frame. Nothing is stored. */
-export async function fetchWorkshopEstimatePreview(versionId: string): Promise<WorkshopEstimatePreview> {
+/** The unsent draft as the customer will see it: a watermarked PDF. Nothing is stored. */
+export async function fetchWorkshopEstimatePreview(versionId: string): Promise<Blob> {
   const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview`)
-  return readJson<WorkshopEstimatePreview>(response, 'Vorschau konnte nicht erstellt werden.')
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t('workshop:estimateCard.previewError'))
+  }
+  return response.blob()
 }
 
 /** Polling check for the async PDF: the safe error text of the last render, or null. */
@@ -222,19 +225,22 @@ export function useSendWorkshopEstimateVersion() {
       versionId,
       notifyCustomerByEmail,
       signature,
+      expectedTotalGross,
     }: {
       orderId: string
       versionId: string
       notifyCustomerByEmail?: boolean
       /** Send with autosign (tablet or link); never together with the email flag. */
       signature?: SendWorkshopEstimateVersionBody['signature']
+      /** The gross total the advisor saw; the server refuses another one. */
+      expectedTotalGross?: string
     }) => {
-      // Without the flag the request has no body: the advisor records the send and nothing is emailed.
-      const body: SendWorkshopEstimateVersionBody | null = signature
-        ? { signature }
-        : notifyCustomerByEmail
-          ? { notifyCustomerByEmail: true }
-          : null
+      // Without any of the three the request has no body: the advisor records the send and nothing is emailed.
+      const fields: SendWorkshopEstimateVersionBody = {
+        ...(signature ? { signature } : notifyCustomerByEmail ? { notifyCustomerByEmail: true } : {}),
+        ...(expectedTotalGross ? { expectedTotalGross } : {}),
+      }
+      const body = Object.keys(fields).length > 0 ? fields : null
       const response = await fetchWithAuth(
         `${WORKSHOP_API}/estimates/${versionId}/send`,
         body
@@ -243,6 +249,8 @@ export function useSendWorkshopEstimateVersion() {
       )
       return readJson<WorkshopEstimateVersionDetail>(response, 'Kostenvoranschlag konnte nicht gesendet werden.')
     },
+    // A refused send may mean the shown total is outdated (AUT-3874): read it again.
+    onError: (_error, { orderId }) => invalidateEstimate(queryClient, orderId),
     onSuccess: (_version, { orderId, versionId }) => {
       void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.version(versionId) })
       return invalidateEstimate(queryClient, orderId)

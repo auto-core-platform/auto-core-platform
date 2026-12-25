@@ -15,7 +15,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  * - workshopEstimateApprovalToken: PublicEstimateApprovalLookup, one findFirst by token hash before any tenant context
  *   exists (ADR-0025 §7). The token row names its tenant. Every later query runs through PrismaService.
  * - landingDemoAccessRequest, landingDemoSignInGrant, publicRateLimitCounter: AUT-547 public landing demo flow
- *   (before tenant context; global abuse counters).
+ *   (before tenant context; global abuse counters). `publicRateLimitCounter` also counts online booking code mails
+ *   per recipient, keyed by an HMAC of the address (AUT-3783, ADR-0041 §4.1).
  * - site, siteMembership: AUT-547 demo user provisioning (membership on the landing demo tenant only); AUT-979
  *   session-site restore on a tenant change (always filtered by the new tenant id).
  * - notificationOutbox: AUT-547 outbox writes in the same transaction as demo access grants (tenant id on row).
@@ -79,7 +80,10 @@ export type SystemPrismaTransactionClient = Pick<
   };
   tenantRole: PrismaClient['tenantRole'];
   tenantMemberRoleAssignment: PrismaClient['tenantMemberRoleAssignment'];
-  /** Only for `acquireTenantAuthorizationLock` (AUT-867); no other raw SQL goes through the system client. */
+  /**
+   * Only for `acquireTenantAuthorizationLock` (AUT-867) and `lockEmployeeAttendance` (AUT-3003); no other raw
+   * SQL goes through the system client.
+   */
   $executeRaw: PrismaClient['$executeRaw'];
 };
 

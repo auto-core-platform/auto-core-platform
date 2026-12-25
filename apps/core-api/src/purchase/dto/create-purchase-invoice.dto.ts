@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsOptional,
   IsEnum,
+  IsIn,
   IsBoolean,
   Min,
   Max,
@@ -62,6 +63,12 @@ export class CreatePurchaseInvoiceLineDto {
   @IsEnum(PurchaseTaxCode)
   @IsOptional()
   taxCode?: PurchaseTaxCode;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, enum: [19, 7] })
+  @IsNumber()
+  @IsIn([19, 7])
+  @IsOptional()
+  exportTaxRate?: number | null;
 }
 
 export class CreatePurchaseInvoiceDto {

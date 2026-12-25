@@ -1,7 +1,8 @@
-import type {
-  BayKind,
-  WorkshopHoliday,
-  WorkshopOpeningHour,
+import {
+  LeaveDayPart,
+  type BayKind,
+  type WorkshopHoliday,
+  type WorkshopOpeningHour,
 } from '@prisma/client';
 import type {
   PlannerBayDto,
@@ -44,6 +45,7 @@ export type PlannerLeaveRow = {
   id: string;
   start_on: Date;
   end_on: Date;
+  day_part?: LeaveDayPart;
   employee: { id: string; name: string };
 };
 
@@ -169,5 +171,6 @@ function toEmployeeAway(leave: PlannerLeaveRow): PlannerEmployeeAwayDto {
     startOn: formatUtcDate(leave.start_on),
     endOn: formatUtcDate(leave.end_on),
     leaveId: leave.id,
+    dayPart: leave.day_part ?? LeaveDayPart.FULL,
   };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -13,7 +13,7 @@ import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport, type WorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { downloadCsv, serializeCsv } from '@/lib/csv'
+import { csvDecimal, downloadCsv, serializeCsv } from '@/lib/csv'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
@@ -24,7 +24,7 @@ import { ThroughputCard } from './workshop-kpi-throughput-card'
 import { KpiFilters, PartsTurnoverCard, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { KpiLaborSection } from './workshop-kpi-matrix-card'
 import { buildKpiMatrix, isMatrixReport, matrixMetricValue, matrixRowSums, type KpiMatrixMetric, type KpiPeriodMode } from './workshop-kpi-matrix'
-import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
+import { KpiCompareRangeNote, useKpiComparison, type KpiCompareMode } from './workshop-kpi-compare'
 import { KpiTiles } from './workshop-kpi-summary'
 import { KpiTargetsProvider, ReportTargetMissingHint } from './workshop-kpi-targets'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -90,19 +90,21 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
     row.period,
     row.period_start,
     row.period_end,
-    row.available_hours,
-    row.clocked_hours,
-    row.sold_hours,
-    row.labor_net_revenue,
-    row.parts_net_revenue,
-    row.fees_net_revenue,
-    row.utilisation_percent ?? '',
-    row.productivity_percent ?? '',
-    String(row.closed_orders),
-    row.average_net_revenue_per_order ?? '',
-    row.effective_hourly_rate ?? '',
-    row.revenue_per_clocked_hour ?? '',
-    String(row.open_labor_entry_count),
+    ...[
+      row.available_hours,
+      row.clocked_hours,
+      row.sold_hours,
+      row.labor_net_revenue,
+      row.parts_net_revenue,
+      row.fees_net_revenue,
+      row.utilisation_percent,
+      row.productivity_percent,
+      row.closed_orders,
+      row.average_net_revenue_per_order,
+      row.effective_hourly_rate,
+      row.revenue_per_clocked_hour,
+      row.open_labor_entry_count,
+    ].map(csvDecimal),
   ])
   return serializeCsv([headers, ...workRows])
 }
@@ -117,7 +119,7 @@ export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: Repor
       t('workshopKpi.csv.headers.turnover'),
       t('workshopKpi.csv.headers.unvaluedStockItems'),
     ],
-    [turnover.issued_cost, turnover.average_stock_value ?? '', turnover.turnover ?? '', String(turnover.unvalued_stock_item_count)],
+    [turnover.issued_cost, turnover.average_stock_value, turnover.turnover, turnover.unvalued_stock_item_count].map(csvDecimal),
   ]
   const slowMoverBlock = [
     [
@@ -130,8 +132,8 @@ export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: Repor
     ...turnover.slow_movers.map((part) => [
       part.sku,
       part.name,
-      part.quantity_on_hand,
-      part.stock_value ?? '',
+      csvDecimal(part.quantity_on_hand),
+      csvDecimal(part.stock_value),
       part.days_since_last_issue === null ? t('workshopKpi.never') : String(part.days_since_last_issue),
     ]),
   ]
@@ -142,7 +144,7 @@ export function serializeWorkshopKpiStockCsv(report: WorkshopKpiReport, t: Repor
 export function serializeWorkshopKpiMatrixCsv(report: WorkshopKpiReport, metric: KpiMatrixMetric, t: ReportsTranslate): string {
   const matrix = buildKpiMatrix(report)
   const total = t('workshopKpi.matrix.total')
-  const value = (sums: Parameters<typeof matrixMetricValue>[0]) => matrixMetricValue(sums, metric) ?? ''
+  const value = (sums: Parameters<typeof matrixMetricValue>[0]) => csvDecimal(matrixMetricValue(sums, metric))
   return serializeCsv([
     [t('workshopKpi.laborPerformance.columns.mechanic'), ...matrix.periods, total],
     ...matrix.lines.map((line) => [
@@ -153,7 +155,7 @@ export function serializeWorkshopKpiMatrixCsv(report: WorkshopKpiReport, metric:
       }),
       value(line.sums),
     ]),
-    [total, ...matrix.periods.map((period) => value(matrix.columnSums.get(period) ?? { available: 0, clocked: 0, sold: 0 })), value(matrix.grand)],
+    [total, ...matrix.periods.map((period) => value(matrix.columnSums.get(period) ?? { available: 0, clocked: 0, productive: 0, sold: 0 })), value(matrix.grand)],
   ])
 }
 
@@ -168,12 +170,10 @@ function serializeKpiExport(report: WorkshopKpiReport, metric: KpiMatrixMetric, 
 function useKpiFilterState() {
   const session = useAuthSession()
   const sites = useMySites()
-  const { siteId, from, to, groupBy: urlGroupBy, update } = useWorkshopKpiUrlState()
+  const { siteId, from, to, groupBy: urlGroupBy, compare, period, metric: matrixMetric, update } = useWorkshopKpiUrlState()
   // Per-employee grouping needs report.workshop_kpi.mechanic.read; without it a mechanic link falls back to months.
   const canGroupByMechanic = can(useAccess(), 'report.workshop_kpi.mechanic.read')
   const groupBy: KpiGroupBy = urlGroupBy === 'mechanic' && !canGroupByMechanic ? 'month' : urlGroupBy
-  const [period, setPeriod] = useState<KpiPeriodMode>('range')
-  const [matrixMetric, setMatrixMetric] = useState<KpiMatrixMetric>('utilisation')
   const knownSites = sites.data ?? []
   // A site from the URL that is not accessible (any more) falls back to the active or first site.
   const urlSiteId = knownSites.some((site) => site.id === siteId) ? siteId : ''
@@ -182,7 +182,10 @@ function useKpiFilterState() {
   const setFrom = (value: string) => update('from', value)
   const setTo = (value: string) => update('to', value)
   const setGroupBy = (value: KpiGroupBy) => update('groupBy', value)
-  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, canGroupByMechanic, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
+  const setCompare = (value: KpiCompareMode) => update('compare', value)
+  const setPeriod = (value: KpiPeriodMode) => update('period', value)
+  const setMatrixMetric = (value: KpiMatrixMetric) => update('metric', value)
+  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, canGroupByMechanic, compare, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setCompare, setPeriod, setMatrixMetric }
 }
 
 /** File name carries the report info (site, range) that is no longer a data row in the CSV. */
@@ -243,10 +246,10 @@ export default function WorkshopKpiReportsPage() {
   }, [])
 
   const state = useKpiFilterState()
-  const { siteId: selectedSiteId, from, to, groupBy, period, matrixMetric } = state
+  const { siteId: selectedSiteId, from, to, groupBy, compare, period, matrixMetric } = state
   const sites = state.sites
   const report = useWorkshopKpiReport(kpiFilters(selectedSiteId, from, to, groupBy, period), true, { mechanicDetail: state.canGroupByMechanic })
-  const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy }, state.canGroupByMechanic)
+  const { range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy }, compare, state.canGroupByMechanic)
   const missingValue = t('common:placeholders.missing')
   const siteCode = sites.find((site) => site.id === selectedSiteId)?.code ?? ''
   const { exportWork, exportStock } = useKpiCsvExport(report.data, matrixMetric, siteCode)
@@ -275,7 +278,7 @@ export default function WorkshopKpiReportsPage() {
         onToChange={state.setTo}
         onGroupByChange={state.setGroupBy}
         onPeriodChange={state.setPeriod}
-        onCompareChange={setCompare}
+        onCompareChange={state.setCompare}
       />
       {report.isError && (
         <DashboardCardError

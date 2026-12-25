@@ -1,3 +1,6 @@
+import { mockErasureStatus } from './mock-erasure-status';
+import { openContactMore } from './open-contact-more';
+import { mockPurchaseInvoiceSummary } from './purchase-invoice-summary-mock';
 import { expect, type Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { mockCursorList } from './cursor-list-mock';
@@ -29,6 +32,7 @@ import {
   createMockVendor,
   createMockWorkshopOrder,
 } from './mock-factories';
+import { REVENUE_STATEMENT } from './revenue-mock';
 
 /**
  * AUT-482: the routes the shared a11y smoke spec scans. Each entry mocks the API calls its page
@@ -188,6 +192,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         preferences: [],
       });
       await mockApi(page, `/api/customers/${CUSTOMER_ID}/privacy-declarations`, { controllers: [] });
+      await mockErasureStatus(page, CUSTOMER_ID);
       await mockApi(page, `/api/customers/${CUSTOMER_ID}/communication-history`, {
         data: [],
         meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 },
@@ -196,6 +201,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
     ready: async (page) => {
       await titleReady('Jane Smith')(page);
+      await openContactMore(page);
       // The tyre-set summary reads the lazy `inventory` namespace and shows raw keys until it loads.
       await expect(page.getByRole('button', { name: inventoryDe.tyreStorage.summary.addSet })).toBeVisible();
     },
@@ -550,6 +556,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     path: A11Y_SMOKE_PATHS_BY_NAME['legacy open items'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockApi(page, '/api/finance/legacy-open-items/closure', { legal_entities: [] });
       await mockApi(page, '/api/finance/legacy-open-items', {
         as_of: '2026-11-01',
         items: [
@@ -565,6 +572,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
             original_amount: '120.00',
             remaining_amount: '70.00',
             overdue: true,
+            days_overdue: 18,
             next_due_date: '2026-12-15',
             instalments: [
               { due_date: '2026-10-14', remaining_amount: '40.00', overdue: true },
@@ -577,13 +585,16 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         page: 1,
         page_size: 50,
         total: 1,
-        totals: {
-          remaining_amount: '70.00',
-          by_customer: [
-            { customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH', count: 1, remaining_amount: '70.00' },
+        totals: { remaining_amount: '70.00', overdue_amount: '40.00' },
+        aging: {
+          overdue_amount: '70.00',
+          buckets: [
+            { bucket: 'DAYS_1_30', count: 1, remaining_amount: '70.00' },
+            { bucket: 'DAYS_31_60', count: 0, remaining_amount: '0.00' },
+            { bucket: 'DAYS_61_90', count: 0, remaining_amount: '0.00' },
+            { bucket: 'DAYS_91_PLUS', count: 0, remaining_amount: '0.00' },
           ],
         },
-        customers: [{ customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH' }],
       });
     },
     ready: async (page) => {
@@ -643,10 +654,65 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'revenue',
+    path: A11Y_SMOKE_PATHS_BY_NAME['revenue'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/revenue-report', REVENUE_STATEMENT);
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.revenue.title)(page);
+      await expect(page.getByRole('link', { name: 'RE-2026-0002' })).toBeVisible();
+    },
+  },
+  {
+    name: 'payment journal',
+    path: A11Y_SMOKE_PATHS_BY_NAME['payment journal'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/payment-journal/summary', {
+        from: '2026-12-05',
+        to: '2026-12-05',
+        entryCount: 1,
+        totals: [{ currency: 'EUR', cash: '0.00', card: '50.00', bankTransfer: '0.00', payout: '0.00', total: '50.00', offset: '0.00' }],
+        sites: [],
+      });
+      await mockApi(page, '/api/finance/payment-journal', {
+        data: [
+          {
+            id: 'pj-a11y-1',
+            kind: 'PAYMENT',
+            date: '2026-12-05',
+            recordedAt: '2026-12-05T09:00:00.000Z',
+            valueDate: '2026-12-05',
+            invoiceId: 'inv-a11y-1',
+            invoiceNumber: 'RE-A11Y-1',
+            customerName: 'Muster GmbH',
+            siteName: null,
+            method: 'CARD',
+            amount: '50.00',
+            currency: 'EUR',
+            countsAsMoney: true,
+            reversed: false,
+            reference: null,
+            receiptNumber: null,
+            userName: null,
+          },
+        ],
+        meta: { nextCursor: null, hasNextPage: false, limit: 50 },
+      });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.paymentJournal.title)(page);
+      await expect(page.getByText('RE-A11Y-1').first()).toBeVisible();
+    },
+  },
+  {
     name: 'payables',
     path: A11Y_SMOKE_PATHS_BY_NAME['payables'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockPurchaseInvoiceSummary(page);
       await mockCursorList(page, { path: '/api/purchase-invoices', rows: [
           createMockPurchaseBill({
             id: 'pay-a11y-1',
@@ -699,11 +765,40 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'mechanic times',
+    path: A11Y_SMOKE_PATHS_BY_NAME['mechanic times'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/mechanic/queue', { data: [] });
+      await mockApi(page, '/api/hr/me/attendance/events', []);
+      await mockApi(page, '/api/hr/me/attendance/day-totals', []);
+      await mockApi(page, '/api/hr/me', {
+        employee: { id: 'emp-a11y-1', name: 'Lukas Hofer', role: 'MECHANIC', annualLeaveMinutes: 12000 },
+        clockState: 'CLOCKED_OUT',
+        remainingLeaveMinutes: 12000,
+        timezone: 'Europe/Vienna',
+      });
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('heading', { name: hrDe.clock.myTimes.title })).toBeVisible();
+      await expect(page.getByText(hrDe.clock.myTimes.empty)).toBeVisible();
+    },
+  },
+  {
     name: 'tyre prepare print',
     path: A11Y_SMOKE_PATHS_BY_NAME['tyre prepare print'],
     mock: mockTyrePrepare,
     ready: async (page) => {
       await expect(page.getByTestId('prepare-print-box').first()).toBeVisible();
     },
+  },
+  {
+    name: 'loaner who had',
+    path: A11Y_SMOKE_PATHS_BY_NAME['loaner who had'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/workshop/loaner-vehicles', { data: [] });
+    },
+    ready: titleReady(workshopDe.loaner.whoHad.title),
   },
 ];

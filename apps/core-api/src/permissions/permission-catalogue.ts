@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 13;
+export const PERMISSION_CATALOGUE_VERSION = 14;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -99,10 +99,16 @@ const DEFINITIONS = [
     'Gutschrift-PDF erzeugen',
     'Generate credit note PDF',
   ],
+  ['credit_note.request', 'Gutschrift anfordern', 'Request credit note'],
   ['credit_note.read', 'Gutschriften ansehen', 'View credit notes'],
   ['credit_note.void', 'Gutschrift stornieren', 'Void credit note'],
   ['customer.consent.read', 'Einwilligungen ansehen', 'View consents'],
   ['customer.consent.record', 'Einwilligung erfassen', 'Record consent'],
+  [
+    'customer.privacy_objection.lift',
+    'DSGVO-Widerspruch aufheben',
+    'Lift a privacy objection',
+  ],
   ['customer.create', 'Kunde anlegen', 'Create customer'],
   ['customer.delete', 'Kunde löschen', 'Delete customer'],
   [
@@ -122,6 +128,11 @@ const DEFINITIONS = [
   ],
   ['customer.note.manage', 'Kundennotizen verwalten', 'Manage customer notes'],
   ['customer.note.read', 'Kundennotizen ansehen', 'View customer notes'],
+  [
+    'customer.payment_terms.update',
+    'Zahlungsbedingungen ändern',
+    'Change payment terms',
+  ],
   ['customer.read', 'Kunden ansehen', 'View customers'],
   ['customer.update', 'Kunde ändern', 'Edit customer'],
   [
@@ -187,7 +198,13 @@ const DEFINITIONS = [
     'Mahneinstellungen ändern',
     'Edit dunning settings',
   ],
+  [
+    'finance.lock_date.advance',
+    'Periode sperren (Sperrdatum vorsetzen)',
+    'Close period (move lock date forward)',
+  ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
+  ['finance.revenue_report.read', 'Umsatz ansehen', 'View revenue'],
   [
     'finance.revenue_group.create',
     'Erlösgruppe anlegen',
@@ -216,6 +233,11 @@ const DEFINITIONS = [
     'Punch time for employee',
   ],
   ['hr.attendance.read', 'Anwesenheit ansehen', 'View attendance'],
+  [
+    'hr.attendance.report.read',
+    'Monatsauswertung ansehen',
+    'View attendance report',
+  ],
   [
     'hr.availability.read',
     'Personalverfügbarkeit ansehen',
@@ -379,14 +401,19 @@ const DEFINITIONS = [
   ],
   ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],
   [
+    'legacy_open_item.close',
+    'Altbestand offener Posten abschließen',
+    'Close legacy open items',
+  ],
+  [
     'legacy_open_item.export',
     'Offene Posten Vorsystem exportieren',
     'Export legacy open items',
   ],
   [
     'legacy_open_item.flag.read',
-    'Hinweis auf überfällige Altposten ansehen',
-    'View overdue legacy items flag',
+    'Hinweis auf überfällige Rechnungen ansehen',
+    'View overdue invoices flag',
   ],
   [
     'legacy_open_item.read',
@@ -432,6 +459,16 @@ const DEFINITIONS = [
   ],
   ['loaner.booking.return', 'Leihwagen zurücknehmen', 'Return loaner'],
   ['loaner.booking.update', 'Leihwagenbuchung ändern', 'Edit loaner booking'],
+  [
+    'loaner.driver_record.read',
+    'Aufbewahrte Lenkerdaten ansehen',
+    'View retained driver data',
+  ],
+  [
+    'loaner.driver_record.update',
+    'Sperrvermerk für Lenkerdaten setzen',
+    'Set hold on retained driver data',
+  ],
   ['loaner.vehicle.create', 'Leihwagen anlegen', 'Create loaner vehicle'],
   ['loaner.vehicle.delete', 'Leihwagen löschen', 'Delete loaner vehicle'],
   [
@@ -714,6 +751,11 @@ const DEFINITIONS = [
   ['tyre.set.update', 'Reifensatz ändern', 'Edit tyre set'],
   ['tyre.settings.read', 'Reifeneinstellungen ansehen', 'View tyre settings'],
   ['tyre.settings.update', 'Reifeneinstellungen ändern', 'Edit tyre settings'],
+  [
+    'vehicle.campaign.create',
+    'Rückrufe und Kampagnen anlegen',
+    'Create recalls and campaigns',
+  ],
   ['vehicle.create', 'Fahrzeug anlegen', 'Create vehicle'],
   [
     'vehicle.identity.resolve',
@@ -789,6 +831,11 @@ const DEFINITIONS = [
     'vehicle_purchase.receive',
     'Fahrzeugankauf übernehmen',
     'Receive vehicle purchase',
+  ],
+  [
+    'vehicle_purchase.reverse',
+    'Eingebuchten Ankauf stornieren',
+    'Reverse received vehicle purchase',
   ],
   ['vehicle_purchase.update', 'Fahrzeugankauf ändern', 'Edit vehicle purchase'],
   [
@@ -884,6 +931,11 @@ const DEFINITIONS = [
     'View stock age report',
   ],
   ['vehicle_stock.update', 'Fahrzeugbestand ändern', 'Edit vehicle stock'],
+  [
+    'vendor.bank.manage',
+    'Lieferanten-Bankdaten verwalten',
+    'Manage vendor bank details',
+  ],
   ['vendor.create', 'Lieferant anlegen', 'Create vendor'],
   ['vendor.delete', 'Lieferant löschen', 'Delete vendor'],
   ['vendor.read', 'Lieferanten ansehen', 'View vendors'],

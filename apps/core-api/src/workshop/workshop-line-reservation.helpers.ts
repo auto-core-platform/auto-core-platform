@@ -9,6 +9,7 @@ import type { AtpService } from '../inventory/atp.service.js';
 import {
   getRemainingCommitment,
   isActiveSlice,
+  sliceStatusAfterIssueChange,
 } from '../parts-requisition/parts-requisition.helpers.js';
 import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
 import { tryReserveLineQuantity } from './workshop-pick-auto-reserve.helpers.js';
@@ -93,6 +94,9 @@ type ShrinkableReservation = {
   id: string;
   quantity: Decimal;
   quantity_received?: Decimal;
+  quantity_consumed: Decimal;
+  quantity_staged: Decimal;
+  quantity_returned: Decimal;
   status: PartsReservationStatus;
   location_id?: string | null;
 };
@@ -134,8 +138,14 @@ async function shrinkOpenReservation(
       ? { quantity: 0, status: PartsReservationStatus.CANCELLED }
       : {
           quantity: remaining,
+          // Nothing left to stage: STAGED with stock in the tote, else the slice is finished (AUT-4077).
           ...(remaining.lte(reservation.quantity_received ?? 0)
-            ? { status: PartsReservationStatus.STAGED }
+            ? {
+                status: sliceStatusAfterIssueChange({
+                  ...reservation,
+                  quantity: remaining,
+                }),
+              }
             : {}),
         },
   });

@@ -1,0 +1,271 @@
+{
+  "BRAND_ASSET_INVALID": {
+    "en": "The letterhead file is invalid. Please choose another PDF or PNG letterhead.",
+    "de": "Die Briefpapierdatei ist ungültig.",
+    "public": true
+  },
+  "BRAND_ASSET_NOT_ATTACHABLE": {
+    "en": "This letterhead source can no longer be attached to the draft.",
+    "de": "Diese Briefkopf-Quelle kann dem Entwurf nicht mehr zugeordnet werden.",
+    "public": true
+  },
+  "BRAND_ASSET_NOT_READY": {
+    "en": "The logo asset is not ready for use.",
+    "de": "Das Logo ist noch nicht einsatzbereit.",
+    "public": true
+  },
+  "BRAND_ASSET_PREVIEW_UNAVAILABLE": {
+    "en": "This document branding asset has no page preview.",
+    "de": "Für dieses Markenauftritts-Dokument liegt keine Seitenvorschau vor.",
+    "public": true
+  },
+  "BRAND_ASSET_QUARANTINE_MISSING": {
+    "en": "The uploaded file is no longer available. Please upload it again.",
+    "de": "Die hochgeladene Datei ist nicht mehr vorhanden. Bitte laden Sie sie erneut hoch.",
+    "public": true
+  },
+  "BRAND_COLOR_CONTRAST": {
+    "en": "The primary color must meet the minimum contrast requirement.",
+    "de": "Die Primärfarbe muss die Mindestkontrastanforderung erfüllen.",
+    "public": true
+  },
+  "BRAND_DERIVED_LOGO_TOO_LARGE": {
+    "en": "The detected logo is too large. Please extract the letterhead again.",
+    "de": "Das erkannte Logo ist zu groß. Bitte lesen Sie das Briefpapier erneut aus.",
+    "public": true
+  },
+  "BRAND_DRAFT_REQUIRED": {
+    "en": "Save a draft before confirming document branding.",
+    "de": "Speichern Sie einen Entwurf, bevor Sie den Dokument-Markenauftritt bestätigen.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_ATTEMPT_TIMEOUT": {
+    "en": "Letterhead extraction timed out.",
+    "de": "Das Auslesen des Briefpapiers hat zu lange gedauert. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_BUSY": {
+    "en": "An extraction is already active for this legal entity.",
+    "de": "Für diesen Betrieb wird das Briefpapier bereits ausgelesen.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_CHANGED": {
+    "en": "The extraction changed while it was being discarded.",
+    "de": "Der Vorschlag hat sich während des Verwerfens geändert. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_CROP_INVALID": {
+    "en": "The logo could not be cropped from the letterhead.",
+    "de": "Das Logo konnte aus dem Briefpapier nicht ausgeschnitten werden.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_FAILED": {
+    "en": "Letterhead extraction failed.",
+    "de": "Das Briefpapier konnte nicht ausgelesen werden.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_LOW_CONFIDENCE": {
+    "en": "The letterhead was too unclear to read. Please use a sharper template.",
+    "de": "Das Briefpapier war zu undeutlich für das Auslesen. Bitte verwenden Sie eine klarere Vorlage.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_OUTPUT_INVALID": {
+    "en": "Letterhead extraction returned an invalid response.",
+    "de": "Beim Auslesen des Briefpapiers ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_PROVIDER_RATE_LIMIT": {
+    "en": "The letterhead extraction provider is rate limited.",
+    "de": "Das Briefpapier kann gerade nicht ausgelesen werden. Bitte versuchen Sie es in einigen Minuten erneut.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_QUOTA_EXCEEDED": {
+    "en": "This legal entity has reached its letterhead extraction limit.",
+    "de": "Für diesen Betrieb ist das Kontingent zum Auslesen von Briefpapier ausgeschöpft.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_RETRIES_EXHAUSTED": {
+    "en": "The letterhead could not be read after several attempts. Please try again later.",
+    "de": "Das Briefpapier konnte nach mehreren Versuchen nicht ausgelesen werden. Bitte versuchen Sie es später erneut.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_STALE": {
+    "en": "This extraction proposal is expired or based on another profile revision.",
+    "de": "Dieser Vorschlag ist veraltet. Bitte lesen Sie das Briefpapier erneut aus.",
+    "public": true
+  },
+  "BRAND_EXTRACTION_UNAVAILABLE": {
+    "en": "Letterhead extraction is not currently available.",
+    "de": "Das Auslesen von Briefpapier ist derzeit nicht verfügbar.",
+    "public": true
+  },
+  "BRAND_FILE_TYPE_UNSUPPORTED": {
+    "en": "Brand file type unsupported.",
+    "de": "Dateityp für Markenauftritt wird nicht unterstützt.",
+    "public": true
+  },
+  "BRAND_IDEMPOTENCY_CONFLICT": {
+    "en": "Idempotency key was already used for another request.",
+    "de": "Diese Anfrage wurde bereits mit anderen Daten gesendet. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "BRAND_IDEMPOTENCY_KEY_INVALID": {
+    "en": "A valid Idempotency-Key header is required.",
+    "de": "Die Anfrage konnte nicht eindeutig zugeordnet werden. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "BRAND_IMAGE_DIMENSIONS_INVALID": {
+    "en": "The image in the letterhead has an unsupported size.",
+    "de": "Das Bild im Briefpapier hat eine nicht unterstützte Größe.",
+    "public": true
+  },
+  "BRAND_IMAGE_MEMORY_LIMIT": {
+    "en": "The image in the letterhead is too large to process.",
+    "de": "Das Bild im Briefpapier ist zu groß für die weitere Verarbeitung.",
+    "public": true
+  },
+  "BRAND_IMAGE_PIXELS_INVALID": {
+    "en": "The image in the letterhead has an unsupported resolution.",
+    "de": "Das Bild im Briefpapier hat eine nicht unterstützte Auflösung.",
+    "public": true
+  },
+  "BRAND_IMAGE_PROCESS_TIMEOUT": {
+    "en": "The image in the letterhead took too long to process. Please try again.",
+    "de": "Das Bild im Briefpapier konnte nicht schnell genug verarbeitet werden. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "BRAND_LOGO_TOO_LARGE": {
+    "en": "The logo is too large. Maximum size: {{maxMiB}} MiB.",
+    "de": "Das Logo ist zu groß. Maximale Größe: {{maxMiB}} MiB.",
+    "public": true,
+    "params": [
+      "maxMiB"
+    ],
+    "note": "The branding logo gate names its MiB limit so the client copy can show it."
+  },
+  "BRAND_PDF_ACTIONS": {
+    "en": "The PDF contains actions that are not supported.",
+    "de": "Dieses PDF enthält Aktionen, die nicht unterstützt werden.",
+    "public": true
+  },
+  "BRAND_PDF_EMBEDDED_FILE": {
+    "en": "The PDF contains embedded files. Please use a letterhead without attachments.",
+    "de": "Dieses PDF enthält eingebettete Dateien. Bitte verwenden Sie ein Briefpapier ohne Anhänge.",
+    "public": true
+  },
+  "BRAND_PDF_ENCRYPTED": {
+    "en": "The PDF is password protected. Please remove the protection and upload it again.",
+    "de": "Dieses PDF ist passwortgeschützt. Bitte entfernen Sie den Schutz und laden Sie die Datei erneut hoch.",
+    "public": true
+  },
+  "BRAND_PDF_INVALID": {
+    "en": "The PDF could not be read. Please use another letterhead.",
+    "de": "Das PDF konnte nicht gelesen werden. Bitte verwenden Sie ein anderes Briefpapier.",
+    "public": true
+  },
+  "BRAND_PDF_MEMORY_LIMIT": {
+    "en": "The PDF is too large to read. Please use a smaller file.",
+    "de": "Dieses PDF ist zu groß für die Auswertung. Bitte verwenden Sie eine kleinere Datei.",
+    "public": true
+  },
+  "BRAND_PDF_PAGE_LIMIT": {
+    "en": "The PDF has too many pages. Please use a letterhead with fewer pages.",
+    "de": "Dieses PDF hat zu viele Seiten. Bitte verwenden Sie ein Briefpapier mit weniger Seiten.",
+    "public": true
+  },
+  "BRAND_PDF_PROCESS_TIMEOUT": {
+    "en": "Reading the PDF took too long. Please try again.",
+    "de": "Das Lesen des PDFs hat zu lange gedauert. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "BRAND_PDF_RASTER_TOO_LARGE": {
+    "en": "The PDF page could not be prepared as an image. Please use another letterhead.",
+    "de": "Die PDF-Seite konnte nicht als Bild vorbereitet werden. Bitte verwenden Sie ein anderes Briefpapier.",
+    "public": true
+  },
+  "BRAND_PNG_DIMENSIONS_INVALID": {
+    "en": "The PNG image size is not supported. Please choose another PNG file.",
+    "de": "Die Bildmaße der PNG-Datei werden nicht unterstützt. Bitte wählen Sie eine andere PNG-Datei aus.",
+    "public": true
+  },
+  "BRAND_PNG_INVALID": {
+    "en": "The PNG file could not be read. Please choose another PNG file.",
+    "de": "Die PNG-Datei konnte nicht gelesen werden. Bitte wählen Sie eine andere PNG-Datei aus.",
+    "public": true
+  },
+  "BRAND_PREVIEW_ASSET_UNAVAILABLE": {
+    "en": "The selected logo is not available for preview.",
+    "de": "Das gewählte Logo ist für die Vorschau nicht verfügbar.",
+    "public": true
+  },
+  "BRAND_PREVIEW_QUOTA_EXCEEDED": {
+    "en": "The document branding preview limit has been reached.",
+    "de": "Das Limit für Dokument-Markenauftritts-Vorschauen ist erreicht.",
+    "public": true
+  },
+  "BRAND_PREVIEW_TOO_LARGE": {
+    "en": "The synthetic preview request exceeds its size limit.",
+    "de": "Die Vorschau ist zu groß.",
+    "public": true
+  },
+  "BRAND_PROVIDER_REJECTED": {
+    "en": "The letterhead was refused while reading. Please try another template.",
+    "de": "Das Briefpapier wurde beim Auslesen abgelehnt. Bitte versuchen Sie es mit einer anderen Vorlage.",
+    "public": true
+  },
+  "BRAND_RENDER_INPUT_UNAVAILABLE": {
+    "en": "Frozen branding render inputs are unavailable.",
+    "de": "Eingaben für die eingefrorene Markenauftritts-Darstellung sind nicht verfügbar.",
+    "public": true
+  },
+  "BRAND_REQUESTER_REVOKED": {
+    "en": "The person who requested the extraction is no longer a member of this entity.",
+    "de": "Die Person, die das Auslesen angefordert hat, gehört nicht mehr zu diesem Betrieb.",
+    "public": true
+  },
+  "BRAND_REQUESTER_UNAVAILABLE": {
+    "en": "The person who requested the extraction is no longer available.",
+    "de": "Die Person, die das Auslesen angefordert hat, ist nicht mehr verfügbar.",
+    "public": true
+  },
+  "BRAND_REVISION_CONFLICT": {
+    "en": "The branding profile changed before extraction started.",
+    "de": "Das Briefpapier-Profil wurde inzwischen geändert. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "BRAND_SOURCE_EXPIRED": {
+    "en": "Brand source expired.",
+    "de": "Die Markenquelle ist abgelaufen.",
+    "public": true
+  },
+  "BRAND_THEME_COLOR_INVALID": {
+    "en": "Brand theme color invalid.",
+    "de": "Die Marken-Themenfarbe ist ungültig.",
+    "public": true
+  },
+  "BRAND_THEME_INVALID": {
+    "en": "Invalid document branding theme",
+    "de": "Ungültiger Dokument-Markenauftritt.",
+    "public": true
+  },
+  "BRAND_THEME_TEXT_TOO_LONG": {
+    "en": "Brand theme text too long.",
+    "de": "Der Marken-Thementext ist zu lang.",
+    "public": true
+  },
+  "BRAND_UPLOAD_QUOTA_EXCEEDED": {
+    "en": "This legal entity has reached its document branding upload limit.",
+    "de": "Für diesen Betrieb können keine weiteren Briefpapier-Dateien hochgeladen werden.",
+    "public": true
+  },
+  "BRAND_UPLOAD_TOO_LARGE": {
+    "en": "Document branding upload exceeds its size limit.",
+    "de": "Die Briefpapier-Datei ist zu groß.",
+    "public": true
+  },
+  "VALIDATION_RETRIES_EXHAUSTED": {
+    "en": "Validation retries exhausted.",
+    "de": "Validierungswiederholungen aufgebraucht.",
+    "public": false
+  }
+}

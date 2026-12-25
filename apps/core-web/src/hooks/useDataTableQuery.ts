@@ -123,7 +123,21 @@ function isQueryParam(key: string): boolean {
   return queryParamKeys.has(key) || key.startsWith('filter_')
 }
 
-function buildUpdatedSearchParams(
+/** The table's own parameters in a fixed order. */
+function tableSearchKey(searchParams: URLSearchParams): string {
+  const own = new URLSearchParams([...searchParams].filter(([key]) => isQueryParam(key)))
+  own.sort()
+  return own.toString()
+}
+
+type TableState = {
+  columnFilters: ColumnFiltersState
+  sorting: SortingState
+  pagination: PaginationState
+  globalFilter: string
+}
+
+export function buildUpdatedSearchParams(
   prev: URLSearchParams,
   params: {
     columnFilters: ColumnFiltersState
@@ -186,9 +200,7 @@ export function useDataTableQuery(options: UseDataTableQueryOptions = {}) {
     debounceMs = DATA_TABLE_URL_SYNC_DEBOUNCE_MS,
     initialSorting = [],
   } = options
-  const querySearch = new URLSearchParams([...searchParams].filter(([key]) => isQueryParam(key)))
-  querySearch.sort()
-  const searchParamsKey = querySearch.toString()
+  const searchParamsKey = tableSearchKey(searchParams)
   const initialSortingKey = JSON.stringify(initialSorting)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableInitialSorting = React.useMemo<SortingState>(() => initialSorting, [initialSortingKey])
@@ -209,25 +221,37 @@ export function useDataTableQuery(options: UseDataTableQueryOptions = {}) {
   const [pagination, setPagination] = React.useState<PaginationState>(initialState.pagination)
   const [globalFilter, setGlobalFilter] = React.useState<string>(initialState.search)
 
+  /** The state behind the last URL this table wrote itself. */
+  const writtenRef = React.useRef<{ key: string; state: TableState } | null>(null)
+
   // Keep table state in sync when URL query changes from navigation (for saved views/history).
   React.useEffect(() => {
+    // The router can show our own write only after the user has already changed something else: that newer input stays,
+    // and the effect below writes it to the URL.
+    const written = writtenRef.current?.key === searchParamsKey ? writtenRef.current.state : null
+    writtenRef.current = null
+    const changedSince = <K extends keyof TableState>(key: K, current: TableState[K]) => written !== null && current !== written[key]
     const nextParsed = parseUrlTableState(new URLSearchParams(searchParamsKey), defaultPageSize, maxPageSize)
     const nextState = convertParsedToTableState(nextParsed, stableInitialSorting)
 
-    setColumnFilters((previous) => (areColumnFiltersEqual(previous, nextState.columnFilters) ? previous : nextState.columnFilters))
-    setSortingState((previous) => (areSortingEqual(previous, nextState.sorting) ? previous : nextState.sorting))
+    setColumnFilters((previous) => (changedSince('columnFilters', previous) || areColumnFiltersEqual(previous, nextState.columnFilters) ? previous : nextState.columnFilters))
+    setSortingState((previous) => (changedSince('sorting', previous) || areSortingEqual(previous, nextState.sorting) ? previous : nextState.sorting))
     setPagination((previous) => {
+      if (changedSince('pagination', previous)) return previous
       if (previous.pageIndex === nextState.pagination.pageIndex && previous.pageSize === nextState.pagination.pageSize) {
         return previous
       }
       return nextState.pagination
     })
-    setGlobalFilter((previous) => (previous === nextState.search ? previous : nextState.search))
+    setGlobalFilter((previous) => (changedSince('globalFilter', previous) || previous === nextState.search ? previous : nextState.search))
   }, [location.pathname, searchParamsKey, defaultPageSize, maxPageSize, stableInitialSorting])
 
   // Debounce URL Updates
   React.useEffect(() => {
     const timeout = setTimeout(() => updateSearch((current) => {
+      // Someone else (a page's own search box, Back) changed the URL and the effect above has not read it yet: it wins.
+      const currentKey = tableSearchKey(current)
+      if (currentKey !== searchParamsKey && currentKey !== writtenRef.current?.key) return { next: current, replace: true }
       const next = buildUpdatedSearchParams(current, {
         columnFilters,
         sorting,
@@ -235,6 +259,7 @@ export function useDataTableQuery(options: UseDataTableQueryOptions = {}) {
         globalFilter,
         defaultPageSize,
       })
+      writtenRef.current = { key: tableSearchKey(next), state: { columnFilters, sorting, pagination, globalFilter } }
       // A URL that already describes the table (only spelt differently, e.g. `page=1`) is tidied in place; a push would
       // leave a duplicate history entry behind.
       const shown = convertParsedToTableState(parseUrlTableState(current, defaultPageSize, maxPageSize), stableInitialSorting)

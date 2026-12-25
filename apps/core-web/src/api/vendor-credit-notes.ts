@@ -1,0 +1,104 @@
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { throwHttpError } from '@/lib/error-utils'
+import { fetchWithAuth } from './client'
+import type { components } from './generated/openapi'
+import { purchaseInvoiceKeys } from './usePurchaseInvoices'
+
+export type VendorCreditNote = components['schemas']['VendorCreditNoteResponseDto']
+export type VendorCreditTaxCode = VendorCreditNote['tax_code']
+
+export type NewVendorCreditNote = {
+    vendorId: string
+    purchaseInvoiceId?: string
+    creditNumber: string
+    creditDate: string
+    amount: number
+    taxRate: number
+    taxCode: VendorCreditTaxCode
+    exportTaxRate?: number
+    file: File
+}
+
+export type VendorCreditFilter = {
+    vendorId?: string
+    openOnly?: boolean
+    /** Only notes that can settle this bill (same supplier and company). */
+    forBillId?: string
+    pageSize?: number
+}
+
+/** Under the purchase-bill prefix: offsets, their cancellation and new notes refresh bills and balances together. */
+const creditKeys = {
+    all: [...purchaseInvoiceKeys.all, 'vendor-credit-notes'] as const,
+    list: (filter: VendorCreditFilter) => [...creditKeys.all, filter] as const,
+}
+
+/** Supplier credit, a page at a time; `openTotal` covers all matching notes, not only the loaded ones. */
+export function useVendorCreditNotes(filter: VendorCreditFilter, enabled = true) {
+    return useInfiniteQuery({
+        queryKey: creditKeys.list(filter),
+        enabled,
+        initialPageParam: 1,
+        queryFn: async ({ pageParam }) => {
+            const search = new URLSearchParams({ page: String(pageParam) })
+            for (const [key, value] of Object.entries(filter)) {
+                if (value) search.set(key, String(value))
+            }
+            const res = await fetchWithAuth(`/api/vendor-credit-notes?${search}`)
+            if (!res.ok) await throwHttpError(res)
+            return res.json() as Promise<components['schemas']['VendorCreditNoteListResponseDto']>
+        },
+        getNextPageParam: (last) => (last.meta.hasMore ? last.meta.page + 1 : undefined),
+        select: ({ pages }) => ({
+            notes: pages.flatMap((page) => page.data),
+            openTotal: Number(pages[0].open_total),
+        }),
+    })
+}
+
+export function useCreateVendorCreditNote() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...creditKeys.all, 'create'],
+        mutationFn: async ({ file, ...fields }: NewVendorCreditNote) => {
+            const form = new FormData()
+            for (const [key, value] of Object.entries(fields)) {
+                if (value !== undefined) form.append(key, String(value))
+            }
+            form.append('file', file, file.name)
+            const res = await fetchWithAuth('/api/vendor-credit-notes', { method: 'POST', body: form })
+            if (!res.ok) await throwHttpError(res)
+            return res.json() as Promise<VendorCreditNote>
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all }),
+    })
+}
+
+export function useOffsetVendorCreditNote() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...creditKeys.all, 'offset'],
+        mutationFn: async ({ id, ...body }: { id: string; purchaseInvoiceId: string; amount: number }) => {
+            const res = await fetchWithAuth(`/api/vendor-credit-notes/${id}/offsets`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            })
+            if (!res.ok) await throwHttpError(res)
+            return res.json() as Promise<VendorCreditNote>
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all }),
+    })
+}
+
+/** Saves the stored document of a credit note through a temporary download link. */
+export async function downloadVendorCreditDocument(note: Pick<VendorCreditNote, 'id' | 'document_filename'>): Promise<void> {
+    const res = await fetchWithAuth(`/api/vendor-credit-notes/${note.id}/document`, { cache: 'no-store' })
+    if (!res.ok) await throwHttpError(res)
+    const url = URL.createObjectURL(await res.blob())
+    const link = document.createElement('a')
+    link.href = url
+    link.download = note.document_filename
+    link.click()
+    URL.revokeObjectURL(url)
+}

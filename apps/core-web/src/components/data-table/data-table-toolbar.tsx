@@ -309,7 +309,7 @@ export function DataTableToolbar<TData extends object>({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2" data-testid="data-table-toolbar">
       {/* Full width below md (phones and 200% zoom), so the search hint is not cut off by the buttons next to it. */}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-md:basis-full">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-md:basis-full" data-list-filter>
         <DataTableToolbarSearch table={table} searchColumn={searchColumn} placeholder={placeholder} hidden={hideSearch} />
         <DataTableColumnFilters table={table} />
         {toolbarFilters}

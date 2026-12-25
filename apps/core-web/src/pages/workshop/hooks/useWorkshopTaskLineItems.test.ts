@@ -104,12 +104,43 @@ describe('useWorkshopTaskLineItems', () => {
       expect(buildApiLineItemsPayload(ui as TaskLineItemInput[])).toEqual([])
     })
 
+    it('buildApiLineItemsPayload sends the VAT rate and reason of a line (AUT-4368)', () => {
+      const line = { id: 'id-1', type: 'FEE' as const, itemNo: 'G', description: 'g', qty: 1, unitPrice: 1 }
+      const [zero, plain, unknown] = buildApiLineItemsPayload([
+        { ...line, taxRate: 0, taxReason: 'Fee' },
+        { ...line, id: 'id-2', taxRate: 20 },
+        { ...line, id: 'id-3' },
+      ])
+      expect(zero).toMatchObject({ taxRate: 0, taxReason: 'Fee' })
+      expect(plain).toMatchObject({ taxRate: 20, taxReason: null })
+      expect(unknown).not.toHaveProperty('taxRate')
+    })
+
     it('buildApiLineItemsPayload never sends cancelled lines', () => {
       const payload = buildApiLineItemsPayload([
         { id: '8c1f6c8e-0000-4000-8000-000000000001', type: 'PART', itemNo: 'A', description: 'a', qty: 2, unitPrice: 1 },
         { id: '8c1f6c8e-0000-4000-8000-000000000002', type: 'PART', itemNo: 'B', description: 'b', qty: 0, unitPrice: 1, partExecutionStatus: 'CANCELLED' },
       ])
       expect(payload.map((item) => item.itemNo)).toEqual(['A'])
+    })
+
+    it('buildApiLineItemsPayload sends the time source only for new lines (AUT-4329)', () => {
+      const line = {
+        type: 'LABOR' as const,
+        itemNo: 'BRK',
+        description: 'Brakes',
+        qty: 1,
+        unitPrice: 90,
+        standardTimeSource: 'CHOSEN' as const,
+        standardTimeFitmentId: 'fit-1',
+      }
+      const [created, saved] = buildApiLineItemsPayload([
+        { ...line, id: 'li-task-1' },
+        { ...line, id: '8c1f6c8e-0000-4000-8000-000000000001' },
+      ])
+      expect(created).toMatchObject({ standardTimeSource: 'CHOSEN', standardTimeFitmentId: 'fit-1' })
+      expect(saved).not.toHaveProperty('standardTimeSource')
+      expect(saved).not.toHaveProperty('standardTimeFitmentId')
     })
 
     it('buildApiLineItemsPayload sends the stock link only for new part lines', () => {
@@ -463,6 +494,11 @@ describe('useWorkshopTaskLineItems', () => {
         await result.current.handleTaskLineItemsChange('task-1', retryItems)
       })
 
+      // Not refetched yet, so this save still sends the version of the last one and runs into the conflict.
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', retryItems)
+      })
+
       currentTasks = [
         {
           ...currentTasks[0],
@@ -471,7 +507,6 @@ describe('useWorkshopTaskLineItems', () => {
       ]
 
       await act(async () => {
-        await result.current.handleTaskLineItemsChange('task-1', retryItems)
         await result.current.handleTaskLineItemsChange('task-1', retryItems)
       })
 
@@ -521,6 +556,108 @@ describe('useWorkshopTaskLineItems', () => {
         queryKey: ['workshop', 'order', 'order-1'],
       })
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
+    })
+
+    it('shows the domain error instead of conflictStale when 409 has a specific domain code (AUT-3125)', async () => {
+      const domainError = Object.assign(new Error('Entnahme zuerst zurücknehmen'), {
+        status: 409,
+        data: { code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE' },
+      })
+      mockMutateAsync.mockRejectedValueOnce(domainError)
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => mockTasks,
+        }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+
+      expect(toast.error).not.toHaveBeenCalledWith(taskLineItemsToast.conflictStale)
+      expect(toast.error).toHaveBeenCalledWith(
+        'Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.',
+      )
+      expect(result.current.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems)
+    })
+
+    it('uses the refetched version when it moved past the one of the last save (AUT-3125)', async () => {
+      mockMutateAsync.mockResolvedValueOnce(createUpdatedOrder(2)).mockResolvedValueOnce(createUpdatedOrder(4))
+      let serverVersion = 1
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => [{ ...mockTasks[0], lineItemsVersion: serverVersion }],
+        }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+      serverVersion = 3
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+
+      expect(mockMutateAsync).toHaveBeenLastCalledWith(
+        expect.objectContaining({ expectedLineItemsVersion: 3 }),
+      )
+    })
+
+    it.each([
+      { name: 'after an earlier success', savesFirst: true, sent: 2 },
+      { name: 'on the very first save', savesFirst: false, sent: 1 },
+    ])('keeps the version of the pinned lines after a refused save $name (AUT-3125)', async ({ savesFirst, sent }) => {
+      if (savesFirst) mockMutateAsync.mockResolvedValueOnce(createUpdatedOrder(2))
+      mockMutateAsync.mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 422 }))
+      let serverVersion = 1
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => [{ ...mockTasks[0], lineItemsVersion: serverVersion }],
+        }),
+      )
+      const save = () => act(() => result.current.handleTaskLineItemsChange('task-1', []))
+
+      if (savesFirst) await save()
+      await save()
+      // Someone else adds a line; the refetch raises the version while the old lines stay pinned.
+      serverVersion = 3
+      await save()
+
+      expect(mockMutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ expectedLineItemsVersion: sent }))
+    })
+
+    it('forwards returnLocationId when removing a staged line in one step (AUT-3125)', async () => {
+      mockMutateAsync.mockResolvedValueOnce({ id: 'order-1', tasks: [{ id: 'task-1', lineItemsVersion: 2 }] })
+
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({
+          orderId: 'order-1',
+          isLocked: false,
+          getTasks: () => mockTasks,
+        }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [], { returnLocationId: 'bin-1' })
+      })
+
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderId: 'order-1',
+          taskId: 'task-1',
+          returnLocationId: 'bin-1',
+          items: [],
+        }),
+      )
     })
 
     it('puts a refused order total (422) at the field and keeps the saved lines in the totals (AUT-2495)', async () => {

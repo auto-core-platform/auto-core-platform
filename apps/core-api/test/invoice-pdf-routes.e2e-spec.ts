@@ -495,6 +495,38 @@ describe('Credit note PDF routes (e2e)', () => {
       },
     );
 
+    it('refuses TECH the PDF generation and download (AUT-3324)', async () => {
+      const url = `/api/invoices/${MISSING_INVOICE_ID}/pdf`;
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', bearers.TECH)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', bearers.TECH)
+        .expect(403);
+    });
+
+    it('lets ACCOUNTING request PDF generation (unknown invoice is 404, not 403)', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/invoices/${MISSING_INVOICE_ID}/pdf`)
+        .set('Authorization', bearers.ACCOUNTING)
+        .expect(404);
+    });
+
+    it('limits a user to 20 previews per minute, then answers 429', async () => {
+      const preview = (bearer: string) =>
+        request(app.getHttpServer())
+          .get(`/api/invoices/${MISSING_INVOICE_ID}/preview`)
+          .set('Authorization', bearer);
+      for (let request_ = 0; request_ < 20; request_ += 1) {
+        await preview(bearers.ADMIN).expect(404);
+      }
+      const limited = await preview(bearers.ADMIN).expect(429);
+      expect(limited.body).toMatchObject({ code: 'RATE_LIMITED' });
+      await preview(bearers.SALES).expect(404);
+    });
+
     it('returns 404 for an invoice of another tenant', async () => {
       await request(app.getHttpServer())
         .get(`/api/invoices/${foreignInvoiceId}/preview`)

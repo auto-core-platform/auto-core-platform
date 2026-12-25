@@ -1,0 +1,99 @@
+{
+  "BAY_NAME_EXISTS": {
+    "en": "A bay with this name already exists.",
+    "de": "Ein Arbeitsplatz mit diesem Namen existiert bereits.",
+    "public": true,
+    "note": "Bay name / location code duplicates (AUT-2152)."
+  },
+  "BAY_NOT_FOUND": {
+    "en": "Bay not found.",
+    "de": "Arbeitsplatz nicht gefunden.",
+    "public": true
+  },
+  "LEGAL_ENTITY_BANK_ACCOUNT_IBAN_INVALID": {
+    "en": "The IBAN is not valid. Please check it.",
+    "de": "Die IBAN ist ungültig. Bitte prüfen.",
+    "public": true
+  },
+  "LEGAL_ENTITY_BIC_INVALID": {
+    "en": "Invalid BIC, e.g. BKAUATWW.",
+    "de": "BIC ungültig, z. B. BKAUATWW.",
+    "public": true,
+    "note": "Legal entity master data (AUT-1638). The settings form shows each field issue at its field."
+  },
+  "LEGAL_ENTITY_EMAIL_INVALID": {
+    "en": "Invalid email address.",
+    "de": "E-Mail-Adresse ungültig.",
+    "public": true,
+    "note": "Legal entity master data (AUT-1638). The settings form shows each field issue at its field."
+  },
+  "LEGAL_ENTITY_HAS_ACTIVE_SITES": {
+    "en": "This legal entity still has active sites. Move or deactivate them first.",
+    "de": "Der Rechtsträger hat noch aktive Standorte. Zuerst Standorte umziehen oder deaktivieren.",
+    "public": true
+  },
+  "LEGAL_ENTITY_IBAN_INVALID": {
+    "en": "Invalid IBAN (check digits).",
+    "de": "IBAN ungültig (Prüfziffer).",
+    "public": true,
+    "note": "Legal entity master data (AUT-1638). The settings form shows each field issue at its field."
+  },
+  "LEGAL_ENTITY_IBAN_IN_USE": {
+    "en": "This IBAN already belongs to a legal entity of this tenant.",
+    "de": "Diese IBAN gehört bereits zu einem Rechtsträger dieses Betriebs.",
+    "public": true
+  },
+  "LEGAL_ENTITY_INACTIVE": {
+    "en": "Letterhead extraction is unavailable for an inactive entity.",
+    "de": "Das Briefpapier kann für einen inaktiven Betrieb nicht ausgelesen werden.",
+    "public": false
+  },
+  "LEGAL_ENTITY_NAME_TAKEN": {
+    "en": "A legal entity with this name already exists.",
+    "de": "Ein Rechtsträger mit diesem Namen existiert bereits.",
+    "public": true
+  },
+  "LEGAL_ENTITY_TAX_NUMBER_INVALID": {
+    "en": "Invalid tax number format.",
+    "de": "Steuernummer ungültig.",
+    "public": true,
+    "note": "Legal entity master data (AUT-1638). The settings form shows each field issue at its field."
+  },
+  "LEGAL_ENTITY_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "Legal entity master data (AUT-1638). The settings form shows each field issue at its field."
+  },
+  "LEGAL_ENTITY_VAT_ID_INVALID": {
+    "en": "Invalid VAT ID, e.g. ATU12345678 (DE: DE123456789).",
+    "de": "UID ungültig, z. B. ATU12345678 (DE: DE123456789).",
+    "public": true,
+    "note": "Legal entity master data (AUT-1638). The settings form shows each field issue at its field."
+  },
+  "SITE_CODE_TAKEN": {
+    "en": "This site code is already in use.",
+    "de": "Dieser Standortcode ist bereits vergeben.",
+    "public": true,
+    "note": "Site settings form (AUT-1641): shown as a field message / deactivation dialog error."
+  },
+  "SITE_DEACTIVATION_BLOCKED": {
+    "en": "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
+    "de": "Deaktivieren nicht möglich: offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge vorhanden.",
+    "public": true,
+    "note": "Site settings form (AUT-1641): shown as a field message / deactivation dialog error."
+  },
+  "SITE_MEMBERSHIP_OWNER_ONLY": {
+    "en": "Only an owner can remove sites from an owner.",
+    "de": "Standorte eines Inhabers kann nur ein Inhaber entfernen.",
+    "public": true
+  },
+  "SITE_MEMBERSHIP_OWN_LAST_SITE": {
+    "en": "You cannot remove your own last site.",
+    "de": "Ihren letzten Standort können Sie nicht entfernen.",
+    "public": true
+  }
+}

@@ -4,6 +4,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   HttpException,
   Logger,
   Param,
@@ -33,13 +34,17 @@ import {
 import { PdfWorker } from '../common/pdf/index.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { CreditNoteListService } from './credit-note-list.service.js';
+import { CreditNoteRequestsService } from './credit-note-requests.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
 import {
   CreateCreditNoteDto,
+  CreditDiscountDistributionResponseDto,
   CreditNoteCappedCountQueryDto,
   CreditNoteCursorPageResponseDto,
   CreditNoteListQueryDto,
   CreditNoteResponseDto,
+  CreditNoteStockReturnsResponseDto,
+  DistributeCreditDiscountDto,
   FinalizeCreditNoteDto,
   InvoiceCreditContextResponseDto,
   UpdateCreditNoteDto,
@@ -169,6 +174,12 @@ export class CreditNotesController {
     return toPdfStreamableFile(pdf);
   }
 
+  @Get(':id/stock-returns')
+  @ApiOkResponse({ type: CreditNoteStockReturnsResponseDto })
+  getStockReturns(@Param('id', ResourceIdPipe) id: string) {
+    return this.creditNotesService.getStockReturns(id);
+  }
+
   @Get(':id')
   @ApiOkResponse({ type: CreditNoteResponseDto })
   findOne(@Param('id') id: string) {
@@ -218,12 +229,30 @@ export class CreditNotesController {
 
 @Controller('invoices')
 export class InvoiceCreditNotesController {
-  constructor(private readonly creditNotesService: CreditNotesService) {}
+  constructor(
+    private readonly creditNotesService: CreditNotesService,
+    private readonly creditNoteRequests: CreditNoteRequestsService,
+  ) {}
 
   @Get(':id/credit-notes')
   @ApiOkResponse({ type: InvoiceCreditContextResponseDto })
-  listForInvoice(@Param('id') invoiceId: string) {
-    return this.creditNotesService.listForInvoice(invoiceId);
+  async listForInvoice(@Param('id') invoiceId: string) {
+    // The service call is the read gate (role and site) for the requests too.
+    const context = await this.creditNotesService.listForInvoice(invoiceId);
+    return {
+      ...context,
+      requests: await this.creditNoteRequests.listForInvoice(invoiceId),
+    };
+  }
+
+  @Post(':id/credit-notes/distribution')
+  @HttpCode(200)
+  @ApiOkResponse({ type: CreditDiscountDistributionResponseDto })
+  distribute(
+    @Param('id') invoiceId: string,
+    @Body() dto: DistributeCreditDiscountDto,
+  ) {
+    return this.creditNotesService.distributeDiscount(invoiceId, dto);
   }
 
   @Post(':id/credit-notes')

@@ -63,6 +63,9 @@ export const MIGRATION_CSV_HANDLED_FILES: readonly MigrationCsvFileName[] = [
   'stock_opening.csv',
   'legacy_documents.csv',
   'legacy_document_lines.csv',
+  'open_orders.csv',
+  'open_order_tasks.csv',
+  'open_order_lines.csv',
 ];
 
 export const MIGRATION_CSV_FILE_SPECS: Record<
@@ -180,6 +183,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('make', true),
       col('code', true),
       col('description', true),
+      // Decimal hours, not AW units; the import converts (AUT-4338).
       col('standard_aw', true),
       col('hourly_rate', true),
       col('internal_cost', false),
@@ -197,6 +201,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('year_from', false),
       col('year_to', false),
       col('engine_code', false),
+      // Decimal hours, not AW units; the import converts (AUT-4338).
       col('standard_aw', true),
     ],
   },
@@ -402,6 +407,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
         'RESERVED_NOT_ISSUED',
         'ISSUED_BEFORE_CUTOVER',
       ]),
+      col('issued_quantity', false),
       col('external_service_reference', false),
       col('allocated_order_discount_net', true),
       col('payer_metadata_json', true),

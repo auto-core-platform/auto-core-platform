@@ -2,7 +2,8 @@
 title: "Gewährleistung tracker on sold vehicles (AUT-408)"
 date: "2026-10-08"
 module: "Vehicle"
-status: implemented-legal-confirmed-pending-backend-e2e
+status: implemented
+status-note: "legal review confirmed 2026-10-08, full backend E2E run pending"
 linear-project: "Austria Market Roadmap"
 linear-milestone: "E4"
 tags:

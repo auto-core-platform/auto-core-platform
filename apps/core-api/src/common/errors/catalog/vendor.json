@@ -1,0 +1,100 @@
+{
+  "VENDOR_ACCOUNT_NUMBER_TAKEN": {
+    "en": "This account number belongs to {{existingVendorName}}.",
+    "de": "Diese Kontonummer gehört zu {{existingVendorName}}.",
+    "public": true,
+    "params": [
+      "existingVendorId",
+      "existingVendorName"
+    ],
+    "note": "Names the vendor of the same tenant that already uses the account number (AUT-1833)."
+  },
+  "VENDOR_BANK_CONFIRMATION_REQUIRED": {
+    "en": "Phone confirmation missing: name and date.",
+    "de": "Telefonische Bestätigung fehlt: Name und Datum.",
+    "public": true,
+    "note": "AUT-1828: the vendor payment card shows each bank field issue at its field."
+  },
+  "VENDOR_BIC_INVALID": {
+    "en": "Invalid BIC, e.g. BKAUATWW.",
+    "de": "BIC ungültig, z. B. BKAUATWW.",
+    "public": true,
+    "note": "AUT-1828: the vendor payment card shows each bank field issue at its field."
+  },
+  "VENDOR_BRAND_NOT_SUPPORTED": {
+    "en": "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
+    "de": "Der Lieferant {{vendorName}} liefert die Marke {{brandName}} nicht (Teil {{itemNo}}). Bitte anderen Lieferanten wählen.",
+    "public": true,
+    "params": [
+      "vendorName",
+      "brandName",
+      "itemNo"
+    ],
+    "note": "AUT-2757: vendor, article brand and article number of the refused purchase-order line."
+  },
+  "VENDOR_CHANGED_CONFLICT": {
+    "en": "Someone else changed this in the meantime. Check the new values and save again.",
+    "de": "Inzwischen von jemand anderem geändert. Neue Werte prüfen und erneut speichern.",
+    "public": true,
+    "params": [
+      "changedBy",
+      "fields"
+    ],
+    "note": "Names who changed the vendor and which fields (AUT-3701)."
+  },
+  "VENDOR_COUNTRY_INVALID": {
+    "en": "The country is invalid. Use a two-letter code such as AT or DE.",
+    "de": "Das Land ist ungültig. Zweistelligen Code wie AT oder DE eingeben.",
+    "public": true
+  },
+  "VENDOR_EMAIL_IN_USE": {
+    "en": "The email already belongs to another supplier. Without a choice, an own supplier is created.",
+    "de": "Die E-Mail gehört schon zu einem anderen Lieferanten. Ohne Auswahl wird ein eigener Lieferant angelegt.",
+    "public": true
+  },
+  "VENDOR_FIELD_BLANK": {
+    "en": "The field must not be blank.",
+    "de": "Das Feld darf nicht leer sein.",
+    "public": true,
+    "note": "AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED)."
+  },
+  "VENDOR_FIELD_TOO_LONG": {
+    "en": "The value is too long.",
+    "de": "Der Wert ist zu lang.",
+    "public": true,
+    "note": "AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED)."
+  },
+  "VENDOR_HAS_LINKED_RECORDS": {
+    "en": "Vendor has linked records. Remove links first.",
+    "de": "Lieferant hat Verknüpfungen. Erst Verknüpfungen lösen.",
+    "public": true,
+    "params": [
+      "purchaseOrders",
+      "purchaseInvoices",
+      "vehiclePurchases",
+      "vendorArticles",
+      "vendorCreditNotes"
+    ],
+    "note": "Counts of records that block deleting a vendor (tenant-wide)."
+  },
+  "VENDOR_IBAN_INVALID": {
+    "en": "Invalid IBAN (check digits).",
+    "de": "IBAN ungültig (Prüfziffer).",
+    "public": true,
+    "note": "AUT-1828: the vendor payment card shows each bank field issue at its field."
+  },
+  "VENDOR_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-1828: the vendor payment card shows each bank field issue at its field."
+  },
+  "VENDOR_VAT_ID_INVALID": {
+    "en": "The VAT ID is invalid. Use the country prefix, for example ATU12345678.",
+    "de": "Die UID ist ungültig. Mit Länderkennung eingeben, z. B. ATU12345678.",
+    "public": true
+  }
+}

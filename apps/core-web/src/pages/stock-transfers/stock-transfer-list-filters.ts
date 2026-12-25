@@ -3,7 +3,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 import { splitFilterValue } from '@/components/data-table/data-table-column-meta'
-import { receiptProgress } from './stock-transfer-progress'
+import { hasOutstanding, missingQty, receiptProgress, returningQty } from './stock-transfer-progress'
 import { stockTransferMatchesSearch } from './stock-transfer-search'
 import type { DataTableQueryParams, FilterParam } from '@/hooks/useDataTableQuery'
 
@@ -22,11 +22,22 @@ export function effectiveTransferStatuses(statusFilter: string | undefined): str
   return values.length > 0 ? values : [...OPEN_TRANSFER_STATUSES]
 }
 
-/** Release/ship for the source site, receive for the destination site. */
-export function hasStepForSite(transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId'>, siteId: string | null) {
+/**
+ * Release, ship and settle what comes back for the source site, receive for the destination site. A return to accept
+ * (AUT-3543) and a "not arrived" clarification (AUT-3542) are steps of the source site.
+ */
+export function hasStepForSite(
+  transfer: Pick<StockTransfer, 'status' | 'fromSiteId' | 'toSiteId'> & { lines?: StockTransfer['lines'] },
+  siteId: string | null,
+) {
   if (!siteId) return false
   if (transfer.status === 'REQUESTED' || transfer.status === 'APPROVED') return transfer.fromSiteId === siteId
-  return transfer.status === 'SHIPPED' && transfer.toSiteId === siteId
+  if (transfer.status !== 'SHIPPED') return false
+  const sourceWaiting =
+    transfer.fromSiteId === siteId &&
+    Boolean(transfer.lines?.some((line) => returningQty(line) > 0 || missingQty(line) > 0))
+  const receiveWaiting = transfer.toSiteId === siteId && hasOutstanding({ lines: transfer.lines ?? [] })
+  return receiveWaiting || sourceWaiting
 }
 
 export function isTodoFilterActive(filters: readonly Pick<FilterParam, 'field' | 'value'>[]) {

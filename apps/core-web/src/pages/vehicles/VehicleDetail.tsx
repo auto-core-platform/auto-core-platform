@@ -21,9 +21,11 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
+import { TransferTyreSetsPrompt } from '@/features/tyre-storage/TransferTyreSetsPrompt'
 import { VehicleMoreMenu } from './VehicleMoreMenu'
 import { VehicleVinCopy } from './VehicleVinCopy'
 import { VehicleInfoCard } from './VehicleInfoCard'
+import { VehicleFilePhotos } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
@@ -39,7 +41,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const actionNavigation = useRecordActionNavigation()
   const [startServiceOpen, setStartServiceOpen] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
-  const { openDialog: openCustomerDialog, dialogProps: customerDialogProps } = useChangeCustomer(vehicle)
+  const { openDialog: openCustomerDialog, dialogProps: customerDialogProps, transferProps } = useChangeCustomer(vehicle)
 
   const handleCreateServiceOrder = () => {
     if (!vehicle.customer?.id) {
@@ -61,8 +63,10 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
-      <div className={cn(PAGE_HEADER_ROW, 'sm:gap-4')}>
-        <div className='flex min-w-0 items-center gap-4 max-sm:w-full max-sm:flex-col max-sm:items-start max-sm:gap-1'>
+      {/* AUT-3633: the title keeps a readable width; actions that do not fit next to it move below. Flex wrap follows
+          the content width, so it also holds with the sidebar open, where a viewport breakpoint would not. */}
+      <div className={cn(PAGE_HEADER_ROW, 'sm:flex-wrap sm:gap-4')}>
+        <div className='flex min-w-0 items-center gap-4 max-sm:w-full max-sm:flex-col max-sm:items-start max-sm:gap-1 sm:flex-1 sm:basis-80'>
           <RegistryActionButton
             variant='ghost'
             size='icon'
@@ -84,9 +88,9 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
             </div>
           </div>
         </div>
-        <div className='flex gap-2 max-sm:w-full'>
+        <div className='flex flex-wrap gap-2 max-sm:w-full'>
           <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} access={access} />
-          <div className='hidden gap-2 sm:flex'>
+          <div className='hidden sm:contents'>
             <RegistryActionButton variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
             <RegistryActionButton action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
             <AuditHistoryLink record='vehicle' id={vehicle.id} />
@@ -115,9 +119,12 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
       </div>
 
+      <VehicleFilePhotos vehicle={vehicle} />
+
       <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
 
       <ChangeCustomerDialog {...customerDialogProps} />
+      <TransferTyreSetsPrompt {...transferProps} />
 
       <WorkshopOrderIntakeDialog
         open={startServiceOpen}
@@ -158,5 +165,6 @@ export default function VehicleDetail() {
     )
   }
 
-  return <VehicleDetailContent vehicle={vehicle} />
+  // AUT-3634: remount per vehicle, so no open dialog or typed input moves over to another one.
+  return <VehicleDetailContent key={vehicle.id} vehicle={vehicle} />
 }

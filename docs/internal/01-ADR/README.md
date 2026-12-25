@@ -63,5 +63,7 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0051 | Invoice Number Series and Fiscal Lock Date per Legal Entity | Accepted | 2026-12-14 | [2026-12-14-invoice-series-per-legal-entity.md](2026-12-14-invoice-series-per-legal-entity.md) |
 | ADR-0052 | Controlling Dimensions Are Frozen Codes in the Accounting Snapshot | Accepted | 2026-12-21 | [2026-12-21-controlling-dimensions.md](2026-12-21-controlling-dimensions.md) |
 | ADR-0053 | Extension Architecture | Proposed | 2026-12-22 | [2026-12-22-extension-architecture.md](2026-12-22-extension-architecture.md) |
+| ADR-0054 | Structured E-Invoicing (EN 16931) | Proposed | 2026-12-22 | [2026-12-22-structured-e-invoicing.md](2026-12-22-structured-e-invoicing.md) |
+| ADR-0055 | Unified Typst PDF Rendering Pipeline | Accepted | 2026-12-22 | [2026-12-22-unified-typst-pdf-pipeline.md](2026-12-22-unified-typst-pdf-pipeline.md) |
 
-Next free number: **ADR-0054**.
+Next free number: **ADR-0056**.

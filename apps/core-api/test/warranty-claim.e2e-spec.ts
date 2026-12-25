@@ -11,7 +11,10 @@ import type { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { AppModule } from '../src/app.module.js';
-import { createGlobalValidationPipe, GlobalExceptionFilter } from '../src/common/index.js';
+import {
+  createGlobalValidationPipe,
+  GlobalExceptionFilter,
+} from '../src/common/index.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { CloudTasksService } from '../src/common/services/cloud-tasks.service.js';
 import { signPdfTaskPayload } from '../src/common/pdf/pdf-task-payload.js';
@@ -27,6 +30,7 @@ import {
   seedTestTenantMember,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 type OrderFixture = {
@@ -133,6 +137,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
   const extraTenantIds: string[] = [];
 
   beforeAll(async () => {
+    installTypst();
     process.env.INVOICE_PDF_BUCKET = 'test-invoice-pdf';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -166,7 +171,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
   });
 
   afterEach(async () => {
-    await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(() => undefined);
+    await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(
+      () => undefined,
+    );
     for (const tenantId of extraTenantIds.splice(0)) {
       await cleanupTestTenantGraph(basePrisma, tenantId).catch(() => undefined);
     }
@@ -286,7 +293,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     const foreign = await createTestTenant(basePrisma, 'warranty-foreign');
     extraTenantIds.push(foreign.tenantId);
     const foreignPrisma = createTenantAwarePrisma(basePrisma, foreign.tenantId);
-    const foreignSiteId = await resolveTestMainSiteId(basePrisma, foreign.tenantId);
+    const foreignSiteId = await resolveTestMainSiteId(
+      basePrisma,
+      foreign.tenantId,
+    );
     const customer = await foreignPrisma.customer.create({
       data: {
         tenant_id: foreign.tenantId,
@@ -340,16 +350,37 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     return line.id;
   }
 
-  async function createMemberToken(role: 'OWNER' | 'SALES' | 'TECH'): Promise<string> {
+  async function createMemberToken(
+    role: 'OWNER' | 'SALES' | 'TECH',
+  ): Promise<string> {
     const uid = `warranty-${role.toLowerCase()}-${uniqueSuffix()}`;
     const email = `${uid}@test.local`;
-    const user = await basePrisma.user.create({ data: { firebaseUid: uid, email } });
-    await seedTestTenantMember(basePrisma, { tenantId: tenant.tenantId, userId: user.id, role });
-    await prisma.siteMembership.create({
-      data: { tenant_id: tenant.tenantId, user_id: user.id, site_id: siteId, is_active: true },
+    const user = await basePrisma.user.create({
+      data: { firebaseUid: uid, email },
     });
-    await basePrisma.user.update({ where: { id: user.id }, data: { active_site_id: siteId } });
-    return authService.createTestToken({ sub: uid, email, tenantId: tenant.tenantId, role });
+    await seedTestTenantMember(basePrisma, {
+      tenantId: tenant.tenantId,
+      userId: user.id,
+      role,
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: user.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    await basePrisma.user.update({
+      where: { id: user.id },
+      data: { active_site_id: siteId },
+    });
+    return authService.createTestToken({
+      sub: uid,
+      email,
+      tenantId: tenant.tenantId,
+      role,
+    });
   }
 
   async function createClaim(
@@ -410,7 +441,11 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
   async function auditEntries(claimId: string) {
     return prisma.auditLog.findMany({
-      where: { tenant_id: tenant.tenantId, entity_type: 'WarrantyClaim', entity_id: claimId },
+      where: {
+        tenant_id: tenant.tenantId,
+        entity_type: 'WarrantyClaim',
+        entity_id: claimId,
+      },
       orderBy: { occurred_at: 'asc' },
     });
   }
@@ -452,7 +487,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
       const lines = response.body.lines as Array<Record<string, string>>;
       expect(lines).toHaveLength(2);
-      expect(lines.find((line) => line.itemNo === 'LAB-KUPPLUNG')).toMatchObject({
+      expect(
+        lines.find((line) => line.itemNo === 'LAB-KUPPLUNG'),
+      ).toMatchObject({
         lineType: 'LABOR',
         quantity: '2.500',
         unitPrice: '100.00',
@@ -465,16 +502,27 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
       const entries = await auditEntries(response.body.id as string);
       expect(entries.map((entry) => entry.action)).toEqual(['CREATE']);
-      expect(entries[0]).toMatchObject({ actor_role: 'ADMIN', actor_type: 'USER' });
+      expect(entries[0]).toMatchObject({
+        actor_role: 'ADMIN',
+        actor_type: 'USER',
+      });
       expect(entries[0].before).toBeNull();
-      expect(entries[0].after).toMatchObject({ id: response.body.id, status: 'DRAFT' });
+      expect(entries[0].after).toMatchObject({
+        id: response.body.id,
+        status: 'DRAFT',
+      });
     });
 
     it('lists the claims of one order and filters them by status', async () => {
       const fixture = await seedOrder();
       await createClaim(fixture.orderId, { type: 'GARANTIE' });
-      const submittedId = await createClaim(fixture.orderId, completeClaimBody(fixture));
-      await patchClaim(fixture.orderId, submittedId, { status: 'SUBMITTED_EXTERNALLY' });
+      const submittedId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, submittedId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
 
       const all = await request(app.getHttpServer())
         .get(claimsPath(fixture.orderId))
@@ -488,7 +536,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         .query({ status: 'SUBMITTED_EXTERNALLY' })
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
-      expect(submitted.body.data.map((claim: { id: string }) => claim.id)).toEqual([submittedId]);
+      expect(
+        submitted.body.data.map((claim: { id: string }) => claim.id),
+      ).toEqual([submittedId]);
 
       const drafts = await request(app.getHttpServer())
         .get(claimsPath(fixture.orderId))
@@ -532,16 +582,28 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         complaint: '  Neue Beschreibung  ',
         claimedAmountNet: 99.5,
       });
-      expect(updated.body).toMatchObject({ complaint: 'Neue Beschreibung', claimedAmountNet: '99.50' });
+      expect(updated.body).toMatchObject({
+        complaint: 'Neue Beschreibung',
+        claimedAmountNet: '99.50',
+      });
 
       const entries = await auditEntries(claimId);
-      expect(entries.map((entry) => entry.action)).toEqual(['CREATE', 'UPDATE']);
+      expect(entries.map((entry) => entry.action)).toEqual([
+        'CREATE',
+        'UPDATE',
+      ]);
       expect(entries[1].diff).toMatchObject({
         complaint: { from: 'alt', to: 'Neue Beschreibung' },
         claimedAmountNet: { from: null, to: '99.50' },
       });
-      expect(entries[1].before).toMatchObject({ complaint: 'alt', claimedAmountNet: null });
-      expect(entries[1].after).toMatchObject({ complaint: 'Neue Beschreibung', claimedAmountNet: '99.50' });
+      expect(entries[1].before).toMatchObject({
+        complaint: 'alt',
+        claimedAmountNet: null,
+      });
+      expect(entries[1].after).toMatchObject({
+        complaint: 'Neue Beschreibung',
+        claimedAmountNet: '99.50',
+      });
     });
 
     it('leaves updatedAt and the audit trail alone when a save changes nothing', async () => {
@@ -552,7 +614,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         select: { updatedAt: true },
       });
 
-      const response = await patchClaim(fixture.orderId, claimId, { complaint: 'alt' });
+      const response = await patchClaim(fixture.orderId, claimId, {
+        complaint: 'alt',
+      });
       expect(response.body).toMatchObject({ complaint: 'alt' });
 
       const after = await prisma.warrantyClaim.findFirst({
@@ -560,7 +624,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         select: { updatedAt: true },
       });
       expect(after?.updatedAt).toEqual(before?.updatedAt);
-      expect((await auditEntries(claimId)).map((entry) => entry.action)).toEqual(['CREATE']);
+      expect(
+        (await auditEntries(claimId)).map((entry) => entry.action),
+      ).toEqual(['CREATE']);
     });
 
     it('leaves updatedAt alone when the same lines in another order and the same reference are sent', async () => {
@@ -568,7 +634,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       const claimId = await createClaim(fixture.orderId, {
         lineItemIds: [fixture.laborLineId, fixture.partLineId],
       });
-      await patchClaim(fixture.orderId, claimId, { externalReference: 'OEM-1' });
+      await patchClaim(fixture.orderId, claimId, {
+        externalReference: 'OEM-1',
+      });
       const before = await updatedAtOf(claimId);
 
       await patchClaim(fixture.orderId, claimId, {
@@ -577,7 +645,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
 
       expect(await updatedAtOf(claimId)).toEqual(before);
-      expect((await auditEntries(claimId)).map((entry) => entry.action)).toEqual(['CREATE', 'UPDATE']);
+      expect(
+        (await auditEntries(claimId)).map((entry) => entry.action),
+      ).toEqual(['CREATE', 'UPDATE']);
     });
 
     it('will not submit a claim that is missing its complaint, amount or lines', async () => {
@@ -592,7 +662,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       );
       expect(response.body).toMatchObject({
         code: 'WARRANTY_CLAIM_SUBMISSION_INCOMPLETE',
-        message: expect.stringMatching(/complaint.*claimed amount.*affected line/),
+        message: expect.stringMatching(
+          /complaint.*claimed amount.*affected line/,
+        ),
       });
     });
 
@@ -602,7 +674,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         where: { id: fixture.partLineId },
         data: { quantity: 100000, unit_price: 100000 },
       });
-      const claimId = await createClaim(fixture.orderId, { lineItemIds: [fixture.partLineId] });
+      const claimId = await createClaim(fixture.orderId, {
+        lineItemIds: [fixture.partLineId],
+      });
 
       const claim = await request(app.getHttpServer())
         .get(claimsPath(fixture.orderId, claimId))
@@ -619,7 +693,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     it('names only the gaps that are left when a claim is missing its lines', async () => {
       const fixture = await seedOrder();
       const claimId = await createClaim(fixture.orderId);
-      await patchClaim(fixture.orderId, claimId, { complaint: 'Kupplung rutscht', claimedAmountNet: 250 });
+      await patchClaim(fixture.orderId, claimId, {
+        complaint: 'Kupplung rutscht',
+        claimedAmountNet: 250,
+      });
 
       const response = await patchClaim(
         fixture.orderId,
@@ -634,29 +711,55 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('locks the content after submission but keeps the external reference editable', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
-      const submitted = await patchClaim(fixture.orderId, claimId, { status: 'SUBMITTED_EXTERNALLY' });
+      const submitted = await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
       expect(submitted.body.status).toBe('SUBMITTED_EXTERNALLY');
       expect(submitted.body.submittedAt).toEqual(expect.any(String));
 
-      const locked = await patchClaim(fixture.orderId, claimId, { complaint: 'Nachtrag' }, 409);
+      const locked = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { complaint: 'Nachtrag' },
+        409,
+      );
       expect(locked.body.code).toBe('WARRANTY_CLAIM_LOCKED');
 
       // Re-sending unchanged content is not a change, so it is accepted.
-      await patchClaim(fixture.orderId, claimId, { complaint: 'Kupplung rutscht bei Kaltstart' });
+      await patchClaim(fixture.orderId, claimId, {
+        complaint: 'Kupplung rutscht bei Kaltstart',
+      });
 
-      const reference = await patchClaim(fixture.orderId, claimId, { externalReference: 'OEM-REF-77' });
+      const reference = await patchClaim(fixture.orderId, claimId, {
+        externalReference: 'OEM-REF-77',
+      });
       expect(reference.body.externalReference).toBe('OEM-REF-77');
     });
 
     it('requires a decision date to approve, and rejects impossible transitions', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
-      await patchClaim(fixture.orderId, claimId, { status: 'SUBMITTED_EXTERNALLY' });
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
 
-      const missingDate = await patchClaim(fixture.orderId, claimId, { status: 'APPROVED' }, 422);
-      expect(missingDate.body.code).toBe('WARRANTY_CLAIM_DECISION_DATE_REQUIRED');
+      const missingDate = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { status: 'APPROVED' },
+        422,
+      );
+      expect(missingDate.body.code).toBe(
+        'WARRANTY_CLAIM_DECISION_DATE_REQUIRED',
+      );
 
       const impossibleDay = await patchClaim(
         fixture.orderId,
@@ -675,32 +778,57 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         status: 'APPROVED',
         decisionDate: '2026-10-10',
         decisionNote: 'Kulanz bewilligt, 80 % Anteil',
+        decisionOutcome: 'APPROVED',
       });
 
-      const backwards = await patchClaim(fixture.orderId, claimId, { status: 'SUBMITTED_EXTERNALLY' }, 409);
+      const backwards = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { status: 'SUBMITTED_EXTERNALLY' },
+        409,
+      );
       expect(backwards.body.code).toBe('WARRANTY_CLAIM_INVALID_TRANSITION');
     });
 
     it('closes a claim, after which it is read-only, and audits every status change', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
-      await patchClaim(fixture.orderId, claimId, { status: 'SUBMITTED_EXTERNALLY' });
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
       await patchClaim(fixture.orderId, claimId, {
         status: 'REJECTED',
         decisionDate: '2026-10-09',
       });
 
-      const closed = await patchClaim(fixture.orderId, claimId, { status: 'CLOSED' });
+      const closed = await patchClaim(fixture.orderId, claimId, {
+        status: 'CLOSED',
+      });
       expect(closed.body.status).toBe('CLOSED');
       expect(closed.body.closedAt).toEqual(expect.any(String));
+      // AUT-4204: the billing check still knows the decision of a closed claim.
+      expect(closed.body.decisionOutcome).toBe('REJECTED');
 
-      const frozen = await patchClaim(fixture.orderId, claimId, { externalReference: 'zu spät' }, 409);
+      const frozen = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { externalReference: 'zu spät' },
+        409,
+      );
       expect(frozen.body.code).toBe('WARRANTY_CLAIM_CLOSED');
 
       const entries = await auditEntries(claimId);
       const statusChanges = entries
-        .map((entry) => entry.diff as Record<string, { from: string; to: string }> | null)
-        .filter((diff): diff is Record<string, { from: string; to: string }> => Boolean(diff?.status))
+        .map(
+          (entry) =>
+            entry.diff as Record<string, { from: string; to: string }> | null,
+        )
+        .filter((diff): diff is Record<string, { from: string; to: string }> =>
+          Boolean(diff?.status),
+        )
         .map((diff) => `${diff.status.from}->${diff.status.to}`);
       expect(statusChanges).toEqual([
         'DRAFT->SUBMITTED_EXTERNALLY',
@@ -735,7 +863,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('keeps a line on one open claim at a time, and frees it when that claim is closed', async () => {
       const fixture = await seedOrder();
-      const firstId = await createClaim(fixture.orderId, { lineItemIds: [fixture.partLineId] });
+      const firstId = await createClaim(fixture.orderId, {
+        lineItemIds: [fixture.partLineId],
+      });
 
       const clash = await request(app.getHttpServer())
         .post(claimsPath(fixture.orderId))
@@ -746,14 +876,21 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
       await patchClaim(fixture.orderId, firstId, { status: 'CLOSED' });
 
-      await createClaim(fixture.orderId, { type: 'GARANTIE', lineItemIds: [fixture.partLineId] });
+      await createClaim(fixture.orderId, {
+        type: 'GARANTIE',
+        lineItemIds: [fixture.partLineId],
+      });
     });
 
     it('replaces the line set of a DRAFT claim and recalculates the total', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, { lineItemIds: [fixture.laborLineId, fixture.partLineId] });
+      const claimId = await createClaim(fixture.orderId, {
+        lineItemIds: [fixture.laborLineId, fixture.partLineId],
+      });
 
-      const replaced = await patchClaim(fixture.orderId, claimId, { lineItemIds: [fixture.partLineId] });
+      const replaced = await patchClaim(fixture.orderId, claimId, {
+        lineItemIds: [fixture.partLineId],
+      });
       expect(replaced.body.lines).toHaveLength(1);
       expect(replaced.body.linesNetAmount).toBe('1000.00');
     });
@@ -804,7 +941,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('does not expose claims of another tenant, not even by id', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       const other = await createTestTenant(basePrisma, 'warranty-other');
       try {
@@ -834,7 +974,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         });
         expect(unchanged.complaint).toBe('Kupplung rutscht bei Kaltstart');
       } finally {
-        await cleanupTestTenantGraph(basePrisma, other.tenantId).catch(() => undefined);
+        await cleanupTestTenantGraph(basePrisma, other.tenantId).catch(
+          () => undefined,
+        );
       }
     });
 
@@ -854,14 +996,27 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         },
       });
       await prisma.siteMembership.create({
-        data: { tenant_id: tenant.tenantId, user_id: adminUserId, site_id: westSite.id, is_active: true },
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: adminUserId,
+          site_id: westSite.id,
+          is_active: true,
+        },
       });
       const westOrder = await seedOrder({ siteId: westSite.id });
 
-      await basePrisma.user.update({ where: { id: adminUserId }, data: { active_site_id: westSite.id } });
-      const westClaimId = await createClaim(westOrder.orderId, { type: 'GARANTIE' });
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: westSite.id },
+      });
+      const westClaimId = await createClaim(westOrder.orderId, {
+        type: 'GARANTIE',
+      });
 
-      await basePrisma.user.update({ where: { id: adminUserId }, data: { active_site_id: siteId } });
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: siteId },
+      });
       await request(app.getHttpServer())
         .get(claimsPath(westOrder.orderId, westClaimId))
         .set('Authorization', `Bearer ${adminToken}`)
@@ -885,7 +1040,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(404);
 
-      await basePrisma.user.update({ where: { id: adminUserId }, data: { active_site_id: westSite.id } });
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: westSite.id },
+      });
       const stored = await request(app.getHttpServer())
         .get(claimsPath(westOrder.orderId, westClaimId))
         .set('Authorization', `Bearer ${adminToken}`)
@@ -897,7 +1055,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
   describe('line sync, concurrency and task deletion', () => {
     it('keeps the snapshot of a line that stays on the claim when the line set changes', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, { lineItemIds: [fixture.partLineId] });
+      const claimId = await createClaim(fixture.orderId, {
+        lineItemIds: [fixture.partLineId],
+      });
       await prisma.workshopTaskLineItem.updateMany({
         where: { id: fixture.partLineId },
         data: { unit_price: 1200 },
@@ -908,30 +1068,51 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
 
       const lines = response.body.lines as Array<Record<string, string>>;
-      expect(lines.find((line) => line.workshopTaskLineItemId === fixture.partLineId)).toMatchObject({
+      expect(
+        lines.find(
+          (line) => line.workshopTaskLineItemId === fixture.partLineId,
+        ),
+      ).toMatchObject({
         unitPrice: '1000.00',
         netAmount: '1000.00',
       });
-      expect(lines.find((line) => line.workshopTaskLineItemId === fixture.laborLineId)).toMatchObject({
+      expect(
+        lines.find(
+          (line) => line.workshopTaskLineItemId === fixture.laborLineId,
+        ),
+      ).toMatchObject({
         netAmount: '250.00',
       });
     });
 
     it('audits a change of the line set as a diff of the lines', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
-      await patchClaim(fixture.orderId, claimId, { lineItemIds: [fixture.partLineId] });
+      await patchClaim(fixture.orderId, claimId, {
+        lineItemIds: [fixture.partLineId],
+      });
 
       const entries = await auditEntries(claimId);
-      expect(entries.map((entry) => entry.action)).toEqual(['CREATE', 'UPDATE']);
+      expect(entries.map((entry) => entry.action)).toEqual([
+        'CREATE',
+        'UPDATE',
+      ]);
       expect(entries[1].diff).toHaveProperty('lines');
     });
 
     it('locks the line set once the claim is submitted', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
-      await patchClaim(fixture.orderId, claimId, { status: 'SUBMITTED_EXTERNALLY' });
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
 
       const response = await patchClaim(
         fixture.orderId,
@@ -944,7 +1125,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('keeps a cancelled line that stays on the claim, but will not submit with it', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, { lineItemIds: [fixture.partLineId] });
+      const claimId = await createClaim(fixture.orderId, {
+        lineItemIds: [fixture.partLineId],
+      });
       await prisma.workshopTaskLineItem.updateMany({
         where: { id: fixture.partLineId },
         data: { part_execution_status: 'CANCELLED' },
@@ -984,8 +1167,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       const secondId = await createClaim(fixture.orderId, { type: 'GARANTIE' });
 
       // Both saves need the line's row lock, so they wait on it until the test releases it.
-      const releaseLine = await holdRowLock((tx) =>
-        tx.$queryRaw`SELECT id FROM workshop_task_line_items WHERE id = ${fixture.partLineId} FOR UPDATE`,
+      const releaseLine = await holdRowLock(
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM workshop_task_line_items WHERE id = ${fixture.partLineId} FOR UPDATE`,
       );
       let answered = false;
       const outcomesReady = Promise.all([
@@ -1010,7 +1194,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       }
       const outcomes = await outcomesReady;
 
-      expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([200, 409]);
+      expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([
+        200, 409,
+      ]);
       const refused = outcomes.find((outcome) => outcome.status === 409);
       expect(refused?.body.code).toBe('WARRANTY_CLAIM_LINE_ALREADY_CLAIMED');
     });
@@ -1020,8 +1206,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       const claimId = await createClaim(fixture.orderId);
 
       // Both saves need the claim's row lock, so they wait on it until the test releases it.
-      const releaseClaim = await holdRowLock((tx) =>
-        tx.$queryRaw`SELECT id FROM warranty_claims WHERE id = ${claimId} FOR UPDATE`,
+      const releaseClaim = await holdRowLock(
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM warranty_claims WHERE id = ${claimId} FOR UPDATE`,
       );
       let answered = false;
       const savesDone = Promise.all([
@@ -1051,14 +1238,18 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('refuses to delete a task whose line is on a claim', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, { lineItemIds: [fixture.partLineId] });
+      const claimId = await createClaim(fixture.orderId, {
+        lineItemIds: [fixture.partLineId],
+      });
       const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
         where: { id: fixture.partLineId },
         select: { workshop_task_id: true },
       });
 
       const response = await request(app.getHttpServer())
-        .delete(`/api/workshop/orders/${fixture.orderId}/tasks/${line.workshop_task_id}`)
+        .delete(
+          `/api/workshop/orders/${fixture.orderId}/tasks/${line.workshop_task_id}`,
+        )
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(422);
       expect(response.body.message).toBe(
@@ -1106,10 +1297,162 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     });
   });
 
+  describe('repeated create and draft deletion (AUT-4227)', () => {
+    function postClaim(
+      orderId: string,
+      key: string,
+      body: Record<string, unknown>,
+    ) {
+      return request(app.getHttpServer())
+        .post(claimsPath(orderId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set('Idempotency-Key', key)
+        .send(body);
+    }
+
+    function deleteClaim(orderId: string, claimId: string, token = adminToken) {
+      return request(app.getHttpServer())
+        .delete(claimsPath(orderId, claimId))
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    function claimCount(orderId: string) {
+      return prisma.warrantyClaim.count({
+        where: { tenant_id: tenant.tenantId, workshop_order_id: orderId },
+      });
+    }
+
+    it('creates one claim when the same key is sent again', async () => {
+      const fixture = await seedOrder();
+      const key = randomUUID();
+      const body = { type: 'GARANTIE', complaint: 'Geräusch' };
+
+      const first = await postClaim(fixture.orderId, key, body).expect(201);
+      const second = await postClaim(fixture.orderId, key, body).expect(201);
+
+      expect(second.body.id).toBe(first.body.id);
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('creates one claim when two requests with the same key run at the same time', async () => {
+      const fixture = await seedOrder();
+      const key = randomUUID();
+      const body = { type: 'GARANTIE', complaint: 'Geräusch' };
+
+      const responses = await Promise.all([
+        postClaim(fixture.orderId, key, body),
+        postClaim(fixture.orderId, key, body),
+      ]);
+
+      for (const response of responses) {
+        expect([201, 409]).toContain(response.status);
+        if (response.status === 409) {
+          expect(response.body.code).toBe('IDEMPOTENCY_KEY_IN_PROGRESS');
+        }
+      }
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('refuses a key that was used with another body', async () => {
+      const fixture = await seedOrder();
+      const key = randomUUID();
+      await postClaim(fixture.orderId, key, { type: 'GARANTIE' }).expect(201);
+
+      const response = await postClaim(fixture.orderId, key, {
+        type: 'KULANZ',
+      }).expect(422);
+
+      expect(response.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('deletes a never submitted draft with its lines and records it in the audit log', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      const advisorToken = await createMemberToken('SALES');
+
+      await deleteClaim(fixture.orderId, claimId, advisorToken).expect(204);
+
+      expect(await claimCount(fixture.orderId)).toBe(0);
+      expect(
+        await prisma.warrantyClaimLine.count({
+          where: { tenant_id: tenant.tenantId, warranty_claim_id: claimId },
+        }),
+      ).toBe(0);
+      const entries = await auditEntries(claimId);
+      expect(entries.map((entry) => entry.action)).toEqual([
+        'CREATE',
+        'DELETE',
+      ]);
+      expect(entries[1].before).toMatchObject({ id: claimId, status: 'DRAFT' });
+      await deleteClaim(fixture.orderId, claimId).expect(404);
+    });
+
+    it('keeps a claim that was submitted or closed', async () => {
+      const fixture = await seedOrder();
+      const submittedId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, submittedId, {
+        status: 'SUBMITTED_EXTERNALLY',
+      });
+      const closedId = await createClaim(fixture.orderId);
+      await patchClaim(fixture.orderId, closedId, { status: 'CLOSED' });
+
+      for (const claimId of [submittedId, closedId]) {
+        const response = await deleteClaim(fixture.orderId, claimId).expect(
+          409,
+        );
+        expect(response.body.code).toBe('WARRANTY_CLAIM_NOT_DELETABLE');
+      }
+      expect(await claimCount(fixture.orderId)).toBe(2);
+    });
+
+    it('keeps a draft that a task is assigned to', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId);
+      await prisma.workshopTask.updateMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: fixture.orderId,
+        },
+        data: { warranty_claim_id: claimId },
+      });
+
+      const response = await deleteClaim(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_IN_USE');
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+
+    it('refuses deletion by a mechanic and by another tenant', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(fixture.orderId);
+      const mechanicToken = await createMemberToken('TECH');
+      const other = await createTestTenant(basePrisma, 'warranty-delete-other');
+      extraTenantIds.push(other.tenantId);
+
+      await deleteClaim(fixture.orderId, claimId, mechanicToken).expect(403);
+      await deleteClaim(
+        fixture.orderId,
+        claimId,
+        createTestAuthToken(authService, other),
+      ).expect(404);
+      expect(await claimCount(fixture.orderId)).toBe(1);
+    });
+  });
+
   describe('printable summary', () => {
     it('renders a branded PDF summary of the claim', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       const body = await requestClaimPdf(
         app.getHttpServer(),
@@ -1124,7 +1467,9 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('renders a PDF when the claim has no lines', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, { complaint: 'Noise on cold start' });
+      const claimId = await createClaim(fixture.orderId, {
+        complaint: 'Noise on cold start',
+      });
 
       const body = await requestClaimPdf(
         app.getHttpServer(),
@@ -1139,7 +1484,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('prints the order, the claim type, the affected lines and the EUR amounts', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
       const order = await prisma.workshopOrder.findFirstOrThrow({
         where: { id: fixture.orderId },
         select: { order_number: true },
@@ -1163,7 +1511,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('does not hand the PDF to mechanics', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
       const mechanicToken = await createMemberToken('TECH');
 
       await request(app.getHttpServer())
@@ -1178,7 +1529,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('serves the warranty claim PDF with Content-Disposition: inline and filename', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       await request(app.getHttpServer())
         .post(`${claimsPath(fixture.orderId, claimId)}/pdf`)
@@ -1197,7 +1551,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('matches the invoice PDF Cache-Control header on warranty claim PDF download', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       await request(app.getHttpServer())
         .post(`${claimsPath(fixture.orderId, claimId)}/pdf`)
@@ -1245,13 +1602,18 @@ describe('Warranty claims (AUT-464, e2e)', () => {
           .expect(200),
       ]);
 
-      expect(claimRes.headers['cache-control']).toBe(invoiceRes.headers['cache-control']);
+      expect(claimRes.headers['cache-control']).toBe(
+        invoiceRes.headers['cache-control'],
+      );
       expect(claimRes.headers['pragma']).toBe(invoiceRes.headers['pragma']);
     });
 
     it('regenerates the PDF when the workshop order odometer changes after printing', async () => {
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       const firstBody = await requestClaimPdf(
         app.getHttpServer(),
@@ -1286,7 +1648,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       process.env.CLOUD_TASKS_WORKER_SECRET = workerSecret;
 
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       const renderer = app.get(WarrantyClaimPdfRenderer);
       const renderSpy = jest.spyOn(renderer, 'render').mockRejectedValue(
@@ -1299,7 +1664,11 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
       try {
         const payload = signPdfTaskPayload(
-          { kind: 'warranty-claim', resourceId: claimId, tenantId: tenant.tenantId },
+          {
+            kind: 'warranty-claim',
+            resourceId: claimId,
+            tenantId: tenant.tenantId,
+          },
           workerSecret,
         );
 
@@ -1333,16 +1702,25 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       process.env.CLOUD_TASKS_WORKER_SECRET = workerSecret;
 
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       const renderer = app.get(WarrantyClaimPdfRenderer);
-      const renderSpy = jest.spyOn(renderer, 'render').mockRejectedValue(
-        new InternalServerErrorException('Playwright browser crashed'),
-      );
+      const renderSpy = jest
+        .spyOn(renderer, 'render')
+        .mockRejectedValue(
+          new InternalServerErrorException('Playwright browser crashed'),
+        );
 
       try {
         const payload = signPdfTaskPayload(
-          { kind: 'warranty-claim', resourceId: claimId, tenantId: tenant.tenantId },
+          {
+            kind: 'warranty-claim',
+            resourceId: claimId,
+            tenantId: tenant.tenantId,
+          },
           workerSecret,
         );
 
@@ -1375,7 +1753,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         process.env.CLOUD_TASKS_TARGET_BASE_URL ?? 'http://127.0.0.1:3000/api';
 
       const fixture = await seedOrder();
-      const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
 
       const renderer = app.get(WarrantyClaimPdfRenderer);
       const renderSpy = jest.spyOn(renderer, 'render');
@@ -1415,7 +1796,11 @@ describe('Warranty claims (AUT-464, e2e)', () => {
           .expect(404);
 
         const payload = signPdfTaskPayload(
-          { kind: 'warranty-claim', resourceId: claimId, tenantId: tenant.tenantId },
+          {
+            kind: 'warranty-claim',
+            resourceId: claimId,
+            tenantId: tenant.tenantId,
+          },
           workerSecret,
         );
 

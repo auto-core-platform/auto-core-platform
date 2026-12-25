@@ -34,11 +34,13 @@ import {
   isMoreThanMonthsAhead,
   splitScheduleHistory,
 } from '@/components/hr/work-schedule-form'
+import { WorkScheduleLeavePreview } from '@/components/hr/WorkScheduleLeavePreview'
 import { deleteScheduleVersion, saveScheduleVersion, versionSaveLabel } from '@/components/hr/work-schedule-version-actions'
 import { useReportDirty } from '@/components/hr/useReportDirty'
 import { WorkScheduleFarFutureDialog } from '@/components/hr/WorkScheduleFarFutureDialog'
 import { WorkScheduleUpcomingList } from '@/components/hr/WorkScheduleUpcomingList'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { guardDateSave } from '@/components/ui/date-guard'
 
 export type WorkScheduleEditorProps = {
   employeeId: string
@@ -435,7 +437,7 @@ export function WorkScheduleEditor({
             type='button'
             size='sm'
             disabled={createSchedule.isPending}
-            onClick={() => void handleCreateVersion()}
+            onClick={guardDateSave(() => handleCreateVersion())}
           >
             {createSchedule.isPending ? t('workSchedule.creating') : t('workSchedule.createVersion')}
           </Button>
@@ -450,7 +452,7 @@ export function WorkScheduleEditor({
             type='button'
             size='sm'
             disabled={updateSchedule.isPending}
-            onClick={() => void handleSaveCorrection()}
+            onClick={guardDateSave(handleSaveCorrection)}
           >
             {updateSchedule.isPending ? t('workSchedule.saving') : t('workSchedule.saveCorrection')}
           </Button>
@@ -474,12 +476,13 @@ export function WorkScheduleEditor({
             <DateField id='schedule-new-effective-from' value={effectiveFrom} onChange={setEffectiveFrom} />
           </div>
           <ScheduleDaysTable t={t} days={newVersionDays} canEdit onChange={updateNewVersionDay} />
+          <WorkScheduleLeavePreview employeeId={employeeId} effectiveFrom={effectiveFrom} siteId={newVersionSiteId} days={newVersionDays} scheduleId={editingVersionId} />
           <div className='flex flex-wrap gap-2'>
             <Button
               type='button'
               size='sm'
               disabled={versionSaving}
-              onClick={() => void handleCreateVersion()}
+              onClick={guardDateSave(() => handleCreateVersion())}
             >
               {versionSaveLabel(t, versionSaving, editingVersionId !== null)}
             </Button>

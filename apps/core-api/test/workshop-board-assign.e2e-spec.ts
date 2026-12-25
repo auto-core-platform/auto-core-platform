@@ -163,6 +163,12 @@ describe('Workshop Board Assign (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  const assign = (body: Record<string, unknown>) =>
+    request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(body);
+
   it('assigns a mechanic and returns 200', async () => {
     const res = await request(app.getHttpServer())
       .patch('/api/workshop/board/assign')
@@ -253,6 +259,62 @@ describe('Workshop Board Assign (e2e)', () => {
       .expect(422);
 
     expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_WRONG_ROLE');
+  });
+
+  it('returns the promised pickup on the board, limited to tenant and site (AUT-3739)', async () => {
+    const basePrisma = app.get<PrismaService>(PrismaService);
+    const promised = new Date(Date.now() - 90 * 60_000);
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const otherSite = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, code: 'GRZ' },
+    });
+    const base = {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      vehicle_id: vehicleId,
+      odometer: 1,
+      fuel_level: 1,
+      pickup_promised_at: promised,
+    };
+    const done = await prisma.workshopOrder.create({
+      data: { ...base, site_id: siteId, order_number: `WO-DONE-${Date.now()}`, status: 'COMPLETED' },
+    });
+    const elsewhere = await prisma.workshopOrder.create({
+      data: { ...base, site_id: otherSite.id, order_number: `WO-GRZ-${Date.now()}`, status: 'INTAKE' },
+    });
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { pickup_promised_at: promised },
+    });
+    const foreignTenant = await createTestTenant(basePrisma, 'board-pickup-other');
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/api/workshop/board/active')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      const open = res.body.data.find((o: { id: string }) => o.id === orderId);
+      expect(open.pickupPromisedAt).toBe(promised.toISOString());
+      expect(res.body.completed).toEqual([
+        expect.objectContaining({ id: done.id, pickupPromisedAt: promised.toISOString() }),
+      ]);
+      expect(res.body.data.map((o: { id: string }) => o.id)).not.toContain(elsewhere.id);
+
+      const foreign = await request(app.getHttpServer())
+        .get('/api/workshop/board/active')
+        .set('Authorization', `Bearer ${createTestAuthToken(app.get(AuthService), foreignTenant)}`)
+        .expect(200);
+      expect(foreign.body).toEqual({ data: [], completed: [] });
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, foreignTenant.tenantId);
+      await prisma.workshopOrder.deleteMany({
+        where: { id: { in: [done.id, elsewhere.id] }, tenant_id: tenantId },
+      });
+      await prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { pickup_promised_at: null },
+      });
+    }
   });
 
   it('rejects an unknown order with 404 and a code (AUT-1871)', async () => {
@@ -346,12 +408,6 @@ describe('Workshop Board Assign (e2e)', () => {
       ]);
       return { entry, task };
     }
-
-    const assign = (body: Record<string, unknown>) =>
-      request(app.getHttpServer())
-        .patch('/api/workshop/board/assign')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send(body);
 
     beforeAll(async () => {
       siteId = await resolveTestMainSiteId(
@@ -558,22 +614,153 @@ describe('Workshop Board Assign (e2e)', () => {
     });
   });
 
+  describe('expected state (AUT-3747)', () => {
+    let siteId: string;
+    let anna: { id: string; name: string };
+    let lukas: { id: string; name: string };
+    let counter = 0;
+
+    const createOrder = (
+      data: { mechanic_id?: string; bay_id?: string } = {},
+    ) =>
+      prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          order_number: `WO-E2E-EXP-${Date.now()}-${(counter += 1)}`,
+          customer_id: customerId,
+          vehicle_id: vehicleId,
+          site_id: siteId,
+          odometer: 1,
+          fuel_level: 1,
+          status: 'INTAKE',
+          ...data,
+        },
+      });
+
+    const stored = (id: string) =>
+      prisma.workshopOrder.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+      });
+
+    const createMechanic = (name: string) =>
+      prisma.employee.create({
+        data: { tenant_id: tenantId, name, role: 'MECHANIC', is_active: true },
+      });
+
+    beforeAll(async () => {
+      siteId = await resolveTestMainSiteId(
+        app.get<PrismaService>(PrismaService),
+        tenantId,
+      );
+      anna = await createMechanic('Anna Expected');
+      lukas = await createMechanic('Lukas Hofer');
+    });
+
+    it('rejects an undo after a later change with 409 and keeps the other assignment', async () => {
+      const order = await createOrder();
+      await assign({
+        orderId: order.id,
+        mechanicId: anna.id,
+        expectedMechanicId: null,
+      }).expect(200);
+      await assign({
+        orderId: order.id,
+        mechanicId: lukas.id,
+        expectedMechanicId: anna.id,
+      }).expect(200);
+
+      const undo = await assign({
+        orderId: order.id,
+        mechanicId: null,
+        expectedMechanicId: anna.id,
+      }).expect(409);
+
+      expect(undo.body).toMatchObject({
+        code: 'WORKSHOP_BOARD_ASSIGNMENT_CHANGED',
+        orderNumber: order.order_number,
+        assignee: 'Lukas Hofer',
+      });
+      expect((await stored(order.id)).mechanic_id).toBe(lukas.id);
+    });
+
+    it('lets only one of two parallel moves of the same order win', async () => {
+      const order = await createOrder();
+
+      const results = await Promise.all([
+        assign({
+          orderId: order.id,
+          mechanicId: anna.id,
+          expectedMechanicId: null,
+        }),
+        assign({
+          orderId: order.id,
+          mechanicId: lukas.id,
+          expectedMechanicId: null,
+        }),
+      ]);
+
+      expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+      const winner = results.find((res) => res.status === 200)!;
+      const loser = results.find((res) => res.status === 409)!;
+      expect(loser.body.code).toBe('WORKSHOP_BOARD_ASSIGNMENT_CHANGED');
+      expect((await stored(order.id)).mechanic_id).toBe(winner.body.mechanicId);
+    });
+
+    it('answers ASSIGNMENT_REMOVED when the assignment was taken away', async () => {
+      const order = await createOrder();
+
+      const res = await assign({
+        orderId: order.id,
+        mechanicId: lukas.id,
+        expectedMechanicId: anna.id,
+      }).expect(409);
+
+      expect(res.body.code).toBe('WORKSHOP_BOARD_ASSIGNMENT_REMOVED');
+      expect((await stored(order.id)).mechanic_id).toBeNull();
+    });
+
+    it('checks the bay the same way and names the current bay', async () => {
+      const bay = await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          name: `Expected bay ${Date.now()}`,
+        },
+      });
+      const order = await createOrder({ bay_id: bay.id });
+
+      const res = await assign({
+        orderId: order.id,
+        bayId: null,
+        expectedBayId: null,
+      }).expect(409);
+
+      expect(res.body).toMatchObject({
+        code: 'WORKSHOP_BOARD_ASSIGNMENT_CHANGED',
+        assignee: bay.name,
+      });
+      expect((await stored(order.id)).bay_id).toBe(bay.id);
+    });
+
+    it('stays last-write-wins without an expected state', async () => {
+      const order = await createOrder({ mechanic_id: anna.id });
+
+      await assign({ orderId: order.id, mechanicId: lukas.id }).expect(200);
+
+      expect((await stored(order.id)).mechanic_id).toBe(lukas.id);
+    });
+  });
+
   describe('bay conflicts (AUT-2511)', () => {
     let siteId: string;
     const day = new Date();
     day.setUTCDate(day.getUTCDate() + 3);
-    // Default opening hours close the workshop on Sunday, so the schedule API rejects windows there.
-    if (day.getUTCDay() === 0) day.setUTCDate(day.getUTCDate() + 1);
+    // Default opening hours end Saturday at 12:00 and close Sunday, so these windows need a Monday to Friday.
+    while (day.getUTCDay() === 0 || day.getUTCDay() === 6) day.setUTCDate(day.getUTCDate() + 1);
     day.setUTCHours(0, 0, 0, 0);
     const at = (hour: number, minute = 0) =>
       new Date(day.getTime() + (hour * 60 + minute) * 60_000);
     let counter = 0;
-
-    const assign = (body: Record<string, unknown>) =>
-      request(app.getHttpServer())
-        .patch('/api/workshop/board/assign')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send(body);
 
     const createBay = (name: string) =>
       prisma.bay.create({
@@ -674,6 +861,139 @@ describe('Workshop Board Assign (e2e)', () => {
       const order = await createOrder(bay.id, at(8), at(9));
 
       await assign({ orderId: order.id, bayId: bay.id }).expect(200);
+    });
+
+    describe('order without its own appointment (AUT-3749)', () => {
+      // Only Date is faked: a weekday at 07:00 UTC (08:00/09:00 Vienna), the other appointment 12:00-14:00 UTC.
+      let bearer: string;
+      beforeAll(() => {
+        jest.useFakeTimers({
+          now: at(7),
+          doNotFake: [
+            'nextTick',
+            'setImmediate',
+            'clearImmediate',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'clearInterval',
+            'queueMicrotask',
+            'hrtime',
+            'performance',
+          ],
+        });
+        bearer = createTestAuthToken(app.get(AuthService), testTenantResult);
+      });
+      afterAll(() => {
+        jest.useRealTimers();
+      });
+
+      const scenario = async (laborHours: number | null, onTheBay?: 'no-slot' | 'early' | 'intake-tomorrow') => {
+        const bay = await createBay('window');
+        const blocker = await createOrder(bay.id, at(12), at(14));
+        if (onTheBay === 'intake-tomorrow') {
+          await prisma.workshopOrder.update({
+            where: { id: blocker.id, tenant_id: tenantId },
+            data: { status: 'INTAKE', scheduled_start_at: at(36), scheduled_end_at: at(38) },
+          });
+        } else if (onTheBay) {
+          await prisma.workshopOrder.update({
+            where: { id: blocker.id, tenant_id: tenantId },
+            data: {
+              status: 'IN_PROGRESS',
+              ...(onTheBay === 'no-slot' && { scheduled_start_at: null, scheduled_end_at: null }),
+            },
+          });
+        }
+        const moving = await createOrder(null, at(7), at(8));
+        await prisma.workshopOrder.update({
+          where: { id: moving.id, tenant_id: tenantId },
+          data: {
+            status: 'IN_PROGRESS',
+            scheduled_start_at: null,
+            scheduled_end_at: null,
+          },
+        });
+        if (laborHours !== null) {
+          const task = await prisma.workshopTask.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: moving.id,
+              title: 'Service',
+            },
+          });
+          await prisma.workshopTaskLineItem.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_task_id: task.id,
+              type: 'LABOR',
+              item_no: 'AW-1',
+              description: 'Service',
+              quantity: laborHours,
+              unit_price: 100,
+            },
+          });
+        }
+        const response = await request(app.getHttpServer())
+          .patch('/api/workshop/board/assign')
+          .set('Authorization', `Bearer ${bearer}`)
+          .send({ orderId: moving.id, bayId: bay.id });
+        return { response, bay, moving };
+      };
+
+      it.each([
+        ['with 1 h of planned labor', 1],
+        ['without planned labor time', null],
+      ])(
+        'assigns an order %s and names the next appointment',
+        async (_label, hours) => {
+          const { response, bay, moving } = await scenario(hours);
+
+          expect(response.status).toBe(200);
+          expect(response.body.bayNextBookedAt).toBe(at(12).toISOString());
+          expect(await bayOf(moving.id)).toBe(bay.id);
+        },
+      );
+
+      it('rejects a bay whose car started work before its later appointment', async () => {
+        const { response, moving } = await scenario(1, 'early');
+
+        expect(response.status).toBe(409);
+        expect(response.body).toMatchObject({
+          code: 'WORKSHOP_BAY_OCCUPIED',
+          startAt: at(7).toISOString(),
+          endAt: at(14).toISOString(),
+        });
+        expect(await bayOf(moving.id)).toBeNull();
+      });
+
+      it('assigns a bay whose intake order was moved to the next day', async () => {
+        const { response, bay, moving } = await scenario(1, 'intake-tomorrow');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bayNextBookedAt).toBeNull();
+        expect(await bayOf(moving.id)).toBe(bay.id);
+      });
+
+      it('rejects 6 h of planned labor with the time of the other appointment', async () => {
+        const { response, moving } = await scenario(6);
+
+        expect(response.status).toBe(409);
+        expect(response.body).toMatchObject({
+          code: 'WORKSHOP_BAY_OCCUPIED',
+          startAt: at(12).toISOString(),
+          endAt: at(14).toISOString(),
+        });
+        expect(await bayOf(moving.id)).toBeNull();
+      });
+
+      it('rejects a bay a running order is standing on', async () => {
+        const { response, moving } = await scenario(1, 'no-slot');
+
+        expect(response.status).toBe(409);
+        expect(response.body.code).toBe('WORKSHOP_BAY_OCCUPIED');
+        expect(await bayOf(moving.id)).toBeNull();
+      });
     });
 
     describe('running order without a bay (AUT-2521)', () => {

@@ -27,8 +27,22 @@ import {
   marginLineIssue,
   marginSchemeAvailability,
 } from './accounting-export-margin.js';
-import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import {
+  buildExportDocumentDateFilter,
+  buildExportInstantFilter,
+} from './accounting-export-period.js';
+import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
+import { loadVendorCreditNoteCandidates } from './accounting-export-vendor-credit-notes.js';
+import {
+  buildWriteOffRows,
+  loadWriteOffExportEntries,
+  type WriteOffExportEntry,
+} from './accounting-export-write-offs.js';
+import {
+  REVERSAL_SUFFIX,
+  signedWriteOffAmount,
+} from './accounting-export-write-off-ids.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -208,7 +222,11 @@ export function collectBlockersForInvoice(
     legal_entity_id: string | null;
     tax_mode: InvoiceTaxMode;
     snapshot: unknown;
-    items: { id: string; accounting_snapshot: unknown }[];
+    items: {
+      id: string;
+      accounting_snapshot: unknown;
+      description?: string;
+    }[];
   },
   rules: AccountingExportAllocationRules,
 ): AccountingExportBlocker[] {
@@ -261,6 +279,7 @@ export function collectBlockersForInvoice(
       'Margin-scheme invoices are not supported by the active export profile.',
     margin: snapshot.margin,
     lineGrosses: snapshot.items.map((line) => line.gross),
+    tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {
     blockers.push({
@@ -271,7 +290,7 @@ export function collectBlockersForInvoice(
     });
   }
 
-  for (const item of invoice.items) {
+  for (const [index, item] of invoice.items.entries()) {
     const allocation =
       parseAllocation(item.accounting_snapshot) ??
       parseAllocation(
@@ -285,6 +304,11 @@ export function collectBlockersForInvoice(
         documentId: invoice.id,
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
+        line: {
+          itemId: item.id,
+          lineNumber: index + 1,
+          description: item.description ?? '',
+        },
       });
       continue;
     }
@@ -380,6 +404,7 @@ export function collectBlockersForCreditNote(
       'Margin-scheme credits are not supported by the active export profile.',
     margin: snapshot.margin,
     lineGrosses: snapshot.items.map((line) => line.gross),
+    tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {
     blockers.push({
@@ -581,19 +606,12 @@ function readRoundingFacts(snapshot: unknown) {
 
 function roundingPostingSetup(
   rules: AccountingExportAllocationRules,
-  isNegative: boolean,
 ): { account: string; steuercode?: string } | AccountingExportRuleIssue {
   const { roundingAccount, roundingSteuercode, countryIso } = rules;
   if (!roundingAccount || (countryIso === 'AT' && !roundingSteuercode)) {
     return {
-      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      code: 'ROUNDING_ACCOUNT_MISSING',
       message: 'The export profile is missing a non-VAT rounding mapping.',
-    };
-  }
-  if (countryIso === 'AT' && isNegative) {
-    return {
-      code: 'UNSUPPORTED_EXPORT_TAX_MODE',
-      message: 'This export format cannot post a negative rounding adjustment.',
     };
   }
   return { account: roundingAccount, steuercode: roundingSteuercode };
@@ -629,9 +647,12 @@ function buildRoundingPosting(
 ): AccountingExportBookingRow {
   return {
     ...base,
-    polarity: rounding.isNegative()
-      ? REVERSE_BOOKING_POLARITY[base.polarity]
-      : base.polarity,
+    ...(rounding.isNegative()
+      ? {
+          polarity: REVERSE_BOOKING_POLARITY[base.polarity],
+          lineReversed: true,
+        }
+      : {}),
     net: '0.00',
     tax: '0.00',
     taxRate: '0.00',
@@ -660,7 +681,7 @@ function withDocumentRounding(
     );
   }
   const rounding = new Prisma.Decimal(amount);
-  const setup = roundingPostingSetup(rules, rounding.isNegative());
+  const setup = roundingPostingSetup(rules);
   if ('code' in setup) {
     return blockRoundedCandidate(candidate, setup.code, setup.message);
   }
@@ -686,6 +707,146 @@ function withDocumentRounding(
   };
 }
 
+/** AUT-2915: checked and booked with the credit-note rules, listed as its own document kind. */
+function buildWriteOffCandidate(
+  entry: WriteOffExportEntry,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blockers = collectBlockersForCreditNote(
+    {
+      id: entry.id,
+      credit_number: entry.invoiceNumber,
+      snapshot: entry.snapshot,
+    },
+    rules,
+  ).map((blocker) => ({ ...blocker, documentKind: 'WRITE_OFF' as const }));
+
+  return withRowAmountBlocker(
+    withRowTextBlocker(
+      {
+        id: entry.id,
+        kind: 'WRITE_OFF' as const,
+        number: entry.invoiceNumber,
+        date: entry.date,
+        siteId: entry.siteId,
+        invoiceId: entry.invoiceId,
+        snapshotHash: computeSnapshotHash({ ...entry.snapshot }),
+        rows: blockers.length > 0 ? [] : buildWriteOffRows(entry, rules),
+        blockers,
+        partyName: documentFacts(entry.invoiceSnapshot, 1).partyName,
+        grossTotal: signedWriteOffAmount(entry.amount, entry.isReversal),
+      },
+      rules,
+    ),
+    rules,
+  );
+}
+
+type ExportCreditNote = {
+  id: string;
+  credit_number: string | null;
+  date: Date;
+  site_id: string;
+  snapshot: unknown;
+  reversal_number: string | null;
+  reversal_date: Date | null;
+  reversal_snapshot: unknown;
+};
+
+function buildCreditCandidate(
+  creditNote: ExportCreditNote,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const blockers = collectBlockersForCreditNote(creditNote, rules);
+  const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
+
+  return withDocumentRounding(
+    withRowAmountBlocker(
+      withRowTextBlocker(
+        {
+          id: creditNote.id,
+          kind: 'CREDIT_NOTE' as const,
+          number: creditNote.credit_number,
+          date: creditNote.date.toISOString().slice(0, 10),
+          siteId: creditNote.site_id,
+          snapshotHash: computeSnapshotHash(creditNote.snapshot),
+          rows,
+          blockers,
+          ...documentFacts(creditNote.snapshot, -1),
+        },
+        rules,
+      ),
+      rules,
+    ),
+    creditNote.snapshot,
+    rules,
+  );
+}
+
+/**
+ * The credit notes dated in the period, and the "Storno der Gutschrift" documents (AUT-2954) dated in
+ * it: a reversal books the credit note's frozen rows on the opposite side, in its own month.
+ */
+function buildCreditNoteCandidates(
+  creditNotes: ExportCreditNote[],
+  dateFrom: Date,
+  dateTo: Date,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate[] {
+  const { gte, lt } = buildExportDocumentDateFilter(dateFrom, dateTo);
+  const inPeriod = (date: Date) => date >= gte && date < lt;
+  return creditNotes.flatMap((creditNote) => {
+    const candidate = buildCreditCandidate(creditNote, rules);
+    const { reversal_date: reversalDate } = creditNote;
+    return [
+      ...(inPeriod(creditNote.date) ? [candidate] : []),
+      ...(reversalDate && inPeriod(reversalDate)
+        ? [toReversalCandidate(candidate, creditNote, reversalDate)]
+        : []),
+    ];
+  });
+}
+
+function toReversalCandidate(
+  credit: AccountingExportCandidate,
+  creditNote: ExportCreditNote,
+  reversalDate: Date,
+): AccountingExportCandidate {
+  const id = `${creditNote.id}${REVERSAL_SUFFIX}`;
+  const number = creditNote.reversal_number!;
+  const date = reversalDate.toISOString().slice(0, 10);
+  const kind = 'CREDIT_NOTE_REVERSAL' as const;
+  return {
+    ...credit,
+    id,
+    kind,
+    number,
+    date,
+    snapshotHash: computeSnapshotHash(creditNote.reversal_snapshot),
+    // The credit note counts negative, so its counter document shows the same amount positive.
+    ...documentFacts(creditNote.snapshot, 1),
+    rows: credit.rows.map((row) => ({
+      ...row,
+      documentId: id,
+      documentKind: kind,
+      documentNumber: number,
+      documentDate: date,
+      polarity: REVERSE_BOOKING_POLARITY[row.polarity],
+      bookingText:
+        `Storno ${creditNote.credit_number} zu ${row.originalInvoiceNumber}`.slice(
+          0,
+          60,
+        ),
+    })),
+    blockers: credit.blockers.map((blocker) => ({
+      ...blocker,
+      documentId: id,
+      documentKind: kind,
+      documentNumber: number,
+    })),
+  };
+}
+
 export async function loadAccountingExportCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -696,60 +857,83 @@ export async function loadAccountingExportCandidates(
   authorizedSiteIds?: Set<string>,
 ): Promise<AccountingExportCandidate[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
-  const [invoices, creditNotes, stockAdjustments, purchaseCandidates] =
-    await Promise.all([
-      prisma.invoice.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          date: dateFilter,
-          status: {
-            in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+  const [
+    invoices,
+    creditNotes,
+    stockAdjustments,
+    purchaseCandidates,
+    vendorCreditCandidates,
+    writeOffs,
+  ] = await Promise.all([
+    prisma.invoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        date: dateFilter,
+        status: {
+          in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+        },
+      },
+      include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
+      orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.creditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        OR: [
+          { status: { in: ['FINALIZED', 'REVERSED'] }, date: dateFilter },
+          { status: 'REVERSED', reversal_date: dateFilter },
+        ],
+      },
+      include: { items: true },
+      orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: authorizedSiteIds
+          ? { in: [...authorizedSiteIds] }
+          : { not: '' },
+        type: TransactionType.ADJUSTMENT,
+        cost_basis: { not: null },
+        createdAt: buildExportInstantFilter(dateFrom, dateTo),
+        location: {
+          site: {
+            legal_entity_id: legalEntityId,
           },
         },
-        include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
-        orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.creditNote.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          status: 'FINALIZED',
-          date: dateFilter,
-        },
-        include: { items: true },
-        orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.inventoryTransaction.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: authorizedSiteIds
-            ? { in: [...authorizedSiteIds] }
-            : { not: '' },
-          type: TransactionType.ADJUSTMENT,
-          cost_basis: { not: null },
-          createdAt: dateFilter,
-          location: {
-            site: {
-              legal_entity_id: legalEntityId,
-            },
-          },
-        },
-        include: {
-          item: { select: { sku: true, name: true } },
-          reversed_by: { select: { id: true } },
-        },
-        orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
-      }),
-      loadPurchaseInvoiceCandidates(
-        prisma,
-        tenantId,
-        legalEntityId,
-        dateFrom,
-        dateTo,
-        rules,
-      ),
-    ]);
+      },
+      include: {
+        item: { select: { sku: true, name: true } },
+        reversed_by: { select: { id: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
+    }),
+    loadPurchaseInvoiceCandidates(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      rules,
+    ),
+    loadVendorCreditNoteCandidates(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      rules,
+    ),
+    loadWriteOffExportEntries(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    ),
+  ]);
 
   const invoiceCandidates = invoices
     .map(orderItemsBySnapshot)
@@ -784,39 +968,19 @@ export async function loadAccountingExportCandidates(
       );
     });
 
-  const creditCandidates = creditNotes.map((creditNote) => {
-    const blockers = collectBlockersForCreditNote(creditNote, rules);
-    const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
-
-    return withDocumentRounding(
-      withRowAmountBlocker(
-        withRowTextBlocker(
-          {
-            id: creditNote.id,
-            kind: 'CREDIT_NOTE' as const,
-            number: creditNote.credit_number,
-            date: creditNote.date.toISOString().slice(0, 10),
-            siteId: creditNote.site_id,
-            snapshotHash: computeSnapshotHash(creditNote.snapshot),
-            rows,
-            blockers,
-            ...documentFacts(creditNote.snapshot, -1),
-          },
-          rules,
-        ),
-        rules,
-      ),
-      creditNote.snapshot,
-      rules,
-    );
-  });
+  const creditCandidates = buildCreditNoteCandidates(
+    creditNotes,
+    dateFrom,
+    dateTo,
+    rules,
+  );
 
   // Acknowledged overlap re-exports the full period. Do not drop adjustments
   // already listed in a completed manifest (AUT-1102).
   const stockAdjustmentCandidates = stockAdjustments
     .filter((tx) => tx.cost_basis !== null)
     .map((tx) => {
-      const documentDate = tx.createdAt.toISOString().slice(0, 10);
+      const documentDate = calendarDateInTimeZone(tx.createdAt);
       const costBasis = tx.cost_basis!;
       const rows = buildStockAdjustmentRows(
         {
@@ -866,11 +1030,16 @@ export async function loadAccountingExportCandidates(
       );
     });
 
+  const writeOffCandidates = writeOffs.map((entry) =>
+    buildWriteOffCandidate(entry, rules),
+  );
+
   return [
     ...invoiceCandidates,
     ...creditCandidates,
+    ...writeOffCandidates,
     ...stockAdjustmentCandidates,
-    ...purchaseCandidates.map((candidate) =>
+    ...[...purchaseCandidates, ...vendorCreditCandidates].map((candidate) =>
       withPurchaseNumberBlocker(candidate, rules),
     ),
   ].sort((left, right) => {

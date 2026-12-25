@@ -63,7 +63,8 @@
     "tyreStorage": "QR scan, prepare list, storage receipt.",
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events.",
-    "autosign": "Set up e-signatures with autosign."
+    "autosign": "Set up e-signatures with autosign.",
+    "assistant": "Choose which actions the assistant may take."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -89,7 +90,8 @@
     "tyreStorage": "Tires, Tyres, Tyre storage, Storage, Wheels, Wheel set, Tyre hotel, QR",
     "scanner": "autoscan, Barcode, Scan, Duplicates",
     "webhooks": "Webhook, Event, Callback, URL, Interface",
-    "autosign": "autosign, signature, tablet, AVV, estimate"
+    "autosign": "autosign, signature, tablet, AVV, estimate",
+    "assistant": "assistant, agent, AI, rules, approval"
   },
   "tabs": {
     "finance": "Finance",
@@ -115,13 +117,20 @@
     "tyreStorage": "Tyre storage",
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
-    "autosign": "autosign"
+    "autosign": "autosign",
+    "assistant": "What may the assistant do?"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
     "openHr": "Go to HR"
   },
   "finance": {
+    "writeOffLimits": {
+      "title": "Write-off limits",
+      "smallAmount": "Small amount up to",
+      "skontoPercent": "Cash discount up to (of gross)",
+      "info": "Up to these limits a rest can be written off during bank reconciliation. Higher rests need a credit note."
+    },
     "subTabs": {
       "fiscal": "Fiscal control",
       "accountingExport": "Accounting export"
@@ -136,7 +145,7 @@
       "adminOnlyHint": "Only owner/admin can change the lock date and invoice numbers.",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
-      "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date.",
+      "lockDateCannotRewind": "An earlier date is only possible via “Unlock period”.",
       "lockDateNotPast": "The lock date must be before today.",
       "previousMonthEnd": "End of last month"
     },
@@ -150,7 +159,12 @@
       "prefixInvalid": "Max. 20 characters: letters, digits, - _ / . and {YYYY}.",
       "nextNumberInvalid": "Next number must be at least 1.",
       "prefixHintLabel": "Year placeholder info",
-      "prefixPlaceholder": "INV-{YYYY}-"
+      "prefixPlaceholder": "INV-{YYYY}-",
+      "nextNumberTooHigh": "At most 999999999.",
+      "creditNotePrefix": "Credit note series",
+      "creditNotePrefixHintLabel": "Credit note prefix info",
+      "creditNotePrefixHint": "Own prefix per company. {YYYY} = current year; the number keeps counting.",
+      "creditNotePreview": "Next credit note: {{number}}"
     },
     "saveChanges": "Save Changes",
     "toast": {
@@ -159,8 +173,8 @@
     },
     "lockDialog": {
       "title": "Confirm Fiscal Lock",
-      "description": "Setting the lock date or moving it to a later date will permanently prevent modifications to all transactions on or before that date. This may affect finalized reports. Are you sure?",
-      "lockedUntil": "All postings up to and including {{date}} will be locked permanently.",
+      "description": "Transactions on or before this date can then no longer be changed. This may affect finalized reports. Only the owner or an admin can unlock the period again. Are you sure?",
+      "lockedUntil": "All postings up to and including {{date}} will be locked.",
       "confirm": "Confirm Lock"
     },
     "splitInvoicing": {
@@ -210,6 +224,40 @@
         "vehicleMargin": "Vehicle sale (margin)",
         "manual": "Manual lines"
       }
+    },
+    "estimateOverrun": {
+      "title": "Estimate",
+      "label": "Ask from extra cost of",
+      "info": "Gross above the approved total. From this value the customer has to agree. New work always needs consent."
+    },
+    "jumpDialog": {
+      "title": "Skip numbers?",
+      "skipped": "{{skipped}} numbers will be skipped.",
+      "change": "Next number: {{from}} → {{to}}",
+      "confirm": "Skip"
+    },
+    "unlock": {
+      "action": "Unlock period",
+      "title": "Unlock period",
+      "lockedUntil": "Locked until {{date}}",
+      "newDate": "New lock date *",
+      "removeLock": "Remove the lock entirely",
+      "reason": "Reason *",
+      "reopened": "Open again: {{months}}",
+      "reopenedAll": "Open again: everything up to {{month}}",
+      "exported": "Already exported:",
+      "exportedHint": "The export may be outdated afterwards.",
+      "nothingLocked": "No period is locked.",
+      "loading": "Checking exports …",
+      "checkFailed": "The export check failed.",
+      "needCheck": "Export not checked.",
+      "loadFailed": "Could not load the lock.",
+      "retry": "Reload",
+      "confirm": "Unlock",
+      "success": "Period unlocked.",
+      "failed": "Unlock failed",
+      "needReason": "Enter a reason.",
+      "needDate": "Pick a new date before the lock date."
     }
   },
   "revenueGroups": {
@@ -233,6 +281,7 @@
       "assign": "Assign account",
       "updated": "Revenue group saved",
       "updateFailed": "Revenue group could not be saved",
+      "defaultSet": "Default changed",
       "deactivated": "Revenue group deactivated",
       "activated": "Revenue group activated",
       "accountShared": "Same account, other rate: {{names}}"
@@ -250,10 +299,13 @@
       "actions": "Actions",
       "editAria": "Edit {{name}}",
       "deactivateAria": "Deactivate {{name}}",
+      "setDefault": "Set as default",
+      "setDefaultAria": "Set {{name}} as default",
       "activate": "Activate",
       "inactiveBadge": "Inactive",
       "openMapping": "Open mapping",
-      "openMappingAria": "Open mapping: {{entity}}"
+      "openMappingAria": "Open mapping: {{entity}}",
+      "deviatingAt": "{{entity}}: differs, profile {{account}}"
     },
     "intro": "Revenue groups set the VAT rate and revenue account for invoices.",
     "introHint": "Each new group needs an account in every legal entity's accounting profile.",
@@ -269,6 +321,16 @@
       "usage": "{{items}} articles and {{rules}} margin rules use this group. They stay unchanged, but the group can no longer be picked.",
       "cancel": "Cancel",
       "confirm": "Deactivate"
+    },
+    "profileSync": {
+      "apply": "Also change the account in the accounting profile: {{names}}",
+      "entity": "{{entity}} (profile {{account}})",
+      "loading": "Loading accounting profiles…",
+      "loadFailed": "Profiles not loaded; they stay unchanged.",
+      "saveFailed": "Group saved, profile not changed: {{names}}",
+      "blocked": "The accounting profile stays unchanged.",
+      "blockedHintLabel": "Accounting profile note",
+      "blockedHint": "Invoices book to the account in the accounting profile. Ask an admin to change it there."
     }
   },
   "brands": {
@@ -376,7 +438,8 @@
       "customer_storage": "Customer storage",
       "staging_tote": "Staging tote",
       "vehicle_lot": "Vehicle lot",
-      "in_transit": "In transit"
+      "in_transit": "In transit",
+      "blocked": "Blocked"
     },
     "deleteConfirm": "Delete {{name}}?",
     "deleteAria": "Delete storage location {{name}} ({{code}})",
@@ -678,6 +741,7 @@
     "emptyState": "No integration yet. Create one.",
     "usernameLabel": "Username",
     "lastUsed": "Last used",
+    "blocked": "Blocked",
     "never": "Never",
     "sections": {
       "modules": "Modules",
@@ -698,6 +762,8 @@
       "rotate": "Rotate key",
       "revoke": "Revoke",
       "remove": "Remove",
+      "block": "Block",
+      "unblock": "Unblock",
       "copy": "Copy"
     },
     "toast": {
@@ -1178,6 +1244,7 @@
       "InventoryCount": "Inventory count",
       "Invoice": "Invoice",
       "InvoiceItem": "Invoice item",
+      "CreditNote": "Credit note",
       "LaborCategory": "Labor category",
       "LaborEntry": "Labor entry",
       "LaborEntryCorrection": "Labor entry correction",
@@ -1218,6 +1285,7 @@
       "TenantMember": "User",
       "TyreSet": "Tyre set",
       "VEHICLE": "Vehicle",
+      "VendorCreditNote": "Supplier credit note",
       "Vehicle": "Vehicle",
       "VehicleInspectionRecord": "Vehicle inspection",
       "VehicleLedgerEntry": "Vehicle ledger entry",
@@ -1430,6 +1498,7 @@
       "empty": "No categories yet. Create one with the form.",
       "notSet": "Not set",
       "invalidRate": "Invalid hourly rate format",
+      "invalidCostRate": "Invalid cost rate format",
       "tree": {
         "collapse": "Collapse",
         "expand": "Expand",
@@ -1462,7 +1531,10 @@
         "activeAria": "Active: {{state}}",
         "stateOn": "on",
         "stateOff": "off",
-        "submit": "Add Category"
+        "submit": "Add Category",
+        "costRate": "Internal cost rate (€/h)",
+        "costRateInfoAria": "About the internal cost rate",
+        "costRateInfo": "Cost per hour when the labor operation or line has none. Free lines use the default labor category (Vehicle data)."
       },
       "editDialog": {
         "title": "Edit Category",
@@ -1597,7 +1669,8 @@
         "description": "Enter a description",
         "aw": "Enter AW of 0 or more",
         "rate": "Enter a rate above 0",
-        "duplicate": "Code already in use"
+        "duplicate": "Code already in use",
+        "internalCost": "Enter a cost rate of 0 or more"
       },
       "bulk": {
         "open": "Change hourly rate",
@@ -1614,7 +1687,8 @@
         "saveFailed": "Labor value not saved",
         "loadFailed": "Labor values not loaded",
         "bulkFailed": "Hourly rate not changed"
-      }
+      },
+      "internalCost": "Internal cost rate (€/h)"
     },
     "priceGroups": {
       "title": "Price groups",
@@ -1819,6 +1893,7 @@
     "removeDialog": {
       "title": "Remove {{name}}?",
       "body": "Loses access to {{site}}.",
+      "selfBody": "You are removing yourself. No more access to {{site}}.",
       "role": "Role: {{role}}",
       "confirm": "Remove"
     }
@@ -1933,7 +2008,14 @@
         "body": "The person is signed out and can no longer sign in. Assigned tasks stay in place.",
         "confirm": "Deactivate"
       },
-      "sites": "Sites"
+      "sites": "Sites",
+      "payments": {
+        "label": "May take payments",
+        "info": "Cash and card payments at assigned sites. No cancellations, no bank transfers.",
+        "infoAria": "About taking payments",
+        "saved": "Payment right saved",
+        "failed": "Payment right not saved"
+      }
     },
     "toast": {
       "invited": "Member invited",
@@ -2048,6 +2130,7 @@
       },
       "invalidFieldsNotSaved": "Invalid fields are not saved.",
       "errors": {
+        "nameRequired": "Enter a name.",
         "paymentTermsDaysRequired": "Payment terms (days) is required.",
         "paymentTermsDaysRange": "Please enter a whole number between 0 and 365."
       },
@@ -2095,13 +2178,40 @@
         "stockLabel": "Inventory account",
         "counterLabel": "Counter account for stock change"
       },
+      "fieldErrors": {
+        "digits": "Digits only, at most {{max}}.",
+        "range": "Whole number from {{min}} to {{max}}.",
+        "rejected": "Not saved: check the value.",
+        "chart": "Allowed: {{options}}.",
+        "buKey": "BU key is missing.",
+        "otherField": "another setting"
+      },
       "purchaseExpenseAccount": {
         "infoAria": "Note on the expense account",
         "label": "Expense account for incoming bills",
         "info": "Digits only (1–9). Without it, incoming bills show as blocked in the export."
       },
       "datev": {
-        "title": "DATEV export enabled"
+        "title": "DATEV export enabled",
+        "purchaseTaxTitle": "Purchase tax keys (IG / § 13b / Third country)",
+        "purchaseTaxInfoAria": "Note on DATEV purchase tax keys",
+        "purchaseTaxInfo": "Pre-filled keys for intra-community acquisition (IG) and reverse charge (§ 13b) at 19% and 7%. An empty field blocks the bill in readiness and preview.",
+        "testImportHint": "Verify values with your tax advisor and run a test import.",
+        "dismissHint": "Dismiss hint",
+        "suggestedBadge": "Suggested",
+        "automaticAccountWarning": "Warning: Account {{account}} is an automatic tax account. Adding a tax key may cause posting errors in DATEV.",
+        "automaticThirdCountryWarning": "Warning: Account {{account}} is an automatic tax account. Use a non-automatic account for third-country bills; ask your tax advisor which one.",
+        "keys": {
+          "intraCommunity19": "IG 19%",
+          "intraCommunity7": "IG 7%",
+          "reverseCharge19": "§ 13b 19%",
+          "reverseCharge7": "§ 13b 7%"
+        },
+        "thirdCountryExpenseAccount": {
+          "label": "Third-country expense account",
+          "infoAria": "Note on third-country expense account",
+          "info": "No tax key; dedicated expense account for third-country bills. Post import VAT separately."
+        }
       },
       "rzl": {
         "title": "RZL export configuration",
@@ -2174,6 +2284,13 @@
         "countryDatev": "DATEV is only available for legal entities in Germany",
         "countryRzl": "RZL is only available for legal entities in Austria",
         "unknown": "this accounting system is not supported. Choose DATEV, RZL or BMD"
+      },
+      "rounding": {
+        "title": "Rounding",
+        "infoAria": "About the rounding account",
+        "info": "An account without automatic VAT for rounding differences. Without it, affected documents are blocked from export. RZL and BMD also need the tax code without VAT.",
+        "accountLabel": "Rounding account",
+        "steuercodeLabel": "Tax code without VAT"
       }
     },
     "shopSupplies": {
@@ -2282,13 +2399,17 @@
       "finance": "Open Finance settings",
       "legalEntities": "Open Legal Entities settings",
       "sites": "Open Sites settings",
-      "default": "Open settings"
+      "default": "Open settings",
+      "roundingAccount": "Set rounding account"
     },
     "forbidden": "Export scope is incomplete for your account. No document totals are shown. Review site memberships and legal entity access with an administrator.",
     "preview": {
       "title": "Preview results",
       "summary": "Profile v{{version}} · {{documents}} documents · {{rows}} booking rows",
       "blockers": "Blocking issues",
+      "assumedTaxRate": "No export tax rate is stored for {{count}} IG/§ 13b bill(s), 19% was assumed: {{numbers}}. Agree the tax keys with your tax advisor. If a bill is actually 7%: cancel the bill, copy it as a draft, choose 7% there and post it again.",
+      "reasonCount_one": "{{reason}}: {{count}} document",
+      "reasonCount_other": "{{reason}}: {{count}} documents",
       "blockersNote": "Fixable problems block the export. Documents the profile cannot book are missing from the file and listed in the block “Documents are missing from the file”.",
       "blockersInfoAria": "Show blocker info",
       "emptyPeriod": "No exportable documents in this period.",
@@ -2319,16 +2440,16 @@
       "title": "Export run history",
       "info": "A download does not confirm a DATEV import.",
       "infoAria": "Show export download info",
-      "searchPlaceholder": "ID, entity, checksum",
+      "searchPlaceholder": "Search file name",
       "empty": "No authorized export runs yet.",
       "columns": {
-        "legalEntity": "Legal entity",
+        "filename": "File name",
         "period": "Period",
         "documents": "Documents",
         "created": "Created",
         "generatedBy": "Generated by",
-        "checksum": "Checksum",
-        "leftOut": "Left out"
+        "leftOut": "Left out",
+        "changes": "Since the run"
       }
     },
     "detail": {
@@ -2339,7 +2460,11 @@
       "generatedBy": "Generated by:",
       "sha256": "SHA-256:",
       "created": "Created:",
-      "selectRun": "Select a run from the history table."
+      "selectRun": "Select a run from the history table.",
+      "filename": "File name:",
+      "profile": "Profile:",
+      "total": "Total (gross):",
+      "documents": "Documents"
     },
     "toast": {
       "downloaded": "Export downloaded",
@@ -2366,8 +2491,10 @@
     "generateReason": {
       "period": "Fix the period first.",
       "previewFirst": "Create the preview first.",
+      "profileInvalid": "Check the invalid value in the accounting profile.",
       "profileSaving": "Profile is still saving.",
-      "blocked": "Preview has blockers."
+      "blocked": "Preview has blockers.",
+      "overlap": "Acknowledge the overlap."
     },
     "leftOut": {
       "summary_one": "{{count}} document is missing from the file ({{amount}}), please book it manually.",
@@ -2387,12 +2514,41 @@
       "kind": {
         "INVOICE": "Invoice",
         "CREDIT_NOTE": "Credit note",
+        "CREDIT_NOTE_REVERSAL": "Credit note reversal",
         "STOCK_ADJUSTMENT": "Stock adjustment",
-        "PURCHASE_INVOICE": "Incoming bill"
+        "PURCHASE_INVOICE": "Incoming bill",
+        "VENDOR_CREDIT_NOTE": "Supplier credit note",
+        "WRITE_OFF": "Write-off"
+      }
+    },
+    "changes": {
+      "none": "Unchanged",
+      "summary": "Changed since: {{cancelled}} cancelled, {{changed}} changed, {{added}} new",
+      "run": "Run of {{createdAt}}",
+      "groups": {
+        "cancelled": "Cancelled",
+        "changed": "Changed",
+        "added": "New"
       }
     }
   },
   "dataImport": {
+    "restore": {
+      "title": "Restore previous snapshot",
+      "hintLabel": "About restoring",
+      "keepsRows": "No rows are deleted.",
+      "current": "Current (will be replaced)",
+      "previous": "Previous (becomes current)",
+      "asOf": "As of",
+      "count": "Count",
+      "sum": "Open total",
+      "cancel": "Cancel",
+      "submit": "Restore",
+      "noPrevious": "There is no earlier snapshot",
+      "done": "Previous snapshot restored",
+      "loadFailed": "Snapshots not loaded",
+      "failed": "Restore failed"
+    },
     "stepsNavAria": "Import wizard steps",
     "steps": {
       "source": "Source",
@@ -2424,7 +2580,17 @@
       "noSources": "Create a source under \"Source systems\" first.",
       "manageSources": "Manage source systems",
       "templateRequired": "Required fields: {{fields}}",
-      "templateAllowedValues": "Type (customer): PRIVATE or COMPANY (also PRIVAT, FIRMA). Country: ISO code, e.g. AT.",
+      "templateAllowedValues": "Allowed values:",
+      "allowedValues": {
+        "LEGACY_OPEN_ITEM": "Amounts: 1.234,56, 1234,56 or 1234.56 (not 1.234). Type: INVOICE, CREDIT_MEMO, PAYMENT, REFUND, REMINDER_FEE or German words. Currency: EUR. Hold: true/false, blank = no.",
+        "CUSTOMER": "Type: Privat or Firma (PRIVATE, COMPANY). Country: name or code, e.g. Austria or AT. Salutation: MR, MS, NEUTRAL, COMPANY. Block level: NONE, INVOICING, ALL.",
+        "VEHICLE": "Mileage: e.g. 45.000. First registration: DD.MM.YYYY or MM/YYYY.",
+        "SUPPLIER_PRICE_LIST": "Amounts: 12,50 or 1.234,56. Unit: pcs, l, m, kg, set.",
+        "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",
+        "VENDOR": "Country: name or code, e.g. Austria or AT. Brands with commas: VW, Audi.",
+        "PART": "Amounts: 12,50, 1.200 or 1.234,56. Unit: pcs, l, m, kg, set. Core part: yes/no.",
+        "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY)."
+      },
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
     },
@@ -2465,6 +2631,11 @@
       "back": "Back",
       "continue": "Continue"
     },
+    "numberFormat": {
+      "question": "{{value}}: do you mean {{first}} or {{second}}?",
+      "scope": "Column “{{column}}”. Your choice applies to the file.",
+      "reason": "Choose the number format first."
+    },
     "mapping": {
       "title": "3. Column mapping",
       "savedProfile": "Saved profile",
@@ -2475,6 +2646,10 @@
       "csvColumn": "CSV column",
       "required": "Required",
       "mapAria": "Map {{field}}",
+      "columnPosition": "{{header}} (column {{position}})",
+      "reused": "Column used more than once",
+      "skipped_one": "{{count}} column is not imported: {{columns}}",
+      "skipped_other": "{{count}} columns are not imported: {{columns}}",
       "missingRequired": "Map required fields: {{fields}}",
       "options": {
         "updateExisting": "Update existing",
@@ -2513,6 +2688,23 @@
       "resume": "Resume"
     },
     "dryRun": {
+      "emailMatch": {
+        "inUse": "Email already belongs to {{name}}",
+        "inUseWithId": "Email already belongs to {{name}} ({{id}})",
+        "legend": "Customer in row {{row}}",
+        "legend_vendor": "Supplier in row {{row}}",
+        "own": "Own customer",
+        "own_vendor": "Own supplier",
+        "same": "Same customer",
+        "same_vendor": "Same supplier",
+        "withoutEmail": "Imported without email",
+        "withoutEmail_vendor": "As own supplier",
+        "rename": "Name: {{from}} → {{to}}",
+        "sameRenames": "Same customer: {{from}} → {{to}}",
+        "sameRenames_vendor": "Same supplier: {{from}} → {{to}}",
+        "sameKeeps": "Same customer: {{from}} stays, not {{to}}",
+        "sameKeeps_vendor": "Same supplier: {{from}} stays, not {{to}}"
+      },
       "title": "4. Dry-run report",
       "stale": {
         "title": "Stale dry-run",
@@ -2551,7 +2743,9 @@
         "error": "Errors",
         "create": "Create",
         "update": "Update",
-        "skip": "Skip"
+        "skip": "Skip",
+        "belowCost": "Below cost",
+        "noMarkup": "No markup"
       },
       "errorRowsCsv": "Error rows CSV",
       "showing": "Showing {{shown}} of {{total}} rows (page {{page}} of {{pages}})",
@@ -2576,7 +2770,28 @@
       "purged": {
         "title": "Import data purged",
         "description": "The rows for this import have been purged. Please upload the file again."
+      },
+      "laborHours": "{{hours}} h",
+      "priceLosses": {
+        "accept_one": "Confirm loss row ({{count}})",
+        "accept_other": "Confirm loss rows ({{count}})",
+        "acceptedRows": "({{rows}} rows confirmed)",
+        "acceptRow": "Confirm loss"
+      },
+      "rowState": {
+        "created": "Created",
+        "notCreated": "Not created"
       }
+    },
+    "openItems": {
+      "title": "Compared with current items",
+      "before_one": "Before: {{value}} item, {{sum}} (as of {{date}})",
+      "before_other": "Before: {{value}} items, {{sum}} (as of {{date}})",
+      "after_one": "New: {{value}} item, {{sum}}",
+      "after_other": "New: {{value}} items, {{sum}}",
+      "delta": "Removed: {{removed}} · new: {{added}} · changed: {{changed}}",
+      "largeDrop": "More than half drops out",
+      "sourceChanged": "Different source system (before: {{sources}})"
     },
     "errorReport": {
       "unknownError": "This row could not be imported. Check the values and try again.",
@@ -2588,7 +2803,9 @@
       "failed": "Import failed",
       "failedReasonFallback": "The import failed. Please try again.",
       "summary": "Status: {{status}}. Created {{created}}, updated {{updated}}, skipped {{skipped}}, errors {{errors}}.",
-      "auditLink": "View audit log for this import job"
+      "auditLink": "View audit log for this import job",
+      "written": "Created: {{created}}, updated: {{updated}}.",
+      "writtenUndoHint": "Undo in history."
     },
     "confirm": {
       "title": "Apply import?",
@@ -2603,7 +2820,11 @@
       "olderSnapshotHint": "The file is older than the current state. Applying replaces it.",
       "olderSnapshotAccept": "I confirm replacing the newer state",
       "olderSnapshotReason": "Confirm the replacement first",
-      "confirm": "Confirm"
+      "snapshotReplacementHint": "Many items drop out or the source system changes. Applying replaces the current items.",
+      "snapshotReplacementAccept": "I confirm the replacement",
+      "snapshotReplacementReason": "Confirm the replacement first",
+      "confirm": "Confirm",
+      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
     },
     "toast": {
       "csvReadFailed": "Could not read CSV file",
@@ -2633,6 +2854,7 @@
       "loadFailed": "Could not load import history.",
       "notApplied": "Not applied",
       "currentSnapshot": "Current snapshot",
+      "partiallyUndone": "Partially undone ({{open}} open)",
       "anonymousUser": "Unknown",
       "rowAria": "Import {{file}}",
       "totals": "New {{create}} · Updated {{update}} · Skipped {{skip}} · Errors {{error}}",
@@ -2646,6 +2868,7 @@
         "createdAt": "Date"
       },
       "actions": {
+        "restorePrevious": "Restore previous snapshot",
         "open": "Open",
         "resume": "Resume",
         "cancel": "Cancel",
@@ -2726,6 +2949,12 @@
         "partial": "Import partially undone ({{blockedCount}} records blocked).",
         "started": "Undo started.",
         "failed": "Failed to undo import."
+      },
+      "prices": {
+        "title": "Prices",
+        "cost": "Cost",
+        "retail": "Retail",
+        "removed": "New article will be removed"
       }
     }
   },
@@ -2819,9 +3048,7 @@
       "previewFailed": "Preview could not be generated",
       "tryAgain": "Please try again.",
       "logoUploaded": "Logo uploaded; validation is in progress",
-      "sourceUploaded": "Source file uploaded; validation is in progress",
-      "logoUploadFailed": "Logo could not be uploaded",
-      "sourceUploadFailed": "Source file could not be uploaded"
+      "logoUploadFailed": "Logo could not be uploaded"
     },
     "letterheadSource": {
       "label": "Letterhead source (PDF or PNG, up to 10 MiB)",
@@ -3039,9 +3266,32 @@
       "updated": "Custom field updated.",
       "archived": "Custom field archived.",
       "unarchived": "Custom field restored."
+    },
+    "removal": {
+      "used": {
+        "CUSTOMER_one": "{{count}} customer has “{{value}}”.",
+        "CUSTOMER_other": "{{count}} customers have “{{value}}”.",
+        "VEHICLE_one": "{{count}} vehicle has “{{value}}”.",
+        "VEHICLE_other": "{{count}} vehicles have “{{value}}”."
+      },
+      "choice": "Existing values “{{value}}”",
+      "keep": "Keep, stop offering",
+      "moveTo": "Change to “{{option}}”",
+      "counting": "Loading count.",
+      "countFailed": "Could not load the count."
+    },
+    "archive": {
+      "title": "Archive “{{label}}”?",
+      "affected": {
+        "CUSTOMER_one": "{{count}} customer has a value. It is hidden, not deleted.",
+        "CUSTOMER_other": "{{count}} customers have a value. It is hidden, not deleted.",
+        "VEHICLE_one": "{{count}} vehicle has a value. It is hidden, not deleted.",
+        "VEHICLE_other": "{{count}} vehicles have a value. It is hidden, not deleted."
+      }
     }
   },
   "onlineBooking": {
+    "decidedRequests": "Decided booking requests",
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
     "allSites": "For all sites",
@@ -3132,7 +3382,19 @@
     "turnedOn": "Online booking turned on.",
     "turnedOff": "Online booking turned off.",
     "turnedOffCancelled_one": "Online booking turned off. {{count}} request cancelled.",
-    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled."
+    "turnedOffCancelled_other": "Online booking turned off. {{count}} requests cancelled.",
+    "retention": {
+      "title": "Data retention",
+      "infoLabel": "About data retention",
+      "info": "Never confirmed requests are deleted {{unverified}} days after they expire, decided ones are anonymised after {{decided}} days. A legal hold on the request prevents this.",
+      "due": "Due: {{toDelete}} to delete, {{toAnonymize}} to anonymise",
+      "approve": "Approve deletion",
+      "approved": "Deletion approved",
+      "confirmTitle": "Approve deletion?",
+      "confirmBody": "Deleted data cannot be restored.",
+      "loadFailed": "Retention not loaded",
+      "approveFailed": "Approval not saved"
+    }
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",
@@ -3207,9 +3469,14 @@
       "description": "“{{name}}” stops receiving events. This cannot be undone.",
       "confirm": "Revoke"
     },
+    "rotateActiveDialog": {
+      "title": "Old secret still valid",
+      "description": "“{{name}}”: valid until {{until}}. Rotating ends it now.",
+      "confirm": "Invalidate old secret now"
+    },
     "rotateDialog": {
       "title": "Rotate secret?",
-      "description": "A new secret is created for “{{name}}”.",
+      "description": "New secret for “{{name}}”. The old one stays valid for 24 hours.",
       "confirm": "Rotate"
     },
     "toast": {
@@ -3406,5 +3673,21 @@
     "emailRequired": "Enter an email.",
     "emailInvalid": "Enter a valid email.",
     "missing": "Missing: {{fields}}"
+  },
+  "assistant": {
+    "intro": "“Propose only”: a person approves.",
+    "introHintLabel": "About the rules",
+    "introHint": "“Off”: the assistant refuses the action. “Propose only”: it creates a suggestion that is approved in Agent supervision.",
+    "off": "Off",
+    "propose": "Propose only",
+    "auto": "Currently runs without approval",
+    "manualTitle": "Manual only",
+    "manualLine": "Always done by a person. Cannot be changed.",
+    "manualHintLabel": "About manual only",
+    "manualHint": "Payments, receipts, deletions, roles and consent are legally or security relevant. The assistant never performs them.",
+    "empty": "No adjustable actions.",
+    "saved": "Rule saved",
+    "saveFailed": "Rule could not be saved",
+    "loadFailed": "Rules could not be loaded"
   }
 }

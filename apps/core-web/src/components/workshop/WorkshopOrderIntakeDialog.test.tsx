@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as vehiclesApi from '@/api/vehicles'
@@ -15,6 +15,8 @@ const openWo20260007 = oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-00
 
 const mockNavigate = vi.fn()
 
+vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ IntakePaymentHint: () => null }))
+const company = vi.hoisted(() => ({ countryIso: 'AT' }))
 vi.mock('@/api/workshop')
 const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
@@ -54,7 +56,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/auth-session')>()
   return {
     ...actual,
-    useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR' } }),
+    useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR', companyCountryIso: company.countryIso } }),
   }
 })
 
@@ -91,6 +93,7 @@ function scheduledOrder(offsetMs: number) {
 describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(workshopApi.useRegistrationIntakeOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
 
     ;(workshopApi.useWorkshopSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
@@ -319,6 +322,43 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
   })
 
+  it('creates a planned order for a future appointment without km and fuel (AUT-2836)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} offerCheckIn />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    const odometer = document.getElementById('order-intake-odometer') as HTMLInputElement
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.appointment.timeLabel), { target: { value: '09:00' } })
+    expect(odometer).toHaveAttribute('aria-required', 'false')
+    expect(fuel).toHaveAttribute('aria-required', 'false')
+    // The car is not in the shop, so there is no check-in to defer.
+    expect(screen.queryByRole('button', { name: oi.checkInLater })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    const payload = createOrder.mock.calls[0][0]
+    expect(payload).toMatchObject({ status: 'SCHEDULED', scheduledStartAt: '2099-12-10T08:00:00.000Z' })
+    expect(payload).not.toHaveProperty('odometer')
+    expect(payload).not.toHaveProperty('fuelLevel')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/o-1'))
+  })
+
+  it('still requires km and fuel when an appointment is accepted, even with a new "Termin ab" (AUT-2836)', async () => {
+    mockScheduledOrders([scheduledOrder(2 * 24 * 3_600_000)])
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} initialVehicleId="vehicle-1" scheduledOrderId="wo-1" />)
+
+    fireEvent.change(await screen.findByLabelText(ss.appointment.label), { target: { value: '10.12.2099' } })
+    fireEvent.change(screen.getByLabelText(ss.appointment.timeLabel), { target: { value: '09:00' } })
+    expect(document.getElementById('order-intake-odometer')).toHaveAttribute('aria-required', 'true')
+    expect(document.getElementById('order-intake-fuel')).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByRole('button', { name: oi.takeOrder })).toBeDisabled()
+    expect(screen.getByText(oi.reason.odometer)).toBeInTheDocument()
+  })
+
   it('shows the pickup in German date format, empty, whatever the browser locale (AUT-2639)', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
     const date = await screen.findByLabelText(ss.pickup.label)
@@ -362,11 +402,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: ss.pickup.tomorrow }))
     const dateInput = screen.getByLabelText(ss.pickup.label)
-    fireEvent.change(dateInput, { target: { value: '19.12.20' } })
+    fireEvent.change(dateInput, { target: { value: '19.12.2' } })
     fireEvent.blur(dateInput)
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByText(ss.pickup.invalid)).toBeInTheDocument()
-    expect(dateInput).toHaveValue('19.12.20')
+    expect(dateInput).toHaveValue('19.12.2')
     expect(createOrder).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '10.12.2099' } })
@@ -414,6 +454,50 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(fuel, { target: { value: '50' } })
     expect(create).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  it.each(['cancel', 'escape'])('leaves the fuel level empty when reopened after %s (AUT-3920)', async (how) => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+
+    if (how === 'cancel') fireEvent.click(screen.getByRole('button', { name: deCommon.actions.cancel }))
+    else fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    // The parent keeps the dialog mounted, so what is shown now is what the next open shows.
+    await waitFor(() => expect(document.getElementById('order-intake-fuel')).toHaveValue(null))
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fireEvent.change(document.getElementById('order-intake-odometer') as HTMLInputElement, { target: { value: '12000' } })
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuel)
+  })
+
+  it('leaves the fuel level empty after a successful create (AUT-3920)', async () => {
+    const onOpenChange = vi.fn()
+    const createOrder = vi.fn().mockResolvedValue({ id: 'order-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} listCreateMode />)
+    fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(document.getElementById('order-intake-fuel')).toHaveValue(null)
+  })
+
+  it('sets the fuel level with one tap on the quick pick (AUT-3920)', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    const fuel = document.getElementById('order-intake-fuel') as HTMLInputElement
+    const quickPick = await screen.findByRole('radiogroup', { name: oi.fuelQuickPick })
+
+    for (const [key, percent] of [['empty', 0], ['quarter', 25], ['half', 50], ['threeQuarters', 75], ['full', 100]] as const) {
+      fireEvent.click(within(quickPick).getByRole('radio', { name: deWorkshop.loaner.fuelStep[key] }))
+      expect(fuel).toHaveValue(percent)
+    }
+    // Tapping the chosen step again keeps the value.
+    fireEvent.click(within(quickPick).getByRole('radio', { name: deWorkshop.loaner.fuelStep.full }))
+    expect(fuel).toHaveValue(100)
   })
 
   it('asks for first and last name of a new private customer and names the missing field', async () => {
@@ -1000,7 +1084,7 @@ describe('WorkshopOrderIntakeDialog', () => {
       mockScheduledOrders([{ ...scheduledOrder(2 * DAY_MS), vehicle_id: 'vehicle-other' }])
       create()
       pickVehicle()
-      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name: oi.scheduled.take })).not.toBeInTheDocument()
     })
 
     it('pre-selects the appointment of today', () => {
@@ -1013,11 +1097,15 @@ describe('WorkshopOrderIntakeDialog', () => {
     it('shows no choice without an appointment', () => {
       create()
       pickVehicle()
-      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name: oi.scheduled.take })).not.toBeInTheDocument()
     })
   })
 
   describe('complete customer (AUT-2479)', () => {
+    afterEach(() => {
+      company.countryIso = 'AT'
+    })
+
     function openNewCustomerForm() {
       render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
       fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
@@ -1056,7 +1144,11 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(screen.getByTestId('disabled-reason')).toHaveTextContent(field)
     })
 
-    it('asks an existing customer without address for it inline and creates the order after it is saved', async () => {
+    it.each([
+      ['AT', '1010', 'Wien'],
+      ['DE', '10115', 'Berlin'],
+    ])('asks an existing customer without address for it inline, stores the company country %s and creates the order', async (countryIso, zip, city) => {
+      company.countryIso = countryIso
       const { useUpdateCustomer } = await import('@/api/customers')
       const update = vi.fn().mockResolvedValue({})
       vi.mocked(useUpdateCustomer).mockReturnValue({ mutateAsync: update, isPending: false } as never)
@@ -1074,19 +1166,111 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(screen.getByTestId('disabled-reason')).toBeInTheDocument()
 
       fireEvent.change(screen.getByLabelText(deCustomers.dialog.street), { target: { value: 'Hauptstraße 1' } })
-      fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: '1010' } })
-      fireEvent.change(screen.getByLabelText(deCustomers.dialog.city), { target: { value: 'Wien' } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.zip), { target: { value: zip } })
+      fireEvent.change(screen.getByLabelText(deCustomers.dialog.city), { target: { value: city } })
       fireEvent.click(screen.getByRole('button', { name: oi.completeCustomer.save }))
 
       await waitFor(() =>
         expect(update).toHaveBeenCalledWith({
           id: 'customer-1',
-          data: { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' },
+          data: { address_street: 'Hauptstraße 1', address_zip: zip, address_city: city, address_country: countryIso },
         }),
       )
       await waitFor(() => expect(screen.getByRole('button', { name: oi.createOrder })).toBeEnabled())
       fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
       await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    })
+  })
+
+  describe('appointment texts (AUT-3906)', () => {
+    const ISSUE = 'Klappern vorne rechts, Heckscheibenheizung'
+    const NOTE = 'Kulanz vom Chef zugesagt'
+    const appointment = (texts: { reported_issue?: string; notes?: string } = { reported_issue: ISSUE, notes: NOTE }) => ({
+      ...scheduledOrder(0),
+      ...texts,
+    })
+    const issueField = () => screen.getByLabelText<HTMLTextAreaElement>(oi.notesLabel)
+    const noteField = () => screen.getByLabelText<HTMLTextAreaElement>(oi.internalNote)
+    const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
+
+    function open(orders: unknown[] = [appointment()], mutateAsync = vi.fn().mockResolvedValue({ id: 'wo-1', order_number: 'WO-2026-0001' })) {
+      mockScheduledOrders(orders)
+      vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+      const view = render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fillIntakeValues()
+      return { mutateAsync, rerender: () => view.rerender(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />) }
+    }
+
+    async function submit(mutateAsync: ReturnType<typeof vi.fn>, label: string = oi.takeOrder) {
+      fireEvent.click(screen.getByRole('button', { name: label }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      return mutateAsync.mock.calls[0][0] as Record<string, unknown>
+    }
+
+    it('WHEN an appointment is taken over THEN both texts stand in the fields and untouched ones are not sent', async () => {
+      const { mutateAsync } = open()
+      expect(issueField()).toHaveValue(ISSUE)
+      expect(noteField()).toHaveValue(NOTE)
+      const payload = await submit(mutateAsync)
+      expect(payload.reportedIssue).toBeUndefined()
+      expect(payload.notes).toBeUndefined()
+    })
+
+    it('WHEN text is added THEN old and new are sent together, based on the old text', async () => {
+      const { mutateAsync } = open()
+      type(issueField(), `${ISSUE}, es klopft`)
+      type(noteField(), `${NOTE}\nKunde wartet`)
+      expect(await submit(mutateAsync)).toMatchObject({
+        reportedIssue: `${ISSUE}, es klopft`,
+        expectedReportedIssue: ISSUE,
+        notes: `${NOTE}\nKunde wartet`,
+        expectedNotes: NOTE,
+      })
+    })
+
+    it('WHEN switched to a new order THEN the prefill is gone, and back it returns with the addition', () => {
+      open()
+      type(noteField(), `${NOTE}\nKunde wartet`)
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      expect(issueField()).toHaveValue('')
+      expect(noteField()).toHaveValue('Kunde wartet')
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      expect(issueField()).toHaveValue(ISSUE)
+      expect(noteField()).toHaveValue(`${NOTE}\nKunde wartet`)
+    })
+
+    it('WHEN a new order is created instead THEN no appointment text is sent', async () => {
+      const { mutateAsync } = open()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      const payload = await submit(mutateAsync, oi.createOrder)
+      expect(payload.reportedIssue).toBeUndefined()
+      expect(payload.notes).toBeUndefined()
+    })
+
+    it('WHEN a prefilled field is emptied THEN the empty text is sent', async () => {
+      const { mutateAsync } = open()
+      type(noteField(), '')
+      expect(await submit(mutateAsync)).toMatchObject({ notes: '', expectedNotes: NOTE })
+    })
+
+    it('WHEN the appointment has no texts THEN the fields stay empty and typed text is sent', async () => {
+      const { mutateAsync } = open([appointment({})])
+      expect(issueField()).toHaveValue('')
+      type(issueField(), 'es klopft')
+      expect(await submit(mutateAsync)).toMatchObject({ reportedIssue: 'es klopft', expectedReportedIssue: '' })
+    })
+
+    it('WHEN a colleague changed the appointment THEN the refusal reloads it and both texts are kept', async () => {
+      const refused = createHttpError('changed', 409, { code: 'SCHEDULED_ORDER_TEXT_CHANGED' })
+      const { mutateAsync, rerender } = open([appointment()], vi.fn().mockRejectedValue(refused))
+      type(issueField(), `${ISSUE}\nes klopft`)
+      await submit(mutateAsync)
+      expect(await screen.findByTestId('intake-create-error')).toBeInTheDocument()
+      mockScheduledOrders([appointment({ reported_issue: 'Heckscheibe und Wischer', notes: 'Neu: Leihwagen' })])
+      rerender()
+      expect(issueField()).toHaveValue('Heckscheibe und Wischer\nes klopft')
+      expect(noteField()).toHaveValue('Neu: Leihwagen')
     })
   })
 })

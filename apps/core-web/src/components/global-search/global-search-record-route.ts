@@ -7,7 +7,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'customer'; id: string }
   | { entity: 'vehicle'; id: string }
   | { entity: 'tyre_set'; id: string }
-  | { entity: 'credit_note'; id: string }
+  /** `credit_note_request` is a focused open request above the credit note list; the queue publishes its decisions. */
+  | { entity: 'credit_note' | 'credit_note_request'; id: string }
   | { entity: 'invoice'; id: string; fromList?: boolean }
   | { entity: 'sales_order'; id: string }
   | { entity: 'purchase_order'; id: string }
@@ -22,7 +23,7 @@ export type GlobalSearchRecordRef =
   /** The tote slip print page of a pick order (the id is the order id). */
   | { entity: 'pick_tote_slip'; id: string }
   /** The booking request list: page-level accept and reject actions (the id stays empty). */
-  | { entity: 'booking_request'; id: string }
+  | { entity: 'booking_request' | 'loaner_history'; id: string }
   | { entity: 'vehicle_stock'; id: string }
   /** A focused row of the vehicle stock list (a draft purchase id, or a stock vehicle id). */
   | { entity: 'vehicle_stock_list'; id: string }
@@ -35,6 +36,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'hr_employee'; id: string }
   /** A focused holiday row of the workshop hours settings. */
   | { entity: 'workshop_holiday'; id: string }
+  /** A focused row of the import history. */
+  | { entity: 'import_job'; id: string }
   | { entity: 'stock_transfer'; id: string }
   /** A count's detail page publishes one recount action per visible line (`usePublishMountedRecordActions`). */
   | { entity: 'inventory_count'; id: string }
@@ -63,7 +66,11 @@ const RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS = new Set([
 
 const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   path: string
-  entity: GlobalSearchRecordRef['entity']
+  /**
+   * Page-level records have no id in their path, and request rows are resolved as focused rows. Excluding them
+   * also keeps the union small enough to assign.
+   */
+  entity: Exclude<GlobalSearchRecordRef['entity'], 'booking_request' | 'loaner_history' | 'credit_note_request'>
   reservedSegments?: ReadonlySet<string>
 }> = [
   { path: APP_ROUTE_PATHS.workshopLoanerBookingPrint, entity: 'loaner_booking' },
@@ -94,6 +101,7 @@ const FOCUSED_LIST_ROUTES = [
   { path: APP_ROUTE_PATHS.hrLeave, entity: 'hr_leave' },
   { path: APP_ROUTE_PATHS.hrEmployees, entity: 'hr_employee' },
   { path: `${APP_ROUTE_PATHS.settings}/hours`, entity: 'workshop_holiday' },
+  { path: `${APP_ROUTE_PATHS.settings}/data-import`, entity: 'import_job' },
 ] as const
 
 function focusedListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
@@ -102,9 +110,18 @@ function focusedListRecord(pathname: string, id: string | null | undefined): Glo
   return route ? { entity: route.entity, id } : null
 }
 
+/** Marks the `data-row-id` of a request row, which shares its page with the credit note rows. */
+export const CREDIT_NOTE_REQUEST_ROW_PREFIX = 'credit-note-request:'
+
+function focusedCreditNotesPageRecord(id: string): GlobalSearchRecordRef {
+  return id.startsWith(CREDIT_NOTE_REQUEST_ROW_PREFIX)
+    ? { entity: 'credit_note_request', id: id.slice(CREDIT_NOTE_REQUEST_ROW_PREFIX.length) }
+    : { entity: 'credit_note', id }
+}
+
 function focusedSalesListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
   if (!id) return null
-  if (matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) return { entity: 'credit_note', id }
+  if (matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) return focusedCreditNotesPageRecord(id)
   if (matchPath(APP_ROUTE_PATHS.salesInvoices, pathname)) return { entity: 'invoice', id, fromList: true }
   return null
 }
@@ -120,6 +137,10 @@ export function parseGlobalSearchRecordRef(
     return { entity: 'loaner_vehicle', id: focusedListRowId ?? '' }
   }
 
+  if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerWhoHad, end: true }, pathname)) {
+    return { entity: 'loaner_history', id: '' }
+  }
+
   if (matchPath({ path: APP_ROUTE_PATHS.workshopBookingRequests, end: true }, pathname)) {
     return { entity: 'booking_request', id: '' }
   }
@@ -127,7 +148,7 @@ export function parseGlobalSearchRecordRef(
   for (const route of DETAIL_ROUTE_ENTITIES) {
     const id = matchPath({ path: route.path, end: true }, pathname)?.params.id
     if (id && !route.reservedSegments?.has(id)) {
-      return { entity: route.entity, id }
+      return { entity: route.entity, id } as GlobalSearchRecordRef
     }
   }
 

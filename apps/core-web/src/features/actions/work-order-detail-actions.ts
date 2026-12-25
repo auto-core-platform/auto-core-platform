@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import {
+  FilePlus2,
   FileText,
   ListPlus,
   PackagePlus,
@@ -54,6 +55,7 @@ export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   requestCancel?: () => void
   createDraftInvoice?: () => void
+  requestSupplementaryBilling?: () => void
   issueInvoice?: () => void
   regenerateDraftInvoice?: () => void
   discardDraftInvoice?: () => void
@@ -102,15 +104,21 @@ export function canCreateWorkOrderDraftInvoice(record: WorkOrderDetailRecord): b
   return record.status === 'COMPLETED' && !linkedInvoiceId(record)
 }
 
+/** AUT-4049: an invoiced customer order can be reopened for an additional invoice. */
+export function canBillWorkOrderExtras(record: WorkOrderDetailRecord): boolean {
+  return record.status === 'INVOICED' && record.purpose !== 'STOCK_PREP'
+}
+
 /** The page knows the invoice status; the palette offers it for any linked invoice and the page checks again. */
 export function canIssueWorkOrderInvoice(record: WorkOrderDetailRecord): boolean {
   if (!linkedInvoiceId(record) || isWorkshopOrderLockedStatus(record.status)) return false
   return record.invoiceStatus === undefined || record.invoiceStatus === 'DRAFT'
 }
 
-/** Mirrors `canDeleteTasks` of the page: no task is deleted from an invoiced order or once an invoice is linked. */
+/** Mirrors `canDeleteTasks` of the page: a draft locks no task, an issued (or unknown) invoice does (AUT-4051). */
 export function canDeleteWorkOrderTasks(record: WorkOrderDetailRecord): boolean {
-  return !isWorkshopOrderLockedStatus(record.status) && !linkedInvoiceId(record)
+  if (isWorkshopOrderLockedStatus(record.status)) return false
+  return !linkedInvoiceId(record) || record.invoiceStatus === 'DRAFT'
 }
 
 function isOrderOpen(record: WorkOrderDetailRecord): boolean {
@@ -202,12 +210,22 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice, (page) => page.createDraftInvoice),
     },
     {
+      id: ENTITY_ACTION_IDS.workOrderSupplementaryBilling,
+      kind: 'dialog',
+      label: t('billingNotice.supplementary'),
+      icon: FilePlus2,
+      isAllowed: canInvoiceWorkshopOrder,
+      isEnabled: canBillWorkOrderExtras,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderSupplementaryBilling, (page) => page.requestSupplementaryBilling),
+    },
+    {
       id: ENTITY_ACTION_IDS.workOrderIssueInvoice,
       kind: 'run',
       label: t('checkoutSummary.issue'),
       icon: Receipt,
       isAllowed: canOpenBackOfficeDetail,
-      isEnabled: canIssueWorkOrderInvoice,
+      // AUT-4051: an open task blocks issuing, but not regenerating or discarding the draft.
+      isEnabled: (record) => record.status === 'COMPLETED' && canIssueWorkOrderInvoice(record),
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderIssueInvoice, (page) => page.issueInvoice),
     },
     {

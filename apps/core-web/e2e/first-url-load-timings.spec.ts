@@ -1,12 +1,20 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import { isShellApiDefault } from '../vite-plugins/e2e-shell-api-defaults'
+import { CPU_SLOWDOWN } from './utils/cpu-slowdown'
 import { createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 const SIMULATED_API_RTT_MS = 80
+/** Computing time of the page only, so it grows with the slower CPU of the burn-in. */
+const MAX_RESPONSE_TO_PAINT_MS = 1_000 * CPU_SLOWDOWN
+/** The whole page load, which is mostly computing time too. */
+const MAX_READY_MS = 10_000 * CPU_SLOWDOWN
 
 type RouteTimingResult = {
   route: string
   readyMs: number
+  rowsShownAtMs: number | null
   fcpMs: number | null
   lcpMs: number | null
   domInteractiveMs: number | null
@@ -81,7 +89,9 @@ async function installPerfObservers(page: Page) {
       fcpMs: null as number | null,
       lcpMs: null as number | null,
       sawPageLoaderAfterShell: false,
+      rowsShownAtMs: null as number | null,
     }
+    performance.setResourceTimingBufferSize(2_000)
     ;(window as unknown as { __aut1025Perf?: typeof perfState }).__aut1025Perf = perfState
 
     try {
@@ -111,8 +121,14 @@ async function installPerfObservers(page: Page) {
       if (text.includes('Auto Core wird geladen') || text.includes('ACP')) {
         perfState.sawPageLoaderAfterShell = true
       }
+      // The purchase order list replaced its skeleton with the rows.
+      const table = main.querySelector('table')
+      if (perfState.rowsShownAtMs === null && table && table.getAttribute('aria-busy') !== 'true' && table.textContent?.includes('PO-9')) {
+        perfState.rowsShownAtMs = performance.now()
+      }
     })
-    observer.observe(document.documentElement, { childList: true, subtree: true })
+    // The root element of this moment is replaced when the page is parsed: watch the document.
+    observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
   })
 }
 
@@ -120,22 +136,30 @@ async function readPerfMetrics(page: Page) {
   return page.evaluate(() => {
     const perfState = (
       window as unknown as {
-        __aut1025Perf?: { fcpMs: number | null; lcpMs: number | null; sawPageLoaderAfterShell: boolean }
+        __aut1025Perf?: { fcpMs: number | null; lcpMs: number | null; sawPageLoaderAfterShell: boolean; rowsShownAtMs: number | null }
       }
     ).__aut1025Perf
     const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    const rowsShownAtMs = perfState?.rowsShownAtMs ?? null
+    const answeredAtMs = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+      .filter((entry) => new URL(entry.name).pathname === '/api/purchase-orders')
+      .map((entry) => entry.responseEnd)
+      .filter((end) => end > 0 && rowsShownAtMs !== null && end <= rowsShownAtMs)
     return {
+      rowsShownAtMs,
       fcpMs: perfState?.fcpMs ?? null,
       lcpMs: perfState?.lcpMs ?? null,
       domInteractiveMs: nav ? Math.round(nav.domInteractive) : null,
       sawPageLoaderAfterShell: perfState?.sawPageLoaderAfterShell ?? false,
+      // Both times come from the page: the retry steps of `expect` (up to 1 s apart) are not part of it.
+      responseToPaintMs:
+        rowsShownAtMs !== null && answeredAtMs.length > 0 ? Math.round(rowsShownAtMs - Math.max(...answeredAtMs)) : undefined,
     }
   })
 }
 
 async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RTT_MS) {
   let workshopResourcesRequests = 0
-  let poResponseAtMs: number | null = null
 
   await page.route('**/api/**', async (route) => {
     const url = route.request().url()
@@ -168,15 +192,12 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
       })
       return
     }
-    if (path === '/api/sales/invoices/capped-count') {
+    // Every list here has one row.
+    if (path.endsWith('/capped-count')) {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          count: 1,
-          isCapped: false,
-          scopeContextDigest: e2eActiveScopeContextDigest(page),
-        }),
+        body: JSON.stringify({ count: 1, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) }),
       })
       return
     }
@@ -214,7 +235,6 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
         contentType: 'application/json',
         body: JSON.stringify(createMockListResponse([SAMPLE_PURCHASE_ORDER])),
       })
-      poResponseAtMs = Date.now()
       return
     }
     if (path === '/api/tyre-sets/due-for-swap') {
@@ -222,14 +242,6 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ data: [] }),
-      })
-      return
-    }
-    if (path === '/api/tyre-sets/capped-count') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ count: 1, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) }),
       })
       return
     }
@@ -260,6 +272,11 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
       })
       return
     }
+    // The web server knows the right shape for the shell and the dashboard cards: an empty list crashes the revenue card.
+    if (isShellApiDefault(route.request().method(), path)) {
+      await route.fallback()
+      return
+    }
     if (path.startsWith('/api/')) {
       await route.fulfill({
         status: 200,
@@ -273,7 +290,6 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
 
   return {
     getWorkshopResourcesRequests: () => workshopResourcesRequests,
-    getPoResponseAtMs: () => poResponseAtMs,
   }
 }
 
@@ -292,16 +308,16 @@ async function measureRoute(
   await waitReady(page)
   const readyMs = Date.now() - startMs
   const perf = await readPerfMetrics(page)
-  const poResponseAtMs = tracker.getPoResponseAtMs()
 
   const entry: RouteTimingResult = {
     route,
     readyMs,
+    rowsShownAtMs: perf.rowsShownAtMs,
     fcpMs: perf.fcpMs,
     lcpMs: perf.lcpMs,
     domInteractiveMs: perf.domInteractiveMs,
     workshopResourcesRequests: tracker.getWorkshopResourcesRequests(),
-    ...(poResponseAtMs !== null ? { responseToPaintMs: Date.now() - poResponseAtMs } : {}),
+    ...(perf.responseToPaintMs !== undefined ? { responseToPaintMs: perf.responseToPaintMs } : {}),
     ...(route === '/workshop/tyre-storage' ? { sawPageLoaderAfterShell: perf.sawPageLoaderAfterShell } : {}),
   }
 
@@ -319,7 +335,11 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.locator('#main-content h1')).toBeVisible()
     })
     expect(dashboard.workshopResourcesRequests).toBe(0)
-    expect(dashboard.readyMs).toBeLessThan(10_000)
+    expect(dashboard.readyMs).toBeLessThan(MAX_READY_MS)
+    // The heading shows before the cards have their answers: a card that crashes on its answer replaces the whole page.
+    await expect(page.getByTestId('dashboard-revenue')).toContainText(deCommon.dashboard.revenue.empty)
+    await expect(page.getByTestId('dashboard-receivables')).toContainText(deCommon.dashboard.receivables.empty)
+    await expect(page.locator('#main-content h1')).toBeVisible()
   })
 
   test('records /sales/invoices hard-load timings without spurious workshop/resources fetch', async ({ page }, testInfo) => {
@@ -328,7 +348,7 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.getByRole('table')).not.toHaveAttribute('aria-busy', 'true')
     })
     expect(invoices.workshopResourcesRequests).toBe(0)
-    expect(invoices.readyMs).toBeLessThan(10_000)
+    expect(invoices.readyMs).toBeLessThan(MAX_READY_MS)
   })
 
   test('records /purchase-orders hard-load timings at 80 ms API RTT', async ({ page }, testInfo) => {
@@ -336,9 +356,9 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.getByRole('link', { name: 'PO-9' })).toBeVisible()
       await expect(p.getByRole('table')).not.toHaveAttribute('aria-busy', 'true')
     })
-    expect(purchaseOrders.responseToPaintMs).toBeDefined()
-    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(1_000)
-    expect(purchaseOrders.readyMs).toBeLessThan(10_000)
+    expect(purchaseOrders.responseToPaintMs, JSON.stringify(purchaseOrders)).toBeDefined()
+    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(MAX_RESPONSE_TO_PAINT_MS)
+    expect(purchaseOrders.readyMs).toBeLessThan(MAX_READY_MS)
   })
 
   test('clears /purchase-orders skeleton immediately even when API exceeds 200 ms skeletonDelayMs', async ({ page }, testInfo) => {
@@ -352,8 +372,8 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       },
       { purchaseOrderDelayMs: 250 },
     )
-    expect(purchaseOrders.responseToPaintMs).toBeDefined()
-    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(1_000)
+    expect(purchaseOrders.responseToPaintMs, JSON.stringify(purchaseOrders)).toBeDefined()
+    expect(purchaseOrders.responseToPaintMs!).toBeLessThan(MAX_RESPONSE_TO_PAINT_MS)
   })
 
   test('records /workshop/tyre-storage hard-load timings without PageLoader after shell', async ({ page }, testInfo) => {
@@ -362,6 +382,6 @@ test.describe('AUT-1025 Scenario 1 & 4: hard URL load timings', () => {
       await expect(p.getByRole('table')).not.toHaveAttribute('aria-busy', 'true')
     })
     expect(tyreStorage.sawPageLoaderAfterShell).toBe(false)
-    expect(tyreStorage.readyMs).toBeLessThan(10_000)
+    expect(tyreStorage.readyMs).toBeLessThan(MAX_READY_MS)
   })
 })

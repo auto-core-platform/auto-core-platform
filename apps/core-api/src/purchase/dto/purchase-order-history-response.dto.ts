@@ -10,6 +10,9 @@ export const PURCHASE_ORDER_HISTORY_EVENT_TYPES = [
   'PRICE_CHANGED',
   'GOODS_RECEIVED',
   'GOODS_RECEIPT_REVERSED',
+  'RECEIPT_DELIVERY_NOTE_CORRECTED',
+  'RECEIPT_DATE_CORRECTED',
+  'RECEIPT_NOTE_CORRECTED',
 ] as const;
 
 export type PurchaseOrderHistoryEventType =
@@ -58,7 +61,7 @@ export class PurchaseOrderHistoryEventDto {
     type: String,
     nullable: true,
     description:
-      'Old quantity or unit cost. Null when the event has no previous value.',
+      'Old quantity, unit cost or receipt field. Null when the event has no previous value.',
   })
   from!: string | null;
 
@@ -66,14 +69,15 @@ export class PurchaseOrderHistoryEventDto {
     type: String,
     nullable: true,
     description:
-      'New quantity or unit cost, or the quantity received (negative when reversed).',
+      'New quantity, unit cost or receipt field, or the quantity received (negative when reversed).',
   })
   to!: string | null;
 
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Reason given when the order was cancelled.',
+    description:
+      'Reason given when the order was cancelled or a goods receipt reversed.',
   })
   reason!: string | null;
 

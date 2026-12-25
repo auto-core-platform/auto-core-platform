@@ -1,4 +1,6 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { asBinary } from './support/binary-response.js';
+import { readPdfText } from './pdf-text-test-utils.js';
 import {
   countDbStatements,
   runWithFailingAuditLogInserts,
@@ -670,6 +672,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
         model: 'Golf',
         year: 2018,
         purchase_price: 10000,
+        tax_basis: 'DEALER_MARGIN',
       })
       .expect(201);
 
@@ -705,7 +708,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       schema_version: 2,
       site_id: siteId,
       margin: expect.objectContaining({
-        calculation_profile: 'vehicle-margin-v1',
+        calculation_profile: 'vehicle-margin-v2',
       }),
     });
     expect(stored.items[0].accounting_snapshot).toMatchObject({
@@ -960,5 +963,136 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     } finally {
       await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
     }
+  });
+
+  describe('AUT-3315: the invoice date is the day of issuing', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const daysFromToday = (days: number) =>
+      new Date(Date.now() + days * DAY_MS);
+    const dayOf = (value: Date) => value.toISOString().slice(0, 10);
+
+    /** A draft left lying: created weeks ago with the term counted from that day. */
+    async function ageDraft(id: string, ageDays: number) {
+      await tenantPrisma.invoice.updateMany({
+        where: { id, tenant_id: tenant.tenantId },
+        data: {
+          date: daysFromToday(-ageDays),
+          due_date: daysFromToday(14 - ageDays),
+        },
+      });
+    }
+
+    const load = (id: string) =>
+      tenantPrisma.invoice.findFirstOrThrow({
+        where: { id, tenant_id: tenant.tenantId },
+      });
+
+    const finalize = (id: string) =>
+      request(app.getHttpServer())
+        .put(`/api/sales/invoices/${id}/finalize`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+    const issue = (id: string) =>
+      request(app.getHttpServer())
+        .patch(`/api/invoices/${id}/issue`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+    async function expectIssuedToday(id: string) {
+      const today = calendarDateInTimeZone(new Date());
+      const invoice = await load(id);
+      const snapshot = invoice.snapshot as { date: string; due_date: string };
+      expect(calendarDateInTimeZone(invoice.date)).toBe(today);
+      expect(snapshot.date).toBe(today);
+      // The term of the seller or customer runs from today, so nothing is overdue at issue.
+      expect(dayOf(invoice.due_date) > today).toBe(true);
+      expect(dayOf(new Date(snapshot.due_date))).toBe(dayOf(invoice.due_date));
+
+      const preview = await asBinary(
+        request(app.getHttpServer())
+          .get(`/api/invoices/${id}/preview`)
+          .set('Authorization', `Bearer ${authToken}`),
+      ).expect(200);
+      expect(preview.headers['content-type']).toBe('application/pdf');
+      const [year, month, day] = today.split('-');
+      const { text } = await readPdfText(preview.body as Buffer);
+      expect(text).toContain(`${day}.${month}.${year}`);
+      return invoice;
+    }
+
+    it('sales order: an old draft gets today as date, due date, snapshot and document', async () => {
+      const draft = await createSalesOrderInvoice();
+      await ageDraft(draft.id, 22);
+
+      await finalize(draft.id);
+
+      const invoice = await expectIssuedToday(draft.id);
+      expect(dayOf(invoice.supply_date_from!)).toBe(
+        calendarDateInTimeZone(daysFromToday(-22)),
+      );
+    });
+
+    it('workshop order: an old draft gets today as date, due date, snapshot and document', async () => {
+      const { invoice: draft } = await createCompletedWorkshopDraftInvoice();
+      await ageDraft(draft.id, 22);
+
+      await issue(draft.id);
+
+      await expectIssuedToday(draft.id);
+    });
+
+    it('keeps a due date set by hand', async () => {
+      const draft = await createSalesOrderInvoice();
+      const manualDay = dayOf(daysFromToday(30));
+      const lines = await tenantPrisma.invoiceItem.findMany({
+        where: { invoice_id: draft.id, tenant_id: tenant.tenantId },
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/sales/invoices/${draft.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          dueDate: manualDay,
+          items: lines.map((line) => ({
+            catalogItemId: line.catalog_item_id,
+            description: line.description,
+            quantity: Number(line.quantity),
+            unitPrice: Number(line.unit_price),
+            taxRate: Number(line.tax_rate),
+          })),
+        })
+        .expect(200);
+      await ageDraft(draft.id, 22);
+      await tenantPrisma.invoice.updateMany({
+        where: { id: draft.id, tenant_id: tenant.tenantId },
+        data: { due_date: new Date(`${manualDay}T12:00:00.000Z`) },
+      });
+
+      await finalize(draft.id);
+
+      expect(dayOf((await load(draft.id)).due_date)).toBe(manualDay);
+    });
+
+    it('a higher invoice number never carries an earlier date', async () => {
+      const older = await createSalesOrderInvoice();
+      const newer = await createSalesOrderInvoice();
+      await ageDraft(older.id, 22);
+      await ageDraft(newer.id, 15);
+
+      // Issued in the reverse order of the draft dates.
+      await finalize(newer.id);
+      await finalize(older.id);
+
+      const [first, second] = [await load(newer.id), await load(older.id)];
+      const sequence = (number: string) => Number(number.split('-')[2]);
+      expect(sequence(second.invoice_number!)).toBeGreaterThan(
+        sequence(first.invoice_number!),
+      );
+      expect(
+        calendarDateInTimeZone(second.date) >=
+          calendarDateInTimeZone(first.date),
+      ).toBe(true);
+    });
   });
 });

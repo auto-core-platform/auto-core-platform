@@ -1,3 +1,4 @@
+import { accessForRole } from '@/access/test-access'
 import { useState } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -12,6 +13,7 @@ import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
 
 const mockNavigate = vi.fn()
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -448,6 +450,32 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(updateCustomer.mock.calls[0][0].data).toMatchObject({ email: null, contact_email_ok: false })
   })
 
+  it('closes an untouched edit without asking and asks after a change', async () => {
+    mockMutations({})
+    const onOpenChange = vi.fn()
+    render(
+      <MemoryRouter>
+        <CustomerDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          customer={{ id: 'cust-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace', title: null, email: null, ...ADDRESS } as never}
+        />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.cancel }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+
+    onOpenChange.mockClear()
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: 'Grace' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.cancel }))
+    expect(await screen.findByRole('alertdialog', { name: deCommon.discardChanges.title })).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deCommon.discardChanges.confirm }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(screen.getByLabelText(deCustomers.dialog.firstName)).toHaveValue('Ada')
+  })
+
   it('marks the e-mail field when the API refuses it, instead of only a generic toast', async () => {
     const refused = Object.assign(new Error('Failed to create customer'), {
       status: 400,
@@ -515,6 +543,7 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(await screen.findByRole('link', { name: deCustomers.dialog.openExisting })).toBeInTheDocument()
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.discardChanges.confirm }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     fireEvent.click(screen.getByText('reopen'))
 

@@ -4,11 +4,15 @@ import { toast } from 'sonner'
 
 import { useHandOverLoanerBooking } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatLoanerKm, parseLoanerKm } from './loaner-km'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
+import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
+import { toDamagePayload } from './loaner-damage'
 import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerLicenceField } from './LoanerProtocolFields'
@@ -54,6 +58,18 @@ function LoanerHandOverDialogContent({
     },
   }
 
+  const dirty = [
+    formatLoanerKm(odometer.value) !== formatLoanerKm(String(odometer.last?.odometer ?? '')),
+    fuel,
+    licenceChecked,
+    damageNotes,
+    odometer.jumpConfirmed,
+    earlyHandover.confirmed,
+    damage.dirty,
+  ].some(Boolean)
+  const discard = useLoanerDiscardGuard(dirty, onClose)
+  const photoReason = damage.capture.photoPending ? t('loaner.damage.photoPending') : null
+
   async function save() {
     const next = validateLoanerProtocol({
       odometer: odometer.value,
@@ -66,18 +82,20 @@ function LoanerHandOverDialogContent({
     const damageOk = damage.validate()
     const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
     setEarlyError(earlyUnconfirmed)
-    if (hasLoanerProtocolErrors(next) || !damageOk || earlyUnconfirmed) return
+    const fieldsOk = !hasLoanerProtocolErrors(next) && damageOk && !earlyUnconfirmed
+    const newDamages = damage.capture.collect({ focus: fieldsOk })
+    if (!fieldsOk || !newDamages) return
     try {
       await handOver.mutateAsync({
         id: booking.id,
         data: {
-          odometerOut: Number(odometer.value),
+          odometerOut: parseLoanerKm(odometer.value) as number,
           confirmOdometerJump: odometer.jumpConfirmed || undefined,
           fuelOut: Number(fuel),
           driverLicenceChecked: licenceChecked,
           confirmEarlyHandover: earlyHandover.early || undefined,
           damageNotesOut: damageNotes.trim() || undefined,
-          newDamages: damage.payload(),
+          newDamages: toDamagePayload(newDamages),
         },
       })
       toast.success(t('loaner.toast.handOverSuccess'))
@@ -88,7 +106,7 @@ function LoanerHandOverDialogContent({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && discard.requestClose()}>
       <DialogContent className='max-w-lg'>
         <DialogHeader>
           <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
@@ -116,8 +134,7 @@ function LoanerHandOverDialogContent({
           />
           <LoanerDamageSection
             vehicleId={booking.loanerVehicleId}
-            drafts={damage.drafts}
-            onDraftsChange={damage.setDrafts}
+            capture={damage.capture}
             confirm={damage.confirm}
             newTitleKey='loaner.damage.newAtHandover'
           />
@@ -132,13 +149,22 @@ function LoanerHandOverDialogContent({
           </div>
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
-          <Button variant='outline' onClick={onClose}>
+          <Button variant='outline' onClick={discard.requestClose}>
             {t('actions.cancel')}
           </Button>
-          <Button className='h-11 px-6 text-base' onClick={save} disabled={handOver.isPending}>
-            {t('loaner.saveHandOver')}
-          </Button>
+          <div className='flex flex-col gap-1 sm:items-end'>
+            <Button
+              className='h-11 px-6 text-base'
+              onClick={save}
+              disabled={handOver.isPending || damage.capture.photoPending}
+              aria-describedby={disabledReasonDescribedBy('handover-save-reason', photoReason)}
+            >
+              {t('loaner.saveHandOver')}
+            </Button>
+            <DisabledReason id='handover-save-reason' reason={photoReason} />
+          </div>
         </DialogFooter>
+        <LoanerDiscardPrompt guard={discard} />
       </DialogContent>
     </Dialog>
   )

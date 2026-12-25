@@ -45,6 +45,7 @@ secrets/gsm-mapping.json
 
 # playwright test artifacts
 apps/core-web/playwright-report/
+apps/core-web/burn-in-*.json
 apps/core-web/test-results/
 apps/core-web/blob-report/
 apps/core-web/first-attempt/
@@ -61,7 +62,7 @@ docs/superpowers/
 .acp/
 
 # Terraform
-infra/.terraform/
+infra/**/.terraform/
 *.tfstate
 *.tfstate.*
 
@@ -73,3 +74,4 @@ infra/.terraform/
 
 # Jest cache
 apps/core-api/.jest-cache/
+apps/core-api/.typst/

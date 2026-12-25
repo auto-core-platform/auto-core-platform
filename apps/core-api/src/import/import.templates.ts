@@ -17,9 +17,27 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
     { key: 'address_zip', label_de: 'PLZ', required: false },
     { key: 'address_city', label_de: 'Ort', required: false },
     { key: 'address_country', label_de: 'Land', required: false },
+    { key: 'salutation', label_de: 'Anrede', required: false },
+    { key: 'title', label_de: 'Titel', required: false },
+    { key: 'title_suffix', label_de: 'Titel nachgestellt', required: false },
+    { key: 'letter_salutation', label_de: 'Briefanrede', required: false },
+    { key: 'block_level', label_de: 'Sperrstufe', required: false },
+    { key: 'block_reason', label_de: 'Sperrgrund', required: false },
+    {
+      key: 'payment_terms_days',
+      label_de: 'Zahlungsziel Tage',
+      required: false,
+    },
+    {
+      key: 'payment_terms_text',
+      label_de: 'Zahlungsbedingung',
+      required: false,
+    },
   ],
   csv_header:
-    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land',
+    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung',
+  example_row:
+    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;',
 };
 
 export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {
@@ -47,6 +65,8 @@ export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {
   ],
   csv_header:
     'Fahrzeug-Nr;FIN;Kennzeichen;Marke;Modell;Baujahr;Erstzulassung;Kilometerstand;Farbe;Kunden-Nr;Schlüsselnummer',
+  example_row:
+    'F-2001;WVWZZZ1KZAW000001;W-123AB;VW;Golf;2020;10.04.2020;45.000;Blau;K-1001;S-12',
 };
 
 export const LABOR_OPERATION_TEMPLATE: ImportTemplateDefinition = {
@@ -55,7 +75,7 @@ export const LABOR_OPERATION_TEMPLATE: ImportTemplateDefinition = {
     { key: 'external_id', label_de: 'Arbeitswert-Nr', required: true },
     { key: 'code', label_de: 'AW-Code', required: true },
     { key: 'description', label_de: 'Beschreibung', required: true },
-    { key: 'standard_aw', label_de: 'AW', required: true },
+    { key: 'standard_aw', label_de: 'Vorgabezeit (Std.)', required: true },
     { key: 'hourly_rate', label_de: 'Stundensatz', required: true },
     { key: 'internal_cost', label_de: 'Interner Kostensatz', required: false },
     { key: 'category_name', label_de: 'Kategorie', required: false },
@@ -66,7 +86,9 @@ export const LABOR_OPERATION_TEMPLATE: ImportTemplateDefinition = {
     { key: 'fitment_engine_code', label_de: 'Motorcode', required: false },
   ],
   csv_header:
-    'Arbeitswert-Nr;AW-Code;Beschreibung;AW;Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode',
+    'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode',
+  example_row:
+    'AW-1;BR-VA;Bremsbeläge vorne erneuern;0,8;120,00;60,00;Bremsen;VW;Golf;2015;2020;',
 };
 
 export const VEHICLE_PARTY_TEMPLATE: ImportTemplateDefinition = {
@@ -147,6 +169,7 @@ export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
   ],
   csv_header:
     'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit',
+  example_row: 'BR-4711;;Bremsbelagsatz vorne;Bosch;12,50;29,90;Stk',
 };
 
 export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
@@ -165,7 +188,14 @@ export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
     { key: 'brand', label_de: 'Marke', required: false },
     { key: 'model', label_de: 'Modell', required: false },
     { key: 'dimension', label_de: 'Dimension', required: false },
-    { key: 'positions_json', label_de: 'Positionen (JSON)', required: false },
+    { key: 'tread_depth_fl', label_de: 'Profiltiefe VL', required: false },
+    { key: 'tread_depth_fr', label_de: 'Profiltiefe VR', required: false },
+    { key: 'tread_depth_rl', label_de: 'Profiltiefe HL', required: false },
+    { key: 'tread_depth_rr', label_de: 'Profiltiefe HR', required: false },
+    { key: 'dot_code_fl', label_de: 'DOT VL', required: false },
+    { key: 'dot_code_fr', label_de: 'DOT VR', required: false },
+    { key: 'dot_code_rl', label_de: 'DOT HL', required: false },
+    { key: 'dot_code_rr', label_de: 'DOT HR', required: false },
     { key: 'condition_notes', label_de: 'Zustandshinweise', required: false },
     { key: 'status', label_de: 'Status', required: true },
     { key: 'stored_since', label_de: 'Eingelagert seit', required: false },
@@ -173,7 +203,9 @@ export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
     { key: 'planned_swap_on', label_de: 'Geplanter Wechsel', required: false },
   ],
   csv_header:
-    'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
+    'Reifensatz-Nr;Kunden-Nr;Fahrzeug-Nr;Standort-Code;Lagerplatz-Code;Lagerplatz-Bezeichnung;Bezeichnung;Saison;Anzahl;Felgentyp;Marke;Modell;Reifendimension;Profiltiefe VL;Profiltiefe VR;Profiltiefe HL;Profiltiefe HR;DOT VL;DOT VR;DOT HL;DOT HR;Zustandshinweise;Lagerstatus;Eingelagert seit;Letzte Änderung;Geplanter Wechsel',
+  example_row:
+    'R-3001;K-1001;F-2001;MAIN;;A-01;Winterräder Golf;Winter;4;Alu;Michelin;Alpin 6;205/55 R16;6,5;6,5;6,0;6,0;1024;1024;1024;1024;Sensoren geprüft;Eingelagert;10.04.2026;10.04.2026;15.10.2026',
 };
 
 export const LEGACY_OPEN_ITEM_TEMPLATE: ImportTemplateDefinition = {
@@ -192,11 +224,13 @@ export const LEGACY_OPEN_ITEM_TEMPLATE: ImportTemplateDefinition = {
     { key: 'original_amount', label_de: 'Ursprungsbetrag', required: true },
     { key: 'remaining_amount', label_de: 'Restbetrag', required: true },
     { key: 'balance_as_of', label_de: 'Stichtag', required: true },
-    { key: 'instalments', label_de: 'Raten (JSON)', required: true },
-    { key: 'legal_hold', label_de: 'Aufbewahrungssperre', required: true },
+    { key: 'instalments', label_de: 'Raten (JSON)', required: false },
+    { key: 'legal_hold', label_de: 'Aufbewahrungssperre', required: false },
   ],
   csv_header:
-    'external_id;document_external_id;customer_external_id;legal_entity_code;site_code;doc_type;doc_no;doc_date;due_date;currency;original_amount;remaining_amount;balance_as_of;instalments;legal_hold',
+    'Posten-Nr;Beleg-Nr;Kunden-Nr;Gesellschaft;Standort-Code;Belegart;Belegnummer;Belegdatum;Fälligkeit;Währung;Ursprungsbetrag;Restbetrag;Stichtag;Raten (JSON);Aufbewahrungssperre',
+  example_row:
+    'OP-1;;K-1001;Muster GmbH;;Rechnung;RE-815;15.03.2026;14.04.2026;EUR;1.234,56;1.000,00;30.06.2026;;\nOP-2;;K-1001;Muster GmbH;;Mahngebühr;MG-42;20.05.2026;;EUR;12,50;12,50;30.06.2026;;',
 };
 
 export const STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
@@ -309,7 +343,7 @@ export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
     { key: 'year_from', label_de: 'Baujahr von', required: false },
     { key: 'year_to', label_de: 'Baujahr bis', required: false },
     { key: 'engine_code', label_de: 'Motorcode', required: false },
-    { key: 'standard_aw', label_de: 'Vorgabezeit', required: true },
+    { key: 'standard_aw', label_de: 'Vorgabezeit (Std.)', required: true },
   ],
   csv_header:
     'external_id;make;code;model;year_from;year_to;engine_code;standard_aw',
@@ -333,7 +367,9 @@ export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
     },
   ],
   csv_header:
-    'external_id;name;account_number;email;address_street;address_zip;address_city;address_country;supported_brands',
+    'Lieferanten-Nr;Name;Kontonummer;E-Mail;Straße;PLZ;Ort;Land;Unterstützte Marken',
+  example_row:
+    'L-100;Muster Teilehandel GmbH;70001;office@example.com;Industriestraße 5;4020;Linz;Österreich;VW, Audi',
 };
 
 export const PART_TEMPLATE: ImportTemplateDefinition = {
@@ -375,10 +411,57 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
     { key: 'is_core_part', label_de: 'Pfandteil', required: false },
   ],
   csv_header:
-    'external_id;sku;name;unit;cost_price;retail_price;ean;make;revenue_group_code;vendor_external_id;vendor_part_no;superseded_by_external_id;core_charge_net;is_core_part',
+    'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis;Verkaufspreis;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
+  example_row: 'T-100;MU-100;Ölfilter;Stk;6,50;12,90;;;;;;;;Nein',
 };
 
 export function buildTemplateCsv(template: ImportTemplateDefinition): string {
   const headers = template.csv_header.split(';');
-  return serializeCsv(headers, [], ';');
+  const rows = template.example_row
+    ? template.example_row.split('\n').map((line) => line.split(';'))
+    : [];
+  return serializeCsv(headers, rows, ';');
 }
+
+/** The order file. Tasks and lines use the same import type with their own columns. */
+export const OPEN_WORKSHOP_ORDER_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.OPEN_WORKSHOP_ORDER,
+  fields: [
+    { key: 'external_id', label_de: 'Auftrags-Nr', required: true },
+    { key: 'original_order_no', label_de: 'Alte Auftragsnr.', required: true },
+    { key: 'original_order_date', label_de: 'Auftragsdatum', required: true },
+    { key: 'kind', label_de: 'Art', required: true },
+    { key: 'source_status', label_de: 'Status im Vorsystem', required: true },
+    {
+      key: 'partially_invoiced',
+      label_de: 'Teilweise verrechnet',
+      required: true,
+    },
+    { key: 'site_code', label_de: 'Standort', required: true },
+    { key: 'customer_external_id', label_de: 'Kunden-Nr', required: true },
+    {
+      key: 'bill_to_external_id',
+      label_de: 'Rechnungsempfänger-Nr',
+      required: false,
+    },
+    { key: 'vehicle_external_id', label_de: 'Fahrzeug-Nr', required: true },
+    { key: 'vin_snapshot', label_de: 'FIN', required: false },
+    { key: 'odometer', label_de: 'Kilometerstand', required: false },
+    { key: 'fuel_level', label_de: 'Tankfüllung in %', required: false },
+    { key: 'reported_issue', label_de: 'Kundenangabe', required: false },
+    { key: 'planned_start_at', label_de: 'Geplanter Beginn', required: false },
+    { key: 'planned_end_at', label_de: 'Geplantes Ende', required: false },
+    { key: 'currency', label_de: 'Währung', required: true },
+    { key: 'expected_net_total', label_de: 'Netto gesamt', required: true },
+    {
+      key: 'order_discount_net',
+      label_de: 'Auftragsrabatt netto',
+      required: true,
+    },
+    { key: 'purchase_order_no', label_de: 'Bestellnummer', required: false },
+    { key: 'cost_centre', label_de: 'Kostenstelle', required: false },
+    { key: 'driver_reference', label_de: 'Fahrerreferenz', required: false },
+  ],
+  csv_header:
+    'external_id;original_order_no;original_order_date;kind;source_status;partially_invoiced;site_code;customer_external_id;bill_to_external_id;vehicle_external_id;vin_snapshot;odometer;fuel_level;reported_issue;planned_start_at;planned_end_at;currency;expected_net_total;order_discount_net;purchase_order_no;cost_centre;driver_reference',
+};

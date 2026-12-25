@@ -2,9 +2,11 @@ import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
   normalizeVendorRow,
+  claimNumberedVendors,
   planVendorDryRunRow,
   type VendorMatchContext,
 } from './vendor-import.logic.js';
+import type { ImportJobOptions } from './import.types.js';
 
 function emptyVendorContext(
   brands: Array<{ id: number; name: string; normalized_name: string }> = [
@@ -23,8 +25,9 @@ function emptyVendorContext(
   return {
     mappingByExternalId: new Map(),
     vendorByAccountNumber: new Map(),
-    vendorByEmail: new Map(),
+    vendorsByEmail: new Map(),
     vendorById: new Map(),
+    claimedVendorIds: new Set(),
     brandByName,
     externalIdSeenInFile: new Map(),
     accountNumberSeenInFile: new Map(),
@@ -222,14 +225,14 @@ describe('vendor-import.logic', () => {
     expect(planned.action).toBe(ImportRowAction.UPDATE);
   });
 
-  it('rejects a country that is not an ISO alpha-2 code', () => {
+  it('rejects a country that is neither a known name nor an ISO alpha-2 code', () => {
     const normalized = normalizeVendorRow(
       {
         external_id: 'V-009',
         name: 'X',
         account_number: '1',
         email: 'x@example.com',
-        address_country: 'Austria',
+        address_country: 'Atlantis',
       },
       IDENTITY_MAPPING,
       emptyVendorContext(),
@@ -311,5 +314,198 @@ describe('vendor-import.logic', () => {
     expect(planned.errors[0]?.code).toBe(
       IMPORT_ERROR_CODES.NATURAL_KEY_CONFLICT,
     );
+  });
+});
+
+describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
+  const email = 'office@mueller-teile.example';
+  const stored = {
+    name: 'Teile Müller GmbH',
+    account_number: '70001' as string | null,
+    email,
+    address_street: 'Werkstraße 1',
+    address_zip: '1010',
+    address_city: 'Wien' as string | null,
+    address_country: 'AT',
+    brand_ids: [1],
+  };
+
+  function contextWith(overrides: Partial<typeof stored> = {}) {
+    const context = emptyVendorContext();
+    const vendor = { ...stored, ...overrides };
+    context.vendorById.set('vendor-1', vendor);
+    context.vendorsByEmail.set(email, [
+      {
+        id: 'vendor-1',
+        name: vendor.name,
+        account_number: vendor.account_number,
+      },
+    ]);
+    if (vendor.account_number) {
+      context.vendorByAccountNumber.set(vendor.account_number, 'vendor-1');
+    }
+    return context;
+  }
+
+  function plan(
+    context: VendorMatchContext,
+    record: Record<string, string>,
+    options: ImportJobOptions = { update_existing: true },
+    rowNo = 1,
+  ) {
+    const normalized = normalizeVendorRow(
+      {
+        external_id: 'V-9',
+        name: 'Ganz andere Firma KG',
+        account_number: '990001',
+        email,
+        ...record,
+      },
+      IDENTITY_MAPPING,
+      context,
+    );
+    return planVendorDryRunRow(
+      rowNo,
+      normalized.row!,
+      context,
+      options,
+      normalized.warnings,
+    );
+  }
+
+  it('creates an own supplier and shows both names for another firm with the same e-mail', () => {
+    const planned = plan(contextWith(), {});
+
+    expect(planned.action).toBe(ImportRowAction.CREATE);
+    expect(planned.entity_id).toBeNull();
+    expect(planned.warnings.map((w) => w.code)).toEqual([
+      'VENDOR_EMAIL_IN_USE',
+    ]);
+    expect(planned.normalized).toMatchObject({
+      email,
+      email_match: {
+        name: 'Teile Müller GmbH',
+        account_number: '70001',
+        vendor_id: 'vendor-1',
+        selectable: true,
+      },
+      name_change: { from: 'Teile Müller GmbH', to: 'Ganz andere Firma KG' },
+    });
+  });
+
+  it('asks for a choice when the name matches but the account number differs', () => {
+    const planned = plan(contextWith(), { name: 'Teile Müller GmbH' });
+
+    expect(planned.action).toBe(ImportRowAction.CREATE);
+    expect(planned.normalized).toHaveProperty('email_match');
+    expect(planned.normalized).not.toHaveProperty('name_change');
+  });
+
+  it('updates silently when the name matches and the holder has no account number', () => {
+    const planned = plan(contextWith({ account_number: null }), {
+      name: 'teile  müller gmbh',
+    });
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.entity_id).toBe('vendor-1');
+    expect(planned.warnings).toEqual([]);
+  });
+
+  it('lets the account number decide over an e-mail held by another supplier', () => {
+    const context = contextWith();
+    context.vendorByAccountNumber.set('990001', 'vendor-2');
+    context.vendorById.set('vendor-2', {
+      ...stored,
+      name: 'Alt KG',
+      account_number: '990001',
+    });
+    const planned = plan(context, {});
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.entity_id).toBe('vendor-2');
+    expect(planned.errors).toEqual([]);
+    expect(planned.normalized).toMatchObject({
+      name_change: { from: 'Alt KG', to: 'Ganz andere Firma KG' },
+    });
+  });
+
+  it('shows no rename when only empty fields are filled', () => {
+    const planned = plan(
+      contextWith({ address_city: null }),
+      { account_number: '70001', address_city: 'Graz' },
+      { update_existing: true, fill_empty_only: true },
+    );
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.normalized).not.toHaveProperty('name_change');
+  });
+
+  it.each(['', '[]'])(
+    'treats blank cells and the brand list %p as no change',
+    (supportedBrands) => {
+      const planned = plan(contextWith(), {
+        name: 'Teile Müller GmbH',
+        account_number: '70001',
+        supported_brands: supportedBrands,
+      });
+
+      expect(planned.action).toBe(ImportRowAction.SKIP);
+      expect(planned.entity_id).toBe('vendor-1');
+    },
+  );
+
+  const branch = (externalId: string, accountNumber: string) => ({
+    external_id: externalId,
+    name: 'Teile Müller GmbH',
+    account_number: accountNumber,
+  });
+
+  it('updates one unnumbered holder only once when two rows share its e-mail', () => {
+    const context = contextWith({ account_number: null });
+
+    const first = plan(context, branch('L1', '70001'));
+    const second = plan(context, branch('L2', '70002'), undefined, 2);
+
+    expect(first.action).toBe(ImportRowAction.UPDATE);
+    expect(second.action).toBe(ImportRowAction.CREATE);
+    expect(second.entity_id).toBeNull();
+    expect(second.warnings.map((w) => w.code)).toEqual(['VENDOR_EMAIL_IN_USE']);
+    expect(second.normalized).toMatchObject({
+      email_match: { vendor_id: 'vendor-1', selectable: true },
+    });
+  });
+
+  it.each(['number row first', 'e-mail row first'])(
+    'asks for a choice when another row names the holder by supplier number (%s)',
+    (order) => {
+      const context = contextWith({ account_number: null });
+      context.mappingByExternalId.set('L1', 'vendor-1');
+      const numbered = branch('L1', '70001');
+      const byEmail = branch('L2', '70002');
+      claimNumberedVendors([byEmail, numbered], IDENTITY_MAPPING, context);
+
+      const records =
+        order === 'number row first'
+          ? [numbered, byEmail]
+          : [byEmail, numbered];
+      const planned = records.map((record, index) =>
+        plan(context, record, undefined, index + 1),
+      );
+
+      expect(planned[records.indexOf(numbered)]?.entity_id).toBe('vendor-1');
+      expect(planned[records.indexOf(byEmail)]?.action).toBe(
+        ImportRowAction.CREATE,
+      );
+    },
+  );
+
+  it('matches an account number regardless of case', () => {
+    const context = contextWith({ account_number: null });
+    context.vendorByAccountNumber.set('AB-1', 'vendor-1');
+
+    const planned = plan(context, { account_number: 'ab-1' });
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.entity_id).toBe('vendor-1');
   });
 });

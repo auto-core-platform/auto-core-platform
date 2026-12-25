@@ -45,6 +45,8 @@ function context(
     makePrefixes: undefined,
     externalIdSeenInFile: new Map(),
     keySeenInFile: new Map(),
+    awMinutesFor: () => 6,
+    qualifiersByOperation: new Map(),
     ...overrides,
   };
 }
@@ -71,7 +73,8 @@ describe('labor standard time import logic', () => {
       model: 'Model A',
       year_from: 2010,
       year_to: 2015,
-      standard_aw: 1.5,
+      standard_hours: 1.5,
+      standard_aw: 15,
     });
   });
 
@@ -155,14 +158,18 @@ describe('labor standard time import logic', () => {
     expect(second.errors[0].code).toBe('IMPORT_NATURAL_KEY_CONFLICT');
   });
 
-  it('allows the same model with another year range or engine', () => {
+  it('allows the same model with another year range, and another model', () => {
     const ctx = context();
     plan(1, record(), ctx);
     expect(
-      plan(2, record({ external_id: 'ST-2', year_to: '2016' }), ctx).action,
+      plan(
+        2,
+        record({ external_id: 'ST-2', year_from: '2016', year_to: '2018' }),
+        ctx,
+      ).action,
     ).toBe(ImportRowAction.CREATE);
     expect(
-      plan(3, record({ external_id: 'ST-3', engine_code: 'E1' }), ctx).action,
+      plan(3, record({ external_id: 'ST-3', model: 'Model B' }), ctx).action,
     ).toBe(ImportRowAction.CREATE);
   });
 
@@ -192,7 +199,7 @@ describe('labor standard time import logic', () => {
       });
 
     it('skips an equal fitment', () => {
-      const result = plan(1, record(), existing(1.5), {
+      const result = plan(1, record(), existing(15), {
         update_existing: true,
       });
       expect(result).toMatchObject({
@@ -203,16 +210,16 @@ describe('labor standard time import logic', () => {
 
     it('updates a changed time only with update_existing', () => {
       expect(
-        plan(1, record(), existing(2), { update_existing: true }).action,
+        plan(1, record(), existing(20), { update_existing: true }).action,
       ).toBe(ImportRowAction.UPDATE);
-      const skipped = plan(1, record(), existing(2));
+      const skipped = plan(1, record(), existing(20));
       expect(skipped.action).toBe(ImportRowAction.SKIP);
       expect(skipped.warnings).toHaveLength(1);
     });
 
     it('keeps a filled time with fill_empty_only and fills an empty one', () => {
       const options = { update_existing: true, fill_empty_only: true };
-      expect(plan(1, record(), existing(2), options).action).toBe(
+      expect(plan(1, record(), existing(20), options).action).toBe(
         ImportRowAction.SKIP,
       );
       expect(plan(1, record(), existing(null), options).action).toBe(
@@ -221,7 +228,7 @@ describe('labor standard time import logic', () => {
     });
 
     it('rejects an external_id mapped to a fitment with another key', () => {
-      const ctx = existing(1.5);
+      const ctx = existing(15);
       ctx.mappingByExternalId.set('ST-1', 'f-other');
       ctx.fitmentIds.add('f-other');
       expect(plan(1, record(), ctx).action).toBe(ImportRowAction.ERROR);
@@ -232,5 +239,134 @@ describe('labor standard time import logic', () => {
       ctx.mappingByExternalId.set('ST-1', 'gone');
       expect(plan(1, record(), ctx).action).toBe(ImportRowAction.CREATE);
     });
+  });
+
+  it('converts hours with the minutes per AW of the row make', () => {
+    const result = plan(
+      1,
+      record({ standard_aw: '1,00' }),
+      context({ awMinutesFor: (brandId) => (brandId === 1 ? 5 : 6) }),
+    );
+    expect(result.normalized).toMatchObject({ standard_aw: 12 });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('warns about a time above 20 hours', () => {
+    const result = plan(1, record({ standard_aw: '25' }), context());
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ code: 'LABOR_TIME_UNLIKELY' }),
+    ]);
+  });
+
+  it('rejects a time whose AW value does not fit the column', () => {
+    const result = plan(1, record({ standard_aw: '99999999' }), context());
+    expect(result.errors[0].code).toBe('LABOR_FITMENT_STANDARD_AW_INVALID');
+  });
+});
+
+describe('labor standard time overlaps (AUT-4329)', () => {
+  const stored = {
+    make: 'Example Make',
+    model: 'Model A',
+    year_from: 2010,
+    year_to: 2015,
+    engine_code: null,
+  };
+  const withStored = (over = {}) =>
+    context({
+      qualifiersByOperation: new Map([['op-1', [{ ...stored, ...over }]]]),
+    });
+  const overlapRow = (over: Record<string, string>) =>
+    record({ external_id: 'ST-9', ...over });
+
+  it.each([
+    [{ year_from: '2015', year_to: '2018' }, {}],
+    [{ year_from: '', year_to: '' }, {}],
+    [{ year_from: '2012', year_to: '2013', engine_code: 'CJSA' }, {}],
+    [{ year_from: '2012', year_to: '2013' }, { engine_code: 'CJSA' }],
+  ])('rejects %j against stored %j', (row, over) => {
+    const result = plan(1, overlapRow(row), withStored(over));
+    expect(result.errors.map((issue) => issue.code)).toEqual([
+      'IMPORT_LABOR_FITMENT_OVERLAP',
+    ]);
+  });
+
+  it.each([
+    [{ year_from: '2016', year_to: '2018' }, {}],
+    [{ year_from: '2012', engine_code: 'CJSA' }, { engine_code: 'CAYC' }],
+    [{ model: 'Model B' }, {}],
+  ])('accepts %j next to stored %j', (row, over) => {
+    const result = plan(1, overlapRow(row), withStored(over));
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects the second of two overlapping rows of one file', () => {
+    const ctx = context();
+    const first = plan(
+      1,
+      overlapRow({ year_from: '2010', year_to: '2015' }),
+      ctx,
+    );
+    const second = plan(
+      2,
+      record({ external_id: 'ST-10', year_from: '2014', year_to: '2020' }),
+      ctx,
+    );
+    expect(first.errors).toEqual([]);
+    expect(second.errors[0].code).toBe('IMPORT_LABOR_FITMENT_OVERLAP');
+  });
+});
+
+describe('filling a fitment without a time (AUT-4329)', () => {
+  const qualifier = (year_from: number, year_to: number) => ({
+    make: 'Example Make',
+    model: 'Model A',
+    year_from,
+    year_to,
+    engine_code: null,
+  });
+  const keyOf = (from: number, to: number) =>
+    standardTimeKey('op-1', qualifier(from, to), new Map());
+  const timeless = (...ranges: [number, number][]) =>
+    new Map(
+      ranges.map(([from, to]) => [
+        keyOf(from, to),
+        { id: `fit-${from}`, standard_aw: null },
+      ]),
+    );
+  const fill = (id: string, from: number, to: number) =>
+    record({ external_id: id, year_from: `${from}`, year_to: `${to}` });
+  const update = { update_existing: true };
+
+  it('rejects a fill that overlaps a stored time', () => {
+    const ctx = context({
+      fitmentByKey: timeless([2014, 2018]),
+      qualifiersByOperation: new Map([['op-1', [qualifier(2010, 2015)]]]),
+    });
+    const result = plan(1, fill('F-1', 2014, 2018), ctx, update);
+    expect(result.errors[0]?.code).toBe('IMPORT_LABOR_FITMENT_OVERLAP');
+  });
+
+  it('rejects the second of two overlapping fills, and a create after a fill', () => {
+    const ctx = context({
+      fitmentByKey: timeless([2010, 2015], [2014, 2018]),
+    });
+    expect(plan(1, fill('F-1', 2010, 2015), ctx, update).action).toBe(
+      ImportRowAction.UPDATE,
+    );
+    for (const row of [fill('F-2', 2014, 2018), fill('F-3', 2012, 2013)]) {
+      expect(plan(2, row, ctx, update).errors[0]?.code).toBe(
+        'IMPORT_LABOR_FITMENT_OVERLAP',
+      );
+    }
+  });
+
+  it('skips without an error when existing fitments are not updated', () => {
+    const ctx = context({
+      fitmentByKey: timeless([2014, 2018]),
+      qualifiersByOperation: new Map([['op-1', [qualifier(2010, 2015)]]]),
+    });
+    const result = plan(1, fill('F-1', 2014, 2018), ctx);
+    expect(result).toMatchObject({ action: ImportRowAction.SKIP, errors: [] });
   });
 });

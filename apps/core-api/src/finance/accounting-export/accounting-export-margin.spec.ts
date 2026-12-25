@@ -165,7 +165,9 @@ function prismaWith(invoices: unknown[], creditNotes: unknown[] = []) {
   return {
     invoice: { findMany: jest.fn().mockResolvedValue(invoices) },
     creditNote: { findMany: jest.fn().mockResolvedValue(creditNotes) },
+    invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+    vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
     purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
     legalEntity: { findMany: jest.fn().mockResolvedValue([]) },
     accountingExport: { findMany: jest.fn().mockResolvedValue([]) },

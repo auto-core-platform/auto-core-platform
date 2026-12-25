@@ -25,12 +25,16 @@ export type InvoiceLineInput = {
 };
 
 export type ExistingDraftItemDiscountSource = {
+  unit_price?: Prisma.Decimal;
+  tax_rate?: Prisma.Decimal;
+  gross_unit_price?: Prisma.Decimal | null;
   workshop_task_line_item_id?: string | null;
   catalog_item_id?: string | null;
   description?: string | null;
   line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | null;
   is_shop_supplies?: boolean;
+  tax_reason?: string | null;
 };
 
 export type BuildFormattedInvoiceItemsOptions = {
@@ -140,10 +144,14 @@ function consumeMatchingItem(
   lineDiscountType: DiscountType | null;
   lineDiscountValue: Prisma.Decimal | null;
   isShopSupplies: boolean;
+  taxReason: string | null;
+  grossUnitPrice: Prisma.Decimal | null;
 } {
   const index = findMatchingExistingItemIndex(item, pool);
   const matched = index === -1 ? null : pool.splice(index, 1)[0];
   const isShopSupplies = matched?.is_shop_supplies === true;
+  const taxReason = matched?.tax_reason ?? null;
+  const grossUnitPrice = keptGrossUnitPrice(item, matched);
   if (
     item.lineDiscountType &&
     item.lineDiscountValue !== undefined &&
@@ -153,13 +161,28 @@ function consumeMatchingItem(
       lineDiscountType: item.lineDiscountType,
       lineDiscountValue: new Prisma.Decimal(item.lineDiscountValue),
       isShopSupplies,
+      taxReason,
+      grossUnitPrice,
     };
   }
   return {
     lineDiscountType: matched?.line_discount_type ?? null,
     lineDiscountValue: matched?.line_discount_value ?? null,
     isShopSupplies,
+    taxReason,
+    grossUnitPrice,
   };
+}
+
+/** AUT-3985: a price agreed incl. VAT stays while the line's net price and rate stay. */
+function keptGrossUnitPrice(
+  item: InvoiceLineInput,
+  matched: ExistingDraftItemDiscountSource | null,
+): Prisma.Decimal | null {
+  const unchanged =
+    matched?.unit_price?.equals(item.unitPrice) &&
+    matched.tax_rate?.equals(item.taxRate);
+  return unchanged ? (matched?.gross_unit_price ?? null) : null;
 }
 
 function findMatchingExistingItemIndex(
@@ -269,8 +292,13 @@ export async function buildFormattedInvoiceItems(
 
     const quantity = new Prisma.Decimal(item.quantity);
     const unitPrice = new Prisma.Decimal(item.unitPrice);
-    const { lineDiscountType, lineDiscountValue, isShopSupplies } =
-      consumeMatchingItem(item, existingPool);
+    const {
+      lineDiscountType,
+      lineDiscountValue,
+      isShopSupplies,
+      taxReason,
+      grossUnitPrice,
+    } = consumeMatchingItem(item, existingPool);
 
     formattedItems.push({
       tenant_id: tenantId,
@@ -279,7 +307,10 @@ export async function buildFormattedInvoiceItems(
       description: item.description,
       quantity,
       unit_price: unitPrice,
+      gross_unit_price: grossUnitPrice,
       tax_rate: taxRate,
+      // AUT-4368: the reason stays while the line stays at 0 %.
+      ...(taxReason && taxRate.isZero() ? { tax_reason: taxReason } : {}),
       line_discount_type: lineDiscountType,
       line_discount_value: lineDiscountValue,
       line_total: quantity.mul(unitPrice),
@@ -292,6 +323,7 @@ export async function buildFormattedInvoiceItems(
       id: `line-${index}`,
       quantity,
       unitPrice,
+      grossUnitPrice,
       taxRate,
       lineDiscountType,
       lineDiscountValue,

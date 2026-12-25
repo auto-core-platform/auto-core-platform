@@ -167,7 +167,11 @@ export type AccountingSerializerParams = {
   stockAdjustmentStockAccount?: string | null
   /** Counter account (Bestandsveränderung/Aufwand) of stock bookings, 1 to 9 digits. */
   stockAdjustmentAccount?: string | null
-  /** Other stored keys (rounding, margin scheme, ...) travel through a save unchanged. */
+  /** Non-VAT account for document rounding, 1 to 9 digits (AUT-2898). */
+  roundingAccount?: string | null
+  /** Non-VAT Steuercode of the rounding posting (RZL, BMD), 1 to 4 digits. */
+  roundingSteuercode?: string | null
+  /** Other stored keys (margin scheme, ...) travel through a save unchanged. */
   [key: string]: unknown
   rzl?: {
     firmNumber?: string | null
@@ -177,6 +181,15 @@ export type AccountingSerializerParams = {
       vat13?: string | null
       vat10?: string | null
     }
+  }
+  datev?: {
+    purchaseTaxKeys?: {
+      intraCommunity19?: string | null
+      intraCommunity7?: string | null
+      reverseCharge19?: string | null
+      reverseCharge7?: string | null
+    }
+    thirdCountryExpenseAccount?: string | null
   }
 }
 

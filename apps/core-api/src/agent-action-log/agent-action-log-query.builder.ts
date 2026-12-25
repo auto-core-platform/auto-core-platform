@@ -44,6 +44,46 @@ export function parseInclusiveEndDate(endDate: string): Date {
   return parsed;
 }
 
+const splitList = (value: string | undefined): string[] =>
+  (value ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+function buildActionTypeFilter(
+  query: QueryAgentActionsDto,
+): Prisma.StringFilter<'AgentActionLog'> | null {
+  const filter: Prisma.StringFilter<'AgentActionLog'> = {};
+  const search = query.actionType?.trim();
+  if (search) {
+    filter.contains = search;
+    filter.mode = 'insensitive';
+  }
+  const included = splitList(query.actionTypes);
+  if (included.length > 0) filter.in = included;
+  const excluded = splitList(query.excludeActionTypes);
+  if (excluded.length > 0) filter.notIn = excluded;
+  return Object.keys(filter).length > 0 ? filter : null;
+}
+
+function buildCreatedAtRange(
+  query: QueryAgentActionsDto,
+): Prisma.DateTimeFilter<'AgentActionLog'> | null {
+  if (!query.startDate && !query.endDate) return null;
+  const range: Prisma.DateTimeFilter<'AgentActionLog'> = {};
+  if (query.startDate) {
+    const start = new Date(query.startDate);
+    if (Number.isNaN(start.getTime())) {
+      throw new BadRequestException('startDate must be a valid ISO-8601 date');
+    }
+    range.gte = start;
+  }
+  if (query.endDate) {
+    range.lte = parseInclusiveEndDate(query.endDate);
+  }
+  return range;
+}
+
 export function buildAgentActionWhere(
   tenantId: string,
   query: QueryAgentActionsDto,
@@ -53,14 +93,9 @@ export function buildAgentActionWhere(
   if (query.traceId) {
     where.trace_id = query.traceId;
   }
-  if (query.actionType) {
-    const actionSearch = query.actionType.trim();
-    if (actionSearch.length > 0) {
-      where.action_type = {
-        contains: actionSearch,
-        mode: 'insensitive',
-      };
-    }
+  const actionFilter = buildActionTypeFilter(query);
+  if (actionFilter) {
+    where.action_type = actionFilter;
   }
   if (query.agentId) {
     const agentSearch = query.agentId.trim();
@@ -83,20 +118,9 @@ export function buildAgentActionWhere(
   if (query.entityId) {
     where.entity_id = query.entityId;
   }
-  if (query.startDate || query.endDate) {
-    where.created_at = {};
-    if (query.startDate) {
-      const start = new Date(query.startDate);
-      if (Number.isNaN(start.getTime())) {
-        throw new BadRequestException(
-          'startDate must be a valid ISO-8601 date',
-        );
-      }
-      where.created_at.gte = start;
-    }
-    if (query.endDate) {
-      where.created_at.lte = parseInclusiveEndDate(query.endDate);
-    }
+  const createdAtRange = buildCreatedAtRange(query);
+  if (createdAtRange) {
+    where.created_at = createdAtRange;
   }
 
   if (query.cursor) {

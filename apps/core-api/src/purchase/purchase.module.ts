@@ -7,6 +7,8 @@ import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseInvoiceListService } from './purchase-invoice-list.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { PurchaseInvoiceController } from './purchase-invoice.controller.js';
+import { VendorCreditNoteController } from './vendor-credit-note.controller.js';
+import { VendorCreditNoteService } from './vendor-credit-note.service.js';
 import { VendorUnbilledController } from './vendor-unbilled.controller.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
@@ -17,6 +19,7 @@ import { PurchaseInvoiceDocumentService } from './purchase-invoice-document.serv
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
+import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
 import { PurchaseProposeDraftService } from './purchase-propose-draft.service.js';
 import { PartsRequisitionModule } from '../parts-requisition/parts-requisition.module.js';
 import { SiteModule } from '../site/site.module.js';
@@ -42,11 +45,13 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseController,
     PurchaseInvoiceController,
     VendorUnbilledController,
+    VendorCreditNoteController,
   ],
   providers: [
     PurchaseService,
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
+    PurchaseReceiptReversalService,
     PurchaseInvoiceService,
     PurchaseInvoiceListService,
     PurchaseOrderListService,
@@ -54,6 +59,7 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseInvoiceLifecycleService,
     PurchaseInvoiceDocumentService,
     PurchaseInvoicePaymentService,
+    VendorCreditNoteService,
     PurchaseProposeDraftService,
   ],
   exports: [

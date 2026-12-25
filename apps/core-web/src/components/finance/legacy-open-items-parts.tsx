@@ -4,10 +4,12 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { CardSkeleton, TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import type { LegacyOpenItem } from '@/api/useLegacyOpenItems'
+import type { LegacyOpenItem, LegacyOpenItemList } from '@/api/useLegacyOpenItems'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { InstalmentList, InstalmentOverdueSummary } from './legacy-open-item-instalments'
+import { SortableHead, type LegacyOpenItemSortProps } from './legacy-open-items-sort'
+import { LegacyOpenItemsStandDate } from './legacy-open-items-stand'
 
 function useItemLabels() {
   const { t } = useTranslation('finance')
@@ -50,7 +52,40 @@ function CustomerName({ item }: { item: LegacyOpenItem }) {
 
 function OverdueBadge({ item }: { item: LegacyOpenItem }) {
   const { t } = useTranslation('finance')
-  return item.overdue ? <Badge variant='destructive'>{t('legacyOpenItems.overdue')}</Badge> : null
+  return item.overdue ? (
+    <Badge variant='destructive'>{t('legacyOpenItems.overdueSince', { count: item.days_overdue })}</Badge>
+  ) : null
+}
+
+/** From two legal entities on: sums, balance date and age per legal entity instead of one mixed total. */
+export function LegacyOpenItemEntityTotals({
+  legalEntities,
+  selected,
+}: {
+  legalEntities: LegacyOpenItemList['legal_entities']
+  selected: string
+}) {
+  const { t } = useTranslation('finance')
+  const picked = legalEntities.filter((entity) => entity.legal_entity_id === selected)
+  return (
+    <div className='space-y-2 text-sm' data-testid='legacy-open-items-entity-totals'>
+      <ul className='space-y-2'>
+        {(picked.length ? picked : legalEntities).map((entity) => (
+          <li key={entity.legal_entity_id} className='space-y-1' data-testid='legacy-open-items-entity-total'>
+            <p className='font-medium'>
+              {t('legacyOpenItems.entityTotal', {
+                name: entity.name,
+                amount: formatCurrency(entity.remaining_amount, 'EUR'),
+                overdue: formatCurrency(entity.overdue_amount, 'EUR'),
+              })}
+            </p>
+            {entity.as_of ? <LegacyOpenItemsStandDate asOf={entity.as_of} /> : null}
+          </li>
+        ))}
+      </ul>
+      <p className='text-muted-foreground'>{t('legacyOpenItems.asOfNoteEntities')}</p>
+    </div>
+  )
 }
 
 /** Loading placeholder shaped like the list: table rows on desktop, cards on mobile. */
@@ -84,7 +119,9 @@ function SettledBadge({ item }: { item: LegacyOpenItem }) {
   ) : null
 }
 
-export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
+type ItemListProps = { items: LegacyOpenItem[]; withLegalEntity: boolean }
+
+export function LegacyOpenItemsTable({ items, sort, onSortChange, withLegalEntity }: LegacyOpenItemSortProps & ItemListProps) {
   const { t } = useTranslation('finance')
   const labels = useItemLabels()
   return (
@@ -92,13 +129,20 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('legacyOpenItems.columns.customer')}</TableHead>
+            <SortableHead field='customer' label={t('legacyOpenItems.columns.customer')} sort={sort} onSortChange={onSortChange} />
+            {withLegalEntity && <TableHead>{t('legacyOpenItems.columns.legalEntity')}</TableHead>}
             <TableHead>{t('legacyOpenItems.columns.docType')}</TableHead>
             <TableHead>{t('legacyOpenItems.columns.docNo')}</TableHead>
             <TableHead className='hidden xl:table-cell'>{t('legacyOpenItems.columns.docDate')}</TableHead>
-            <TableHead>{t('legacyOpenItems.columns.dueDate')}</TableHead>
+            <SortableHead field='dueDate' label={t('legacyOpenItems.columns.dueDate')} sort={sort} onSortChange={onSortChange} />
             <TableHead className='hidden text-right xl:table-cell'>{t('legacyOpenItems.columns.original')}</TableHead>
-            <TableHead className='text-right'>{t('legacyOpenItems.columns.remaining')}</TableHead>
+            <SortableHead
+              field='remaining'
+              label={t('legacyOpenItems.columns.remaining')}
+              className='text-right'
+              sort={sort}
+              onSortChange={onSortChange}
+            />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -107,6 +151,7 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
               <TableCell>
                 <CustomerName item={item} />
               </TableCell>
+              {withLegalEntity && <TableCell>{item.legal_entity_name}</TableCell>}
               <TableCell>{labels.docType(item)}</TableCell>
               <TableCell className='whitespace-nowrap'>{item.doc_no}</TableCell>
               <TableCell className='hidden xl:table-cell'>{formatDateShort(item.doc_date)}</TableCell>
@@ -129,7 +174,7 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
   )
 }
 
-export function LegacyOpenItemsCards({ items }: { items: LegacyOpenItem[] }) {
+export function LegacyOpenItemsCards({ items, withLegalEntity }: ItemListProps) {
   const { t } = useTranslation('finance')
   const labels = useItemLabels()
   return (
@@ -147,6 +192,11 @@ export function LegacyOpenItemsCards({ items }: { items: LegacyOpenItem[] }) {
               <p className='text-sm text-muted-foreground'>
                 {labels.docType(item)} {item.doc_no}
               </p>
+              {withLegalEntity && (
+                <p className='text-sm text-muted-foreground'>
+                  {t('legacyOpenItems.columns.legalEntity')}: {item.legal_entity_name}
+                </p>
+              )}
               <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
                 <span>{t('legacyOpenItems.columns.dueDate')}: {labels.due(item)}</span>
                 <OverdueBadge item={item} />

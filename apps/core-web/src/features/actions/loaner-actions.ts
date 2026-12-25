@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, FileText, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
@@ -57,11 +57,13 @@ export type LoanerPageHandlers = {
   /** Returns false when it could not open the dialog in place, so the action falls back to the loaner page. */
   return?: (bookingId: string) => boolean | void
   extend?: (bookingId: string) => void
+  /** Opens the order dialog of a car that is out. */
+  linkOrder?: (bookingId: string) => void
   /** Opens the booking dialog for a reserved booking. */
   edit?: (bookingId: string) => void
 }
 
-export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove'
+export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove' | 'correctReturn'
 
 export type LoanerActionContext = {
   navigate: NavigateFunction
@@ -108,6 +110,12 @@ function loanerPagePath(params: Record<string, string>, actionId: string): strin
 
 export function loanerBookingProtocolPath(bookingId: string): string {
   return APP_ROUTE_PATHS.workshopLoanerBookingPrint.replace(':id', bookingId)
+}
+
+/** The "who had the car" search, with the vehicle preselected when one is given. */
+function loanerWhoHadPath(vehicleId: string | undefined): string {
+  const search = vehicleId ? `?${new URLSearchParams({ [LOANER_VEHICLE_SEARCH_PARAM]: vehicleId })}` : ''
+  return `${APP_ROUTE_PATHS.workshopLoanerWhoHad}${search}`
 }
 
 /** The child id of an action for one booking, e.g. `loanerBooking.handOver.<booking>`. */
@@ -250,6 +258,18 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       },
     }),
     bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingLinkOrder,
+      permission: 'loaner.booking.update',
+      kind: 'dialog',
+      label: t('registryActions.loanerLinkOrder'),
+      icon: Link2,
+      isAvailable: (booking) => booking.status === 'HANDED_OVER',
+      runChild: (booking, context, childId) => {
+        if (context.page?.linkOrder) context.page.linkOrder(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
+    }),
+    bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingEdit,
       permission: 'loaner.booking.update',
       kind: 'dialog',
@@ -353,6 +373,15 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
         )
       },
     },
+    {
+      id: ENTITY_ACTION_IDS.loanerVehicleWhoHad,
+      kind: 'navigate',
+      label: t('registryActions.loanerWhoHad'),
+      icon: History,
+      isAllowed: (access) => can(access, 'loaner.booking.read'),
+      isEnabled: () => true,
+      run: (record, context) => context.navigate(loanerWhoHadPath(record.vehicle?.id)),
+    },
     ...createLoanerVehicleManageActions(t),
   ]
 }
@@ -362,7 +391,7 @@ type VehicleDialogSpec = {
   mode: LoanerVehicleDialogMode
   label: string
   icon: LoanerFleetActionDefinition['icon']
-  permission: 'loaner.vehicle.update' | 'loaner.vehicle.delete'
+  permission: 'loaner.vehicle.update' | 'loaner.vehicle.delete' | 'loaner.booking.return'
   isAvailable: (vehicle: NonNullable<LoanerFleetActionRecord['vehicle']>) => boolean
 }
 
@@ -396,6 +425,14 @@ function createLoanerVehicleManageActions(t: TFunction<'workshop'>): LoanerFleet
       label: t('registryActions.loanerEditVehicle'),
       icon: Pencil,
       permission: 'loaner.vehicle.update',
+      isAvailable: () => true,
+    }),
+    vehicleDialogAction({
+      id: ENTITY_ACTION_IDS.loanerVehicleCorrectReturn,
+      mode: 'correctReturn',
+      label: t('registryActions.loanerCorrectReturn'),
+      icon: ClipboardPen,
+      permission: 'loaner.booking.return',
       isAvailable: () => true,
     }),
     vehicleDialogAction({

@@ -23,6 +23,7 @@ describe('workshop-pdf.layout', () => {
     id: 'order-123',
     order_number: 'WO-100',
     status: 'INTAKE',
+    purpose: 'CUSTOMER_REPAIR',
     odometer: 45000,
     fuel_level: 80,
     reported_issue: 'Squeaking brakes',
@@ -369,7 +370,11 @@ describe('workshop-pdf.layout', () => {
     });
 
     it('AUT-2502: keeps heading and text together on one page', () => {
-      const html = buildWorkshopInternalNotesSection('Note', escapeHtml, enCopy);
+      const html = buildWorkshopInternalNotesSection(
+        'Note',
+        escapeHtml,
+        enCopy,
+      );
       expect(html).toContain('class="section keep-together"');
       expect(buildWorkshopDocumentStyles()).toMatch(
         /\.keep-together \{[^}]*break-inside: avoid/,

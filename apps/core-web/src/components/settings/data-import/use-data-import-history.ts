@@ -11,6 +11,7 @@ import {
   type ImportJobListItem,
 } from '@/api/imports'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
 import {
   createImportJobRowActions,
@@ -35,6 +36,7 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
   const [undoJobId, setUndoJobId] = React.useState<string | null>(null)
+  const [restoreJobId, setRestoreJobId] = React.useState<string | null>(null)
 
   const jobsQuery = useImportJobs({
     page: pagination.pageIndex + 1,
@@ -62,6 +64,7 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
     () => ({
       openJob,
       undoJob: (jobId) => setUndoJobId(jobId),
+      restorePrevious: (jobId) => setRestoreJobId(jobId),
       cancelJob: (jobId) =>
         cancelImportJob(jobId, {
           onError: (error) => {
@@ -96,7 +99,8 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
   const rowBehaviour = useRegistryRowBehaviour({ access, definitions, runContext, tableBehaviour })
   const columns = React.useMemo(() => createImportHistoryColumns(t), [t])
 
-  const rows = jobsQuery.data?.data ?? []
+  const rows = React.useMemo(() => jobsQuery.data?.data ?? [], [jobsQuery.data])
+  usePublishMountedRecordActions('import_job', rows, definitions, runContext, access, t('dataImport.history.title'))
   const pageCount = jobsQuery.data
     ? Math.max(1, Math.ceil(jobsQuery.data.meta.total / pagination.pageSize))
     : 1
@@ -118,5 +122,7 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
     setColumnFilters,
     undoJobId,
     setUndoJobId,
+    restoreJobId,
+    setRestoreJobId,
   }
 }

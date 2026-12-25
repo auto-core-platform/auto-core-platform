@@ -138,7 +138,67 @@ describe('loadBoardPresence (AUT-1868)', () => {
       presenceStatus: BoardPresenceStatus.NOT_PRESENT,
       presentSince: null,
       leaveUntil: null,
+      leaveDayPart: null,
     });
+  });
+
+  it('returns leaveDayPart for half-day leave', async () => {
+    const prisma = build(
+      [],
+      [
+        {
+          employee_id: 'half',
+          end_on: new Date('2026-12-10T00:00:00Z'),
+          day_part: 'MORNING',
+        },
+      ],
+    );
+    const result = await loadBoardPresence(
+      prisma as never,
+      't',
+      ['half'],
+      today,
+      true,
+    );
+    expect(result.get('half')).toEqual({
+      presenceStatus: BoardPresenceStatus.ON_LEAVE,
+      presentSince: null,
+      leaveUntil: '2026-12-10',
+      leaveDayPart: 'MORNING',
+    });
+  });
+
+  it('AUT-3751: neither reads nor returns the kind of leave, for any caller', async () => {
+    for (const canReadAttendance of [true, false]) {
+      const prisma = build(
+        [],
+        [
+          {
+            employee_id: 'sick',
+            end_on: new Date('2026-12-12T00:00:00Z'),
+            leave_type: 'SICK',
+          },
+        ],
+      );
+      const result = await loadBoardPresence(
+        prisma as never,
+        't',
+        ['sick'],
+        today,
+        canReadAttendance,
+      );
+      expect(prisma.leaveRequest.findMany.mock.calls[0][0].select).toEqual({
+        employee_id: true,
+        end_on: true,
+        day_part: true,
+      });
+      expect(result.get('sick')).toEqual({
+        presenceStatus: BoardPresenceStatus.ON_LEAVE,
+        presentSince: null,
+        leaveUntil: '2026-12-12',
+        leaveDayPart: 'FULL',
+      });
+    }
   });
 
   it('skips queries without mechanics', async () => {
@@ -178,11 +238,13 @@ describe('loadBoardPresence (AUT-1868)', () => {
       presenceStatus: BoardPresenceStatus.UNKNOWN,
       presentSince: null,
       leaveUntil: null,
+      leaveDayPart: null,
     });
     expect(result.get('leave')).toEqual({
       presenceStatus: BoardPresenceStatus.ON_LEAVE,
       presentSince: null,
       leaveUntil: '2026-12-12',
+      leaveDayPart: 'FULL',
     });
   });
 });

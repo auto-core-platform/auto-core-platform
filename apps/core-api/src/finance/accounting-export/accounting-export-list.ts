@@ -1,10 +1,14 @@
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { loadAccountingExportChanges } from './accounting-export-changes.js';
 import {
   ACCOUNTING_EXPORT_SUMMARY_SELECT,
+  exportRunFilename,
   readExportSiteIds,
   serializeExportSummary,
 } from './accounting-export-summary.mapper.js';
+import { loadCreatorNames } from './accounting-export-run-view.js';
 import type { AccountingExportListQueryDto } from './dto/accounting-export.dto.js';
+import { withIdTieBreak } from '../../common/utils/stable-order-by.js';
 
 type ExportSite = {
   id: string;
@@ -59,7 +63,7 @@ export async function listAccountingExports(
       ...(query.legalEntityId ? { legal_entity_id: query.legalEntityId } : {}),
     },
     select: ACCOUNTING_EXPORT_SUMMARY_SELECT,
-    orderBy: { createdAt: 'desc' },
+    orderBy: withIdTieBreak({ createdAt: 'desc' }),
   });
 
   const allSiteIds = [
@@ -91,9 +95,12 @@ export async function listAccountingExports(
 
     if (
       search &&
-      ![exportRun.id, exportRun.legal_entity_id, exportRun.file_sha256].some(
-        (value) => value.toLowerCase().includes(search.toLowerCase()),
-      )
+      ![
+        exportRunFilename(exportRun),
+        exportRun.id,
+        exportRun.legal_entity_id,
+        exportRun.file_sha256,
+      ].some((value) => value.toLowerCase().includes(search.toLowerCase()))
     ) {
       return false;
     }
@@ -104,8 +111,16 @@ export async function listAccountingExports(
   const total = authorized.length;
   const pageRows = authorized.slice((page - 1) * limit, page * limit);
 
+  const [changes, creatorNames] = await Promise.all([
+    loadAccountingExportChanges(prisma, tenantId, userId, pageRows),
+    loadCreatorNames(prisma, tenantId, pageRows),
+  ]);
+
   return {
-    data: pageRows.map((row) => serializeExportSummary(row)),
+    data: pageRows.map((row) => ({
+      ...serializeExportSummary(row, creatorNames),
+      changesSinceRun: changes.get(row.id) ?? null,
+    })),
     meta: {
       total,
       page,

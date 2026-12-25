@@ -12,7 +12,14 @@ function matches(row: Row, where: Where = {}): boolean {
       typeof expected === 'object' &&
       !(expected instanceof Date)
     ) {
-      const cond = expected as { not?: unknown; lt?: number; in?: unknown[] };
+      const cond = expected as {
+        not?: unknown;
+        lt?: number;
+        in?: unknown[];
+        startsWith?: string;
+      };
+      if (cond.startsWith !== undefined)
+        return String(actual).startsWith(cond.startsWith);
       if ('not' in cond) return actual !== cond.not;
       if ('lt' in cond) return (actual as number) < (cond.lt as number);
       if ('in' in cond) return (cond.in as unknown[]).includes(actual);
@@ -52,6 +59,8 @@ export function createFinanceFakeTx(options: {
   sites?: Record<string, string>;
   tenantPrefix?: string;
   tenantLockDate?: Date | null;
+  /** Invoice numbers the tenant has already issued. */
+  invoiceNumbers?: string[];
   entityRows?: Array<{
     legal_entity_id: string;
     invoice_prefix: string;
@@ -90,6 +99,14 @@ export function createFinanceFakeTx(options: {
     },
   ]);
   const sequences = table([]);
+  const creditNoteSequences = table([]);
+  const invoices = table(
+    (options.invoiceNumbers ?? []).map((invoice_number) => ({
+      id: nextId('inv'),
+      tenant_id: tenantId,
+      invoice_number,
+    })),
+  );
 
   const tx = {
     $queryRaw: jest.fn(async () => [{ id: 'fs-1' }]),
@@ -158,6 +175,17 @@ export function createFinanceFakeTx(options: {
         return { count: 1 };
       }),
     },
+    creditNoteSequence: { findFirst: creditNoteSequences.findFirst },
+    creditNote: {
+      findMany: jest.fn(async () => []),
+    },
+    invoice: {
+      findMany: invoices.findMany,
+      count: jest.fn(
+        async ({ where }: { where: Where }) =>
+          invoices.rows.filter((row) => matches(row, where)).length,
+      ),
+    },
     invoiceSequence: {
       findFirst: sequences.findFirst,
       create: jest.fn(async ({ data }: { data: Where }) => {
@@ -225,6 +253,7 @@ export function createFinanceFakeTx(options: {
     entityRows: entitySettings.rows,
     tenantRow: tenantSettings.rows[0],
     sequenceRows: sequences.rows,
+    invoiceRows: invoices.rows,
   };
 }
 
@@ -233,14 +262,26 @@ export const OPEN_ENTITY_SETTINGS = {
   id: 'les-1',
   legal_entity_id: 'le-1',
   invoice_prefix: 'RE-{YYYY}-',
+  credit_note_prefix: 'GS-{YYYY}-',
   next_invoice_number: 1,
   lock_date: null,
+};
+
+/** Seller without any e-invoicing record: the issuance gate lets the document through. */
+export const UNRESTRICTED_SELLER = {
+  id: 'le-1',
+  country_iso: 'AT',
+  eInvoiceSetting: null,
+  eInvoiceApprovals: [],
+  eInvoiceRecipients: [],
 };
 
 /** Table mocks `generateInvoiceNumber` needs on a hand-written transaction client mock. */
 export function invoiceNumberTableMocks() {
   return {
-    legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue(UNRESTRICTED_SELLER),
+    },
     legalEntityFinanceSettings: {
       findFirst: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),
       update: jest.fn().mockResolvedValue(OPEN_ENTITY_SETTINGS),

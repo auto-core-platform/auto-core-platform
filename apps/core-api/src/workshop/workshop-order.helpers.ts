@@ -1,7 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
+import { deviatingRequester } from '../online-booking/online-booking-requester.js';
 import {
   CostBearer,
+  CreditNoteStatus,
   InvoiceStatus,
+  LegalEntityCountry,
+  PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderPurpose,
@@ -9,11 +13,16 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { invoicesOfCurrentRound } from '../invoices/invoice-billing-rounds.helpers.js';
 import {
   listBlockingPartLineIds,
   type BlockingPartReservationInput,
 } from '../parts-requisition/parts-requisition.helpers.js';
 import { mapWorkshopOrderLoanerBookingSummary } from '../loaner-vehicles/loaner.mapper.js';
+import {
+  lineTaxResponseFields,
+  orderTaxRateFields,
+} from './workshop-line-tax-rate.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -37,39 +46,101 @@ export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
 export const ORDER_INVOICE_SUMMARY_SELECT = {
   id: true,
   invoice_number: true,
+  draft_number: true,
   status: true,
   cost_bearer: true,
+  billing_round: true,
+  fully_credited_at: true,
+  credit_notes: {
+    where: { status: CreditNoteStatus.FINALIZED },
+    select: { id: true, credit_number: true },
+    orderBy: { finalized_at: 'asc' },
+  },
+  items: { select: { workshop_task_line_item_id: true } },
 } as const;
 
 export type WorkshopOrderInvoiceSummary = {
   id: string;
   invoice_number: string | null;
+  draft_number?: string;
   status?: InvoiceStatus;
   cost_bearer?: CostBearer;
+  billing_round?: number;
+  fully_credited_at?: Date | null;
+  credit_notes?: Array<{ id: string; credit_number: string | null }>;
+  items?: Array<{ workshop_task_line_item_id: string | null }>;
 };
 
-/** Deprecated single `invoice` of the API: the customer invoice only (an active one first), never a warranty or goodwill invoice. */
+/** What the API says about an invoice of the order; the line links stay internal. */
+function toInvoiceSummary(invoice: WorkshopOrderInvoiceSummary) {
+  const summary = { ...invoice, creditNotes: invoice.credit_notes ?? [] };
+  delete summary.items;
+  delete summary.credit_notes;
+  return summary;
+}
+
+/**
+ * Deprecated single `invoice` of the API: the customer invoice only (an active one first), never a warranty or goodwill
+ * invoice. A fully credited one no longer counts (AUT-4049), nor does one of an earlier billing round while the
+ * reopened order waits for its next invoice.
+ */
 export function pickCustomerInvoice(
   invoices: WorkshopOrderInvoiceSummary[] | undefined,
+  order: { billing_round?: number; status?: WorkshopOrderStatus } = {},
 ): WorkshopOrderInvoiceSummary | null {
   const customerInvoices = (invoices ?? []).filter(
     (invoice) =>
-      (invoice.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER,
+      (invoice.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER &&
+      !invoice.fully_credited_at,
   );
+  const current = invoicesOfCurrentRound({
+    billing_round: order.billing_round,
+    invoices: customerInvoices,
+  });
+  const candidates =
+    current.length === 0 && order.status === WorkshopOrderStatus.INVOICED
+      ? customerInvoices
+      : current;
   return (
-    customerInvoices.find(
-      (invoice) => invoice.status !== InvoiceStatus.CANCELLED,
-    ) ??
-    customerInvoices[0] ??
+    candidates.find((invoice) => invoice.status !== InvoiceStatus.CANCELLED) ??
+    candidates[0] ??
     null
   );
 }
 
+/** The order's invoice fields: the customer invoice, all invoices, and the lines an earlier round already billed. */
+function invoiceFields(order: {
+  billing_round?: number;
+  status: WorkshopOrderStatus;
+  invoices?: WorkshopOrderInvoiceSummary[];
+}) {
+  const invoices = order.invoices ?? [];
+  const current = pickCustomerInvoice(invoices, order);
+  const earlier = invoices.filter(
+    (invoice) =>
+      !invoice.fully_credited_at &&
+      (invoice.billing_round ?? 0) < (order.billing_round ?? 0),
+  );
+  return {
+    invoice: current ? toInvoiceSummary(current) : null,
+    invoices: invoices.map(toInvoiceSummary),
+    billedLineItemIds: earlier.flatMap((invoice) =>
+      (invoice.items ?? []).flatMap(
+        (item) => item.workshop_task_line_item_id ?? [],
+      ),
+    ),
+  };
+}
+
 export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
+  site?: { legal_entity: { country_iso: LegalEntityCountry } | null } | null;
   online_booking_request?: {
     createdAt: Date;
     message: string | null;
     vehicle_label: string | null;
+    customer_name: string;
+    phone: string | null;
+    email_normalized: string;
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
@@ -130,11 +201,49 @@ export function assertOrderEditable(order: {
   }
 }
 
+/** False once the order's texts are locked: invoiced, cancelled or a completed stock-prep order. */
+export function isOrderEditable(
+  order: Parameters<typeof assertOrderEditable>[0],
+): boolean {
+  try {
+    assertOrderEditable(order);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type LineWithReservations = {
   parts_reservations?: (BlockingPartReservationInput & {
     quantity_consumed: Prisma.Decimal;
+    location_id?: string | null;
+    location?: { id: string; name: string; code: string | null } | null;
+    quantity_received?: Prisma.Decimal;
+    purchase_order_item_id?: string | null;
+    detached_at?: Date | null;
   })[];
 };
+
+/** AUT-3125: still on order for this line; removing the line detaches it from the purchase order. */
+function onOrderQuantityField(line: LineWithReservations) {
+  const onOrder = (line.parts_reservations ?? []).reduce(
+    (sum, reservation) =>
+      reservation.purchase_order_item_id &&
+      !reservation.detached_at &&
+      reservation.status !== PartsReservationStatus.FULFILLED
+        ? sum.add(
+            Prisma.Decimal.max(
+              new Prisma.Decimal(reservation.quantity).sub(
+                reservation.quantity_received ?? 0,
+              ),
+              0,
+            ),
+          )
+        : sum,
+    new Prisma.Decimal(0),
+  );
+  return onOrder.gt(0) ? { onOrderQty: onOrder.toNumber() } : {};
+}
 
 type LineWithCatalogItem = {
   catalog_item?: { ean: string | null; unit: string } | null;
@@ -170,31 +279,58 @@ function blocksCompletionField(
   };
 }
 
-/** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
+function formatOriginLocationLabel(
+  location: { name: string; code: string | null } | null | undefined,
+): string | null {
+  if (!location) return null;
+  return location.code ? `${location.code} — ${location.name}` : location.name;
+}
+
+/** AUT-2041 / AUT-3125: picked, staged, consumed quantities and origin bin when reservations were loaded. */
 function pickedQuantityField(line: LineWithReservations) {
   if (!line.parts_reservations) return {};
-  const picked = line.parts_reservations.reduce(
-    (sum, reservation) =>
-      sum.add(reservation.quantity_staged).add(reservation.quantity_consumed),
-    new Prisma.Decimal(0),
-  );
-  return { pickedQty: picked.toNumber() };
+  let picked = new Prisma.Decimal(0);
+  let staged = new Prisma.Decimal(0);
+  let consumed = new Prisma.Decimal(0);
+  let returnLocationId: string | null = null;
+  let returnLocationLabel: string | null = null;
+
+  for (const reservation of line.parts_reservations) {
+    const resStaged = new Prisma.Decimal(reservation.quantity_staged);
+    const resConsumed = new Prisma.Decimal(reservation.quantity_consumed);
+    picked = picked.add(resStaged).add(resConsumed);
+    staged = staged.add(resStaged);
+    consumed = consumed.add(resConsumed);
+    if (!returnLocationId && resStaged.gt(0) && reservation.location_id) {
+      returnLocationId = reservation.location_id;
+      returnLocationLabel = formatOriginLocationLabel(reservation.location);
+    }
+  }
+
+  return {
+    pickedQty: picked.toNumber(),
+    stagedQty: staged.toNumber(),
+    consumedQty: consumed.toNumber(),
+    returnLocationId,
+    returnLocationLabel,
+  };
 }
 
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
-  const { loaner_bookings, online_booking_request, ...rest } = order;
+  const { loaner_bookings, online_booking_request, site, ...rest } = order;
   return {
     ...rest,
+    ...orderTaxRateFields(site),
     onlineBookingRequest: online_booking_request
       ? {
           receivedAt: online_booking_request.createdAt,
           appointmentTypeName: online_booking_request.appointment_type.name,
           message: online_booking_request.message,
           vehicleLabel: online_booking_request.vehicle_label,
+          requester: deviatingRequester(online_booking_request, order.customer),
         }
       : null,
-    invoice: pickCustomerInvoice(order.invoices),
-    invoices: order.invoices ?? [],
+    ...invoiceFields(order),
     loanerBooking: mapWorkshopOrderLoanerBookingSummary(loaner_bookings ?? []),
     customer: order.customer
       ? omitCustomFields(order.customer)
@@ -216,6 +352,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             requestedText: line.requested_text ?? null,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
+            ...onOrderQuantityField(line as LineWithReservations),
             ...blocksCompletionField(
               line as Parameters<typeof blocksCompletionField>[0],
             ),
@@ -223,6 +360,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             ...(line.gross_unit_price != null
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),
+            ...lineTaxResponseFields(line),
             catalogItemId: line.catalog_item_id,
             ...catalogItemFields(line as LineWithCatalogItem),
             partExecutionStatus: line.part_execution_status,
@@ -231,6 +369,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             packageGroupId: line.package_group_id ?? null,
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
+            standardTimeSource: line.standard_time_source ?? null,
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:

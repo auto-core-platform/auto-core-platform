@@ -25,6 +25,8 @@ updates:
       ui-libraries:
         patterns:
           - "@radix-ui/*"
+          # The umbrella package pins exact @radix-ui versions: apart, npm installs every shared primitive twice.
+          - "radix-ui"
           - "lucide-react"
           - "clsx"
         update-types:
@@ -40,6 +42,17 @@ updates:
     open-pull-requests-limit: 5
     ignore:
       - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "docker"
+    directory: "/apps/core-api/einvoice-validator"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"

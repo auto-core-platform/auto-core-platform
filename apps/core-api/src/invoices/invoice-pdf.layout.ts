@@ -314,10 +314,16 @@ export const buildCreditNoteOriginalReferenceSection = (
 
   const original = snapshot.original_document;
   const originalDate = formatDate(`${original.date}T00:00:00.000Z`);
+  // AUT-2954: a "Storno der Gutschrift" also names the credit note it reverses.
+  const reversed = snapshot.reversed_credit_note;
+  const reversedLine = reversed
+    ? `<div><strong>${escapeHtml(createPdfTranslator(DEFAULT_DISPLAY_LANGUAGE)('invoice.reversedCreditNoteLabel'))}:</strong> ${escapeHtml(`${reversed.number} (${formatDate(`${reversed.date}T00:00:00.000Z`)})`)}</div>`
+    : '';
 
   return `
     <div class="section" style="margin-bottom: 18px; padding: 12px 14px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px;">
       <div class="section-title">Bezug zur Originalrechnung</div>
+      ${reversedLine}
       <div><strong>Rechnungsnummer:</strong> ${escapeHtml(original.number)}</div>
       <div><strong>Rechnungsdatum:</strong> ${escapeHtml(originalDate)}</div>
       <div><strong>Grund:</strong> ${escapeHtml(original.reason)}</div>

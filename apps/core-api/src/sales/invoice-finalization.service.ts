@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 import { withSpan } from '../common/observability/trace.js';
 import {
   bindStatusUpdateMany,
@@ -25,6 +26,7 @@ import {
   assertInvoiceHasSourceDocument,
   InvoiceSnapshotCommitService,
 } from '../invoices/invoice-snapshot-commit.service.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
@@ -69,9 +71,41 @@ export class InvoiceFinalizationService {
     @Optional() private readonly auditService?: AuditService,
   ) {}
 
+  /** Source locks first, then the invoice row (the order of workshop issue); only the read after them counts. */
+  private async lockDraftForFinalize(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    invoice: InvoiceWithItems,
+  ) {
+    const commitmentContext = await this.snapshotCommit.lockCommitmentContext(
+      tx,
+      tenantId,
+      invoice,
+      // AUT-3315: the invoice is dated on the day it is issued.
+      null,
+    );
+    await this.snapshotCommit.lockInvoiceRow(tx, tenantId, invoice.id);
+
+    const fullInvoice = await tx.invoice.findFirst({
+      where: { id: invoice.id, tenant_id: tenantId },
+      include: {
+        items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
+        customer: true,
+        vehicle: true,
+      },
+    });
+    if (!fullInvoice) {
+      throw new NotFoundException('Invoice not found');
+    }
+    if (fullInvoice.status !== InvoiceStatus.DRAFT) {
+      throw invoiceNotDraft();
+    }
+    return { commitmentContext, fullInvoice };
+  }
+
   /**
    * Runs inside the caller's transaction. The span records the invoice id, the step reached and the
-   * outcome only. It does not change the transaction: every statement and its order are as before.
+   * outcome only. AUT-3317: `invoice` only identifies the source; everything is built from the locked read.
    */
   async finalizeInTransaction(
     tx: Prisma.TransactionClient,
@@ -96,17 +130,8 @@ export class InvoiceFinalizationService {
           }
 
           span.setAttribute('step', 'load_invoice');
-          const fullInvoice = await tx.invoice.findFirst({
-            where: { id: invoice.id, tenant_id: tenantId },
-            include: {
-              items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
-              customer: true,
-              vehicle: true,
-            },
-          });
-          if (!fullInvoice) {
-            throw new NotFoundException('Invoice not found');
-          }
+          const { commitmentContext, fullInvoice } =
+            await this.lockDraftForFinalize(tx, tenantId, invoice);
 
           await assertCustomerNotBlocked({
             customer: fullInvoice.customer,
@@ -126,7 +151,15 @@ export class InvoiceFinalizationService {
             tenantId,
             invoice: fullInvoice,
             invoiceNumber: fullInvoice.invoice_number ?? '',
-            redateIfLocked: true,
+            commitmentContext,
+            lockInvoiceRow: false,
+          });
+
+          await assertEInvoiceIssuanceAllowed(tx, {
+            tenantId,
+            legalEntityId: prepared.ownership.legalEntityId,
+            customer: fullInvoice.customer,
+            supplyDate: prepared.supplyTo,
           });
 
           span.setAttribute('step', 'allocate_number');
@@ -144,7 +177,7 @@ export class InvoiceFinalizationService {
             tx,
             tenantId,
             siteId: prepared.ownership.siteId,
-            invoiceItems: invoice.items,
+            invoiceItems: fullInvoice.items,
             invoiceNumber,
             atpService: this.atpService,
             inventoryValuationService: this.inventoryValuationService,

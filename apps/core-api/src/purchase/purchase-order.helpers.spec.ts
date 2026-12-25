@@ -284,6 +284,15 @@ describe('purchase-order.helpers', () => {
   });
 
   describe('assertPurchaseOrderItemCanBeDeleted', () => {
+    it('refuses a line that a reversed goods receipt still names', () => {
+      expect(() =>
+        assertPurchaseOrderItemCanBeDeleted(PurchaseOrderStatus.SENT, {
+          quantity_received: 0,
+          _count: { receipt_lines: 1 },
+        }),
+      ).toThrow('A line with a goods receipt cannot be deleted');
+    });
+
     it('should pass for clean item in DRAFT', () => {
       const item = {
         quantity_received: 0,

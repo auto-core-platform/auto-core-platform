@@ -8,6 +8,7 @@ import {
   type McpToolCallContext,
 } from './mcp-tool-handler.service.js';
 import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
+import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 describe('McpToolHandlerService audit and agent action reads', () => {
   const context: McpToolCallContext = {
@@ -57,7 +58,24 @@ describe('McpToolHandlerService audit and agent action reads', () => {
       agentActionLog as unknown as AgentActionLogService,
       {} as unknown as McpWritePipelineService,
       pendingActionExecutors,
-      new McpReadToolService(unused, auditReads as unknown as McpAuditReadService, unused, unused, unused, unused, unused, unused, unused, unused, unused, unused, unused, unused, unused),
+      new McpReadToolService(
+        unused,
+        auditReads as unknown as McpAuditReadService,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+        unused,
+      ),
+      passThroughCostVisibility,
     );
   });
 

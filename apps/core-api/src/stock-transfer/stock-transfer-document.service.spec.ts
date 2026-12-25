@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, StockTransferStatus } from '@prisma/client';
+import type { TypstBlock, TypstDocument } from '../pdf-typst/typst-document.js';
 import { StockTransferDocumentService } from './stock-transfer-document.service.js';
 
 const FROM = 'site-from';
@@ -34,14 +35,19 @@ function transfer(status: StockTransferStatus) {
 function build(options: {
   found: ReturnType<typeof transfer> | null;
   sites: string[];
+  stocks?: unknown[];
 }) {
   const findFirst = jest.fn().mockResolvedValue(options.found);
   const prisma = {
     stockTransfer: { findFirst },
     storageLocation: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([{ id: 'bin1', code: 'A-07', name: 'Regal' }]),
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'bin1', code: 'A-07', name: 'Regal' },
+        { id: 'bin2', code: 'A-08', name: 'Regal' },
+      ]),
+    },
+    inventoryStock: {
+      findMany: jest.fn().mockResolvedValue(options.stocks ?? []),
     },
     tenant: {
       findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
@@ -55,29 +61,26 @@ function build(options: {
       accessBySite: new Map(options.sites.map((s) => [s, 'SALES'])),
     }),
   };
-  const page = {
-    route: jest.fn().mockResolvedValue(undefined),
-    setContent: jest.fn().mockResolvedValue(undefined),
-    pdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-1')),
-    close: jest.fn().mockResolvedValue(undefined),
-  };
-  const browserService = {
-    getBrowser: jest.fn().mockResolvedValue({
-      newPage: jest.fn().mockResolvedValue(page),
-    }),
-    withTimeout: jest.fn((promise: Promise<unknown>) => promise),
-  };
+  const render = jest.fn().mockResolvedValue(Buffer.from('%PDF-1'));
   const service = new StockTransferDocumentService(
     prisma as never,
     access as never,
-    browserService as never,
+    { render } as never,
   );
-  return { service, findFirst, page };
+  const document = () => render.mock.calls[0][0] as TypstDocument;
+  const table = () =>
+    document().snapshot.blocks.find(
+      (block) => block.type === 'table',
+    ) as Extract<TypstBlock, { type: 'table' }>;
+  /** The quantity and bin cells of every printed line. */
+  const quantityAndBin = () =>
+    table().rows.map((row) => [row.cells[3], row.cells[4]]);
+  return { service, findFirst, render, document, table, quantityAndBin };
 }
 
 describe('StockTransferDocumentService', () => {
   it('renders the packing slip for an approved transfer, tenant-scoped, with bins', async () => {
-    const { service, findFirst, page } = build({
+    const { service, findFirst, render, quantityAndBin, table } = build({
       found: transfer(StockTransferStatus.APPROVED),
       sites: [FROM],
     });
@@ -85,20 +88,20 @@ describe('StockTransferDocumentService', () => {
     expect(result.filename).toBe('packing-slip-UML-1.pdf');
     expect(result.pdf.toString()).toBe('%PDF-1');
     expect(findFirst.mock.calls[0][0].where.tenant_id).toBe('tenant-1');
-    const html = page.setContent.mock.calls[0][0] as string;
-    expect(html).toContain('A-07');
-    expect(html).toContain('Ölfilter');
+    expect(render.mock.calls[0][0].tenantId).toBe('tenant-1');
+    expect(quantityAndBin()).toEqual([['2', 'A-07']]);
+    expect(table().rows[0].cells).toContain('Ölfilter');
   });
 
   it('renders the delivery note with shipped quantities after shipping', async () => {
     const shipped = transfer(StockTransferStatus.SHIPPED);
     shipped.lines[0].shipped_qty = new Prisma.Decimal(2);
-    const { service, page } = build({ found: shipped, sites: [TO] });
+    const { service, document } = build({ found: shipped, sites: [TO] });
     const result = await service.render('t1', 'delivery-note');
     expect(result.filename).toBe('delivery-note-UML-1.pdf');
-    const html = page.setContent.mock.calls[0][0] as string;
-    expect(html).toContain('Lieferschein Umlagerung');
-    expect(html).not.toContain('A-07');
+    const printed = JSON.stringify(document().snapshot);
+    expect(printed).toContain('Lieferschein Umlagerung');
+    expect(printed).not.toContain('A-07');
   });
 
   it('limits the lookup to the tenant and to the caller sites', async () => {
@@ -148,13 +151,65 @@ describe('StockTransferDocumentService', () => {
     },
   );
 
+  const stock = (id: string, code: string, onHand: number) => ({
+    catalog_item_id: 'item-1',
+    location_id: id,
+    quantity_on_hand: onHand,
+    quantity_reserved: 0,
+    location: { code, name: code },
+  });
+
+  it('names both bins with their quantity on the packing slip of an approved split (AUT-3547)', async () => {
+    const approved = transfer(StockTransferStatus.APPROVED);
+    Object.assign(approved.lines[0], {
+      id: 'line-1',
+      catalog_item_id: 'item-1',
+      source_location_id: null,
+      approved_qty: new Prisma.Decimal(5),
+    });
+    const { service, quantityAndBin } = build({
+      found: approved,
+      sites: [FROM],
+      stocks: [stock('a', 'A01', 3), stock('b', 'A02', 3)],
+    });
+    await service.render('t1', 'packing-slip');
+    expect(quantityAndBin()).toEqual([
+      ['3', 'A01'],
+      ['2', 'A02'],
+    ]);
+  });
+
+  it.each(['packing-slip', 'delivery-note'] as const)(
+    'names both shipped bins on the %s (AUT-3547)',
+    async (kind) => {
+      const shipped = transfer(StockTransferStatus.SHIPPED);
+      shipped.lines[0].shipped_qty = new Prisma.Decimal(5);
+      Object.assign(shipped.lines[0], {
+        source_bins: [
+          { locationId: 'bin1', quantity: '3', returnedQty: '0' },
+          { locationId: 'bin2', quantity: '2', returnedQty: '0' },
+        ],
+      });
+      const { service, quantityAndBin } = build({
+        found: shipped,
+        sites: [FROM],
+      });
+      await service.render('t1', kind);
+      expect(quantityAndBin()).toEqual([
+        ['3', 'A-07'],
+        ['2', 'A-08'],
+      ]);
+    },
+  );
+
   it('prints shipped quantities on the packing slip once shipped', async () => {
     const shipped = transfer(StockTransferStatus.SHIPPED);
     shipped.lines[0].shipped_qty = new Prisma.Decimal(1);
-    const { service, page } = build({ found: shipped, sites: [FROM] });
+    const { service, quantityAndBin } = build({
+      found: shipped,
+      sites: [FROM],
+    });
     await service.render('t1', 'packing-slip');
-    expect(page.setContent.mock.calls[0][0] as string).toContain(
-      '<td class="num">1</td>',
-    );
+    expect(quantityAndBin()).toEqual([['1', 'A-07']]);
   });
 });

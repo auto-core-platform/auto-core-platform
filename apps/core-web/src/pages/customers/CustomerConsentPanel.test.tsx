@@ -17,6 +17,10 @@ const access = vi.hoisted(() => ({ role: null as 'OWNER' | null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 vi.mock('@/api/sites')
 vi.mock('@/api/customer-privacy-declarations')
+// The GDPR erasure card has its own tests and needs a QueryClient that these tests do not provide.
+vi.mock('./privacy/CustomerGdprErasureCard', () => ({ CustomerGdprErasureCard: () => null }))
+vi.mock('@/api/customer-advertising-block', () => ({ useAdvertisingBlock: () => ({ data: undefined }) }))
+vi.mock('./advertising-block/use-block-reminder', () => ({ useBlockReminder: () => vi.fn() }))
 
 const LE_1 = { id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: 'le-1', legalEntityName: 'Autohaus Nord GmbH' }
 const LE_2 = { id: 'site-2', code: 'S2', name: 'Site 2', legalEntityId: 'le-2', legalEntityName: 'Autohaus Süd GmbH' }
@@ -45,6 +49,12 @@ function mockQueries(
 }
 
 beforeEach(() => {
+  vi.mocked(consentApi.useCustomerConsentTexts).mockReturnValue(
+    { data: undefined, isError: false, error: null, refetch: vi.fn() } as unknown as ReturnType<typeof consentApi.useCustomerConsentTexts>,
+  )
+  vi.mocked(consentApi.useRecordConsentGrants).mockReturnValue(
+    { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof consentApi.useRecordConsentGrants>,
+  )
   vi.mocked(privacyApi.usePrivacyDeclarations).mockReturnValue(
     { data: [], isLoading: false } as unknown as ReturnType<typeof privacyApi.usePrivacyDeclarations>,
   )
@@ -256,6 +266,23 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     revision: 4,
     preferences: [{ channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: null, allowed: false, reason: 'MARKETING_PERMISSION_MISSING' }],
   }
+  const TEXTS = {
+    templateVersionId: 'tv-1',
+    textVersion: 'einw-v1',
+    texts: [
+      { purpose: 'PICKERL_REMINDER', channel: 'EMAIL', text: 'Pickerl per E-Mail: ich stimme zu.' },
+      { purpose: 'PICKERL_REMINDER', channel: 'SMS', text: 'Pickerl per SMS: ich stimme zu.' },
+      { purpose: 'SERVICE_REMINDER', channel: 'EMAIL', text: 'Service per E-Mail: ich stimme zu.' },
+      { purpose: 'SERVICE_REMINDER', channel: 'SMS', text: 'Service per SMS: ich stimme zu.' },
+    ],
+  }
+  const recordGrants = vi.fn().mockResolvedValue({})
+  const refetchTexts = vi.fn()
+  function mockTexts(state: { data?: unknown; isError?: boolean }) {
+    vi.mocked(consentApi.useCustomerConsentTexts).mockReturnValue(
+      { isError: false, error: null, refetch: refetchTexts, ...state } as unknown as ReturnType<typeof consentApi.useCustomerConsentTexts>,
+    )
+  }
   const granted = {
     ...blocked,
     revision: 5,
@@ -268,55 +295,115 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     vi.mocked(consentApi.useRecordCommunicationEvent).mockReturnValue(
       { mutateAsync, isPending: false } as unknown as ReturnType<typeof consentApi.useRecordCommunicationEvent>,
     )
+    vi.mocked(consentApi.useRecordConsentGrants).mockReturnValue(
+      { mutateAsync: recordGrants, isPending: false } as unknown as ReturnType<typeof consentApi.useRecordConsentGrants>,
+    )
+    mockTexts({ data: TEXTS })
   })
   afterEach(() => {
     access.role = null
     mutateAsync.mockReset().mockResolvedValue({})
+    recordGrants.mockReset().mockResolvedValue({})
+    refetchTexts.mockReset()
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()
     cleanup()
   })
 
-  it.each([
-    { name: 'grant', open: 'Marketing-Einwilligung erfassen', confirm: 'Bestätigen und speichern', status: 'GRANTED', extra: { text_version: 'mkt-v1' }, prefs: blocked, revision: 4 },
-    { name: 'revoke', open: 'Marketing widerrufen', confirm: 'Widerruf bestätigen', status: 'REVOKED', extra: {}, prefs: granted, revision: 5 },
-  ])('WHEN a user records a $name THEN the event is sent for channel, purpose and controller', async ({ open, confirm, status, extra, prefs, revision }) => {
-    mockQueries({ data: prefs, isLoading: false }, { data: [], isLoading: false })
+  it('WHEN a user records a revoke THEN the event is sent for channel, purpose and controller', async () => {
+    mockQueries({ data: granted, isLoading: false }, { data: [], isLoading: false })
     render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
 
-    fireEvent.click(await screen.findByRole('button', { name: open }))
-    if (status === 'GRANTED') {
-      fireEvent.change(await screen.findByLabelText('Dem Kunden gezeigter Einwilligungstext'), { target: { value: 'Ich stimme zu' } })
-    }
-    fireEvent.click(await screen.findByRole('button', { name: confirm }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Marketing widerrufen' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Widerruf bestätigen' }))
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
     expect(mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        controller_legal_entity_id: 'le-1',
-        expected_revision: revision,
-        channel: 'EMAIL',
-        purpose: 'NEWSLETTER',
-        status,
-        ...extra,
-      }),
+      expect.objectContaining({ controller_legal_entity_id: 'le-1', expected_revision: 5, channel: 'EMAIL', purpose: 'NEWSLETTER', status: 'REVOKED' }),
     )
   })
 
-  it('WHEN the grant dialog opens THEN purposes show labels, no raw enum and no text version control', async () => {
-    mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
-    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail='a@example.com' /></MemoryRouter>)
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
-    const select = await screen.findByLabelText('Zweck')
-    const labels = within(select).getAllByRole('option').map((o) => o.textContent)
-    expect(labels).toHaveLength(5)
-    for (const raw of ['PICKERL_REMINDER', 'SERVICE_REMINDER', 'REVIEW_REQUEST', 'SEASONAL_OFFERS', 'NEWSLETTER']) {
-      expect(labels).not.toContain(raw)
+  describe('grant several consents from the template (AUT-2832)', () => {
+    async function openGrant(contact: { email: string | null; phone: string | null } = { email: 'a@example.com', phone: '+43 660 1' }) {
+      mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
+      render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail={contact.email} contactPhone={contact.phone} /></MemoryRouter>)
+      fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
+      return screen.findByRole('dialog')
     }
-    expect(labels).toContain('Pickerl-Erinnerung')
-    expect(screen.queryByText(/Textversion|mkt-v1/)).toBeNull()
-    expect(screen.queryByDisplayValue('mkt-v1')).toBeNull()
+    const box = (name: string) => screen.getByRole('checkbox', { name })
+    const confirm = () => screen.getByRole('button', { name: 'Bestätigen und speichern' })
+
+    it('WHEN two purposes and two channels are ticked THEN one request records all four with the shown texts and version', async () => {
+      const dialog = await openGrant()
+      expect(within(dialog).queryByRole('textbox')).toBeNull()
+      for (const name of ['Pickerl-Erinnerung · E-Mail', 'Pickerl-Erinnerung · SMS', 'Service-Erinnerung · E-Mail', 'Service-Erinnerung · SMS']) {
+        fireEvent.click(box(name))
+      }
+      const shown = screen.getByTestId('consent-grant-texts')
+      expect(shown).toHaveTextContent('Einwilligungstext · Fassung einw-v1')
+      for (const { text } of TEXTS.texts) expect(shown).toHaveTextContent(text)
+
+      fireEvent.click(confirm())
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Einwilligung gespeichert'))
+      expect(recordGrants).toHaveBeenCalledTimes(1)
+      expect(recordGrants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          controller_legal_entity_id: 'le-1',
+          expected_revision: 4,
+          template_version_id: 'tv-1',
+          grants: TEXTS.texts.map(({ purpose, channel }) => ({ purpose, channel })),
+        }),
+      )
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('WHEN nothing is ticked THEN confirm is disabled and says why', async () => {
+      await openGrant()
+      expect(confirm()).toBeDisabled()
+      expect(confirm()).toHaveAccessibleDescription('Mindestens ein Feld ankreuzen')
+    })
+
+    it('WHEN the customer has no phone number THEN SMS and Telefon are locked with the reason', async () => {
+      await openGrant({ email: 'a@example.com', phone: null })
+      expect(box('Pickerl-Erinnerung · SMS')).toBeDisabled()
+      expect(box('Pickerl-Erinnerung · Telefon')).toBeDisabled()
+      expect(box('Pickerl-Erinnerung · E-Mail')).toBeEnabled()
+      expect(screen.getByTestId('consent-grant-locked')).toHaveTextContent('SMS, Telefon gesperrt: keine Telefonnummer')
+    })
+
+    it('WHEN the customer has no email THEN the dialog opens with E-Mail locked and the reason', async () => {
+      await openGrant({ email: null, phone: '+43 660 1' })
+      expect(box('Pickerl-Erinnerung · E-Mail')).toBeDisabled()
+      expect(box('Pickerl-Erinnerung · SMS')).toBeEnabled()
+      expect(screen.getByTestId('consent-grant-locked')).toHaveTextContent('E-Mail gesperrt: keine E-Mail-Adresse')
+    })
+
+    it('WHEN no template is published THEN nothing can be ticked and the dialog leads to the settings', async () => {
+      mockTexts({ data: { templateVersionId: null, textVersion: null, texts: [] } })
+      await openGrant()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+      expect(screen.getByRole('link', { name: 'Vorlage veröffentlichen' })).toHaveAttribute('href', '/settings/autosign')
+      expect(confirm()).toHaveAccessibleDescription('Keine Vorlage veröffentlicht')
+    })
+
+    it('WHEN the texts fail to load THEN an error with retry is shown and confirm stays disabled', async () => {
+      mockTexts({ isError: true })
+      const dialog = await openGrant()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Erneut versuchen' }))
+      expect(refetchTexts).toHaveBeenCalledTimes(1)
+      expect(confirm()).toBeDisabled()
+    })
+
+    it('WHEN the save fails THEN the error is shown, the dialog stays and the texts are reloaded', async () => {
+      recordGrants.mockRejectedValueOnce(new Error('boom'))
+      await openGrant()
+      fireEvent.click(box('Pickerl-Erinnerung · E-Mail'))
+      fireEvent.click(confirm())
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Einwilligung konnte nicht gespeichert werden'))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(refetchTexts).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('WHEN the refreshed preferences arrive THEN the matrix shows the updated state', async () => {
@@ -419,12 +506,12 @@ describe('CustomerConsentPanel grant and revoke (AUT-2447 regression)', () => {
     })
   })
 
-  it('WHEN the customer has no email THEN clicking grant records nothing (AUT-2816)', async () => {
+  it('WHEN the customer has neither email nor phone THEN clicking grant records nothing (AUT-2816)', async () => {
     mockQueries({ data: blocked, isLoading: false }, { data: [], isLoading: false })
-    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail={null} /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' contactEmail={null} contactPhone={null} /></MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Marketing-Einwilligung erfassen' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(recordGrants).not.toHaveBeenCalled()
   })
 })

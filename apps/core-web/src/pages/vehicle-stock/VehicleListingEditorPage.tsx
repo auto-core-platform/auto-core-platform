@@ -38,8 +38,12 @@ import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
 import { useVehicleStockDetail } from '@/api/vehicle-stock'
+import { ListingPhotoSection } from '@/features/vehicle-stock/photos/ListingPhotoSection'
+import { PhotoThumbnail } from '@/features/vehicle-stock/photos/PhotoThumbnail'
+import { useListingPhotoSync } from '@/features/vehicle-stock/photos/use-listing-photo-sync'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { visibleListingChannels } from './listing-channel-visibility'
+import { saleTaxScheme } from './sale-tax'
 import {
   useCreateVehicleListing,
   usePatchVehicleListing,
@@ -55,7 +59,7 @@ import {
   useVehicleEquipmentOptions,
   type VehicleEquipmentAssertion,
 } from '@/api/vehicle-equipment'
-import { useVehicleStockPhotos } from '@/api/vehicle-stock-photos'
+import { useVehicleStockPhotos, type VehicleMediaDto } from '@/api/vehicle-stock-photos'
 import {
   draftToPatchPayload,
   draftsEqual,
@@ -133,9 +137,9 @@ function TriStateAssertion({
   const parentId = listingActionChildId(ENTITY_ACTION_IDS.vehicleListingExportAssertion, assertionKey)
   return (
     <div className="space-y-1 rounded-md border p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {ASSERTION_BUTTONS.map((state) => (
             <RegistryActionByIdButton
               key={state.segment}
@@ -167,6 +171,8 @@ function listingToastDescription(
   return translateListingErrorCode(t, getErrorCode(error))
 }
 
+const NO_PHOTOS: VehicleMediaDto[] = []
+
 export default function VehicleListingEditorPage() {
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const { vehicleId = '' } = useParams()
@@ -188,7 +194,7 @@ export default function VehicleListingEditorPage() {
     vehicleId,
     Boolean(listingQuery.data),
   )
-  const { data: photos = [] } = useVehicleStockPhotos(vehicleId)
+  const { data: photos = NO_PHOTOS } = useVehicleStockPhotos(vehicleId)
   const { data: equipmentOptions = [] } = useVehicleEquipmentOptions()
   const equipmentAssignment = useVehicleEquipmentAssignment(vehicleId)
   const replaceEquipment = useReplaceVehicleEquipment(vehicleId)
@@ -301,16 +307,24 @@ export default function VehicleListingEditorPage() {
     })
 
   const updateDraft = React.useCallback(
-    (patch: Partial<ListingDraft>) => {
+    (patch: Partial<ListingDraft> | ((current: ListingDraft) => Partial<ListingDraft>)) => {
       setDraft((current) => {
         if (!current) return current
-        const next = { ...current, ...patch }
+        const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) }
         void triggerAutoSave(next)
         return next
       })
     },
     [triggerAutoSave],
   )
+
+  const { appendPhoto, photoHandlers } = useListingPhotoSync({
+    updateDraft,
+    setSavedDraft,
+    revisionRef,
+    refetchListing: listingQuery.refetch,
+    clearPendingSave,
+  })
 
   const refreshFromServer = React.useCallback(async () => {
     clearPendingSave()
@@ -692,7 +706,9 @@ export default function VehicleListingEditorPage() {
                 <SelectContent>
                   <SelectItem value="unset">{t('listing.fields.vatUnset')}</SelectItem>
                   <SelectItem value="STANDARD">{t('listing.fields.vatStandard')}</SelectItem>
-                  <SelectItem value="MARGIN">{t('listing.fields.vatMargin')}</SelectItem>
+                  <SelectItem value="MARGIN" disabled={saleTaxScheme(undefined, vehicle) === 'standard'}>
+                    {t('listing.fields.vatMargin')}
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <ListingFieldErrors issues={mobileIssues} field="vat_display" />
@@ -804,86 +820,16 @@ export default function VehicleListingEditorPage() {
             />
           </section>
 
-          <section className="rounded-lg border p-4 space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              {t('listing.sections.photos')}
-            </h2>
-            <p className="text-xs text-muted-foreground">{t('listing.sections.photosHint')}</p>
-            <ListingFieldErrors issues={mobileIssues} field="images" />
-            {photos.length === 0 ? (
-              <Empty className="p-4 md:p-4">
-                <EmptyDescription>{t('listing.photos.empty')}</EmptyDescription>
-              </Empty>
-            ) : (
-              <ul className="space-y-2">
-                {orderedListingPhotos.map((photo, index) => (
-                  <li
-                    key={photo.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border p-2"
-                  >
-                    <div className="text-sm">
-                      <span className="font-medium">#{index + 1}</span>
-                      <span className="text-muted-foreground">
-                        {' '}
-                        · {photo.width}×{photo.height}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <RegistryActionByIdButton
-                        {...actionProps}
-                        actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingMovePhotoUp, photo.id)}
-                        size="sm"
-                        showIcon={false}
-                        whenUnavailable="disable"
-                        label={t('listing.photos.moveUp')}
-                        aria-label={t('listing.photos.moveUpA11y', { position: index + 1 })}
-                      />
-                      <RegistryActionByIdButton
-                        {...actionProps}
-                        actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingMovePhotoDown, photo.id)}
-                        size="sm"
-                        showIcon={false}
-                        whenUnavailable="disable"
-                        label={t('listing.photos.moveDown')}
-                        aria-label={t('listing.photos.moveDownA11y', { position: index + 1 })}
-                      />
-                      <RegistryActionByIdButton
-                        {...actionProps}
-                        actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingExcludePhoto, photo.id)}
-                        size="sm"
-                        variant="secondary"
-                        showIcon={false}
-                        label={t('listing.photos.exclude')}
-                        aria-label={t('listing.photos.exclude')}
-                      />
-                    </div>
-                  </li>
-                ))}
-                {excludedPhotos.map((photo) => (
-                  <li
-                    key={photo.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-dashed p-2 opacity-80"
-                  >
-                    <div className="text-sm text-muted-foreground">
-                      <span className="font-medium">—</span>
-                      <span>
-                        {' '}
-                        · {photo.width}×{photo.height}
-                      </span>
-                    </div>
-                    <RegistryActionByIdButton
-                      {...actionProps}
-                      actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingIncludePhoto, photo.id)}
-                      size="sm"
-                      showIcon={false}
-                      label={t('listing.photos.include')}
-                      aria-label={t('listing.photos.include')}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <ListingPhotoSection
+            vehicleId={vehicleId}
+            photos={photos}
+            listed={orderedListingPhotos}
+            excluded={excludedPhotos}
+            listingActions={actionProps}
+            onUploaded={appendPhoto}
+            handlers={photoHandlers}
+            issues={<ListingFieldErrors issues={mobileIssues} field="images" />}
+          />
 
           <section className="rounded-lg border p-4 space-y-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -976,6 +922,14 @@ export default function VehicleListingEditorPage() {
           <p className="text-sm whitespace-pre-wrap">
             {draft.description.trim() || t('listing.preview.noDescription')}
           </p>
+          {orderedListingPhotos[0] ? (
+            <PhotoThumbnail
+              vehicleId={vehicleId}
+              photoId={orderedListingPhotos[0].id}
+              alt={t('vehiclePhotos.previewAlt')}
+              className="aspect-[4/3] w-full"
+            />
+          ) : null}
           <p className="text-xs text-muted-foreground">
             {t('listing.preview.photoCount', { count: orderedListingPhotos.length })}
           </p>

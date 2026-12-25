@@ -1,32 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import {
-  PartsReservationStatus,
-  Prisma,
-  PurchaseOrderStatus,
-  TransactionType,
-  WorkshopPartLineExecutionStatus,
-} from '@prisma/client';
+import { Prisma, PurchaseOrderStatus, TransactionType } from '@prisma/client';
 import {
   ConflictError,
   NotFoundError,
 } from '../../../common/errors/application-errors.js';
-import {
-  bindStatusUpdateMany,
-  guardedStatusUpdate,
-} from '../../../common/utils/status-transition.js';
 import { LedgerService } from '../../../inventory/ledger.service.js';
+import { isAllocatedReservation } from '../../../purchase/purchase-receipt.helpers.js';
 import {
-  lockPartsReservations,
-  lockPurchaseOrderHeader,
-  lockPurchaseOrderItems,
-  lockWorkshopTaskLineItems,
-  lockWorkshopTasks,
-} from '../../../purchase/purchase-lock.helpers.js';
-import {
-  determinePostReceiptStatus,
-  determineReceivedReservationStatus,
-  isAllocatedReservation,
-} from '../../../purchase/purchase-receipt.helpers.js';
+  applyReversedReceiptStatus,
+  lockOrderForReversal,
+  undoReceiptStaging,
+} from '../../../purchase/purchase-receipt-reversal.helpers.js';
 import { lowerReceived, notYetStored } from '../storing/putaway-line.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
@@ -127,9 +111,9 @@ export class ScannerReceiptReversalService {
       await lowerReceived(tx, tenantId, lineId, fromBin);
     }
     if (reservation) {
-      await this.undoStaging(tx, tenantId, reservation, request.quantity);
+      await undoReceiptStaging(tx, tenantId, reservation, request.quantity);
     }
-    await this.updateStatus(tx, tenantId, order);
+    await applyReversedReceiptStatus(tx, tenantId, order);
   }
 
   private async lockOrder(
@@ -139,28 +123,7 @@ export class ScannerReceiptReversalService {
     orderId: string,
   ): Promise<void> {
     const snapshot = await this.loadOrder(tx, tenantId, siteId, orderId);
-    const reservations = snapshot.items.flatMap((item) =>
-      item.parts_reservation ? [item.parts_reservation] : [],
-    );
-    await lockWorkshopTasks(tx, tenantId, [
-      ...new Set(
-        reservations.map((r) => r.workshop_task_line_item.workshop_task_id),
-      ),
-    ]);
-    await lockWorkshopTaskLineItems(tx, tenantId, [
-      ...new Set(reservations.map((r) => r.workshop_task_line_item.id)),
-    ]);
-    await lockPartsReservations(
-      tx,
-      tenantId,
-      reservations.map((r) => r.id),
-    );
-    await lockPurchaseOrderHeader(tx, tenantId, orderId);
-    await lockPurchaseOrderItems(
-      tx,
-      tenantId,
-      snapshot.items.map((item) => item.id),
-    );
+    await lockOrderForReversal(tx, tenantId, snapshot);
   }
 
   private async loadOrder(
@@ -298,87 +261,5 @@ export class ScannerReceiptReversalService {
     if (result.count === 0) {
       throw new ConflictError('The purchase order line changed. Try again.');
     }
-  }
-
-  /** Undoes the job-tote staging of a reserved line: received and staged go down, a covered slice is ORDERED again. */
-  private async undoStaging(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    reservation: {
-      id: string;
-      quantity: Decimal;
-      quantity_received: Decimal;
-      quantity_staged: Decimal;
-      workshop_task_line_item: { id: string; workshop_task_id: string };
-    },
-    quantity: Decimal,
-  ): Promise<void> {
-    const remaining = reservation.quantity_received.sub(quantity);
-    const result = await tx.partsReservation.updateMany({
-      where: {
-        id: reservation.id,
-        tenant_id: tenantId,
-        status: {
-          in: [PartsReservationStatus.ORDERED, PartsReservationStatus.STAGED],
-        },
-        detached_at: null,
-        quantity_received: reservation.quantity_received,
-      },
-      data: {
-        quantity_received: { decrement: quantity },
-        quantity_staged: { decrement: quantity },
-        status: determineReceivedReservationStatus(
-          reservation.quantity,
-          remaining,
-        ),
-        ...(remaining.lte(0) ? { tote_cost_basis: null } : {}),
-      },
-    });
-    if (result.count !== 1) {
-      throw new ConflictError('The reservation changed. Try again.');
-    }
-    if (remaining.lt(reservation.quantity)) {
-      // Not fully in the tote any more: the line is open again (AUT-2760).
-      await tx.workshopTaskLineItem.updateMany({
-        where: {
-          tenant_id: tenantId,
-          id: reservation.workshop_task_line_item.id,
-          part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
-        },
-        data: {
-          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
-        },
-      });
-    }
-    await tx.workshopTask.updateMany({
-      where: {
-        tenant_id: tenantId,
-        id: reservation.workshop_task_line_item.workshop_task_id,
-      },
-      data: { line_items_version: { increment: 1 } },
-    });
-  }
-
-  private async updateStatus(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    order: { id: string; status: PurchaseOrderStatus },
-  ): Promise<void> {
-    const items = await tx.purchaseOrderItem.findMany({
-      where: { tenant_id: tenantId, purchase_order_id: order.id },
-      select: { quantity: true, quantity_received: true },
-    });
-    const next = determinePostReceiptStatus(items, order.status);
-    if (next === order.status) {
-      return;
-    }
-    await guardedStatusUpdate(bindStatusUpdateMany(tx.purchaseOrder), {
-      id: order.id,
-      tenantId,
-      from: order.status,
-      to: next,
-      conflictMessage:
-        'Purchase order status changed concurrently. Please refresh and try again.',
-    });
   }
 }

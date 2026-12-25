@@ -11,6 +11,7 @@ import { DashboardRealtimeSiteStorage } from '../dashboard-realtime/dashboard-re
 import { DashboardRealtimeDeferStorage } from '../dashboard-realtime/dashboard-realtime-defer.storage.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { operationToAction } from './prisma-dashboard-realtime.mapper.js';
+import { changesWorkshopCapacity } from './prisma-dashboard-realtime.capacity.js';
 import {
   recordDryRunChange,
   recordDryRunCreates,
@@ -117,6 +118,9 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   CUSTOMER_NOTE: true,
   SIGNATURE_REQUEST: true,
   ESTIMATE: true,
+  WORKSHOP_CAPACITY: true,
+  // No model of that name: import publish and snapshot restore each emit it once themselves.
+  LEGACY_OPEN_ITEM_SNAPSHOT: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {
@@ -132,6 +136,48 @@ function getTenantIdFromContext(): string | undefined {
 }
 
 type RealtimeEmitter = Pick<DashboardRealtimeService, 'emitEntityUpdated'>;
+
+/** Sends one event, or holds it back until the surrounding transaction committed; `dedupeKey` collapses repeats. */
+function dispatchEntityUpdated(
+  dashboardRealtime: RealtimeEmitter,
+  tenantId: string,
+  dedupeKey: string,
+  payload: EmitDashboardEntityUpdatedInput,
+) {
+  if (flushedDuringWrite.getStore()?.has(dedupeKey)) {
+    return;
+  }
+  const send = () => dashboardRealtime.emitEntityUpdated(tenantId, payload);
+  const pending = pendingDashboardRealtimeEmits.getStore();
+  if (pending) {
+    pending.set(dedupeKey, send);
+    return;
+  }
+  send();
+}
+
+/** Tells open capacity views of the tenant to reload after a write that changes available hours (AUT-3829). */
+function emitCapacityChanged(
+  dashboardRealtime: RealtimeEmitter,
+  model: string,
+  result: unknown,
+) {
+  const tenantId = getTenantIdFromContext();
+  if (
+    !tenantId ||
+    !changesWorkshopCapacity(model, result) ||
+    DashboardRealtimeDeferStorage.isDeferred() ||
+    SideEffectGuard.isDryRun()
+  ) {
+    return;
+  }
+  dispatchEntityUpdated(
+    dashboardRealtime,
+    tenantId,
+    `${tenantId}:WORKSHOP_CAPACITY`,
+    { type: 'WORKSHOP_CAPACITY', action: 'UPDATED', bulk: true },
+  );
+}
 
 /** Ids and sites resolved by the extension for the write, when the write result alone cannot name them. */
 type ResolvedRealtime = {
@@ -198,6 +244,7 @@ export function emitRealtimeForOperation(
   resolved?: ResolvedRealtime,
 ) {
   const action = actionOverride ?? operationToAction(operation);
+  emitCapacityChanged(dashboardRealtime, model, result);
   if (DashboardRealtimeDeferStorage.isDeferred()) {
     return;
   }
@@ -212,7 +259,6 @@ export function emitRealtimeForOperation(
     return;
   }
 
-  const pending = pendingDashboardRealtimeEmits.getStore();
   const emit: EmitFn = (scoped) => {
     const payload = withRequestSiteScope(type, scoped);
     if (!payload) {
@@ -220,16 +266,7 @@ export function emitRealtimeForOperation(
       return;
     }
     const dedupeKey = `${tenantId}:${type}:${action}:${payload.siteId ?? ''}:${payload.entityId ?? 'bulk'}`;
-    if (flushedDuringWrite.getStore()?.has(dedupeKey)) {
-      return;
-    }
-    if (pending) {
-      pending.set(dedupeKey, () =>
-        dashboardRealtime.emitEntityUpdated(tenantId, payload),
-      );
-      return;
-    }
-    dashboardRealtime.emitEntityUpdated(tenantId, payload);
+    dispatchEntityUpdated(dashboardRealtime, tenantId, dedupeKey, payload);
   };
 
   if (resolved?.targets) {
@@ -619,6 +656,7 @@ export function createDashboardRealtimeExtension(
               recordDryRunCreates(model, args.data);
             }
             emitCreatedStockRows(dashboardRealtime, model, args.data);
+            emitCapacityChanged(dashboardRealtime, model, result);
             return result;
           },
           update: emitAfterQuery(dashboardRealtime, 'update', client),
@@ -627,7 +665,9 @@ export function createDashboardRealtimeExtension(
           deleteMany: emitAfterQuery(dashboardRealtime, 'deleteMany', client),
           async upsert({ model, args, query }) {
             if (!SideEffectGuard.isDryRun() && !realtimeTypeFor(model)) {
-              return query(args);
+              const unmapped = await query(args);
+              emitCapacityChanged(dashboardRealtime, model, unmapped);
+              return unmapped;
             }
             const ctx = readContext(
               Prisma.getExtensionContext(this),

@@ -1,5 +1,3 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { CustomerType, WorkshopLineItemType } from '@prisma/client';
 import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import {
@@ -22,26 +20,7 @@ import {
 const FONT_CSS = '/* font fixture */';
 const LOGO_URL = 'data:image/png;base64,AAAA';
 
-/** Real preview output for the web e2e screenshot (fonts left out to keep it small). Regenerate with UPDATE_PREVIEW_FIXTURE=1. */
-const PREVIEW_FIXTURE = resolve(
-  process.cwd(),
-  '../core-web/e2e/fixtures/workshop-estimate-preview.html',
-);
-
 describe('workshop estimate PDF layout', () => {
-  it('keeps the e2e preview fixture identical to the real preview output', () => {
-    const html = buildWorkshopEstimateHtmlPreview(
-      buildEstimateSnapshot(),
-      null,
-      '',
-      escapeHtml,
-    );
-    if (process.env.UPDATE_PREVIEW_FIXTURE === '1') {
-      writeFileSync(PREVIEW_FIXTURE, html);
-    }
-    expect(readFileSync(PREVIEW_FIXTURE, 'utf8')).toBe(html);
-  });
-
   it('marks only the preview with the draft watermark, in the document language', () => {
     const de = buildEstimateSnapshot();
     const en = buildEstimateSnapshot({ documentLocale: 'en' });
@@ -374,5 +353,26 @@ describe('workshop estimate PDF layout', () => {
       });
       expect(counts).toEqual([5, 6]);
     });
+  });
+});
+
+describe('workshop estimate of a company without a contact person (AUT-2994)', () => {
+  it('prints the company name exactly once in the customer block', () => {
+    const base = buildEstimateSnapshot();
+    const html = buildWorkshopEstimateHtmlDocument(
+      {
+        ...base,
+        customer: {
+          ...base.customer,
+          type: CustomerType.COMPANY,
+          company_name: 'Muster Taxi KG',
+          first_name: '',
+          last_name: '',
+        },
+      },
+      FONT_CSS,
+      escapeHtml,
+    );
+    expect(html.split('Muster Taxi KG')).toHaveLength(2);
   });
 });

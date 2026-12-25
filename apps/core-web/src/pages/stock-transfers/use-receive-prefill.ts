@@ -3,6 +3,7 @@ import { useInventoryItem } from '@/api/inventory'
 import type { StorageLocation } from '@/api/locations'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { presetReceiveBin } from '@/components/inventory/default-bin'
+import { formatQuantityInput } from '@/lib/format'
 import { outstandingQty } from './stock-transfer-progress'
 import type { TransferLineInputs } from './use-stock-transfer-detail'
 
@@ -23,7 +24,7 @@ export function useReceivePrefill(
   const openQty = outstandingQty(line)
 
   useEffect(() => {
-    if (qtyUntouched && openQty > 0) setReceiveQty(line.id, String(openQty))
+    if (qtyUntouched && openQty > 0) setReceiveQty(line.id, formatQuantityInput(openQty))
   }, [qtyUntouched, openQty, line.id, setReceiveQty])
 
   useEffect(() => {

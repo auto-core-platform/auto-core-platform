@@ -54,7 +54,7 @@ export class HrWorkdayService {
   ) {}
 
   async loadTenantCalendar(tenantId: string): Promise<TenantCalendarData> {
-    const settings = await this.settingsService.getOrCreateSettings(tenantId);
+    const settings = await this.settingsService.readSettings(tenantId);
     const holidays = settings.id
       ? await this.prisma.workshopHoliday.findMany({
           where: {

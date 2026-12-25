@@ -199,6 +199,7 @@ describe('DataImportSettingsTab characterization', () => {
         entityLabels.VENDOR,
         entityLabels.PART,
         entityLabels.TYRE_SET,
+        entityLabels.LEGACY_OPEN_ITEM,
       ])
       expect(entityLabels.VEHICLE_PARTY).toBeTruthy()
       expect(entityLabels.VEHICLE_DUE_DATE).toBeTruthy()
@@ -383,7 +384,7 @@ describe('DataImportSettingsTab characterization', () => {
       fireEvent.click(screen.getByRole('button', { name: di.upload.continue }))
       await screen.findByText(di.mapping.title)
 
-      expect(mappingTriggerFor('external_id')).toHaveTextContent('—')
+      expect(mappingTriggerFor('external_id', 'vehicle')).toHaveTextContent('—')
     })
 
     it('sends the source system typed by the user with the dry run', async () => {
@@ -424,6 +425,7 @@ describe('DataImportSettingsTab characterization', () => {
       expect(screen.getByText(di.source.templateFields.replace('{{fields}}', 'Kunden-Nr'))).toBeInTheDocument()
       expect(screen.getByText(di.source.templateRequired.replace('{{fields}}', 'Kunden-Nr'))).toBeInTheDocument()
       expect(screen.getByText(di.source.templateAllowedValues)).toBeInTheDocument()
+      expect(screen.getByText(di.source.allowedValues.CUSTOMER)).toBeInTheDocument()
       expect(screen.getByText(di.source.templateDateFormat)).toBeInTheDocument()
     })
 
@@ -461,7 +463,7 @@ describe('DataImportSettingsTab characterization', () => {
       await screen.findByText(di.mapping.title)
 
       expect(
-        screen.getByText(di.mapping.missingRequired.replace('{{fields}}', 'external_id')),
+        screen.getByText(di.mapping.missingRequired.replace('{{fields}}', 'Kunden-Nr')),
       ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: di.mapping.runDryRun })).toBeDisabled()
     })

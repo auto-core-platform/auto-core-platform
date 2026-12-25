@@ -53,6 +53,15 @@ describe('AUT-2584: error params contract', () => {
     expect(message).not.toContain('{{')
   })
 
+  it.each([
+    ['de', 'Forderungen € 15.759,36, Guthaben € 250,00'],
+    ['en', 'receivables € 15.759,36, credits € 250,00'],
+  ] as const)('WHEN the erasure is refused in %s THEN the amounts read like prices (AUT-2819)', async (lang, expected) => {
+    await changeUiLanguage(lang)
+    const data = { code: 'CUSTOMER_ERASURE_BLOCKED', count: 3, totalAmount: '15759.36', totalCredit: '250.00', currency: 'EUR' }
+    expect(translateApiError({ response: { status: 409, data } })?.replace(/\u00a0/g, ' ')).toContain(expected)
+  })
+
   it('WHEN a field issue code has a limit THEN the field text shows it', () => {
     expect(getFieldIssueMessage('MASTER_DATA_FIELD_TOO_LONG', { max: '32' })).toBe('Der Wert ist zu lang (max. 32 Zeichen).')
   })

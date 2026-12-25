@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   HttpCode,
   HttpStatus,
@@ -39,7 +40,7 @@ import {
   WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
   WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
-import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.js';
+import { toInlinePdf } from '../common/pdf/index.js';
 import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
@@ -60,6 +61,12 @@ import {
   RecordWorkshopOverrunNoticeDto,
   WorkshopOverrunNoticeDto,
 } from './dto/record-workshop-overrun-notice.dto.js';
+import {
+  ResolveWorkshopExtraWorkDto,
+  WorkshopExtraWorkIssuedDto,
+  WorkshopExtraWorkResolutionDto,
+} from './dto/resolve-workshop-extra-work.dto.js';
+import { WorkshopExtraWorkResolutionService } from './workshop-extra-work-resolution.service.js';
 import {
   SendWorkshopEstimateVersionDto,
   WorkshopPdfGenerationResponseDto,
@@ -117,6 +124,7 @@ export class WorkshopEstimateController {
     private readonly followUpCalls: WorkshopEstimateFollowUpCallService,
     private readonly signatures: WorkshopEstimateSignatureService,
     private readonly signatureOptions: WorkshopEstimateSignatureOptionsService,
+    private readonly extraWork: WorkshopExtraWorkResolutionService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -262,6 +270,7 @@ export class WorkshopEstimateController {
     return this.estimates.sendVersion(versionId, {
       notifyCustomerByEmail: body?.notifyCustomerByEmail === true,
       signature: body?.signature,
+      expectedTotalGross: body?.expectedTotalGross,
     });
   }
 
@@ -315,6 +324,23 @@ export class WorkshopEstimateController {
     return this.overrunNotices.recordNotice(id, body);
   }
 
+  /** AUT-4400: issued parts that limiting cannot remove, and whether they can move to another cost bearer. */
+  @Get('orders/:id/extra-work-resolution')
+  @ApiOkResponse({ type: WorkshopExtraWorkIssuedDto })
+  findIssuedExtraWork(@Param('id', ResourceIdPipe) id: string) {
+    return this.extraWork.findIssued(id);
+  }
+
+  /** AUT-3871: limit the order to the approved amount, or record that the customer agreed to the extra work. */
+  @Post('orders/:id/extra-work-resolution')
+  @ApiCreatedResponse({ type: WorkshopExtraWorkResolutionDto })
+  resolveExtraWork(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() body: ResolveWorkshopExtraWorkDto,
+  ) {
+    return this.extraWork.resolve(id, body);
+  }
+
   @Post('estimates/:versionId/pdf')
   @ApiCreatedResponse({ type: WorkshopPdfGenerationResponseDto })
   async requestPdf(@Param('versionId', ResourceIdPipe) versionId: string) {
@@ -351,11 +377,13 @@ export class WorkshopEstimateController {
     await servePdfDownload(this.estimates, versionId, res);
   }
 
-  /** Watermarked HTML preview of a DRAFT. Read-only: nothing is stored or frozen, and no browser is involved. */
+  /** Watermarked PDF preview of a DRAFT. Read-only: nothing is stored or frozen, and no browser is involved. */
   @Get('estimates/:versionId/preview')
   @UseGuards(WorkshopEstimatePreviewThrottlerGuard)
-  @ApiOkResponse({ type: WorkshopEstimatePreviewDto })
-  getPreview(@Param('versionId', ResourceIdPipe) versionId: string) {
-    return this.estimates.getDraftPreview(versionId);
+  @Header('Cache-Control', 'no-store')
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async getPreview(@Param('versionId', ResourceIdPipe) versionId: string) {
+    return toInlinePdf(await this.estimates.getDraftPreview(versionId));
   }
 }

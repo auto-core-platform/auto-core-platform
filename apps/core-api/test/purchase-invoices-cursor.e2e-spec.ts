@@ -100,6 +100,7 @@ describe('Purchase invoices cursor list (AUT-960 e2e)', () => {
       due_date?: Date;
       invoice_date?: Date;
       status?: PurchaseInvoiceStatus;
+      total_amount?: number;
       vendor_id?: string;
       vendor_invoice_number?: string;
     }>,
@@ -113,7 +114,7 @@ describe('Purchase invoices cursor list (AUT-960 e2e)', () => {
         status: row.status ?? PurchaseInvoiceStatus.DRAFT,
         invoice_date: row.invoice_date ?? new Date(Date.UTC(2026, 0, 1)),
         due_date: row.due_date ?? new Date(Date.UTC(2026, 1, 1)),
-        total_amount: 100,
+        total_amount: row.total_amount ?? 100,
         ...(row.createdAt ? { createdAt: row.createdAt } : {}),
       })),
     });
@@ -214,6 +215,74 @@ describe('Purchase invoices cursor list (AUT-960 e2e)', () => {
         expect(decoded?.sv).toBe(dueById.get(decoded!.id));
       }
     }
+  });
+
+  // Regression (AUT-3254): the offset list must order by vendor name, total and status over all pages.
+  it('WHEN the offset list is sorted by vendor, total or status THEN the order holds across pages', async () => {
+    const amounts = [300, 120, 763.2, 90, 1000, 120, 5];
+    const statuses = [
+      PurchaseInvoiceStatus.POSTED,
+      PurchaseInvoiceStatus.DRAFT,
+      PurchaseInvoiceStatus.PAID,
+    ];
+    await seedBills(
+      amounts.map((total_amount, index) => ({
+        total_amount,
+        status: statuses[index % statuses.length],
+        vendor_id: index % 2 ? otherVendorId : vendorId,
+        vendor_invoice_number: `ER-SORT-${index}`,
+      })),
+    );
+    type Row = {
+      id: string;
+      status: PurchaseInvoiceStatus;
+      total_amount: string;
+      vendor: { name: string };
+    };
+    async function allPages(query: Record<string, string>) {
+      const rows: Row[] = [];
+      for (const page of ['1', '2', '3', '4']) {
+        const res = await request(app.getHttpServer())
+          .get(BILLS)
+          .query({ ...query, page, pageSize: '2' })
+          .set('Authorization', bearer)
+          .expect(200);
+        rows.push(...(res.body.data as Row[]));
+      }
+      expect(new Set(rows.map((row) => row.id)).size).toBe(amounts.length);
+      return rows;
+    }
+    const byStatus: PurchaseInvoiceStatus[] = [
+      PurchaseInvoiceStatus.DRAFT,
+      PurchaseInvoiceStatus.POSTED,
+      PurchaseInvoiceStatus.PAID,
+    ];
+    const sorts: Array<[string, (row: Row) => number | string]> = [
+      ['total_amount', (row) => Number(row.total_amount)],
+      ['vendor.name', (row) => row.vendor.name],
+      ['status', (row) => byStatus.indexOf(row.status)],
+    ];
+
+    for (const [sortBy, value] of sorts) {
+      for (const order of ['asc', 'desc']) {
+        const values = (await allPages({ sortBy, order })).map(value);
+        const ascending = [...values].sort((a, b) =>
+          a < b ? -1 : a > b ? 1 : 0,
+        );
+        expect(values).toEqual(
+          order === 'asc' ? ascending : [...ascending].reverse(),
+        );
+      }
+    }
+
+    const filtered = await allPages({
+      sortBy: 'total_amount',
+      order: 'desc',
+      search: 'ER-SORT',
+    });
+    expect(filtered.map((row) => Number(row.total_amount))).toEqual(
+      [...amounts].sort((a, b) => b - a),
+    );
   });
 
   // Regression: an uncapped or off-by-one probe reports 1000 as capped or 1001 as exact.

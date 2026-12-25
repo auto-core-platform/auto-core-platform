@@ -129,6 +129,14 @@ try {
   killListenersOnPort(Number(apiPort))
   killListenersOnPort(Number(webPort))
 
+  // Installs the Typst toolchain alongside the build: the job has a time limit. The seed's Jest
+  // global setup takes the same lock, so it waits for this run and repairs it if it failed.
+  spawn(
+    process.execPath,
+    ['--input-type=module', '-e', "import setup from './test/typst-global-setup.mjs'; await setup()"],
+    { cwd: apiRoot, stdio: 'inherit' },
+  )
+
   run('npm', ['run', 'build', '--workspace=core-api'], repoRoot)
 
   run('npm', ['exec', '--', 'prisma', 'migrate', 'deploy'], apiRoot, {
@@ -156,6 +164,8 @@ try {
     E2E_FULLSTACK_IN_MEMORY_PDF: 'true',
     // Check-in uploads need a bucket name; the in-memory seam keeps the bytes (AUT-2718).
     WORKSHOP_MEDIA_BUCKET: 'e2e-fullstack-workshop-media',
+    // The legacy open items journey imports CSV files: keep them on disk, no cloud storage (AUT-2985).
+    IMPORT_UPLOAD_STORAGE: 'local',
     // Check-in completion hashes device evidence with this key (fixed test value, no secret).
     SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     FRONTEND_URL: `http://127.0.0.1:${webPort}`,
@@ -189,6 +199,8 @@ try {
       'test',
       '-c',
       'playwright.fullstack.config.ts',
+      // For example --shard=1/2 in CI.
+      ...process.argv.slice(2),
     ],
     {
       cwd: webRoot,

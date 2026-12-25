@@ -31,10 +31,11 @@ const DEFAULT_CALENDAR_HOURS: readonly CalendarOpeningHour[] =
     is_closed: h.isClosed,
   }));
 
-function findHoliday(
+/** The one-off holiday of the date, else the yearly one. */
+export function findHoliday<T extends CalendarHoliday>(
   isoDate: string,
-  holidays: readonly CalendarHoliday[],
-): CalendarHoliday | undefined {
+  holidays: readonly T[],
+): T | undefined {
   const { year, month, day } = parseLocalDate(isoDate);
   const oneOff = holidays.find(
     (h) =>

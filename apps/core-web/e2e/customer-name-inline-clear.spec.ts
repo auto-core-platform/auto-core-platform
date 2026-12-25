@@ -1,7 +1,10 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { mockDetailPageSections } from './utils/detail-page-defaults';
 import { createMockCustomerDetailResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
+import { openContactMore } from './utils/open-contact-more';
+import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 
 /**
  * AUT-2228/AUT-2372: clearing a name of a private customer inline names the reason at the field.
@@ -22,16 +25,9 @@ async function mockCustomer(page: Page, reply: PatchReply = () => null) {
     type: 'PRIVATE',
   };
   const patches: Record<string, unknown>[] = [];
-  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
-    }),
-  );
+  await mockScopeContextHandshake(page);
+  // An unmocked side section fails and shows its own "Erneut versuchen".
+  await mockDetailPageSections(page, `/customers/${CUSTOMER_ID}`);
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -59,11 +55,11 @@ for (const viewport of VIEWPORTS) {
       const consoleErrors: string[] = [];
       const pageErrors: string[] = [];
       page.on('console', (message) => {
-        // The unmocked dev proxy (ECONNREFUSED) is not part of this flow; only app-side errors count.
-        if (message.type() === 'error' && !message.text().includes('Failed to load resource')) consoleErrors.push(message.text());
+        if (message.type() === 'error') consoleErrors.push(message.text());
       });
       page.on('pageerror', (error) => pageErrors.push(error.message));
       await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
 
       await page.getByRole('button', { name: 'Klaus', exact: true }).click();
       const first = page.getByLabel(DE_CUSTOMERS.detail.aria.firstName);
@@ -91,6 +87,7 @@ for (const viewport of VIEWPORTS) {
         body: { statusCode: 400, code: 'CUSTOMER_NAME_REQUIRED', message: 'first_name and last_name are required', field: 'last_name' },
       }));
       await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
 
       await page.getByRole('button', { name: 'Kombi', exact: true }).click();
       const last = page.getByLabel(DE_CUSTOMERS.detail.aria.lastName);
@@ -110,6 +107,7 @@ for (const viewport of VIEWPORTS) {
     test('a successful save closes the earlier failure toast', async ({ page }, testInfo) => {
       await mockCustomer(page, (attempt) => (attempt === 1 ? { status: 500, body: { statusCode: 500, message: 'boom' } } : null));
       await page.goto(`/customers/${CUSTOMER_ID}`);
+      await openContactMore(page);
 
       await page.getByRole('button', { name: 'Kombi', exact: true }).click();
       const last = page.getByLabel(DE_CUSTOMERS.detail.aria.lastName);

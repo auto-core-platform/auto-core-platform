@@ -6,6 +6,8 @@ import { CreateSiteMembershipDto } from './dto/site.dto.js';
 import { assertSiteInTenant, assertTenantAdmin } from './site.authorization.js';
 import { validateSiteMembershipCreateInput } from './site.validator.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
+import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
+import { assertSiteRemovalAllowed } from './site-removal.guard.js';
 
 @Injectable()
 export class SiteMembershipService {
@@ -88,7 +90,15 @@ export class SiteMembershipService {
       throw new NotFoundException('Site membership not found');
     }
 
+    const caller = this.tenantContext.getAuthenticatedUser();
     const user = await this.prisma.$transaction(async (tx) => {
+      await acquireTenantAuthorizationLock(tx, tenantId);
+      await assertSiteRemovalAllowed(tx, {
+        tenantId,
+        userId,
+        caller: { userId: caller?.userId ?? '', role: caller?.role ?? '' },
+        removedSiteIds: [siteId],
+      });
       await tx.siteMembership.delete({ where: { id: membership.id } });
       await advanceScopeEpoch(tx, {
         kind: 'member',

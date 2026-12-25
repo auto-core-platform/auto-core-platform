@@ -1,16 +1,17 @@
 /**
- * Playwright PDF render + golden output verification inside the pdf-worker image (CI smoke).
- * Uses the image-bundled Chromium under PLAYWRIGHT_BROWSERS_PATH and compiled dist/ renderers.
- * `pdf-worker-image-golden.json` matches the baseline captured from `origin/main` (`mcr.microsoft.com/playwright:v1.65.1-noble`).
+ * Typst PDF render + golden output verification inside the pdf-worker image (CI smoke),
+ * using the image-bundled toolchain under TYPST_HOME and the compiled dist/ renderers.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { PlaywrightBrowserService } from '../dist/common/services/playwright-browser.service.js';
 import { InvoicePdfRenderer } from '../dist/invoices/invoice-pdf.renderer.js';
+import { plainBranding } from '../dist/pdf-typst/typst-document.js';
+import { TypstRenderer } from '../dist/pdf-typst/typst-renderer.js';
 import { WorkshopPdfRenderer } from '../dist/workshop/workshop-pdf.renderer.js';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -210,37 +211,67 @@ async function extractPdfGoldenSummary(pdfBuffer) {
   }
 }
 
+/** The pinned Typst toolchain renders inside this image, and its sandbox has no network. */
+async function smokeTypst() {
+  const pdf = await new TypstRenderer().render({
+    tenantId: 'smoke',
+    snapshot: {
+      schema_version: 2,
+      tenant_id: 'smoke',
+      locale: 'de',
+      title: 'RE-2026-0042',
+      issued_on: '2026-04-07',
+      footer: { label: 'RE-2026-0042', page_numbers: true },
+      watermark: null,
+      branding: plainBranding(),
+      blocks: [{ type: 'text', text: '#read("/etc/passwd")' }],
+    },
+  });
+  const { pages } = await extractPdfGoldenSummary(pdf);
+  assert.ok(pages[0].text.includes('#read("/etc/passwd")'));
+  assert.ok(pages[0].text.includes('Seite 1 von 1'));
+
+  const network = spawnSync(
+    `${process.env.TYPST_HOME}/typst-sandbox`,
+    ['/bin/bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/9'],
+    { encoding: 'utf8' },
+  );
+  assert.match(network.stderr, /Operation not permitted/);
+  console.log(`pdf-worker-image-smoke: typst ok (${pdf.length} bytes)`);
+}
+
 const updateGolden = process.argv.includes('--update-golden');
 const logoPng = readFileSync(logoPath);
-const browserService = new PlaywrightBrowserService();
 
-try {
-  const invoiceRenderer = new InvoicePdfRenderer(browserService);
-  const workshopRenderer = new WorkshopPdfRenderer(browserService);
+await smokeTypst();
+const invoiceRenderer = new InvoicePdfRenderer(new TypstRenderer());
+const workshopRenderer = new WorkshopPdfRenderer(new TypstRenderer());
 
-  const invoicePdf = await invoiceRenderer.render(buildInvoiceFixture(logoPng), {
+const invoicePdf = await invoiceRenderer.render(
+  'smoke',
+  buildInvoiceFixture(logoPng),
+  {
     logoPng,
-  });
-  const workshopPdf = await workshopRenderer.render(
-    buildWorkshopOrderFixture(),
-    { documentLocale: 'de', renderMode: 'legacy' },
+  },
+);
+const workshopPdf = await workshopRenderer.render(buildWorkshopOrderFixture(), {
+  tenantId: 'smoke',
+  documentLocale: 'de',
+  renderMode: 'legacy',
+});
+
+const actual = {
+  invoice: await extractPdfGoldenSummary(invoicePdf),
+  workshopOrder: await extractPdfGoldenSummary(workshopPdf),
+};
+
+if (updateGolden) {
+  writeFileSync(goldenPath, `${JSON.stringify(actual, null, 2)}\n`, 'utf8');
+  console.log(`pdf-worker-image-smoke: updated golden at ${goldenPath}`);
+} else {
+  const expected = JSON.parse(readFileSync(goldenPath, 'utf8'));
+  assert.deepStrictEqual(actual, expected);
+  console.log(
+    `pdf-worker-image-smoke: ok (invoice ${invoicePdf.length} bytes / ${actual.invoice.numPages} page(s), workshopOrder ${workshopPdf.length} bytes / ${actual.workshopOrder.numPages} page(s))`,
   );
-
-  const actual = {
-    invoice: await extractPdfGoldenSummary(invoicePdf),
-    workshopOrder: await extractPdfGoldenSummary(workshopPdf),
-  };
-
-  if (updateGolden) {
-    writeFileSync(goldenPath, `${JSON.stringify(actual, null, 2)}\n`, 'utf8');
-    console.log(`pdf-worker-image-smoke: updated golden at ${goldenPath}`);
-  } else {
-    const expected = JSON.parse(readFileSync(goldenPath, 'utf8'));
-    assert.deepStrictEqual(actual, expected);
-    console.log(
-      `pdf-worker-image-smoke: ok (invoice ${invoicePdf.length} bytes / ${actual.invoice.numPages} page(s), workshopOrder ${workshopPdf.length} bytes / ${actual.workshopOrder.numPages} page(s))`,
-    );
-  }
-} finally {
-  await browserService.onModuleDestroy();
 }

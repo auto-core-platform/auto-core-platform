@@ -3,7 +3,10 @@ import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 
 /** Open and overdue payables of one supplier (AUT-1841). Amounts are 2-decimal strings. */
 export class VendorPayablesDto {
-  @ApiProperty({ description: 'Open amount of all posted bills' })
+  @ApiProperty({
+    description:
+      'Open amount of all posted bills minus the open supplier credit; negative = credit balance',
+  })
   open_amount!: string;
 
   @ApiProperty({ description: 'Part of the open amount past its due date' })
@@ -14,6 +17,11 @@ export class VendorPayablesDto {
 
   @ApiProperty()
   overdue_count!: number;
+
+  @ApiProperty({
+    description: 'Supplier credit not yet offset, already subtracted',
+  })
+  credit_amount!: string;
 }
 
 export class VendorPayablesRowDto extends VendorPayablesDto {

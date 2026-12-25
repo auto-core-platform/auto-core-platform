@@ -58,9 +58,24 @@ export function canLiftCustomerLegacyRestriction(access: Access | null | undefin
   return can(access, 'customer.update') && can(access, 'invoice.issue')
 }
 
-/** Mirrors list delete access: any signed-in role that can open the customer list. */
+/** Mirrors backend `customer.delete`: the list row, peek and Cmd+K delete (AUT-2826). */
 export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return can(access, 'customer.delete')
+}
+
+/** Mirrors backend `customer.create`: "new customer" button, empty state, dialog and Cmd+K (AUT-2826). */
+export function canCreateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.create')
+}
+
+/** Mirrors backend `customer.update`: without it the customer file shows its fields as text (AUT-2826). */
+export function canUpdateCustomer(access: Access | null | undefined): boolean {
+  return can(access, 'customer.update')
+}
+
+/** Mirrors backend `CustomerMergeController`: a merge removes one record, so it needs `customer.delete`. */
+export function canMergeCustomers(access: Access | null | undefined): boolean {
+  return can(access, 'customer.delete')
 }
 
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
@@ -84,6 +99,13 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
+/** An order without an invoice can be cancelled, from the draft until the invoice (AUT-3360). */
+export function isSalesOrderCancellable(
+  order: Pick<SalesOrder, 'status' | 'invoice'>,
+): boolean {
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
+}
+
 /** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
 export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
   return can(access, 'sales.order.update')
@@ -91,7 +113,7 @@ export function canUpdateSalesOrder(access: Access | null | undefined): boolean 
 
 /** True while at least one line still holds picked stock on the pick location. */
 export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
-  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
@@ -312,6 +334,20 @@ export function canManageVehicleParties(access: Access | null | undefined): bool
   return can(access, 'vehicle.party.manage')
 }
 
+/** Who may enter a recall or campaign by hand. */
+export function canCreateVehicleCampaign(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.campaign.create')
+}
+
+/** Art. 15 and Art. 20 downloads: admins only, as the API enforces. */
+export function canExportCustomerData(access: Access | null | undefined): boolean {
+  return can(access, 'customer.gdpr_export')
+}
+
+export function canEraseCustomerData(access: Access | null | undefined): boolean {
+  return can(access, 'customer.erase')
+}
+
 /** Who may read the consent ledger and the privacy declaration card. */
 export function canReadCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.read')
@@ -320,6 +356,16 @@ export function canReadCustomerConsent(access: Access | null | undefined): boole
 /** Same roles as the customer consent ledger. */
 export function canManageCustomerConsent(access: Access | null | undefined): boolean {
   return can(access, 'customer.consent.record')
+}
+
+/** Lifting an Art. 21 objection is for owner and admin only. */
+export function canLiftCustomerPrivacyObjection(access: Access | null | undefined): boolean {
+  return can(access, 'customer.privacy_objection.lift')
+}
+
+/** Publishing the privacy declaration templates that hold the consent texts (AUT-2832). */
+export function canManagePrivacyTemplates(access: Access | null | undefined): boolean {
+  return can(access, 'settings.integrations.autosign.manage') && canManageCustomerConsent(access)
 }
 
 /** Creating an employee follows `employee.create`, independent of leave management. */
@@ -400,6 +446,11 @@ export function canUpdateVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.update')
 }
 
+/** Mirrors backend `vendor.bank.manage`: IBAN and BIC of a vendor, masked without it (AUT-3702). */
+export function canManageVendorBank(access: Parameters<typeof canUpdateVendor>[0]) {
+  return can(access, 'vendor.bank.manage')
+}
+
 /** Mirrors backend `vendor.delete`. */
 export function canDeleteVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.delete')
@@ -415,7 +466,29 @@ export function canWriteTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.update')
 }
 
-/** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). TECH can only measure. */
+/** Einlagern, Auslagern, Umlagern and Entsorgen of an existing set; TECH holds the first three (AUT-4182). */
+export function canCheckInTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.check_in')
+}
+
+export function canCheckOutTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.check_out')
+}
+
+export function canMoveTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.move')
+}
+
+export function canDisposeTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.dispose')
+}
+
+/** Billing the storage fee: desk work, not part of the technician's Einlagern (AUT-4159, AUT-4182). */
+export function canBillTyreStorageFee(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.update')
+}
+
+/** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). Not for TECH. */
 export function canCreateTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
 }
@@ -425,9 +498,9 @@ export function canReadTyreSetsByCustomer(access: Access | null | undefined): bo
   return can(access, 'tyre.set.read')
 }
 
-/** Sign and generate the Einlagerungsschein (same permission as Einlagern). */
+/** Sign and generate the Einlagerungsschein: desk work, not part of the technician's Einlagern (AUT-4182). */
 export function canGenerateTyreReceipt(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.check_in')
+  return can(access, 'tyre.set.update')
 }
 
 /** Download and reprint of a generated Einlagerungsschein; TECH gets 403 (AUT-2493). */

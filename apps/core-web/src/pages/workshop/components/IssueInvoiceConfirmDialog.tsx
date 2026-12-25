@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { InvoiceNumberSettingsLink } from '@/components/sales/InvoiceNumberSettingsLink'
+import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { formatCurrency } from '@/lib/utils'
 import type { Invoice } from '@/api/types'
 import {
@@ -34,6 +36,10 @@ interface IssueInvoiceConfirmDialogProps {
   isIssuing: boolean
   /** Customer fields the server named as missing after a failed issue (422 CUSTOMER_IDENTITY_INCOMPLETE). */
   missingFields?: MissingCustomerField[]
+  /** Set after an issue refused because the next number is already used. */
+  numberTaken?: InvoiceNumberTakenNotice | null
+  /** Status of the order's loaner; a car that is still out is asked about before invoicing. */
+  loanerStatus?: string
   onCancel: () => void
   onConfirm: () => void
 }
@@ -60,6 +66,8 @@ export function IssueInvoiceConfirmDialog({
   totals,
   isIssuing,
   missingFields = [],
+  numberTaken,
+  loanerStatus,
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
@@ -81,6 +89,9 @@ export function IssueInvoiceConfirmDialog({
           <SummaryRow label={t('workshop:checkoutSummary.vat')} value={formatCurrency(totals.tax)} />
           <SummaryRow label={t('workshop:estimateList.columns.total')} value={formatCurrency(totals.gross)} strong />
         </dl>
+        {loanerStatus === 'HANDED_OVER' && (
+          <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
+        )}
         {missingFields.length > 0 && (
           <Alert variant='destructive' data-testid='issue-confirm-customer-incomplete' className='space-y-2'>
             <p>
@@ -98,6 +109,12 @@ export function IssueInvoiceConfirmDialog({
                   : t('workshop:issueConfirm.openCustomer')}
               </Link>
             )}
+          </Alert>
+        )}
+        {numberTaken && (
+          <Alert variant='destructive' data-testid='issue-confirm-number-taken' className='space-y-2'>
+            <p>{numberTaken.message}</p>
+            <InvoiceNumberSettingsLink to={numberTaken.settingsPath} />
           </Alert>
         )}
         <AlertDialogFooter>

@@ -90,13 +90,13 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.goto('/finance/accounting-export-readiness')
     await page.waitForLoadState('networkidle')
 
-    // Short status line; the header settings button is the single settings action and stays 44px
+    // Short status line; the header Exportprofil link is the single settings action and stays 44px
     await expect(page.getByText(DE_FINANCE.accountingExportReadiness.exportProfileDisabled)).toBeVisible()
     await expect(page.getByTestId('export-profile-gaps').getByRole('listitem')).toHaveCount(3)
     const editProfile = page.getByRole('link', { name: DE_FINANCE.accountingExportReadiness.profileGaps.editProfile })
     await expect(editProfile).toHaveAttribute('href', /subtab=accounting-export&legalEntityId=le-1/)
     expect((await editProfile.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    const settingsButton = page.getByRole('link', { name: DE_FINANCE.actions.openSettings })
+    const settingsButton = page.getByRole('link', { name: DE_FINANCE.actions.exportProfile })
     await expect(settingsButton).toBeVisible()
     expect((await settingsButton.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     // Old long text not present

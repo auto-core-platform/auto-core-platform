@@ -1,0 +1,62 @@
+{
+  "WARRANTY_CLAIM_CLOSED": {
+    "en": "Warranty claim closed.",
+    "de": "Garantieantrag geschlossen.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": {
+    "en": "Warranty claim decision date required.",
+    "de": "Entscheidungsdatum des Garantieantrags erforderlich.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_INVALID_TRANSITION": {
+    "en": "Warranty claim invalid transition.",
+    "de": "Ungültiger Statusübergang des Garantieantrags.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_IN_USE": {
+    "en": "The claim is used by a task or invoice. Unassign it first.",
+    "de": "Antrag ist einem Arbeitspaket oder einer Rechnung zugeordnet. Bitte zuerst lösen.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_LINE_ALREADY_CLAIMED": {
+    "en": "Warranty claim line already claimed.",
+    "de": "Garantiezeile wurde bereits reklamiert.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_LINE_CANCELLED": {
+    "en": "Warranty claim line cancelled.",
+    "de": "Garantiezeile storniert.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_LINE_NOT_ON_ORDER": {
+    "en": "Warranty claim line not on order.",
+    "de": "Garantiezeile gehört nicht zum Auftrag.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_LOCKED": {
+    "en": "Warranty claim locked.",
+    "de": "Garantieantrag gesperrt.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_NOT_DELETABLE": {
+    "en": "Only a draft never submitted can be deleted.",
+    "de": "Nur nie eingereichte Entwürfe sind löschbar.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN": {
+    "en": "Warranty claim order not checked in.",
+    "de": "Auftrag des Garantieantrags ist nicht eingecheckt.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_STATE_CHANGED": {
+    "en": "Warranty claim state changed.",
+    "de": "Status des Garantieantrags hat sich geändert.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": {
+    "en": "Warranty claim submission incomplete.",
+    "de": "Einreichung des Garantieantrags unvollständig.",
+    "public": true
+  }
+}

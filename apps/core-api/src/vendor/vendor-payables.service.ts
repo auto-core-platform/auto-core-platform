@@ -3,7 +3,12 @@ import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
-import { openAmount } from '../purchase/purchase-invoice-payment.helpers.js';
+import {
+  ACTIVE_REVERSALS_INCLUDE,
+  NOT_REVERSED_WHERE,
+  openAmount,
+} from '../purchase/purchase-invoice-payment.helpers.js';
+import { remainingCredit } from '../purchase/vendor-credit-note.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -74,9 +79,32 @@ export function sumPayablesByVendor(
   return byVendor;
 }
 
-function toPayables(totals: Totals | undefined) {
+type CreditInput = {
+  vendor_id: string;
+  total_amount: Prisma.Decimal.Value;
+  offsets: PayableInput['payments'];
+};
+
+/** Supplier credit not yet offset, per vendor (AUT-2779). */
+export function sumCreditByVendor(
+  rows: readonly CreditInput[],
+): Map<string, Decimal> {
+  const byVendor = new Map<string, Decimal>();
+  for (const row of rows) {
+    const remaining = remainingCredit(row.total_amount, row.offsets);
+    if (remaining.lte(0)) continue;
+    byVendor.set(
+      row.vendor_id,
+      remaining.plus(byVendor.get(row.vendor_id) ?? 0),
+    );
+  }
+  return byVendor;
+}
+
+function toPayables(totals: Totals | undefined, credit = new Decimal(0)) {
   return {
-    open_amount: (totals?.open ?? new Decimal(0)).toFixed(2),
+    open_amount: (totals?.open ?? new Decimal(0)).minus(credit).toFixed(2),
+    credit_amount: credit.toFixed(2),
     overdue_amount: (totals?.overdue ?? new Decimal(0)).toFixed(2),
     open_count: totals?.openCount ?? 0,
     overdue_count: totals?.overdueCount ?? 0,
@@ -106,6 +134,7 @@ export class VendorPayablesService {
       where: {
         tenant_id: tenantId,
         status: 'POSTED',
+        ...NOT_REVERSED_WHERE,
         ...(vendorId ? { vendor_id: vendorId } : {}),
       },
       select: {
@@ -121,21 +150,51 @@ export class VendorPayablesService {
     });
   }
 
-  /** Open and overdue amount of one supplier over all of its posted bills. */
-  async forVendor(vendorId: string, now = new Date()) {
-    const tenantId = await this.tenantIdOfVendor(vendorId);
-    const rows = await this.postedBills(tenantId, vendorId);
-    return toPayables(sumPayablesByVendor(rows, now).get(vendorId));
+  private creditNotes(tenantId: string, vendorId?: string) {
+    return this.prisma.vendorCreditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        ...(vendorId ? { vendor_id: vendorId } : {}),
+      },
+      select: {
+        vendor_id: true,
+        total_amount: true,
+        offsets: {
+          where: { tenant_id: tenantId, cancelled_at: null },
+          select: { amount: true, discount_amount: true },
+        },
+      },
+    });
   }
 
-  /** One row per supplier that has an open amount, for the supplier list columns. */
+  /** Open and overdue amount of one supplier over all of its posted bills, net of its credit. */
+  async forVendor(vendorId: string, now = new Date()) {
+    const tenantId = await this.tenantIdOfVendor(vendorId);
+    const [rows, credits] = await Promise.all([
+      this.postedBills(tenantId, vendorId),
+      this.creditNotes(tenantId, vendorId),
+    ]);
+    return toPayables(
+      sumPayablesByVendor(rows, now).get(vendorId),
+      sumCreditByVendor(credits).get(vendorId),
+    );
+  }
+
+  /** One row per supplier with an open amount or an open credit, for the supplier list columns. */
   async byVendor(now = new Date()) {
     const tenantId = await this.tenantContext.getTenantId();
-    const rows = await this.postedBills(tenantId);
-    return [...sumPayablesByVendor(rows, now)].map(([vendor_id, totals]) => ({
-      vendor_id,
-      ...toPayables(totals),
-    }));
+    const [rows, credits] = await Promise.all([
+      this.postedBills(tenantId),
+      this.creditNotes(tenantId),
+    ]);
+    const totals = sumPayablesByVendor(rows, now);
+    const credit = sumCreditByVendor(credits);
+    return [...new Set([...totals.keys(), ...credit.keys()])].map(
+      (vendor_id) => ({
+        vendor_id,
+        ...toPayables(totals.get(vendor_id), credit.get(vendor_id)),
+      }),
+    );
   }
 
   /** Paged bill history of one supplier; `openOnly` keeps the posted bills with an open amount. */
@@ -153,7 +212,7 @@ export class VendorPayablesService {
     const where: Prisma.PurchaseInvoiceWhereInput = {
       tenant_id: tenantId,
       vendor_id: vendorId,
-      ...(query.openOnly ? { status: 'POSTED' } : {}),
+      ...(query.openOnly ? { status: 'POSTED', ...NOT_REVERSED_WHERE } : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.purchaseInvoice.findMany({
@@ -170,6 +229,8 @@ export class VendorPayablesService {
           invoice_date: true,
           due_date: true,
           total_amount: true,
+          reverses_invoice_id: true,
+          reversals: ACTIVE_REVERSALS_INCLUDE,
           payments: {
             where: { tenant_id: tenantId, cancelled_at: null },
             select: { amount: true, discount_amount: true, cancelled_at: true },
@@ -179,17 +240,22 @@ export class VendorPayablesService {
       this.prisma.purchaseInvoice.count({ where }),
     ]);
     return {
-      data: rows.map((row) => ({
-        id: row.id,
-        invoice_number: row.invoice_number,
-        vendor_invoice_number: row.vendor_invoice_number,
-        status: row.status,
-        invoice_date: row.invoice_date,
-        due_date: row.due_date,
-        total_amount: new Decimal(row.total_amount).toFixed(2),
-        open_amount: payableOpenAmount(row).toFixed(2),
-        is_overdue: isOverdue(row, now),
-      })),
+      data: rows.map((row) => {
+        // A reversed bill and its counter-entry are settled: nothing open, never overdue (AUT-2878).
+        const settled =
+          Boolean(row.reverses_invoice_id) || row.reversals.length > 0;
+        return {
+          id: row.id,
+          invoice_number: row.invoice_number,
+          vendor_invoice_number: row.vendor_invoice_number,
+          status: row.status,
+          invoice_date: row.invoice_date,
+          due_date: row.due_date,
+          total_amount: new Decimal(row.total_amount).toFixed(2),
+          open_amount: settled ? '0.00' : payableOpenAmount(row).toFixed(2),
+          is_overdue: !settled && isOverdue(row, now),
+        };
+      }),
       meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
     };
   }

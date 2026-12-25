@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { framedPdf } from './utils/preview-frame';
+import { previewPdf } from './utils/preview-pdf';
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import deNav from '../../../locales/de/nav.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
@@ -176,6 +178,84 @@ test.describe('Legal entities seller settings', () => {
       path: '/opt/cursor/artifacts/legal-entities-seller-settings.png',
       fullPage: true,
     });
+  });
+
+  test('WHEN another admin changed the IBAN THEN a phone edit sends only the phone and keeps both (AUT-3391)', async ({
+    page,
+  }, testInfo) => {
+    const errors = trackErrors(page);
+    const corePage = new AutoCorePage(page, 'Legal Entity');
+    await mockCommonSettingsApi(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+      await route.fulfill({ json: [] });
+    });
+    const mockEntity = createMockLegalEntity({ iban: 'AT483200000012345864' });
+    let stored = mockEntity;
+    const patches: Record<string, unknown>[] = [];
+    let releaseFirstSave: () => void = () => undefined;
+    const firstSaveHeld = new Promise<void>((resolve) => {
+      releaseFirstSave = resolve;
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
+      await route.fulfill({ json: [stored] });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}`), async (route) => {
+      const payload = route.request().postDataJSON() as { phone?: string; iban?: string; email?: string };
+      patches.push(payload);
+      if (patches.length === 1) await firstSaveHeld;
+      stored = { ...stored, ...payload };
+      await route.fulfill({ json: stored });
+    });
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}/accounting-profile`),
+      async (route) => {
+        await route.fulfill({
+          json: createMockAccountingProfile({ legal_entity_id: mockEntity.id, tenant_id: mockEntity.tenant_id }),
+        });
+      },
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}/document-branding`),
+      async (route) => {
+        await route.fulfill({ json: BRANDING });
+      },
+    );
+
+    await corePage.navigate('/settings/legal-entities');
+    const iban = page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.iban, { exact: true });
+    const phone = page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.phone, { exact: true });
+    await expect(iban).toHaveValue('AT483200000012345864');
+
+    // The other admin stores a new IBAN while this page is open.
+    stored = { ...stored, iban: 'DE89370400440532013000' };
+    await phone.fill('+43 316 123456');
+    await expect.poll(() => patches.length).toBe(1);
+    // Typing goes on while the first save is still running.
+    const email = page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.email, { exact: true });
+    await email.fill('office@example.com');
+    releaseFirstSave();
+
+    await expect(iban).toHaveValue('DE89370400440532013000', { timeout: 5000 });
+    await expect.poll(() => patches.length).toBe(2);
+    await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible();
+    await expect(phone).toHaveValue('+43 316 123456');
+    await expect(email).toHaveValue('office@example.com');
+    expect(patches).toEqual([{ phone: '+43 316 123456' }, { email: 'office@example.com' }]);
+    expect(stored).toMatchObject({ iban: 'DE89370400440532013000', phone: '+43 316 123456' });
+    await iban.scrollIntoViewIfNeeded();
+    await testInfo.attach('legal-entity-partial-save-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await iban.scrollIntoViewIfNeeded();
+    await testInfo.attach('legal-entity-partial-save-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(errors).toEqual([]);
   });
 
   test('WHEN the settings UI renders THEN REQUIRED_ACP_RKSV shows as unavailable in DE and EN', async ({
@@ -690,6 +770,83 @@ test.describe('Legal entities seller settings', () => {
       });
       expect(problems).toEqual([]);
     });
+
+    const requiredCases = [
+      {
+        title: 'payment term 1414',
+        slug: 'payment-term-out-of-range',
+        label: f.paymentTermsDays,
+        value: '1414',
+        errorId: '#seller-payment-days-error',
+        message: DE_SETTINGS.legalEntities.seller.errors.paymentTermsDaysRange,
+        unsent: 'paymentTermsDays',
+      },
+      {
+        title: 'payment term empty',
+        slug: 'payment-term-empty',
+        label: f.paymentTermsDays,
+        value: '',
+        errorId: '#seller-payment-days-error',
+        message: DE_SETTINGS.legalEntities.seller.errors.paymentTermsDaysRequired,
+        unsent: 'paymentTermsDays',
+      },
+      {
+        title: 'company name empty',
+        slug: 'name-empty',
+        label: f.legalName,
+        value: '',
+        errorId: '#seller-name-error',
+        message: DE_SETTINGS.legalEntities.seller.errors.nameRequired,
+        unsent: 'name',
+      },
+    ];
+
+    for (const scenario of requiredCases) {
+      test(`AUT-3389 WHEN ${scenario.title} THEN the other fields save, the top hint shows and leaving asks`, async ({
+        page,
+      }, testInfo) => {
+        const problems = trackLeaveFlowErrors(page);
+        await mockBranding(page);
+        const patches = await openForm(page, () => ({ status: 200, body: {} }));
+
+        await page.getByLabel(scenario.label).fill(scenario.value);
+        await page.getByLabel(f.city, { exact: true }).fill('Linz');
+
+        await expect.poll(() => patches.at(-1)?.addressCity).toBe('Linz');
+        // AUT-3391: a PATCH names only changed fields; the invalid one is never among them.
+        expect(patches.filter((patch) => scenario.unsent in patch)).toEqual([]);
+        await expect(page.locator(scenario.errorId)).toHaveText(scenario.message);
+        await expect(page.getByLabel(scenario.label)).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByLabel(scenario.label)).toHaveValue(scenario.value);
+        const hint = page.getByText(DE_SETTINGS.legalEntities.seller.invalidFieldsNotSaved);
+        await expect(hint).toBeVisible();
+        await hint.scrollIntoViewIfNeeded();
+        await testInfo.attach(`legal-entity-${scenario.slug}-hint-de-1280`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+
+        await sidebarCustomers(page).click();
+        const dialog = page.getByRole('alertdialog');
+        await expect(dialog).toBeVisible();
+        await testInfo.attach(`legal-entity-${scenario.slug}-leave-dialog-de-1280`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+        await dialog.getByRole('button', { name: 'Hier bleiben' }).click();
+        await expect(dialog).toHaveCount(0);
+
+        await page.setViewportSize({ width: 375, height: 812 });
+        // Centre it: scrollIntoViewIfNeeded can leave the message behind the phone's bottom bar.
+        await page.locator(scenario.errorId).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+        await expect(page.locator(scenario.errorId)).toBeInViewport();
+        await testInfo.attach(`legal-entity-${scenario.slug}-field-de-375`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+        expect(problems).toEqual([]);
+      });
+    }
   });
 
   test.describe('AUT-1655 sections in the URL', () => {
@@ -829,6 +986,43 @@ test.describe('Legal entities seller settings', () => {
         contentType: 'image/png',
       });
       expect(problems).toEqual([]);
+    });
+
+    for (const width of [1280, 375] as const) {
+      test(`AUT-4319 WHEN the sample preview is requested (${width}px) THEN the rendered page is shown`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 });
+        const problems = trackErrors(page);
+        await mockEntities(page);
+        await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-a/document-branding/preview'), (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ pdfBase64: previewPdf([['Invoice', 'SAMPLE - NOT AN INVOICE']]).toString('base64'), warnings: [], themeHash: 'a'.repeat(64) }),
+          }),
+        );
+        await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/branding');
+        await page.getByRole('button', { name: DE_SETTINGS.documentBranding.actions.previewSample }).click();
+        const preview = page.getByTestId('document-branding-preview');
+        expect(await framedPdf(preview)).toContain('SAMPLE - NOT AN INVOICE');
+        await preview.scrollIntoViewIfNeeded();
+        await testInfo.attach(`document-branding-sample-preview-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+        expect(problems).toEqual([]);
+      });
+    }
+
+    test('AUT-4319 WHEN the sample preview cannot be rendered THEN no preview is shown', async ({ page }, testInfo) => {
+      await mockEntities(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-a/document-branding/preview'), (route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) }),
+      );
+      await new AutoCorePage(page, 'Legal Entity').navigate('/settings/legal-entities/le-a/branding');
+      const button = page.getByRole('button', { name: DE_SETTINGS.documentBranding.actions.previewSample });
+      const failed = page.waitForResponse((response) => response.url().includes('/document-branding/preview'));
+      await button.click();
+      await failed;
+      await expect(button).toBeEnabled();
+      await expect(page.getByTestId('document-branding-preview')).toHaveCount(0);
+      await testInfo.attach('document-branding-sample-preview-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN the Buchhaltung section opens THEN it shows status and a link to Finanzen with the entity', async ({

@@ -5,6 +5,7 @@ import {
   checkLoanerReturnCost,
   centsToEuroInput,
   initialReturnCostForm,
+  canInvoiceSeparately,
 } from './loaner-return-cost'
 
 const preview: LoanerReturnCostPreview = {
@@ -15,6 +16,7 @@ const preview: LoanerReturnCostPreview = {
   suggestedCents: 11700,
   fuelOut: 80,
   workshopOrderId: 'order-1',
+  customerId: 'customer-1',
   orderInvoiced: false,
   splitInvoicingEnabled: true,
 }
@@ -48,5 +50,17 @@ describe('loaner return cost', () => {
     expect(checkLoanerReturnCost({ ...base, bearer: 'WARRANTY' }, preview)).toBe('reasonRequired')
     expect(checkLoanerReturnCost({ ...base, amount: '0', reason: 'Kulanz' }, preview)).toBe('ok')
     expect(checkLoanerReturnCost({ ...base, amount: 'x' }, preview)).toBe('amountInvalid')
+  })
+})
+
+describe('canInvoiceSeparately (AUT-3985)', () => {
+  const form = { bearer: 'CUSTOMER' as const, amount: '78,00', reason: '' }
+
+  it('offers an own invoice only for a customer-borne amount that goes on no order', () => {
+    expect(canInvoiceSeparately(form, '')).toBe(true)
+    expect(canInvoiceSeparately(form, 'order-1')).toBe(false)
+    expect(canInvoiceSeparately({ ...form, bearer: 'GOODWILL' }, '')).toBe(false)
+    expect(canInvoiceSeparately({ ...form, amount: '0' }, '')).toBe(false)
+    expect(canInvoiceSeparately(null, '')).toBe(false)
   })
 })

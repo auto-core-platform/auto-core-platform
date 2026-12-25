@@ -13,40 +13,30 @@ function validEditor() {
   return hook
 }
 
-describe('useInvoiceEditor dates', () => {
-  it('is valid with customer, items and both dates', () => {
-    expect(validEditor().result.current.isValid).toBe(true)
-  })
-
-  it('is invalid while the invoice date is cleared', () => {
-    const hook = validEditor()
-    act(() => hook.result.current.setDate(null))
-    expect(hook.result.current.isValid).toBe(false)
-  })
-
-  it('is invalid while the due date is cleared', () => {
-    const hook = validEditor()
-    act(() => hook.result.current.setDueDate(null))
-    expect(hook.result.current.isValid).toBe(false)
-  })
-})
+const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000)
 
 describe('useInvoiceEditor due date', () => {
-  it('is invalid while the due date is before the invoice date', () => {
-    const hook = validEditor()
-    act(() => hook.result.current.setDate(new Date(2026, 11, 14)))
-    act(() => hook.result.current.setDueDate(new Date(2026, 11, 1)))
-    expect(hook.result.current.isValid).toBe(false)
+  it('starts empty and valid: the term counts from the issue day', () => {
+    const { result } = validEditor()
+    expect(result.current.dueDate).toBeNull()
+    expect(result.current.dueDateManual).toBe(false)
+    expect(result.current.isValid).toBe(true)
   })
 
-  it('follows the invoice date by 14 days until it was set by hand', () => {
+  it('is invalid while a due date set by hand lies before today', () => {
     const hook = validEditor()
-    act(() => hook.result.current.setDate(new Date(2026, 11, 1)))
-    expect(hook.result.current.dueDate).toEqual(new Date(2026, 11, 15))
-    expect(hook.result.current.dueDateManual).toBe(false)
-    act(() => hook.result.current.setDueDate(new Date(2026, 11, 20)))
-    act(() => hook.result.current.setDate(new Date(2026, 11, 2)))
-    expect(hook.result.current.dueDate).toEqual(new Date(2026, 11, 20))
+    act(() => hook.result.current.setDueDate(inDays(-1)))
+    expect(hook.result.current.isValid).toBe(false)
+    act(() => hook.result.current.setDueDate(inDays(0)))
+    expect(hook.result.current.isValid).toBe(true)
+    expect(hook.result.current.dueDateManual).toBe(true)
+  })
+
+  it('stays valid after a hand-set due date is cleared', () => {
+    const hook = validEditor()
+    act(() => hook.result.current.setDueDate(inDays(-1)))
+    act(() => hook.result.current.setDueDate(null))
+    expect(hook.result.current.isValid).toBe(true)
     expect(hook.result.current.dueDateManual).toBe(true)
   })
 })
@@ -97,4 +87,20 @@ describe('useInvoiceEditor restoreItem', () => {
     act(() => hook.result.current.restoreItem(only, 0))
     expect(hook.result.current.items).toHaveLength(1)
   })
+})
+
+describe('useInvoiceEditor price agreed incl. VAT (AUT-3985)', () => {
+    const line = { tempId: 'l1', description: 'Leihwagen', quantity: 7, unit_price: 29.17, gross_unit_price: 35, tax_rate: 20 }
+
+    it.each([
+        ['as stored', {}, 245],
+        ['with another net price', { unit_price: 30 }, 252],
+        ['renamed', { description: 'Leihwagen neu' }, 245.03],
+    ])('totals the line %s like the server', (_case, updates, total) => {
+        const { result } = renderHook(() => useInvoiceEditor())
+        act(() => result.current.hydrateFromSnapshot({ customer: null, dueDate: null, supplyDate: null, supplyDateTo: null, items: [line] }))
+        act(() => result.current.updateItem(0, updates))
+
+        expect(result.current.totals.total).toBeCloseTo(total, 2)
+    })
 })

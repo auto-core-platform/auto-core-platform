@@ -17,6 +17,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
 import { runAfterSave } from '@/components/document-save/runAfterSave'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
+import { holdsForInvalidDate } from '@/components/ui/date-guard'
 
 /** Message for the first reason that blocks finalizing the draft; null when it may go ahead. */
 function finalizeBlocker(draft: CreditNoteDraft, t: TFunction<'finance'>): string | null {
@@ -38,7 +39,7 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
   const finalizing = useRef(false)
 
   const handleFinalize = async () => {
-    if (!creditNote || finalizing.current) return
+    if (!creditNote || finalizing.current || holdsForInvalidDate()) return
 
     const blocker = finalizeBlocker(draft, t)
     if (blocker) {
@@ -83,6 +84,8 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
         id: creditNote.id,
         payload: { expectedVersion: draft.version },
       })
+      // Nothing left to save on a voided note.
+      draft.clearPendingSave()
       toast.success(t('creditNotes.detail.toast.voided'))
       navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', creditNote.originalInvoiceId))
     } catch (voidError: unknown) {

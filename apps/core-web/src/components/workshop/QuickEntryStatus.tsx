@@ -25,9 +25,11 @@ export function QuickEntryStatus({ qtyError, addDisabledReason, stagedLabel }: Q
       {stagedLabel && (
         <>
           <p className='mt-1 truncate text-xs text-muted-foreground'>{stagedLabel}</p>
-          <p className='text-xs font-medium text-warning' data-testid='staged-not-added'>
-            {t('taskLineEditor.notAddedYet')}
-          </p>
+          {!addDisabledReason && (
+            <p className='text-xs font-medium text-warning' data-testid='staged-not-added'>
+              {t('taskLineEditor.notAddedYet')}
+            </p>
+          )}
         </>
       )}
     </>

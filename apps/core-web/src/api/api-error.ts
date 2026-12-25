@@ -1,5 +1,5 @@
 import { i18n } from '@/lib/i18n'
-import { formatIsoDateOnlyLocalized, formatNumber, formatQuantityLocalized } from '@/lib/format'
+import { formatCurrency, formatIsoDateOnlyLocalized, formatNumber, formatQuantityLocalized } from '@/lib/format'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
 import { isRequestTimeoutError } from './request-timeout'
@@ -99,14 +99,26 @@ function pickAllowedParams(
     if (topLevel !== undefined) params[key] = topLevel
   }
 
-  return formatNumericParams(params)
+  return formatMoneyParams(formatNumericParams(params))
 }
 
 /** Odometer limits arrive as plain digit strings; show them with the UI thousand separator. */
-const NUMBER_PARAMS = ['minOdometer']
+const NUMBER_PARAMS = ['minOdometer', 'maxOdometer', 'drivenKm']
 
 /** Numeric limits: whole numbers stay plain ("max. 99999"), decimals follow the UI language ("99.999,99" / "99,999.99"). */
-const LIMIT_PARAMS = ['min', 'max', 'maxMiB']
+const LIMIT_PARAMS = ['min', 'max', 'maxMiB', 'quantity']
+
+/** Amounts ("15759.36") that come with their `currency`; shown like every other price. */
+const MONEY_PARAMS = ['totalAmount', 'totalCredit']
+
+function formatMoneyParams(params: Record<string, string>): Record<string, string> {
+  const { currency } = params
+  if (!currency || !/^[A-Z]{3}$/.test(currency)) return params
+  for (const key of MONEY_PARAMS) {
+    if (params[key]) params[key] = formatCurrency(params[key], currency)
+  }
+  return params
+}
 
 function formatNumericParams(params: Record<string, string>): Record<string, string> {
   for (const key of NUMBER_PARAMS) {
@@ -269,10 +281,9 @@ export async function fetchJsonWithAuth<T>(
   input: RequestInfo | URL,
   fallbackMessage: string,
   init?: RequestInit,
+  send: typeof fetchWithAuth = fetchWithAuth,
 ): Promise<T> {
-  const response = await (init === undefined
-    ? fetchWithAuth(input)
-    : fetchWithAuth(input, init));
+  const response = await (init === undefined ? send(input) : send(input, init));
   if (!response.ok) {
     const data = (await response.json().catch(() => undefined)) as ApiErrorBody | undefined
     const error = { status: response.status, data }

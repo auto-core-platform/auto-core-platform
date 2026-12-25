@@ -25,7 +25,6 @@ const MIGRATED_SOURCES = [
   'domain-event-store',
   'mcp/mcp.controller.ts',
   'mcp/mcp-session.service.ts',
-  'mcp/mcp-session.service.wave2.ts',
   'mechanic',
   'public-api/api-keys/tenant-api-key.service.ts',
   'settings/catalog-provider-settings.controller.ts',

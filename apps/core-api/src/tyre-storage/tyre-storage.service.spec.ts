@@ -1,4 +1,8 @@
-import { ForbiddenException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { TyreStorageService } from './tyre-storage.service.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -51,13 +55,11 @@ describe('TyreStorageService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
       },
       storageLocation: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: locationId,
-            site_id: siteId,
-            type: 'customer_storage',
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: locationId,
+          site_id: siteId,
+          type: 'customer_storage',
+        }),
       },
       tyreStorageSettings: {
         findUnique: jest.fn().mockResolvedValue({
@@ -75,6 +77,9 @@ describe('TyreStorageService', () => {
           summer_swap_day: 15,
         }),
       },
+      tyreSetDisposal: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       tyreSetSequence: {
         upsert: jest.fn().mockResolvedValue({ current: 1 }),
       },
@@ -90,14 +95,14 @@ describe('TyreStorageService', () => {
             label: data.label,
             season: data.season,
             tyre_count: data.tyre_count ?? 4,
-            rim_type: data.rim_type ?? 'NONE',
+            rim_type: data.rim_type ?? null,
             brand: data.brand ?? null,
             model: data.model ?? null,
             dimension: data.dimension ?? null,
             dot_codes: data.dot_codes ?? [],
             tread_depth_mm_json: data.tread_depth_mm_json ?? null,
             condition_notes: data.condition_notes ?? null,
-            status: data.status,
+            status: data.status ?? 'IN_STORAGE', // column default
             stored_since: data.stored_since ?? null,
             planned_swap_on: data.planned_swap_on ?? null,
             bin_label: data.bin_label ?? null,
@@ -115,14 +120,21 @@ describe('TyreStorageService', () => {
           return row;
         }),
         findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
-          return (
-            storedTyreSets.find(
-              (s) =>
-                (!where?.id || s.id === where.id) &&
-                (!where?.tenant_id || s.tenant_id === where.tenant_id) &&
-                (!where?.site_id || s.site_id === where.site_id),
-            ) ?? null
+          const row = storedTyreSets.find(
+            (s) =>
+              (!where?.id || s.id === where.id) &&
+              (!where?.tenant_id || s.tenant_id === where.tenant_id) &&
+              (!where?.site_id || s.site_id === where.site_id),
           );
+          if (!row?.storage_fee_line_item_id) return row ?? null;
+          // The relation the fee state is read from: the line's order.
+          const order = await mockPrisma.workshopOrder.findFirst({});
+          return {
+            ...row,
+            storage_fee_line: {
+              workshop_task: { workshop_order: { status: order.status } },
+            },
+          };
         }),
         updateMany: jest
           .fn()
@@ -137,7 +149,13 @@ describe('TyreStorageService', () => {
                   s.bin_label === where.bin_label),
             );
             if (!match) return { count: 0 };
-            Object.assign(match, data);
+            // Like Prisma, an undefined field leaves the column unchanged.
+            Object.assign(
+              match,
+              Object.fromEntries(
+                Object.entries(data).filter(([, value]) => value !== undefined),
+              ),
+            );
             if (data.location_id !== undefined) {
               match.location = data.location_id ? { code: 'RACK-1' } : null;
             }
@@ -326,6 +344,38 @@ describe('TyreStorageService', () => {
     });
   });
 
+  describe('rim type (AUT-4164)', () => {
+    const base = { customerId, label: 'Rims', season: 'WINTER' as const };
+
+    it.each([
+      ['nobody said', undefined, null],
+      ['tyres only', 'NONE' as const, 'NONE'],
+    ])('stores the rim type on create when %s', async (_name, sent, stored) => {
+      const set = await service.create({ ...base, rimType: sent });
+      expect(set.rimType).toBe(stored);
+    });
+
+    it('takes the rim type of a check-in and keeps it when none is sent', async () => {
+      await service.create(base);
+      const stored = await service.checkIn(setId, {
+        locationId,
+        rimType: 'STEEL',
+      });
+      expect(stored.rimType).toBe('STEEL');
+      await service.checkOut(setId, {});
+      expect((await service.checkIn(setId, { locationId })).rimType).toBe(
+        'STEEL',
+      );
+    });
+
+    it('ignores a rim type on a check-out', async () => {
+      await service.create({ ...base, rimType: 'ALLOY' });
+      await service.checkIn(setId, { locationId });
+      const out = await service.checkOut(setId, { rimType: 'STEEL' });
+      expect(out.rimType).toBe('ALLOY');
+    });
+  });
+
   describe('checkIn and checkOut lifecycle', () => {
     it('checks in a NEW tyre set into storage', async () => {
       await service.create({
@@ -366,8 +416,8 @@ describe('TyreStorageService', () => {
       afterEach(() => clock.setOverride(null));
 
       it.each([
-        ['SUMMER', '2027-10-15'],
-        ['WINTER', '2027-04-15'],
+        ['SUMMER', '2027-04-15'],
+        ['WINTER', '2027-10-15'],
       ] as const)(
         'replaces the stored plannedSwapOn on check-out of a %s set with %s',
         async (season, expected) => {
@@ -396,12 +446,12 @@ describe('TyreStorageService', () => {
         expect(
           (await mockPrisma.tyreSet.findFirst({ where: { id: setId } }))
             ?.planned_swap_on,
-        ).toEqual(new Date('2027-10-15T00:00:00Z'));
+        ).toEqual(new Date('2027-04-15T00:00:00Z'));
 
-        clock.setOverride(new Date('2027-10-20T10:00:00Z'));
+        clock.setOverride(new Date('2027-04-20T10:00:00Z'));
         const result = await service.checkIn(setId, { locationId });
 
-        expect(result.plannedSwapOn).toBe('2028-10-15');
+        expect(result.plannedSwapOn).toBe('2028-04-15');
       });
 
       it('never derives a past day from a backdated occurredAt', async () => {
@@ -416,7 +466,34 @@ describe('TyreStorageService', () => {
           occurredAt: '2026-01-10T10:00:00Z',
         });
 
-        expect(result.plannedSwapOn).toBe('2027-10-15');
+        expect(result.plannedSwapOn).toBe('2027-04-15');
+      });
+
+      it('re-derives plannedSwapOn on season change and preserves it when season is unchanged', async () => {
+        const created = await service.create({
+          customerId,
+          label: 'Set 1',
+          season: 'SUMMER',
+          locationId,
+          plannedSwapOn: '2027-05-20',
+        });
+        expect(created.plannedSwapOn).toBe('2027-05-20');
+
+        const labelOnly = await service.update(created.id, {
+          label: 'Set 1 renamed',
+          season: 'SUMMER',
+        });
+        expect(labelOnly.plannedSwapOn).toBe('2027-05-20');
+
+        const seasonChanged = await service.update(created.id, {
+          season: 'WINTER',
+        });
+        expect(seasonChanged.plannedSwapOn).toBe('2027-10-15');
+
+        const manualOverride = await service.update(created.id, {
+          plannedSwapOn: '2027-11-05',
+        });
+        expect(manualOverride.plannedSwapOn).toBe('2027-11-05');
       });
     });
 
@@ -921,19 +998,21 @@ describe('TyreStorageService', () => {
       clock.setOverride(new Date('2026-11-20T10:00:00Z'));
       mockPrisma.tyreStorageSettings.upsert.mockResolvedValue(feeSettings);
       mockPrisma.workshopOrder = {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: orderId,
-            vehicle_id: null,
-            status: 'INTAKE',
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: orderId,
+          vehicle_id: null,
+          status: 'INTAKE',
+        }),
       };
       mockPrisma.workshopTask = {
         findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
         create: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       };
-      mockPrisma.workshopTaskLineItem = { create: jest.fn() };
+      mockPrisma.workshopTaskLineItem = {
+        create: jest.fn().mockResolvedValue({ id: 'line-1' }),
+      };
+      mockPrisma.invoice = { findMany: jest.fn().mockResolvedValue([]) };
     });
 
     afterEach(() => clock.setOverride(null));
@@ -955,11 +1034,20 @@ describe('TyreStorageService', () => {
           item_no: 'EINL',
           description: 'Einlagerung Saison',
         }),
+        select: { id: true },
       });
       expect(
         mockPrisma.workshopTaskLineItem.create.mock.calls[0][0].data.unit_price.toString(),
       ).toBe('45');
       expect(result.storageFeePeriod).toBe('2026-W');
+      expect(mockPrisma.workshopTask.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'task-1',
+          tenant_id: tenantId,
+          workshop_order: { site_id: expect.any(String) },
+        },
+        data: { line_items_version: { increment: 1 } },
+      });
     });
 
     it('adds no line when the fee is not requested', async () => {
@@ -1004,9 +1092,9 @@ describe('TyreStorageService', () => {
       };
       await service.checkIn(setId, body);
       await service.checkOut(setId, {});
-      await expect(service.checkIn(setId, body)).rejects.toThrow(
-        'already billed',
-      );
+      await expect(service.checkIn(setId, body)).rejects.toMatchObject({
+        response: { code: 'TYRE_FEE_ALREADY_BILLED' },
+      });
       expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
     });
 
@@ -1084,6 +1172,80 @@ describe('TyreStorageService', () => {
         );
       },
     );
+
+    describe('billing a set that is already in storage (AUT-4159)', () => {
+      const bill = () =>
+        service.billStorageFee(setId, { workshopOrderId: orderId });
+
+      beforeEach(async () => {
+        await service.create({
+          customerId,
+          label: 'Set 1',
+          season: 'WINTER',
+          locationId,
+        });
+        mockPrisma.tyreSetEvent.create.mockClear();
+      });
+
+      it('puts the fee on the order without a new check-in', async () => {
+        const result = await bill();
+
+        expect(result.storageFeePeriod).toBe('2026-W');
+        expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
+        expect(mockPrisma.tyreSetEvent.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses a second valid fee in the same season (409)', async () => {
+        await bill();
+
+        await expect(bill()).rejects.toMatchObject({
+          response: { code: 'TYRE_FEE_ALREADY_BILLED' },
+        });
+        expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
+      });
+
+      it('bills again once the order of the fee is cancelled', async () => {
+        await bill();
+        // Lookups in call order: the set's old fee line, the new order, the old line under the lock.
+        mockPrisma.workshopOrder.findFirst
+          .mockResolvedValueOnce({ status: 'CANCELLED' })
+          .mockResolvedValueOnce({ id: orderId, vehicle_id: null })
+          .mockResolvedValueOnce({ status: 'CANCELLED' });
+
+        await bill();
+
+        expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(2);
+      });
+
+      it('refuses a set that is not in storage', async () => {
+        await service.checkOut(setId, {});
+
+        await expect(bill()).rejects.toMatchObject({
+          response: { code: 'TYRE_FEE_SET_NOT_STORED' },
+        });
+        expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+      });
+
+      it('does not find a set of another tenant (404)', async () => {
+        mockTenantContext.getTenantId.mockResolvedValue('other-tenant');
+
+        await expect(bill()).rejects.toThrow(NotFoundException);
+        expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+      });
+
+      it.each(['TECH', 'MECHANIC', 'VIEWER'])(
+        'forbids %s (403)',
+        async (role) => {
+          mockTenantContext.getAuthenticatedUser.mockReturnValue({
+            userId,
+            role,
+          });
+
+          await expect(bill()).rejects.toThrow(ForbiddenException);
+          expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+        },
+      );
+    });
 
     it('saves the fee settings and clears the text when empty', async () => {
       await service.updateSettings({

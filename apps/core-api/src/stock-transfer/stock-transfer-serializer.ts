@@ -5,22 +5,40 @@ import type {
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
 
+export interface TransferSourceBin {
+  locationId: string;
+  code: string;
+  name: string;
+  quantity: string;
+  returnedQty: string;
+}
+
 export interface SerializedTransferLine {
   id: string;
   catalogItemId: string;
   sku: string | null;
   name: string | null;
+  unit: string | null;
   requestedQty: string;
   approvedQty: string;
   shippedQty: string;
   receivedQty: string;
   returnedQty: string;
+  returningQty: string;
+  blockedQty: string;
+  wrongItemNote: string | null;
+  /** Reported as not arrived, not resolved yet (AUT-3542). */
+  missingQty: string;
+  /** Written off as lost (AUT-3542). */
+  lostQty: string;
   sourceLocationId: string | null;
   destLocationId: string | null;
   fromBinCode: string | null;
   fromBinName: string | null;
   toBinCode: string | null;
   toBinName: string | null;
+  /** AUT-3547: the bins of a line shipped from several; null otherwise. */
+  sourceBins: TransferSourceBin[] | null;
   /** Available at the source site (on hand minus reserved); null when not applicable. */
   availableQty: string | null;
   availableByBin: Array<{
@@ -146,11 +164,18 @@ export function serializeStockTransfer(
       catalogItemId: line.catalog_item_id,
       sku: line.catalog_item?.sku ?? null,
       name: line.catalog_item?.name ?? null,
+      unit: line.catalog_item?.unit ?? null,
       requestedQty: line.requested_qty.toString(),
       approvedQty: line.approved_qty.toString(),
       shippedQty: line.shipped_qty.toString(),
       receivedQty: line.received_qty.toString(),
       returnedQty: line.returned_qty.toString(),
+      missingQty: line.missing_qty.toString(),
+      lostQty: line.lost_qty.toString(),
+      returningQty: line.returning_qty.toString(),
+      blockedQty: line.blocked_qty.toString(),
+      wrongItemNote: line.wrong_item_note,
+      sourceBins: includeSourceBin ? (line.source_split ?? null) : null,
       availableQty: null,
       availableByBin: null,
       ...serializeBins(line, includeSourceBin),
@@ -188,15 +213,35 @@ type TransferRow = {
     source_location?: { code: string; name: string } | null;
     dest_location_id: string | null;
     dest_location?: { code: string; name: string } | null;
+    source_bins?: Prisma.JsonValue;
+    source_split?: TransferSourceBin[];
     requested_qty: Prisma.Decimal;
     approved_qty: Prisma.Decimal;
     shipped_qty: Prisma.Decimal;
     received_qty: Prisma.Decimal;
     returned_qty: Prisma.Decimal;
+    returning_qty: Prisma.Decimal;
+    blocked_qty: Prisma.Decimal;
+    wrong_item_note: string | null;
+    missing_qty: Prisma.Decimal;
+    lost_qty: Prisma.Decimal;
   }>;
 };
 
 export type StockTransferWithSitesAndLines = TransferRow;
+
+/**
+ * Ruling 43: what a serialized line says about the source site. Every path that redacts an already
+ * serialized line (command replay, realtime) nulls this one list.
+ */
+export const REDACTED_SOURCE_LINE_FIELDS = {
+  sourceLocationId: null,
+  fromBinCode: null,
+  fromBinName: null,
+  sourceBins: null,
+  availableQty: null,
+  availableByBin: null,
+} as const;
 
 /**
  * Ruling 30/43: idempotent replays re-serialize the stored first response
@@ -219,11 +264,7 @@ export function redactStoredCommandResponse<T extends SerializedStockTransfer>(
     ...withViewer,
     lines: stored.lines.map((line) => ({
       ...line,
-      sourceLocationId: null,
-      fromBinCode: null,
-      fromBinName: null,
-      availableQty: null,
-      availableByBin: null,
+      ...REDACTED_SOURCE_LINE_FIELDS,
     })),
   };
 }

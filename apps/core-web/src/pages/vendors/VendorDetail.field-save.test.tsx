@@ -75,6 +75,9 @@ beforeEach(() => {
       })
     }
     if (url.includes('/articles')) return Promise.resolve(jsonResponse(200, []))
+    if (url.includes('/vendor-credit-notes')) {
+      return Promise.resolve(jsonResponse(200, { data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false }, open_total: '0.00' }))
+    }
     if (url.includes('/open-orders')) {
       return Promise.resolve(
         jsonResponse(200, { data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } }),

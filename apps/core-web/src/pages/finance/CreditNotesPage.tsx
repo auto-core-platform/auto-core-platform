@@ -24,11 +24,14 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { creditNoteStatusLabel } from './credit-note-status-label'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { CreditNoteRequestsQueue } from './CreditNoteRequestsQueue'
 import { creditNoteDisplayTitle } from './credit-note-title'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { DASHBOARD_WIDGET_SOURCE_CREDIT_NOTES } from '@/features/dashboard-widgets/sources'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -152,7 +155,9 @@ function useCreditNoteColumns(t: TFunction<'finance'>) {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.status')} />
         ),
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        cell: ({ row }) => (
+          <StatusBadge status={row.original.status} label={creditNoteStatusLabel(t, row.original.status)} />
+        ),
       },
     ],
     [t],
@@ -241,13 +246,16 @@ export default function CreditNotesPage() {
   return (
     <>
       <CreditNoteCreateEntry t={t} />
+      <CreditNoteRequestsQueue />
       <DataTable
         columns={columns}
         data={list.notes}
+        dashboardSource={DASHBOARD_WIDGET_SOURCE_CREDIT_NOTES}
         {...list.tableProps}
         toolbarFilters={
           <DataTableStatusQuickFilter
             statuses={CREDIT_NOTE_STATUS_FILTERS}
+            labels={{ REVERSED: t('creditNotes.reversal.status') }}
             active={creditNoteStatusFilter(queryParams)}
             counts={draftCount === undefined ? undefined : { DRAFT: draftCount }}
             onChange={(status) => tableState.setColumnFilters((previous) => withStatusFilter(previous, status))}

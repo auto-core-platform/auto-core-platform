@@ -6,6 +6,8 @@ import {
 import {
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
+  LOANER_FEE_NOT_CUSTOMER_BORNE,
+  LOANER_FEE_NOT_OPEN,
   LOANER_FEE_REASON_REQUIRED,
   LOANER_FLEET_DELETE_BLOCKED,
   LOANER_FLEET_NOT_BOOKABLE,
@@ -14,6 +16,11 @@ import {
   LOANER_NO_SHOW_TOO_EARLY,
   LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED,
   LOANER_ODOMETER_IN_INVALID,
+  LOANER_ODOMETER_IN_CONFIRM_REQUIRED,
+  LOANER_RETURN_NOT_CORRECTABLE,
+  LOANER_CORRECTION_REASON_REQUIRED,
+  LOANER_CORRECTION_EMPTY,
+  LOANER_CORRECTION_ABOVE_NEXT_HANDOVER,
   LOANER_PERIOD_END_IN_PAST,
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
   LOANER_ODOMETER_OUT_BELOW_LAST,
@@ -253,5 +260,67 @@ export function loanerPeriodEndInPastException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_PERIOD_END_IN_PAST,
     message: 'The planned end of a new loaner booking must not be in the past.',
+  });
+}
+
+/** The cost is already billed, on a workshop order, waived or unknown. */
+export function loanerFeeNotOpenException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_FEE_NOT_OPEN,
+    message: 'This loaner cost is no longer open.',
+  });
+}
+
+export function loanerFeeNotCustomerBorneException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_FEE_NOT_CUSTOMER_BORNE,
+    message:
+      'Goodwill and warranty loaner cost cannot be invoiced to the customer.',
+  });
+}
+
+export function loanerOdometerInConfirmRequiredException(
+  drivenKm: number,
+  days: number,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_ODOMETER_IN_CONFIRM_REQUIRED,
+    message:
+      'Return odometer is unusually far above the handover reading; confirm to proceed.',
+    drivenKm: String(drivenKm),
+    days: String(days),
+  });
+}
+
+export function loanerReturnNotCorrectableException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_RETURN_NOT_CORRECTABLE,
+    message:
+      'Only the last return of a loaner vehicle can be corrected; reload and try again.',
+  });
+}
+
+export function loanerCorrectionReasonRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_CORRECTION_REASON_REQUIRED,
+    message: 'A reason is required to correct a return.',
+  });
+}
+
+export function loanerCorrectionEmptyException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_CORRECTION_EMPTY,
+    message: 'The correction does not change anything.',
+  });
+}
+
+export function loanerCorrectionAboveNextHandoverException(
+  maxOdometer: number,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_CORRECTION_ABOVE_NEXT_HANDOVER,
+    message:
+      'The return odometer must not be above the reading of the following handover.',
+    maxOdometer: String(maxOdometer),
   });
 }

@@ -8,6 +8,8 @@ import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { MechanicMediaStorage } from '../src/mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { buildFrozenSnapshot } from '../src/workshop/workshop-check-in-complete-write.js';
+import { buildWorkshopCheckInSection } from '../src/workshop/workshop-pdf-check-in.layout.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -91,7 +93,12 @@ describe('Workshop check-in (e2e)', () => {
     otherTenantId = tenantB.tenantId;
     authToken = createTestAuthToken(authService, tenantA);
     otherAuthToken = createTestAuthToken(authService, tenantB);
-    techToken = await createMemberBearer(basePrisma, authService, tenantA, 'TECH');
+    techToken = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'TECH',
+    );
 
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
@@ -560,6 +567,216 @@ describe('Workshop check-in (e2e)', () => {
     expect(signatureRow?.id).toBe(signatureId);
   });
 
+  it('AUT-3909: WHEN intake values are corrected after signing THEN history names person, old and new value and the signed protocol is unchanged', async () => {
+    const server = app.getHttpServer();
+    const path = `/api/workshop/orders/${orderId}`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const signed = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    expect(signed.body.status).toBe('COMPLETED');
+    // Signing put the signed km and fuel on the order (AUT-3904).
+    const before = await request(server).get(path).set(auth).expect(200);
+
+    const patched = await request(server)
+      .patch(path)
+      .set(auth)
+      .send({
+        callbackPhone: ' +43 660 9999999 ',
+        approvalLimitCents: 35000,
+        odometer: 125400,
+        fuelLevel: 55,
+      })
+      .expect(200);
+    expect(patched.body).toMatchObject({
+      callback_phone: '+43 660 9999999',
+      approval_limit_cents: 35000,
+      odometer: 125400,
+      fuel_level: 55,
+    });
+
+    const history = await request(server)
+      .get(`${path}/intake-changes`)
+      .set(auth)
+      .expect(200);
+    expect(history.body.data).toHaveLength(1);
+    expect(history.body.data[0].actorName).toBe('Advisor Upload');
+    expect(history.body.data[0].changes).toEqual([
+      { field: 'callbackPhone', before: null, after: '+43 660 9999999' },
+      { field: 'approvalLimitCents', before: null, after: '35000' },
+      {
+        field: 'odometer',
+        before: String(before.body.odometer),
+        after: '125400',
+      },
+      {
+        field: 'fuelLevel',
+        before: String(before.body.fuel_level),
+        after: '55',
+      },
+    ]);
+
+    const after = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    for (const key of [
+      'odometer',
+      'fuel_level',
+      'content_sha256',
+      'signed_at',
+      'revision',
+    ]) {
+      expect(after.body[key]).toEqual(signed.body[key]);
+    }
+  });
+
+  it('AUT-3909: WHEN the odometer is below the last reading THEN it needs a confirmation, and the vehicle record follows', async () => {
+    const server = app.getHttpServer();
+    const path = `/api/workshop/orders/${orderId}`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+
+    const refused = await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ odometer: 124000 })
+      .expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_ORDER_ODOMETER_LOWER');
+    expect(refused.body.lastOdometer).toBe('125400');
+
+    await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ odometer: 124000, confirmLowerOdometer: true })
+      .expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { odometer: true, vehicle: { select: { mileage: true } } },
+    });
+    expect(order.odometer).toBe(124000);
+    expect(order.vehicle.mileage).toBe(124000);
+  });
+
+  it('AUT-3909: WHEN km and fuel are corrected while the Annahme is still a draft THEN the draft follows and signing keeps them', async () => {
+    const source = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { customer_id: true, vehicle_id: true, site_id: true },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3909-DRAFT-${Date.now()}`,
+        ...source,
+        status: 'INTAKE',
+        odometer: 130000,
+        fuel_level: 20,
+      },
+    });
+    const server = app.getHttpServer();
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const path = `/api/workshop/orders/${order.id}`;
+    const draft = await request(server)
+      .post(`${path}/check-in`)
+      .set(auth)
+      .send({ id: '51500000-0000-4000-8000-000000003909' })
+      .expect(201);
+
+    await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ odometer: 130500, fuelLevel: 80 })
+      .expect(200);
+
+    const followed = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    expect(followed.body).toMatchObject({
+      status: 'DRAFT',
+      odometer: 130500,
+      fuel_level: 80,
+      revision: draft.body.revision + 1,
+    });
+
+    await signDraft(
+      `${path}/check-in`,
+      followed.body.revision,
+      '51500000-0000-4000-8000-000000003910',
+    );
+
+    const protocol = await request(server)
+      .get(`${path}/check-in`)
+      .set(auth)
+      .expect(200);
+    expect(protocol.body).toMatchObject({
+      status: 'COMPLETED',
+      odometer: 130500,
+      fuel_level: 80,
+    });
+    const signed = await request(server).get(path).set(auth).expect(200);
+    expect(signed.body).toMatchObject({ odometer: 130500, fuel_level: 80 });
+  });
+
+  it('AUT-3909: rejects technicians, other tenants, invalid values and mixed requests', async () => {
+    const server = app.getHttpServer();
+    const path = `/api/workshop/orders/${orderId}`;
+    const tech = { Authorization: techToken };
+    await request(server)
+      .patch(path)
+      .set(tech)
+      .send({ callbackPhone: '+43 1' })
+      .expect(403);
+    await request(server).get(`${path}/intake-changes`).set(tech).expect(403);
+
+    const foreign = { Authorization: `Bearer ${otherAuthToken}` };
+    await request(server)
+      .patch(path)
+      .set(foreign)
+      .send({ callbackPhone: '+43 1' })
+      .expect(404);
+    await request(server)
+      .get(`${path}/intake-changes`)
+      .set(foreign)
+      .expect(404);
+
+    const auth = { Authorization: `Bearer ${authToken}` };
+    for (const body of [
+      { odometer: null },
+      { fuelLevel: 101 },
+      { approvalLimitCents: -1 },
+    ]) {
+      await request(server).patch(path).set(auth).send(body).expect(400);
+    }
+    const mixed = await request(server)
+      .patch(path)
+      .set(auth)
+      .send({ fuelLevel: 10, mechanicId: null })
+      .expect(400);
+    expect(mixed.body.code).toBe('WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE');
+  });
+
+  it('AUT-3909: WHEN the order is invoiced THEN the values can no longer be changed', async () => {
+    const source = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { customer_id: true, vehicle_id: true, site_id: true },
+    });
+    const invoiced = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3909-${Date.now()}`,
+        ...source,
+        status: 'INVOICED',
+      },
+    });
+    const res = await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${invoiced.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ callbackPhone: '+43 1' })
+      .expect(409);
+    expect(res.body.code).toBe('WORKSHOP_ORDER_ALREADY_INVOICED');
+  });
+
   it('AUT-1815: WHEN an order without km/fuel is checked in THEN the draft is empty, completing needs both and the order receives them', async () => {
     const first = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: orderId },
@@ -662,6 +879,391 @@ describe('Workshop check-in (e2e)', () => {
     });
     expect(stored.odometer).toBe(87000);
     expect(stored.fuel_level).toBe(25);
+  });
+
+  /** Uploads the signature and completes the Annahme draft at `base`. */
+  async function signDraft(
+    base: string,
+    expectedRevision: number,
+    signatureId: string,
+  ) {
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const signatureBytes = await sharp({
+      create: {
+        width: 120,
+        height: 60,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+    await request(app.getHttpServer())
+      .post(`${base}/media`)
+      .set(auth)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', String(expectedRevision))
+      .attach('file', signatureBytes, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const draft = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`${base}/complete`)
+      .set(auth)
+      .send({
+        expected_revision: draft.body.revision,
+        signature_media_id: signatureId,
+        signed_by_name: 'Signer Example',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'de',
+        acknowledged: true,
+      })
+      .expect(200);
+  }
+
+  async function signCheckIn(params: {
+    suffix: string;
+    vehicleMileage: number;
+    orderValues: { odometer: number; fuel_level: number };
+    signedValues: { odometer: number; fuel_level: number };
+  }) {
+    const first = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { customer_id: true, site_id: true },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2019,
+        vin: `VIN-AUT3904-${params.suffix}-${Date.now()}`,
+        customer_id: first.customer_id,
+        mileage: params.vehicleMileage,
+      },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3904-${params.suffix}-${Date.now()}`,
+        site_id: first.site_id,
+        customer_id: first.customer_id,
+        vehicle_id: vehicle.id,
+        status: 'INTAKE',
+        ...params.orderValues,
+      },
+    });
+    const base = `/api/workshop/orders/${order.id}/check-in`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+
+    const created = await request(app.getHttpServer())
+      .post(base)
+      .set(auth)
+      .send({ id: `51500000-0000-4000-8000-0000039040${params.suffix}` })
+      .expect(201);
+    const patched = await request(app.getHttpServer())
+      .patch(base)
+      .set(auth)
+      .send({
+        expected_revision: created.body.revision,
+        ...params.signedValues,
+      })
+      .expect(200);
+    await signDraft(
+      base,
+      patched.body.revision,
+      `51500000-0000-4000-8000-0000039041${params.suffix}`,
+    );
+
+    const readOrder = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${order.id}`)
+      .set(auth)
+      .expect(200);
+    const readVehicle = await request(app.getHttpServer())
+      .get(`/api/vehicles/${vehicle.id}`)
+      .set(auth)
+      .expect(200);
+    const protocol = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    return {
+      orderId: order.id,
+      vehicleId: vehicle.id,
+      order: readOrder.body,
+      vehicle: readVehicle.body,
+      protocol: protocol.body,
+    };
+  }
+
+  const auditDiffs = async (entityType: string, entityId: string) =>
+    (
+      await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_type: entityType,
+          entity_id: entityId,
+          action: 'UPDATE',
+        },
+      })
+    ).map((row) => ({ before: row.before, after: row.after }));
+
+  it('AUT-3904: WHEN km and fuel are corrected and signed THEN order, vehicle and protocol carry them and the audit log has old and new', async () => {
+    const result = await signCheckIn({
+      suffix: '01',
+      vehicleMileage: 120000,
+      orderValues: { odometer: 120000, fuel_level: 50 },
+      signedValues: { odometer: 125000, fuel_level: 75 },
+    });
+
+    expect(result.protocol).toMatchObject({
+      status: 'COMPLETED',
+      odometer: 125000,
+      fuel_level: 75,
+    });
+    expect(result.order).toMatchObject({ odometer: 125000, fuel_level: 75 });
+    expect(result.vehicle.mileage).toBe(125000);
+
+    expect(await auditDiffs('WorkshopOrder', result.orderId)).toContainEqual({
+      before: expect.objectContaining({ odometer: 120000, fuel_level: 50 }),
+      after: expect.objectContaining({ odometer: 125000, fuel_level: 75 }),
+    });
+    expect(await auditDiffs('Vehicle', result.vehicleId)).toContainEqual({
+      before: expect.objectContaining({ mileage: 120000 }),
+      after: expect.objectContaining({ mileage: 125000 }),
+    });
+  });
+
+  it('AUT-3904: WHEN the signed km are below the vehicle record THEN the order takes them and the vehicle is not lowered', async () => {
+    const result = await signCheckIn({
+      suffix: '02',
+      vehicleMileage: 130000,
+      orderValues: { odometer: 130000, fuel_level: 50 },
+      signedValues: { odometer: 125000, fuel_level: 25 },
+    });
+
+    expect(result.order).toMatchObject({ odometer: 125000, fuel_level: 25 });
+    expect(result.protocol.odometer).toBe(125000);
+    expect(result.vehicle.mileage).toBe(130000);
+    expect(await auditDiffs('Vehicle', result.vehicleId)).toEqual([]);
+  });
+
+  it('AUT-3908: WHEN a damage and a photo are removed before signing THEN they are gone from the draft and the PDF, and nothing can be removed after completion', async () => {
+    const first = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { customer_id: true, site_id: true },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Seat',
+        model: 'Leon',
+        year: 2021,
+        vin: `VIN-AUT3908-${Date.now()}`,
+        customer_id: first.customer_id,
+      },
+    });
+    const removalOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT3908-${Date.now()}`,
+        site_id: first.site_id,
+        customer_id: first.customer_id,
+        vehicle_id: vehicle.id,
+        odometer: 12000,
+        fuel_level: 50,
+        status: 'INTAKE',
+      },
+    });
+    const base = `/api/workshop/orders/${removalOrder.id}/check-in`;
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const created = await request(app.getHttpServer())
+      .post(base)
+      .set(auth)
+      .send({ id: '51500000-0000-4000-8000-a00000003908' })
+      .expect(201);
+
+    const keptPhotoId = '51500000-0000-4000-8000-a00000003909';
+    const removedPhotoId = '51500000-0000-4000-8000-a00000003910';
+    const bytes = await readFile(gpsFixture);
+    let revision: number = created.body.revision;
+    for (const photoId of [keptPhotoId, removedPhotoId]) {
+      await request(app.getHttpServer())
+        .post(`${base}/media`)
+        .set(auth)
+        .field('client_upload_id', photoId)
+        .field('purpose', 'CHECK_IN')
+        .field('expected_revision', String(revision))
+        .attach('file', bytes, 'check-in.jpg')
+        .expect(201);
+      revision += 1;
+    }
+
+    const bumper = {
+      id: '51500000-0000-4000-8000-a00000003912',
+      zone_id: 'FRONT_BUMPER',
+      type: 'SCRATCH',
+      note: 'real damage',
+      media_ids: [keptPhotoId, removedPhotoId],
+    };
+    const invented = {
+      id: '51500000-0000-4000-8000-a00000003913',
+      zone_id: 'REAR_BUMPER',
+      type: 'DENT',
+      note: 'tapped by mistake',
+      media_ids: [],
+    };
+    const both = await request(app.getHttpServer())
+      .patch(base)
+      .set(auth)
+      .send({ expected_revision: revision, damage_markers: [bumper, invented] })
+      .expect(200);
+    const one = await request(app.getHttpServer())
+      .patch(base)
+      .set(auth)
+      .send({
+        expected_revision: both.body.revision,
+        damage_markers: [bumper],
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision}`,
+      )
+      .set('Authorization', techToken)
+      .expect(403);
+    await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision}`,
+      )
+      .set('Authorization', `Bearer ${otherAuthToken}`)
+      .expect(404);
+    const stale = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision - 1}`,
+      )
+      .set(auth)
+      .expect(409);
+    expect(stale.body.code).toBe('CHECK_IN_CONFLICT');
+
+    const deleteSpy = mockMediaStorage.deleteObjectIfExists as jest.Mock;
+    deleteSpy.mockClear();
+    const removed = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${one.body.revision}`,
+      )
+      .set(auth)
+      .expect(200);
+    expect(removed.body).toEqual({ revision: one.body.revision + 1 });
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+
+    const gone = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${removedPhotoId}?expected_revision=${removed.body.revision}`,
+      )
+      .set(auth)
+      .expect(404);
+    expect(gone.body.code).toBe('CHECK_IN_MEDIA_NOT_FOUND');
+
+    const list = await request(app.getHttpServer())
+      .get(`${base}/media`)
+      .set(auth)
+      .expect(200);
+    expect(list.body.data.map((item: { id: string }) => item.id)).toEqual([
+      keptPhotoId,
+    ]);
+    const draft = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    expect(draft.body.damage_markers_json).toEqual([
+      { ...bumper, media_ids: [keptPhotoId] },
+    ]);
+
+    const signatureId = '51500000-0000-4000-8000-a00000003911';
+    const signature = await sharp({
+      create: {
+        width: 120,
+        height: 60,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+    await request(app.getHttpServer())
+      .post(`${base}/media`)
+      .set(auth)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', String(draft.body.revision))
+      .attach('file', signature, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const completed = await request(app.getHttpServer())
+      .post(`${base}/complete`)
+      .set(auth)
+      .send({
+        expected_revision: draft.body.revision + 1,
+        signature_media_id: signatureId,
+        signed_by_name: 'Signer Example',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'de',
+        acknowledged: true,
+      })
+      .expect(200);
+
+    const existing = await prisma.workshopCheckIn.findFirstOrThrow({
+      where: { tenant_id: tenantId, id: completed.body.id },
+    });
+    const { snapshot } = await buildFrozenSnapshot(prisma, {
+      tenantId,
+      siteId: first.site_id!,
+      existing,
+      completedAt: new Date(),
+      completedByUserId: null,
+      signature: {
+        media_id: signatureId,
+        content_sha256: 'a'.repeat(64),
+        signed_by_name: 'Signer Example',
+        signed_at: new Date(),
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_text: 'Freigabe',
+      },
+    });
+    const html = buildWorkshopCheckInSection(
+      snapshot,
+      {
+        photoDataUrls: {
+          [keptPhotoId]: 'data:kept',
+          [removedPhotoId]: 'data:removed',
+        },
+        signatureDataUrl: '',
+      },
+      (value) => String(value),
+      'de',
+    );
+    expect(html).toContain('real damage');
+    expect(html).toContain('data:kept');
+    expect(html).not.toContain('tapped by mistake');
+    expect(html).not.toContain('data:removed');
+
+    const locked = await request(app.getHttpServer())
+      .delete(
+        `${base}/media/${keptPhotoId}?expected_revision=${completed.body.revision}`,
+      )
+      .set(auth)
+      .expect(409);
+    expect(locked.body.code).toBe('CHECK_IN_COMPLETED');
   });
 
   it('returns 200 with JSON null and application/json when an in-tenant order has no check-in', async () => {

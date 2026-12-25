@@ -4,6 +4,7 @@ import {
   CustomerBlockLevel,
   CustomerType,
   InvoiceStatus,
+  LaborStandardTimeSource,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -68,6 +69,14 @@ export class WorkshopVehicleSummaryDto {
   plate?: string | null;
 }
 
+export class WorkshopInvoiceCreditNoteDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  credit_number?: string | null;
+}
+
 export class WorkshopInvoiceSummaryDto {
   @ApiProperty()
   id!: string;
@@ -75,11 +84,38 @@ export class WorkshopInvoiceSummaryDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   invoice_number?: string | null;
 
+  @ApiProperty({ type: String, required: false, example: 'RE-D-1042' })
+  draft_number?: string;
+
   @ApiProperty({ enum: InvoiceStatus, required: false })
   status?: InvoiceStatus;
 
   @ApiProperty({ enum: CostBearer, required: false })
   cost_bearer?: CostBearer;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'AUT-4204: billing round of this invoice; the order field of the same name is the current round.',
+  })
+  billing_round?: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description:
+      'AUT-4049: set when credit notes cover the whole invoice; the order can then be billed again.',
+  })
+  fully_credited_at?: Date | null;
+
+  @ApiProperty({
+    required: false,
+    type: () => [WorkshopInvoiceCreditNoteDto],
+    description: 'AUT-4049: finalized credit notes of this invoice.',
+  })
+  creditNotes?: WorkshopInvoiceCreditNoteDto[];
 }
 
 export class WorkshopTaskLineItemResponseDto {
@@ -111,16 +147,58 @@ export class WorkshopTaskLineItemResponseDto {
     type: Number,
     required: false,
     description:
-      'Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty.',
+      'Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty.',
   })
   pickedQty?: number;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity currently staged in the job tote (order detail and pick list).',
+  })
+  stagedQty?: number;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity already consumed/issued from the job tote (order detail and pick list).',
+  })
+  consumedQty?: number;
 
   @ApiProperty({
     type: String,
     required: false,
     nullable: true,
     description:
-      'EAN of the linked catalog item (order detail only); used to match scanner input.',
+      'Storage bin to return staged parts to: origin bin, else default bin (order detail and pick list).',
+  })
+  returnLocationId?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Display label of the return storage bin (order detail and pick list).',
+  })
+  returnLocationLabel?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity still on order for this line, only when above zero (order detail and pick list).',
+  })
+  onOrderQty?: number;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'EAN of the linked catalog item (order detail and pick list); used to match scanner input.',
   })
   ean?: string | null;
 
@@ -130,6 +208,21 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   grossUnitPrice?: number | null;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'VAT rate of the line in percent (AUT-4368).',
+  })
+  taxRate?: number;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Reason for 0 % VAT, printed on the invoice.',
+  })
+  taxReason?: string | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   catalogItemId?: string | null;
 
@@ -137,7 +230,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: String,
     required: false,
     description:
-      'Unit of the catalog item (order detail only); decides whether fractional quantities can be picked.',
+      'Unit of the catalog item (order detail and pick list); decides whether fractional quantities can be picked.',
   })
   unit?: string;
 
@@ -152,7 +245,7 @@ export class WorkshopTaskLineItemResponseDto {
     type: Boolean,
     required: false,
     description:
-      'Part lines (order detail only): true while this line keeps its task from being completed. Same rule as the server gate.',
+      'Part lines (order detail and pick list): true while this line keeps its task from being completed. Same rule as the server gate.',
   })
   blocksCompletion?: boolean;
 
@@ -161,6 +254,14 @@ export class WorkshopTaskLineItemResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   standardAw?: number | null;
+
+  @ApiProperty({
+    enum: LaborStandardTimeSource,
+    required: false,
+    nullable: true,
+    description: 'Where the labor time came from (vehicle, general, chosen).',
+  })
+  standardTimeSource?: LaborStandardTimeSource | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   actualHours?: number | null;

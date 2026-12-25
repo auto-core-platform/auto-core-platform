@@ -102,6 +102,7 @@ export class McpVehicleContextReadService {
         plate: true,
         vin: true,
         first_registration_date: true,
+        pickerl_annual: true,
       },
     });
     if (!vehicle) {
@@ -147,7 +148,7 @@ export class McpVehicleContextReadService {
     if (requested.includes('inspections') && shouldLoad('inspections')) {
       sections.inspections = await loadInspectionsSection(
         this.deps,
-        vehicle.id,
+        vehicle,
         tenantId,
         pageSize,
         asOf,

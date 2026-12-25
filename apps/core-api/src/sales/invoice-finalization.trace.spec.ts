@@ -54,6 +54,8 @@ describe('InvoiceFinalizationService span', () => {
       supplyTo: new Date(),
     })),
     persistV2Snapshot: jest.fn(async () => undefined),
+    lockCommitmentContext: jest.fn(async () => ({})),
+    lockInvoiceRow: jest.fn(async () => undefined),
   } as unknown as InvoiceSnapshotCommitService;
 
   const tx = {
@@ -67,7 +69,11 @@ describe('InvoiceFinalizationService span', () => {
       findFirst: jest.fn(),
     },
     inventoryTransaction: { createMany: jest.fn() },
-    invoice: { updateMany: asyncMock(), findFirst: asyncMock() },
+    invoice: {
+      count: jest.fn(async () => 0),
+      updateMany: asyncMock(),
+      findFirst: asyncMock(),
+    },
     salesOrder: { findFirst: asyncMock(), updateMany: asyncMock() },
     salesOrderItem: {
       findMany: jest.fn(async () => []),

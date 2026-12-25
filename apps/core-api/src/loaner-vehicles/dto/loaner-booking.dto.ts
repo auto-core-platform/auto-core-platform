@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -142,6 +143,14 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
   @MaxLoanerOdometer()
   odometerIn!: number;
 
+  @ApiPropertyOptional({
+    description:
+      'Confirms an unusually long distance for the duration of the loan.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOdometerJump?: boolean;
+
   @ApiProperty({ minimum: 0, maximum: 100 })
   @IsInt()
   @Min(0)
@@ -152,6 +161,14 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsString()
   damageNotesIn?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Links this workshop order (same customer, not invoiced or cancelled) before the cost is booked.',
+  })
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string;
 
   @ApiPropertyOptional({
     enum: LOANER_RETURN_COST_BEARERS,
@@ -165,7 +182,7 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
     minimum: 0,
     maximum: MAX_LOANER_FEE_CENTS,
     description:
-      'Loaner cost in cents; defaults to the proposal (actual days x daily rate).',
+      'Loaner cost in cents incl. VAT; defaults to the proposal (actual days x daily rate).',
   })
   @IsOptional()
   @IsInt()
@@ -183,8 +200,42 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
   feeReason?: string;
 }
 
+export class CorrectLoanerReturnDto extends LoanerDamageListInputDto {
+  @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
+  @IsInt()
+  @Min(0)
+  @MaxLoanerOdometer()
+  odometerIn!: number;
+
+  @ApiProperty({ minimum: 0, maximum: 100 })
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  fuelIn!: number;
+
+  @ApiPropertyOptional({
+    maxLength: 5000,
+    description: 'Omit to keep the text, send an empty string to clear it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  damageNotesIn?: string;
+
+  @ApiProperty({ maxLength: 500, description: 'Why the return is corrected.' })
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  @MaxLength(500)
+  reason!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  confirmOdometerJump?: boolean;
+}
+
 export class LoanerReturnCostPreviewDto {
-  @ApiProperty({ type: Number, nullable: true })
+  @ApiProperty({ type: Number, nullable: true, description: 'Incl. VAT.' })
   dailyRateCents!: number | null;
 
   @ApiProperty()
@@ -196,7 +247,7 @@ export class LoanerReturnCostPreviewDto {
   @ApiProperty()
   lateDays!: number;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Incl. VAT.' })
   suggestedCents!: number;
 
   @ApiProperty({ type: Number, nullable: true })
@@ -204,6 +255,11 @@ export class LoanerReturnCostPreviewDto {
 
   @ApiProperty({ type: String, nullable: true })
   workshopOrderId!: string | null;
+
+  @ApiProperty({
+    description: 'Customer of the loan; only their orders can be linked.',
+  })
+  customerId!: string;
 
   @ApiProperty()
   orderInvoiced!: boolean;
@@ -328,7 +384,11 @@ export class LoanerBookingVehicleSummaryDto {
   @ApiProperty()
   siteId!: string;
 
-  @ApiPropertyOptional({ type: Number, nullable: true })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Incl. VAT.',
+  })
   dailyRateCents?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -457,6 +517,11 @@ export class LoanerBookingListResponseDto {
   nextCursor?: string | null;
 }
 
+export class LoanerLastReturnResponseDto {
+  @ApiProperty({ type: () => LoanerBookingResponseDto, nullable: true })
+  booking!: LoanerBookingResponseDto | null;
+}
+
 export class LoanerBookingListQueryDto {
   @ApiPropertyOptional({ description: 'Only bookings of this loaner vehicle.' })
   @IsOptional()
@@ -465,7 +530,8 @@ export class LoanerBookingListQueryDto {
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'Only bookings that end at or after this time.',
+    description:
+      'Only bookings out at or after this time: real hand-over to return (open loans until now), planned period if never handed over.',
   })
   @IsOptional()
   @IsISO8601()
@@ -473,7 +539,8 @@ export class LoanerBookingListQueryDto {
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'Only bookings that start at or before this time.',
+    description:
+      'Only bookings out at or before this time: real hand-over, planned start if never handed over.',
   })
   @IsOptional()
   @IsISO8601()

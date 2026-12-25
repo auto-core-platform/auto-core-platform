@@ -44,9 +44,7 @@ describe('Agent proposals for SALES (AUT-2792)', () => {
     ]);
     h.mockPrisma.workshopOrder.findMany.mockImplementation(
       async (args: { select: Record<string, boolean> }) =>
-        args.select.order_number
-          ? []
-          : [{ id: 'order-in', site_id: 'site-1' }],
+        args.select.order_number ? [] : [{ id: 'order-in', site_id: 'site-1' }],
     );
     h.mockPrisma.agentActionLog.findMany.mockResolvedValue([
       { trace_id: submitted.trace_id },
@@ -122,23 +120,83 @@ describe('Agent proposals for SALES (AUT-2792)', () => {
     });
     // limit 2 -> batch size 100: 100 foreign rows first, the in-scope row only in batch two.
     const first = Array.from({ length: 100 }, (_, n) => foreign(n + 1));
+    // The page scan reads two batches; the count scan then reads everything.
     h.mockPrisma.agentProposal.findMany
       .mockResolvedValueOnce(first)
-      .mockResolvedValueOnce([mine]);
+      .mockResolvedValueOnce([mine])
+      .mockResolvedValueOnce([...first, mine]);
     h.mockPrisma.workshopOrder.findMany.mockImplementation(
       async (args: { select: Record<string, boolean> }) =>
-        args.select.order_number
-          ? []
-          : [{ id: 'order-in', site_id: 'site-1' }],
+        args.select.order_number ? [] : [{ id: 'order-in', site_id: 'site-1' }],
     );
 
     const result = await h.reads.listProposals({ limit: 2 });
 
     expect(result.data.map((p) => p.id)).toEqual(['p-old-in-scope']);
-    expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledTimes(2);
+    expect(result.total).toBe(1);
+    expect(result.next_cursor).toBeNull();
+    expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledTimes(3);
     expect(h.mockPrisma.agentProposal.findMany.mock.calls[1][0]).toMatchObject({
-      cursor: { id: 'f-100' },
-      skip: 1,
+      where: {
+        AND: [
+          {
+            OR: [
+              { createdAt: { lt: first[99].createdAt } },
+              { createdAt: first[99].createdAt, id: { lt: 'f-100' } },
+            ],
+          },
+        ],
+      },
     });
+  });
+
+  it('counts and pages only proposals in scope', async () => {
+    const mine = (n: number) =>
+      createMockProposal({
+        id: `p-${n}`,
+        trace_id: `00000000-0000-0000-0000-00000000010${n}`,
+        payload_json: { order_id: 'order-in' },
+      });
+    const foreign = createMockProposal({
+      id: 'f-1',
+      trace_id: '00000000-0000-0000-0000-000000000200',
+      payload_json: { order_id: 'order-out' },
+    });
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+      mine(1),
+      foreign,
+      mine(2),
+    ]);
+    h.mockPrisma.workshopOrder.findMany.mockImplementation(
+      async (args: { select: Record<string, boolean> }) =>
+        args.select.order_number ? [] : [{ id: 'order-in', site_id: 'site-1' }],
+    );
+
+    const result = await h.reads.listProposals({ limit: 1 });
+
+    expect(result.data.map((p) => p.id)).toEqual(['p-1']);
+    expect(result.total).toBe(2);
+    expect(result.next_cursor).toEqual(expect.any(String));
+    expect(h.mockPrisma.agentProposal.count).not.toHaveBeenCalled();
+  });
+
+  it('reports an unknown total and resumes when the bounded scan stops early', async () => {
+    const batch = (args: { take: number }) =>
+      Array.from({ length: args.take }, (_, n) =>
+        createMockProposal({
+          id: `f-${n}`,
+          payload_json: { order_id: 'order-out' },
+        }),
+      );
+    h.mockPrisma.agentProposal.findMany.mockImplementation(
+      async (args: { take: number }) => batch(args),
+    );
+    h.mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
+
+    const result = await h.reads.listProposals({ limit: 1 });
+
+    expect(result.data).toEqual([]);
+    expect(result.total).toBeNull();
+    expect(result.next_cursor).toEqual(expect.any(String));
   });
 });

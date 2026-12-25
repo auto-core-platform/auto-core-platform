@@ -1,0 +1,94 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AuditLogAction, VehicleSaleStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import { RequestContextService } from '../common/services/request-context.service.js';
+import { findAuditActorId } from './vehicle-sale.audit.js';
+import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
+import {
+  assertNoTradeInOnStandardSale,
+  assertWaiverApplicable,
+} from './vehicle-sale-tax.js';
+import { VehicleSaleService } from './vehicle-sale.service.js';
+
+/** AUT-3579: waiving the margin scheme for one draft sale, so the whole price is taxed; audited. */
+@Injectable()
+export class VehicleSaleTaxService {
+  private readonly prisma: PrismaService;
+  private readonly tenantContext: TenantContextService;
+  private readonly siteContext: SiteContextService;
+  private readonly sales: VehicleSaleService;
+  private readonly auditService: AuditService;
+  private readonly requestContext: RequestContextService;
+
+  constructor(
+    prisma: PrismaService,
+    tenantContext: TenantContextService,
+    siteContext: SiteContextService,
+    sales: VehicleSaleService,
+    auditService: AuditService,
+    requestContext: RequestContextService,
+  ) {
+    this.prisma = prisma;
+    this.tenantContext = tenantContext;
+    this.siteContext = siteContext;
+    this.sales = sales;
+    this.auditService = auditService;
+    this.requestContext = requestContext;
+  }
+
+  async setMarginWaiver(id: string, waived: boolean) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    await this.prisma.$transaction(async (tx) => {
+      const sale = await tx.vehicleSale.findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          vehicle: { is: { tenant_id: tenantId } },
+        },
+        include: { vehicle: true },
+      });
+      if (!sale) {
+        throw new NotFoundException(`Vehicle sale ${id} not found`);
+      }
+      if (waived) {
+        assertWaiverApplicable(sale.vehicle);
+        assertNoTradeInOnStandardSale(true, sale.trade_in_purchase_id);
+      }
+      const updated = await tx.vehicleSale.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: VehicleSaleStatus.DRAFT,
+          trade_in_purchase_id: sale.trade_in_purchase_id,
+        },
+        data: { margin_waived: waived },
+      });
+      if (updated.count === 0) {
+        throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      }
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'VehicleSale',
+          entityId: id,
+          action: AuditLogAction.UPDATE,
+          actorUserId: await findAuditActorId(tx, this.tenantContext, tenantId),
+          source: this.requestContext.getSource() ?? 'API',
+          before: { margin_waived: sale.margin_waived },
+          after: { margin_waived: waived },
+          diff: { margin_waived: waived },
+        },
+        tx,
+      );
+    });
+    return this.sales.findOne(id);
+  }
+}

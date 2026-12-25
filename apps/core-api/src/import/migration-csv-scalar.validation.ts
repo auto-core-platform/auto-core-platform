@@ -5,6 +5,7 @@ const BOOL_PATTERN = /^(true|false)$/;
 const MONEY_PATTERN = /^(0|[1-9][0-9]{0,7})\.\d{2}$/;
 const SIGNED_MONEY_PATTERN = /^-?(0|[1-9][0-9]{0,7})\.\d{2}$/;
 const QTY_PATTERN = /^(0|[1-9][0-9]{0,7})\.\d{3}$/;
+const SIGNED_QTY_PATTERN = /^-?(0|[1-9][0-9]{0,7})\.\d{3}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_PATTERN = /^(19|20)\d{2}$/;
 
@@ -47,12 +48,21 @@ function invalidScalar(
   };
 }
 
-/** Open items carry credits and refunds as negative amounts (CSV 1.1). */
-function isSignedMoneyColumn(file: string, columnName: string): boolean {
-  return (
-    file === 'open_items.csv' &&
-    (columnName === 'original_amount' || columnName === 'remaining_amount')
-  );
+/**
+ * Open items carry credits and refunds as negative amounts (CSV 1.1). A negative order line passes the bundle
+ * check too: its import refuses that row with its own code instead of the whole bundle.
+ */
+const SIGNED_COLUMNS: Record<string, readonly string[]> = {
+  'open_items.csv': ['original_amount', 'remaining_amount'],
+  'open_order_lines.csv': ['unit_price_net', 'net_amount', 'quantity'],
+};
+
+function isSignedColumn(file: string, columnName: string): boolean {
+  return SIGNED_COLUMNS[file]?.includes(columnName) ?? false;
+}
+
+function quantityPattern(file: string, columnName: string): RegExp {
+  return isSignedColumn(file, columnName) ? SIGNED_QTY_PATTERN : QTY_PATTERN;
 }
 
 function isMoneyColumn(columnName: string): boolean {
@@ -71,7 +81,7 @@ function validateMoney(
   value: string,
   columnName: string,
 ): MigrationValidationIssue | null {
-  const pattern = isSignedMoneyColumn(file, columnName)
+  const pattern = isSignedColumn(file, columnName)
     ? SIGNED_MONEY_PATTERN
     : MONEY_PATTERN;
   return pattern.test(value)
@@ -100,7 +110,7 @@ export function validateMigrationCsvScalar(
     return validateMoney(field, value, columnName);
   }
   if (columnName === 'quantity' && value.includes('.')) {
-    if (!QTY_PATTERN.test(value)) {
+    if (!quantityPattern(field, columnName).test(value)) {
       return invalidScalar(
         `${columnName} must be a qty value with three decimal places`,
         columnName,

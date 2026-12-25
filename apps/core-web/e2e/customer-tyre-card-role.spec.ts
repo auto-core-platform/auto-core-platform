@@ -3,8 +3,10 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+import { openContactMore } from './utils/open-contact-more'
 
 test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
@@ -59,7 +61,11 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
     await expect(page.getByRole('heading', { name: deInventory.tyreStorage.summary.title })).toHaveCount(0)
     expect(tyreRequests).toEqual([])
     expect(errors).toEqual([])
-    await expect(page.getByRole('button', { name: /UID hinzufügen/ }).first()).toBeVisible()
+    // AUT-2826: ACCOUNTING reads the file only, so an empty UID is a dash and no "add" button.
+    await expect(page.getByRole('button', { name: /UID hinzufügen/ })).toHaveCount(0)
+    // AUT-2827: the payment terms are the one part of the file that ACCOUNTING may edit.
+    await openContactMore(page)
+    await expect(page.getByRole('button', { name: deCustomers.dialog.paymentTerms.save, exact: true })).toBeVisible()
     await testInfo.attach('customer-tyre-card-accounting-hidden-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
@@ -76,6 +82,7 @@ test.describe('Customer page tyre card by role (AUT-2233)', () => {
     test(`WHEN a customer without address is opened at ${width}px THEN the address prompts precede the tyre heading (AUT-2467)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       await openCustomerAs(page, 'ADMIN', true, true)
+      await openContactMore(page)
       const heading = page.getByRole('heading', { name: deInventory.tyreStorage.summary.title }).first()
       await expect(heading).toBeVisible()
       const street = page.getByRole('button', { name: /Straße hinzufügen/ }).first()

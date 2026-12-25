@@ -56,6 +56,7 @@ describe('AuthSessionService effective capabilities', () => {
     bankReconciliationEnabled = false,
     customFieldsEnabled = false,
     tyreSettings: Record<string, boolean> | null = null,
+    dunningEnabled?: boolean,
   ) {
     const user = {
       id: 'user-1',
@@ -95,6 +96,7 @@ describe('AuthSessionService effective capabilities', () => {
         financeSettings: {
           findFirst: asyncMock().mockResolvedValue({
             bank_reconciliation_enabled: bankReconciliationEnabled,
+            dunning_enabled: dunningEnabled,
           }),
         },
         tenant: {
@@ -123,6 +125,7 @@ describe('AuthSessionService effective capabilities', () => {
       });
       expect(session).toMatchObject({
         formatLocale: 'de-AT',
+        companyCountryIso: countryIso,
         effectiveCapabilities: {
           nova: enabled,
           pickerl57a: enabled,
@@ -186,6 +189,22 @@ describe('AuthSessionService effective capabilities', () => {
       email: 'user@example.com',
     });
     expect(session).toHaveProperty('bankReconciliationEnabled', true);
+  });
+
+  it('exposes dunningEnabled from financeSettings, off without a row value', async () => {
+    const claims = { sub: 'firebase-user-1', email: 'user@example.com' };
+    const off =
+      await createSessionService('AT').service.getSessionForClaims(claims);
+    expect(off).toHaveProperty('dunningEnabled', false);
+    const on = await createSessionService(
+      'AT',
+      ACTIVE_SITE_ID,
+      false,
+      false,
+      null,
+      true,
+    ).service.getSessionForClaims(claims);
+    expect(on).toHaveProperty('dunningEnabled', true);
   });
 
   it('exposes only the enabled tyre flag from tyre storage settings', async () => {
@@ -580,7 +599,10 @@ describe('AuthSessionService.switchTenant', () => {
       data: { active_tenant_id: TENANT_B, active_site_id: null },
     });
     expect(realtime.emitSiteContextUpdated).toHaveBeenCalledTimes(1);
-    expect(realtime.emitClaimsUpdated).toHaveBeenCalledWith('firebase-user-1');
+    expect(realtime.emitClaimsUpdated).toHaveBeenCalledWith(
+      'firebase-user-1',
+      'tenant-b',
+    );
   });
 
   it.each([
@@ -673,9 +695,7 @@ describe('AuthSessionService.switchTenant', () => {
 });
 
 describe('AuthSessionService noTenantSessionError (AUT-1505)', () => {
-  function createService(
-    inactiveMembership: { tenant_id: string } | null,
-  ): {
+  function createService(inactiveMembership: { tenant_id: string } | null): {
     service: AuthSessionServiceType;
     findFirst: ReturnType<typeof asyncMock>;
   } {

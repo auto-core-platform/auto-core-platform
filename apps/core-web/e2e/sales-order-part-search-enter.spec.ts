@@ -8,6 +8,11 @@ import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 const PHONE = { width: 375, height: 812 }
 const EAN = '4009026100261'
 
+// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
+test.beforeEach(async ({ page }) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
+})
+
 /** `siblings` are further parts whose number contains the searched text. */
 async function openSearch(page: Page, { delayMs = 0, siblings = [] as string[] } = {}) {
   const customer = createMockCustomer({ id: 'cust-scan-1', first_name: 'Ada', last_name: 'Lovelace' })
@@ -63,7 +68,7 @@ test.describe('Sales order part search takes the scanned part (AUT-3352)', () =>
       await expect(page.locator('input[value="Ölfilter Valeo"]')).toBeVisible()
       // Tall viewport: the image shows the whole line with part number, stock and price above the bottom navigation.
       await page.setViewportSize({ width: PHONE.width, height: 1400 })
-      await expect(page.locator('input[value="12.5"]')).toBeVisible()
+      await expect(page.locator('#line-0-price')).toHaveValue('12,50')
       expect(problems).toEqual([])
       await testInfo.attach(`sales-order-scan-${name}-part-added-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
     })

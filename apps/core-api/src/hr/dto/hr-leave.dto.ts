@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   EmployeeRole,
   LeaveDayPart,
+  LeaveNoticeKind,
+  LeaveNoticeScope,
   LeaveRequestStatus,
   LeaveType,
 } from '@prisma/client';
@@ -126,7 +128,8 @@ export class PatchLeaveBalanceDto {
     type: Number,
     minimum: 0,
     example: 12875,
-    description: 'Annual leave allowance minutes for this year',
+    description:
+      'Annual leave allowance minutes. For the current year this is the new annual allowance of the employee: the stored balance changes by the difference to the old one. For any other year it replaces the stored balance.',
   })
   @IsOptional()
   @IsInt()
@@ -229,6 +232,15 @@ export class LeavePreviewPartDto {
 
   @ApiProperty({ example: true })
   bookable!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Set only when the booking goes beyond the leave earned so far in the first six months (hint, never blocks).',
+    example: null,
+  })
+  accruedMinutes!: number | null;
 }
 
 export class LeavePreviewResponseDto {
@@ -389,7 +401,11 @@ export class LeaveBalanceResponseDto {
   @ApiProperty({ example: 2026 })
   year!: number;
 
-  @ApiProperty({ example: 12875 })
+  @ApiProperty({
+    example: 12875,
+    description:
+      'Stored allowance of this year. After a work schedule change it can differ from the annual allowance; do not send it back as allowanceMinutes.',
+  })
   allowanceMinutes!: number;
 
   @ApiProperty({ example: 0 })
@@ -427,4 +443,36 @@ export class LeaveSettingsDto {
   @ApiProperty({ description: 'Self-booked leave needs OWNER/ADMIN approval' })
   @IsBoolean()
   requiresApproval!: boolean;
+}
+
+export class LeaveNoticeResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  leaveRequestId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  employeeId!: string;
+
+  @ApiPropertyOptional({ type: String })
+  employeeName?: string;
+
+  @ApiProperty({ enum: LeaveNoticeScope })
+  scope!: LeaveNoticeScope;
+
+  @ApiProperty({ enum: LeaveNoticeKind })
+  kind!: LeaveNoticeKind;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-09-01' })
+  startOn!: string;
+
+  @ApiProperty({ type: String, format: 'date', example: '2026-09-05' })
+  endOn!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  reason!: string | null;
+
+  @ApiProperty()
+  createdAt!: Date;
 }

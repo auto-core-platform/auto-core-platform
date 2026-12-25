@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { PlaywrightBrowserService } from '../src/common/services/playwright-browser.service.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
+import { TypstRenderer } from '../src/pdf-typst/typst-renderer.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
 import { toRenderableInvoiceSnapshot } from '../src/invoices/invoice-snapshot-render.adapter.js';
 import { McpInvoiceReadService } from '../src/mcp/mcp-invoice-read.service.js';
@@ -31,15 +32,14 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
   let authToken: string;
   let customerId: string;
   let idCounter = 0;
-  const browserService = new PlaywrightBrowserService();
 
   beforeAll(async () => {
+    installTypst();
     ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
       await createWorkshopInvoicingSuite());
   });
 
   afterAll(async () => {
-    await browserService.onModuleDestroy();
     await disposeWorkshopInvoicingSuite({ app, basePrisma, prisma, tenantId });
   });
 
@@ -147,18 +147,14 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     values.every((value, index) => value >= 0 && (index === 0 || value > values[index - 1]));
 
   async function renderPdfText(snapshot: unknown): Promise<string> {
-    const browser = await browserService.getBrowser();
-    const renderer = new InvoicePdfRenderer({
-      getBrowser: async () => browser,
-      withTimeout: <T>(promise: Promise<T>) => promise,
-    } as never);
+    const renderer = new InvoicePdfRenderer(new TypstRenderer());
     const renderable = toRenderableInvoiceSnapshot(
       snapshot,
       'RE-TEST',
       'invoice-id',
     );
     if (!renderable) throw new Error('Expected a renderable invoice snapshot.');
-    return (await readPdfText(await renderer.render(renderable))).text;
+    return (await readPdfText(await renderer.render(tenantId, renderable))).text;
   }
 
   async function mcpLineDescriptions(invoiceId: string): Promise<string[]> {
@@ -317,5 +313,76 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
         where: { invoice_id: draftId, position: { not: 0 } },
       }),
     ).toBe(0);
+  });
+
+  /** AUT-3353: the discount the sales order editor sends reaches the order, the invoice draft and the database. */
+  describe('sales order line discount (AUT-3353)', () => {
+    afterAll(async () => {
+      await prisma.invoiceItem.deleteMany();
+      await prisma.invoice.deleteMany();
+      await prisma.salesOrderItem.deleteMany();
+      await prisma.salesOrder.deleteMany();
+    });
+
+    const line = { description: 'Arbeit', quantity: 1, unit_price: 80, tax_rate: 20 };
+    const tenPercent = { line_discount_type: 'PERCENTAGE', line_discount_value: 10 };
+
+    async function createOrder() {
+      const res = await auth(api().post('/api/sales-orders'))
+        .send({ customer_id: customerId, items: [line] })
+        .expect(201);
+      return { orderId: res.body.id as string, itemId: res.body.items[0].id as string };
+    }
+
+    const storedOrder = (orderId: string) =>
+      prisma.salesOrder.findFirstOrThrow({
+        where: { id: orderId },
+        include: { items: true },
+      });
+
+    it('stored order and invoice draft totals match the database after 10 percent', async () => {
+      const { orderId, itemId } = await createOrder();
+
+      const updated = await auth(api().patch(`/api/sales-orders/${orderId}`))
+        .send({ items: [{ id: itemId, ...line, ...tenPercent }] })
+        .expect(200);
+
+      const order = await storedOrder(orderId);
+      expect(order.items[0].line_discount_type).toBe('PERCENTAGE');
+      expect(Number(order.items[0].line_discount_value)).toBe(10);
+      expect(Number(order.items[0].total)).toBe(72);
+      expect(Number(order.total_amount)).toBe(72);
+      expect(Number(updated.body.total_amount)).toBe(72);
+
+      const created = await auth(
+        api().post(`/api/sales-orders/${orderId}/create-invoice`),
+      ).expect(201);
+      const invoice = await prisma.invoice.findFirstOrThrow({
+        where: { id: created.body.id as string },
+        include: { items: true },
+      });
+      expect(invoice.items[0].line_discount_type).toBe('PERCENTAGE');
+      expect(Number(invoice.items[0].line_discount_value)).toBe(10);
+      expect(Number(invoice.total_net)).toBe(72);
+      expect(Number(invoice.total_tax)).toBe(14.4);
+      expect(Number(invoice.total_gross)).toBe(86.4);
+      expect(Number(created.body.total_gross)).toBe(86.4);
+    });
+
+    it('saving the line without discount fields removes the stored discount', async () => {
+      const { orderId, itemId } = await createOrder();
+      await auth(api().patch(`/api/sales-orders/${orderId}`))
+        .send({ items: [{ id: itemId, ...line, ...tenPercent }] })
+        .expect(200);
+
+      await auth(api().patch(`/api/sales-orders/${orderId}`))
+        .send({ items: [{ id: itemId, ...line }] })
+        .expect(200);
+
+      const order = await storedOrder(orderId);
+      expect(order.items[0].line_discount_type).toBeNull();
+      expect(order.items[0].line_discount_value).toBeNull();
+      expect(Number(order.total_amount)).toBe(80);
+    });
   });
 });

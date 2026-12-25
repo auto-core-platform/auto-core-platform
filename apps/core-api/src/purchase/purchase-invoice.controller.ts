@@ -15,6 +15,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { VendorBankMaskInterceptor } from '../vendor/vendor-bank-mask.interceptor.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
@@ -57,6 +58,7 @@ import {
 import {
   CancelPurchaseInvoiceDto,
   CancelPurchaseInvoicePaymentDto,
+  CounterEntryPurchaseInvoiceDto,
   RecordPurchaseInvoicePaymentDto,
 } from './dto/purchase-invoice-payment.dto.js';
 import {
@@ -71,6 +73,7 @@ function singleQueryValue(value: unknown): string | undefined {
 }
 
 @UseGuards(PermissionGuard)
+@UseInterceptors(VendorBankMaskInterceptor)
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
   constructor(
@@ -189,7 +192,7 @@ export class PurchaseInvoiceController {
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_summary',
     summary:
-      'Open, overdue and due-in-7-days sums of posted incoming bills (AUT-1531)',
+      'Open, overdue, due-in-7-days and Skonto-in-7-days sums of posted incoming bills (AUT-1531)',
   })
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -366,6 +369,19 @@ export class PurchaseInvoiceController {
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
   cancel(@Param('id') id: string, @Body() dto: CancelPurchaseInvoiceDto) {
     return this.service.cancel(id, dto.reason);
+  }
+
+  @Post(':id/counter-entry')
+  @ApiOperation({
+    summary:
+      'Create a posted counter-entry (Gegenbuchung) in an open fiscal period (AUT-2878)',
+  })
+  @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
+  counterEntry(
+    @Param('id') id: string,
+    @Body() dto: CounterEntryPurchaseInvoiceDto,
+  ) {
+    return this.service.createCounterEntry(id, dto);
   }
 
   @Post(':id/copy-as-draft')

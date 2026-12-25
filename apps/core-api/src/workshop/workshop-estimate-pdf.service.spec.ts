@@ -25,7 +25,8 @@ const SITE_ID = 'site-1';
 const VERSION_ID = 'version-1';
 const LEGAL_ENTITY_ID = 'entity-1';
 const SCOPE = { tenantId: TENANT_ID, siteId: SITE_ID };
-const SAFE_ERROR = 'PDF generation failed. Please try again or contact support.';
+const SAFE_ERROR =
+  'PDF generation failed. Please try again or contact support.';
 const PDF_BYTES = Buffer.from('%PDF-1.4 workshop estimate fixture');
 const LOGO_BYTES = Buffer.from('frozen logo fixture');
 const ARCHIVED_AT = new Date('2026-10-10T08:05:00.000Z');
@@ -114,6 +115,7 @@ function buildService() {
   };
   const renderer = {
     render: jest.fn().mockResolvedValue(PDF_BYTES),
+    renderDraft: jest.fn().mockResolvedValue(PDF_BYTES),
   };
   const storage = {
     publishImmutableObject: jest.fn(
@@ -145,7 +147,9 @@ function buildService() {
   const brandingStorage = {
     readGeneration: jest.fn(),
   };
-  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
+  const estimateRealtime = {
+    emitVersion: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new WorkshopEstimatePdfService(
     prisma as never,
     renderer as never,
@@ -189,7 +193,11 @@ describe('WorkshopEstimatePdfService', () => {
     it('refuses a DRAFT version before anything is queued, rendered or stored', async () => {
       const { service, prisma, renderer, cloudTasks, storage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
-        sentRow({ status: WorkshopEstimateStatus.DRAFT, snapshot: null, snapshot_sha256: null }),
+        sentRow({
+          status: WorkshopEstimateStatus.DRAFT,
+          snapshot: null,
+          snapshot_sha256: null,
+        }),
       );
 
       const error = await service
@@ -253,7 +261,11 @@ describe('WorkshopEstimatePdfService', () => {
       );
       expect(prisma.workshopEstimateVersion.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: VERSION_ID, tenant_id: TENANT_ID, pdf_storage_key: null },
+          where: {
+            id: VERSION_ID,
+            tenant_id: TENANT_ID,
+            pdf_storage_key: null,
+          },
           data: expect.objectContaining({
             pdf_storage_bucket: 'test-bucket',
             pdf_storage_key: ARCHIVE_KEY,
@@ -314,9 +326,9 @@ describe('WorkshopEstimatePdfService', () => {
         sentRow({ status: WorkshopEstimateStatus.DRAFT }),
       );
 
-      await expect(service.generateNow(VERSION_ID, TENANT_ID)).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        service.generateNow(VERSION_ID, TENANT_ID),
+      ).rejects.toBeInstanceOf(ConflictException);
       expect(renderer.render).not.toHaveBeenCalled();
       expect(storage.publishImmutableObject).not.toHaveBeenCalled();
     });
@@ -324,7 +336,9 @@ describe('WorkshopEstimatePdfService', () => {
     it('emits one ESTIMATE realtime event once the PDF is stored, none for an existing archive (AUT-2530)', async () => {
       process.env.INVOICE_PDF_BUCKET = 'test-bucket';
       const created = buildService();
-      created.prisma.workshopEstimateVersion.findFirst.mockResolvedValue(sentRow());
+      created.prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        sentRow(),
+      );
       await created.service.generateNow(VERSION_ID, TENANT_ID);
       expect(created.estimateRealtime.emitVersion).toHaveBeenCalledTimes(1);
       expect(created.estimateRealtime.emitVersion).toHaveBeenCalledWith(
@@ -368,7 +382,9 @@ describe('WorkshopEstimatePdfService', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
         code: 'BRAND_RENDER_INPUT_UNAVAILABLE',
       });
       expect(renderer.render).not.toHaveBeenCalled();
@@ -389,11 +405,13 @@ describe('WorkshopEstimatePdfService', () => {
           snapshot_sha256: hashWorkshopEstimateSnapshot(snapshot),
         }),
       );
-      prisma.workshopEstimateBrandAssetReference.findFirst.mockResolvedValue(null);
-
-      await expect(service.generateNow(VERSION_ID, TENANT_ID)).rejects.toBeInstanceOf(
-        UnprocessableEntityException,
+      prisma.workshopEstimateBrandAssetReference.findFirst.mockResolvedValue(
+        null,
       );
+
+      await expect(
+        service.generateNow(VERSION_ID, TENANT_ID),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
       expect(brandingStorage.readGeneration).not.toHaveBeenCalled();
       expect(renderer.render).not.toHaveBeenCalled();
     });
@@ -414,9 +432,9 @@ describe('WorkshopEstimatePdfService', () => {
       });
       brandingStorage.readGeneration.mockResolvedValue(Buffer.from('tampered'));
 
-      await expect(service.generateNow(VERSION_ID, TENANT_ID)).rejects.toBeInstanceOf(
-        UnprocessableEntityException,
-      );
+      await expect(
+        service.generateNow(VERSION_ID, TENANT_ID),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
       expect(renderer.render).not.toHaveBeenCalled();
     });
 
@@ -438,7 +456,9 @@ describe('WorkshopEstimatePdfService', () => {
 
       await service.generateNow(VERSION_ID, TENANT_ID);
 
-      expect(prisma.workshopEstimateBrandAssetReference.findFirst).toHaveBeenCalledWith(
+      expect(
+        prisma.workshopEstimateBrandAssetReference.findFirst,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
             tenant_id: TENANT_ID,
@@ -488,7 +508,8 @@ describe('WorkshopEstimatePdfService', () => {
         }),
       );
 
-      const { validateMetadata } = storage.readImmutableObjectByKey.mock.calls[0][0] as {
+      const { validateMetadata } = storage.readImmutableObjectByKey.mock
+        .calls[0][0] as {
         validateMetadata: (metadata: Record<string, string>) => boolean;
       };
       expect(
@@ -530,7 +551,9 @@ describe('WorkshopEstimatePdfService', () => {
     it('stores only the safe error text when rendering fails, and rethrows', async () => {
       const { service, prisma, renderer } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(sentRow());
-      renderer.render.mockRejectedValue(new Error('chromium crashed at /secret/path'));
+      renderer.render.mockRejectedValue(
+        new Error('chromium crashed at /secret/path'),
+      );
 
       await expect(service.generateNow(VERSION_ID, TENANT_ID)).rejects.toThrow(
         'chromium crashed',
@@ -539,9 +562,9 @@ describe('WorkshopEstimatePdfService', () => {
         where: { id: VERSION_ID, tenant_id: TENANT_ID },
         data: { pdf_generation_error: SAFE_ERROR },
       });
-      expect(JSON.stringify(prisma.workshopEstimateVersion.updateMany.mock.calls)).not.toContain(
-        'chromium crashed',
-      );
+      expect(
+        JSON.stringify(prisma.workshopEstimateVersion.updateMany.mock.calls),
+      ).not.toContain('chromium crashed');
     });
   });
 
@@ -583,7 +606,8 @@ describe('WorkshopEstimatePdfService', () => {
         }),
       );
 
-      const { validateMetadata } = storage.readImmutableObjectGeneration.mock.calls[0][0] as {
+      const { validateMetadata } = storage.readImmutableObjectGeneration.mock
+        .calls[0][0] as {
         validateMetadata: (metadata: Record<string, string>) => boolean;
       };
       expect(
@@ -607,7 +631,9 @@ describe('WorkshopEstimatePdfService', () => {
     it('refuses an archive whose key does not follow the frozen snapshot', async () => {
       const { service, prisma, storage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
-        archivedRow({ pdf_storage_key: `workshop-estimates/${TENANT_ID}/${VERSION_ID}/other.pdf` }),
+        archivedRow({
+          pdf_storage_key: `workshop-estimates/${TENANT_ID}/${VERSION_ID}/other.pdf`,
+        }),
       );
 
       await expect(service.getPdf(SCOPE, VERSION_ID)).rejects.toThrow(
@@ -644,38 +670,54 @@ describe('WorkshopEstimatePdfService', () => {
       };
     }
 
-    it('returns the watermarked customer view as HTML without Chromium, and stores nothing', async () => {
+    it('returns the draft PDF and stores nothing', async () => {
       const { service, prisma, tx, renderer, storage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
 
-      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+      const pdf = await service.renderDraftPreview(SCOPE, VERSION_ID);
 
-      // The API image has no browser: the preview must never go through the PDF renderer.
+      expect(pdf).toBe(PDF_BYTES);
       expect(renderer.render).not.toHaveBeenCalled();
-      expect(html).toContain('class="draft-watermark"');
-      expect(html).toContain('ENTWURF');
-      expect(html).toContain('KV-2026-0005 · Version 2');
+      expect(renderer.renderDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: TENANT_ID,
+          snapshot: expect.objectContaining({
+            document: expect.objectContaining({
+              estimate_number: 'KV-2026-0005',
+              version: 2,
+            }),
+          }),
+        }),
+      );
       expect(prisma.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
       expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
-      expect(tx.workshopEstimateBrandAssetReference.create).not.toHaveBeenCalled();
+      expect(
+        tx.workshopEstimateBrandAssetReference.create,
+      ).not.toHaveBeenCalled();
       expect(tx.workshopEstimateSequence.upsert).not.toHaveBeenCalled();
       expect(tx.$queryRaw).not.toHaveBeenCalled();
       expect(storage.publishImmutableObject).not.toHaveBeenCalled();
     });
 
     it('renders placeholders instead of blocking when the customer address is incomplete (AUT-2461)', async () => {
-      const { service, prisma, tx } = buildService();
+      const { service, prisma, tx, renderer } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
       const order = laborLineOrder();
       tx.workshopOrder.findFirst.mockResolvedValue({
         ...order,
-        customer: { ...order.customer, address_street: null, address_zip: null },
+        customer: {
+          ...order.customer,
+          address_street: null,
+          address_zip: null,
+        },
       });
 
-      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+      await service.renderDraftPreview(SCOPE, VERSION_ID);
 
-      expect(html).toContain('class="draft-watermark"');
-      expect(html).toContain('[fehlt]');
+      const [{ snapshot }] = renderer.renderDraft.mock.calls[0] as [
+        { snapshot: unknown },
+      ];
+      expect(JSON.stringify(snapshot)).toContain('[fehlt]');
       expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
     });
 
@@ -696,7 +738,11 @@ describe('WorkshopEstimatePdfService', () => {
       );
       expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: HARNESS_ORDER_ID, tenant_id: TENANT_ID, site_id: SITE_ID },
+          where: {
+            id: HARNESS_ORDER_ID,
+            tenant_id: TENANT_ID,
+            site_id: SITE_ID,
+          },
         }),
       );
     });
@@ -726,16 +772,16 @@ describe('WorkshopEstimatePdfService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('inlines the pinned logo after the hash check', async () => {
-      const { service, prisma, tx, brandingStorage } = buildService();
+    it('passes the pinned logo on after the hash check', async () => {
+      const { service, prisma, tx, renderer, brandingStorage } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
       withLogo(tx);
       brandingStorage.readGeneration.mockResolvedValue(LOGO_BYTES);
 
-      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+      await service.renderDraftPreview(SCOPE, VERSION_ID);
 
-      expect(html).toContain(
-        `data:image/png;base64,${LOGO_BYTES.toString('base64')}`,
+      expect(renderer.renderDraft).toHaveBeenCalledWith(
+        expect.objectContaining({ logoPng: LOGO_BYTES }),
       );
       expect(tx.$queryRaw).not.toHaveBeenCalled();
     });
@@ -751,7 +797,9 @@ describe('WorkshopEstimatePdfService', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
         code: 'BRAND_RENDER_INPUT_UNAVAILABLE',
       });
     });

@@ -14,6 +14,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   PURCHASE_PAYMENT_ERROR_CODES as CODES,
+  NOT_REVERSED_WHERE,
   openAmount,
   requireCancelReason,
   resolvePaymentInput,
@@ -177,6 +178,7 @@ export class PurchaseInvoicePaymentService {
         id: invoiceId,
         tenant_id: tenantId,
         status: PurchaseInvoiceStatus.POSTED,
+        ...NOT_REVERSED_WHERE,
       },
       data: { updatedAt: now },
     });
@@ -236,6 +238,17 @@ export class PurchaseInvoicePaymentService {
         fail(CODES.ALREADY_CANCELLED, 'The payment is already cancelled.');
       }
 
+      if (payment.vendor_credit_note_id) {
+        // AUT-2779: a cancelled offset gives its amount back to the credit note.
+        await tx.vendorCreditNote.updateMany({
+          where: { id: payment.vendor_credit_note_id, tenant_id: tenantId },
+          data: {
+            remaining_amount: {
+              increment: payment.amount.plus(payment.discount_amount),
+            },
+          },
+        });
+      }
       await tx.purchaseInvoice.updateMany({
         where: {
           id: invoiceId,

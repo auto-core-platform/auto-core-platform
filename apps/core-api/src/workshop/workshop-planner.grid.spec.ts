@@ -174,6 +174,7 @@ describe('workshop-planner.grid', () => {
             startOn: '2026-08-24',
             endOn: '2026-08-26',
             leaveId: 'leave-1',
+            dayPart: 'FULL',
           },
         ],
         bookings: [

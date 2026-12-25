@@ -8,6 +8,7 @@ import {
   AuditLogAction,
   BankTransactionStatus,
   InvoiceStatus,
+  InvoiceWriteOffReason,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -20,11 +21,13 @@ import {
   lockFinanceSettingsAndAssertOpen,
 } from '../finance/fiscal-lock.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { hasUnfinishedPayment } from '../settlement/settlement-provider.helpers.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import {
   bankVersionOf,
   type BankTransactionActionDto,
   type ConfirmBankReturnDto,
+  type FileBankLegacyItemDto,
   type ConfirmBankTransactionDto,
   type IgnoreBankTransactionDto,
   type LinkBankPaymentDto,
@@ -47,6 +50,7 @@ import {
   bankPeriodLocked,
   bankUndoInvoiceChanged,
   bankUndoNotLatest,
+  bankWriteOffNotPossible,
   invalidBankAllocation,
 } from './bank-matching.errors.js';
 import {
@@ -60,6 +64,15 @@ import {
 } from './bank-matching.query.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 import { BANK_IGNORE_EVENT } from './bank-ignore-info.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { forbiddenPermission } from '../permissions/forbidden-permission.js';
+import {
+  BANK_LEGACY_FILING_REASON,
+  canFileAsLegacy,
+  loadLegacyOpenItemHints,
+  reverseLegacyFiling,
+} from './bank-legacy-filing.js';
 import { isReturnTarget } from './bank-return-debit.js';
 import {
   BankPayableService,
@@ -70,6 +83,15 @@ import {
   hasRecordedTransferOfAmount,
   recordedTransferWhere,
 } from './bank-recorded-transfers.js';
+import { exportedAsManual } from './bank-export-csv.js';
+import {
+  planWriteOffs,
+  balanceAfterWriteOff,
+  recordWriteOff,
+  writeOffRequests,
+  reverseWriteOffs,
+  type PlannedWriteOff,
+} from './bank-write-off.js';
 import {
   invoiceMatchEvidence,
   settledTransferPayments,
@@ -85,7 +107,11 @@ type ActionContext = {
   debitAllocations?: DebitAllocation[];
 };
 
-type Allocation = { invoiceId: string; amount: string | null };
+type Allocation = {
+  invoiceId: string;
+  amount: string | null;
+  writeOff?: InvoiceWriteOffReason;
+};
 type ConfirmCommand = {
   version: number;
   source: NonNullable<ConfirmBankTransactionDto['source']>;
@@ -100,6 +126,36 @@ function isLinkedRecordedTransfer(payment: Payment) {
   return payment.transfer_date !== null;
 }
 
+function writeOffAudit(writeOff: PlannedWriteOff | undefined) {
+  return writeOff
+    ? {
+        writeOff: {
+          reason: writeOff.reason,
+          amount: writeOff.amount.toFixed(2),
+          tax: writeOff.tax.toFixed(2),
+        },
+      }
+    : {};
+}
+
+/**
+ * An exported statement link stays. A transfer exported as `Manuell` before it was linked may be unlinked again: the
+ * file never named a statement line, and a linked payment cannot be reversed on the invoice.
+ */
+async function assertUnlinkable(
+  { tx, access }: ActionContext,
+  { id, bank_export_batch_id }: Payment,
+) {
+  if (!bank_export_batch_id) return;
+  const batch = await tx.bankExportBatch.findFirst({
+    where: { tenant_id: access.tenantId, id: bank_export_batch_id },
+    select: { content: true },
+  });
+  if (!batch || !exportedAsManual(batch.content, id)) {
+    throw bankUnlinkExported();
+  }
+}
+
 function fingerprint(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
@@ -108,11 +164,12 @@ function confirmCommand(dto: ConfirmBankTransactionDto): ConfirmCommand {
   if (Boolean(dto.invoiceId) === Boolean(dto.allocations))
     throw invalidBankAllocation();
 
-  const allocations = dto.invoiceId
-    ? [{ invoiceId: dto.invoiceId, amount: null }]
-    : (dto.allocations ?? []).map(({ invoiceId, amount }) => ({
+  const allocations: Allocation[] = dto.invoiceId
+    ? [{ invoiceId: dto.invoiceId, amount: null, writeOff: dto.writeOff }]
+    : (dto.allocations ?? []).map(({ invoiceId, amount, writeOff }) => ({
         invoiceId,
         amount: new Prisma.Decimal(amount).toFixed(2),
+        writeOff,
       }));
   allocations.sort((a, b) => a.invoiceId.localeCompare(b.invoiceId));
   if (allocations.some(({ amount }) => amount === '0.00')) {
@@ -302,7 +359,7 @@ function buildAllocationPlan(
     if (hasPendingSettlement(invoice)) throw bankSettlementPending();
     if (!amount.gt(0)) throw bankAllocationInvalidAmount();
     if (amount.gt(balance)) throw bankAllocationExceedsBalance();
-    return { invoice, amount, balance };
+    return { invoice, amount, balance, writeOff: line.writeOff };
   });
 
   if (unallocatedAmount(context.transfer, [...context.payments, ...plan]).lt(0))
@@ -370,6 +427,7 @@ export class BankAllocationService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly payables: BankPayableService,
+    private readonly permissions: PermissionResolver,
   ) {}
 
   confirm(
@@ -397,6 +455,11 @@ export class BankAllocationService {
         !dto.allocationId
       ) {
         await this.assertNotTakenBackByReturn(context);
+        await reverseLegacyFiling(
+          context.tx,
+          context.access.tenantId,
+          context.transfer.id,
+        );
         return this.commitAction(context, BankTransactionStatus.UNMATCHED, {
           event: 'bank_reconciliation.restore',
         });
@@ -439,6 +502,55 @@ export class BankAllocationService {
         event: 'bank_reconciliation.ignore',
         reason: dto.reason.trim(),
       });
+    });
+  }
+
+  /** AUT-2978: file a credit under an open item of the previous system; no payment, the item stays unchanged. */
+  async fileLegacy(
+    id: string,
+    dto: FileBankLegacyItemDto,
+  ): Promise<BankTransactionActionDto> {
+    if (
+      !(await callerHoldsPermission(
+        this.tenantContext,
+        this.permissions,
+        'legacy_open_item.read',
+      ))
+    ) {
+      throw forbiddenPermission();
+    }
+    return this.runAction(id, (context) => this.createFiling(context, dto));
+  }
+
+  private async createFiling(
+    context: ActionContext,
+    dto: FileBankLegacyItemDto,
+  ) {
+    const { tx, transfer, access, payments } = context;
+    assertBankVersion(transfer.version, bankVersionOf(dto));
+    if (
+      !isAllocatableCredit(transfer) ||
+      !canFileAsLegacy(transfer, payments)
+    ) {
+      throw bankMatchConflict();
+    }
+    const item = (await loadLegacyOpenItemHints(tx, transfer)).find(
+      (hint) => hint.id === dto.legacyDocumentId,
+    );
+    if (!item) throw bankMatchConflict();
+    await tx.bankLegacyFiling.create({
+      data: {
+        tenant_id: access.tenantId,
+        legal_entity_id: transfer.legal_entity_id,
+        bank_transaction_id: transfer.id,
+        legacy_document_id: item.id,
+        doc_no: item.docNo,
+      },
+    });
+    return this.commitAction(context, BankTransactionStatus.IGNORED, {
+      event: BANK_IGNORE_EVENT,
+      reason: BANK_LEGACY_FILING_REASON,
+      legacyDocNo: item.docNo,
     });
   }
 
@@ -588,10 +700,29 @@ export class BankAllocationService {
       access.tenantId,
       invoices.map(({ site_id }) => site_id!),
     );
+    const writeOffs = await planWriteOffs(tx, {
+      tenantId: access.tenantId,
+      transferRest: unallocatedAmount(transfer, [...context.payments, ...plan]),
+      requests: writeOffRequests(plan),
+    });
 
     const created = [];
     for (const line of plan) {
-      created.push(await this.createPayment(context, command, line));
+      // Checked under the site lock: an open Storno blocks the next payment.
+      if (await hasUnfinishedPayment(tx, access.tenantId, line.invoice.id)) {
+        throw bankSettlementPending();
+      }
+      const writeOff = writeOffs.get(line.invoice.id);
+      const payment = await this.createPayment(context, command, {
+        ...line,
+        balance: balanceAfterWriteOff(line.balance, writeOff),
+      });
+      await recordWriteOff(tx, {
+        payment,
+        bookingDate: transfer.booking_date,
+        writeOff,
+      });
+      created.push(payment);
     }
 
     return this.commitAction(
@@ -605,6 +736,7 @@ export class BankAllocationService {
           invoiceId: payment.invoice_id,
           amount: payment.amount.toFixed(2),
           evidence: evidence.get(payment.invoice_id)?.reasons ?? [],
+          ...writeOffAudit(writeOffs.get(payment.invoice_id)),
         })),
       },
     );
@@ -615,6 +747,8 @@ export class BankAllocationService {
     const { tx, transfer, access } = context;
     const line = command.allocations[0];
     if (command.allocations.length !== 1) throw invalidBankAllocation();
+    // A debit settles an incoming bill; only invoices can be written off.
+    if (line.writeOff) throw bankWriteOffNotPossible();
     if (line.amount !== null && !transfer.amount.equals(line.amount)) {
       throw bankAllocationInvalidAmount();
     }
@@ -841,14 +975,14 @@ export class BankAllocationService {
   }
 
   private async unlink(context: ActionContext, payment: Payment) {
-    if (payment.bank_export_batch_id) throw bankUnlinkExported();
+    await assertUnlinkable(context, payment);
     const result = await context.tx.payment.updateMany({
       where: {
         id: payment.id,
         tenant_id: context.access.tenantId,
         bank_transaction_id: context.transfer.id,
         status: PaymentStatus.SETTLED,
-        bank_export_batch_id: null,
+        bank_export_batch_id: payment.bank_export_batch_id,
       },
       data: { bank_transaction_id: null, bank_confirm_version: null },
     });
@@ -912,6 +1046,11 @@ export class BankAllocationService {
       data: { status: PaymentStatus.REVERSED, bank_reversed_at: new Date() },
     });
     if (reversed.count !== booked.length) throw bankMatchConflict();
+    await reverseWriteOffs(
+      tx,
+      access.tenantId,
+      booked.map(({ id }) => id),
+    );
   }
 
   // The undo moves the invoice's updatedAt and status; allocations that stay must still be undoable later.
