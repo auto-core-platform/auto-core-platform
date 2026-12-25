@@ -40,7 +40,7 @@ function requiredField<T>(value: T | undefined): T {
 
 const fixturePath = join(
   process.cwd(),
-  '../../docs/internal/02-Feature-Specs/Vehicles/fixtures/nova-eu-used-import/cases.json',
+  '../../docs/internal/02-Feature-Specs/Vehicle/fixtures/nova-eu-used-import/cases.json',
 );
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as FixtureFile;
 

@@ -151,7 +151,7 @@ that code when the flag is off (for example after rollback).
 | Control | Role |
 |---|---|
 | **Cloud Build** (`cloudbuild.yaml`, `cloudbuild.staging.yaml`) | **Authoritative for live tag and staging deploys today.** Each `gcloud run deploy --set-env-vars` replaces the full env map, so the flag must stay in these files or the next release drops it. CI enforces presence and value via `apps/core-api/scripts/check-cloudrun-env-contract.ts`. |
-| **Terraform** (`infra/`, `invoice_branding_writer_enabled`) | **Recovery/reference** for the Cloud Run service definition. The variable defaults to `false` for workspaces that have not opted in; `environments/production.tfvars.example` and `environments/staging.tfvars.example` set `invoice_branding_writer_enabled = true` to match the enabled writer gate. Applying Terraform without importing the live service can still diverge from Cloud Build until Terraform becomes the config writer (see [environments runbook](../05-Runbooks/environments.md)). |
+| **Terraform** (`infra/`, `invoice_branding_writer_enabled`) | **Recovery/reference** for the Cloud Run service definition. The variable defaults to `false` for workspaces that have not opted in; `environments/production.tfvars.example` and `environments/staging.tfvars.example` set `invoice_branding_writer_enabled = true` to match the enabled writer gate. Applying Terraform without importing the live service can still diverge from Cloud Build until Terraform becomes the config writer (see [environments runbook](environments.md)). |
 
 **Monitoring:** `infra/monitoring_invoice_branding_writer.tf` defines a log-based
 metric and alert on `INVOICE_BRANDING_WRITER_DISABLED` (503 operational responses
