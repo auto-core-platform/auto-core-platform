@@ -26,6 +26,7 @@ import {
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
 import { SalesOrderShortageAlert } from './SalesOrderShortageAlert'
+import { SalesOrderCounterParts } from '@/features/counter-parts/SalesOrderCounterParts'
 import {
   isSalesOrderEditable,
   SalesOrderLinesEditor,
@@ -243,6 +244,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       />
 
       <SalesOrderShortageAlert order={order} />
+      <SalesOrderCounterParts orderId={order.id} />
 
       <RecordTasksCard type="sales_order" id={order.id} />
 

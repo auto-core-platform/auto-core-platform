@@ -16,9 +16,12 @@ import {
   validateNovaIsoDate,
 } from '../nova-calculator/calculate-nova.js';
 import { resolveTariffVersion } from '../nova-calculator/tariff-table.js';
+import {
+  applyPreviousYearTariffRule,
+  type NovaResultWithTransitionRule,
+} from '../nova-calculator/previous-year-tariff.js';
 import type {
   CalculateNovaInput,
-  CalculateNovaResult,
   NovaDriveType,
   NovaImportMode,
   NovaVehicleClass,
@@ -33,9 +36,11 @@ export type NovaCalculateInput = Partial<CalculateNovaInput> & {
   importMode?: NovaImportMode;
   valueBasis?: string;
   originalNewNetEuro?: number;
+  /** Written contract date; see § 6 Abs. 7 NoVAG. Not used for imports. */
+  contractDate?: string;
 };
 
-export type NovaCalculateResult = CalculateNovaResult &
+export type NovaCalculateResult = NovaResultWithTransitionRule &
   Partial<
     Pick<
       EuUsedM1SliceResult,
@@ -212,7 +217,9 @@ function assertImportModeGuards(input: NovaCalculateInput): void {
   }
 }
 
-function wrapEngineResult(result: CalculateNovaResult): NovaCalculateResult {
+function wrapEngineResult(
+  result: NovaResultWithTransitionRule,
+): NovaCalculateResult {
   return {
     ...result,
     hasUnverifiedRules: result.warnings.some((warning) =>
@@ -269,7 +276,16 @@ export class NovaCalculationService {
         );
       }
 
-      return wrapEngineResult(calculateNova(engineInput, tariff.id));
+      const current = calculateNova(engineInput, tariff.id);
+      return wrapEngineResult(
+        input.contractDate
+          ? applyPreviousYearTariffRule(
+              engineInput,
+              input.contractDate,
+              current,
+            )
+          : current,
+      );
     } catch (error) {
       if (error instanceof NovaCalculationError) {
         throw new UnprocessableEntityException({

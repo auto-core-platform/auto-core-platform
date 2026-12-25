@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useAuthSession } from '@/api/auth-session'
 import { usePartsShortages } from '@/api/parts-requisitions'
+import { useCounterDemand } from '@/api/counter-parts'
 import { Badge } from '@/components/ui/badge'
 
 /**
@@ -13,7 +14,8 @@ export function PartsDemandNavBadge() {
   const hasNoSite = useAuthSession().data?.activeSiteId === null
   // New shortages come from other users, so re-read once a minute.
   const { data } = usePartsShortages(!hasNoSite, 60_000)
-  const count = data?.length ?? 0
+  const counter = useCounterDemand(!hasNoSite, 60_000)
+  const count = (data?.length ?? 0) + (counter.data?.length ?? 0)
   if (count === 0) return null
   return (
     <Badge

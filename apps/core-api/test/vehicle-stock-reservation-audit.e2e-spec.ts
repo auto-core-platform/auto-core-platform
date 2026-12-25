@@ -38,6 +38,7 @@ describe('Vehicle stock reservation audit (AUT-2667 e2e)', () => {
         reserved_for_customer_id: suite.buyerId,
         reserved_until: RESERVED_UNTIL,
         reservation_deposit: 500,
+        reservation_deposit_method: 'BANK_TRANSFER',
         reservation_note: NOTE,
       })
       .expect(200);

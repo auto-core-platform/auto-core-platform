@@ -109,6 +109,15 @@ describe('trade-in part payment in the payments card (AUT-3583)', () => {
   })
 })
 
+describe('reservation deposit in the payments card (AUT-4444)', () => {
+  it('names the credited deposit as its source', () => {
+    card(withPayments([manual({ id: 'd1', amount: '300.00', deposit: true, manual: false, reference: null })], '6700.00'), 'FINALIZED')
+    const [row] = screen.getAllByTestId('invoice-payment-row')
+    expect(within(row).getByText(deFinance.settlement.payments.sourceDeposit)).toBeInTheDocument()
+    expect(within(row).getByText(/300,00/)).toBeInTheDocument()
+  })
+})
+
 describe('manual transfer in the payments card (AUT-2640)', () => {
   it('shows the source "Überweisung (manuell)" and the reversal reason of a reversed transfer', () => {
     card(withPayments([manual({ status: 'REVERSED', reversalReason: 'Falscher Betrag' })]), 'PAID')

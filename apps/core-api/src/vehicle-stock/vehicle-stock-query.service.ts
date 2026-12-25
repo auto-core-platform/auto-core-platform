@@ -68,6 +68,13 @@ import {
   reservationSnapshot,
   type ExpectedReservation,
 } from './vehicle-reservation.js';
+import {
+  findHeldDeposit,
+  heldDepositFields,
+  lockForDeposit,
+  syncPatchDeposit,
+  type DepositResolution,
+} from './vehicle-deposit.js';
 import type { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
@@ -743,6 +750,7 @@ export class VehicleStockQueryService {
         diff: true,
       },
     });
+    const heldDeposit = await findHeldDeposit(this.prisma, tenantId, vehicleId);
     const customerIds = reservationHistoryCustomerIds(reservationHistory);
     const customers = customerIds.length
       ? await this.prisma.customer.findMany({
@@ -762,6 +770,7 @@ export class VehicleStockQueryService {
     }
     return {
       ...stripVehicleIdentityResolutionState(vehicle),
+      ...heldDepositFields(heldDeposit),
       loaner_bookings: loanerBookings,
       reservation_history: mapReservationHistory(
         reservationHistory,
@@ -841,11 +850,17 @@ export class VehicleStockQueryService {
       );
       return actorUserId;
     };
+    const syncDeposit = (
+      tx: Prisma.TransactionClient,
+      actorUserId: string | undefined,
+    ) =>
+      syncPatchDeposit(tx, { tenantId, siteId, vehicleId, actorUserId }, dto);
     const auditReservation = async (
       tx: Prisma.TransactionClient,
       actorUserId: string | undefined,
+      depositResolution: DepositResolution | null,
     ) => {
-      if (!event) return;
+      if (!event && !depositResolution) return;
       const newNote = (data.reservation_note as string | null) ?? null;
       const after = reservationSnapshot({
         reserved_for_customer_id: dto.reserved_for_customer_id ?? null,
@@ -857,18 +872,38 @@ export class VehicleStockQueryService {
       await this.auditService.recordTenantMutation(
         reservationAuditParams(
           vehicleId,
-          event,
+          event ?? 'RESERVATION_CHANGED',
           reservationSnapshot(vehicle),
           after,
           actorUserId,
           newNote !== (vehicle.reservation_note ?? null),
+          depositResolution,
         ),
         tx,
       );
     };
 
+    /** After the guarded write won: deposit record, journal and listing hash. */
+    const afterReservation = async (
+      tx: Prisma.TransactionClient,
+      actorUserId: string | undefined,
+    ) => {
+      await auditReservation(
+        tx,
+        actorUserId,
+        await syncDeposit(tx, actorUserId),
+      );
+      await syncVehicleListingContentHashWhenStockCycleExists(tx, {
+        tenantId,
+        siteId,
+        vehicleId,
+      });
+    };
+
     const updated = isLocationChange
       ? await this.prisma.$transaction(async (tx) => {
+          // Finance settings before the site lock, as on every payment write.
+          await lockForDeposit(tx, tenantId, dto);
           await lockSitesAndAssertActive(tx, tenantId, [siteId]);
           const actorUserId = await applyReservation(tx);
           const result = await tx.vehicle.updateMany({
@@ -889,27 +924,14 @@ export class VehicleStockQueryService {
               site_id: siteId,
             },
           });
-          if (result.count === 1) {
-            await auditReservation(tx, actorUserId);
-            await syncVehicleListingContentHashWhenStockCycleExists(tx, {
-              tenantId,
-              siteId,
-              vehicleId,
-            });
-          }
+          if (result.count === 1) await afterReservation(tx, actorUserId);
           return result;
         })
       : await this.prisma.$transaction(async (tx) => {
+          await lockForDeposit(tx, tenantId, dto);
           const actorUserId = await applyReservation(tx);
           const result = await tx.vehicle.updateMany({ where, data });
-          if (result.count === 1) {
-            await auditReservation(tx, actorUserId);
-            await syncVehicleListingContentHashWhenStockCycleExists(tx, {
-              tenantId,
-              siteId,
-              vehicleId,
-            });
-          }
+          if (result.count === 1) await afterReservation(tx, actorUserId);
           return result;
         });
 

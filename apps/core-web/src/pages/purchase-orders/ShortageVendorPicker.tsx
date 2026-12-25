@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useFittingVendors, type ShortageVendor } from './use-shortage-vendor'
 
@@ -43,11 +44,13 @@ export function ShortageVendorPicker({
   supplier,
   id,
   emptyHint,
+  required,
 }: {
   supplier: ShortageVendor
   id: string
   /** Replaces the generic "no vendor" line, e.g. with the parts no vendor carries. */
   emptyHint?: string
+  required?: boolean
 }) {
   const { t } = useTranslation('finance')
   const [open, setOpen] = useState(false)
@@ -59,10 +62,10 @@ export function ShortageVendorPicker({
   }
   return (
     <div className="grid gap-1 max-sm:w-full">
-      <Label htmlFor={id}>{t('columns.vendor')}</Label>
+      <Label htmlFor={id} className={required ? REQUIRED_LABEL_CLASS : undefined}>{t('columns.vendor')}</Label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between sm:w-64 max-sm:min-h-11">
+          <Button id={id} type="button" variant="outline" role="combobox" aria-required={required} aria-expanded={open} className="w-full justify-between sm:w-64 max-sm:min-h-11">
             <span className="truncate">{supplier.vendor?.name ?? t('shortages.vendorPlaceholder')}</span>
             <ChevronsUpDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>

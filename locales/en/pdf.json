@@ -69,6 +69,7 @@
     "grossLabel": "Gross",
     "tradeInCreditLabel": "Trade-in credit",
     "amountDueLabel": "Amount due",
+    "depositPaidLabel": "Deposit of {{date}}",
     "taxBreakdownTitle": "VAT breakdown",
     "taxRateRow": "{{rate}}% VAT (net {{net}})",
     "notesTitle": "Notes",

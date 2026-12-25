@@ -41,6 +41,14 @@ describe('VehicleStockQueryService', () => {
     storageLocation: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock; findMany: jest.Mock };
     auditLog: { findMany: jest.Mock };
+    vehicleDeposit: {
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      create: jest.Mock;
+      updateMany: jest.Mock;
+    };
+    site: { findFirst: jest.Mock };
+    financeSettings: { findFirst: jest.Mock };
     loanerBooking: { findMany: jest.Mock };
     user: { findFirst: jest.Mock };
   };
@@ -80,6 +88,18 @@ describe('VehicleStockQueryService', () => {
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
         findMany: jest.fn().mockResolvedValue([]),
+      },
+      vehicleDeposit: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn(),
+        updateMany: jest.fn(),
+      },
+      site: {
+        findFirst: jest.fn().mockResolvedValue({ legal_entity_id: null }),
+      },
+      financeSettings: {
+        findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
       },
       auditLog: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
@@ -781,6 +801,16 @@ describe('VehicleStockQueryService', () => {
           reserved_until: '2026-12-12',
           reservation_note: ' Finanzierung in Prüfung ',
           reservation_deposit: 500,
+          reservation_deposit_method: 'BANK_TRANSFER',
+        });
+
+        expect(prisma.vehicleDeposit.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            customer_id: 'cust-1',
+            vehicle_id: 'v-1',
+            method: 'BANK_TRANSFER',
+            received_by_user_id: 'user-1',
+          }),
         });
 
         expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
