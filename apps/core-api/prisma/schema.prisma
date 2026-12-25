@@ -322,6 +322,10 @@ model Tenant {
   eInvoiceDispatches EInvoiceDispatch[]
   eInvoiceArtifacts EInvoiceArtifact[]
   vehicle_deposits VehicleDeposit[]
+  orderFileFormats                 OrderFileFormat[]
+  vendorOrderSettings              VendorOrderSetting[]
+  purchaseOrderFiles               PurchaseOrderFile[]
+  purchaseOrderUploads             PurchaseOrderUpload[]
 
   @@map("tenants")
 }
@@ -1960,6 +1964,7 @@ model Brand {
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   vendors                  Vendor[]                @relation("VendorBrands")
+  orderSettings            VendorOrderSetting[]
   catalogItems             CatalogItem[]
   vehiclesAsMake           Vehicle[]               @relation("VehicleMakeBrand")
   vehicleMakeAliases       VehicleMakeAlias[]
@@ -3006,6 +3011,7 @@ model Vendor {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
   vendorCreditNotes VendorCreditNote[]
+  orderSettings     VendorOrderSetting[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -3048,6 +3054,10 @@ model PurchaseOrder {
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?
+  /// AUT-4579: name of an order type of the supplier setting (e.g. stock, urgent); the setting maps it to its code.
+  order_type             String?
+  order_files            PurchaseOrderFile[]
+  order_uploads          PurchaseOrderUpload[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3060,6 +3070,97 @@ model PurchaseOrder {
   @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
   @@map("purchase_orders")
+}
+
+/// AUT-4579: how an order goes to a supplier.
+enum OrderMethod {
+  EMAIL
+  FILE
+  PORTAL
+}
+
+/// AUT-4579: layout of an order file. `kind` selects the formatter in code; `spec` is its setup.
+model OrderFileFormat {
+  id        String               @id @default(uuid())
+  tenant_id String
+  tenant    Tenant               @relation(fields: [tenant_id], references: [id])
+  name      String
+  kind      String               @default("CONFIGURABLE")
+  spec      Json
+  settings  VendorOrderSetting[]
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, name])
+  @@map("order_file_formats")
+}
+
+/// AUT-4579: ordering setup per supplier and brand. `brand_id` null is the supplier's default.
+model VendorOrderSetting {
+  id                String           @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant           @relation(fields: [tenant_id], references: [id])
+  vendor_id         String
+  vendor            Vendor           @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: Cascade)
+  brand_id          Int?
+  brand             Brand?           @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Cascade)
+  method            OrderMethod
+  format_id         String?
+  format            OrderFileFormat? @relation(fields: [tenant_id, format_id], references: [tenant_id, id], onDelete: Restrict)
+  /// https only.
+  portal_url        String?
+  /// Our customer number for this brand; empty falls back to the supplier's own customer number.
+  customer_number   String?
+  /// [{ name, code }]
+  order_types       Json             @default("[]")
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([tenant_id, id])
+  // One default per supplier (brand_id null) is a partial unique index in the migration.
+  @@unique([tenant_id, vendor_id, brand_id])
+  @@index([tenant_id, format_id])
+  @@map("vendor_order_settings")
+}
+
+/// AUT-4579: every downloaded order file, kept as proof. `setting_id` is not a FK so history survives setup changes.
+model PurchaseOrderFile {
+  id                 String        @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant        @relation(fields: [tenant_id], references: [id])
+  purchase_order_id  String
+  purchase_order     PurchaseOrder @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade)
+  setting_id         String
+  filename           String
+  content            Bytes
+  sha256             String
+  /// Order type and lines that are in the file; compared with the order to show later changes.
+  line_snapshot      Json
+  created_by_user_id String?
+  createdAt          DateTime      @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id, setting_id, createdAt])
+  @@map("purchase_order_files")
+}
+
+/// AUT-4579: the confirmation "uploaded to the portal", once per order and supplier setting.
+model PurchaseOrderUpload {
+  id                   String        @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant        @relation(fields: [tenant_id], references: [id])
+  purchase_order_id    String
+  purchase_order       PurchaseOrder @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade)
+  setting_id           String
+  portal_order_number  String?
+  line_snapshot        Json
+  confirmed_by_user_id String?
+  confirmed_at         DateTime      @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, purchase_order_id, setting_id])
+  @@map("purchase_order_uploads")
 }
 
 /// PO-YYYY-NNNN counter per tenant and calendar year (invoice / KV estimate pattern).
@@ -6795,10 +6896,10 @@ model LoanerBooking {
   updatedAt              DateTime              @updatedAt
 
   @@unique([tenant_id, id])
+  @@unique([tenant_id, fee_sales_order_id])
   @@index([tenant_id])
   @@index([tenant_id, loaner_vehicle_id])
   @@index([tenant_id, workshop_order_id])
-  @@unique([tenant_id, fee_sales_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
 }

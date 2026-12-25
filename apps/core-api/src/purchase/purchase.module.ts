@@ -28,6 +28,11 @@ import { PushModule } from '../push/push.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 
+import { OrderFileController } from './order-file/order-file.controller.js';
+import { OrderSetupController } from './order-file/order-setup.controller.js';
+import { OrderFileService } from './order-file/order-file.service.js';
+import { OrderSetupService } from './order-file/order-setup.service.js';
+
 @Module({
   imports: [
     CommonModule,
@@ -46,6 +51,8 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseInvoiceController,
     VendorUnbilledController,
     VendorCreditNoteController,
+    OrderFileController,
+    OrderSetupController,
   ],
   providers: [
     PurchaseService,
@@ -61,6 +68,8 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseInvoicePaymentService,
     VendorCreditNoteService,
     PurchaseProposeDraftService,
+    OrderFileService,
+    OrderSetupService,
   ],
   exports: [
     PurchaseService,

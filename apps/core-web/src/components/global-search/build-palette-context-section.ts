@@ -50,6 +50,7 @@ import {
   type VendorDetailActionContext,
   type VendorStatusActionContext,
 } from '@/features/actions/purchasing-vendor-actions'
+import { orderFilePaletteActions } from '@/features/actions/order-file-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
 import { createInvoiceDownloadAction, invoiceOpenWorkshopOrderAction } from '@/features/actions/invoice-actions'
@@ -655,7 +656,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     purchaseOrder.status,
   )
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.reverseReceipt, actions.correctReceipt, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.reverseReceipt, actions.correctReceipt, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove, ...orderFilePaletteActions(purchaseOrder.id)],
     input.access,
     purchaseOrder,
     runContext,
@@ -673,7 +674,7 @@ function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const detail = createVendorDetailActions(input.translations.finance, vendor.is_active)
   const list = createVendorListActions(input.translations.finance)
   return mapRegistryActionsToPalette(
-    [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
+    [detail.orderSetup, detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
     input.access,
     vendor,
     runContext,

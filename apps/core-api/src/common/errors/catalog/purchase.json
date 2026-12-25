@@ -4,6 +4,46 @@
     "de": "Katalogteil nicht gefunden.",
     "public": true
   },
+  "ORDER_FILE_ALREADY_DOWNLOADED": {
+    "en": "This file was already downloaded.",
+    "de": "Diese Datei wurde schon heruntergeladen.",
+    "public": true
+  },
+  "ORDER_FILE_CONFIRM_REQUIRED": {
+    "en": "Confirm the upload of each order file instead.",
+    "de": "Bitte jede Bestelldatei als hochgeladen bestätigen.",
+    "public": true
+  },
+  "ORDER_FILE_LINES_INVALID": {
+    "en": "Some lines do not fit the file format.",
+    "de": "Einige Positionen passen nicht in das Dateiformat.",
+    "public": true
+  },
+  "ORDER_FILE_NOT_APPLICABLE": {
+    "en": "Not possible for this order any more. Please reload.",
+    "de": "Für diese Bestellung nicht mehr möglich. Bitte neu laden.",
+    "public": true
+  },
+  "ORDER_FILE_NOT_DOWNLOADED": {
+    "en": "Download the order file first.",
+    "de": "Bitte zuerst die Bestelldatei herunterladen.",
+    "public": true
+  },
+  "ORDER_FORMAT_INVALID": {
+    "en": "The file format is incomplete.",
+    "de": "Das Dateiformat ist unvollständig.",
+    "public": true
+  },
+  "ORDER_FORMAT_IN_USE": {
+    "en": "A supplier still uses this format.",
+    "de": "Ein Lieferant verwendet dieses Format noch.",
+    "public": true
+  },
+  "ORDER_FORMAT_NAME_TAKEN": {
+    "en": "A format with this name exists.",
+    "de": "Ein Format mit diesem Namen gibt es schon.",
+    "public": true
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",

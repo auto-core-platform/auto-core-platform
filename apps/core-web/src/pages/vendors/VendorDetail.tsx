@@ -27,6 +27,7 @@ import {
   VendorContactCard,
   type VendorDetailResponse,
 } from './vendor-detail-tabs'
+import { orderingTab } from './order-setup/ordering-tab'
 import { VendorOpenOrdersTab } from './vendor-open-orders-tab'
 import { useVendorDetailActions } from './useVendorDetailActions'
 import { VendorInvoicesTab, VendorPayablesSummary } from './vendor-invoices-tab'
@@ -74,6 +75,7 @@ export default function VendorDetail() {
   }
 
   const isInactive = vendor.is_active === false
+  const ordering = orderingTab(vendor, access, searchParams.get('tab'), t('orderSetup.tab', { ns: 'finance' }))
 
   return (
     <div className='space-y-6'>
@@ -137,12 +139,13 @@ export default function VendorDetail() {
         </div>
 
         <div className='min-w-0 lg:col-span-2'>
-          <Tabs defaultValue={searchParams.get('tab') === 'brands' ? 'brands' : 'orders'}>
+          <Tabs key={ordering.initialTab} defaultValue={ordering.initialTab}>
             <TabsList className='max-w-full justify-start overflow-x-auto'>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='invoices'>{t('vendors.detail.tabs.invoiceHistory', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='brands'>{t('vendors.detail.tabs.supportedBrands', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='articles'>{t('vendors.detail.tabs.vendorArticles', { ns: 'finance' })}</TabsTrigger>
+              {ordering.trigger}
             </TabsList>
 
             <TabsContent value='orders' className='mt-4'>
@@ -157,6 +160,7 @@ export default function VendorDetail() {
             <TabsContent value='articles' className='mt-4'>
               <VendorArticlesTab articles={articles} isLoading={isLoadingArticles} />
             </TabsContent>
+            {ordering.content}
           </Tabs>
         </div>
       </div>
