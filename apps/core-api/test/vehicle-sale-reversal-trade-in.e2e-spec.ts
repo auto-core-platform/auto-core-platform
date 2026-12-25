@@ -3,16 +3,11 @@ import {
   creditInvoiceInFull,
   useVehicleStockSuite,
   vin,
-  type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
 
 /** AUT-4418: take back a sale that had a trade-in, keeping or returning the traded-in car. */
 describe('Vehicle sale take-back with a trade-in (e2e)', () => {
-  const context = useVehicleStockSuite();
-  let suite: VehicleStockSuite;
-  beforeAll(() => {
-    suite = context.suite;
-  });
+  const suite = useVehicleStockSuite();
 
   const http = () => suite.app.getHttpServer();
   const auth = () => `Bearer ${suite.authToken}`;
