@@ -118,13 +118,15 @@ describe('Legal entity accounting profile (e2e)', () => {
         .set('Authorization', authHeader(tenantA))
         .send(body)
         .expect(200);
+    // Any valid range will do: the hint does not depend on the documents.
+    const day = entity.createdAt.toISOString().slice(0, 10);
     const supplyPeriodOff = async () => {
       const response = await request(app.getHttpServer())
         .get('/finance/accounting-export-readiness')
         .query({
           legalEntityId: entity.id,
-          dateFrom: '2026-01-01',
-          dateTo: '2026-01-31',
+          dateFrom: day,
+          dateTo: day,
         })
         .set('Authorization', authHeader(tenantA))
         .expect(200);
