@@ -93,7 +93,7 @@ export default function HrLeavePage() {
   const myLeaveQuery = useMyLeave(year)
   const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
   const holidays = useMonthHolidays(monthRange)
-  const employeesQuery = useEmployees({ includeInactive: false, limit: 100, enabled: canReadEmployees(access) })
+  const employeesQuery = useEmployees({ includeInactive: false, limit: 100, fetchAll: true, enabled: canReadEmployees(access) })
   const cancelLeave = useCancelLeave()
   const { columnFilters, setColumnFilters, sorting, setSorting, pagination, setPagination } = useDataTableQuery({
     defaultPageSize: 10,
