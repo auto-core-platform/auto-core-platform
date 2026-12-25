@@ -197,6 +197,29 @@ function useMonthData(from: string, to: string) {
   }
 }
 
+type MonthRowsOptions = Pick<MonthAttendanceSectionProps, 'timezone' | 'employeeNames' | 'knownNames'> & {
+  from: string
+  to: string
+  unknownName: string
+  sortField: Parameters<typeof sortMonthRows>[1]
+  sortDirection: Parameters<typeof sortMonthRows>[2]
+}
+
+/** The sorted rows of the month and the working time hints they are marked with. */
+function useMonthRows({ from, to, timezone, employeeNames, knownNames, unknownName, sortField, sortDirection }: MonthRowsOptions) {
+  const { events, totals, calendar, isLoading, error } = useMonthData(from, to)
+  const { data: hints } = useAttendanceHints({ from, to })
+  const rows = useMemo(
+    () => sortMonthRows(
+      withConfiguredShortBreaks(buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName, calendar, monthDays: daysOfMonth(from, to) }), hints),
+      sortField,
+      sortDirection,
+    ),
+    [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, hints, sortField, sortDirection],
+  )
+  return { rows, hints, isLoading, error }
+}
+
 /** Month overview for payroll: one row per employee with totals, absences and incomplete days, expandable to its days; the daily CSV has every shift. */
 export function MonthAttendanceSection({ today, timezone, employeeNames, knownNames, onOpenDay }: MonthAttendanceSectionProps) {
   const { t } = useTranslation('hr')
@@ -204,21 +227,18 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
   const [monthParam, setMonth] = useSearchParamValue('month')
   const month = parseMonthParam(monthParam) ?? currentMonth
   const { from, to } = monthRange(month)
-  const { events, totals, calendar, isLoading, error } = useMonthData(from, to)
   const { labels } = useMonthExportLabels()
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
-
-  const unknownName = t('clock.month.unknownEmployee')
-
-  const { data: hints } = useAttendanceHints({ from, to })
-  const rows = useMemo(
-    () => sortMonthRows(
-      withConfiguredShortBreaks(buildMonthRows(events, employeeNames, timezone, totals, { known: knownNames, unknown: unknownName, calendar, monthDays: daysOfMonth(from, to) }), hints),
-      queryParams.sortField,
-      queryParams.sortDirection,
-    ),
-    [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, hints, queryParams.sortField, queryParams.sortDirection],
-  )
+  const { rows, hints, isLoading, error } = useMonthRows({
+    from,
+    to,
+    timezone,
+    employeeNames,
+    knownNames,
+    unknownName: t('clock.month.unknownEmployee'),
+    sortField: queryParams.sortField,
+    sortDirection: queryParams.sortDirection,
+  })
   // The home site counts on the last day of the month, in the running month today.
   const { filter: site, siteRows, loading } = useHomeSiteRows(rows, [to, today].sort()[0], isLoading)
   const [expandedId] = useExpandedEmployee()

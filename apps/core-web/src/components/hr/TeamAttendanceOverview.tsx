@@ -189,6 +189,21 @@ function TeamRowList({ rows, loading, searching, timezone, selectedEmployeeId, o
   )
 }
 
+/** The day's rows from punches, booked leave and server totals. */
+function useTeamRows(day: string, today: string, employeeNames: ReadonlyMap<string, string>, events: readonly AttendanceEvent[]) {
+  const { data: leave = [] } = useTeamLeave(day, day)
+  const { totals, isLoading, error } = useTeamDayTotals(day, today)
+  const employees = useMemo(
+    () => Array.from(employeeNames, ([id, name]) => ({ id, name })),
+    [employeeNames],
+  )
+  const rows = useMemo(
+    () => buildTeamAttendanceRows(employees, events, leave, day, totals),
+    [day, employees, events, leave, totals],
+  )
+  return { rows, isLoading, error }
+}
+
 /** One row per active employee for the chosen day; a click selects the employee for punching and details. */
 export function TeamAttendanceOverview({
   day,
@@ -203,17 +218,7 @@ export function TeamAttendanceOverview({
 }: TeamAttendanceOverviewProps) {
   const { t } = useTranslation('hr')
   const [filter, setFilter] = useState<TeamAttendanceFilter>('all')
-  const { data: leave = [] } = useTeamLeave(day, day)
-  const { totals, isLoading: totalsLoading, error: totalsError } = useTeamDayTotals(day, today)
-
-  const employees = useMemo(
-    () => Array.from(employeeNames, ([id, name]) => ({ id, name })),
-    [employeeNames],
-  )
-  const rows = useMemo(
-    () => buildTeamAttendanceRows(employees, events, leave, day, totals),
-    [day, employees, events, leave, totals],
-  )
+  const { rows, isLoading: totalsLoading, error: totalsError } = useTeamRows(day, today, employeeNames, events)
   const [term, setTerm] = useState('')
   const { filter: site, siteRows, loading } = useHomeSiteRows(rows, day, isLoading || totalsLoading)
   const visibleRows = siteRows.filter((row) => matchesFilter(row, filter) && matchesSearchWords(row.name, term))
