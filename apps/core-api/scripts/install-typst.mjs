@@ -127,7 +127,10 @@ function buildSandbox() {
 }
 
 if (values['needs-compiler']) {
-  console.log(String(!isSandboxBuilt()));
+  // Also without the binary: unpacking its archive needs xz, which comes with the compiler.
+  console.log(
+    String(!isSandboxBuilt() || !isInstalled(join(home, executable))),
+  );
 } else {
   mkdirSync(home, { recursive: true });
   await installBinary();

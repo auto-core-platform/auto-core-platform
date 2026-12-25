@@ -22,6 +22,8 @@ const lock = join(tmpdir(), 'acp-typst-setup.lock');
 const lockOwner = join(lock, 'pid');
 /** Only for a lock without an owner: its process died between the two writes in `tryLock`. */
 const OWNERLESS_LOCK_MS = 60_000;
+/** Whatever the holder does by then, waiting longer only hides the problem. */
+const MAX_LOCK_MS = 20 * 60_000;
 
 const installScript = (...args) => [
   process.execPath,
@@ -59,13 +61,17 @@ function isRunning(pid) {
 
 /** By process, not by age: with a slow mirror the holder needed six minutes and was taken for dead. */
 function isLockAbandoned() {
+  const held = statSync(lock, { throwIfNoEntry: false });
+  if (!held) return false;
+  const age = Date.now() - held.mtimeMs;
+  if (age > MAX_LOCK_MS) return true;
   try {
-    return !isRunning(Number(readFileSync(lockOwner, 'utf8')));
+    const pid = Number(readFileSync(lockOwner, 'utf8'));
+    if (pid > 0) return !isRunning(pid);
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  const held = statSync(lock, { throwIfNoEntry: false });
-  return !!held && Date.now() - held.mtimeMs > OWNERLESS_LOCK_MS;
+  return age > OWNERLESS_LOCK_MS;
 }
 
 /** True when this process now holds the lock; a lock left behind by a killed run is removed. */
@@ -84,7 +90,10 @@ function tryLock() {
 /** CI runs several Jest processes side by side; apt allows only one of them at a time. */
 export default async function setupTypst() {
   if (process.platform !== 'linux') return;
-  while (!tryLock()) await sleep(1000);
+  if (!tryLock()) {
+    console.log('Typst setup: waiting for another process');
+    while (!tryLock()) await sleep(1000);
+  }
   try {
     if (needsCompiler() && !hasCompiler()) addCompiler();
     execFileSync(...installScript(), {
