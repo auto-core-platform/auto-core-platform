@@ -345,7 +345,7 @@
           "keep": "Behalten",
           "return": "Zurückgeben",
           "hintLabel": "Folgen der Rücknahme",
-          "hint": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Behalten: Der Ankauf bleibt, sein Wert ist Guthaben des Kunden. Zurückgeben: Der Ankauf wird storniert und das Fahrzeug gehört wieder dem Kunden.",
+          "consequences": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Behalten: Der Ankauf bleibt, sein Wert ist Guthaben des Kunden. Zurückgeben: Der Ankauf wird storniert und das Fahrzeug gehört wieder dem Kunden.",
           "blocked": {
             "sold": "Bereits verkauft oder nicht mehr im Bestand.",
             "inPrep": "Zuerst die Aufbereitung abschließen.",

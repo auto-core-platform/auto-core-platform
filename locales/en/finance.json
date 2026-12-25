@@ -345,7 +345,7 @@
           "keep": "Keep",
           "return": "Return",
           "hintLabel": "What the take-back does",
-          "hint": "The sale is treated as unwound and the warranty ends. Keep: the purchase stays and its value is customer credit. Return: the purchase is cancelled and the car belongs to the customer again.",
+          "consequences": "The sale is treated as unwound and the warranty ends. Keep: the purchase stays and its value is customer credit. Return: the purchase is cancelled and the car belongs to the customer again.",
           "blocked": {
             "sold": "Already sold or no longer in stock.",
             "inPrep": "Finish the preparation first.",

@@ -300,3 +300,15 @@ export async function creditInvoiceInFull(
     .send({ expectedVersion: 1, idempotencyKey: `full-credit-${invoiceId}` })
     .expect(201);
 }
+
+/** Registers the suite's setup and teardown; `suite` is filled once `beforeAll` has run. */
+export function useVehicleStockSuite() {
+  const context = {} as { suite: VehicleStockSuite };
+  beforeAll(async () => {
+    context.suite = await createVehicleStockSuite();
+  });
+  afterAll(async () => {
+    await disposeVehicleStockSuite(context.suite);
+  });
+  return context;
+}

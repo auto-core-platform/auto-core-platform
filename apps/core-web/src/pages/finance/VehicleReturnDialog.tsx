@@ -119,7 +119,7 @@ export function VehicleReturnDialog({ open, onOpenChange, ...form }: Props) {
           <div className="flex items-center justify-center gap-2 sm:justify-start">
             <DialogTitle>{t('creditNotes.detail.vehicleReturn.confirmTitle')}</DialogTitle>
             <InfoHint label={t('creditNotes.detail.vehicleReturn.tradeIn.hintLabel')}>
-              {t('creditNotes.detail.vehicleReturn.tradeIn.hint')}
+              {t('creditNotes.detail.vehicleReturn.tradeIn.consequences')}
             </InfoHint>
           </div>
         </DialogHeader>

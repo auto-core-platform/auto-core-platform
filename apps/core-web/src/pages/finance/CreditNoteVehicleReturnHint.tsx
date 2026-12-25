@@ -32,6 +32,49 @@ function blockedText(t: TFunction<'finance'>, code: NonNullable<VehicleSaleRever
   }
 }
 
+/** The take-back run by the button and Cmd+K; a sale with a trade-in asks in the dialog first (AUT-4418). */
+function useVehicleTakeBack(vehicleSaleId: string | null | undefined, reversal: VehicleSaleReversalStatus | undefined) {
+  const { t } = useTranslation('finance')
+  const reverse = useReverseVehicleSale()
+  const [open, setOpen] = React.useState(false)
+  const eligible = reversal?.eligible === true
+  const tradeIn = reversal?.tradeIn ?? null
+  const asksInDialog = tradeIn !== null
+  const action = React.useMemo(() => createVehicleSaleReverseAction(t, eligible, asksInDialog), [t, eligible, asksInDialog])
+  const takeBack = React.useCallback(
+    async (tradeInChoice?: VehicleSaleTradeInChoice) => {
+      if (!vehicleSaleId) return
+      try {
+        await reverse.mutateAsync({ id: vehicleSaleId, tradeIn: tradeInChoice })
+        setOpen(false)
+        toast.success(t('creditNotes.detail.vehicleReturn.toast.done'))
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t('creditNotes.detail.vehicleReturn.toast.failed')))
+      }
+    },
+    [reverse, t, vehicleSaleId],
+  )
+  const runContext = React.useMemo<VehicleSaleReversalContext>(
+    () => ({
+      onReverse: async () => {
+        if (asksInDialog) setOpen(true)
+        else await takeBack()
+      },
+    }),
+    [asksInDialog, takeBack],
+  )
+  const dialog = tradeIn ? (
+    <VehicleReturnDialog
+      open={open}
+      onOpenChange={setOpen}
+      tradeIn={tradeIn}
+      pending={reverse.isPending}
+      onSubmit={(choice) => void takeBack(choice)}
+    />
+  ) : null
+  return { action, runContext, dialog, pending: reverse.isPending }
+}
+
 type Props = {
   creditNote: CreditNoteResponseDto
   vehicleSaleId: string | null | undefined
@@ -46,36 +89,9 @@ export function CreditNoteVehicleReturnHint({ creditNote, vehicleSaleId, access 
   const { t } = useTranslation('finance')
   const canRead = can(access, 'vehicle_sale.read')
   const { data: reversal } = useVehicleSaleReversal(vehicleSaleId, canRead && creditNote.status === 'FINALIZED')
-  const reverse = useReverseVehicleSale()
   const canReverse = can(access, 'vehicle_sale.reverse')
 
-  const eligible = reversal?.eligible === true
-  const tradeIn = reversal?.tradeIn ?? null
-  const asksInDialog = tradeIn !== null
-  const [dialogOpen, setDialogOpen] = React.useState(false)
-  const action = React.useMemo(() => createVehicleSaleReverseAction(t, eligible, asksInDialog), [t, eligible, asksInDialog])
-  const takeBack = React.useCallback(
-    async (tradeInChoice?: VehicleSaleTradeInChoice) => {
-      if (!vehicleSaleId) return
-      try {
-        await reverse.mutateAsync({ id: vehicleSaleId, tradeIn: tradeInChoice })
-        setDialogOpen(false)
-        toast.success(t('creditNotes.detail.vehicleReturn.toast.done'))
-      } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t('creditNotes.detail.vehicleReturn.toast.failed')))
-      }
-    },
-    [reverse, t, vehicleSaleId],
-  )
-  const runContext = React.useMemo<VehicleSaleReversalContext>(
-    () => ({
-      onReverse: async () => {
-        if (asksInDialog) setDialogOpen(true)
-        else await takeBack()
-      },
-    }),
-    [asksInDialog, takeBack],
-  )
+  const { action, runContext, dialog, pending } = useVehicleTakeBack(vehicleSaleId, reversal)
   // Offer the palette action only on credit notes that belong to a vehicle sale.
   const hasReversal = reversal !== undefined
   const definitions = React.useMemo(() => (hasReversal ? [action] : []), [action, hasReversal])
@@ -121,18 +137,10 @@ export function CreditNoteVehicleReturnHint({ creditNote, vehicleSaleId, access 
             runContext={runContext}
             variant="outline"
             className="min-h-11"
-            loading={reverse.isPending}
+            loading={pending}
           />
           {vehicleLink}
-          {tradeIn ? (
-            <VehicleReturnDialog
-              open={dialogOpen}
-              onOpenChange={setDialogOpen}
-              tradeIn={tradeIn}
-              pending={reverse.isPending}
-              onSubmit={(choice) => void takeBack(choice)}
-            />
-          ) : null}
+          {dialog}
         </div>
       ) : (
         <p className="mt-2 text-sm" data-testid="credit-note-vehicle-return-readonly">
