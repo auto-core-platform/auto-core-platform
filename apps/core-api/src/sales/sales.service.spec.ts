@@ -1,3 +1,5 @@
+import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
+import { ordinaryEInvoiceIssuance } from '../e-invoice/e-invoice-issuance.spec.support.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import {
   BadRequestException,
@@ -174,6 +176,10 @@ describe('SalesService', () => {
               commit: jest.fn().mockResolvedValue(undefined),
             }),
           },
+        },
+        {
+          provide: EInvoiceIssuanceService,
+          useValue: ordinaryEInvoiceIssuance(),
         },
         {
           provide: InvoiceSnapshotCommitService,

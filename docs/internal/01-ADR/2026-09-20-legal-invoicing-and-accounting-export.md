@@ -18,7 +18,7 @@ Accountant-approved mapping fixtures remain a **M1 release gate**; official DATE
 
 ## Context
 
-**Source-cardinality amendment (2026-10-19):** [ADR-0032](2026-10-19-collective-workshop-invoice-sources.md) specifies a future gated collective-workshop origin with a nonempty immutable source-allocation manifest instead of one direct order FK. That exception does not authorize generic source-less invoices or alter this ADR's RE/CN numbering, financial immutability, credits or accounting/retention rules. Existing documents and all other source origins retain their present contract.
+**Source-cardinality amendment (2026-10-19):** [ADR-0032](2026-10-19-collective-workshop-invoice-sources.md) specifies a future gated collective-workshop origin with a nonempty immutable source-allocation manifest instead of one direct order FK. That exception does not authorize generic source-less invoices or alter this ADR's RE/CN numbering, financial immutability, credits or accounting/retention rules. Existing documents and all other source origins retain their present contract. ADR-0032 was amended on 2026-12-25: a second collective origin for counter sales uses delivery note lines as sources.
 
 **Related decision (2026-11-18).** [ADR-0040](2026-11-18-bank-reconciliation.md) defines human-confirmed allocations of incoming bank transfers to ACP invoices and a separate reconciliation CSV. The invoice and credit-note export described here keeps its existing scope and format.
 

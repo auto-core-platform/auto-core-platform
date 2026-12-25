@@ -28,6 +28,7 @@ import { FinalizeVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
 import { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
 import { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
 import { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
+import { ReverseVehicleSaleDto } from './dto/reverse-vehicle-sale.dto.js';
 import { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
@@ -113,8 +114,8 @@ export class VehicleSaleController {
 
   @Post(':id/reverse')
   @ApiOkResponse({ type: VehicleSaleReversalStatusDto })
-  reverse(@Param('id') id: string) {
-    return this.reversal.reverse(id);
+  reverse(@Param('id') id: string, @Body() dto: ReverseVehicleSaleDto) {
+    return this.reversal.reverse(id, dto.trade_in);
   }
 
   @Put(':id/trade-in')

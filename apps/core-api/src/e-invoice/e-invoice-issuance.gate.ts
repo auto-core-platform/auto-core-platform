@@ -1,6 +1,10 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { type CustomerType, InvoiceTaxMode, type Prisma } from '@prisma/client';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
+import {
+  type EInvoiceProfile,
+  einvoiceProfiles,
+} from '../finance/einvoice/einvoice-profile.registry.js';
 import { decideEInvoiceRoute } from './e-invoice-decision.js';
 import {
   E_INVOICE_SELLER_SELECT,
@@ -31,6 +35,8 @@ export type EInvoiceIssuanceInput = {
   /** Of the invoice, or of the original that a credit corrects. */
   taxMode: InvoiceTaxMode;
   now?: Date;
+  /** The caller can write a structured invoice (380); credit notes cannot yet (AUT-4296). */
+  structuredInvoice?: boolean;
 };
 
 /** A mandate wins over the draft, the draft over the recipient's preference. */
@@ -68,22 +74,91 @@ function assertSellerComplete(
   });
 }
 
+/** The registered release of an activated profile, if it may be used on the day. */
+function supportedProfile(
+  code: string,
+  activated: readonly string[],
+  today: string,
+): EInvoiceProfile | undefined {
+  return einvoiceProfiles.find(
+    (profile) =>
+      profile.profileCode === code &&
+      activated.includes(code) &&
+      (!profile.validFrom || today >= profile.validFrom),
+  );
+}
+
+type StructuredSeller = Parameters<typeof assertSellerComplete>[0] & {
+  eInvoiceSetting: { profile_codes: string[] } | null;
+  eInvoiceRecipients: Array<{
+    required_profile: string | null;
+    preferred_profile: string | null;
+  }>;
+};
+
+/** A document that must be structured: the profile to write it with, or a refusal. */
+async function structuredProfile(
+  tx: Prisma.TransactionClient,
+  input: EInvoiceIssuanceInput,
+  seller: StructuredSeller,
+  required: string,
+  active: boolean,
+): Promise<{ profile: EInvoiceProfile }> {
+  // ADR-0054 §5: blocked for good, not only until the writer is in use.
+  if (input.taxMode === InvoiceTaxMode.MARGIN_SCHEME) {
+    throw new ConflictException({
+      code: E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE,
+      message:
+        'A margin scheme document cannot be issued as a structured e-invoice.',
+    });
+  }
+  if (!active) {
+    throw new ConflictException({
+      code: E_INVOICE_PROFILE_INACTIVE_CODE,
+      message: `E-invoice profile ${required} is required but not active.`,
+    });
+  }
+  const code = await effectiveProfile(
+    tx,
+    input,
+    seller.eInvoiceRecipients[0] ?? null,
+    required,
+  );
+  assertSellerComplete(seller, code);
+  const profile = input.structuredInvoice
+    ? supportedProfile(
+        code,
+        seller.eInvoiceSetting?.profile_codes ?? [],
+        calendarDateInTimeZone(input.now ?? new Date(), 'Europe/Berlin'),
+      )
+    : undefined;
+  if (!profile) {
+    throw new ConflictException({
+      code: E_INVOICE_PROFILE_UNSUPPORTED_CODE,
+      message: `E-invoice profile ${required} is not supported yet.`,
+    });
+  }
+  return { profile };
+}
+
 /**
- * Fails closed before a number is allocated on every commit path (ADR-0054 §4). The CII writer is not
- * wired into issuance yet, so a document that must be structured is rejected instead of falling back
- * to PDF.
+ * Fails closed before a number is allocated on every commit path (ADR-0054 §4). A document that must
+ * be structured and cannot be written as one is rejected instead of falling back to PDF; the profile
+ * is returned when the caller has to issue it structured.
  */
 export async function assertEInvoiceIssuanceAllowed(
   tx: Prisma.TransactionClient,
   input: EInvoiceIssuanceInput,
-): Promise<void> {
+): Promise<{ profile: EInvoiceProfile } | undefined> {
   const { tenantId, legalEntityId, customer } = input;
   const seller = await tx.legalEntity.findFirst({
     where: { id: legalEntityId, tenant_id: tenantId },
     select: {
       ...E_INVOICE_SELLER_SELECT,
       country_iso: true,
-      eInvoiceSetting: { select: { entitled: true, enabled: true } },
+      eInvoiceSetting: {
+        select: { entitled: true, enabled: true, profile_codes: true },
+      },
       eInvoiceApprovals: true,
       eInvoiceRecipients: { where: { customer_id: customer.id } },
     },
@@ -114,34 +189,7 @@ export async function assertEInvoiceIssuanceAllowed(
       message: `E-invoicing obligation is unclear and needs review (${decision.reason}).`,
     });
   }
-  if (decision.route === 'STRUCTURED') {
-    // ADR-0054 §5: blocked for good, not only until the writer is in use.
-    if (input.taxMode === InvoiceTaxMode.MARGIN_SCHEME) {
-      throw new ConflictException({
-        code: E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE,
-        message:
-          'A margin scheme document cannot be issued as a structured e-invoice.',
-      });
-    }
-    if (active) {
-      const profile = await effectiveProfile(
-        tx,
-        input,
-        seller.eInvoiceRecipients[0] ?? null,
-        decision.profile,
-      );
-      assertSellerComplete(seller, profile);
-    }
-    throw new ConflictException(
-      active
-        ? {
-            code: E_INVOICE_PROFILE_UNSUPPORTED_CODE,
-            message: `E-invoice profile ${decision.profile} is not supported yet.`,
-          }
-        : {
-            code: E_INVOICE_PROFILE_INACTIVE_CODE,
-            message: `E-invoice profile ${decision.profile} is required but not active.`,
-          },
-    );
-  }
+  return decision.route === 'STRUCTURED'
+    ? structuredProfile(tx, input, seller, decision.profile, active)
+    : undefined;
 }
