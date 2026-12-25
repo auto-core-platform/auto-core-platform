@@ -208,26 +208,7 @@ describe('Vehicle stock trading (e2e)', () => {
       },
     });
 
-    // The archive fixture stubs the renderer for this suite; restore the real one for this render only.
-    const invoicePdfService = app.select(InvoicesModule).get(InvoicePdfService);
-    const invoiceRenderer = (
-      invoicePdfService as unknown as { renderer: InvoicePdfRenderer }
-    ).renderer;
-    const stubbedRender = invoiceRenderer.render;
-    invoiceRenderer.render =
-      InvoicePdfRenderer.prototype.render.bind(invoiceRenderer);
-    try {
-      await request(app.getHttpServer())
-        .post(`/api/invoices/${invoiceId}/pdf`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(201);
-    } finally {
-      invoiceRenderer.render = stubbedRender;
-    }
-
-    const invoiceText = await readRenderedPdfText(
-      `/api/invoices/${invoiceId}/pdf`,
-    );
+    const invoiceText = await renderInvoicePdfText(invoiceId);
     expect(lettersAndDigits(invoiceText)).toContain(
       lettersAndDigits(MARGIN_SCHEME_LEGAL_NOTES.AT),
     );
@@ -277,6 +258,128 @@ describe('Vehicle stock trading (e2e)', () => {
       total_tax: '0.00',
     });
   });
+
+  // The site day of the test seller (Europe/Vienna), optionally some days back.
+  function siteDay(daysBack = 0): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Vienna',
+    }).format(new Date(Date.now() - daysBack * 86_400_000));
+  }
+
+  /** Invoices a fresh sale; returns the sale and what the invoice stores. */
+  async function invoiceSale(tag: string, handedOverAt: string | null) {
+    const { received } = await createAndReceive({
+      vin: vin(tag),
+      sellerType: 'VENDOR',
+    });
+    const created = await request(app.getHttpServer())
+      .post('/api/vehicle-sales')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vehicle_id: received.vehicle_id,
+        customer_id: buyerId,
+        sale_price: 12000,
+        handed_over_at: handedOverAt,
+      })
+      .expect(201);
+    const finalized = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${created.body.id}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    const invoiceId: string = finalized.body.invoice.id;
+    return {
+      saleId: created.body.id as string,
+      invoiceId,
+      stored: await storedSupply(invoiceId),
+    };
+  }
+
+  async function storedSupply(invoiceId: string) {
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+      select: {
+        date: true,
+        supply_date_from: true,
+        supply_date_to: true,
+        snapshot: true,
+      },
+    });
+    const snapshot = invoice.snapshot as {
+      supply_date_from: string;
+      supply_date_to: string;
+    };
+    return {
+      invoiceDay: invoice.date.toISOString().slice(0, 10),
+      columns: [invoice.supply_date_from, invoice.supply_date_to].map((date) =>
+        date?.toISOString().slice(0, 10),
+      ),
+      snapshot: [snapshot.supply_date_from, snapshot.supply_date_to],
+    };
+  }
+
+  it('AUT-4445: a handover before the invoice day is the date of supply on invoice, snapshot and PDF', async () => {
+    const handover = siteDay(40);
+    const { saleId, invoiceId, stored } = await invoiceSale('SUP01', handover);
+
+    expect(stored.invoiceDay).not.toBe(handover);
+    expect(stored.columns).toEqual([handover, handover]);
+    expect(stored.snapshot).toEqual([handover, handover]);
+    const [year, month, day] = handover.split('-');
+    expect(lettersAndDigits(await renderInvoicePdfText(invoiceId))).toContain(
+      lettersAndDigits(`Leistungsdatum: ${day}.${month}.${year}`),
+    );
+
+    // A later correction of the handover date leaves the issued invoice alone.
+    await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${saleId}/gewaehrleistung-correction`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        reason: 'Handover was a day later',
+        handed_over_at: siteDay(39),
+        buyer_is_consumer: true,
+        gewaehrleistung_shortened_negotiated: false,
+      })
+      .expect(201);
+    expect(await storedSupply(invoiceId)).toEqual(stored);
+  });
+
+  it('AUT-4445: a handover on the invoice day is the date of supply', async () => {
+    const handover = siteDay();
+    const { stored } = await invoiceSale('SUP02', handover);
+
+    expect(stored.columns).toEqual([handover, handover]);
+    expect(stored.snapshot).toEqual([handover, handover]);
+  });
+
+  it('AUT-4445: without a handover date the invoice day is the date of supply', async () => {
+    const { stored } = await invoiceSale('SUP03', null);
+
+    const invoiceDay = [stored.invoiceDay, stored.invoiceDay];
+    expect(stored.columns).toEqual(invoiceDay);
+    expect(stored.snapshot).toEqual(invoiceDay);
+  });
+
+  /** Renders the invoice with the real renderer and returns the PDF text. */
+  async function renderInvoicePdfText(invoiceId: string): Promise<string> {
+    // The archive fixture stubs the renderer for this suite; restore the real one for this render only.
+    const invoicePdfService = app.select(InvoicesModule).get(InvoicePdfService);
+    const invoiceRenderer = (
+      invoicePdfService as unknown as { renderer: InvoicePdfRenderer }
+    ).renderer;
+    const stubbedRender = invoiceRenderer.render;
+    invoiceRenderer.render =
+      InvoicePdfRenderer.prototype.render.bind(invoiceRenderer);
+    try {
+      await request(app.getHttpServer())
+        .post(`/api/invoices/${invoiceId}/pdf`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(201);
+    } finally {
+      invoiceRenderer.render = stubbedRender;
+    }
+
+    return readRenderedPdfText(`/api/invoices/${invoiceId}/pdf`);
+  }
 
   async function readRenderedPdfText(path: string): Promise<string> {
     const response = await request(app.getHttpServer())
