@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { DE_COMMON } from './de-common';
 import { KPI_SITE, kpiReport } from '../fixtures/workshop-kpi';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { mockCursorList } from '../utils/cursor-list-mock';
@@ -109,4 +110,16 @@ export async function mockVisualDashboard(page: Page) {
     const report = kpiReport(from, params.get('to') ?? '', 'mechanic');
     return route.fulfill({ json: { ...report, totals: { ...report.totals, ...(from.startsWith('2026-06') ? CURRENT_KPIS : PREVIOUS_KPIS) } } });
   });
+}
+
+/** The dashboard fills in from several requests and lazy text bundles: waits for the data of the parts that come last. */
+export async function expectVisualDashboardReady(page: Page) {
+  await expect(page.getByRole('heading', { level: 1, name: DE_COMMON.dashboard.title })).toBeVisible();
+  await expect(page.getByText('BRK-001')).toBeVisible();
+  await expect(page.getByTestId('onboarding-progress')).toBeVisible();
+  await expect(page.getByTestId('revenue-total')).toBeVisible();
+  await expect(page.getByTestId('receivables-overdue')).toBeVisible();
+  await expect(page.getByTestId('agent-supervision-dashboard-summary')).toBeVisible();
+  await expect(page.getByTestId('leave-requests-dashboard-count')).toBeVisible();
+  await expect(page.getByTestId('kpi-as-of')).toBeVisible();
 }

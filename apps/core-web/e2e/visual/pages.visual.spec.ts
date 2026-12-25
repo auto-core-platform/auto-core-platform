@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '../fixtures/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
-import { DE_COMMON } from '../helpers/de-common';
 import { DE_SHELL } from '../helpers/de-shell';
 import { expectVisualMatch, prepareVisualPage } from '../helpers/visual';
-import { mockVisualDashboard } from '../helpers/visual-dashboard';
+import { expectVisualDashboardReady, mockVisualDashboard } from '../helpers/visual-dashboard';
 import { A11Y_SMOKE_IDS } from '../utils/a11y-smoke-route-paths';
 import { A11Y_SMOKE_ROUTES, type A11ySmokeRoute } from '../utils/a11y-smoke-routes';
 import { mockCursorList } from '../utils/cursor-list-mock';
@@ -45,7 +44,7 @@ const vehicle = {
   sales_orders: [],
   workshop_orders: [],
   invoices: [],
-  customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
+  customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith', email: 'jane.smith@example.com' }),
 };
 
 const NO_RECEIVABLES = {
@@ -64,10 +63,7 @@ const PAGES: VisualPage[] = [
     name: 'dashboard',
     path: '/dashboard',
     mock: mockVisualDashboard,
-    ready: async (page) => {
-      await expect(page.getByRole('heading', { level: 1, name: DE_COMMON.dashboard.title })).toBeVisible();
-      await expect(page.getByText('BRK-001')).toBeVisible();
-    },
+    ready: expectVisualDashboardReady,
   },
   {
     name: 'customers',
@@ -123,7 +119,20 @@ const PAGES: VisualPage[] = [
     },
   },
   a11yRoute('inventory list', async (page) => {
-    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem()] });
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [
+        createMockInventoryItem({
+          id: 'inv-1',
+          sku: 'BRK-001',
+          name: 'Bremsbeläge',
+          warehouse_location: 'Regal A-01',
+          warehouse_location_quantity: 10,
+          default_location: 'Regal A-01',
+        }),
+        createMockInventoryItem({ id: 'inv-2', sku: 'OIL-005', name: 'Motoröl 5W-30', brand: 'Castrol', status: 'OUT_OF_STOCK', stock_quantity: 0, quantity_available: 0 }),
+      ],
+    });
     await mockJson(page, '/api/inventory/price-operations', { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } });
   }),
   a11yRoute('settings: finance', (page) =>
