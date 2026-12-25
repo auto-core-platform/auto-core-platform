@@ -77,7 +77,7 @@ export async function createHybridDocuments(
     });
     await completeEInvoiceSeller(prisma, legalEntityId);
     sellerName = (
-      await prisma.legalEntity.findUniqueOrThrow({
+      await prisma.legalEntity.findFirstOrThrow({
         where: { id: legalEntityId },
       })
     ).name;
