@@ -82,14 +82,14 @@ Read on 2026-12-25:
 3. **New fiscal mode `REQUIRED_ACP_TSE`**, for German legal entities only. `REQUIRED_ACP_RKSV` is for Austria only. The external mode stays in the code for sites that already use it; German sites are not guided to it.
 4. **One register for both countries.** Screen, cash book, count and closing are the same. Signing, failure handling and exports are a part per country.
 5. **One TSS per site, one client per register.** A site can have several registers, for example workshop and parts counter.
-6. **An invoice stays an invoice.** Its payment is a settled receivable (`Forderungsaufloesung`) with the invoice as reference and the amount in the 0 % field. VAT was already shown on the invoice. The rule is the same for standard and margin-scheme invoices. It holds for companies taxed on agreed payments (Sollversteuerung). A company taxed on payments received (§ 20 UStG) needs other VAT keys; until that is built, the mode is refused for it.
+6. **An invoice stays an invoice.** Its payment is a settled receivable (`Forderungsaufloesung`) with the invoice as reference and the amount in the 0 % field. VAT was already shown on the invoice. The rule is the same for standard and margin-scheme invoices. It holds for companies taxed on agreed payments (Sollversteuerung). A company taxed on payments received (§ 20 UStG) needs other VAT keys; until that is built, the mode is refused for it. An invoice of the old system is paid the same way, with its old number; ACP creates no invoice for it.
 7. **Bank transfers are not register business** and stay as they are.
 8. **Everything that moves cash is recorded, and signed in Germany:** payments, refunds, change money, bank deposits, small expenses, private deposits and withdrawals, count differences. Cash can never be negative.
 9. **A daily closing per register** with count and consecutive number. Closed days do not change; a mistake is corrected with a new entry.
 10. **If the TSE fails, work continues.** The payment is stored, the receipt says that the TSE has failed, and time and reason are logged. ACP does not sign such a payment later as if it had been signed in time; the export carries the error instead. Austria is different: there the receipt is signed afterwards.
 11. **A receipt is created for every payment**, printed or offered electronically with the customer's consent.
 12. **Export and archive are part of the first version:** DSFinV-K through the provider's API and the raw TSE export. ACP archives both, because the provider keeps them for three months only.
-13. **Switched off by default.** A register with the test TSE works only in a non-production ACP environment or a test tenant, never for real invoices. The live environment is switched on per legal entity by an owner, only when the go-live list below is complete.
+13. **Switched off by default.** A register with the test TSE works only in a non-production ACP environment or a test tenant, never for real invoices. The live environment is switched on per legal entity by an owner, only when the list "before switching on" below is complete.
 
 ## Consequences
 
@@ -158,7 +158,11 @@ For a real Austrian site the list in the Austrian spec counts. Before the live e
 - [ ] DSFinV-K export of a test week was checked with an independent tool.
 - [ ] Failure test: TSE not reachable, printer not working, lost answer.
 - [ ] Procedure documentation (Verfahrensdokumentation) for the register exists.
-- [ ] The dealership has reported the register to the tax office within one month.
+- [ ] The report to the tax office is prepared and a responsible person at the dealership is named.
+
+After the live environment is switched on:
+
+- [ ] The dealership reports register and TSE to the tax office **within one month**. The serial numbers needed for it exist only now. Owner: the person named above. This does not block taking payments.
 
 ## Pragmatic Enforcer Analysis
 

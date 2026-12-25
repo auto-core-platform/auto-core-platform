@@ -46,7 +46,7 @@ The import of open workshop orders (AUT-631, in `main` since 24 December 2026) c
 
 Rules: workshop lines accept only `PERCENTAGE` (`DiscountType`) in the first version. On a line with a gross price the percentage applies to the gross line total. When a goodwill line is split, the net after discount is split and the two parts carry no discount of their own.
 
-## Database Impact (proposed)
+## Database Impact
 
 | Table | Fields |
 |---|---|
@@ -99,7 +99,7 @@ A net price below cost is a warning on the line, not a refusal. A user without p
 
 **When prices are calculated.** When a line is created, and on "recalculate prices". Changing the quantity does not change the price. Changing the customer, the bill-to customer or the cost bearer asks whether prices are recalculated. Lines with a manual price stay as they are.
 
-## API (proposed)
+## API
 
 - `POST /api/parts-prices/resolve`: customer, bill-to customer, vehicle (optional, required for warranty and internal lines on a workshop order), site, cost bearer and part ids → price, discount, source, group and "below cost" per part. Used by all screens.
 - `GET/POST/PATCH /api/parts-price-groups`, with nested rules saved as one ordered list

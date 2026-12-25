@@ -3,6 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); not implemented"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -39,11 +40,13 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 | 1 | Mode, registers, data model, setup screen | – |
 | 2 | SIGN DE adapter with recorded answers, then the test environment | – |
 | 3 | Take a payment for one or several invoices, receipt, failure handling | 1, 2 |
-| 4 | Cash movements and refunds | 3 |
+| 4 | Cash movements, refunds, payment of old-system invoices | 3 |
 | 5 | Count and daily closing | 3 |
 | 6 | DSFinV-K and TSE export, archive, reporting data | 5 |
 | 7 | Accounting export of the register | 5 |
 | 8 | Deposits | 3, AUT-4444 |
+
+Before the first cutover of a real site these slices are finished: in Germany 1 to 7; in Austria 1, 4, 5 and 7 together with AT 1 to AT 3.
 
 ## Slice 1: Mode and Data Model
 
@@ -55,7 +58,7 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 |---|---|
 | `cash_registers` | site, legal entity, name, serial number (unique, in Austria unique per legal entity; in Germany at most 70 characters, no `/` or `_`), provider ids of TSS and client, environment (`TEST`, `LIVE`), state, reference to the stored secret, dates of start and end of use |
 | `cash_movements` | register, consecutive number, signing state, user, start and end time, reason, idempotency key (unique per tenant), request hash, frozen request and answer, TSE data, closing, `corrects_movement_id`; for late entries also original time and number of the paper receipt |
-| `cash_movement_lines` | movement, business case, VAT key, signed amount, reference to invoice, credit note or deposit |
+| `cash_movement_lines` | movement, business case, VAT key, signed amount, reference to invoice, credit note or deposit; for an old-system document instead its number, date and customer |
 | `cash_movement_tenders` | movement, `CASH` or `CARD`, signed amount |
 | `cash_closings` | register, consecutive number, period, opening cash, expected cash, counted cash, difference with note, totals, user, export state |
 | `register_outages` | register, kind (`TSE`, `ACP`, `PRINTER`), start, end, reason |
@@ -64,6 +67,7 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 - `payments` gets the nullable column `cash_movement_id`. There is one payment row per invoice **and** payment kind, because `Payment.method` has one value. Its idempotency key is the key of the movement plus a running number. Cash is assigned first, to the invoices in the order shown.
 - From `PENDING` on, amounts, times, references and request of a movement never change, and no row is deleted. Only the signing state (along the table in slice 3), the answer, the closing number, the export state and one late TSE answer are filled in. Austria: a request rejected by the provider may get a second version, see the [Austrian spec](austrian-cash-register.md).
 - Every table has `tenant_id` and the site.
+- **After a restore of the database** a movement number that was already signed must not be used again. A register that signed anything after the restore point is therefore taken out of use at the provider and replaced by a new register with a new serial number.
 - Setting the mode asks how the company is taxed. For a company taxed on payments received (§ 20 UStG) the mode is refused with a clear message.
 
 ## Slice 2: SIGN DE Adapter
@@ -83,9 +87,9 @@ Contract: [SIGN DE 2.2.3](https://workspace.fiskaly.com/specs/sign-de-v2.json), 
 
 | Business case | `receipt_type` | VAT field of the TSE | VAT key of the export | Payment kind |
 |---|---|---|---|---|
-| Payment of an invoice | `RECEIPT` | `NULL` (0 %) = amount | 5 | `CASH`, `NON_CASH` or both |
-| Refund on a credit note | `RECEIPT` | `NULL`, negative | 5 | as paid out |
-| Bank deposit, change money, private movement, count difference | `RECEIPT` | `NULL` | 5 | `CASH` |
+| Payment of an invoice, also of an old-system invoice | `RECEIPT` | `NULL` (0 %) = amount | 5 | `CASH`, `NON_CASH` or both |
+| Refund on a credit note, also for an old-system invoice | `RECEIPT` | `NULL`, negative | 5 | as paid out |
+| Bank deposit, change money, private movement, other money in, count difference | `RECEIPT` | `NULL` | 5 | `CASH` |
 | Small expense | `RECEIPT` | rate of the voucher, negative | rate of the voucher | `CASH` |
 | Abandoned before the end | state `CANCELLED` | – | – | – |
 
@@ -109,6 +113,7 @@ A day cannot be closed while a movement of the register is `DRAFT` or `PENDING` 
 | `SIGNED` | Signature stored | `SETTLED` |
 | `UNSIGNED_TSE_FAILURE` | TSE failed, final | `SETTLED` |
 | `CANCELLED` | Abandoned, no money taken | none |
+| `NOT_REQUIRED` | Austria only, final: cash movement that needs no signature | none |
 
 `UNKNOWN` and `SETTLED_EXTERNAL` are not used in this mode. A job completes `PENDING` movements after a crash: it reads the transaction by its id and sets one of the two final states. If the transaction is still `ACTIVE`, the TSE is reachable and no receipt with "TSE ausgefallen" was issued, the job sends the stored end request once more. This completes the same transaction. Otherwise the movement becomes `UNSIGNED_TSE_FAILURE`. An invoice is therefore never left without a decision.
 
@@ -151,13 +156,22 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 | Change money put in, cash taken to the bank or safe | `Geldtransit` | Direction, amount |
 | Small expense from the till | `Auszahlung` | Purpose, VAT rate, voucher as file |
 | Private deposit or withdrawal | `Privateinlage`, `Privatentnahme` | Only for legal forms with a private owner; owner or admin |
-| Other money in | `Einzahlung` | Reason |
+| Other money in | `Einzahlung` | Reason; never for an invoice or a sale |
+| **Payment of an old-system invoice** | `Forderungsaufloesung` | Old invoice number and date, customer, amount, cash or card |
 | Refund to a customer | `Forderungsaufloesung`, negative | Credit note |
+| Payout for an old-system invoice | `Forderungsaufloesung`, negative | Number and date of the credit note issued by accounting, old invoice number, customer |
 
 - Expected cash can never fall below 0.00. The server refuses the movement.
 - A payout of a customer credit says how it was paid: bank transfer, or register with cash or card. "Register" creates the movement. The payment row stays `CREDIT_REFUND` with a link to the movement; the payment journal shows the payment kind of the movement.
 - The first cash put into a new register is a `Geldtransit` movement.
 - Moving cash between two registers creates two linked movements.
+
+**Old-system invoices** ([ADR-0031](../../01-ADR/2026-10-19-incadea-migration-hard-cutover.md), amendment C). ACP has no invoice for them and creates none.
+
+- They have their own entry in the register, "Alte Rechnung kassieren". One movement can hold several old documents of one customer, but no ACP invoices.
+- The movement is signed like the payment of an ACP invoice: amount in the 0 % field, old number and date as `ExterneRechnung`. The receipt, the failure rules, the correction and the cash limit of EUR 10,000 are the same.
+- It creates **no** `payments` row and settles nothing in ACP. ACP does not know the open balance; the user checks it in the list from accounting. If the same old number was already paid in ACP, the user sees this and must confirm.
+- Accounting gets it with the accounting export of the closing (slice 7), with old number, date and customer, and clears the receivable there.
 
 ## Slice 5: Count and Daily Closing
 
@@ -165,7 +179,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 - Starting the closing locks the register for new movements. Count, difference movement and closing are one step. If the user cancels the step, the lock ends and nothing is stored.
 - The user counts by coins and notes or enters the total. A difference needs a note and creates a movement `DifferenzSollIst`. It is the **last movement of the period being closed**.
 - Opening cash of the next period = counted cash of this closing.
-- The closing gets the next number of the register and contains totals per payment kind, business case and user, and the number of unsigned movements.
+- The closing gets the next number of the register and contains totals per payment kind, business case and user, and the number of unsigned movements. `NOT_REQUIRED` does not count as unsigned.
 - After the closing no movement of that period can be added. A day without movements needs no closing.
 - If an earlier day with movements is not closed, the first payment of a new day is blocked until it is closed.
 - A fiscal lock date cannot be set to a day with movements that are not closed.
@@ -188,6 +202,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 ## Slice 8: Deposits
 
 - After AUT-4444. A deposit needs a customer; order and stock car are optional.
+- **Until this slice is finished, the register takes no deposit**, in both countries. The customer pays it by bank transfer, accounting books it, and the order carries a note with the amount. "Other money in" must not be used for it. A site that needs deposits at the counter goes live only after this slice.
 - Business case `Anzahlungseinstellung`. The final invoice is written outside the register and deducts the deposit there. Whether the register then also needs a movement `Anzahlungsaufloesung` is decided with this slice and asked in AUT-4493.
 - VAT of a deposit: the rate of the later sale. For a margin-scheme car the assumption is 0 % on the register receipt, because the margin is not known yet. This is an open point for the tax adviser (AUT-4493).
 
@@ -223,6 +238,10 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 | 26 | Export API answers `ERROR` for a closing | Shown with reason, sent again after correction, movements unchanged |
 | 27 | TSE fails after the start; the day is closed before it is back | Closing works, next day can start, the open transaction is cancelled later |
 | 28 | Company taxed on payments received | Mode refused |
+| 29 | Old-system invoice 250.00 paid in cash | Signed `Forderungsaufloesung` 250.00 in the 0 % field with the old number; no invoice and no `payments` row in ACP; expected cash +250.00; in the accounting export once |
+| 30 | Case 29 without the old number or date | Refused |
+| 31 | The same old number is taken a second time | Notice with the first payment; possible only after confirmation |
+| 32 | Deposit before slice 8 | Not offered in the register |
 
 ## Out of Scope
 

@@ -3,6 +3,7 @@ title: "Austrian Cash Register in ACP (RKSV)"
 date: "2026-12-25"
 module: Finance
 status: accepted
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); not implemented"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, austria, rksv]
@@ -57,7 +58,8 @@ Source: [decree of the Ministry of Finance, BMF-AV 175/2026 of 29 September 2026
 | Invoice payment | `NULL` field | `vat_rate` `ZERO`, line text "Zahlung zu Rechnung …" |
 | Failure text | "TSE ausgefallen" | "Sicherheitseinrichtung ausgefallen" |
 | After a failure | **Never** signed later | **Always** signed later, with the same receipt id |
-| Cash movements that are no sale (bank deposit, change money, private, small expense, count difference) | Signed | Recorded in the cash book, not signed |
+| Old-system invoice | `Forderungsaufloesung`, `NULL` field | `ZERO`, line text "Zahlung zu Rechnung …" with old number and date, signed |
+| Cash movements that are no sale (bank deposit, change money, private, other money in, small expense, count difference) | Signed | Recorded in the cash book, not signed: final state `NOT_REQUIRED` |
 | Yearly duty | – | Annual receipt |
 | Data for the auditor | DSFinV-K and TSE export | DEP export as JSON, plus the receipt contents from ACP |
 | Register report | By the dealership | Through the provider with the FinanzOnline web service user |
@@ -77,7 +79,9 @@ Source: [decree of the Ministry of Finance, BMF-AV 175/2026 of 29 September 2026
 
 - Same screen as in Germany. The movement goes directly from `DRAFT` to `PENDING`; there is no provider call when the dialog opens.
 - Every invoice payment is sent as `ZERO` with one line per invoice. Therefore 20 %, 13 %, 10 %, 0 %, mixed and margin-scheme invoices are all allowed. The guards `ACP_VAT_RATE` and "STANDARD only" are removed for this mode.
-- A correction uses `receipt_type` `CANCELLATION` with reversed signs. A payout on a credit note is a `NORMAL` receipt with a negative amount; this is checked in the test environment first.
+- **Payment of an old-system invoice** follows slice 4 of the German spec and is signed like every invoice payment: `ZERO` with the old invoice number and date. The old system already recorded the invoice for VAT, so the rule in 2.4.11 fits. It creates no `payments` row and reaches accounting with the closing export. A payout for an old-system invoice is signed like a payout on a credit note.
+- A cash movement that is no sale goes from `DRAFT` directly to `NOT_REQUIRED`. It is never sent to the provider and does not count as unsigned. Its correction is `NOT_REQUIRED` too.
+- A correction of a signed movement uses `receipt_type` `CANCELLATION` with reversed signs. A payout on a credit note is a `NORMAL` receipt with a negative amount; this is checked in the test environment first.
 - **Zero receipt:** every user of the register can create a signed receipt with 0.00 at any time (`NORMAL`, `ZERO` 0.00, text "Nullbeleg") and print it, for example for an inspection. It is a movement without payment.
 - ACP sends one request at a time per register (row lock).
 - The receipt shows company, register number, receipt number, date and time, invoice numbers and amounts, payment kinds, total and the QR code, and the text "Umsatzsteuer siehe Rechnung". Printed or electronic, as in Germany; ACP stores which way was chosen.
@@ -123,7 +127,7 @@ Allowed changes: `PENDING` to `SIGNED` or `UNSIGNED_REPLAY_PENDING`, and `UNSIGN
 | A7 | Answer `signed: false` | Stored as complete, note on the receipt, not sent again |
 | A8 | Outage of 25 hours | Owner is warned. Provider API reachable: after confirmation the register is `OUTAGE`. Not reachable: instruction for FinanzOnline, time of the report is stored |
 | A9 | Start receipt check fails | No payment possible, reason visible |
-| A10 | Bank deposit 400.00 | In the cash book, no provider call, expected cash falls |
+| A10 | Bank deposit 400.00 | In the cash book as `NOT_REQUIRED`, no provider call, expected cash falls; the closing shows 0 unsigned movements |
 | A11 | Register without a payment since 28 December | Annual receipt exists on 2 January, check result stored |
 | A12 | Monthly export fails | Repeated, owner sees it |
 | A13 | Correction of a payment of 120.00 | `CANCELLATION` −120.00, invoice open again |
@@ -134,6 +138,7 @@ Allowed changes: `PENDING` to `SIGNED` or `UNSIGNED_REPLAY_PENDING`, and `UNSIGN
 | A18 | Payment and its correction, both during the outage | Afterwards two receipts at the provider, `NORMAL` first, then `CANCELLATION`; invoice open |
 | A19 | Inspector asks for a zero receipt | Signed 0.00 receipt printed, no payment, expected cash unchanged |
 | A20 | Export for a period | Data log and receipt contents have the same receipts and amounts |
+| A21 | Old-system invoice 250.00 paid in cash | Request with `ZERO` 250.00 and the old number, signed; no invoice and no `payments` row in ACP; expected cash +250.00; in the accounting export once |
 
 ## Open Points for the Tax Adviser (AUT-4493)
 
@@ -145,11 +150,17 @@ Allowed changes: `PENDING` to `SIGNED` or `UNSIGNED_REPLAY_PENDING`, and `UNSIGN
 
 ## Before the First Real Site
 
-- [ ] Contract with the provider; live environment switched on by an owner.
-- [ ] FinanzOnline register web service user entered; start receipt checked and printed.
+Before the live environment is switched on:
+
+- [ ] Contract with the provider.
+- [ ] FinanzOnline register web service user exists.
 - [ ] Outage with later signing, negative receipt and export were tested in the test environment.
 - [ ] The export was accepted by the public check tool.
 - [ ] Tax adviser reviewed the open points, or the dealership and the Product Owner record in writing that they start without it.
+
+After an owner switched it on, before the first payment:
+
+- [ ] Register set up; start receipt checked by FinanzOnline and printed.
 
 ## Out of Scope
 

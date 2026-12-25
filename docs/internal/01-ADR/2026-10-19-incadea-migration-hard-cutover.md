@@ -207,7 +207,7 @@ A retyped order carries the old number as reference. A second person compares th
 
 Customers will pay, return or dispute invoices of the old system after go-live. ACP has no ACP invoice for them, only the read-only document and the open item.
 
-- **Payments** (counter or bank): taken on the register or bank account with the old invoice number, cleared in accounting. No settlement in ACP.
+- **Payments** (counter or bank): taken on the register or bank account with the old invoice number, cleared in accounting. The ACP register has its own movement for this ([spec](../02-Feature-Specs/Finance/german-cash-register.md), slice 4). No invoice and no settlement in ACP.
 - **Corrections and credit notes:** section 5 still applies. As long as ACP has no flow for them, accounting issues them outside ACP, with a reference to the number and date of the old invoice. Dealership, accounting and tax adviser agree the way before go-live. The old system is not opened for writing again.
 - **Returned parts from old invoices:** the stock is corrected in ACP with a reason and the old number; the money side is the correction above.
 

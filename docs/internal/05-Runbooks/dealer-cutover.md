@@ -125,7 +125,7 @@ The switch is at a month and VAT period boundary.
 | Price sample check repeated | | | ☐ |
 | Live orders retyped and checked | | | ☐ |
 | Number series, users, roles, printers and mail sender checked | | | ☐ |
-| Register test receipt done | | | ☐ |
+| Register checked, no payment taken (section 6) | | | ☐ |
 | **Go or no-go**, signed by business lead, accounting and migration lead | | | ☐ |
 | **After Go only:** old register retired, new register in use (section 6) | | | ☐ |
 | Mail, push and interfaces switched on, one after the other | | | ☐ |
@@ -134,7 +134,8 @@ The switch is at a month and VAT period boundary.
 
 ACP must go back to the state before the final import. **Never import the next final extract on top of the failed one.** Opening stock is posted per cutover date: a second import with a new date adds the full quantity again and doubles the stock, and the dry run does not report it. Opening stock and open orders cannot be undone as a batch.
 
-- Export the register test receipt before restoring, and keep it with the project papers. With ACP signing it stays at the signing provider, but its record in ACP is lost.
+- Austria: export the start receipt and every zero receipt before restoring, and keep them with the project papers. They stay at the signing provider, but their record in ACP can be lost.
+- If the register signed anything after the restore point, do not use it again: take it out of use at the provider and set up a new register with a new serial number. Otherwise a movement number that was already signed could be used twice.
 - Engineering restores ACP to the restore point. Customers, vehicles and early appointments entered before it are kept. This restores the whole database, so it is only allowed while no other dealership works in it.
 - Otherwise use a new, empty tenant: set it up again, import everything again, and retype the early appointments. The failed tenant is locked and its data is deleted under the processing agreement.
 - Before the next attempt, check that parts stock, cars in stock and imported orders in ACP are zero.
@@ -143,10 +144,15 @@ ACP must go back to the state before the final import. **Never import the next f
 
 | Country | Before the switch | After Go |
 |---|---|---|
-| Austria | ACP register set up ([spec](../02-Feature-Specs/Finance/austrian-cash-register.md)): FinanzOnline web service user entered, start receipt checked and printed, first cash count entered; or an external register, if the dealership keeps one | Old register: closing receipt, data export stored, taken out of service with the tax office. At a year end the annual receipt comes first. |
-| Germany | ACP register set up per site and tested with real devices and the test TSE; go-live list of [ADR-0057](../01-ADR/2026-12-24-german-cash-register.md) complete; live TSE switched on; first cash count entered; register and TSE reported to the tax office by the dealership within one month | Old register: last daily closing, audit export stored, decommissioning reported within one month |
+| Austria | ACP register set up ([spec](../02-Feature-Specs/Finance/austrian-cash-register.md)): FinanzOnline web service user entered, start receipt checked and printed; or an external register, if the dealership keeps one | First cash entered as change money. Old register: closing receipt, data export stored, taken out of service with the tax office. At a year end the annual receipt comes first. |
+| Germany | ACP register set up per site and tested with real devices and the test TSE; go-live list of [ADR-0057](../01-ADR/2026-12-24-german-cash-register.md) ("before switching on") complete; live TSE switched on, connection checked without a movement | First cash entered as change money; this is the first signed movement. The dealership reports register and TSE to the tax office within one month after the live TSE was switched on, also if Go is postponed. Old register: last daily closing, audit export stored, decommissioning reported within one month |
 
-The tax adviser confirms the steps. The register test receipt before Go is a test of the new register; its handling (training or real receipt) follows the product.
+The tax adviser confirms the steps. **Register test before Go.** No payment and no cash is entered in the live register before Go, so nothing has to be corrected in the cash book.
+
+- Austria: the start receipt with 0.00 is the test. A zero receipt can be added to test the printer.
+- Germany: test payments are made in a test tenant with the test TSE only. In the live register only the connection is checked.
+
+**Deposits.** Until the register can take deposits (slice 8 of the [spec](../02-Feature-Specs/Finance/german-cash-register.md)), customers pay them by bank transfer and the order carries a note.
 
 ## 7. Archive (before the licence of the old system ends)
 
@@ -160,7 +166,7 @@ The tax adviser confirms the steps. The register test receipt before Go is a tes
 
 | Case | What to do | Owner |
 |---|---|---|
-| Customer pays an old invoice at the counter | Take it on the register with the old invoice number; list for accounting. No settlement in ACP. | |
+| Customer pays an old invoice at the counter | Register, "Alte Rechnung kassieren", with old number and date. It reaches accounting with the closing export. No settlement in ACP. | |
 | Bank transfer for an old invoice | Accounting clears it | |
 | Correction or credit note for an old invoice | The way agreed with the tax adviser; the old system is not opened again | |
 | Customer returns a part from an old invoice | Stock correction in ACP with the old number; money as above | |
