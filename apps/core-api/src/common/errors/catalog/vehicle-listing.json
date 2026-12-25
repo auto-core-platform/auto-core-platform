@@ -1,0 +1,287 @@
+{
+  "AIR_CONDITIONING": {
+    "en": "Air conditioning.",
+    "de": "Klimaanlage.",
+    "public": false
+  },
+  "ALLOY_WHEELS": {
+    "en": "Alloy wheels.",
+    "de": "Leichtmetallfelgen.",
+    "public": false
+  },
+  "AUTOMATIC_CLIMATE": {
+    "en": "Automatic climate.",
+    "de": "Automatische Klimaregelung.",
+    "public": false
+  },
+  "CRUISE_CONTROL": {
+    "en": "Cruise control.",
+    "de": "Tempomat.",
+    "public": false
+  },
+  "EQUIPMENT_PORTAL_MAP_UNSUPPORTED": {
+    "en": "Equipment portal map unsupported.",
+    "de": "Equipment-Portal-Zuordnung wird nicht unterstützt.",
+    "public": false
+  },
+  "EQUIPMENT_PORTAL_PROFILE_UNSUPPORTED": {
+    "en": "Equipment portal profile unsupported.",
+    "de": "Equipment-Portal-Profil wird nicht unterstützt.",
+    "public": false
+  },
+  "LISTING_EXPORT_ASSERTION_REQUIRED": {
+    "en": "Listing export assertion required.",
+    "de": "Bestätigung für Inserat-Export erforderlich.",
+    "public": true
+  },
+  "LISTING_EXPORT_DEMO_DENIED": {
+    "en": "Demo accounts cannot download listing export packages.",
+    "de": "Demo-Konten können keine Inserat-Exportpakete herunterladen.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "LISTING_EXPORT_TOO_LARGE": {
+    "en": "Listing export package exceeds the allowed size.",
+    "de": "Das Inserat-Exportpaket überschreitet die erlaubte Größe.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "LISTING_EXPORT_VALIDATION_FAILED": {
+    "en": "Listing export package exceeds the allowed size.",
+    "de": "Validierung des Inserat-Exportpakets fehlgeschlagen.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "LISTING_FIELD_INVALID": {
+    "en": "Gross price must be a positive number for willhaben generic export.",
+    "de": "Inserat-Feld ist ungültig.",
+    "public": true
+  },
+  "LISTING_FIELD_NOT_ENCODABLE": {
+    "en": "Listing field not encodable.",
+    "de": "Inserat-Feld kann nicht kodiert werden.",
+    "public": true
+  },
+  "LISTING_IMAGES_MAX_EXCEEDED": {
+    "en": "Mileage must be a non-negative integer.",
+    "de": "Der Kilometerstand muss eine nicht negative ganze Zahl sein.",
+    "public": true
+  },
+  "LISTING_MANDATORY_FEES_CONFIRMATION_REQUIRED": {
+    "en": "Mandatory fees inclusion must be confirmed for an active offer.",
+    "de": "Die Bestätigung der Pflichtgebühren ist für ein aktives Angebot erforderlich.",
+    "public": true
+  },
+  "LISTING_NOVA_CONFIRMATION_REQUIRED": {
+    "en": "NoVA inclusion must be confirmed for an active offer.",
+    "de": "Die NoVA-Einbeziehung muss für ein aktives Angebot bestätigt werden.",
+    "public": true
+  },
+  "LISTING_PORTAL_CATEGORY_REQUIRED": {
+    "en": "Portal category is required for mobile.de reference export.",
+    "de": "Portal-Kategorie ist für den mobile.de-Referenzexport erforderlich.",
+    "public": true
+  },
+  "LISTING_PRICE_GROSS_INVALID": {
+    "en": "Gross price must be a positive number for willhaben generic export.",
+    "de": "Der Brutto-Angebotspreis muss eine positive Zahl sein.",
+    "public": true
+  },
+  "LISTING_PRICE_REQUIRED": {
+    "en": "A gross asking price greater than zero is required.",
+    "de": "Ein Brutto-Angebotspreis größer null ist erforderlich.",
+    "public": true
+  },
+  "LISTING_PUSH_CLIENT_ERROR": {
+    "en": "AutoScout24 DMS API rejected the listing payload.",
+    "de": "Die AutoScout24 DMS-API hat die Inseratsdaten abgelehnt.",
+    "public": true,
+    "note": "AutoScout24 DMS API push (AUT-572)."
+  },
+  "LISTING_PUSH_DISABLED": {
+    "en": "AutoScout24 DMS API push is disabled for this deployment.",
+    "de": "Der AutoScout24 DMS-API-Push ist deaktiviert.",
+    "public": true,
+    "note": "AutoScout24 DMS API push (AUT-572)."
+  },
+  "LISTING_PUSH_IDEMPOTENCY_CONFLICT": {
+    "en": "The idempotency key was already used with different listing data.",
+    "de": "Diese Übermittlung wurde bereits mit anderen Inseratsdaten gesendet. Bitte laden Sie die Seite neu.",
+    "public": true,
+    "note": "AutoScout24 DMS API push (AUT-572)."
+  },
+  "LISTING_PUSH_PROVIDER_ERROR": {
+    "en": "AutoScout24 DMS API is temporarily unavailable.",
+    "de": "Die AutoScout24 DMS-API ist vorübergehend nicht erreichbar.",
+    "public": true,
+    "note": "AutoScout24 DMS API push (AUT-572)."
+  },
+  "LISTING_PUSH_RATE_LIMIT": {
+    "en": "AutoScout24 DMS API rate limit exceeded. Try again later.",
+    "de": "Die AutoScout24 DMS-API hat das Anfrage-Limit erreicht. Bitte später erneut versuchen.",
+    "public": true,
+    "note": "AutoScout24 DMS API push (AUT-572)."
+  },
+  "LISTING_PUSH_TIMEOUT": {
+    "en": "AutoScout24 DMS API request timed out.",
+    "de": "Zeitüberschreitung bei der AutoScout24 DMS-API.",
+    "public": true,
+    "note": "AutoScout24 DMS API push (AUT-572)."
+  },
+  "LISTING_PUSH_UNCONFIGURED": {
+    "en": "AutoScout24 DMS API push is not configured for this deployment.",
+    "de": "Der AutoScout24 DMS-API-Push ist nicht konfiguriert.",
+    "public": true,
+    "note": "AutoScout24 DMS API push (AUT-572)."
+  },
+  "LISTING_REF_REQUIRED": {
+    "en": "Listing reference is required for willhaben generic export.",
+    "de": "Die Inserats-Referenz ist erforderlich.",
+    "public": true
+  },
+  "LISTING_SERIALIZER_PROFILE_MISMATCH": {
+    "en": "Listing serializer profile mismatch.",
+    "de": "Das Exportformat passt nicht zu diesem Portal.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "LISTING_SERIALIZER_PROFILE_MISSING": {
+    "en": "Listing serializer profile code is required.",
+    "de": "Bitte wählen Sie ein Exportformat aus.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "LISTING_SERIALIZER_UNSUPPORTED": {
+    "en": "No listing export format is available for this portal.",
+    "de": "Für dieses Portal ist noch kein Exportformat verfügbar.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "LISTING_VALIDATE_DEMO_DENIED": {
+    "en": "Demo accounts cannot run portal validation.",
+    "de": "Demo-Konten können keine Portal-Validierung ausführen.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "LISTING_VAT_DISPLAY_REQUIRED": {
+    "en": "VAT display (STANDARD or MARGIN) must be confirmed.",
+    "de": "Die USt-Anzeige (STANDARD oder MARGIN) muss bestätigt werden.",
+    "public": true
+  },
+  "LISTING_VEHICLE_FIRST_REGISTRATION_REQUIRED": {
+    "en": "First registration date is required for mobile.de export.",
+    "de": "Erstzulassungsdatum ist für den mobile.de-Export erforderlich.",
+    "public": true
+  },
+  "LISTING_VEHICLE_MAKE_MODEL_REQUIRED": {
+    "en": "Make and model are required for mobile.de reference export.",
+    "de": "Marke und Modell sind für den mobile.de-Referenzexport erforderlich.",
+    "public": true
+  },
+  "LISTING_VEHICLE_MILEAGE_INVALID": {
+    "en": "Mileage must be a non-negative integer.",
+    "de": "Der Kilometerstand muss eine nicht negative ganze Zahl sein.",
+    "public": true
+  },
+  "LISTING_VEHICLE_MILEAGE_REQUIRED": {
+    "en": "Mileage is required for mobile.de reference export.",
+    "de": "Kilometerstand ist für den mobile.de-Referenzexport erforderlich.",
+    "public": true
+  },
+  "LISTING_VEHICLE_NOT_IN_STOCK": {
+    "en": "Vehicle stock status must be IN_STOCK to activate a listing offer.",
+    "de": "Der Fahrzeugbestandsstatus muss IN_STOCK sein, um ein Inserat zu aktivieren.",
+    "public": true
+  },
+  "LISTING_VEHICLE_NOT_USED": {
+    "en": "Vehicle must be dealer USED stock to activate a listing offer.",
+    "de": "Das Fahrzeug muss Händler-Gebrauchtwagenbestand sein, um ein Inserat zu aktivieren.",
+    "public": true
+  },
+  "MOBILE_DE_REFERENCE_V1": {
+    "en": "Mobile de reference v1.",
+    "de": "mobile.de-Referenz v1.",
+    "public": false
+  },
+  "PARKING_CAMERA": {
+    "en": "Parking camera.",
+    "de": "Einparkkamera.",
+    "public": false
+  },
+  "PARKING_FRONT": {
+    "en": "Parking front.",
+    "de": "Einparkhilfe vorn.",
+    "public": false
+  },
+  "PARKING_REAR": {
+    "en": "Parking rear.",
+    "de": "Einparkhilfe hinten.",
+    "public": false
+  },
+  "SEAT_HEATING": {
+    "en": "Seat heating.",
+    "de": "Sitzheizung.",
+    "public": false
+  },
+  "VEHICLE_EQUIPMENT_OPTION_INVALID": {
+    "en": "One or more equipment options are unknown or inactive.",
+    "de": "Mindestens eine Ausstattungsoption ist unbekannt oder inaktiv.",
+    "public": false
+  },
+  "VEHICLE_LISTING_CHANNEL_NOT_FOUND": {
+    "en": "No marketplace listing exists for this stock cycle.",
+    "de": "Für diesen Bestandszyklus existiert kein Marktplatz-Inserat.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "VEHICLE_LISTING_ID_CONFLICT": {
+    "en": "Listing id is already used for a different stock cycle.",
+    "de": "Dieses Inserat gehört bereits zu einem anderen Bestandszeitraum.",
+    "public": true
+  },
+  "VEHICLE_LISTING_MARGIN_NOT_APPLICABLE": {
+    "en": "This vehicle is sold with standard VAT, so the listing cannot show the margin scheme.",
+    "de": "Dieses Fahrzeug wird mit Regelbesteuerung verkauft; das Inserat kann keine Differenzbesteuerung zeigen.",
+    "public": true
+  },
+  "VEHICLE_LISTING_NOT_FOUND": {
+    "en": "No marketplace listing exists for this stock cycle.",
+    "de": "Für diesen Bestandszyklus existiert kein Marktplatz-Inserat.",
+    "public": true,
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "VEHICLE_LISTING_NOT_READY": {
+    "en": "The listing is not ready to activate on this portal.",
+    "de": "Das Inserat ist nicht bereit für die Aktivierung auf diesem Portal.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "Vehicle listing export (AUT-569)."
+  },
+  "VEHICLE_LISTING_PHOTO_INVALID": {
+    "en": "One or more listing photos are unknown for this vehicle at the active site.",
+    "de": "Mindestens ein Inseratsfoto ist für dieses Fahrzeug am aktiven Standort unbekannt.",
+    "public": true
+  },
+  "VEHICLE_LISTING_PLATFORM_INVALID": {
+    "en": "Vehicle listing platform invalid.",
+    "de": "Ungültige Inserat-Plattform.",
+    "public": true
+  },
+  "VEHICLE_LISTING_REVISION_CONFLICT": {
+    "en": "The listing was changed elsewhere. Reload and try again.",
+    "de": "Das Inserat wurde an anderer Stelle geändert. Laden Sie neu und versuchen Sie es erneut.",
+    "public": true
+  },
+  "VEHICLE_LISTING_SERIALIZER_PROFILE_INVALID": {
+    "en": "Vehicle listing serializer profile invalid.",
+    "de": "Das Exportformat des Inserats ist ungültig.",
+    "public": true
+  },
+  "VEHICLE_LISTING_STOCK_CYCLE_MISMATCH": {
+    "en": "Listing stock purchase does not match the current cycle.",
+    "de": "Der Bestandseinkauf des Inserats passt nicht zum aktuellen Zyklus.",
+    "public": true
+  }
+}

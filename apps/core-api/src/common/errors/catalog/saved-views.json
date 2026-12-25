@@ -1,0 +1,44 @@
+{
+  "ALREADY_IMPORTED": {
+    "en": "Saved views have already been imported for this user.",
+    "de": "Gespeicherte Ansichten wurden bereits übernommen.",
+    "public": true,
+    "note": "Server-backed saved views (AUT-938 / AUT-942)."
+  },
+  "DASHBOARD_WIDGET_INVALID": {
+    "en": "Invalid dashboard widget.",
+    "de": "Ungültiges Dashboard-Widget.",
+    "public": true,
+    "note": "Server-backed dashboard widgets (AUT-1256)."
+  },
+  "DASHBOARD_WIDGET_LIMIT": {
+    "en": "Maximum number of dashboard widgets reached.",
+    "de": "Maximale Anzahl an Dashboard-Widgets erreicht.",
+    "public": true,
+    "note": "Server-backed dashboard widgets (AUT-1256)."
+  },
+  "SAVED_VIEW_CHANGED": {
+    "en": "The saved view has changed. Please reload.",
+    "de": "Die Ansicht wurde zwischenzeitlich geändert. Bitte neu laden.",
+    "public": true,
+    "note": "Server-backed saved views (AUT-938 / AUT-942)."
+  },
+  "SAVED_VIEW_DUPLICATE": {
+    "en": "A saved view with this name already exists.",
+    "de": "Eine Ansicht mit diesem Namen existiert bereits.",
+    "public": true,
+    "note": "Server-backed saved views (AUT-938 / AUT-942)."
+  },
+  "SAVED_VIEW_INVALID": {
+    "en": "Invalid saved view.",
+    "de": "Ungültige gespeicherte Ansicht.",
+    "public": true,
+    "note": "Server-backed saved views (AUT-938 / AUT-942)."
+  },
+  "SAVED_VIEW_LIMIT": {
+    "en": "Maximum number of saved views reached for this list.",
+    "de": "Maximale Anzahl gespeicherter Ansichten für diese Liste erreicht.",
+    "public": true,
+    "note": "Server-backed saved views (AUT-938 / AUT-942)."
+  }
+}

@@ -68,6 +68,21 @@ test('shared lockfiles and locales trigger both backend and frontend', () => {
   }
 })
 
+test('error code catalog and registry trigger both backend and frontend', () => {
+  for (const path of [
+    'apps/core-api/src/common/errors/catalog/workshop.json',
+    'apps/core-api/src/common/errors/public-error-code-registry.generated.json',
+  ]) {
+    assert.deepEqual(classifyChangedPaths([path]), {
+      backend: true,
+      frontend: true,
+      docker: true,
+      infra: false,
+      api_contract_code: true,
+    })
+  }
+})
+
 test('.cursor/Dockerfile triggers backend and docker, while .cursor rules stay docs-only', () => {
   assert.deepEqual(classifyChangedPaths(['.cursor/Dockerfile']), {
     backend: true,

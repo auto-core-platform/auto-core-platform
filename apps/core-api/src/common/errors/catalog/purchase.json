@@ -1,0 +1,444 @@
+{
+  "CATALOG_ITEM_NOT_FOUND": {
+    "en": "Catalog item not found.",
+    "de": "Katalogteil nicht gefunden.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_LOCKED": {
+    "en": "Document can only change on a draft; posted bills are locked.",
+    "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_REQUIRED": {
+    "en": "Please choose a file.",
+    "de": "Bitte eine Datei wählen.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_TOO_LARGE": {
+    "en": "File is larger than 10 MB.",
+    "de": "Datei ist größer als 10 MB.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
+    "en": "Only PDF, JPG or PNG.",
+    "de": "Nur PDF, JPG oder PNG.",
+    "public": true
+  },
+  "PURCHASE_FIELD_TOO_LONG": {
+    "en": "The text is too long.",
+    "de": "Der Text ist zu lang.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_ALREADY_REVERSED": {
+    "en": "A counter-entry already exists for this bill.",
+    "de": "Für diese Rechnung gibt es bereits eine Gegenbuchung.",
+    "public": true,
+    "note": "Counter-entry in an open fiscal period (AUT-2878)."
+  },
+  "PURCHASE_INVOICE_CANCEL_REASON_REQUIRED": {
+    "en": "Please enter a reason for the cancellation.",
+    "de": "Bitte einen Grund für die Stornierung angeben.",
+    "public": true,
+    "note": "Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog."
+  },
+  "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": {
+    "en": "Please enter a valid date in the open month.",
+    "de": "Bitte ein gültiges Datum im offenen Monat angeben.",
+    "public": true,
+    "note": "Counter-entry in an open fiscal period (AUT-2878)."
+  },
+  "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
+    "en": "The due date must not be before the bill date.",
+    "de": "Die Fälligkeit darf nicht vor dem Rechnungsdatum liegen.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+    "en": "A bill with this vendor bill number already exists for this vendor.",
+    "de": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
+    "public": true,
+    "note": "Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field."
+  },
+  "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
+    "en": "The export tax rate must be 19% or 7%.",
+    "de": "Der Export-Steuersatz muss 19 % oder 7 % sein.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_HAS_PAYMENTS": {
+    "en": "The bill has payments. Cancel the payments first.",
+    "de": "Die Rechnung hat Zahlungen. Bitte zuerst die Zahlungen stornieren.",
+    "public": true,
+    "note": "Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog."
+  },
+  "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": {
+    "en": "Every line needs a description.",
+    "de": "Jede Position braucht eine Beschreibung.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_NOT_CANCELLABLE": {
+    "en": "Only posted, unpaid bills can be cancelled.",
+    "de": "Nur gebuchte, nicht bezahlte Rechnungen lassen sich stornieren.",
+    "public": true,
+    "note": "Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog."
+  },
+  "PURCHASE_INVOICE_NOT_COPYABLE": {
+    "en": "Only cancelled bills can be copied as a draft.",
+    "de": "Nur stornierte Rechnungen lassen sich als Entwurf kopieren.",
+    "public": true,
+    "note": "Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog."
+  },
+  "PURCHASE_INVOICE_NOT_REVERSIBLE": {
+    "en": "Only posted or paid bills can be reversed with a counter-entry.",
+    "de": "Nur gebuchte oder bezahlte Rechnungen lassen sich per Gegenbuchung korrigieren.",
+    "public": true,
+    "note": "Counter-entry in an open fiscal period (AUT-2878)."
+  },
+  "PURCHASE_INVOICE_NUMBER_REQUIRED": {
+    "en": "The vendor bill number must not be empty.",
+    "de": "Die Rechnungsnummer darf nicht leer sein.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": {
+    "en": "{{sku}}: at most {{pending}} pcs open ({{requested}} requested).",
+    "de": "{{sku}}: Höchstens {{pending}} Stk. offen ({{requested}} angefordert).",
+    "public": true,
+    "params": [
+      "sku",
+      "requested",
+      "pending"
+    ]
+  },
+  "PURCHASE_INVOICE_QTY_TOO_LARGE": {
+    "en": "Quantity too large (max. {{max}}).",
+    "de": "Menge zu groß (max. {{max}}).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-1543: purchase invoice caps. The bill form shows the message at the line."
+  },
+  "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
+    "en": "The quantity of a line must not be 0 (greater than 0 with a purchase order item).",
+    "de": "Die Menge einer Zeile darf nicht 0 sein (mit Bestellbezug größer als 0).",
+    "public": true
+  },
+  "PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS": {
+    "en": "The quantity can have at most 3 decimal places.",
+    "de": "Die Menge darf höchstens 3 Nachkommastellen haben.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
+    "en": "The VAT rate must be one of {{rates}} percent.",
+    "de": "Der Steuersatz muss einer von {{rates}} Prozent sein.",
+    "public": true,
+    "params": [
+      "rates"
+    ],
+    "note": "Comma-joined VAT rates allowed for the legal entity country of the active site."
+  },
+  "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
+    "en": "For intra-community, reverse charge and third-country purchases the VAT rate must be 0%.",
+    "de": "Bei innergemeinschaftlichem Erwerb, Reverse Charge und Drittland muss der Steuersatz 0 % sein.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "PURCHASE_INVOICE_TOTAL_MISMATCH": {
+    "en": "The total differs from the document amount. Please confirm.",
+    "de": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
+    "public": true,
+    "note": "Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation."
+  },
+  "PURCHASE_INVOICE_TOTAL_NOT_POSITIVE": {
+    "en": "The bill total must be greater than 0. A supplier credit note will be a separate document later.",
+    "de": "Die Rechnungssumme muss größer als 0 sein. Eine Lieferantengutschrift wird später als eigener Beleg erfasst.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_TOTAL_TOO_LARGE": {
+    "en": "Total too high (max. {{max}}).",
+    "de": "Summe zu hoch (max. {{max}}).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-1543: purchase invoice caps. The bill form shows the message at the line."
+  },
+  "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": {
+    "en": "The unit price must not be negative.",
+    "de": "Der Stückpreis darf nicht negativ sein.",
+    "public": true
+  },
+  "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": {
+    "en": "Price too high (max. {{max}}).",
+    "de": "Preis zu hoch (max. {{max}}).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-1543: purchase invoice caps. The bill form shows the message at the line."
+  },
+  "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": {
+    "en": "The price can have at most 2 decimal places.",
+    "de": "Der Preis darf höchstens 2 Nachkommastellen haben.",
+    "public": true
+  },
+  "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
+    "en": "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
+    "de": "Diese Bestellung ist storniert und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung an.",
+    "public": true
+  },
+  "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": {
+    "en": "Only sent purchase orders can be cancelled. Delete a draft instead.",
+    "de": "Nur gesendete Bestellungen lassen sich stornieren. Einen Entwurf löschen Sie.",
+    "public": true
+  },
+  "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
+    "en": "This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.",
+    "de": "Diese Bestellung ist abgeschlossen und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung beim Lieferanten an.",
+    "public": true
+  },
+  "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
+    "en": "The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.",
+    "de": "Die Bestellung konnte nicht per E-Mail zugestellt werden und bleibt im Entwurf. Bitte erneut versuchen oder nur als gesendet markieren.",
+    "public": true
+  },
+  "PURCHASE_ORDER_ITEMS_REQUIRED": {
+    "en": "Add at least one item.",
+    "de": "Mindestens eine Position angeben.",
+    "public": true
+  },
+  "PURCHASE_ORDER_ITEM_HAS_RECEIPTS": {
+    "en": "A line with a goods receipt cannot be deleted, also after a reversal.",
+    "de": "Eine Position mit Wareneingang kann nicht gelöscht werden, auch nach einer Rücknahme.",
+    "public": true
+  },
+  "PURCHASE_ORDER_ITEM_NOT_FOUND": {
+    "en": "Purchase order item not found.",
+    "de": "Bestellposition nicht gefunden.",
+    "public": true
+  },
+  "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
+    "en": "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
+    "de": "Die letzte Position einer gesendeten Bestellung kann nicht gelöscht werden. Stornieren Sie die Bestellung.",
+    "public": true
+  },
+  "PURCHASE_ORDER_NOT_FOUND": {
+    "en": "Purchase order not found.",
+    "de": "Bestellung nicht gefunden.",
+    "public": true
+  },
+  "PURCHASE_ORDER_NOT_RECEIVABLE": {
+    "en": "This purchase order can no longer receive goods.",
+    "de": "Auf diese Bestellung kann kein Wareneingang mehr gebucht werden.",
+    "public": true,
+    "params": [
+      "status"
+    ]
+  },
+  "PURCHASE_ORDER_NO_ITEMS": {
+    "en": "Add at least one item before marking the order as sent.",
+    "de": "Fügen Sie zuerst Positionen hinzu, bevor Sie die Bestellung senden.",
+    "public": true
+  },
+  "PURCHASE_ORDER_PDF_UNAVAILABLE": {
+    "en": "The purchase order PDF could not be generated. Please try again later.",
+    "de": "Das Bestell-PDF konnte nicht erstellt werden. Bitte später erneut versuchen.",
+    "public": true
+  },
+  "PURCHASE_ORDER_QTY_TOO_LARGE": {
+    "en": "Quantity too large (max. {{max}}).",
+    "de": "Menge zu groß (max. {{max}}).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-1571: purchase order item caps. The order screen shows the message at the item."
+  },
+  "PURCHASE_ORDER_RECIPIENT_INVALID": {
+    "en": "The recipient e-mail address is missing or invalid.",
+    "de": "Die E-Mail-Adresse des Empfängers fehlt oder ist ungültig.",
+    "public": true
+  },
+  "PURCHASE_ORDER_SENT_USE_CANCEL": {
+    "en": "A sent purchase order cannot be deleted. Cancel it with a reason instead.",
+    "de": "Eine gesendete Bestellung kann nicht gelöscht werden. Stornieren Sie sie mit Grund.",
+    "public": true
+  },
+  "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
+    "en": "Price too high (max. {{max}}).",
+    "de": "Preis zu hoch (max. {{max}}).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-1571: purchase order item caps. The order screen shows the message at the item."
+  },
+  "PURCHASE_ORDER_VENDOR_INACTIVE": {
+    "en": "The vendor is inactive. Reactivate it to order.",
+    "de": "Der Lieferant ist inaktiv. Zum Bestellen zuerst aktivieren.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
+    "en": "The payment is already cancelled.",
+    "de": "Die Zahlung wurde bereits storniert.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+    "en": "The payment amount must be greater than zero.",
+    "de": "Der Zahlungsbetrag muss größer als null sein.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED": {
+    "en": "Please enter a cancel reason.",
+    "de": "Bitte einen Stornogrund angeben.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_DATE_INVALID": {
+    "en": "The payment date is invalid, in the future or before the invoice date.",
+    "de": "Das Zahlungsdatum ist ungültig, liegt in der Zukunft oder vor dem Rechnungsdatum.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": {
+    "en": "The payment exceeds the open amount of the bill.",
+    "de": "Die Zahlung übersteigt den offenen Betrag der Rechnung.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": {
+    "en": "Payments can only be recorded on posted, unpaid bills.",
+    "de": "Zahlungen sind nur für gebuchte, noch nicht bezahlte Rechnungen möglich.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_NOT_FOUND": {
+    "en": "The payment was not found.",
+    "de": "Die Zahlung wurde nicht gefunden.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": {
+    "en": "A Skonto beyond the rate or deadline needs a note.",
+    "de": "Für ein abweichendes Skonto ist eine Notiz erforderlich.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": {
+    "en": "The Skonto exceeds the rate of the bill or its deadline has passed.",
+    "de": "Das Skonto liegt über dem Skontosatz oder die Skontofrist ist abgelaufen.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
+    "en": "The ordered quantity of a line with a reservation cannot be raised. Return the extra units instead.",
+    "de": "Die Bestellmenge einer Position mit Reservierung kann nicht erhöht werden. Bitte senden Sie die Mehrmenge zurück.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_ALREADY_REVERSED": {
+    "en": "This goods receipt was already reversed.",
+    "de": "Dieser Wareneingang wurde bereits zurückgenommen.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_DATE_IN_FUTURE": {
+    "en": "The delivery date must not be in the future.",
+    "de": "Das Lieferdatum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_EXCEEDS_REMAINING": {
+    "en": "At most {{remaining}} of {{sku}} still open.",
+    "de": "Höchstens {{remaining}} von {{sku}} noch offen.",
+    "public": true,
+    "params": [
+      "sku",
+      "remaining"
+    ]
+  },
+  "PURCHASE_RECEIPT_ITEMS_REQUIRED": {
+    "en": "Add at least one item to the goods receipt.",
+    "de": "Der Wareneingang braucht mindestens eine Position.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_LOCATION_UNAVAILABLE": {
+    "en": "The chosen storage bin is not available at this site. Please choose another bin.",
+    "de": "Der gewählte Lagerplatz ist an diesem Standort nicht verfügbar. Bitte wählen Sie einen anderen Platz.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_NOT_FOUND": {
+    "en": "The goods receipt was not found.",
+    "de": "Der Wareneingang wurde nicht gefunden.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_REVERSAL_CONSUMED": {
+    "en": "The goods of this receipt are already used, reserved or moved.",
+    "de": "Die Ware dieses Wareneingangs ist schon verbraucht, reserviert oder umgelagert.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_REVERSAL_INVOICED": {
+    "en": "The goods of this receipt are already billed. It cannot be reversed.",
+    "de": "Die Ware dieses Wareneingangs ist bereits berechnet. Er kann nicht zurückgenommen werden.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_REVERSAL_UNLINKED": {
+    "en": "This older goods receipt cannot be reversed.",
+    "de": "Dieser ältere Wareneingang kann nicht zurückgenommen werden.",
+    "public": true
+  },
+  "RECEIPT_GENERAL_BIN_CONFLICT": {
+    "en": "The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.",
+    "de": "Der Platz-Code des allgemeinen Fachs ist bereits für einen anderen Lagerort vergeben. Bitte den Code des anderen Lagerorts ändern oder ein Ziellager wählen.",
+    "public": true
+  },
+  "RECEIPT_WAREHOUSE_REQUIRED": {
+    "en": "This site has several warehouses. Please choose the target warehouse for the goods receipt.",
+    "de": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_AMOUNT_INVALID": {
+    "en": "The credit note amount must be greater than 0.",
+    "de": "Der Betrag der Gutschrift muss größer als 0 sein.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_BILL_INVALID": {
+    "en": "The bill must be a posted bill of the same supplier.",
+    "de": "Die Rechnung muss eine gebuchte Rechnung desselben Lieferanten sein.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_DATE_INVALID": {
+    "en": "The credit note date is invalid or in the future.",
+    "de": "Das Gutschriftsdatum ist ungültig oder liegt in der Zukunft.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER": {
+    "en": "This supplier already has a credit note with this number.",
+    "de": "Diese Gutschriftsnummer gibt es bei diesem Lieferanten schon.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING": {
+    "en": "The amount is higher than the remaining credit.",
+    "de": "Der Betrag ist höher als das restliche Guthaben.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": {
+    "en": "Credit note and bill belong to different companies.",
+    "de": "Gutschrift und Rechnung gehören zu verschiedenen Firmen.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_NOT_FOUND": {
+    "en": "The credit note was not found.",
+    "de": "Die Gutschrift wurde nicht gefunden.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_NUMBER_REQUIRED": {
+    "en": "Please enter the credit note number.",
+    "de": "Bitte die Gutschriftsnummer eingeben.",
+    "public": true
+  },
+  "VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED": {
+    "en": "The VAT rate must be one of {{rates}} percent.",
+    "de": "Der Steuersatz muss einer von {{rates}} Prozent sein.",
+    "public": true,
+    "params": [
+      "rates"
+    ],
+    "note": "Comma-joined VAT rates allowed for the legal entity country of the active site."
+  },
+  "VENDOR_CREDIT_NOTE_VENDOR_MISMATCH": {
+    "en": "Credit note and bill belong to different suppliers.",
+    "de": "Gutschrift und Rechnung gehören zu verschiedenen Lieferanten.",
+    "public": true
+  }
+}

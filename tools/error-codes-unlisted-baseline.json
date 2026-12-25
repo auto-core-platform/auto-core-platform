@@ -1,5 +1,5 @@
 {
-  "_note": "Domain codes thrown in apps/core-api/src that are not client-safe yet (AUT-1995). Only remove entries: list the code in client-safe-http-error-codes.ts instead. New codes must be client-safe.",
+  "_note": "Domain codes thrown in apps/core-api/src that are not client-safe yet (AUT-1995). Only remove entries: set \"public\": true in apps/core-api/src/common/errors/catalog/ instead. New codes must be client-safe.",
   "codes": [
     "AT_RECIPIENT_UID_REQUIRED",
     "CUSTOMER_PRICE_GROUP_INACTIVE",

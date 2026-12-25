@@ -1,0 +1,122 @@
+{
+  "REGISTRATION_EXTRACTION_UNAVAILABLE": {
+    "en": "REGISTRATION_EXTRACTION_UNAVAILABLE: Registration document extraction is not currently available.",
+    "de": "Das automatische Auslesen von Zulassungsscheinen ist derzeit nicht verfügbar.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_AMBIGUOUS_MATCH": {
+    "en": "REGISTRATION_INTAKE_AMBIGUOUS_MATCH: More than one customer or vehicle matches.",
+    "de": "Mehrere Kunden oder Fahrzeuge passen. Bitte wählen Sie den richtigen Eintrag aus.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_APPLIED": {
+    "en": "REGISTRATION_INTAKE_APPLIED: An applied intake cannot be deleted.",
+    "de": "Ein bereits übernommener Zulassungsschein kann nicht gelöscht werden.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_BYTES_REMAIN": {
+    "en": "REGISTRATION_INTAKE_BYTES_REMAIN: The file could not be deleted.",
+    "de": "Die Datei konnte nicht gelöscht werden.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_CONFIRMATION_MISMATCH": {
+    "en": "REGISTRATION_INTAKE_CONFIRMATION_MISMATCH: Confirmed identity fields do not match the stored evidence.",
+    "de": "Die bestätigten Angaben stimmen nicht mit dem Dokument überein.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_CONFLICTING_VIN": {
+    "en": "REGISTRATION_INTAKE_CONFLICTING_VIN: The document VIN does not match the selected vehicle.",
+    "de": "Die FIN im Dokument passt nicht zum gewählten Fahrzeug.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_EXTRACT_FAILED": {
+    "en": "Registration intake extract failed.",
+    "de": "Der Zulassungsschein konnte nicht ausgelesen werden.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_FIELD_CONFLICT": {
+    "en": "REGISTRATION_INTAKE_FIELD_CONFLICT: Stored Nationalcode, first registration, or CO2 differs from the document.",
+    "de": "Nationalcode, Erstzulassung oder CO₂ weichen vom Dokument ab.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_FILE_TOO_LARGE": {
+    "en": "REGISTRATION_INTAKE_FILE_TOO_LARGE: Each file must be at most 10 MiB.",
+    "de": "Jede Datei darf höchstens 10 MB groß sein.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_IDEMPOTENCY_CONFLICT": {
+    "en": "REGISTRATION_INTAKE_IDEMPOTENCY_CONFLICT: The idempotency key was already used for another request.",
+    "de": "Dieser Zulassungsschein wurde bereits mit anderen Daten gesendet. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_IDEMPOTENCY_KEY_INVALID": {
+    "en": "REGISTRATION_INTAKE_IDEMPOTENCY_KEY_INVALID: A valid Idempotency-Key header is required.",
+    "de": "Die Anfrage konnte nicht eindeutig zugeordnet werden. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_ID_MISMATCH": {
+    "en": "REGISTRATION_INTAKE_ID_MISMATCH: The intake id is taken from the path.",
+    "de": "Die Anfrage passt nicht zum geöffneten Zulassungsschein. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_ILLEGIBLE": {
+    "en": "REGISTRATION_INTAKE_ILLEGIBLE: No identity field could be read.",
+    "de": "Auf dem Dokument konnten keine Fahrzeug- oder Halterdaten gelesen werden.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_INVALID_VIN": {
+    "en": "REGISTRATION_INTAKE_INVALID_VIN: The VIN is not 17 valid characters.",
+    "de": "Die FIN muss aus 17 gültigen Zeichen bestehen.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_IN_PROGRESS": {
+    "en": "REGISTRATION_INTAKE_IN_PROGRESS: An intake with this idempotency key is still running.",
+    "de": "Dieser Zulassungsschein wird noch verarbeitet. Bitte warten Sie einen Moment.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_LOW_CONFIDENCE": {
+    "en": "REGISTRATION_INTAKE_LOW_CONFIDENCE: A low-confidence identity field cannot be saved.",
+    "de": "Ein unsicher gelesenes Feld kann nicht gespeichert werden. Bitte prüfen und bestätigen Sie den Wert.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_NATIONALCODE_LOOKS_LIKE_VIN": {
+    "en": "REGISTRATION_INTAKE_NATIONALCODE_LOOKS_LIKE_VIN: Nationalcode cannot be stored.",
+    "de": "Der Nationalcode sieht aus wie eine FIN und kann nicht gespeichert werden.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_OWNERSHIP_CONFLICT": {
+    "en": "REGISTRATION_INTAKE_OWNERSHIP_CONFLICT: The vehicle is linked to a different customer.",
+    "de": "Das Fahrzeug ist einem anderen Kunden zugeordnet.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_STATE_CHANGED": {
+    "en": "REGISTRATION_INTAKE_STATE_CHANGED: The intake changed; please reload.",
+    "de": "Der Zulassungsschein wurde inzwischen geändert. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_STORE_FAILED": {
+    "en": "REGISTRATION_INTAKE_STORE_FAILED: The uploaded file could not be stored.",
+    "de": "Die hochgeladene Datei konnte nicht gespeichert werden.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_TOO_MANY_FILES": {
+    "en": "REGISTRATION_INTAKE_TOO_MANY_FILES: At most 2 files are accepted.",
+    "de": "Es sind höchstens 2 Dateien erlaubt.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_UNSUPPORTED_FILE": {
+    "en": "REGISTRATION_INTAKE_UNSUPPORTED_FILE: The file must be JPEG, PNG, or PDF.",
+    "de": "Die Datei muss ein JPEG, PNG oder PDF sein.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_VEHICLE_IDENTITY_INCOMPLETE": {
+    "en": "REGISTRATION_INTAKE_VEHICLE_IDENTITY_INCOMPLETE: make, model, and year are required to create a vehicle.",
+    "de": "Marke, Modell und Baujahr sind zum Anlegen eines Fahrzeugs erforderlich.",
+    "public": true
+  },
+  "REGISTRATION_INTAKE_WRONG_DOCUMENT": {
+    "en": "REGISTRATION_INTAKE_WRONG_DOCUMENT: The file is not an Austrian Zulassungsschein.",
+    "de": "Die Datei ist kein österreichischer Zulassungsschein.",
+    "public": true
+  }
+}
