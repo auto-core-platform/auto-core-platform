@@ -35,12 +35,12 @@ Both targets of `apps/core-api/Dockerfile` were built locally. Only the builder 
 
 Scan of both built images:
 
-- No npm package declares AGPL (520 packages per image). The only package without a `license` field is the generated Prisma client.
+- No third-party npm package declares AGPL (520 packages per image). ACP's own manifests (`package.json`, `apps/core-api/package.json`) declare `AGPL-3.0-or-later` and are copied into both images, so the reviewer of the release inventory has to treat its zero-AGPLv3 rule as one for third-party components or decide otherwise. The only package without a `license` field is the generated Prisma client.
 - Of the copyright files of the 80 OS packages, only the one of `base-files` mentions AGPL, where it lists the common license texts.
 - `/opt/typst` holds Typst 0.15.1 (Apache-2.0, binary SHA-256 equal to `typst-pin.json`) with `LICENSE` and `NOTICE`, and the sandbox launcher built from `native/typst-sandbox.c`.
 - Fonts are the two Noto Sans files (OFL-1.1) and the sRGB profile (CC0); hashes equal `asset-manifest.json`. The images hold no system font.
 
-For the reviewer, none of them AGPL:
+For the reviewer, none of them a third-party AGPL package:
 
 - `@nestjs/observe` 0.3.31 has its own license, which ties its use to the vendor's hosted service. It is not part of the PDF pipeline.
 - LGPL: `libvips` (through `sharp`) and `libheif-js`. Source-available FSL-1.1: `sentry` (CLI package).
@@ -69,6 +69,8 @@ The first render of a process took up to 443 ms. No run was killed. The branding
 |---|---|
 | A colour band set to `none` (the default) printed an empty box with a black outline on every letterhead page. | "paints the header band %s and the footer band %s" |
 | The rule above the gross total touched the figures. | "keeps the rule above the total clear of the figures" |
+
+Both fixes are defect fixes within `standard-v1` and keep the renderer version `invoice-brand-v1`, although the total row is now slightly higher. The [branding specification](document-branding-and-letterhead.md#preset-and-protected-content) reserves a new version for later geometry changes; this is not one of those. Stored archives are unaffected.
 
 The spot check is not the G3 approval. It did not cover job card, estimate, warranty claim, tyre receipt, sales contract, purchase order, stock transfer or weekly report pages.
 
