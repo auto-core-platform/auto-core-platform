@@ -313,6 +313,7 @@ model Tenant {
   eInvoiceStages EInvoiceStage[]
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
+  eInvoiceArtifacts EInvoiceArtifact[]
 
   @@map("tenants")
 }
@@ -9410,6 +9411,7 @@ model EInvoiceDocument {
   stages      EInvoiceStage[]
   validations EInvoiceValidation[]
   dispatches  EInvoiceDispatch[]
+  artifacts   EInvoiceArtifact[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_id])
@@ -9449,6 +9451,9 @@ model EInvoiceValidation {
   report_sha256  String
   checked_at     DateTime
 
+  artifacts EInvoiceArtifact[]
+
+  @@unique([tenant_id, id])
   @@index([tenant_id, document_id])
   @@map("e_invoice_validations")
 }
@@ -9464,9 +9469,42 @@ model EInvoiceDispatch {
   request_key String
   state       String           @default("PENDING")
   attempt     Int              @default(0)
+  /// AUT-4299: an expired publication claim is taken over, never repeated in parallel.
+  lease_until DateTime?
+  retry_at    DateTime?
+  /// Rule ID of the last failed or quarantined attempt, never a storage message.
+  error_code  String?
   createdAt   DateTime         @default(now())
 
   @@unique([tenant_id, document_id, operation, request_key])
   @@index([tenant_id, state])
   @@map("e_invoice_dispatches")
+}
+
+/// AUT-4299 (ADR-0054 §7): one verified, create-only archive object. Never updated or deleted.
+model EInvoiceArtifact {
+  id                 String             @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant             @relation(fields: [tenant_id], references: [id])
+  document_id        String
+  document           EInvoiceDocument   @relation(fields: [tenant_id, document_id], references: [tenant_id, id])
+  /// XML or HYBRID.
+  kind               String
+  bucket             String
+  object_key         String
+  object_generation  String
+  sha256             String
+  size_bytes         BigInt
+  media_type         String
+  profile_code       String
+  profile_version    String
+  /// The accepted XML validation; for a hybrid it proves the embedded XML.
+  validation_id      String
+  validation         EInvoiceValidation @relation(fields: [tenant_id, validation_id], references: [tenant_id, id])
+  validation_outcome String
+  verified_at        DateTime
+
+  @@unique([tenant_id, document_id, kind])
+  @@unique([tenant_id, bucket, object_key, object_generation])
+  @@map("e_invoice_artifacts")
 }
