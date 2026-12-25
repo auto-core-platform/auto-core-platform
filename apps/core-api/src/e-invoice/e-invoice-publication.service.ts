@@ -89,7 +89,12 @@ export class EInvoicePublicationService {
           { state: 'VERIFYING', lease_until: { lt: now } },
         ],
       },
-      orderBy: { createdAt: 'asc' },
+      // New rows first, then the longest waiting: documents that keep coming back (no hybrid yet,
+      // or a lasting fault) must not fill every batch ahead of newer publications.
+      orderBy: [
+        { retry_at: { sort: 'asc', nulls: 'first' } },
+        { createdAt: 'asc' },
+      ],
       take: BATCH,
     });
     for (const row of due) {

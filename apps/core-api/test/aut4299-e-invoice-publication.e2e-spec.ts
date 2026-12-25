@@ -101,6 +101,12 @@ const env = {
   bucket: process.env.INVOICE_PDF_BUCKET,
 };
 
+/** Assigning undefined to `process.env` would store the string "undefined". */
+function restoreEnv(name: string, value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
+
 describe('E-invoice archive publication (AUT-4299)', () => {
   let suite: Awaited<ReturnType<typeof createVehicleStockSuite>>;
   let siteId: string;
@@ -143,8 +149,8 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     jest.restoreAllMocks();
     await removeDocuments();
     await teardownTestApp(suite.app, suite.prisma);
-    process.env.SECRET_ENCRYPTION_KEY = env.key;
-    process.env.INVOICE_PDF_BUCKET = env.bucket;
+    restoreEnv('SECRET_ENCRYPTION_KEY', env.key);
+    restoreEnv('INVOICE_PDF_BUCKET', env.bucket);
   });
 
   async function removeDocuments() {
@@ -263,15 +269,52 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     };
   }
 
+  /**
+   * What a worker leaves behind when it dies between the XML and the hybrid: a claimed row that
+   * nothing finished. A sweep before the lease ends must not touch it.
+   */
+  async function leaveClaimOpen(documentId: string, recordLost: boolean) {
+    const where = { tenant_id: suite.tenantId, document_id: documentId };
+    await suite.prisma.eInvoiceDispatch.updateMany({
+      where,
+      data: {
+        state: 'VERIFYING',
+        attempt: 1,
+        lease_until: new Date(Date.now() + 5 * 60_000),
+        retry_at: null,
+        error_code: null,
+      },
+    });
+    if (recordLost) await suite.prisma.eInvoiceArtifact.deleteMany({ where });
+
+    await sweep();
+
+    const held = await suite.prisma.eInvoiceDispatch.findFirstOrThrow({
+      where,
+    });
+    expect(held).toMatchObject({ state: 'VERIFYING', attempt: 1 });
+    expect(gcs.find('hybrid.pdf')).toBeUndefined();
+  }
+
   const crashCases = [
     { name: 'a retry after XML keeps it and completes', foreign: false },
     { name: 'different existing bytes quarantine', foreign: true },
+    {
+      name: 'a crash after the XML record resumes when the lease expires',
+      foreign: false,
+      crashed: 'after-record',
+    },
+    {
+      name: 'a crash before the XML record adopts the object after the lease',
+      foreign: false,
+      crashed: 'before-record',
+    },
   ];
 
-  it.each(crashCases)('EI14: $name', async ({ foreign }) => {
+  it.each(crashCases)('EI14: $name', async ({ foreign, crashed }) => {
     const id = await issuedDocument();
 
-    // The worker dies after the XML: the hybrid is not there yet.
+    // The XML is published while the hybrid is not there yet.
     await sweep();
     const partial = await state(id);
     expect(partial.publication).toBe('PENDING');
@@ -288,6 +331,7 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     });
 
     await stage(id, 'HYBRID');
+    if (crashed) await leaveClaimOpen(id, crashed === 'before-record');
     if (foreign) {
       const key = xml.object_key.replace('factur-x.xml', 'hybrid.pdf');
       gcs.put(key, Buffer.from('someone else'));
@@ -295,7 +339,15 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     await sweep(30);
 
     const retried = await state(id);
-    expect(retried.artifacts[0]).toEqual(xml);
+    // A record lost in the crash is written anew, for the same object.
+    const { id: recordId, verified_at, ...kept } = xml;
+    expect(retried.artifacts[0]).toMatchObject(kept);
+    if (crashed !== 'before-record') {
+      expect(retried.artifacts[0]).toMatchObject({
+        id: recordId,
+        verified_at,
+      });
+    }
     expect(gcs.find('factur-x.xml')?.generation).toBe(xml.object_generation);
     if (foreign) {
       // Never overwritten, never adopted, not deliverable, nothing discarded.
@@ -414,6 +466,18 @@ describe('E-invoice archive publication (AUT-4299)', () => {
       `E-invoice publication quarantined: document ${id}, rule ${code}.`,
     ]);
   });
+
+  it('publishes a newer XRechnung behind a full batch of waiting documents', async () => {
+    // One more than a batch of ZUGFeRD documents whose hybrid is never staged.
+    for (let index = 0; index < 21; index += 1) await issuedDocument();
+    const newer = await issuedDocument('XRECHNUNG_CII_3_0');
+
+    await sweep();
+    // The first batch is due again here, as at every run of the 20-minute schedule.
+    await sweep(20);
+
+    expect((await state(newer)).publication).toBe('READY');
+  }, 60_000);
 
   /** The metadata a lost upload had already stored. */
   function bindingFor(key: string) {
