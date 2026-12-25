@@ -1,0 +1,44 @@
+import type { TFunction } from 'i18next'
+
+import { createOrderBillToAction } from '../bill-to-actions'
+import { createBookingRequestActions } from '../booking-request-actions'
+import { createMechanicFindingAdoptAction } from '../mechanic-finding-actions'
+import { createWorkOrderCreateAction } from '../page-control-actions'
+import { createPlannerNavActions } from '../planner-nav-actions'
+import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
+import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
+import { createWarrantyClaimActions } from '../warranty-claim-actions'
+import { createWorkOrderDetailActions } from '../work-order-detail-actions'
+import { createWorkOrderHandoverActions } from '../work-order-handover-actions'
+import { createWorkOrderMeasurementActions } from '../work-order-measurement-actions'
+import { createWorkOrderReadyEmailActions } from '../work-order-ready-email-actions'
+import { createWorkOrderRescheduleNoticeActions } from '../work-order-reschedule-notice-actions'
+import { createWorkshopOrderRowActions } from '../work-order-row-actions'
+import { createWorkOrderSwitchSiteAction } from '../work-order-switch-site-action'
+import { createWorkshopOrderUndoNotesAction } from '../work-order-undo-notes-action'
+import { createWorkshopCommandActions } from '../workshop-command-actions'
+import { createWorkshopKpiExportActions } from '../workshop-kpi-actions'
+
+const tWorkshop = ((key: string) => key) as TFunction<'workshop'>
+const tReports = ((key: string) => key) as TFunction<'reports'>
+
+export const registeredWorkshopActions = () => [
+  ...createBookingRequestActions(tWorkshop),
+  createMechanicFindingAdoptAction('Adopt'),
+  createOrderBillToAction(tWorkshop),
+  ...createPlannerNavActions(tWorkshop),
+  createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
+  createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
+  ...createWarrantyClaimActions(tWorkshop),
+  createWorkOrderCreateAction(tWorkshop),
+  ...createWorkOrderDetailActions(tWorkshop),
+  ...createWorkOrderHandoverActions(tWorkshop),
+  ...createWorkOrderMeasurementActions(tWorkshop),
+  ...createWorkOrderReadyEmailActions(tWorkshop),
+  ...createWorkOrderRescheduleNoticeActions(tWorkshop),
+  createWorkOrderSwitchSiteAction(tWorkshop, 'Wien'),
+  ...createWorkshopCommandActions(tWorkshop),
+  ...Object.values(createWorkshopKpiExportActions(tReports)),
+  ...createWorkshopOrderRowActions(tWorkshop),
+  createWorkshopOrderUndoNotesAction(tWorkshop),
+]

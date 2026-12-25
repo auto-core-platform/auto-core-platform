@@ -1,0 +1,40 @@
+import type { TFunction } from 'i18next'
+
+import { listVehicleListingActions } from '../vehicle-listing-actions'
+import { createVehiclePhotoActions } from '../vehicle-photo-actions'
+import { createVehiclePurchaseReverseAction } from '../vehicle-purchase-reversal-actions'
+import { createVehicleSaleReverseAction } from '../vehicle-sale-reversal-actions'
+import {
+  createVehicleCostActions,
+  createVehiclePurchaseActions,
+  createVehicleSaleActions,
+  createVehicleStockDeleteDraftAction,
+  createVehicleStockDetailActions,
+  createVehicleStockListActions,
+  createVehicleStockReservationActions,
+} from '../vehicle-stock-actions'
+import { listVehicleStockReportsActions } from '../vehicle-stock-reports-actions'
+import {
+  createVehiclePurchaseConfirmTaxAction,
+  createVehicleSaleMarginWaiverAction,
+} from '../vehicle-tax-actions'
+
+const tVehicleStock = ((key: string) => key) as TFunction<'vehicleStock'>
+const tFinance = ((key: string) => key) as TFunction<'finance'>
+
+export const registeredVehicleStockActions = () => [
+  ...Object.values(createVehicleCostActions(tVehicleStock)),
+  ...Object.values(createVehiclePhotoActions(tVehicleStock)),
+  ...Object.values(createVehiclePurchaseActions(tVehicleStock)),
+  createVehiclePurchaseConfirmTaxAction(tVehicleStock),
+  createVehiclePurchaseReverseAction(tVehicleStock, true),
+  ...Object.values(createVehicleSaleActions(tVehicleStock)),
+  createVehicleSaleMarginWaiverAction(tVehicleStock),
+  createVehicleSaleReverseAction(tFinance, true),
+  createVehicleStockDeleteDraftAction(tVehicleStock),
+  ...Object.values(createVehicleStockDetailActions(tVehicleStock)),
+  ...Object.values(createVehicleStockListActions(tVehicleStock)),
+  ...Object.values(createVehicleStockReservationActions(tVehicleStock)),
+  ...listVehicleListingActions(tVehicleStock),
+  ...listVehicleStockReportsActions(tVehicleStock),
+]
