@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 
 import type { StaffTask } from '@/api/staff-tasks'
 import { can, type Access } from '@/access/access'
+import { canCreateStaffTask } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 
@@ -16,7 +17,6 @@ export type StaffTaskRowContext = {
   onReassign: (task: StaffTask) => unknown
 }
 
-export const canCreateStaffTask = (access: Access | null | undefined) => can(access, 'task.create')
 const canWorkStaffTask = (access: Access | null | undefined) => can(access, 'task.update')
 
 /** "Aufgabe" and "Rückruf" on a page: both open the global dialog, which fills in the link of the current page. */

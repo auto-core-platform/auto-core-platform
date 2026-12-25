@@ -1,14 +1,13 @@
-import { lazy, Suspense } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import type { StaffTaskRecordLink, StaffTaskLinkType } from '@/api/staff-tasks'
 import { useAccess } from '@/access/use-access'
 import { parseGlobalSearchRecordRef } from '@/components/global-search/global-search-record-route'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM } from '@/features/actions/use-action-dialog-param'
-import { canCreateStaffTask, STAFF_TASK_DIALOG_ACTION_IDS } from '@/features/actions/staff-task-actions'
+import { canCreateStaffTask } from '@/features/actions/action-role-predicates'
+import { STAFF_TASK_DIALOG_ACTION_IDS } from '@/features/actions/staff-task-actions'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
-
-const TaskCreateDialog = lazy(() => import('./TaskCreateDialog').then((module) => ({ default: module.TaskCreateDialog })))
+import { TaskCreateDialog } from './TaskCreateDialog'
 
 const LINKABLE: ReadonlySet<string> = new Set<StaffTaskLinkType>([
   'customer',
@@ -45,13 +44,11 @@ export function StaffTaskDialogHost() {
 
   return (
     <LazyNamespaceContentGate namespaces={['tasks']}>
-      <Suspense fallback={null}>
-        <TaskCreateDialog
-          kind={action === ENTITY_ACTION_IDS.taskCallback ? 'CALLBACK' : 'TASK'}
-          links={staffTaskLinksForPath(pathname)}
-          onClose={close}
-        />
-      </Suspense>
+      <TaskCreateDialog
+        kind={action === ENTITY_ACTION_IDS.taskCallback ? 'CALLBACK' : 'TASK'}
+        links={staffTaskLinksForPath(pathname)}
+        onClose={close}
+      />
     </LazyNamespaceContentGate>
   )
 }
