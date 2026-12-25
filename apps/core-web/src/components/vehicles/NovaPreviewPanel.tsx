@@ -88,6 +88,12 @@ export function NovaPreviewPanel({
 
   const euSliceLegalBasis = t('novaPreview.euSliceLegalBasis')
 
+  const discardResultAfter = (setDate: (iso: string) => void, iso: string) => {
+    setDate(iso)
+    setHasCurrentCalculation(false)
+    reset()
+  }
+
   return (
     <section className="space-y-3 rounded-lg border p-4" aria-labelledby="nova-preview-title">
       <h3 id="nova-preview-title" className="text-sm font-semibold text-foreground">
@@ -148,22 +154,13 @@ export function NovaPreviewPanel({
             }}
           />
         </label>
-        {previewMode === 'v1' ? (
-          <NovaStandardDates
-            deliveryDate={taxableEventDate}
-            contractDate={contractDate}
-            onDeliveryDateChange={(next) => {
-              setTaxableEventDate(next)
-              setHasCurrentCalculation(false)
-              reset()
-            }}
-            onContractDateChange={(next) => {
-              setContractDate(next)
-              setHasCurrentCalculation(false)
-              reset()
-            }}
-          />
-        ) : null}
+        <NovaStandardDates
+          visible={previewMode === 'v1'}
+          deliveryDate={taxableEventDate}
+          contractDate={contractDate}
+          onDeliveryDateChange={(next) => discardResultAfter(setTaxableEventDate, next)}
+          onContractDateChange={(next) => discardResultAfter(setContractDate, next)}
+        />
         {previewMode === 'eu_used_m1_2024' ? (
           <>
             <label className="min-w-48 space-y-1 text-sm">
