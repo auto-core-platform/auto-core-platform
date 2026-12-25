@@ -72,23 +72,26 @@ export function netAmountDue(
   return allowance === null ? salePrice : salePrice.sub(allowance);
 }
 
-export function tradeInLineDescription(vehicle: {
+function tradeInVehicleIdentity(vehicle: {
   year: number;
   make: string;
   model: string;
   vin: string | null;
 }): string {
-  return `Trade-in ${vehicle.year} ${vehicle.make} ${vehicle.model} VIN ${vehicle.vin ?? ''}`.trim();
+  return `${vehicle.year} ${vehicle.make} ${vehicle.model} VIN ${vehicle.vin ?? ''}`.trim();
 }
 
-/** The trade-in as it is frozen on the invoice snapshot and printed below the total. */
+/**
+ * The trade-in as it is frozen on the invoice snapshot and printed below the total. The description is
+ * the car only: the invoice prints it after its own localized label.
+ */
 export function tradeInOffset(
-  purchase: Parameters<typeof tradeInLineDescription>[0] & {
+  purchase: Parameters<typeof tradeInVehicleIdentity>[0] & {
     purchase_price: Prisma.Decimal;
   },
 ) {
   return {
-    description: tradeInLineDescription(purchase),
+    description: tradeInVehicleIdentity(purchase),
     amount: purchase.purchase_price,
   };
 }

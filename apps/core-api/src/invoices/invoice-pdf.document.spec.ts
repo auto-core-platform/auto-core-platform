@@ -202,7 +202,7 @@ describe('buildInvoiceDocument', () => {
           ...(tradeIn
             ? {
                 in_kind_offset: {
-                  description: 'Trade-in Skoda',
+                  description: '2016 Skoda Octavia',
                   amount: '27.00',
                 },
               }
@@ -212,7 +212,7 @@ describe('buildInvoiceDocument', () => {
     );
 
     for (const text of [
-      'Anrechnung Inzahlungnahme: Trade-in Skoda',
+      'Anrechnung Inzahlungnahme: 2016 Skoda Octavia',
       'Zahlbetrag',
       '93,00',
     ]) {

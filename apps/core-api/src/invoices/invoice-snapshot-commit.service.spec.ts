@@ -831,13 +831,13 @@ describe('InvoiceSnapshotCommitService', () => {
     const prepared = await service.prepareV2Snapshot({
       ...companyB2bInput({ totalGross: '9000.00' }),
       inKindOffset: {
-        description: 'Trade-in 2016 Skoda Octavia',
+        description: '2016 Skoda Octavia',
         amount: new Prisma.Decimal('4000'),
       },
     });
 
     expect(prepared.snapshot.in_kind_offset).toEqual({
-      description: 'Trade-in 2016 Skoda Octavia',
+      description: '2016 Skoda Octavia',
       amount: '4000.00',
     });
   });

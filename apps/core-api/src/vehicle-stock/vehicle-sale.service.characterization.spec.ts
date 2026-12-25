@@ -1069,6 +1069,12 @@ describe('VehicleSaleService characterization', () => {
       const result = await finalizer.finalize(saleId);
 
       expect(result.invoice.status).toBe('PAID');
+      // A later credit note reversal reopens to FINALIZED, which the margin report reads.
+      expect(prisma.payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ bank_reopen_status: 'FINALIZED' }),
+        }),
+      );
       expect(prisma.invoice.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: 'PAID' }),

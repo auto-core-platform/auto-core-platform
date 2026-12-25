@@ -6,7 +6,7 @@ import {
   assertValidTradeInAllowance,
   buildMarginSaleInvoiceLines,
   netAmountDue,
-  tradeInLineDescription,
+  tradeInOffset,
 } from './vehicle-trade-in.js';
 
 const d = (value: string) => new Prisma.Decimal(value);
@@ -111,6 +111,23 @@ describe('vehicle-trade-in', () => {
       expect(lines[0].unit_price.toFixed(2)).toBe('20000.00');
       expect(lines[0].revenue_group_id).toBe(7);
       expect(lines[0].tax_rate.toFixed(2)).toBe('20.00');
+    });
+  });
+
+  describe('tradeInOffset', () => {
+    it('AUT-3583: freezes the car only, without an English prefix', () => {
+      expect(
+        tradeInOffset({
+          year: 2016,
+          make: 'Skoda',
+          model: 'Octavia',
+          vin: 'TRDNB000000000001',
+          purchase_price: d('15000'),
+        }),
+      ).toEqual({
+        description: '2016 Skoda Octavia VIN TRDNB000000000001',
+        amount: d('15000'),
+      });
     });
   });
 });

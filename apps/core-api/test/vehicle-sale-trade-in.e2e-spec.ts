@@ -203,7 +203,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(invoice.snapshot).toMatchObject({
       total_gross: '20000.00',
       in_kind_offset: {
-        description: `Trade-in 2016 Skoda Octavia VIN ${TRADE_IN_VIN}`,
+        description: `2016 Skoda Octavia VIN ${TRADE_IN_VIN}`,
         amount: '15000.00',
       },
     });
@@ -283,6 +283,11 @@ describe('Vehicle sale trade-in (e2e)', () => {
       select: { status: true },
     });
     expect(stored.status).toBe('PAID');
+    const offset = await prisma.payment.findFirstOrThrow({
+      where: { invoice_id: finalized.body.invoice.id },
+      select: { bank_reopen_status: true },
+    });
+    expect(offset.bank_reopen_status).toBe('FINALIZED');
   });
 
   it('rejects a zero, negative, over-price or malformed trade-in', async () => {

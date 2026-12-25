@@ -35,6 +35,8 @@ export async function settleWithTradeIn(
       currency: 'EUR',
       idempotency_key: key,
       request_hash: key,
+      // A credit note reversal that reopens a PAID invoice goes back to this status.
+      bank_reopen_status: InvoiceStatus.FINALIZED,
     },
   });
   if (!input.amountDue.isZero()) return InvoiceStatus.FINALIZED;
