@@ -312,7 +312,7 @@
       "editTitle": "Position ändern",
       "type": "Art",
       "target": "Rabatt auf",
-      "description": "Bezeichnung",
+      "name": "Bezeichnung",
       "quantity": "Menge",
       "price": "Einzelpreis (brutto)",
       "discountAmount": "Rabatt (brutto)",

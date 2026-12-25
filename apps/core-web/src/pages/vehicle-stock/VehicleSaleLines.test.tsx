@@ -71,7 +71,7 @@ describe('VehicleSaleLines (AUT-4545)', () => {
     expect(save).toBeDisabled()
     expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.incomplete)
 
-    fireEvent.change(within(dialog).getByLabelText(copy.description), { target: { value: ' Winterräder ' } })
+    fireEvent.change(within(dialog).getByLabelText(copy.name), { target: { value: ' Winterräder ' } })
     fireEvent.change(within(dialog).getByLabelText(copy.quantity), { target: { value: '2' } })
     fireEvent.change(within(dialog).getByLabelText(copy.price), { target: { value: '297,50' } })
     await act(async () => fireEvent.click(save))
@@ -88,11 +88,11 @@ describe('VehicleSaleLines (AUT-4545)', () => {
     changeLine.mockRejectedValue(new Error('refused'))
     show()
     fireEvent.click(addButton())
-    fireEvent.change(screen.getByLabelText(copy.description), { target: { value: 'Zu viel' } })
+    fireEvent.change(screen.getByLabelText(copy.name), { target: { value: 'Zu viel' } })
     fireEvent.change(screen.getByLabelText(copy.price), { target: { value: '1' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: copy.save })))
     expect(changeLine).toHaveBeenCalledTimes(1)
-    expect(screen.getByLabelText<HTMLInputElement>(copy.description).value).toBe('Zu viel')
+    expect(screen.getByLabelText<HTMLInputElement>(copy.name).value).toBe('Zu viel')
   })
 
   it('lists positions with the discount as a minus, the total and the contract note, and removes one', async () => {

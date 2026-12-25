@@ -249,7 +249,7 @@ test.describe('Vehicle sale positions (AUT-4545)', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('combobox', { name: s.lines.type }).click()
     await page.getByRole('option', { name: s.lines.types.DISCOUNT }).click()
-    await dialog.getByLabel(s.lines.description).fill('Messeaktion')
+    await dialog.getByLabel(s.lines.name).fill('Messeaktion')
     await dialog.getByLabel(s.lines.discountAmount).fill('250')
 
     await expect(dialog.getByRole('button', { name: s.lines.save })).toBeEnabled()

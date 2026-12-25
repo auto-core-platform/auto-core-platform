@@ -624,6 +624,12 @@
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
     },
     {
+      "operationId": "vehicle-stock.sale.line",
+      "owningHook": "useChangeVehicleSaleLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A sale position changes the price, VAT and discounts, which the server recalculates and checks."
+    },
+    {
       "operationId": "vehicle-stock.sale.margin-waiver",
       "owningHook": "useSetVehicleSaleMarginWaiver",
       "classification": "server-confirmed",

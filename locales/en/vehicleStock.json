@@ -312,7 +312,7 @@
       "editTitle": "Change position",
       "type": "Type",
       "target": "Discount on",
-      "description": "Description",
+      "name": "Description",
       "quantity": "Quantity",
       "price": "Unit price (gross)",
       "discountAmount": "Discount (gross)",

@@ -110,7 +110,7 @@ export function VehicleSaleLineDialog({
           {line ? null : <TypeAndTarget values={values} targets={targets} onChange={change} />}
           <div className="grid gap-2">
             <Label htmlFor="sale-line-description" className={REQUIRED_LABEL_CLASS}>
-              {t('sale.lines.description')}
+              {t('sale.lines.name')}
             </Label>
             <Input
               id="sale-line-description"
