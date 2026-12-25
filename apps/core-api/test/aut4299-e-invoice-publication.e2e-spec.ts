@@ -263,10 +263,12 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     };
   }
 
-  it.each([
+  const crashCases = [
     { name: 'identical bytes', foreign: false },
     { name: 'different existing bytes', foreign: true },
-  ])(
+  ];
+
+  it.each(crashCases)(
     'EI14: a crash between XML and hybrid keeps the XML generation; $name',
     async ({ foreign }) => {
       const id = await issuedDocument();
@@ -319,7 +321,7 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     },
   );
 
-  it.each([
+  const unverifiedCases = [
     {
       name: 'the read-back after the upload fails',
       expected: 'RETRYABLE',
@@ -353,7 +355,9 @@ describe('E-invoice archive publication (AUT-4299)', () => {
         };
       },
     },
-  ])(
+  ];
+
+  it.each(unverifiedCases)(
     'EI15: staging survives cleanup until publication is verified when $name',
     async ({ expected, arrange }) => {
       const id = await issuedDocument('XRECHNUNG_CII_3_0');
@@ -378,7 +382,7 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     },
   );
 
-  it.each([
+  const inconsistencies = [
     {
       name: 'the staged bytes differ from the committed digest',
       code: 'STAGE_DIGEST_MISMATCH',
@@ -398,7 +402,9 @@ describe('E-invoice archive publication (AUT-4299)', () => {
         gcs.put(key, XML);
       },
     },
-  ])(
+  ];
+
+  it.each(inconsistencies)(
     'quarantines an inconsistency and keeps the staging copy when $name',
     async ({ code, arrange }) => {
       const id = await issuedDocument();

@@ -9380,6 +9380,6 @@ model EInvoiceArtifact {
   verified_at        DateTime
 
   @@unique([tenant_id, document_id, kind])
-  @@unique([bucket, object_key, object_generation])
+  @@unique([tenant_id, bucket, object_key, object_generation])
   @@map("e_invoice_artifacts")
 }

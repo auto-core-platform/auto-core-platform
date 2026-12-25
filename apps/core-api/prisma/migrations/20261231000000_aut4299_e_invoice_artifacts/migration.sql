@@ -29,7 +29,7 @@ CREATE TABLE "e_invoice_artifacts" (
 CREATE UNIQUE INDEX "e_invoice_artifacts_tenant_id_document_id_kind_key" ON "e_invoice_artifacts"("tenant_id", "document_id", "kind");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "e_invoice_artifacts_bucket_object_key_object_generation_key" ON "e_invoice_artifacts"("bucket", "object_key", "object_generation");
+CREATE UNIQUE INDEX "e_invoice_artifacts_tenant_id_bucket_object_key_object_gene_key" ON "e_invoice_artifacts"("tenant_id", "bucket", "object_key", "object_generation");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "e_invoice_validations_tenant_id_id_key" ON "e_invoice_validations"("tenant_id", "id");
