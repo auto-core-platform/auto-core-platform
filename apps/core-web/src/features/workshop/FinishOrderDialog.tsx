@@ -229,7 +229,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && decide(null)}>
-      <AlertDialogContent>
+      <AlertDialogContent className='max-h-[90dvh] overflow-y-auto'>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orderDetail.finishOrder.title', { number: order.order_number })}</AlertDialogTitle>
           <AlertDialogDescription>{t('orderDetail.finishOrder.lastTask', { title: lastTask?.title ?? '' })}</AlertDialogDescription>

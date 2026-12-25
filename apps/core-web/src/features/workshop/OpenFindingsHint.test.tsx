@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
+import { useApproveAgentProposal, useRejectAgentProposal } from '@/api/agent-proposals'
 import { changeUiLanguage } from '@/lib/i18n'
 import { BillingOpenFindingsHint, OpenFindingsHint } from './OpenFindingsHint'
 
@@ -30,7 +31,7 @@ function answerWith(findings: unknown[]) {
 function renderHint(element = <OpenFindingsHint order={ORDER} />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(<QueryClientProvider client={client}>{element}</QueryClientProvider>)
-  return { ...view, loaded: () => waitFor(() => expect(client.isFetching()).toBe(0)) }
+  return { ...view, client, loaded: () => waitFor(() => expect(client.isFetching()).toBe(0)) }
 }
 
 describe('OpenFindingsHint (AUT-4464)', () => {
@@ -46,6 +47,59 @@ describe('OpenFindingsHint (AUT-4464)', () => {
     const hint = await screen.findByTestId('open-findings-hint')
     expect(within(hint).getByRole('heading', { name: 'Offene Befunde' })).toBeInTheDocument()
     expect(within(hint).getByRole('listitem')).toHaveTextContent('Auspuff prüfen: Hitzeschild lose')
+  })
+
+  it.each([
+    ['approved', 'APPROVED', () => {
+      const { mutateAsync } = useApproveAgentProposal()
+      return () => mutateAsync('p1')
+    }],
+    ['rejected', 'REJECTED', () => {
+      const { mutateAsync } = useRejectAgentProposal()
+      return () => mutateAsync({ id: 'p1' })
+    }],
+  ])('drops a cached open finding once it is %s on the approvals page', async (_label, status, useDecision) => {
+    answerWith([finding('p1', 'PENDING', 'Hitzeschild lose')])
+    const { client } = renderHint()
+    await screen.findByTestId('open-findings-hint')
+
+    answerWith([finding('p1', status, 'Hitzeschild lose')])
+    const { result } = renderHook(useDecision, {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    })
+    await act(() => result.current())
+
+    await waitFor(() => expect(screen.queryByTestId('open-findings-hint')).not.toBeInTheDocument())
+  })
+
+  it('asks again when it is opened anew, for an answer given elsewhere', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 300_000 } } })
+    const tree = (
+      <QueryClientProvider client={client}>
+        <OpenFindingsHint order={ORDER} />
+      </QueryClientProvider>
+    )
+    answerWith([finding('p1', 'PENDING', 'Hitzeschild lose')])
+    const first = render(tree)
+    await screen.findByTestId('open-findings-hint')
+    first.unmount()
+
+    answerWith([finding('p1', 'APPROVED', 'Hitzeschild lose')])
+    render(tree)
+    await waitFor(() => expect(screen.queryByTestId('open-findings-hint')).not.toBeInTheDocument())
+  })
+
+  it('keeps the loaded findings when a refresh fails', async () => {
+    answerWith([finding('p1', 'PENDING', 'Hitzeschild lose')])
+    const { client, loaded } = renderHint()
+    await screen.findByTestId('open-findings-hint')
+
+    fetchWithAuth.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    await act(() => client.invalidateQueries())
+    await loaded()
+
+    expect(screen.getByTestId('open-findings-hint')).toHaveTextContent('Hitzeschild lose')
+    expect(screen.queryByTestId('open-findings-failed')).not.toBeInTheDocument()
   })
 
   it('leaves out answered and closed findings', async () => {

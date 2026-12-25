@@ -13,7 +13,8 @@ export function OpenFindingsHint({ order }: { order: Pick<WorkshopOrder, 'id' | 
   const allowed = can(useAccess(), 'workshop.finding.read')
   const query = useOrderMechanicFindings(allowed ? order.id : null)
 
-  if (query.isError) {
+  // A failed refresh keeps the findings already loaded.
+  if (query.isError && !query.data) {
     return (
       <p role='alert' className='text-sm text-warning' data-testid='open-findings-failed'>
         {t('openFindings.loadFailed')}

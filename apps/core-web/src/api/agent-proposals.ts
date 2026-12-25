@@ -11,6 +11,7 @@ import type { components } from './generated/openapi'
 import { agentActionKeys } from './agent-actions'
 import { agentSupervisionTriageKeys } from './agent-supervision-triage'
 import { estimateQueryRoots } from './estimate-query-keys'
+import { workshopKeys } from './workshop/keys'
 import { fetchWithAuth } from './client'
 import { throwHttpError } from '@/lib/error-utils'
 
@@ -53,6 +54,11 @@ function invalidateProposalQueries(queryClient: QueryClient) {
   // not only marked stale: the order page would check a follow-up link (?action=) against it and ignore the link.
   queryClient.removeQueries({ queryKey: estimateQueryRoots.estimates, type: 'inactive' })
   queryClient.invalidateQueries({ queryKey: estimateQueryRoots.estimates })
+  // A decided finding must leave the order's open findings at once (AUT-4464).
+  queryClient.invalidateQueries({
+    queryKey: workshopKeys.details(),
+    predicate: (query) => query.queryKey.at(-1) === 'mechanic-findings',
+  })
 }
 
 export function chunkAgentProposalIds(
