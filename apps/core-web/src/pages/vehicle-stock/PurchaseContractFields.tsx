@@ -1,3 +1,5 @@
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
+import { cn } from '@/lib/utils'
 import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -6,8 +8,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { NumberField } from '@/components/vehicle-stock/NumberField'
 import type { PurchaseContractForm } from './purchase-contract-form'
 
-const SELECT_CLASS =
-  'flex min-h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base disabled:opacity-50 md:text-sm'
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -56,7 +56,7 @@ export function PurchaseContractFields({
     <div className="grid gap-4 md:grid-cols-2">
       <Field label={`${t('purchaseContract.paymentWay')} *`}>
         <select
-          className={SELECT_CLASS}
+          className={cn(mobileNativeSelectClass, 'min-h-11 disabled:opacity-50')}
           disabled={disabled}
           aria-required="true"
           value={form.payment_way}
@@ -69,7 +69,7 @@ export function PurchaseContractFields({
       </Field>
       <Field label={`${t('purchaseContract.loan')} *`}>
         <select
-          className={SELECT_CLASS}
+          className={cn(mobileNativeSelectClass, 'min-h-11 disabled:opacity-50')}
           disabled={disabled}
           aria-required="true"
           value={form.loan}

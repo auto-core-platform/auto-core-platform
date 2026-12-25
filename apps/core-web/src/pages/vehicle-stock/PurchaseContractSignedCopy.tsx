@@ -97,3 +97,14 @@ export function PurchaseContractSignedCopy({
     </div>
   )
 }
+
+/** Shown next to "receive": the car can be received without the copy, but should not go unnoticed. */
+export function SignedCopyWarning({ show }: { show: boolean }) {
+  const { t } = useTranslation('vehicleStock')
+  if (!show) return null
+  return (
+    <p role="status" className="text-sm text-muted-foreground" data-testid="signed-copy-warning">
+      {t('purchaseContract.signed.missingWarning')}
+    </p>
+  )
+}

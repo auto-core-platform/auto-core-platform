@@ -16,8 +16,11 @@ describe('Vehicle purchase contract (e2e)', () => {
   let other: Awaited<ReturnType<typeof createE2eTenant>>;
   let sellerId: string;
   const archive = createInMemoryPdfArchive();
+  const configuredBucket = process.env.INVOICE_PDF_BUCKET;
 
   beforeAll(async () => {
+    // The signed copy is recorded in the shared PDF bucket; CI configures none.
+    process.env.INVOICE_PDF_BUCKET = 'e2e-pdf-archive';
     app = await createE2eApp((builder) =>
       builder.overrideProvider(PdfStorage).useValue(archive),
     );
@@ -44,6 +47,8 @@ describe('Vehicle purchase contract (e2e)', () => {
     if (tenant) await cleanupTestTenantGraph(basePrisma, tenant.tenantId);
     if (other) await cleanupTestTenantGraph(basePrisma, other.tenantId);
     await teardownTestApp(app, basePrisma);
+    if (configuredBucket === undefined) delete process.env.INVOICE_PDF_BUCKET;
+    else process.env.INVOICE_PDF_BUCKET = configuredBucket;
   });
 
   const call = (

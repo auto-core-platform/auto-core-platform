@@ -3,7 +3,9 @@ import type { TFunction } from 'i18next';
 import { resolveDocumentLanguage } from '../../common/i18n/locale-resolution.js';
 import { createPdfTranslator } from '../../common/i18n/pdf-i18n.js';
 import { snapshotUsesLocalizedPdfResources } from '../../common/i18n/pdf-resource-bundle.js';
+import { DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS } from '../../document-branding/document-branding-limits.js';
 import { contrastRatio } from '../../document-branding/theme-v1.js';
+import { letterheadBranding } from '../../pdf-typst/typst-document.js';
 import type { KaufvertragSnapshot } from './kaufvertrag-snapshot.js';
 
 const DEFAULT_PRIMARY = '#1d4ed8';
@@ -53,6 +55,27 @@ export function kaufvertragColors(
       DEFAULT_SECONDARY,
     ),
   };
+}
+
+/** Letterhead of a vehicle contract: the logo and the dealership's name, no bands. */
+export function contractLetterhead(
+  dealershipName: string,
+  snapshot: Pick<KaufvertragSnapshot, 'branding'>,
+) {
+  const colors = kaufvertragColors(snapshot);
+  return letterheadBranding({
+    tokens: {
+      primary_color: colors.primary,
+      secondary_color: colors.secondary,
+      header_band: 'none',
+      footer_band: 'none',
+      header_text: [...dealershipName]
+        .slice(0, DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS)
+        .join(''),
+      footer_text: '',
+    },
+    logo: snapshot.branding.logo,
+  });
 }
 
 type LabelKey =

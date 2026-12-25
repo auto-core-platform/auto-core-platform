@@ -79,17 +79,55 @@ function useContractRunContext({
   )
 }
 
+/** The one button that prints a version, with the reason while it cannot. */
+function ContractCreateButton({
+  record,
+  runContext,
+  actions,
+  loading,
+  reason,
+}: {
+  record: { id: string; ready: boolean }
+  runContext: PurchaseContractContext
+  actions: ReturnType<typeof createPurchaseContractActions>
+  loading: boolean
+  reason: string | null
+}) {
+  const access = useActionAccess()
+  const reasonId = useId()
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <RegistryActionButton
+        action={actions.create}
+        record={record}
+        runContext={runContext}
+        access={access}
+        loading={loading}
+        className="min-h-11"
+        aria-describedby={disabledReasonDescribedBy(reasonId, reason) || undefined}
+      />
+      <DisabledReason id={reasonId} reason={reason} />
+    </div>
+  )
+}
+
+/** Typed input wins over later refetches; a saved card shows what the server stored. */
+function useContractForm(details: PurchaseContractState['details']) {
+  const [edited, setEdited] = useState<PurchaseContractForm | null>(null)
+  const form = useMemo(() => edited ?? contractFormFrom(details), [edited, details])
+  const change = useCallback((patch: Partial<PurchaseContractForm>) => setEdited({ ...form, ...patch }), [form])
+  const reset = useCallback(() => setEdited(null), [])
+  return { form, change, reset }
+}
+
 function ContractCard({ purchase, state, settle }: { purchase: VehiclePurchase; state: PurchaseContractState; settle: Props['settle'] }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
   const { mutateAsync, isPending } = useCreatePurchaseContract(purchase.id)
-  // Typed input wins over later refetches; a saved card shows what the server stored.
-  const [edited, setEdited] = useState<PurchaseContractForm | null>(null)
-  const form = useMemo(() => edited ?? contractFormFrom(state.details), [edited, state.details])
+  const { form, change, reset } = useContractForm(state.details)
   const open = purchase.status !== 'CANCELLED'
   const writable = open && can(access, 'vehicle_purchase.update')
   const gap = contractGap(form, purchase.mileage)
-  const reasonId = useId()
   const reason = writable && gap ? t(`purchaseContract.missing.${gap}`) : null
 
   const actions = useMemo(() => createPurchaseContractActions(t), [t])
@@ -97,26 +135,14 @@ function ContractCard({ purchase, state, settle }: { purchase: VehiclePurchase; 
   const ready = writable && !gap && !isPending
   const createRecord = useMemo(() => ({ id: purchase.id, ready }), [purchase.id, ready])
 
-  const onCreated = useCallback(() => setEdited(null), [])
-  const runContext = useContractRunContext({ purchase, form, settle, create: mutateAsync, onCreated })
+  const runContext = useContractRunContext({ purchase, form, settle, create: mutateAsync, onCreated: reset })
   usePublishCurrentRecordActions('vehicle_purchase', createRecord, definitions, runContext, access, t('purchase.title'))
 
   return (
     <div className="space-y-4">
-      {open ? <PurchaseContractFields form={form} disabled={!writable} onChange={(patch) => setEdited({ ...form, ...patch })} /> : null}
+      {open ? <PurchaseContractFields form={form} disabled={!writable} onChange={change} /> : null}
       {writable ? (
-        <div className="flex flex-col items-start gap-1">
-          <RegistryActionButton
-            action={actions.create}
-            record={createRecord}
-            runContext={runContext}
-            access={access}
-            loading={isPending}
-            className="min-h-11"
-            aria-describedby={disabledReasonDescribedBy(reasonId, reason) || undefined}
-          />
-          <DisabledReason id={reasonId} reason={reason} />
-        </div>
+        <ContractCreateButton record={createRecord} runContext={runContext} actions={actions} loading={isPending} reason={reason} />
       ) : null}
       <PurchaseContractVersions purchaseId={purchase.id} state={state} actions={actions} runContext={runContext} />
       <PurchaseContractSignedCopy purchaseId={purchase.id} signed={state.signed_copy} canUpload={writable} actions={actions} />

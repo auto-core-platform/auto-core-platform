@@ -9,6 +9,7 @@ import { toKaufvertragSnapshotBranding } from '../kaufvertrag/kaufvertrag-snapsh
 import { resolveBrandingSnapshot } from '../../invoices/invoice-snapshot-v2.helpers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { vehiclePurchaseScope } from '../vehicle-purchase-scope.js';
 import { toPayableContract } from '../payables/vehicle-payable.mapper.js';
 import { assertNoAccountNumber } from './ankaufvertrag-account-number.js';
 import { AnkaufvertragArchiveService } from './ankaufvertrag-archive.service.js';
@@ -52,12 +53,13 @@ export class AnkaufvertragService {
   ) {}
 
   private async find(id: string) {
-    const [tenantId, siteIds] = await Promise.all([
-      this.tenantContext.getTenantId(),
-      this.siteContext.listAuthorizedSiteIds(),
-    ]);
+    const { tenantId, where } = await vehiclePurchaseScope(
+      this.tenantContext,
+      this.siteContext,
+      id,
+    );
     const purchase = await this.prisma.vehiclePurchase.findFirst({
-      where: { id, tenant_id: tenantId, site_id: { in: siteIds } },
+      where,
       include: PURCHASE_CONTRACT_INCLUDE,
     });
     if (!purchase) {

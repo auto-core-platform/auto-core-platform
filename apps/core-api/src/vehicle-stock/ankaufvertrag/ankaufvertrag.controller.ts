@@ -10,12 +10,8 @@ import {
   StreamableFile,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  ApiBody,
-  ApiConsumes,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiProduces,
@@ -24,8 +20,6 @@ import {
 import type { Response } from 'express';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
-import { PurchaseInvoiceDocumentUploadInterceptor } from '../../purchase/purchase-invoice-document-upload.interceptor.js';
-import { PURCHASE_DOCUMENT_MAX_BYTES } from '../../purchase/purchase-invoice-document.helpers.js';
 import {
   sendSignedContract,
   VehiclePayableContractService,
@@ -40,6 +34,7 @@ import {
   PurchaseContractTextDto,
   SavePurchaseContractDetailsDto,
 } from './dto/purchase-contract.dto.js';
+import { SignedContractUpload } from '../payables/signed-contract-upload.decorator.js';
 
 @ApiTags('vehicle-purchases')
 @UseGuards(PermissionGuard)
@@ -97,26 +92,7 @@ export class AnkaufvertragController {
 
   /** The signed copy can be stored before the car is received. */
   @Post('vehicle-purchases/:id/purchase-contract/signed-copy')
-  @UseInterceptors(
-    PurchaseInvoiceDocumentUploadInterceptor,
-    FileInterceptor('file', {
-      limits: { fileSize: PURCHASE_DOCUMENT_MAX_BYTES, files: 1 },
-    }),
-  )
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['file'],
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-          description: 'PDF, JPG or PNG, at most 10 MB',
-        },
-      },
-    },
-  })
+  @SignedContractUpload()
   @ApiCreatedResponse({ type: PurchaseContractStateDto })
   async uploadSignedCopy(
     @Param('id', ResourceIdPipe) id: string,

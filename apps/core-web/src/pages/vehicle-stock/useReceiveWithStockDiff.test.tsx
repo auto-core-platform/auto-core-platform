@@ -7,14 +7,16 @@ import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
 registerGermanUiForTests()
 
-const mocks = vi.hoisted(() => ({ receive: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() }))
+const mocks = vi.hoisted(() => ({ missing: false, receive: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() }))
 
 vi.mock('@/api/vehicle-stock', () => ({ useReceiveVehiclePurchase: () => ({ mutateAsync: mocks.receive }) }))
+vi.mock('./use-signed-copy-missing', () => ({ useSignedCopyMissing: () => mocks.missing }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: mocks.success, warning: mocks.warning, error: mocks.error } }))
 
 async function receive(signedCopyMissing: boolean) {
-  const { result } = renderHook(() => useReceiveWithStockDiff('p1', undefined, signedCopyMissing))
+  mocks.missing = signedCopyMissing
+  const { result } = renderHook(() => useReceiveWithStockDiff('p1'))
   await act(() => result.current.receive())
 }
 

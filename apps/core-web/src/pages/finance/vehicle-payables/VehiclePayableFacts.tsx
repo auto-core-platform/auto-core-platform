@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import type { VehiclePayableRow } from '@/api/vehicle-payables'
+import type { VehiclePayableDetail, VehiclePayableRow } from '@/api/vehicle-payables'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 
@@ -38,5 +39,18 @@ export function VehiclePayableFacts({ payable }: { payable: VehiclePayableRow })
                 ))}
             </dl>
         </div>
+    )
+}
+
+/** A loan the seller declared as open, settled with the bank before the seller is paid (AUT-4509). */
+export function VehiclePayableLoanNote({ loan }: { loan: VehiclePayableDetail['open_loan'] | undefined }) {
+    const { t } = useTranslation('finance')
+    if (!loan) return null
+    return (
+        <Alert role="note">
+            <AlertDescription>
+                {t('vehiclePayables.openLoan', { bank: loan.bank, amount: formatCurrency(Number(loan.amount)) })}
+            </AlertDescription>
+        </Alert>
     )
 }

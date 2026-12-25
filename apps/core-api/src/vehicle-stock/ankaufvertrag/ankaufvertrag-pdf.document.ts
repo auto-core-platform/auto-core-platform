@@ -1,14 +1,12 @@
-import { DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS } from '../../document-branding/document-branding-limits.js';
 import {
   isoDay,
-  letterheadBranding,
   type TypstBlock,
   type TypstDocument,
 } from '../../pdf-typst/typst-document.js';
 import {
   formatDeDay,
   formatDeEuro,
-  kaufvertragColors,
+  contractLetterhead,
 } from '../kaufvertrag/kaufvertrag-pdf.content.js';
 import {
   ANKAUFVERTRAG_TEXTS,
@@ -140,24 +138,6 @@ function signatureBlock(): TypstBlock {
   };
 }
 
-function documentBranding(snapshot: AnkaufvertragSnapshot) {
-  const headerText = [...snapshot.buyer.name]
-    .slice(0, DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS)
-    .join('');
-  const colors = kaufvertragColors(snapshot);
-  return letterheadBranding({
-    tokens: {
-      primary_color: colors.primary,
-      secondary_color: colors.secondary,
-      header_band: 'none',
-      footer_band: 'none',
-      header_text: headerText,
-      footer_text: '',
-    },
-    logo: snapshot.branding.logo,
-  });
-}
-
 /** The frozen contract facts as a document; nothing outside the snapshot is read. The contract is German. */
 export function buildAnkaufvertragDocument(
   tenantId: string,
@@ -179,7 +159,7 @@ export function buildAnkaufvertragDocument(
         page_numbers: true,
       },
       watermark: null,
-      branding: documentBranding(snapshot),
+      branding: contractLetterhead(snapshot.buyer.name, snapshot),
       blocks: [
         { type: 'title', text: text.title },
         {

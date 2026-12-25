@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from './client'
 import { vehiclePayableKeys } from './vehicle-payables'
@@ -26,7 +27,7 @@ export function usePurchaseContract(purchaseId: string, enabled = true) {
   return useQuery({
     queryKey: keys.state(purchaseId),
     queryFn: async () =>
-      readJson<PurchaseContractState>(await fetchWithAuth(base(purchaseId)), 'Failed to load purchase contract'),
+      readJson<PurchaseContractState>(await fetchWithAuth(base(purchaseId)), i18n.t('vehicleStock:purchaseContract.loadFailed')),
     enabled: enabled && purchaseId !== '',
     // The purchase form autosaves next to this card, so "changed since" must not come from an old answer.
     staleTime: 0,
@@ -44,10 +45,10 @@ export function useCreatePurchaseContract(purchaseId: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(details),
       })
-      await readJson(saved, 'Failed to save purchase contract')
+      await readJson(saved, i18n.t('vehicleStock:purchaseContract.createFailed'))
       return readJson<PurchaseContractState>(
         await fetchWithAuth(`${base(purchaseId)}/versions`, { method: 'POST' }),
-        'Failed to create purchase contract',
+        i18n.t('vehicleStock:purchaseContract.createFailed'),
       )
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.state(purchaseId) }),
@@ -56,7 +57,7 @@ export function useCreatePurchaseContract(purchaseId: string) {
 
 export async function downloadPurchaseContract(purchaseId: string, version: number, filename: string) {
   const response = await fetchWithAuth(`${base(purchaseId)}/versions/${version}/pdf`)
-  if (!response.ok) await throwHttpError(response, 'Failed to download purchase contract')
+  if (!response.ok) await throwHttpError(response, i18n.t('vehicleStock:purchaseContract.downloadFailed'))
   triggerBlobDownload(await response.blob(), filename)
 }
 
@@ -70,7 +71,7 @@ export function useUploadSignedPurchaseContract(purchaseId: string) {
       form.append('file', file, file.name)
       return readJson<PurchaseContractState>(
         await fetchWithAuth(`${base(purchaseId)}/signed-copy`, { method: 'POST', body: form }),
-        'Failed to store the signed contract',
+        i18n.t('vehicleStock:purchaseContract.signed.uploadFailed'),
       )
     },
     onSettled: () =>
@@ -83,7 +84,7 @@ export function useUploadSignedPurchaseContract(purchaseId: string) {
 
 export async function downloadSignedPurchaseContract(purchaseId: string, filename: string) {
   const response = await fetchWithAuth(`${base(purchaseId)}/signed-copy`, { cache: 'no-store' })
-  if (!response.ok) await throwHttpError(response, 'Failed to download the signed contract')
+  if (!response.ok) await throwHttpError(response, i18n.t('vehicleStock:purchaseContract.downloadFailed'))
   triggerBlobDownload(await response.blob(), filename)
 }
 
@@ -93,7 +94,7 @@ export function usePurchaseContractText(enabled: boolean) {
     queryFn: async () =>
       readJson<PurchaseContractText>(
         await fetchWithAuth('/api/vehicle-purchase-contract-text'),
-        'Failed to load contract text version',
+        i18n.t('settings:purchaseContractText.title'),
       ),
     enabled,
   })

@@ -48,7 +48,7 @@ import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseOpeningSection } from './PurchaseOpeningSection'
 import { PurchaseTaxSection } from './PurchaseTaxSection'
 import { PurchaseContractSection } from './PurchaseContractSection'
-import { useSignedCopyMissing } from './use-signed-copy-missing'
+import { SignedCopyWarning } from './PurchaseContractSignedCopy'
 import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
   clearedSellerTaxAnswer,
@@ -192,12 +192,7 @@ export default function VehiclePurchasePage() {
   const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
-  const signedCopyMissing = useSignedCopyMissing(existing)
-  const { receive, stockWarning, dismissStockWarning } = useReceiveWithStockDiff(
-    purchaseId,
-    learnFromError,
-    signedCopyMissing,
-  )
+  const { receive, stockWarning, dismissStockWarning, signedCopyMissing } = useReceiveWithStockDiff(purchaseId, learnFromError, existing)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [priceError, setPriceError] = useState<string | null>(null)
   const lastSavedSerialized = useRef<string | null>(null)
@@ -333,11 +328,7 @@ export default function VehiclePurchasePage() {
       />
 
       <PurchaseMissingHint hint={missingHint} />
-      {signedCopyMissing ? (
-        <p role="status" className="text-sm text-muted-foreground" data-testid="signed-copy-warning">
-          {t('purchaseContract.signed.missingWarning')}
-        </p>
-      ) : null}
+      <SignedCopyWarning show={signedCopyMissing} />
 
       <PurchaseOpeningSection purchase={existing} />
 

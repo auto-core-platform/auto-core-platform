@@ -18,6 +18,7 @@ import {
   sanitizePurchaseDocumentFilename,
 } from '../../purchase/purchase-invoice-document.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { vehiclePurchaseScope } from '../vehicle-purchase-scope.js';
 import { assertContractPurchase } from '../ankaufvertrag/ankaufvertrag-facts.js';
 
 /**
@@ -50,15 +51,14 @@ export class VehiclePayableContractService {
   ) {}
 
   private async find(id: string, owner: SignedContractOwner) {
-    const [tenantId, siteIds] = await Promise.all([
-      this.tenantContext.getTenantId(),
-      this.siteContext.listAuthorizedSiteIds(),
-    ]);
+    const { tenantId, where } = await vehiclePurchaseScope(
+      this.tenantContext,
+      this.siteContext,
+      id,
+    );
     const purchase = await this.prisma.vehiclePurchase.findFirst({
       where: {
-        id,
-        tenant_id: tenantId,
-        site_id: { in: siteIds },
+        ...where,
         ...(owner === 'payable' ? { payable_due_date: { not: null } } : {}),
       },
       select: {

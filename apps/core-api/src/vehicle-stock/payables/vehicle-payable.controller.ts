@@ -8,12 +8,8 @@ import {
   Res,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  ApiBody,
-  ApiConsumes,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
@@ -22,8 +18,6 @@ import {
 import type { Response } from 'express';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
-import { PurchaseInvoiceDocumentUploadInterceptor } from '../../purchase/purchase-invoice-document-upload.interceptor.js';
-import { PURCHASE_DOCUMENT_MAX_BYTES } from '../../purchase/purchase-invoice-document.helpers.js';
 import {
   CancelVehiclePayablePaymentDto,
   RecordVehiclePayablePaymentDto,
@@ -36,6 +30,7 @@ import {
   VehiclePayableContractService,
 } from './vehicle-payable-contract.service.js';
 import { VehiclePayableService } from './vehicle-payable.service.js';
+import { SignedContractUpload } from './signed-contract-upload.decorator.js';
 
 @ApiTags('vehicle-purchase-payables')
 @UseGuards(PermissionGuard)
@@ -81,26 +76,7 @@ export class VehiclePayableController {
   }
 
   @Post(':id/contract')
-  @UseInterceptors(
-    PurchaseInvoiceDocumentUploadInterceptor,
-    FileInterceptor('file', {
-      limits: { fileSize: PURCHASE_DOCUMENT_MAX_BYTES, files: 1 },
-    }),
-  )
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['file'],
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-          description: 'PDF, JPG or PNG, at most 10 MB',
-        },
-      },
-    },
-  })
+  @SignedContractUpload()
   async uploadContract(
     @Param('id', ResourceIdPipe) id: string,
     @UploadedFile() file: Express.Multer.File | undefined,
