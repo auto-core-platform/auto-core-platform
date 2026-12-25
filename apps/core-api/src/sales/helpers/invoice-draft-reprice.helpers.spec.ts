@@ -125,4 +125,42 @@ describe('saving a sales invoice draft (AUT-4354)', () => {
       lines: [expect.objectContaining({ source: PriceSource.MANUAL })],
     });
   });
+
+  // What the editor sends is what the user saw, whatever was typed before (AUT-4354).
+  it.each([
+    ['50,0 → 50,5', 50.5, null, 0, '50.50', 'MANUAL'],
+    ['5 → 50', 50, 10, 10, '45.00', 'GROUP_RULE'],
+  ])(
+    'stores the total the editor showed after typing %s',
+    async (_typed, unitPrice, sent, discount, total, source) => {
+      const result = await save(
+        [
+          item({
+            unitPrice,
+            lineDiscountType: sent ? DiscountType.PERCENTAGE : null,
+            lineDiscountValue: sent,
+          }),
+        ],
+        [stored],
+      );
+      expect(result.totalNet).toBe(total);
+      expect(result.lines[0]).toMatchObject({ discount, source });
+    },
+  );
+
+  it('refuses a sent discount above 100 percent', async () => {
+    await expect(
+      save(
+        [
+          item({
+            lineDiscountType: DiscountType.PERCENTAGE,
+            lineDiscountValue: 101,
+          }),
+        ],
+        [stored],
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_DISCOUNT_INVALID' },
+    });
+  });
 });

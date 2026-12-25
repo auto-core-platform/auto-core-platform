@@ -29,6 +29,11 @@ export interface InvoiceEditorItem {
     price_source?: components['schemas']['PriceSource']
     /** Why a picked part costs what it costs; shown under the line, never sent. */
     price_note?: PriceNoteProps
+    /** AUT-4354: the server's price before the user typed over it; typing it again brings it back. */
+    offered?: Pick<
+        InvoiceEditorItem,
+        'unit_price' | 'price_source' | 'price_note' | 'line_discount_type' | 'line_discount_value'
+    >
 }
 
 /** Discount of one draft line in money; 0 for lines without a stored discount. */
@@ -86,18 +91,26 @@ function isInvoiceDraftValid(draft: InvoiceDraftState): boolean {
     return !dueBeforeInvoiceDate(new Date(), draft.dueDate) && !supplyRangeReversed(draft.supplyDate, draft.supplyDateTo) && linesValid(draft)
 }
 
-/** A typed price is the user's own: the server keeps it instead of pricing the line. */
-function priceEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>) {
-    if (updates.unit_price === undefined || updates.price_source !== undefined || !current.price_source) {
-        return {}
-    }
-    // The group's discount belongs to the group's price (AUT-4354).
-    const groupPrice = current.price_source !== 'MANUAL' && updates.unit_price !== current.unit_price
-    return {
-        price_source: 'MANUAL' as const,
-        price_note: undefined,
-        ...(groupPrice ? NO_DISCOUNT : {}),
-    }
+/** The price group's or price list's offer on a line, if it has one. */
+function offeredPrice(item: InvoiceEditorItem): InvoiceEditorItem['offered'] {
+    if (item.offered || !item.price_source || item.price_source === 'MANUAL') return item.offered
+    const { unit_price, price_source, price_note, line_discount_type, line_discount_value } = item
+    return { unit_price, price_source, price_note, line_discount_type, line_discount_value }
+}
+
+/**
+ * A typed price is the user's own and drops the group's discount (AUT-4354). It is compared with the offered
+ * price, not with the previous keystroke, so how the price was typed does not matter.
+ */
+function priceEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): Partial<InvoiceEditorItem> {
+    // A newly picked part or server price starts over.
+    if (updates.price_source !== undefined) return { offered: undefined }
+    if (updates.unit_price === undefined || !current.price_source) return {}
+    const offered = offeredPrice(current)
+    if (updates.unit_price === offered?.unit_price) return { ...offered, offered }
+    const manual = { price_source: 'MANUAL' as const, price_note: undefined }
+    // A discount on a line that was manual already is the user's own and stays.
+    return offered ? { ...manual, ...NO_DISCOUNT, offered } : manual
 }
 
 function editedItem(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): InvoiceEditorItem {

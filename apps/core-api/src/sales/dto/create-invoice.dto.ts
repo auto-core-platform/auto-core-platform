@@ -1,4 +1,4 @@
-import { PriceSource } from '@prisma/client';
+import { DiscountType, PriceSource } from '@prisma/client';
 import {
   IsString,
   IsNotEmpty,
@@ -10,6 +10,7 @@ import {
   Matches,
   MaxLength,
   IsEnum,
+  Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -56,6 +57,23 @@ export class CreateInvoiceItemDto {
   @IsEnum(PriceSource)
   @IsOptional()
   priceSource?: PriceSource;
+
+  @ApiPropertyOptional({
+    enum: DiscountType,
+    enumName: 'DiscountType',
+    nullable: true,
+    description:
+      'Line discount as shown to the user; null means none. Omitted keeps the stored one.',
+  })
+  @IsEnum(DiscountType)
+  @IsOptional()
+  lineDiscountType?: DiscountType | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @IsOptional()
+  lineDiscountValue?: number | null;
 }
 
 export class CreateInvoiceDto {

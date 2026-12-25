@@ -1,5 +1,6 @@
 import type { CreateInvoicePayload } from '@/api/sales'
 import type { InvoiceEditorItem } from '@/hooks/useInvoiceEditor'
+import { parseDiscountValue } from '@/lib/discount'
 
 export function invoiceEditorLineToPayloadItem(
   item: Pick<
@@ -11,6 +12,8 @@ export function invoiceEditorLineToPayloadItem(
     | 'unit_price'
     | 'tax_rate'
     | 'price_source'
+    | 'line_discount_type'
+    | 'line_discount_value'
   >,
 ): CreateInvoicePayload['items'][number] {
   return {
@@ -22,6 +25,13 @@ export function invoiceEditorLineToPayloadItem(
     quantity: item.quantity,
     unitPrice: item.unit_price,
     taxRate: item.tax_rate,
-    ...(item.price_source ? { priceSource: item.price_source } : {}),
+    // AUT-4354: on a priced line the server stores the discount shown here, also "none".
+    ...(item.price_source
+      ? {
+          priceSource: item.price_source,
+          lineDiscountType: item.line_discount_type ?? null,
+          lineDiscountValue: item.line_discount_type ? parseDiscountValue(item.line_discount_value) : null,
+        }
+      : {}),
   }
 }

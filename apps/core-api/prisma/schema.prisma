@@ -4989,6 +4989,10 @@ model InvoiceItem {
   price_rule_id    String?      @db.Uuid
   price_rule_name  String?
   priced_at        DateTime?
+  /// AUT-4354: the discount was changed on the draft; `order_discount_*` is what the order had then.
+  discount_overridden  Boolean       @default(false)
+  order_discount_type  DiscountType?
+  order_discount_value Decimal?      @db.Decimal(10, 2)
 
   @@unique([tenant_id, id])
   @@index([tenant_id])

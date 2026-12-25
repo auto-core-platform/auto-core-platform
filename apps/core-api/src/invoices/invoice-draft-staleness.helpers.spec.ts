@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import {
   diffDraftLines,
   executeRegenerateDraftInvoice,
+  withDraftDiscount,
 } from './invoice-draft-staleness.helpers.js';
 
 const item = (id: string | null, description: string, unit = 100) => ({
@@ -63,9 +64,59 @@ describe('diffDraftLines line discount (AUT-4354)', () => {
     expect(changed(discount(5), discount(10))).toEqual(['Part']);
   });
 
+  const overridden = (value: number | null, order: number) => ({
+    line_discount_type: value === null ? null : ('PERCENTAGE' as const),
+    line_discount_value: value,
+    discount_overridden: true,
+    order_discount_type: 'PERCENTAGE' as const,
+    order_discount_value: order,
+  });
+
+  it.each([15, null])(
+    'can be issued after the discount was changed to %s at checkout',
+    (value) => {
+      expect(changed(overridden(value, 10), discount(10))).toEqual([]);
+    },
+  );
+
+  it('is stale when the order discount changes after the draft was edited', () => {
+    expect(changed(overridden(15, 10), discount(20))).toEqual(['Part']);
+  });
+
   it('is stale when the discount was removed on the order line', () => {
     expect(changed(discount(10), discount(0))).toEqual(['Part']);
     expect(changed({}, discount(0))).toEqual([]);
+  });
+});
+
+describe('withDraftDiscount (AUT-4354)', () => {
+  const orderLine = {
+    ...line('a', 'Part'),
+    line_discount_type: 'PERCENTAGE' as const,
+    line_discount_value: 10,
+    price_source: 'GROUP_RULE' as const,
+  };
+  const previous = (value: number | null) => ({
+    ...item('a', 'Part'),
+    line_discount_type: value === null ? null : ('PERCENTAGE' as const),
+    line_discount_value: value,
+    discount_overridden: true,
+    order_discount_type: 'PERCENTAGE' as const,
+    order_discount_value: 10,
+  });
+
+  it.each([15, null])('keeps the checkout entry %s on regenerate', (value) => {
+    expect(withDraftDiscount(orderLine, previous(value))).toMatchObject({
+      line_discount_value: value,
+      discount_overridden: true,
+      order_discount_value: 10,
+      price_source: 'MANUAL',
+    });
+  });
+
+  it('takes the order discount once it changed on the order', () => {
+    const changed = { ...orderLine, line_discount_value: 20 };
+    expect(withDraftDiscount(changed, previous(15))).toBe(changed);
   });
 });
 

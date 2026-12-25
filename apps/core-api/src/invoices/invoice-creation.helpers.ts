@@ -91,6 +91,10 @@ export interface DraftInvoiceLineItemInput {
   part_execution_status?: WorkshopPartLineExecutionStatus | null;
   cost_bearer?: CostBearer | null;
   is_shop_supplies?: boolean;
+  /** AUT-4354: kept when a draft is regenerated. */
+  discount_overridden?: boolean;
+  order_discount_type?: DiscountType | null;
+  order_discount_value?: Prisma.Decimal | number | string | null;
   /** AUT-4354: copied from the source line. */
   price_source?: PriceSource | null;
   price_group_code?: string | null;
@@ -230,6 +234,16 @@ function priceReason(item: DraftInvoiceLineItemInput) {
     : {};
 }
 
+function overriddenDiscount(item: DraftInvoiceLineItemInput) {
+  return item.discount_overridden
+    ? {
+        discount_overridden: true,
+        order_discount_type: item.order_discount_type ?? null,
+        order_discount_value: item.order_discount_value ?? null,
+      }
+    : {};
+}
+
 export function buildDraftInvoiceLineItem(
   item: DraftInvoiceLineItemInput,
   lineIndex?: number,
@@ -269,6 +283,7 @@ export function buildDraftInvoiceLineItem(
     ...(taxReason ? { tax_reason: taxReason } : {}),
     ...discount,
     ...priceReason(item),
+    ...overriddenDiscount(item),
     line_total: net,
     ...(explicitName
       ? namedGroupColumns(explicitName, defaults)

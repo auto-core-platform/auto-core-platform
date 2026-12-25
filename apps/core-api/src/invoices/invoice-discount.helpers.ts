@@ -11,6 +11,7 @@ import {
   DiscountType,
   InvoiceStatus,
   InvoiceTaxMode,
+  PriceSource,
   Prisma,
 } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service.js';
@@ -200,6 +201,45 @@ function resolveLineStates(
   });
 }
 
+type StoredLineDiscount = {
+  price_source?: PriceSource | null;
+  discount_overridden?: boolean;
+  workshop_task_line_item_id?: string | null;
+  line_discount_type: DiscountType | null;
+  line_discount_value: Prisma.Decimal | null;
+};
+
+function sameDiscount(item: StoredLineDiscount, line: ResolvedLineState) {
+  return (
+    (item.line_discount_type ?? null) === (line.lineDiscountType ?? null) &&
+    new Prisma.Decimal(item.line_discount_value ?? 0).equals(
+      line.lineDiscountValue ?? 0,
+    )
+  );
+}
+
+/** The order's discount, kept once; only a workshop draft is compared with its order again. */
+function replacedOrderDiscount(item: StoredLineDiscount) {
+  if (item.discount_overridden || !item.workshop_task_line_item_id) return {};
+  return {
+    discount_overridden: true,
+    order_discount_type: item.line_discount_type,
+    order_discount_value: item.line_discount_value,
+  };
+}
+
+/** AUT-4354: a discount the user really changes is the draft's own, and a group-priced line becomes manual. */
+function editedDiscountFields(
+  item: StoredLineDiscount,
+  line: ResolvedLineState,
+) {
+  if (sameDiscount(item, line)) return {};
+  return {
+    ...replacedOrderDiscount(item),
+    ...(item.price_source ? linePriceFields() : {}),
+  };
+}
+
 export async function executeUpdateInvoiceDiscounts(
   tx: Prisma.TransactionClient,
   params: {
@@ -293,10 +333,7 @@ export async function executeUpdateInvoiceDiscounts(
   }
 
   const changedLines = resolvedLines.filter((line) => line.changed);
-  // AUT-4354: an edited discount makes a line a price group had priced manual.
-  const priced = new Set(
-    invoice.items.filter((item) => item.price_source).map((item) => item.id),
-  );
+  const stored = new Map(invoice.items.map((item) => [item.id, item]));
   if (changedLines.length > 0) {
     await chunkedPromiseAll(
       changedLines,
@@ -307,7 +344,7 @@ export async function executeUpdateInvoiceDiscounts(
             line_discount_type: line.lineDiscountType,
             line_discount_value: line.lineDiscountValue,
             line_total: line.lineTotal,
-            ...(priced.has(line.id) ? linePriceFields() : {}),
+            ...editedDiscountFields(stored.get(line.id)!, line),
           },
         });
         if (updatedLine.count !== 1) {

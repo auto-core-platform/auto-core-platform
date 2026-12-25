@@ -1,3 +1,4 @@
+import { linePriceFields } from '../parts-pricing/parts-pricing.load.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import {
@@ -48,7 +49,17 @@ type DraftItemRow = {
   is_shop_supplies: boolean;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
+  discount_overridden?: boolean;
+  order_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
+  order_discount_value?: Prisma.Decimal | number | string | null;
 };
+
+/** AUT-4354: the discount the draft line took from the order, which a change on the draft does not alter. */
+function takenFromOrder(item: DraftItemRow) {
+  return item.discount_overridden
+    ? { ...item, line_discount_value: item.order_discount_value }
+    : item;
+}
 
 type DraftForCheck = {
   id: string;
@@ -132,7 +143,8 @@ export function diffDraftLines(
       continue;
     }
     const discounted = line.line_discount_type != null;
-    if (fingerprint(existing, discounted) !== fingerprint(line, discounted)) {
+    const taken = takenFromOrder(existing);
+    if (fingerprint(taken, discounted) !== fingerprint(line, discounted)) {
       changes.changed.push(line.description);
     }
   }
@@ -279,6 +291,45 @@ async function findDraft(
   return invoice;
 }
 
+/** AUT-4354: the order line still has the discount that was replaced on the draft. */
+function orderDiscountUnchanged(
+  line: DraftInvoiceLineItemInput,
+  previous: DraftItemRow,
+): boolean {
+  return (
+    (line.line_discount_type ?? null) ===
+      (previous.order_discount_type ?? null) &&
+    new Prisma.Decimal(line.line_discount_value ?? 0).equals(
+      previous.order_discount_value ?? 0,
+    )
+  );
+}
+
+/** A regenerated line with the discount the user set on the draft, where it still applies. */
+export function withDraftDiscount(
+  line: DraftInvoiceLineItemInput,
+  previous: DraftItemRow | undefined,
+): DraftInvoiceLineItemInput {
+  if (!previous) return line;
+  const own = {
+    line_discount_type: previous.line_discount_type,
+    line_discount_value: previous.line_discount_value,
+  };
+  if (previous.discount_overridden && orderDiscountUnchanged(line, previous)) {
+    return {
+      ...line,
+      ...own,
+      discount_overridden: true,
+      order_discount_type: previous.order_discount_type,
+      order_discount_value: previous.order_discount_value,
+      ...(line.price_source ? linePriceFields() : {}),
+    };
+  }
+  return previous.line_discount_type && !line.line_discount_type
+    ? { ...line, ...own }
+    : line;
+}
+
 /**
  * AUT-2422: replaces the lines of a workshop draft by the current billable lines of its order.
  * Discounts the user set on the draft stay (per line where the order line still exists and has none itself).
@@ -311,16 +362,9 @@ export async function executeRegenerateDraftInvoice(
       .filter((item) => item.workshop_task_line_item_id)
       .map((item) => [item.workshop_task_line_item_id!, item]),
   );
-  const withDiscounts = lines.map((line) => {
-    const previous = line.id ? kept.get(line.id) : undefined;
-    return previous?.line_discount_type && !line.line_discount_type
-      ? {
-          ...line,
-          line_discount_type: previous.line_discount_type,
-          line_discount_value: previous.line_discount_value,
-        }
-      : line;
-  });
+  const withDiscounts = lines.map((line) =>
+    withDraftDiscount(line, line.id ? kept.get(line.id) : undefined),
+  );
   const totals = calculateInvoiceTotals(
     withDiscounts,
     draft.global_discount_type,

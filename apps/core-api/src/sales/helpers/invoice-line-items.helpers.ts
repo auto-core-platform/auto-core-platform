@@ -2,7 +2,10 @@ import {
   linePriceFields,
   type LinePriceFields,
 } from '../../parts-pricing/parts-pricing.load.js';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   DiscountType,
   PriceSource,
@@ -169,8 +172,8 @@ function editedPrice(
   const priceChanged =
     !!matched.unit_price && !matched.unit_price.equals(item.unitPrice);
   const discountChanged =
-    item.lineDiscountValue != null &&
-    !new Prisma.Decimal(item.lineDiscountValue).equals(
+    item.lineDiscountType !== undefined &&
+    !new Prisma.Decimal(item.lineDiscountValue ?? 0).equals(
       matched.line_discount_value ?? 0,
     );
   return {
@@ -200,16 +203,33 @@ function lineDiscount(
   item: InvoiceLineInput,
   matched: ExistingDraftItemDiscountSource | null,
 ) {
-  if (item.lineDiscountType && item.lineDiscountValue != null) {
-    return {
-      lineDiscountType: item.lineDiscountType,
-      lineDiscountValue: new Prisma.Decimal(item.lineDiscountValue),
-    };
+  // AUT-4354: a sent discount, also "none", is what the user saw.
+  if (item.lineDiscountType !== undefined) {
+    return sentDiscount(item);
   }
   return {
     lineDiscountType: matched?.line_discount_type ?? null,
     lineDiscountValue: matched?.line_discount_value ?? null,
   };
+}
+
+function sentDiscount(item: InvoiceLineInput) {
+  const type = item.lineDiscountType ?? null;
+  const value = new Prisma.Decimal(item.lineDiscountValue ?? 0);
+  if (!type || value.isZero()) {
+    return { lineDiscountType: null, lineDiscountValue: null };
+  }
+  const max =
+    type === DiscountType.PERCENTAGE
+      ? new Prisma.Decimal(100)
+      : new Prisma.Decimal(item.quantity).mul(item.unitPrice);
+  if (value.gt(max)) {
+    throw new UnprocessableEntityException({
+      code: 'INVOICE_DISCOUNT_INVALID',
+      message: 'The line discount is larger than the line.',
+    });
+  }
+  return { lineDiscountType: type, lineDiscountValue: value };
 }
 
 function consumeMatchingItem(

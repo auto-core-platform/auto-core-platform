@@ -47805,6 +47805,14 @@
         ],
         "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server."
       },
+      "DiscountType": {
+        "type": "string",
+        "enum": [
+          "PERCENTAGE",
+          "FLAT_AMOUNT"
+        ],
+        "description": "Line discount as shown to the user; null means none. Omitted keeps the stored one."
+      },
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
@@ -47835,6 +47843,19 @@
                 "$ref": "#/components/schemas/PriceSource"
               }
             ]
+          },
+          "lineDiscountType": {
+            "nullable": true,
+            "description": "Line discount as shown to the user; null means none. Omitted keeps the stored one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "lineDiscountValue": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -48973,13 +48994,6 @@
         "enum": [
           "STANDARD",
           "MARGIN_SCHEME"
-        ]
-      },
-      "DiscountType": {
-        "type": "string",
-        "enum": [
-          "PERCENTAGE",
-          "FLAT_AMOUNT"
         ]
       },
       "InvoiceItemResponseDto": {

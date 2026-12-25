@@ -15121,6 +15121,11 @@ export interface components {
          * @enum {string}
          */
         PriceSource: "MANUAL" | "PACKAGE" | "GROUP_RULE" | "COMMON_PRICE";
+        /**
+         * @description Line discount as shown to the user; null means none. Omitted keeps the stored one.
+         * @enum {string}
+         */
+        DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         CreateInvoiceItemDto: {
             /** Format: uuid */
             catalogItemId?: string;
@@ -15132,6 +15137,9 @@ export interface components {
             workshopTaskLineItemId?: string;
             /** @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             priceSource?: components["schemas"]["PriceSource"];
+            /** @description Line discount as shown to the user; null means none. Omitted keeps the stored one. */
+            lineDiscountType?: components["schemas"]["DiscountType"] | null;
+            lineDiscountValue?: number | null;
         };
         CreateInvoiceDto: {
             /** Format: uuid */
@@ -15487,8 +15495,6 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceTaxMode: "STANDARD" | "MARGIN_SCHEME";
-        /** @enum {string} */
-        DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
