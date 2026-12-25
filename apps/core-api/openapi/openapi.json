@@ -76901,6 +76901,11 @@
             "format": "date",
             "nullable": true
           },
+          "contractDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Date of the binding written contract. Before 1 December with delivery before 1 April, the previous year tariff is also calculated (not for importMode)."
+          },
           "vehicleClass": {
             "type": "string",
             "enum": [
@@ -76987,6 +76992,55 @@
           "valueBasis"
         ]
       },
+      "NovaTariffOptionDto": {
+        "type": "object",
+        "properties": {
+          "tariffVersionId": {
+            "type": "string"
+          },
+          "tariffYear": {
+            "type": "number"
+          },
+          "novaAmountEuro": {
+            "type": "number"
+          },
+          "ratePercentApplied": {
+            "type": "number"
+          },
+          "appliedRuleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tariffVersionId",
+          "tariffYear",
+          "novaAmountEuro",
+          "ratePercentApplied",
+          "appliedRuleIds"
+        ]
+      },
+      "NovaTransitionRuleDto": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string"
+          },
+          "options": {
+            "description": "Both results; the first one is the proposed (lower) one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NovaTariffOptionDto"
+            }
+          }
+        },
+        "required": [
+          "ruleId",
+          "options"
+        ]
+      },
       "NovaCalculateResponseDto": {
         "type": "object",
         "properties": {
@@ -77032,6 +77086,9 @@
           },
           "intermediates": {
             "$ref": "#/components/schemas/NovaCalculationIntermediatesDto"
+          },
+          "transitionRule": {
+            "$ref": "#/components/schemas/NovaTransitionRuleDto"
           }
         },
         "required": [

@@ -121,6 +121,15 @@ export class NovaCalculateRequestDto {
   @IsString()
   firstRegistrationDate?: string;
 
+  @ApiPropertyOptional({
+    format: 'date',
+    description:
+      'Date of the binding written contract. Before 1 December with delivery before 1 April, the previous year tariff is also calculated (not for importMode).',
+  })
+  @IsOptional()
+  @IsString()
+  contractDate?: string;
+
   @ApiPropertyOptional({ enum: VEHICLE_CLASSES })
   @IsOptional()
   @IsIn(VEHICLE_CLASSES)
@@ -166,6 +175,23 @@ export class NovaCalculationIntermediatesDto {
   @ApiProperty({ enum: VALUE_BASIS_OPTIONS }) valueBasis!: string;
 }
 
+export class NovaTariffOptionDto {
+  @ApiProperty() tariffVersionId!: string;
+  @ApiProperty() tariffYear!: number;
+  @ApiProperty() novaAmountEuro!: number;
+  @ApiProperty() ratePercentApplied!: number;
+  @ApiProperty({ type: [String] }) appliedRuleIds!: string[];
+}
+
+export class NovaTransitionRuleDto {
+  @ApiProperty() ruleId!: string;
+  @ApiProperty({
+    type: [NovaTariffOptionDto],
+    description: 'Both results; the first one is the proposed (lower) one.',
+  })
+  options!: NovaTariffOptionDto[];
+}
+
 export class NovaCalculateResponseDto {
   @ApiProperty() novaAmountEuro!: number;
   @ApiProperty({ type: [String] }) appliedRuleIds!: string[];
@@ -181,6 +207,8 @@ export class NovaCalculateResponseDto {
   tariffSelectionDate?: string;
   @ApiPropertyOptional({ type: NovaCalculationIntermediatesDto })
   intermediates?: NovaCalculationIntermediatesDto;
+  @ApiPropertyOptional({ type: NovaTransitionRuleDto })
+  transitionRule?: NovaTransitionRuleDto;
 }
 
 export class NovaCalculationErrorResponseDto {

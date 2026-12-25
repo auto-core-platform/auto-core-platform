@@ -23839,6 +23839,11 @@ export interface components {
             taxableEventDate?: string;
             /** Format: date */
             firstRegistrationDate?: string | null;
+            /**
+             * Format: date
+             * @description Date of the binding written contract. Before 1 December with delivery before 1 April, the previous year tariff is also calculated (not for importMode).
+             */
+            contractDate?: string;
             /** @enum {string} */
             vehicleClass?: "passenger_z3" | "n1_legacy_z6" | "motorcycle_z1_z2";
             ratedPowerKw?: number;
@@ -23861,6 +23866,18 @@ export interface components {
             /** @enum {string} */
             valueBasis: "known_new_net" | "achtelung";
         };
+        NovaTariffOptionDto: {
+            tariffVersionId: string;
+            tariffYear: number;
+            novaAmountEuro: number;
+            ratePercentApplied: number;
+            appliedRuleIds: string[];
+        };
+        NovaTransitionRuleDto: {
+            ruleId: string;
+            /** @description Both results; the first one is the proposed (lower) one. */
+            options: components["schemas"]["NovaTariffOptionDto"][];
+        };
         NovaCalculateResponseDto: {
             novaAmountEuro: number;
             appliedRuleIds: string[];
@@ -23875,6 +23892,7 @@ export interface components {
             /** Format: date */
             tariffSelectionDate?: string;
             intermediates?: components["schemas"]["NovaCalculationIntermediatesDto"];
+            transitionRule?: components["schemas"]["NovaTransitionRuleDto"];
         };
         NovaCalculationErrorResponseDto: {
             /** @enum {string} */
