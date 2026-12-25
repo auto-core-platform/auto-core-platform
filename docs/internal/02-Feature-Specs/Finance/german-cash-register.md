@@ -12,7 +12,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; nothing here is implemented yet.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; nothing here is implemented yet.
 
 ## User Stories
 
@@ -49,11 +49,11 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 
 - `RksvMode` gets the value `REQUIRED_ACP_TSE`. Germany only; `REQUIRED_ACP_RKSV` is Austria only. A wrong pair is refused when saving: `422 FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY`.
 - `OFF` and `UNKNOWN` refuse every register payment, as today.
-- The existing `FiscalRegister` and `FiscalReceipt` belong to the Austrian contract and stay unchanged.
+- The new tables are built for both countries: `cash_registers` and `cash_movements` have a country, and the provider ids are not limited to a TSS. The existing `FiscalRegister` and `FiscalReceipt` stay unchanged until the Austrian slices replace them.
 
 | New table | Content |
 |---|---|
-| `cash_registers` | site, legal entity, name, serial number (unique, at most 70 characters, no `/` or `_`), provider ids of TSS and client, environment (`TEST`, `LIVE`), state, reference to the stored secret, dates of start and end of use |
+| `cash_registers` | site, legal entity, name, serial number (unique, in Austria unique per legal entity; in Germany at most 70 characters, no `/` or `_`), provider ids of TSS and client, environment (`TEST`, `LIVE`), state, reference to the stored secret, dates of start and end of use |
 | `cash_movements` | register, consecutive number, signing state, user, start and end time, reason, idempotency key (unique per tenant), request hash, frozen request and answer, TSE data, closing, `corrects_movement_id`; for late entries also original time and number of the paper receipt |
 | `cash_movement_lines` | movement, business case, VAT key, signed amount, reference to invoice, credit note or deposit |
 | `cash_movement_tenders` | movement, `CASH` or `CARD`, signed amount |
@@ -62,7 +62,7 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 
 - In every movement the sum of the lines equals the sum of the tenders.
 - `payments` gets the nullable column `cash_movement_id`. There is one payment row per invoice **and** payment kind, because `Payment.method` has one value. Its idempotency key is the key of the movement plus a running number. Cash is assigned first, to the invoices in the order shown.
-- From `PENDING` on, amounts, times, references and request of a movement never change, and no row is deleted. Only the signing state (along the table in slice 3), the answer, the closing number, the export state and one late TSE answer are filled in.
+- From `PENDING` on, amounts, times, references and request of a movement never change, and no row is deleted. Only the signing state (along the table in slice 3), the answer, the closing number, the export state and one late TSE answer are filled in. Austria: a request rejected by the provider may get a second version, see the [Austrian spec](austrian-cash-register.md).
 - Every table has `tenant_id` and the site.
 - Setting the mode asks how the company is taxed. For a company taxed on payments received (§ 20 UStG) the mode is refused with a clear message.
 
@@ -115,7 +115,7 @@ A day cannot be closed while a movement of the register is `DRAFT` or `PENDING` 
 Rules:
 
 - The amount per invoice is at most its open balance. Two users cannot settle the same balance twice.
-- `STANDARD` and `MARGIN_SCHEME` invoices are both allowed, because the payment has no VAT. `assertSettlementInvoiceSlice` is opened for `MARGIN_SCHEME` in this mode; the Austrian path stays `STANDARD` only.
+- `STANDARD` and `MARGIN_SCHEME` invoices are both allowed, because the payment has no VAT. `assertSettlementInvoiceSlice` is opened for `MARGIN_SCHEME` in this mode; for Austria this comes with its own slice.
 - The movement refers to every invoice number (`ExterneRechnung`) with date and amount.
 - **Cash of EUR 10,000 or more** in one receipt, or for one invoice added over all its payments: a clear warning and a required confirmation that the duties of the money laundering law were checked. This is a reminder, not the check itself.
 - **Correction:** a mistake is corrected by a new signed movement with a reason. It refers to the original (`corrects_movement_id`, in the export `BON_STORNO = 1` and a reference of type `Transaktion`), with the same business cases, VAT keys and payment kinds and reversed signs. A correction creates **no** payment rows. The original payments stay `SETTLED` while the correction is `PENDING` and become `REVERSED` with `reversed_at` in the same database transaction that sets the correction to `SIGNED` or `UNSIGNED_TSE_FAILURE`; then the invoices are open again. A correction of a refund makes the customer credit available again. Only a whole movement can be corrected, and only once. A correction itself cannot be corrected; the payment is taken again. The correction belongs to the current open period, also when the original day is closed.
@@ -196,7 +196,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 | # | Case | Expected |
 |---|---|---|
 | 1 | German legal entity set to `REQUIRED_ACP_RKSV`, Austrian one to `REQUIRED_ACP_TSE` | Both refused when saving |
-| 2 | Austrian site with ACP signing | Behaviour unchanged |
+| 2 | Austrian site with ACP signing, before the Austrian slices | Behaviour unchanged |
 | 3 | Invoice 119.00 paid in cash | One signed movement 119.00 in the 0 % field, invoice paid, receipt with QR code |
 | 4 | Margin-scheme car 12,000.00, 5,000.00 by card | Accepted, 7,000.00 stay open |
 | 5 | 150.00 for a workshop invoice of 100.00 and a parts invoice of 50.00 | One receipt, two payments, both invoices paid |
@@ -226,7 +226,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 
 ## Out of Scope
 
-Connection of card terminals, cash drawers and coin machines; vouchers; foreign currency; automatic report to the tax office; sales without an invoice (walk-in sales, AUT-3368, get an invoice first); cash book for Austrian sites.
+Connection of card terminals, cash drawers and coin machines; vouchers; foreign currency; automatic report to the tax office; sales without an invoice (walk-in sales, AUT-3368, get an invoice first).
 
 ## Linear Tracking
 

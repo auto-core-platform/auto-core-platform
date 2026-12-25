@@ -34,7 +34,7 @@ Owner, contract, test access and support contact differ per dealership. They are
 | E-invoice, outgoing | Decided in [ADR-0054](../../01-ADR/2026-12-22-structured-e-invoicing.md) | [KoSIT validator](https://github.com/itplr-kosit/validator) (Apache-2.0) as in the ADR | Follow ADR-0054 |
 | E-invoice, incoming | Not checked here | [facturx](https://github.com/stafyniaksacha/facturx) (MIT) reads hybrid PDFs | Decide with the vendor bill work |
 | E-invoice, Austrian public sector | Missing | ebInterface or UBL, [federal portal](https://www.erechnung.gv.at/erb/en_GB/info_channel_webservice) | Ask whether a pilot dealer invoices public bodies |
-| Cash register Austria | In code (fiskaly SIGN AT) | Commercial service | – |
+| Cash register Austria | First slice in code (fiskaly SIGN AT), live connection missing | Commercial service | Complete it with the [Austrian spec](../Finance/austrian-cash-register.md) |
 | Cash register Germany | Receipt number of an external register by hand, standard-tax invoices only | None fits, see [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md) | ACP becomes the register: fiskaly SIGN DE and DSFinV-K API ([spec](../Finance/german-cash-register.md)); tax adviser review runs in parallel (AUT-4493) |
 | E-signature | In code (autosign) | Commercial service | – |
 | Warehouse scanner | In code (autoscan) | Partner contract | – |

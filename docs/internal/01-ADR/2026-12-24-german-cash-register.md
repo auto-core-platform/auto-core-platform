@@ -21,7 +21,7 @@ tags:
 
 The proposal of 2026-12-24 recommended a connected external register. The Product Owner decided differently on 2026-12-25: **ACP alone is the register, there is no separate register device or register product.** ACP is built on the best available knowledge and corrected later if the tax adviser disagrees. The legal part is own research and **not reviewed by a tax adviser**. No schema or runtime change ships with this record. The contract is in the [feature spec](../02-Feature-Specs/Finance/german-cash-register.md).
 
-Austria keeps the signing path of [at-settlement-rksv](../02-Feature-Specs/Finance/at-settlement-rksv.md).
+On the same day the Product Owner decided that **Austria and Germany are both supported** with one register in ACP. Austria is described in the [Austrian register spec](../02-Feature-Specs/Finance/austrian-cash-register.md). The legal part below is about Germany; the Austrian rules are in that spec.
 
 ## Context
 
@@ -80,22 +80,23 @@ Read on 2026-12-25:
 1. **ACP is the register.** Cash and card payments of a German site are recorded in ACP, signed by a cloud TSE, and ACP issues the receipt. An ordinary computer or tablet, a receipt or office printer and a place for the cash are still needed; they are not register devices.
 2. **Provider: fiskaly SIGN DE V2**, called only from the ACP server. ACP already uses the same provider's contract for Austria. The provider sits behind a small port, so another certified cloud TSE can replace it.
 3. **New fiscal mode `REQUIRED_ACP_TSE`**, for German legal entities only. `REQUIRED_ACP_RKSV` is for Austria only. The external mode stays in the code for sites that already use it; German sites are not guided to it.
-4. **One TSS per site, one client per register.** A site can have several registers, for example workshop and parts counter.
-5. **An invoice stays an invoice.** Its payment is a settled receivable (`Forderungsaufloesung`) with the invoice as reference and the amount in the 0 % field. VAT was already shown on the invoice. The rule is the same for standard and margin-scheme invoices. It holds for companies taxed on agreed payments (Sollversteuerung). A company taxed on payments received (§ 20 UStG) needs other VAT keys; until that is built, the mode is refused for it.
-6. **Bank transfers are not register business** and stay as they are.
-7. **Everything that moves cash is recorded and signed:** payments, refunds, change money, bank deposits, small expenses, private deposits and withdrawals, count differences. Cash can never be negative.
-8. **A daily closing per register** with count and consecutive number. Closed days do not change; a mistake is corrected with a new entry.
-9. **If the TSE fails, work continues.** The payment is stored, the receipt says that the TSE has failed, and time and reason are logged. ACP does not sign such a payment later as if it had been signed in time; the export carries the error instead.
-10. **A receipt is created for every payment**, printed or offered electronically with the customer's consent.
-11. **Export and archive are part of the first version:** DSFinV-K through the provider's API and the raw TSE export. ACP archives both, because the provider keeps them for three months only.
-12. **Switched off by default.** A register with the test TSE works only in a non-production ACP environment or a test tenant, never for real invoices. The live environment is switched on per legal entity by an owner, only when the go-live list below is complete.
+4. **One register for both countries.** Screen, cash book, count and closing are the same. Signing, failure handling and exports are a part per country.
+5. **One TSS per site, one client per register.** A site can have several registers, for example workshop and parts counter.
+6. **An invoice stays an invoice.** Its payment is a settled receivable (`Forderungsaufloesung`) with the invoice as reference and the amount in the 0 % field. VAT was already shown on the invoice. The rule is the same for standard and margin-scheme invoices. It holds for companies taxed on agreed payments (Sollversteuerung). A company taxed on payments received (§ 20 UStG) needs other VAT keys; until that is built, the mode is refused for it.
+7. **Bank transfers are not register business** and stay as they are.
+8. **Everything that moves cash is recorded, and signed in Germany:** payments, refunds, change money, bank deposits, small expenses, private deposits and withdrawals, count differences. Cash can never be negative.
+9. **A daily closing per register** with count and consecutive number. Closed days do not change; a mistake is corrected with a new entry.
+10. **If the TSE fails, work continues.** The payment is stored, the receipt says that the TSE has failed, and time and reason are logged. ACP does not sign such a payment later as if it had been signed in time; the export carries the error instead. Austria is different: there the receipt is signed afterwards.
+11. **A receipt is created for every payment**, printed or offered electronically with the customer's consent.
+12. **Export and archive are part of the first version:** DSFinV-K through the provider's API and the raw TSE export. ACP archives both, because the provider keeps them for three months only.
+13. **Switched off by default.** A register with the test TSE works only in a non-production ACP environment or a test tenant, never for real invoices. The live environment is switched on per legal entity by an owner, only when the go-live list below is complete.
 
 ## Consequences
 
 ### Positive
 
 - One system, no double entry, no comparison between two systems.
-- Cash book, till count and daily closing also help Austrian sites later.
+- Austrian and German sites work with the same screen, cash book and closing.
 - The margin-scheme problem disappears for this path, because a payment carries no VAT.
 
 ### Negative
@@ -147,7 +148,7 @@ Read on 2026-12-24 from repositories, package registries and documentation. Noth
 
 ## Validation
 
-Before the live environment is switched on for a real German site (if an adviser point is still open, the dealership and the Product Owner record in writing that they start without it):
+For a real Austrian site the list in the Austrian spec counts. Before the live environment is switched on for a real German site (if an adviser point is still open, the dealership and the Product Owner record in writing that they start without it):
 
 - [ ] Contract with the provider, and its written statement on use from a browser-based register whose server runs in the cloud.
 - [ ] The provider confirmed that the related certificate is renewed beyond 24 May 2027.
@@ -169,7 +170,7 @@ Before the live environment is switched on for a real German site (if an adviser
 
 ## References
 
-- [German cash register spec](../02-Feature-Specs/Finance/german-cash-register.md)
+- [German cash register spec](../02-Feature-Specs/Finance/german-cash-register.md), [Austrian cash register spec](../02-Feature-Specs/Finance/austrian-cash-register.md)
 - [AT settlement and RKSV](../02-Feature-Specs/Finance/at-settlement-rksv.md), [Country pack](../02-Feature-Specs/Platform/country-pack.md)
 - [ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md), [ADR-0040](2026-11-18-bank-reconciliation.md), [ADR-0031](2026-10-19-incadea-migration-hard-cutover.md)
 - [KassenSichV](https://www.gesetze-im-internet.de/kassensichv/BJNR351500017.html), [SIGN DE specification](https://workspace.fiskaly.com/specs/sign-de-v2.json)
