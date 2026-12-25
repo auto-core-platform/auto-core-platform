@@ -64821,6 +64821,42 @@
           "created_at"
         ]
       },
+      "WorkshopJobMediaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshop_task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "string",
+            "nullable": true
+          },
+          "read_url": {
+            "type": "string",
+            "description": "Short-lived signed URL; empty if unavailable."
+          },
+          "sent_as_finding": {
+            "type": "boolean",
+            "description": "Carried by a finding that was not rejected."
+          }
+        },
+        "required": [
+          "id",
+          "workshop_task_id",
+          "mime_type",
+          "caption",
+          "read_url",
+          "sent_as_finding"
+        ]
+      },
       "WorkshopMechanicFindingListResponseDto": {
         "type": "object",
         "properties": {
@@ -64829,10 +64865,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopMechanicFindingDto"
             }
+          },
+          "job_media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopJobMediaDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "job_media"
         ]
       },
       "CreateWorkshopEstimateQuoteDto": {
