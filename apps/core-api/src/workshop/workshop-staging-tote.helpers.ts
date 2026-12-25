@@ -27,13 +27,15 @@ export interface StagingToteOption {
 
 /**
  * The one tote rule of web and scanner: every active staging tote of the site with the open order (other than
- * `exceptOrderId`) that holds it, lowest code first.
+ * `exceptOrderId`) that holds it, lowest code first. `ownToteId` is listed even when it was deactivated while
+ * filled.
  */
 export async function loadStagingToteOptions(
   db: Db,
   tenantId: string,
   siteId: string,
   exceptOrderId?: string,
+  ownToteId?: string | null,
 ): Promise<StagingToteOption[]> {
   const [totes, holders] = await Promise.all([
     db.storageLocation.findMany({
@@ -42,6 +44,10 @@ export async function loadStagingToteOptions(
         site_id: siteId,
         type: LocationType.staging_tote,
         deletedAt: null,
+        // A deactivated tote takes no stock, so it is never offered.
+        ...(ownToteId
+          ? { OR: [{ is_active: true }, { id: ownToteId }] }
+          : { is_active: true }),
       },
       orderBy: { code: 'asc' },
       select: { id: true, code: true, name: true },
@@ -136,7 +142,7 @@ export async function assignFreeToteToOrder(
         tenant_id: tenantId,
         site_id: siteId,
         deletedAt: null,
-        // A deactivated tote takes no stock; releasing totes makes such ones show up as free (AUT-4436).
+        // Deactivated since the list was read.
         is_active: true,
       },
       data: { updatedAt: new Date() },

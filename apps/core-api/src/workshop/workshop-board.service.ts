@@ -104,6 +104,20 @@ function partLinesOf<L extends { type: string }>(order: {
 }
 
 /**
+ * The open lines an order without a tote still waits for. Once a part was issued, the tote is released
+ * (AUT-4436): only lines that can still be picked or requested count, not free-text lines without a status.
+ */
+function linesAwaitingPick(
+  partLines: BoardPartLine[],
+  open: BoardPartLine[],
+): BoardPartLine[] {
+  if (!partLines.some((li) => li.part_execution_status === 'CONSUMED')) {
+    return open;
+  }
+  return open.filter((li) => li.part_execution_status !== null);
+}
+
+/**
  * Parts state of an order (AUT-1873). WAITING: no staging location yet, so nothing is picked.
  * SHORTAGE: a catalog line exceeds the stock at the staging location. Free lines without a
  * catalog article cannot be checked and are no shortage, unless they are open part requests (REQUESTED). Cancelled and consumed lines are ignored.
@@ -127,9 +141,11 @@ function computeBoardPartsStatus(
     return { partsStatus: PartsStatus.NO_PARTS, partsAffectedLineItemIds: [] };
   }
   if (!stagingLocationId) {
+    const awaiting = linesAwaitingPick(partLines, open);
     return {
-      partsStatus: PartsStatus.WAITING,
-      partsAffectedLineItemIds: open.map((li) => li.id),
+      partsStatus:
+        awaiting.length > 0 ? PartsStatus.WAITING : PartsStatus.READY,
+      partsAffectedLineItemIds: awaiting.map((li) => li.id),
     };
   }
   const short = open.filter((li) => {

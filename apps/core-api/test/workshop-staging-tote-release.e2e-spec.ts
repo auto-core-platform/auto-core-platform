@@ -10,13 +10,10 @@ import {
 import { teardownTestApp } from './test-lifecycle.js';
 import { resolveTestMainSiteId } from './tenant-test-utils.js';
 
-const MIGRATION_SQL = readFileSync(
-  resolve(
-    process.cwd(),
-    'prisma/migrations/20261230100000_aut4436_release_empty_staging_totes/migration.sql',
-  ),
-  'utf8',
-).replace(/--.*$/gm, '');
+const MIGRATION_PATH = resolve(
+  process.cwd(),
+  'prisma/migrations/20261230100000_aut4436_release_empty_staging_totes/migration.sql',
+);
 
 describe('A staging tote is free once nothing is staged in it (AUT-4436) (e2e)', () => {
   let app: INestApplication;
@@ -264,7 +261,9 @@ describe('A staging tote is free once nothing is staged in it (AUT-4436) (e2e)',
     await hold(empty, 'INTAKE');
     await hold(cancelled, 'CANCELLED');
 
-    await basePrisma.$executeRawUnsafe(MIGRATION_SQL);
+    // Read here, not at load time: the other scenarios also run against the base branch, which has no migration.
+    const sql = readFileSync(MIGRATION_PATH, 'utf8').replace(/--.*$/gm, '');
+    await basePrisma.$executeRawUnsafe(sql);
 
     expect(await toteOf(empty)).toBeNull();
     expect(await toteOf(filled)).toBe(toteB);

@@ -318,6 +318,7 @@ export class WorkshopPickPartsService {
       tenantId,
       siteId,
       orderId,
+      order.staging_location_id,
     );
     // The order's own tote stays usable even when another order also holds it (legacy shared totes).
     const options = totes.map((tote) =>
