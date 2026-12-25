@@ -10,6 +10,9 @@ export const laborKeys = {
   all: ['labor'] as const,
   categories: () => [...laborKeys.all, 'categories'] as const,
   priceGroups: () => [...laborKeys.all, 'price-groups'] as const,
+  /** Below `priceGroups`, so saving a group also refreshes the customer's rate. */
+  customerRate: (customerId: string | null | undefined, date: string) =>
+    [...laborKeys.priceGroups(), 'customer', customerId, date] as const,
   priceGroupImpact: (id: string, rate: number, validFrom: string) =>
     [...laborKeys.priceGroups(), id, 'rate-impact', rate, validFrom] as const,
   operations: () => [...laborKeys.all, 'operations'] as const,
@@ -268,7 +271,7 @@ export async function fetchCustomerLaborRate(customerId: string, date: string): 
 export function useCustomerLaborRate(customerId: string | null | undefined, date: string | null | undefined, enabled: boolean) {
   const day = date ?? new Date().toISOString().slice(0, 10)
   return useQuery<number | null>({
-    queryKey: [...laborKeys.priceGroups(), 'customer', customerId, day],
+    queryKey: laborKeys.customerRate(customerId, day),
     queryFn: () => fetchCustomerLaborRate(customerId!, day),
     enabled: enabled && !!customerId,
     staleTime: 0,
