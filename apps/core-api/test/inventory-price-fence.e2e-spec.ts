@@ -39,14 +39,17 @@ describe('inventory price-operations discovery and fence (e2e)', () => {
   let testTenant: Awaited<ReturnType<typeof createTestTenant>>;
   let otherOwnerBearer: string;
 
+  beforeAll(async () => {
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    prisma = app.get(PrismaService);
+  });
+
   beforeEach(async () => {
     guardedPriceTestHooks.failTxEAfterJournalLock = false;
     guardedPriceTestHooks.holdTxEOpenAfterJournalLock = false;
     guardedPriceTestHooks.holdTxEOpenAfterCatalogUpdate = false;
     guardedPriceTestHooks.onTxEJournalLocked = null;
     guardedPriceTestHooks.onTxECatalogUpdated = null;
-    app = await createE2eApp(undefined, { productionErrorFilter: true });
-    prisma = app.get(PrismaService);
     testTenant = await createTestTenant(prisma, 'price-fence');
     tenantId = testTenant.tenantId;
     authTokenAdmin = createTestAuthToken(app.get(AuthService), testTenant);
@@ -59,6 +62,7 @@ describe('inventory price-operations discovery and fence (e2e)', () => {
   });
 
   afterEach(async () => {
+    jest.restoreAllMocks();
     guardedPriceTestHooks.failTxEAfterJournalLock = false;
     guardedPriceTestHooks.holdTxEOpenAfterJournalLock = false;
     guardedPriceTestHooks.holdTxEOpenAfterCatalogUpdate = false;
@@ -70,6 +74,9 @@ describe('inventory price-operations discovery and fence (e2e)', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 

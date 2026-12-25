@@ -5,6 +5,7 @@ Work in this repository. Implement only the requested change.
 ## Module map
 
 - `apps/core-api/src/<domain>/`: one Nest module per domain, `*.spec.ts` next to the code. E2E specs live in `apps/core-api/test` and need a database.
+- `apps/core-api/src/common/` must not import from domains, only from `auth`, `config`, `dry-run`, `pdf-typst` and `prisma`; move shared code into `common` or pass it in. Fallow fails on new imports (existing ones and specs are exempt).
 - Easy to mix up: `inventory` is parts stock, `vehicle-stock` is dealer vehicles; `purchase` holds purchase orders and incoming invoices; `public-api` is the API-key API for external systems.
 - Outgoing invoices are created and issued per source document: workshop orders in `invoices` (`invoice-issue.helpers.ts`), sales orders in `sales` (`invoice-finalization.service.ts`), vehicle sales in `vehicle-stock` (`vehicle-sale-finalize.service.ts`). All three share snapshot and PDF in `invoices`; accounting export is in `finance`.
 - Every HTTP route and MCP tool needs an entry in `apps/core-api/src/permissions/operation-table.*.ts`. MCP tool catalog: `apps/core-api/src/mcp/AGENTS.md`.

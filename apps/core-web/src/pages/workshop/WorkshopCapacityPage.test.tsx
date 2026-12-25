@@ -855,7 +855,8 @@ describe('WorkshopCapacityPage', () => {
 
   describe('AUT-3823: "Planen" in the view of another site', () => {
     const planButton = () => screen.getAllByRole('button', { name: /im Planer planen/ })[0]
-    const title = i18n.t('capacity.switchAndPlan.title', { ns: 'workshop', site: 'Second site' })
+    // A function: i18n starts in beforeAll, so a t() call here in the describe body would not find any text yet.
+    const title = () => i18n.t('capacity.switchAndPlan.title', { ns: 'workshop', site: 'Second site' })
 
     it('WHEN the active site is shown THEN "Planen" stays a planner link without a question', () => {
       renderPage()
@@ -873,7 +874,7 @@ describe('WorkshopCapacityPage', () => {
       expect(screen.queryByRole('link', { name: /im Planer planen/ })).not.toBeInTheDocument()
       fireEvent.click(planButton())
 
-      expect(screen.getByRole('alertdialog', { name: title })).toBeInTheDocument()
+      expect(screen.getByRole('alertdialog', { name: title() })).toBeInTheDocument()
       expect(switchSite).not.toHaveBeenCalled()
       expect(screen.getByTestId('location-search')).toHaveTextContent('?siteId=site-second')
     })
@@ -907,7 +908,7 @@ describe('WorkshopCapacityPage', () => {
       fireEvent.click(screen.getByRole('button', { name: cap.switchAndPlan.confirm }))
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(cap.switchAndPlan.failed))
-      expect(screen.getByRole('alertdialog', { name: title })).toBeInTheDocument()
+      expect(screen.getByRole('alertdialog', { name: title() })).toBeInTheDocument()
       expect(screen.getByTestId('location-search')).toHaveTextContent('?siteId=site-second')
     })
 

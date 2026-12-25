@@ -4,6 +4,7 @@
  * anything that does not match the pin is rejected.
  *
  *   node scripts/install-typst.mjs [--home <dir>] [--platform <os-arch>] [--archive <file>]
+ *   node scripts/install-typst.mjs --needs-compiler   prints true or false, installs nothing
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -32,6 +33,7 @@ const { values } = parseArgs({
     home: { type: 'string' },
     platform: { type: 'string' },
     archive: { type: 'string' },
+    'needs-compiler': { type: 'boolean' },
   },
 });
 const host = `${process.platform}-${process.arch}`;
@@ -64,6 +66,16 @@ function requireDigest(bytes, expected, label) {
 
 const isInstalled = (path) =>
   existsSync(path) && sha256(readFileSync(path)) === target.binarySha256;
+
+/** Digest of the source that the launcher next to it was built from. */
+const sandboxStamp = join(home, 'typst-sandbox.source-sha256');
+const sandboxSource = resolve(appRoot, 'native/typst-sandbox.c');
+const sandboxDigest = () => sha256(readFileSync(sandboxSource));
+
+const isSandboxBuilt = () =>
+  existsSync(join(home, 'typst-sandbox')) &&
+  existsSync(sandboxStamp) &&
+  readFileSync(sandboxStamp, 'utf8').trim() === sandboxDigest();
 
 function copyNotices(folder) {
   for (const notice of ['LICENSE', 'NOTICE']) {
@@ -98,6 +110,9 @@ async function installBinary() {
 
 function buildSandbox() {
   if (platform !== host || process.platform !== 'linux') return;
+  // A finished launcher, for example from the CI cache, needs no compiler.
+  if (isSandboxBuilt()) return;
+  rmSync(sandboxStamp, { force: true });
   const staging = join(home, `typst-sandbox.${process.pid}`);
   execFileSync('cc', [
     '-O2',
@@ -105,12 +120,20 @@ function buildSandbox() {
     '-Werror',
     '-o',
     staging,
-    resolve(appRoot, 'native/typst-sandbox.c'),
+    sandboxSource,
   ]);
   renameSync(staging, join(home, 'typst-sandbox'));
+  writeFileSync(sandboxStamp, `${sandboxDigest()}\n`);
 }
 
-mkdirSync(home, { recursive: true });
-await installBinary();
-buildSandbox();
-console.log(`Typst ${pin.version} (${platform}) installed in ${home}`);
+if (values['needs-compiler']) {
+  // Also without the binary: unpacking its archive needs xz, which comes with the compiler.
+  console.log(
+    String(!isSandboxBuilt() || !isInstalled(join(home, executable))),
+  );
+} else {
+  mkdirSync(home, { recursive: true });
+  await installBinary();
+  buildSandbox();
+  console.log(`Typst ${pin.version} (${platform}) installed in ${home}`);
+}

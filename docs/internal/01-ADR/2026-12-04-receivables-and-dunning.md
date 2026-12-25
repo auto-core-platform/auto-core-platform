@@ -72,6 +72,27 @@ Checked on `main` 09c9b44 (2026-12-04): the shared balance function exists (AUT-
 
 ---
 
+## Amendment (2026-12-24): open source check for dunning
+
+**Status: proposed.** Question: can an existing project replace AUT-1074…AUT-1086? Repositories and documentation read on 2026-12-24, nothing installed.
+
+| Project | Finding | Result |
+|---|---|---|
+| [Tryton account_dunning](https://github.com/tryton/tryton/tree/main/modules/account_dunning) (GPL-3) | Procedure with levels, block per item, removal on reconciliation | Best reference |
+| [OCA account_credit_control](https://github.com/OCA/credit-control/tree/18.0/account_credit_control) (AGPL-3.0) | Policies with levels, run with lines, states "ignored" and "manual follow-up" | Reference |
+| [ERPNext Dunning](https://github.com/frappe/erpnext/tree/develop/erpnext/accounts/doctype/dunning) (GPL-3.0) | Fee, interest, letter text per language | Reference |
+| [Invoice Ninja](https://github.com/invoiceninja/invoiceninja) (Elastic 2.0) | Timed reminders with late fees | No |
+| [Kill Bill](https://github.com/killbill/killbill) (Apache-2.0) | Overdue states for subscriptions, no letters | No |
+
+**Result: keep the own design.** The candidates are parts of whole ERP or billing systems in Python, PHP or Java, not libraries. Ideas are used, no code is copied.
+
+Already there: a block for a single invoice and for a whole customer, each **with a reason** (complaint, instalment agreement, other) and an **optional end date** (`src/dunning/dunning-block.*`), and letter texts in German and English per level (`DunningLevel`). This is the way to hold back an invoice for longer; a local test import from an older system showed that such holds are used regularly. Points to check in the open tickets:
+
+1. A full payment closes the dunning case automatically. A reversed payment opens it again without a new letter.
+2. A run can mark a proposal as "ignored" or "manual follow-up", with a reason. This applies to one run only. The screen offers the existing block next to it, so that the line does not come back in the next run without need. A block past its end date no longer holds the invoice.
+
+---
+
 ## Linear Tracking
 
 | Field | Value |

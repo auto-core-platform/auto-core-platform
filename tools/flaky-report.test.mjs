@@ -258,12 +258,14 @@ describe('requests', () => {
     assert.match(findPublishBlocker(report, { ...downloads, failed: downloads.problems.length }), /refused/)
   })
 
-  it('reads the logs of the unit test jobs', async () => {
+  it('reads the logs of the unit test jobs, also under their former name', async () => {
     const lines = [{ file: 'src/a.test.ts', title: 'x', outcome: 'flaky', error: '' }, { finished: true }].map((entry) => `vitest-flaky-report: ${JSON.stringify(entry)}`)
-    const archive = zipOf('12_Frontend Lint, Build and Unit Tests (shard 2_2).txt', lines.join('\n'))
-    const state = { runs: {} }
-    await evaluateNewRuns(async () => new Response(archive), state, candidates.slice(0, 1), 9)
-    assert.deepEqual(state.runs[1].tests, [{ key: '["unit","src/a.test.ts","x"]', outcome: 'flaky', error: '', shard: '2' }])
+    for (const job of ['Frontend Unit Tests (shard 2_4)', 'Frontend Lint, Build and Unit Tests (shard 2_2)']) {
+      const archive = zipOf(`12_${job}.txt`, lines.join('\n'))
+      const state = { runs: {} }
+      await evaluateNewRuns(async () => new Response(archive), state, candidates.slice(0, 1), 9)
+      assert.deepEqual(state.runs[1].tests, [{ key: '["unit","src/a.test.ts","x"]', outcome: 'flaky', error: '', shard: '2' }], job)
+    }
   })
 
   it('downloads an archive again that GitHub cut off', async () => {

@@ -16,7 +16,7 @@ Dynamic keys (enum maps, future error codes, backend-only bundles) are not infer
 - `usedKeyPrefixes`: keys starting with a prefix (e.g. `enums:status.`).
 - `usedKeys`: explicit `namespace:dot.path` entries.
 
-CI runs `npm run i18n:check` in the **Frontend Lint, Build and Unit Tests** job.
+CI runs `npm run i18n:check` in the **Frontend Lint, Build and Guards** job.
 
 ## ESLint `i18next/no-literal-string`
 

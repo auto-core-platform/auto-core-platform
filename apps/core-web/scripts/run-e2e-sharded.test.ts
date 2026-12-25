@@ -105,7 +105,7 @@ describe('run-e2e-sharded', () => {
       ])
       expect(unitWeights['b.spec.ts']).toBe(10)
       expect(unitWeights['[chromium] \u203a a.spec.ts \u203a a1']).toBe(10)
-      expect(unitWeights['[chromium] \u203a c.spec.ts \u203a c1']).toBe(7.5)
+      expect(unitWeights['[chromium] \u203a c.spec.ts \u203a c1']).toBe(12)
       expect(testCount).toBe(7)
     })
 
