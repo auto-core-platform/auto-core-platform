@@ -48,6 +48,7 @@ import { NotificationSenderModule } from './notifications/notification-sender.mo
 import { InvoicesModule } from './invoices/invoices.module.js';
 import { CreditNotesModule } from './credit-notes/credit-notes.module.js';
 import { LaborModule } from './labor/labor.module.js';
+import { PartsPricingModule } from './parts-pricing/parts-pricing.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { LegacyDocumentModule } from './legacy-document/legacy-document.module.js';
 import { VehicleModule } from './vehicle/vehicle.module.js';
@@ -143,6 +144,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     InvoicesModule,
     CreditNotesModule,
     LaborModule,
+    PartsPricingModule,
     CatalogModule,
     VehicleModule,
     LegacyDocumentModule,

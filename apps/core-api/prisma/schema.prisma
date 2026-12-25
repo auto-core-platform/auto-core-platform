@@ -31,40 +31,40 @@ enum PlatformAdminRole {
 }
 
 model Tenant {
-  id                        String                       @id @default(uuid())
-  name                      String
-  slug                      String                       @unique
-  created_at                DateTime                     @default(now())
-  updated_at                DateTime                     @updatedAt
-  is_active                 Boolean                      @default(true)
+  id                            String                       @id @default(uuid())
+  name                          String
+  slug                          String                       @unique
+  created_at                    DateTime                     @default(now())
+  updated_at                    DateTime                     @updatedAt
+  is_active                     Boolean                      @default(true)
   /// ADR-0038 §2: advances with tenant, legal-entity and site activation changes.
-  authorization_epoch       BigInt                       @default(0)
+  authorization_epoch           BigInt                       @default(0)
   /// ADR-0034 rollout 2: set once the shadow-role backfill finished for this tenant; later runs skip the tenant.
-  roles_shadow_done_at      DateTime?
+  roles_shadow_done_at          DateTime?
   /// AUT-3782: null while retention of booking requests only counts (tenants with data from before the job).
-  booking_retention_approved_at DateTime?                @default(now())
-  roles                     TenantRole[]
-  roleAssignments           TenantMemberRoleAssignment[]
+  booking_retention_approved_at DateTime?                    @default(now())
+  roles                         TenantRole[]
+  roleAssignments               TenantMemberRoleAssignment[]
   /// AUT-547 dedicated tenant for self-service landing demos (isolated from QA seed data).
-  is_landing_demo_tenant    Boolean                      @default(false)
+  is_landing_demo_tenant        Boolean                      @default(false)
   /// AUT-413 tenant opt-out for decision live-apply. Only `shadow` is valid; NULL inherits the environment.
-  decision_apply_mode       String?                      @db.VarChar(16)
+  decision_apply_mode           String?                      @db.VarChar(16)
   /// AUT-411 per-key request budget for the public API (requests per 1-minute window, each key).
-  api_rate_limit_per_minute Int                          @default(60)
+  api_rate_limit_per_minute     Int                          @default(60)
   /// AUT-576 tenant default UI/document language when user/customer preference is unset.
-  default_locale            DisplayLanguage              @default(de)
+  default_locale                DisplayLanguage              @default(de)
   /// AUT-576 fixed Austrian formatting region (read-only in v1).
-  format_locale             String                       @default("de-AT") @db.VarChar(8)
+  format_locale                 String                       @default("de-AT") @db.VarChar(8)
   /// AUT-1043 per-tenant opt-in for customer/vehicle custom fields (default OFF).
-  custom_fields_enabled     Boolean                      @default(false)
+  custom_fields_enabled         Boolean                      @default(false)
   /// AUT-1147 ADR-0041 feature flag `online_booking` (default OFF).
-  online_booking_enabled    Boolean                      @default(false)
+  online_booking_enabled        Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
-  public_api_write_enabled  Boolean                      @default(false)
+  public_api_write_enabled      Boolean                      @default(false)
   /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
-  leave_requires_approval   Boolean                      @default(false)
+  leave_requires_approval       Boolean                      @default(false)
   /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
-  attendance_rules          Json?
+  attendance_rules              Json?
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -188,7 +188,7 @@ model Tenant {
   attendanceEvents                 AttendanceEvent[]
   attendanceCorrectionRequests     AttendanceCorrectionRequest[]
   employeeWorkSchedules            EmployeeWorkSchedule[]
-  employeeProductivity EmployeeProductivity[]
+  employeeProductivity             EmployeeProductivity[]
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
@@ -298,12 +298,18 @@ model Tenant {
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
-  vendorCreditNotes VendorCreditNote[]
+  vendorCreditNotes                VendorCreditNote[]
   creditNoteRequests               CreditNoteRequest[]
   invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSettings                 LegalEntityEInvoiceSetting[]
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
+
+  parts_groups           PartsGroup[]
+  parts_price_lists      PartsPriceList[]
+  parts_price_list_items PartsPriceListItem[]
+  parts_price_groups     PartsPriceGroup[]
+  parts_price_rules      PartsPriceRule[]
 
   @@map("tenants")
 }
@@ -406,13 +412,13 @@ model McpWriteCommandReceipt {
 }
 
 model User {
-  id                                String                       @id @default(uuid())
-  firebaseUid                       String?                      @unique @map("firebase_uid")
-  email                             String                       @unique
-  firstName                         String?                      @map("first_name")
-  lastName                          String?                      @map("last_name")
+  id                                String                              @id @default(uuid())
+  firebaseUid                       String?                             @unique @map("firebase_uid")
+  email                             String                              @unique
+  firstName                         String?                             @map("first_name")
+  lastName                          String?                             @map("last_name")
   active_tenant_id                  String?
-  activeTenant                      Tenant?                      @relation("UserActiveTenant", fields: [active_tenant_id], references: [id])
+  activeTenant                      Tenant?                             @relation("UserActiveTenant", fields: [active_tenant_id], references: [id])
   active_site_id                    String?
   /// AUT-979 last active site per tenant, `{ [tenantId]: siteId }`. A preference, not access: restore re-checks membership.
   last_site_by_tenant               Json?
@@ -422,46 +428,46 @@ model User {
   siteMemberships                   SiteMembership[]
   platformAdmin                     PlatformAdmin?
   employees                         Employee[]
-  vehiclesReserved                  Vehicle[]                    @relation("VehicleReservedBy")
-  bookingRequestsDecided            WorkshopBookingRequest[]     @relation("BookingRequestDecidedBy")
-  transfersRequested                StockTransfer[]              @relation("StockTransferRequestedBy")
-  transfersApproved                 StockTransfer[]              @relation("StockTransferApprovedBy")
-  transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
-  transfersReceived                 StockTransfer[]              @relation("StockTransferReceivedBy")
-  inventoryCountsCreated            InventoryCount[]             @relation("InventoryCountCreatedBy")
-  inventoryCountsOpened             InventoryCount[]             @relation("InventoryCountOpenedBy")
-  inventoryCountsCompleted          InventoryCount[]             @relation("InventoryCountCompletedBy")
-  inventoryCountsPosted             InventoryCount[]             @relation("InventoryCountPostedBy")
-  inventoryCountsCancelled          InventoryCount[]             @relation("InventoryCountCancelledBy")
-  inventoryCountEntries             InventoryCountEntry[]        @relation("InventoryCountEntryCountedBy")
-  confirmedDocumentBrandProfiles    DocumentBrandProfile[]       @relation("DocumentBrandConfirmedBy")
-  requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
-  capturedRegistrationIntakes       RegistrationDocumentIntake[] @relation("RegistrationIntakeCapturedBy")
-  createdTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyCreatedBy")
-  createdWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointCreatedBy")
-  revokedWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointRevokedBy")
+  vehiclesReserved                  Vehicle[]                           @relation("VehicleReservedBy")
+  bookingRequestsDecided            WorkshopBookingRequest[]            @relation("BookingRequestDecidedBy")
+  transfersRequested                StockTransfer[]                     @relation("StockTransferRequestedBy")
+  transfersApproved                 StockTransfer[]                     @relation("StockTransferApprovedBy")
+  transfersShipped                  StockTransfer[]                     @relation("StockTransferShippedBy")
+  transfersReceived                 StockTransfer[]                     @relation("StockTransferReceivedBy")
+  inventoryCountsCreated            InventoryCount[]                    @relation("InventoryCountCreatedBy")
+  inventoryCountsOpened             InventoryCount[]                    @relation("InventoryCountOpenedBy")
+  inventoryCountsCompleted          InventoryCount[]                    @relation("InventoryCountCompletedBy")
+  inventoryCountsPosted             InventoryCount[]                    @relation("InventoryCountPostedBy")
+  inventoryCountsCancelled          InventoryCount[]                    @relation("InventoryCountCancelledBy")
+  inventoryCountEntries             InventoryCountEntry[]               @relation("InventoryCountEntryCountedBy")
+  confirmedDocumentBrandProfiles    DocumentBrandProfile[]              @relation("DocumentBrandConfirmedBy")
+  requestedDocumentBrandExtractions DocumentBrandExtraction[]           @relation("DocumentBrandExtractionRequestedBy")
+  capturedRegistrationIntakes       RegistrationDocumentIntake[]        @relation("RegistrationIntakeCapturedBy")
+  createdTenantApiKeys              TenantApiKey[]                      @relation("TenantApiKeyCreatedBy")
+  createdWebhookEndpoints           WebhookEndpoint[]                   @relation("WebhookEndpointCreatedBy")
+  revokedWebhookEndpoints           WebhookEndpoint[]                   @relation("WebhookEndpointRevokedBy")
   scannerUserLinks                  ScannerUserLink[]
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
-  purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
-  reversed_purchase_receipts PurchaseReceipt[] @relation("PurchaseReceiptReversedBy")
-  revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
-  workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
-  workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
-  workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
-  autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
-  autosignConnectionsAvvConfirmed   AutosignConnection[]           @relation("AutosignConnectionAvvConfirmedBy")
+  purchaseReceiptsRecorded          PurchaseReceipt[]                   @relation("PurchaseReceiptReceivedBy")
+  reversed_purchase_receipts        PurchaseReceipt[]                   @relation("PurchaseReceiptReversedBy")
+  revokedTenantApiKeys              TenantApiKey[]                      @relation("TenantApiKeyRevokedBy")
+  workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]          @relation("WorkshopEstimateApprovalRecordedBy")
+  workshopEstimateVersionsSent      WorkshopEstimateVersion[]           @relation("WorkshopEstimateVersionSentBy")
+  workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]           @relation("WorkshopEstimateOverrunNotifiedBy")
+  autosignConnectionsCreated        AutosignConnection[]                @relation("AutosignConnectionCreatedBy")
+  autosignConnectionsAvvConfirmed   AutosignConnection[]                @relation("AutosignConnectionAvvConfirmedBy")
   privacyVersionsCreated            PrivacyDeclarationTemplateVersion[] @relation("PrivacyTemplateVersionCreatedBy")
   privacyVersionsPublished          PrivacyDeclarationTemplateVersion[] @relation("PrivacyTemplateVersionPublishedBy")
-  signatureRequestsCreated          SignatureRequest[]             @relation("SignatureRequestCreatedBy")
-  signatureRequestEventsActed       SignatureRequestEvent[]        @relation("SignatureRequestEventActor")
-  vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
-  paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
-  purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
-  purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
-  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
-  bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
-  bankExportsCreated                BankExportBatch[]            @relation("BankExportCreatedBy")
+  signatureRequestsCreated          SignatureRequest[]                  @relation("SignatureRequestCreatedBy")
+  signatureRequestEventsActed       SignatureRequestEvent[]             @relation("SignatureRequestEventActor")
+  vehicleMediaCreated               VehicleMedia[]                      @relation("VehicleMediaCreatedBy")
+  paymentsRecorded                  Payment[]                           @relation("PaymentRecordedBy")
+  purchasePaymentsRecorded          PurchaseInvoicePayment[]            @relation("PurchaseInvoicePaymentRecordedBy")
+  purchasePaymentsCancelled         PurchaseInvoicePayment[]            @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]                   @relation("PurchaseInvoiceCancelledBy")
+  bankStatementImportsUploaded      BankStatementImport[]               @relation("BankStatementImportUploadedBy")
+  bankExportsCreated                BankExportBatch[]                   @relation("BankExportCreatedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
   pushDevices                       PushDevice[]
@@ -471,11 +477,11 @@ model User {
   dashboardWidgets                  DashboardWidget[]
   dashboardWidgetDefaultsOffers     DashboardWidgetDefaultsOffer[]
   dashboardHiddenCards              DashboardHiddenCards[]
-  inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
-  createdAt                         DateTime                     @default(now())
-  updatedAt                         DateTime                     @updatedAt
+  inventoryTransactionsCreated      InventoryTransaction[]              @relation("InventoryTransactionCreatedBy")
+  createdAt                         DateTime                            @default(now())
+  updatedAt                         DateTime                            @updatedAt
   salesOrderItemPicks               SalesOrderItemPick[]
-  vendorCreditNotesCreated VendorCreditNote[] @relation("VendorCreditNoteCreatedBy")
+  vendorCreditNotesCreated          VendorCreditNote[]                  @relation("VendorCreditNoteCreatedBy")
   creditNoteRequests                CreditNoteRequest[]
   created_write_offs                InvoiceWriteOff[]                   @relation("InvoiceWriteOffCreatedBy")
 
@@ -487,29 +493,29 @@ model User {
 }
 
 model TenantMember {
-  id                     String           @id @default(uuid())
-  tenant_id              String
-  tenant                 Tenant           @relation(fields: [tenant_id], references: [id])
-  user_id                String
-  user                   User             @relation(fields: [user_id], references: [id])
-  role                   TenantMemberRole
-  is_active              Boolean          @default(true)
+  id                       String           @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant           @relation(fields: [tenant_id], references: [id])
+  user_id                  String
+  user                     User             @relation(fields: [user_id], references: [id])
+  role                     TenantMemberRole
+  is_active                Boolean          @default(true)
   /// AUT-3326: granted by an admin; a SALES member may then collect cash and card payments.
-  can_collect_payment    Boolean          @default(false)
+  can_collect_payment      Boolean          @default(false)
   /// ADR-0038 §2: advances with membership, role and site-scope writers.
-  scope_epoch            BigInt           @default(0)
+  scope_epoch              BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
-  demo_access_expires_at DateTime?
+  demo_access_expires_at   DateTime?
   /// AUT-2740: set when the demo cleanup disabled the Firebase account; only then may a new demo request re-enable it.
   demo_cleanup_disabled_at DateTime?
   /// ADR-0034 §3 (shadow only, authorization still reads `role`): protected OWNER baseline flag.
-  is_owner               Boolean          @default(false)
+  is_owner                 Boolean          @default(false)
   /// ADR-0034 §3 (shadow only): protected DEMO baseline flag; expiry stays in `demo_access_expires_at`.
-  is_demo                Boolean          @default(false)
+  is_demo                  Boolean          @default(false)
   /// ADR-0034 §4: fences assignment-set replacement, flag changes and activation changes.
-  authorization_version  Int              @default(0)
-  createdAt              DateTime         @default(now())
-  updatedAt              DateTime         @updatedAt
+  authorization_version    Int              @default(0)
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
 
   roleAssignments       TenantMemberRoleAssignment[]
   siteMemberships       SiteMembership[]
@@ -761,7 +767,7 @@ model LegalEntity {
   inventoryValuations              InventoryValuation[]
   createdAt                        DateTime                              @default(now())
   updatedAt                        DateTime                              @updatedAt
-  vendorCreditNotes VendorCreditNote[]
+  vendorCreditNotes                VendorCreditNote[]
   invoice_write_offs               InvoiceWriteOff[]
   eInvoiceSetting                  LegalEntityEInvoiceSetting?
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
@@ -916,11 +922,11 @@ model InvoiceWriteOff {
 
 /// AUT-1331 (ADR-0040): immutable incremental reconciliation CSV per legal entity; `content` is the exact file served on every re-download.
 model BankExportBatch {
-  id                 String      @id @default(uuid())
+  id                 String             @id @default(uuid())
   tenant_id          String
-  tenant             Tenant      @relation(fields: [tenant_id], references: [id])
+  tenant             Tenant             @relation(fields: [tenant_id], references: [id])
   legal_entity_id    String
-  legal_entity       LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity       LegalEntity        @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
   sequence           Int
   file_name          String
   content            String
@@ -928,12 +934,12 @@ model BankExportBatch {
   allocation_count   Int
   reversal_count     Int
   created_by_user_id String?
-  created_by_user    User?       @relation("BankExportCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
-  allocations        Payment[]   @relation("BankExportAllocation")
-  reversals          Payment[]   @relation("BankExportReversal")
+  created_by_user    User?              @relation("BankExportCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  allocations        Payment[]          @relation("BankExportAllocation")
+  reversals          Payment[]          @relation("BankExportReversal")
   legacyFilings      BankLegacyFiling[] @relation("BankExportLegacyFiling")
   legacyReversals    BankLegacyFiling[] @relation("BankExportLegacyReversal")
-  createdAt          DateTime    @default(now())
+  createdAt          DateTime           @default(now())
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, sequence])
@@ -974,39 +980,39 @@ enum BankTransactionStatus {
 }
 
 model BankStatementImport {
-  id                  String            @id @default(uuid())
-  tenant_id           String
-  tenant              Tenant            @relation(fields: [tenant_id], references: [id])
-  legal_entity_id     String
-  legal_entity        LegalEntity       @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
-  uploaded_by_user_id String?
-  uploaded_by_user    User?             @relation("BankStatementImportUploadedBy", fields: [uploaded_by_user_id], references: [id], onDelete: SetNull)
-  file_name           String
-  file_sha256         String
-  receiving_iban      String
-  statement_id        String?
-  format              String            @default("camt.053")
-  total_entries       Int               @default(0)
-  credit_entries      Int               @default(0)
-  debit_entries       Int               @default(0)
-  imported_count      Int               @default(0)
-  duplicate_count     Int               @default(0)
+  id                    String            @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant            @relation(fields: [tenant_id], references: [id])
+  legal_entity_id       String
+  legal_entity          LegalEntity       @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  uploaded_by_user_id   String?
+  uploaded_by_user      User?             @relation("BankStatementImportUploadedBy", fields: [uploaded_by_user_id], references: [id], onDelete: SetNull)
+  file_name             String
+  file_sha256           String
+  receiving_iban        String
+  statement_id          String?
+  format                String            @default("camt.053")
+  total_entries         Int               @default(0)
+  credit_entries        Int               @default(0)
+  debit_entries         Int               @default(0)
+  imported_count        Int               @default(0)
+  duplicate_count       Int               @default(0)
   /// AUT-2544 entries skipped on import: 0.00 EUR, and booking date later than today + 1 day (warnings per entry).
-  skipped_zero_count    Int             @default(0)
-  rejected_future_count Int             @default(0)
-  warnings              Json            @default("[]")
+  skipped_zero_count    Int               @default(0)
+  rejected_future_count Int               @default(0)
+  warnings              Json              @default("[]")
   /// AUT-2927 pending entries (PDNG) of the file, never imported.
-  skipped_pending_count Int             @default(0)
+  skipped_pending_count Int               @default(0)
   /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
-  booking_from        DateTime?         @db.Date
-  booking_to          DateTime?         @db.Date
+  booking_from          DateTime?         @db.Date
+  booking_to            DateTime?         @db.Date
   /// AUT-2926 booked balances of the file (debit negative); difference = closing - (opening + entries).
-  opening_balance     Decimal?          @db.Decimal(14, 2)
-  closing_balance     Decimal?          @db.Decimal(14, 2)
-  balance_difference  Decimal?          @db.Decimal(14, 2)
-  transactions        BankTransaction[]
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  opening_balance       Decimal?          @db.Decimal(14, 2)
+  closing_balance       Decimal?          @db.Decimal(14, 2)
+  balance_difference    Decimal?          @db.Decimal(14, 2)
+  transactions          BankTransaction[]
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, file_sha256])
@@ -1462,6 +1468,8 @@ model RevenueGroup {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  parts_price_rules PartsPriceRule[]
+
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -1469,38 +1477,38 @@ model RevenueGroup {
 }
 
 model FinanceSettings {
-  id                             String    @id @default(uuid())
-  tenant_id                      String
-  tenant                         Tenant    @relation(fields: [tenant_id], references: [id])
-  fiscal_year_start_month        Int       @default(1)
-  lock_date                      DateTime?
-  next_invoice_number            Int       @default(1)
-  invoice_prefix                 String    @default("RE-{YYYY}-")
-  next_sales_order_number        Int       @default(1001)
-  sales_order_prefix             String    @default("SO-{YYYY}-")
-  next_workshop_order_number     Int       @default(1)
-  workshop_order_prefix          String
+  id                                      String    @id @default(uuid())
+  tenant_id                               String
+  tenant                                  Tenant    @relation(fields: [tenant_id], references: [id])
+  fiscal_year_start_month                 Int       @default(1)
+  lock_date                               DateTime?
+  next_invoice_number                     Int       @default(1)
+  invoice_prefix                          String    @default("RE-{YYYY}-")
+  next_sales_order_number                 Int       @default(1001)
+  sales_order_prefix                      String    @default("SO-{YYYY}-")
+  next_workshop_order_number              Int       @default(1)
+  workshop_order_prefix                   String
   /// AUT-3472: year of the running workshop order counter (0 = prefix without {YYYY}); the counter restarts when it changes.
-  workshop_order_sequence_year   Int       @default(0)
-  next_vehicle_purchase_number   Int       @default(1)
-  vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
-  next_vehicle_sale_number       Int       @default(1)
-  vehicle_sale_prefix            String    @default("VS-{YYYY}-")
-  next_stock_transfer_number     Int       @default(1)
-  stock_transfer_prefix          String    @default("TR-{YYYY}-")
-  price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
-  estimate_overrun_threshold_pct Decimal   @default(10) @db.Decimal(5, 2)
-  bank_reconciliation_enabled    Boolean   @default(false)
+  workshop_order_sequence_year            Int       @default(0)
+  next_vehicle_purchase_number            Int       @default(1)
+  vehicle_purchase_prefix                 String    @default("VP-{YYYY}-")
+  next_vehicle_sale_number                Int       @default(1)
+  vehicle_sale_prefix                     String    @default("VS-{YYYY}-")
+  next_stock_transfer_number              Int       @default(1)
+  stock_transfer_prefix                   String    @default("TR-{YYYY}-")
+  price_jump_threshold_percent            Decimal?  @default(20) @db.Decimal(5, 2)
+  estimate_overrun_threshold_pct          Decimal   @default(10) @db.Decimal(5, 2)
+  bank_reconciliation_enabled             Boolean   @default(false)
   /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
-  split_invoicing_enabled        Boolean   @default(false)
-  dunning_enabled                Boolean   @default(false)
+  split_invoicing_enabled                 Boolean   @default(false)
+  dunning_enabled                         Boolean   @default(false)
   /// AUT-2122: a stocktake may not be posted by the user who completed it.
-  inventory_count_four_eyes      Boolean   @default(false)
+  inventory_count_four_eyes               Boolean   @default(false)
   /// AUT-2915: highest rest a bank allocation may write off as Kleinbetrag (EUR) or as Skonto (% of the invoice).
   write_off_small_amount_limit            Decimal   @default(5) @db.Decimal(6, 2)
   write_off_skonto_percent_limit          Decimal   @default(3) @db.Decimal(5, 2)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
-  dunning_b2b_flat_fee_enabled   Boolean   @default(true)
+  dunning_b2b_flat_fee_enabled            Boolean   @default(true)
   /// AUT-2595: default revenue group per fixed source (RevenueGroup.id of the tenant; checked on save).
   default_revenue_group_labor_id          Int?
   default_revenue_group_fee_id            Int?
@@ -1622,6 +1630,8 @@ model Brand {
   laborOperationsMakeBrand LaborOperation[]        @relation("LaborOperationMakeBrand")
   laborPackages            LaborPackage[]
   costBearerPayers         CostBearerPayer[]
+
+  parts_price_rules PartsPriceRule[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
@@ -1790,6 +1800,11 @@ model CatalogItem {
   salesOrderItemPicks SalesOrderItemPick[]
   scannerWrites       ScannerWrite[]
   putawayLines        PutawayLine[]
+
+  /// AUT-4354: part group for parts price rules (not the revenue group, which decides account and tax).
+  parts_group_id      String?              @db.Uuid
+  parts_group         PartsGroup?          @relation(fields: [tenant_id, parts_group_id], references: [tenant_id, id], onDelete: Restrict)
+  parts_price_entries PartsPriceListItem[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -2185,16 +2200,16 @@ model AuditLog {
 
 /// AUT-2197 last integrity check per tenant; the trigger on each write chains pending audit rows and verifies incrementally from the stored head (audit_logs_verify_chain).
 model AuditIntegrityCheck {
-  tenant_id          String   @id
-  tenant             Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  status             String   @default("PENDING")
-  checked_entries    Int      @default(0)
+  tenant_id          String    @id
+  tenant             Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  status             String    @default("PENDING")
+  checked_entries    Int       @default(0)
   first_broken_index Int?
   broken_reason      String?
-  verified_index     Int      @default(0)
+  verified_index     Int       @default(0)
   verified_hash      String?
   full_checked_at    DateTime?
-  checked_at         DateTime @default(now())
+  checked_at         DateTime  @default(now())
 
   @@map("audit_integrity_checks")
 }
@@ -2615,49 +2630,49 @@ model DecisionShadowLog {
 }
 
 model Vendor {
-  id                  String   @id @default(uuid())
-  tenant_id           String
-  tenant              Tenant   @relation(fields: [tenant_id], references: [id])
-  name                String
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  name      String
 
   /// AUT-1250: Kölner Phonetik codes of the name words, kept by DB trigger.
   phonetic_codes String[] @default([])
 
   /// AUT-1832: optional, null when unknown (no placeholder addresses).
-  email               String?
+  email                String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
-  account_number      String?
+  account_number       String?
   /// AUT-1831: our own customer number at this supplier (phone orders, portals, order PDF); optional, not the creditor number.
-  own_customer_number String?
+  own_customer_number  String?
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
-  iban                String?
-  bic                 String?
+  iban                 String?
+  bic                  String?
   /// AUT-3702: phone confirmation of the current IBAN; null for a first IBAN.
   bank_confirmation_id String?
   /// AUT-1830 switchboard phone and contact persons: [{ name, role?, phone?, email? }].
-  phone               String?
-  contacts            Json     @default("[]")
+  phone                String?
+  contacts             Json     @default("[]")
   /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
-  payment_term_days   Int?
-  skonto_days         Int?
-  skonto_percent      Decimal? @db.Decimal(5, 2)
+  payment_term_days    Int?
+  skonto_days          Int?
+  skonto_percent       Decimal? @db.Decimal(5, 2)
   /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
-  is_active           Boolean  @default(true)
+  is_active            Boolean  @default(true)
   /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
-  address_street      String?
-  address_zip         String?
-  address_city        String?
-  address_country     String?  @db.VarChar(2)
-  vat_id              String?
-  supportedBrands     Brand[]  @relation("VendorBrands")
+  address_street       String?
+  address_zip          String?
+  address_city         String?
+  address_country      String?  @db.VarChar(2)
+  vat_id               String?
+  supportedBrands      Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
   purchase_invoices PurchaseInvoice[]
   vehicle_purchases VehiclePurchase[]
   vendorArticles    VendorArticle[]
   bankConfirmations VendorBankConfirmation[]
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
   vendorCreditNotes VendorCreditNote[]
 
   @@unique([tenant_id, id])
@@ -2699,8 +2714,8 @@ model PurchaseOrder {
   /// Set once when the order is marked as sent.
   sent_at                DateTime?
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
-  cancelled_at  DateTime?
-  cancel_reason String?
+  cancelled_at           DateTime?
+  cancel_reason          String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2738,14 +2753,14 @@ model PurchaseOrderItem {
   catalog_item      CatalogItem   @relation(fields: [catalog_item_id], references: [id])
 
   /// Position on the order (0-based): entry order of the lines, stable across edits.
-  line_no                Int     @default(0)
-  quantity               Decimal @db.Decimal(10, 3)
-  quantity_received      Decimal @default(0) @db.Decimal(10, 3)
-  quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
+  line_no                Int      @default(0)
+  quantity               Decimal  @db.Decimal(10, 3)
+  quantity_received      Decimal  @default(0) @db.Decimal(10, 3)
+  quantity_invoiced      Decimal  @default(0) @db.Decimal(10, 3)
   unit_cost              Decimal? @db.Decimal(10, 2)
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
-  quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
-  quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
+  quantity_over_accepted Decimal  @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal  @default(0) @db.Decimal(10, 3)
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
@@ -2931,40 +2946,44 @@ model Customer {
   // Composite FK ON DELETE SET NULL uses column list in migration SQL (Prisma onDelete: SetNull).
   labor_price_group              LaborPriceGroup?    @relation(fields: [tenant_id, labor_price_group_id], references: [tenant_id, id], onDelete: SetNull)
 
-  vehicles                   Vehicle[]
-  reserved_stock_vehicles    Vehicle[]                         @relation("VehicleStockReservation")
-  invoices                   Invoice[]
-  sales_orders               SalesOrder[]
-  workshop_orders            WorkshopOrder[]                   @relation("WorkshopOrderCustomer")
-  bill_to_workshop_orders    WorkshopOrder[]                   @relation("WorkshopOrderBillTo")
-  cost_bearer_payers         CostBearerPayer[]
-  vehicle_purchases          VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
-  vehicle_sales              VehicleSale[]
-  loaner_bookings            LoanerBooking[]
-  tyre_sets                  TyreSet[]
-  appliedRegistrationIntakes RegistrationDocumentIntake[]      @relation("RegistrationIntakeAppliedCustomer")
-  contact_points             CustomerContactPoint[]
-  consent_events             CustomerConsent[]
-  signature_requests         SignatureRequest[]
-  privacy_notice_receipts    CustomerPrivacyNoticeReceipt[]
-  communication_states       CustomerCommunicationState[]
-  consent_unsubscribe_tokens CustomerConsentUnsubscribeToken[]
-  legacyDocumentsAsCustomer  LegacyDocument[]                  @relation("LegacyDocumentCustomer")
-  legacyDocumentsAsBillTo    LegacyDocument[]                  @relation("LegacyDocumentBillTo")
-  vehicle_parties            VehicleParty[]
-  pickerl_contact_logs       PickerlContactLog[]
-  customer_notes             CustomerNote[]
-  dunning_block              CustomerDunningBlock?
-  merged_sources             CustomerMerge[]
+  vehicles                      Vehicle[]
+  reserved_stock_vehicles       Vehicle[]                         @relation("VehicleStockReservation")
+  invoices                      Invoice[]
+  sales_orders                  SalesOrder[]
+  workshop_orders               WorkshopOrder[]                   @relation("WorkshopOrderCustomer")
+  bill_to_workshop_orders       WorkshopOrder[]                   @relation("WorkshopOrderBillTo")
+  cost_bearer_payers            CostBearerPayer[]
+  vehicle_purchases             VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
+  vehicle_sales                 VehicleSale[]
+  loaner_bookings               LoanerBooking[]
+  tyre_sets                     TyreSet[]
+  appliedRegistrationIntakes    RegistrationDocumentIntake[]      @relation("RegistrationIntakeAppliedCustomer")
+  contact_points                CustomerContactPoint[]
+  consent_events                CustomerConsent[]
+  signature_requests            SignatureRequest[]
+  privacy_notice_receipts       CustomerPrivacyNoticeReceipt[]
+  communication_states          CustomerCommunicationState[]
+  consent_unsubscribe_tokens    CustomerConsentUnsubscribeToken[]
+  legacyDocumentsAsCustomer     LegacyDocument[]                  @relation("LegacyDocumentCustomer")
+  legacyDocumentsAsBillTo       LegacyDocument[]                  @relation("LegacyDocumentBillTo")
+  vehicle_parties               VehicleParty[]
+  pickerl_contact_logs          PickerlContactLog[]
+  customer_notes                CustomerNote[]
+  dunning_block                 CustomerDunningBlock?
+  merged_sources                CustomerMerge[]
   erasure_requested_at          DateTime?
   erasure_requested_by_user_id  String?
   erasure_response_due_at       DateTime?
   erasure_response_completed_at DateTime?
-  custom_fields              Json                              @default("{}")
+  custom_fields                 Json                              @default("{}")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt            DateTime                       @default(now())
+  updatedAt            DateTime                       @updatedAt
   eInvoiceRequirements EInvoiceRecipientRequirement[]
+
+  parts_price_group_id String?          @db.Uuid
+  parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
+  show_parts_discount  Boolean          @default(true)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -4643,12 +4662,15 @@ model SalesOrder {
   cancel_reason String?
   cancelled_at  DateTime?
 
-  items   SalesOrderItem[]
-  invoice Invoice?
-  loaner_fee_booking LoanerBooking? @relation("LoanerFeeSalesOrder")
+  items              SalesOrderItem[]
+  invoice            Invoice?
+  loaner_fee_booking LoanerBooking?   @relation("LoanerFeeSalesOrder")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  /// AUT-4354: copied from the deciding customer; null = show.
+  show_parts_discount Boolean?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -4684,6 +4706,12 @@ model SalesOrderItem {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source     PriceSource?
+  price_group_code String?
+  price_rule_id    String?      @db.Uuid
+  priced_at        DateTime?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -4772,12 +4800,12 @@ model Invoice {
   /// AUT-4049: set when finalized credit notes cover the whole invoice; its lines can then be billed again.
   fully_credited_at DateTime?
 
-  status   InvoiceStatus @default(DRAFT)
-  date     DateTime      @default(now())
-  date_day DateTime      @default(dbgenerated("(now() AT TIME ZONE 'Europe/Vienna')::date")) @db.Date
-  due_date DateTime
+  status          InvoiceStatus @default(DRAFT)
+  date            DateTime      @default(now())
+  date_day        DateTime      @default(dbgenerated("(now() AT TIME ZONE 'Europe/Vienna')::date")) @db.Date
+  due_date        DateTime
   /// True once the draft's due date was set by hand; issuing keeps it instead of the payment-terms default.
-  due_date_manual Boolean @default(false)
+  due_date_manual Boolean       @default(false)
 
   supply_date_from DateTime? @db.Date
   supply_date_to   DateTime? @db.Date
@@ -4810,10 +4838,13 @@ model Invoice {
   brand_asset_reference InvoiceBrandAssetReference?
   dunning_state         InvoiceDunningState?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
   creditNoteRequests CreditNoteRequest[]
-  write_offs InvoiceWriteOff[]
+  write_offs         InvoiceWriteOff[]
+
+  /// AUT-4354: copied from the deciding customer; null = show.
+  show_parts_discount Boolean?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -4855,13 +4886,13 @@ model InvoiceBrandAssetReference {
 }
 
 model InvoiceSequence {
-  id        String @id @default(uuid())
-  tenant_id String
-  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  id              String @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant @relation(fields: [tenant_id], references: [id])
   /// AUT-1651: one gap-free number series per legal entity.
   legal_entity_id String
-  year      Int
-  current   Int    @default(0)
+  year            Int
+  current         Int    @default(0)
 
   @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
@@ -4926,6 +4957,12 @@ model InvoiceItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source     PriceSource?
+  price_group_code String?
+  price_rule_id    String?      @db.Uuid
+  priced_at        DateTime?
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([catalog_item_id])
@@ -4935,23 +4972,23 @@ model InvoiceItem {
 }
 
 model CreditNote {
-  id                   String           @id @default(uuid())
+  id                   String             @id @default(uuid())
   tenant_id            String
-  tenant               Tenant           @relation(fields: [tenant_id], references: [id])
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id])
   original_invoice_id  String
-  original_invoice     Invoice          @relation(fields: [tenant_id, original_invoice_id], references: [tenant_id, id])
+  original_invoice     Invoice            @relation(fields: [tenant_id, original_invoice_id], references: [tenant_id, id])
   site_id              String
-  site                 Site             @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site                 Site               @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   legal_entity_id      String
-  legal_entity         LegalEntity      @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
-  status               CreditNoteStatus @default(DRAFT)
+  legal_entity         LegalEntity        @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  status               CreditNoteStatus   @default(DRAFT)
   credit_number        String?
-  date                 DateTime         @db.Date
+  date                 DateTime           @db.Date
   reason               String
-  version              Int              @default(1)
-  total_net            Decimal          @default(0) @db.Decimal(10, 2)
-  total_tax            Decimal          @default(0) @db.Decimal(10, 2)
-  total_gross          Decimal          @default(0) @db.Decimal(10, 2)
+  version              Int                @default(1)
+  total_net            Decimal            @default(0) @db.Decimal(10, 2)
+  total_tax            Decimal            @default(0) @db.Decimal(10, 2)
+  total_gross          Decimal            @default(0) @db.Decimal(10, 2)
   snapshot             Json?
   idempotency_key      String?
   request_hash         String?
@@ -4962,12 +4999,12 @@ model CreditNote {
   pdf_generation_error String?
   /// AUT-2954: "Storno der Gutschrift", set once together with status REVERSED; immutable.
   reversal_number      String?
-  reversal_date        DateTime?        @db.Date
+  reversal_date        DateTime?          @db.Date
   reversal_snapshot    Json?
   reversed_at          DateTime?
   items                CreditNoteItem[]
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
   request              CreditNoteRequest?
 
   @@unique([tenant_id, id])
@@ -5041,15 +5078,15 @@ model CreditNoteItem {
 }
 
 model CreditNoteSequence {
-  id        String @id @default(uuid())
-  tenant_id String
-  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  id               String @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant @relation(fields: [tenant_id], references: [id])
   /// AUT-2948: one gap-free number series per legal entity.
-  legal_entity_id String
-  year            Int
-  current         Int    @default(0)
+  legal_entity_id  String
+  year             Int
+  current          Int    @default(0)
   /// AUT-2954: own counter of the reversal documents of this series.
-  reversal_current Int @default(0)
+  reversal_current Int    @default(0)
 
   @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
   @@index([tenant_id])
@@ -5121,8 +5158,8 @@ model PurchaseInvoice {
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
   vendorCreditNotes VendorCreditNote[]
 
   @@unique([tenant_id, id])
@@ -5139,27 +5176,27 @@ model PurchaseInvoice {
 
 /// AUT-1526 payment on an incoming bill. Cancelled payments stay as history (cancelled_at set) and no longer count.
 model PurchaseInvoicePayment {
-  id                   String           @id @default(uuid())
-  tenant_id            String
-  tenant               Tenant           @relation(fields: [tenant_id], references: [id])
-  purchase_invoice_id  String
-  purchase_invoice     PurchaseInvoice  @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
-  paid_at              DateTime         @db.Date
-  amount               Decimal          @db.Decimal(10, 2)
+  id                    String            @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant            @relation(fields: [tenant_id], references: [id])
+  purchase_invoice_id   String
+  purchase_invoice      PurchaseInvoice   @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  paid_at               DateTime          @db.Date
+  amount                Decimal           @db.Decimal(10, 2)
   /// Skonto: part of the open amount settled without money.
-  discount_amount      Decimal          @default(0) @db.Decimal(10, 2)
-  note                 String?
-  recorded_by_user_id  String?
-  recorded_by_user     User?            @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
-  cancelled_at         DateTime?
-  cancelled_by_user_id String?
-  cancelled_by_user    User?            @relation("PurchaseInvoicePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
-  cancel_reason        String?
+  discount_amount       Decimal           @default(0) @db.Decimal(10, 2)
+  note                  String?
+  recorded_by_user_id   String?
+  recorded_by_user      User?             @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  cancelled_at          DateTime?
+  cancelled_by_user_id  String?
+  cancelled_by_user     User?             @relation("PurchaseInvoicePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason         String?
   /// AUT-2914: bank debit that paid the bill (confirmed in the bank reconciliation). Null = recorded by hand.
-  bank_transaction_id  String?
-  bank_transaction     BankTransaction? @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  bank_transaction_id   String?
+  bank_transaction      BankTransaction?  @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-2914: the payment existed before the debit was matched; undo only unlinks it instead of cancelling it.
-  bank_linked_existing Boolean          @default(false)
+  bank_linked_existing  Boolean           @default(false)
   /// AUT-2779: the row is an offset of this supplier credit note, not a money payment.
   vendor_credit_note_id String?
   vendor_credit_note    VendorCreditNote? @relation(fields: [tenant_id, vendor_credit_note_id], references: [tenant_id, id], onDelete: Restrict)
@@ -5206,7 +5243,7 @@ model VendorCreditNote {
   document_size_bytes     Int
 
   created_by_user_id String?
-  created_by_user    User?    @relation("VendorCreditNoteCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_by_user    User?   @relation("VendorCreditNoteCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
 
   offsets PurchaseInvoicePayment[]
 
@@ -5237,9 +5274,9 @@ model PurchaseInvoiceLine {
   purchase_order_item_id String?
   purchase_order_item    PurchaseOrderItem? @relation(fields: [purchase_order_item_id], references: [id])
 
-  description String
-  quantity    Decimal         @db.Decimal(10, 3)
-  unit_price  Decimal         @db.Decimal(10, 2)
+  description     String
+  quantity        Decimal         @db.Decimal(10, 3)
+  unit_price      Decimal         @db.Decimal(10, 2)
   tax_rate        Decimal         @default(20) @db.Decimal(5, 2)
   tax_code        PurchaseTaxCode @default(DOMESTIC)
   export_tax_rate Decimal?        @db.Decimal(5, 2)
@@ -5340,34 +5377,34 @@ enum EmployeeRole {
 }
 
 model Employee {
-  id                         String                      @id @default(uuid())
-  tenant_id                  String
-  tenant                     Tenant                      @relation(fields: [tenant_id], references: [id])
-  user_id                    String?                     @map("user_id")
-  user                       User?                       @relation(fields: [user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  name                       String
+  id        String  @id @default(uuid())
+  tenant_id String
+  tenant    Tenant  @relation(fields: [tenant_id], references: [id])
+  user_id   String? @map("user_id")
+  user      User?   @relation(fields: [user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  name      String
 
   /// AUT-1250: Kölner Phonetik codes of the name words, kept by DB trigger.
   phonetic_codes String[] @default([])
 
   role                       EmployeeRole
-  is_active                  Boolean                     @default(true)
-  sort_order                 Int                         @default(0)
+  is_active                  Boolean                       @default(true)
+  sort_order                 Int                           @default(0)
   mother_language_code       String?
   tyre_set_events            TyreSetEvent[]
-  workshopOrdersAsMechanic   WorkshopOrder[]             @relation("WorkshopOrderMechanic")
-  workshopTasksAsMechanic    WorkshopTask[]              @relation("WorkshopTaskMechanic")
-  laborEntries               LaborEntry[]                @relation("EmployeeLaborEntries")
-  uploadedWorkshopMedia      WorkshopMedia[]             @relation("WorkshopMediaUploadedByEmployee")
-  createdVoiceNoteDrafts     WorkshopVoiceNoteDraft[]    @relation("CreatedVoiceNoteDrafts")
-  acceptedVoiceNoteDrafts    WorkshopVoiceNoteDraft[]    @relation("AcceptedVoiceNoteDrafts")
+  workshopOrdersAsMechanic   WorkshopOrder[]               @relation("WorkshopOrderMechanic")
+  workshopTasksAsMechanic    WorkshopTask[]                @relation("WorkshopTaskMechanic")
+  laborEntries               LaborEntry[]                  @relation("EmployeeLaborEntries")
+  uploadedWorkshopMedia      WorkshopMedia[]               @relation("WorkshopMediaUploadedByEmployee")
+  createdVoiceNoteDrafts     WorkshopVoiceNoteDraft[]      @relation("CreatedVoiceNoteDrafts")
+  acceptedVoiceNoteDrafts    WorkshopVoiceNoteDraft[]      @relation("AcceptedVoiceNoteDrafts")
   voiceNoteRateLimits        VoiceNoteRateLimit[]
-  hired_on                   DateTime?                   @db.Date
-  annual_leave_minutes       Int                         @default(0)
+  hired_on                   DateTime?                     @db.Date
+  annual_leave_minutes       Int                           @default(0)
   /// AUT-4241: service time that counts for leave (25 years, AT); null = hired_on.
-  leave_service_from         DateTime?                   @db.Date
+  leave_service_from         DateTime?                     @db.Date
   /// AUT-3010: working time hints use the youth profile before this day (18th birthday).
-  youth_until                DateTime?                   @db.Date
+  youth_until                DateTime?                     @db.Date
   workSchedules              EmployeeWorkSchedule[]
   productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]
@@ -5375,11 +5412,11 @@ model Employee {
   leaveNotices               LeaveNotice[]
   attendanceEvents           AttendanceEvent[]
   attendanceRequests         AttendanceCorrectionRequest[]
-  loaner_licence_checks      LoanerBooking[]             @relation("LoanerLicenceCheckedBy")
+  loaner_licence_checks      LoanerBooking[]               @relation("LoanerLicenceCheckedBy")
   inspectorEvidenceRevisions InspectorEvidenceRevision[]
-  vehicleSalesAsSeller       VehicleSale[]               @relation("VehicleSaleSeller")
-  createdAt                  DateTime                    @default(now())
-  updatedAt                  DateTime                    @updatedAt
+  vehicleSalesAsSeller       VehicleSale[]                 @relation("VehicleSaleSeller")
+  createdAt                  DateTime                      @default(now())
+  updatedAt                  DateTime                      @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, user_id])
@@ -5737,16 +5774,16 @@ model WorkshopHoliday {
 }
 
 model WorkshopOrder {
-  id           String               @id @default(uuid())
-  tenant_id    String
-  tenant       Tenant               @relation(fields: [tenant_id], references: [id])
-  site_id      String?
-  site         Site?                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  order_number String
-  status       WorkshopOrderStatus  @default(INTAKE)
-  purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
+  id            String               @id @default(uuid())
+  tenant_id     String
+  tenant        Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id       String?
+  site          Site?                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  order_number  String
+  status        WorkshopOrderStatus  @default(INTAKE)
+  purpose       WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
   /// AUT-4049: raised when a full credit note or a supplementary billing reopens the order.
-  billing_round Int                 @default(0)
+  billing_round Int                  @default(0)
 
   customer_id               String?
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
@@ -5819,6 +5856,9 @@ model WorkshopOrder {
 
   signatureRequests SignatureRequest[]
 
+  /// AUT-4354: copied from the deciding customer; null = show.
+  show_parts_discount Boolean?
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -5859,20 +5899,20 @@ model WorkshopEstimateSequence {
 /// One Kostenvoranschlag per workshop order (ADR-0025 §1). Revisions add
 /// versions; the estimate number never changes.
 model WorkshopEstimate {
-  id                String                    @id @default(uuid())
-  tenant_id         String
-  tenant            Tenant                    @relation(fields: [tenant_id], references: [id])
-  site_id           String
-  site              Site                      @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  workshop_order_id String
-  workshop_order    WorkshopOrder             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
-  estimate_number   String
-  year              Int
+  id                    String                    @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant                    @relation(fields: [tenant_id], references: [id])
+  site_id               String
+  site                  Site                      @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  workshop_order_id     String
+  workshop_order        WorkshopOrder             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
+  estimate_number       String
+  year                  Int
   /// AUT-2539: the customer asked for this estimate; only then may the follow-up call run on "unknown" contact consent.
-  requested_by_customer Boolean               @default(true)
-  versions          WorkshopEstimateVersion[]
-  createdAt         DateTime                  @default(now())
-  updatedAt         DateTime                  @updatedAt
+  requested_by_customer Boolean                   @default(true)
+  versions              WorkshopEstimateVersion[]
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, estimate_number])
@@ -6380,10 +6420,10 @@ model LoanerBooking {
   updatedAt              DateTime              @updatedAt
 
   @@unique([tenant_id, id])
+  @@unique([tenant_id, fee_sales_order_id])
   @@index([tenant_id])
   @@index([tenant_id, loaner_vehicle_id])
   @@index([tenant_id, workshop_order_id])
-  @@unique([tenant_id, fee_sales_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
 }
@@ -6672,54 +6712,54 @@ model TyreStorageSettings {
 }
 
 model TyreSet {
-  id                   String                      @id @default(uuid())
-  tenant_id            String
-  tenant               Tenant                      @relation(fields: [tenant_id], references: [id])
+  id                       String                      @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant                      @relation(fields: [tenant_id], references: [id])
   /// TS-NNNNNN, sequential per tenant, never reused (TyreSetSequence).
-  number               String
-  customer_id          String
-  customer             Customer                    @relation(fields: [customer_id], references: [id])
-  vehicle_id           String?
-  vehicle              Vehicle?                    @relation(fields: [vehicle_id], references: [id])
-  site_id              String
-  site                 Site                        @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  location_id          String?
-  location             StorageLocation?            @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
-  label                String
-  season               TyreSeason
-  tyre_count           Int                         @default(4)
+  number                   String
+  customer_id              String
+  customer                 Customer                    @relation(fields: [customer_id], references: [id])
+  vehicle_id               String?
+  vehicle                  Vehicle?                    @relation(fields: [vehicle_id], references: [id])
+  site_id                  String
+  site                     Site                        @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  location_id              String?
+  location                 StorageLocation?            @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
+  label                    String
+  season                   TyreSeason
+  tyre_count               Int                         @default(4)
   /// Null: nobody said (AUT-4164). NONE means tyres only.
-  rim_type             TyreRimType?
-  brand                String?
-  model                String?
-  dimension            String?
-  dot_codes            String[]
-  tread_depth_mm_json  Json?
-  positions_json       Json?
-  condition_notes      String?
-  status               TyreSetStatus               @default(IN_STORAGE)
-  stored_since         DateTime?                   @db.Date
-  last_change_on       DateTime?                   @db.Date
-  planned_swap_on      DateTime?                   @db.Date
+  rim_type                 TyreRimType?
+  brand                    String?
+  model                    String?
+  dimension                String?
+  dot_codes                String[]
+  tread_depth_mm_json      Json?
+  positions_json           Json?
+  condition_notes          String?
+  status                   TyreSetStatus               @default(IN_STORAGE)
+  stored_since             DateTime?                   @db.Date
+  last_change_on           DateTime?                   @db.Date
+  planned_swap_on          DateTime?                   @db.Date
   /// AUT-2100: when the customer was last sent the season-swap reminder for this set.
-  swap_reminded_at     DateTime?
-  bin_label            String?
-  created_by_user_id   String?
-  idempotency_key      String?                     @db.VarChar(128)
-  request_hash         String?                     @db.Char(64)
+  swap_reminded_at         DateTime?
+  bin_label                String?
+  created_by_user_id       String?
+  idempotency_key          String?                     @db.VarChar(128)
+  request_hash             String?                     @db.Char(64)
   /// AUT-2099: storage season ("2026-W" winter period from the swap date, "2026-S" summer) the fee was put on an order for.
-  storage_fee_period   String?                     @db.VarChar(8)
+  storage_fee_period       String?                     @db.VarChar(8)
   /// AUT-4159: the FEE line carrying that fee; the fee is open again when the line is gone or its order is cancelled.
   storage_fee_line_item_id String?
-  storage_fee_line     WorkshopTaskLineItem?       @relation(fields: [tenant_id, storage_fee_line_item_id], references: [tenant_id, id], onDelete: SetNull)
-  events               TyreSetEvent[]
-  preparations         TyreSetPreparation[]
-  outbound_assignments TyreSetOutboundAssignment[]
-  tyre_measurements    TyreMeasurement[]
-  disposals            TyreSetDisposal[]
-  documents            TyreSetDocument[]
-  createdAt            DateTime                    @default(now())
-  updatedAt            DateTime                    @updatedAt
+  storage_fee_line         WorkshopTaskLineItem?       @relation(fields: [tenant_id, storage_fee_line_item_id], references: [tenant_id, id], onDelete: SetNull)
+  events                   TyreSetEvent[]
+  preparations             TyreSetPreparation[]
+  outbound_assignments     TyreSetOutboundAssignment[]
+  tyre_measurements        TyreMeasurement[]
+  disposals                TyreSetDisposal[]
+  documents                TyreSetDocument[]
+  createdAt                DateTime                    @default(now())
+  updatedAt                DateTime                    @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, number])
@@ -6823,8 +6863,8 @@ model TyreSetEvent {
   createdAt           DateTime         @default(now())
 
   /// AUT-4161 OWNER_CHANGED only: customer ids before and after; names are resolved for customer.read.
-  from_customer_id    String?
-  to_customer_id      String?
+  from_customer_id           String?
+  to_customer_id             String?
   /// Fach at event time (never the set's current value).
   bin_label                  String?
   /// Frozen Einlagerungsschein PDF (CHECK_IN only), set once on first generate.
@@ -6966,9 +7006,9 @@ model WorkshopTask {
   workshop_order_id String
   workshop_order    WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade)
 
-  title          String
-  status         WorkshopTaskStatus @default(NOT_STARTED)
-  mechanic_notes String?
+  title                  String
+  status                 WorkshopTaskStatus @default(NOT_STARTED)
+  mechanic_notes         String?
   /// AUT-2796: last time the task entered WAITING_CUSTOMER; set by a DB trigger, never by the app.
   waiting_customer_since DateTime?
 
@@ -7065,9 +7105,17 @@ model WorkshopTaskLineItem {
   invoice_items             InvoiceItem[]
   storage_fee_tyre_sets     TyreSet[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
   loaner_fee_bookings LoanerBooking[] @relation("LoanerFeeLineItem")
+
+  line_discount_type  DiscountType?
+  line_discount_value Decimal?      @db.Decimal(10, 2)
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source        PriceSource?
+  price_group_code    String?
+  price_rule_id       String?       @db.Uuid
+  priced_at           DateTime?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -7728,6 +7776,10 @@ model CostBearerPayer {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
+  /// AUT-4354: parts price group for warranty and internal lines.
+  parts_price_group_id String?          @db.Uuid
+  parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
+
   @@unique([tenant_id, id])
   @@index([tenant_id, cost_bearer])
   @@map("cost_bearer_payers")
@@ -8114,20 +8166,20 @@ enum WarrantyClaimStatus {
 }
 
 model WarrantyClaim {
-  id                 String              @id @default(uuid())
+  id                 String               @id @default(uuid())
   tenant_id          String
-  tenant             Tenant              @relation(fields: [tenant_id], references: [id])
+  tenant             Tenant               @relation(fields: [tenant_id], references: [id])
   workshop_order_id  String
-  workshop_order     WorkshopOrder       @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
+  workshop_order     WorkshopOrder        @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
   type               WarrantyClaimType
-  status             WarrantyClaimStatus @default(DRAFT)
+  status             WarrantyClaimStatus  @default(DRAFT)
   complaint          String?
   cause_correction   String?
   /// Claimed amount in EUR, net of VAT.
-  claimed_amount_net Decimal?            @db.Decimal(12, 2)
+  claimed_amount_net Decimal?             @db.Decimal(12, 2)
   /// Claim reference at the OEM, entered by the advisor. Free text.
   external_reference String?
-  decision_date      DateTime?           @db.Date
+  decision_date      DateTime?            @db.Date
   decision_note      String?
   /// APPROVED or REJECTED once the OEM decided. Stays set after the claim is closed.
   decision_outcome   WarrantyClaimStatus?
@@ -8550,15 +8602,15 @@ model WorkshopBookingRequest {
 /// replays the created resource (re-read by `resource_id`, so no personal data is copied here); the same key with
 /// another body is refused. `resource_id` stays null while the first request is still running. Rows expire.
 model HttpIdempotencyKey {
-  id            String   @id @default(uuid())
-  tenant_id     String
-  tenant        Tenant   @relation(fields: [tenant_id], references: [id])
-  scope         String   @db.VarChar(40)
-  key           String   @db.VarChar(128)
-  request_hash  String   @db.VarChar(64)
-  resource_id   String?
-  expires_at    DateTime
-  createdAt     DateTime @default(now())
+  id           String   @id @default(uuid())
+  tenant_id    String
+  tenant       Tenant   @relation(fields: [tenant_id], references: [id])
+  scope        String   @db.VarChar(40)
+  key          String   @db.VarChar(128)
+  request_hash String   @db.VarChar(64)
+  resource_id  String?
+  expires_at   DateTime
+  createdAt    DateTime @default(now())
 
   @@unique([tenant_id, scope, key])
   @@index([expires_at])
@@ -8872,30 +8924,30 @@ model AutosignConnection {
 /// ACP's record of one request to sign one document (ADR-0049 §1, §9). Exactly one subject reference per kind
 /// (CHECK in the migration). signing_url_envelope is envelope-encrypted; there is no clear-text signing URL column.
 model SignatureRequest {
-  id                           String                     @id @default(uuid())
+  id                           String                             @id @default(uuid())
   tenant_id                    String
-  tenant                       Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "signature_requests_tenant_fkey")
+  tenant                       Tenant                             @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "signature_requests_tenant_fkey")
   site_id                      String
-  site                         Site                       @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_site_fkey")
+  site                         Site                               @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_site_fkey")
   legal_entity_id              String
-  legal_entity                 LegalEntity                @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_entity_fkey")
-  provider                     SignatureProvider          @default(AUTOSIGN)
+  legal_entity                 LegalEntity                        @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_entity_fkey")
+  provider                     SignatureProvider                  @default(AUTOSIGN)
   connection_id                String
-  connection                   AutosignConnection         @relation(fields: [tenant_id, connection_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_connection_fkey")
+  connection                   AutosignConnection                 @relation(fields: [tenant_id, connection_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_connection_fkey")
   kind                         SignatureRequestKind
   workshop_estimate_version_id String?
-  workshop_estimate_version    WorkshopEstimateVersion?   @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_version_fkey")
+  workshop_estimate_version    WorkshopEstimateVersion?           @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_version_fkey")
   workshop_order_id            String?
-  workshop_order               WorkshopOrder?             @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_order_fkey")
+  workshop_order               WorkshopOrder?                     @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_order_fkey")
   customer_id                  String
-  customer                     Customer                   @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_customer_fkey")
+  customer                     Customer                           @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_customer_fkey")
   /// FK (tenant_id, privacy_template_version_id) and CHECK "signature_requests_privacy_subject_chk" (AUT-2732).
   privacy_template_version_id  String?
   privacy_template_version     PrivacyDeclarationTemplateVersion? @relation(fields: [tenant_id, privacy_template_version_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_privacy_version_fkey")
   channel                      SignatureRequestChannel
-  target_client_id             String?                    @db.Uuid
+  target_client_id             String?                            @db.Uuid
   recipient_email              String?
-  status                       SignatureRequestStatus     @default(PREPARING)
+  status                       SignatureRequestStatus             @default(PREPARING)
   cancel_reason                String?
   external_folder_id           String
   external_version_id          String?
@@ -8924,28 +8976,28 @@ model SignatureRequest {
   signed_pdf_sha256            String?
   evidence_key                 String?
   evidence_sha256              String?
-  dispatch_attempts            Int                        @default(0)
+  dispatch_attempts            Int                                @default(0)
   next_dispatch_at             DateTime?
   last_error_code              String?
   last_error_type              String?
   last_ack_status              String?
   last_acked_at                DateTime?
-  remind_count                 Int                        @default(0)
+  remind_count                 Int                                @default(0)
   last_reminded_at             DateTime?
   client_request_key           String?
   /// Last accepted manual refresh ("Status aktualisieren"); throttles to one per 30 s.
   last_refresh_requested_at    DateTime?
   /// The failed request this one replaces ("Erneut versuchen", "Neu senden"). Unique: replaced at most once.
   replaces_request_id          String?
-  replaces                     SignatureRequest?          @relation("SignatureRequestReplacement", fields: [tenant_id, replaces_request_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_replaces_fkey")
-  replaced_by                  SignatureRequest?          @relation("SignatureRequestReplacement")
+  replaces                     SignatureRequest?                  @relation("SignatureRequestReplacement", fields: [tenant_id, replaces_request_id], references: [tenant_id, id], onDelete: Restrict, map: "signature_requests_replaces_fkey")
+  replaced_by                  SignatureRequest?                  @relation("SignatureRequestReplacement")
   retain_until                 DateTime?
-  legal_hold                   Boolean                    @default(false)
-  row_version                  Int                        @default(0)
+  legal_hold                   Boolean                            @default(false)
+  row_version                  Int                                @default(0)
   created_by_user_id           String?
-  created_by_user              User?                      @relation("SignatureRequestCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
-  created_at                   DateTime                   @default(now())
-  updated_at                   DateTime                   @updatedAt
+  created_by_user              User?                              @relation("SignatureRequestCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_at                   DateTime                           @default(now())
+  updated_at                   DateTime                           @updatedAt
   events                       SignatureRequestEvent[]
   estimate_approvals           WorkshopEstimateApproval[]
   customer_consents            CustomerConsent[]
@@ -9019,14 +9071,14 @@ model PrivacyDeclarationTemplate {
 /// migration). pdf_bytes plus pdf_sha256 prove the exact text; pdf_file_name is kept so a fileTemplateId upload named
 /// ACP-DSE-<id>.pdf stays possible without a schema change (ADR-0049 §6.1).
 model PrivacyDeclarationTemplateVersion {
-  id                   String                       @id @default(uuid())
+  id                   String                         @id @default(uuid())
   tenant_id            String
-  tenant               Tenant                       @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "privacy_template_versions_tenant_fkey")
+  tenant               Tenant                         @relation(fields: [tenant_id], references: [id], onDelete: Restrict, map: "privacy_template_versions_tenant_fkey")
   template_id          String
-  template             PrivacyDeclarationTemplate   @relation(fields: [tenant_id, template_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_template_versions_template_fkey")
+  template             PrivacyDeclarationTemplate     @relation(fields: [tenant_id, template_id], references: [tenant_id, id], onDelete: Restrict, map: "privacy_template_versions_template_fkey")
   version_number       Int
-  status               PrivacyTemplateVersionStatus @default(DRAFT)
-  requires_resign      Boolean                      @default(false)
+  status               PrivacyTemplateVersionStatus   @default(DRAFT)
+  requires_resign      Boolean                        @default(false)
   notice_text_version  String
   consent_text_version String
   pdf_file_name        String
@@ -9034,17 +9086,17 @@ model PrivacyDeclarationTemplateVersion {
   pdf_sha256           String
   pdf_bytes            Bytes
   /// [{ pdf_field, kind: NOTICE | CONSENT | CONTROL | PREFILL, purpose?, channel?, required, text_snapshot }]
-  field_manifest       Json                         @default("[]")
+  field_manifest       Json                           @default("[]")
   /// Result of the last check: { ok, checked_at, issues: [{ code, field, message }] }
   validation_result    Json?
   published_at         DateTime?
   published_by_user_id String?
-  published_by_user    User?                        @relation("PrivacyTemplateVersionPublishedBy", fields: [published_by_user_id], references: [id], onDelete: SetNull)
+  published_by_user    User?                          @relation("PrivacyTemplateVersionPublishedBy", fields: [published_by_user_id], references: [id], onDelete: SetNull)
   retired_at           DateTime?
   created_by_user_id   String?
-  created_by_user      User?                        @relation("PrivacyTemplateVersionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
-  created_at           DateTime                     @default(now())
-  updated_at           DateTime                     @updatedAt
+  created_by_user      User?                          @relation("PrivacyTemplateVersionCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_at           DateTime                       @default(now())
+  updated_at           DateTime                       @updatedAt
   signature_requests   SignatureRequest[]
   notice_receipts      CustomerPrivacyNoticeReceipt[]
 
@@ -9182,4 +9234,126 @@ model EInvoiceRecipientRequirement {
   @@unique([tenant_id, legal_entity_id, customer_id])
   @@index([tenant_id, customer_id])
   @@map("e_invoice_recipient_requirements")
+}
+
+/// AUT-4354 (ADR-0056): source of the price of a document line.
+enum PriceSource {
+  MANUAL
+  PACKAGE
+  GROUP_RULE
+  COMMON_PRICE
+}
+
+enum PartsPriceBasis {
+  SALES_PRICE
+  COST
+  PRICE_LIST
+}
+
+enum PartsPriceRangeBasis {
+  COST
+  SALES_PRICE
+}
+
+model PartsGroup {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenant_id String
+  tenant    Tenant           @relation(fields: [tenant_id], references: [id])
+  code      String
+  name      String
+  is_active Boolean          @default(true)
+  items     CatalogItem[]
+  rules     PartsPriceRule[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_groups")
+}
+
+model PartsPriceList {
+  id        String               @id @default(uuid()) @db.Uuid
+  tenant_id String
+  tenant    Tenant               @relation(fields: [tenant_id], references: [id])
+  code      String
+  name      String
+  is_active Boolean              @default(true)
+  items     PartsPriceListItem[]
+  rules     PartsPriceRule[]
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_price_lists")
+}
+
+model PartsPriceListItem {
+  id              String         @id @default(uuid()) @db.Uuid
+  tenant_id       String
+  tenant          Tenant         @relation(fields: [tenant_id], references: [id])
+  price_list_id   String         @db.Uuid
+  price_list      PartsPriceList @relation(fields: [tenant_id, price_list_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id String
+  catalog_item    CatalogItem    @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade)
+  price           Decimal        @db.Decimal(10, 2)
+  valid_from      DateTime       @db.Date
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([tenant_id, price_list_id, catalog_item_id, valid_from])
+  @@index([tenant_id, catalog_item_id])
+  @@map("parts_price_list_items")
+}
+
+model PartsPriceGroup {
+  id                 String            @id @default(uuid()) @db.Uuid
+  tenant_id          String
+  tenant             Tenant            @relation(fields: [tenant_id], references: [id])
+  code               String
+  name               String
+  is_active          Boolean           @default(true)
+  is_default         Boolean           @default(false)
+  rules              PartsPriceRule[]
+  customers          Customer[]
+  cost_bearer_payers CostBearerPayer[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_price_groups")
+}
+
+model PartsPriceRule {
+  id               String                @id @default(uuid()) @db.Uuid
+  tenant_id        String
+  tenant           Tenant                @relation(fields: [tenant_id], references: [id])
+  group_id         String                @db.Uuid
+  group            PartsPriceGroup       @relation(fields: [tenant_id, group_id], references: [tenant_id, id], onDelete: Cascade)
+  sequence         Int
+  name             String
+  brand_id         Int?
+  brand            Brand?                @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Restrict)
+  parts_group_id   String?               @db.Uuid
+  parts_group      PartsGroup?           @relation(fields: [tenant_id, parts_group_id], references: [tenant_id, id], onDelete: Restrict)
+  revenue_group_id Int?
+  revenue_group    RevenueGroup?         @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  range_basis      PartsPriceRangeBasis?
+  range_min        Decimal?              @db.Decimal(10, 2)
+  range_max        Decimal?              @db.Decimal(10, 2)
+  valid_from       DateTime?             @db.Date
+  valid_to         DateTime?             @db.Date
+  basis            PartsPriceBasis
+  price_list_id    String?               @db.Uuid
+  price_list       PartsPriceList?       @relation(fields: [tenant_id, price_list_id], references: [tenant_id, id], onDelete: Restrict)
+  markup_percent   Decimal               @default(0) @db.Decimal(7, 2)
+  discount_percent Decimal               @default(0) @db.Decimal(5, 2)
+  is_active        Boolean               @default(true)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([tenant_id, group_id, sequence])
+  @@map("parts_price_rules")
 }

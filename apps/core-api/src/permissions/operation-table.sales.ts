@@ -589,6 +589,38 @@ export const SALES_OPERATIONS: OperationTable = {
   'MarginRuleController.update': op('margin_rule.update', ADMINS, 'tenant'),
   'MarginRuleController.patch': op('margin_rule.update', ADMINS, 'tenant'),
   'MarginRuleController.delete': op('margin_rule.delete', ADMINS, 'tenant'),
+  // AUT-4354: resolving follows creating a document; reading follows customers and parts, writing is admin-only.
+  'PartsPricingController.resolve': op(
+    'invoice.draft.create',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'PartsPricingController.preview': op(
+    'margin_rule.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'PartsPricingController.listGroups': op(
+    'margin_rule.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'PartsPricingController.listPartGroups': op(
+    'margin_rule.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'PartsPricingController.listPriceLists': op(
+    'margin_rule.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'PartsPricingController.createGroup': op('margin_rule.create', ADMINS, 'tenant'),
+  'PartsPricingController.updateGroup': op('margin_rule.update', ADMINS, 'tenant'),
+  'PartsPricingController.createPartGroup': op('margin_rule.create', ADMINS, 'tenant'),
+  'PartsPricingController.updatePartGroup': op('margin_rule.update', ADMINS, 'tenant'),
+  'PartsPricingController.createPriceList': op('margin_rule.create', ADMINS, 'tenant'),
+  'PartsPricingController.updatePriceList': op('margin_rule.update', ADMINS, 'tenant'),
   'CustomerController.create': op(
     'customer.create',
     BACK_OFFICE_DEMO,
