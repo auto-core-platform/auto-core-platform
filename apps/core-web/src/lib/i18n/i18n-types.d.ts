@@ -21,6 +21,8 @@ import type pdf from '../../../../../locales/de/pdf.json'
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'common'
+    // i18next 27 turns this on by default; our typed wrappers pass dynamic keys, so keep the v26 types.
+    strictInterpolationChecks: false
     resources: {
       common: typeof common
       nav: typeof nav
