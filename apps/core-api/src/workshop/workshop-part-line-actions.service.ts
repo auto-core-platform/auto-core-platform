@@ -21,7 +21,7 @@ import { returnStagedLineQuantity } from './workshop-part-return-staged.js';
 import type { ReturnStagedPartLineDto } from './dto/return-staged-part-line.dto.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
-import { releaseEmptyPlannedOrderTote } from './workshop-planned-tote-release.js';
+import { releaseEmptyOrderTote } from './workshop-order-tote.js';
 import {
   writePartLineAudit,
   writePartReturnOrderAudit,
@@ -156,6 +156,7 @@ export class WorkshopPartLineActionsService {
         siteId,
         lineItemId: line.id,
         taskId,
+        orderId,
         ledger: this.ledger,
         valuation: this.valuation,
         returnLocationId,
@@ -244,9 +245,7 @@ export class WorkshopPartLineActionsService {
         stillNeeded: dto.stillNeeded,
         ledger: this.ledger,
       });
-      if (isPlanned) {
-        await releaseEmptyPlannedOrderTote(tx, tenantId, orderId);
-      }
+      await releaseEmptyOrderTote(tx, tenantId, orderId);
 
       await writePartLineAudit(tx, {
         tenantId,
