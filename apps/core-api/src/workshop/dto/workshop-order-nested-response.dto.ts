@@ -205,6 +205,14 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty()
   unitPrice!: number;
 
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'Set when the unit price is above 0 but below the purchase price (AUT-4066).',
+  })
+  belowCost?: boolean;
+
   @ApiProperty({ type: Number, required: false, nullable: true })
   grossUnitPrice?: number | null;
 

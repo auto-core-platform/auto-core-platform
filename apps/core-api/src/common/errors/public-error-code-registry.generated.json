@@ -6550,6 +6550,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NO_BILLABLE_LINES": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_ODOMETER_LOWER": {
       "public": true,
       "params": [

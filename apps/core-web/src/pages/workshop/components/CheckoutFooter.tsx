@@ -152,7 +152,11 @@ function CheckoutPanel({
       <div onBlur={(event) => event.target.matches('input') && summaryProps.onCommitDiscounts?.()}>
         <CheckoutSummary
           {...summaryProps}
-          issueBlocked={draftBlockReason?.step === 'issue' ? draftBlockReason.kind : summaryProps.issueBlocked}
+          issueBlocked={
+            draftBlockReason?.step === 'issue' || draftBlockReason?.kind === 'noLines'
+              ? draftBlockReason.kind
+              : summaryProps.issueBlocked
+          }
         />
       </div>
     </div>

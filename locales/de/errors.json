@@ -1491,6 +1491,7 @@
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
     "WORKSHOP_ORDER_NOT_INVOICED": "Nachberechnen geht nur bei einem verrechneten Auftrag.",
     "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
+    "WORKSHOP_ORDER_NO_BILLABLE_LINES": "Der Auftrag hat keine Position zum Verrechnen. Zuerst eine Position anlegen.",
     "WORKSHOP_ORDER_ODOMETER_LOWER": "Der Kilometerstand liegt unter dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": "Rechnung erst möglich, wenn alle Teile-Arbeiten abgeschlossen sind.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "Für dieses Fahrzeug ist heute keine Paketversion gültig.",

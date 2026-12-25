@@ -1942,6 +1942,9 @@
     "issueBlockedOpenTasks_one": "Ausstellen erst, wenn alle Aufgaben erledigt sind (1 offen)",
     "issueBlockedOpenTasks_other": "Ausstellen erst, wenn alle Aufgaben erledigt sind ({{count}} offen)",
     "issueBlockedNotCompleted": "Ausstellen erst, wenn der Auftrag abgeschlossen ist",
+    "unpricedLines_one": "{{count}} Position ohne Preis",
+    "unpricedLines_other": "{{count}} Positionen ohne Preis",
+    "draftDisabledNoLines": "Keine Position zum Verrechnen",
     "issueDisabledOpenTasks": "Offene Aufgaben zuerst erledigen",
     "issueDisabledNotCompleted": "Auftrag zuerst abschließen",
     "openTask": "Aufgabe öffnen",
@@ -2679,6 +2682,9 @@
     "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
     "deleteLineAria": "Position {{name}} entfernen",
     "newQtyAria": "Menge der neuen Position",
+    "noPrice": "Ohne Preis",
+    "belowCost": "Unter Einkaufspreis",
+    "newPriceAria": "Einzelpreis der neuen Position",
     "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
     "addNeedsItem": "Erst eine Position wählen",
     "limit": {
@@ -3872,6 +3878,8 @@
     "customerIncomplete": "Kundendaten unvollständig: {{fields}}",
     "addAddress": "Adresse ergänzen",
     "openCustomer": "Kunde öffnen",
+    "zeroTotal": "Rechnung über € 0,00 ausstellen",
+    "zeroTotalMissing": "Erst € 0,00 bestätigen",
     "loanerOut": "Ersatzwagen noch draußen. Jetzt trotzdem verrechnen?"
   },
   "dashboard": {

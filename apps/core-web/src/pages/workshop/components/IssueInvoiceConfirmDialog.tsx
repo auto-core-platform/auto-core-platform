@@ -12,6 +12,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { useZeroTotalConfirm } from '../hooks/useZeroTotalConfirm'
+import { UnpricedLinesNote } from './UnpricedLinesNote'
+import { unpricedInvoiceLines } from './unpriced-lines'
 import { InvoiceNumberSettingsLink } from '@/components/sales/InvoiceNumberSettingsLink'
 import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { formatCurrency } from '@/lib/utils'
@@ -59,6 +64,22 @@ function SummaryRow({ label, value, strong }: { label: string; value: string; st
   )
 }
 
+const ZERO_REASON_ID = 'issue-confirm-zero-reason'
+
+function ZeroTotalConfirm({ confirmed, onChange }: { confirmed: boolean; onChange: (value: boolean) => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <label className='flex min-h-11 items-center gap-2 text-sm font-medium'>
+      <Checkbox
+        checked={confirmed}
+        onCheckedChange={(value) => onChange(value === true)}
+        data-testid='issue-confirm-zero-total'
+      />
+      {t('issueConfirm.zeroTotal')}
+    </label>
+  )
+}
+
 /** Summary and confirmation before the final invoice number is assigned from the checkout. */
 export function IssueInvoiceConfirmDialog({
   open,
@@ -73,6 +94,8 @@ export function IssueInvoiceConfirmDialog({
 }: IssueInvoiceConfirmDialogProps) {
   const { t } = useTranslation(['workshop', 'common', 'customers'])
   const customerId = invoice?.customer?.id
+  const zero = useZeroTotalConfirm(open, totals.gross)
+  const zeroReason = zero.missing ? t('workshop:issueConfirm.zeroTotalMissing') : null
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !isIssuing && onCancel()}>
       <AlertDialogContent>
@@ -89,6 +112,8 @@ export function IssueInvoiceConfirmDialog({
           <SummaryRow label={t('workshop:checkoutSummary.vat')} value={formatCurrency(totals.tax)} />
           <SummaryRow label={t('workshop:estimateList.columns.total')} value={formatCurrency(totals.gross)} strong />
         </dl>
+        <UnpricedLinesNote lines={unpricedInvoiceLines(invoice)} testId='issue-confirm-unpriced-lines' />
+        {zero.isZero && <ZeroTotalConfirm confirmed={zero.confirmed} onChange={zero.setConfirmed} />}
         {loanerStatus === 'HANDED_OVER' && (
           <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
         )}
@@ -121,16 +146,20 @@ export function IssueInvoiceConfirmDialog({
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>
             {t('common:actions.cancel')}
           </AlertDialogCancel>
-          <Button
-            type='button'
-            className='max-sm:min-h-11'
-            disabled={isIssuing}
-            aria-busy={isIssuing}
-            onClick={onConfirm}
-          >
-            {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
-            {t('workshop:checkoutSummary.issue')}
-          </Button>
+          <div className='flex flex-col gap-1'>
+            <Button
+              type='button'
+              className='max-sm:min-h-11'
+              disabled={isIssuing || zero.missing}
+              aria-busy={isIssuing}
+              aria-describedby={disabledReasonDescribedBy(ZERO_REASON_ID, zeroReason)}
+              onClick={onConfirm}
+            >
+              {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
+              {t('workshop:checkoutSummary.issue')}
+            </Button>
+            <DisabledReason id={ZERO_REASON_ID} reason={zeroReason} className='text-center' />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

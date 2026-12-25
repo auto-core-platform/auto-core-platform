@@ -1,0 +1,96 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as workshopApi from '@/api/workshop'
+import * as laborApi from '@/api/labor'
+import { initI18n } from '@/lib/i18n'
+import { deWorkshop } from '@/test/de-workshop'
+import { TaskLineItemEditor, type TaskLineItem } from './TaskLineItemEditor'
+
+const tle = deWorkshop.taskLineEditor
+
+vi.mock('@/api/workshop')
+vi.mock('@/api/labor')
+
+const feeLine: TaskLineItem = {
+  id: 'l1', type: 'FEE', itemNo: 'Altöl', description: 'Altöl', qty: 1, unitPrice: 5,
+}
+
+function renderEditor(lineItems: TaskLineItem[] = []) {
+  const onChange = vi.fn()
+  render(
+    <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={lineItems} readOnly={false} onLineItemsChange={onChange} />,
+  )
+  return onChange
+}
+
+function chooseFreeTextFee(text = 'Altöl') {
+  fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: text } })
+  act(() => vi.advanceTimersByTime(300))
+  fireEvent.click(screen.getByText(`„${text}“ als Gebühr hinzufügen`))
+  act(() => vi.advanceTimersByTime(50))
+  return screen.getByLabelText<HTMLInputElement>(tle.newPriceAria)
+}
+
+const add = () => fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+describe('TaskLineItemEditor prices (AUT-4066)', () => {
+  beforeEach(async () => {
+    await initI18n()
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    vi.mocked(workshopApi.useCatalogSearch).mockReturnValue({ data: { labor: [], parts: [] }, isFetching: false } as never)
+    vi.mocked(laborApi.useLaborOperation).mockReturnValue({ data: null, isFetching: false } as never)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('WHEN a free-text line is chosen THEN the empty price field has the focus', () => {
+    renderEditor()
+    const price = chooseFreeTextFee()
+    expect(price).toHaveValue('')
+    expect(price).toHaveFocus()
+  })
+
+  it('WHEN a price is typed and Enter pressed THEN the line carries it', () => {
+    const onChange = renderEditor()
+    const price = chooseFreeTextFee()
+    fireEvent.change(price, { target: { value: '12,50' } })
+    fireEvent.keyDown(price, { key: 'Enter' })
+    expect(onChange.mock.calls[0]![0]).toMatchObject([{ type: 'FEE', unitPrice: 12.5 }])
+  })
+
+  it('WHEN the price stays empty THEN the line is added free of charge', () => {
+    const onChange = renderEditor()
+    chooseFreeTextFee()
+    add()
+    expect(onChange.mock.calls[0]![0]).toMatchObject([{ unitPrice: 0 }])
+  })
+
+  it('WHEN the price is unreadable THEN an error shows and nothing is added', () => {
+    const onChange = renderEditor()
+    fireEvent.change(chooseFreeTextFee(), { target: { value: 'abc' } })
+    add()
+    expect(screen.getByRole('alert')).toHaveTextContent(tle.error.notANumber)
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the same text is added with another price THEN it becomes its own line', () => {
+    const onChange = renderEditor([feeLine])
+    fireEvent.change(chooseFreeTextFee(), { target: { value: '8' } })
+    add()
+    expect(onChange.mock.calls[0]![0]).toMatchObject([{ qty: 1, unitPrice: 5 }, { qty: 1, unitPrice: 8 }])
+  })
+
+  it('WHEN a line is at 0 or below cost THEN its row says so, without the purchase price', () => {
+    renderEditor([
+      { ...feeLine, unitPrice: 0 },
+      { id: 'l2', type: 'PART', itemNo: 'OF-1', description: 'Ölfilter', qty: 1, unitPrice: 1, belowCost: true },
+      { ...feeLine, id: 'l3', itemNo: 'ok' },
+    ])
+    expect(screen.getAllByText(tle.noPrice)).toHaveLength(1)
+    expect(screen.getAllByText(tle.belowCost)).toHaveLength(1)
+  })
+})

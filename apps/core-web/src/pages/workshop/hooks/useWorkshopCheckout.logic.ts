@@ -1,4 +1,5 @@
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
+import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
@@ -66,17 +67,33 @@ export interface OpenCheckoutTask {
 export type DraftBlockReason = (
   | { kind: 'openTasks'; tasks: OpenCheckoutTask[] }
   | { kind: 'notCompleted' }
+  | { kind: 'noLines' }
 ) & {
   /** Set when it blocks issuing an existing draft instead of creating one. */
   step?: 'issue'
 }
 
+type CheckoutTask = {
+  id: string
+  title: string
+  status: string
+  lineItems?: Array<{ partExecutionStatus?: string | null }>
+}
+
 export function getDraftBlockReason(params: {
   orderStatus?: string
   activeInvoiceId: string | null
-  tasks: Array<{ id: string; title: string; status: string }>
+  tasks: CheckoutTask[]
 }): DraftBlockReason | null {
-  return params.activeInvoiceId ? null : orderNotCompletedReason(params.orderStatus, params.tasks)
+  if (params.activeInvoiceId) return null
+  return orderNotCompletedReason(params.orderStatus, params.tasks) ?? noLinesReason(params.orderStatus, params.tasks)
+}
+
+/** AUT-4066: a finished order without a line cannot be invoiced; the server answers the same way. */
+function noLinesReason(orderStatus: string | undefined, tasks: CheckoutTask[]): DraftBlockReason | null {
+  if (orderStatus !== 'COMPLETED') return null
+  const allEmpty = tasks.every((task) => task.lineItems && withoutCancelledLineItems(task.lineItems).length === 0)
+  return allEmpty ? { kind: 'noLines' } : null
 }
 
 /** AUT-4051: a draft exists but the order was reopened, e.g. by a task added afterwards. */
@@ -95,7 +112,7 @@ export function getCheckoutBlockReason(params: {
   orderStatus?: string
   activeInvoiceId: string | null
   invoiceStatus: string | null
-  tasks: Array<{ id: string; title: string; status: string }>
+  tasks: CheckoutTask[]
 }): DraftBlockReason | null {
   return params.activeInvoiceId ? getIssueBlockReason(params) : getDraftBlockReason(params)
 }

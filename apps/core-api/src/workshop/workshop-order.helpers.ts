@@ -246,8 +246,29 @@ function onOrderQuantityField(line: LineWithReservations) {
 }
 
 type LineWithCatalogItem = {
-  catalog_item?: { ean: string | null; unit: string } | null;
+  catalog_item?: {
+    ean: string | null;
+    unit: string;
+    cost_price?: Prisma.Decimal | null;
+  } | null;
 };
+
+/**
+ * AUT-4066: the line is priced under its purchase price. Only the flag leaves the server, never the price.
+ * A price of 0 is left to the "without price" hint.
+ */
+function belowCostField(
+  line: LineWithCatalogItem & {
+    unit_price: Prisma.Decimal | number;
+    cost_price_est?: Prisma.Decimal | null;
+  },
+) {
+  const cost = line.catalog_item?.cost_price ?? line.cost_price_est;
+  const price = new Prisma.Decimal(line.unit_price);
+  return cost != null && price.gt(0) && price.lt(cost)
+    ? { belowCost: true }
+    : {};
+}
 
 /** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
 function catalogItemFields(line: LineWithCatalogItem) {
@@ -357,6 +378,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               line as Parameters<typeof blocksCompletionField>[0],
             ),
             unitPrice: Number(line.unit_price),
+            ...belowCostField(line),
             ...(line.gross_unit_price != null
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),

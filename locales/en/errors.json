@@ -1491,6 +1491,7 @@
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": "This job is no longer open. Estimates are sent only for open jobs.",
     "WORKSHOP_ORDER_NOT_INVOICED": "Only an invoiced order can be billed additionally.",
     "WORKSHOP_ORDER_NOT_OPEN": "Waiting tasks can only be resumed while the order is open.",
+    "WORKSHOP_ORDER_NO_BILLABLE_LINES": "This order has no line to invoice. Add a line first.",
     "WORKSHOP_ORDER_ODOMETER_LOWER": "Odometer is below the last reading ({{lastOdometer}} km). Please confirm.",
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": "An invoice needs all part work to be finished.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "No package version is valid for this vehicle today.",
