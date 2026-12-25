@@ -191,6 +191,35 @@ describe('buildInvoiceDocument', () => {
     expect(blocks).not.toContain('Umsatzsteuer');
   });
 
+  it.each([
+    ['with a trade-in', true],
+    ['without a trade-in', false],
+  ])('AUT-3583: shows the amount due below the gross %s', (_label, tradeIn) => {
+    const blocks = JSON.stringify(
+      blocksOf(
+        dach({
+          tax_mode: 'MARGIN_SCHEME',
+          ...(tradeIn
+            ? {
+                in_kind_offset: {
+                  description: 'Trade-in Skoda',
+                  amount: '27.00',
+                },
+              }
+            : {}),
+        }),
+      ),
+    );
+
+    for (const text of [
+      'Anrechnung Inzahlungnahme: Trade-in Skoda',
+      'Zahlbetrag',
+      '93,00',
+    ]) {
+      expect(blocks.includes(text)).toBe(tradeIn);
+    }
+  });
+
   it('omits the margin note on a standard invoice', () => {
     expect(blocksOf(dach())).not.toContain('§ 25a');
   });

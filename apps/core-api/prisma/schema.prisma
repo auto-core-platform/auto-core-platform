@@ -683,6 +683,8 @@ enum PaymentMethod {
   CREDIT_REFUND
   /// AUT-2945: offset of customer credit against an open invoice (negative row on the source, positive row on the target, same credit_offset_group_id).
   CREDIT_OFFSET
+  /// AUT-3583: the trade-in car taken as part payment of a vehicle sale. Settles the invoice, is not money.
+  TRADE_IN_OFFSET
 }
 
 enum FiscalReceiptState {

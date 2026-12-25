@@ -16943,7 +16943,7 @@ export interface components {
             previous: components["schemas"]["DashboardRevenuePeriodDto"];
         };
         /** @enum {string} */
-        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET";
+        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET";
         PaymentJournalRowDto: {
             /** @description Unique per row, also for reversal rows. */
             id: string;

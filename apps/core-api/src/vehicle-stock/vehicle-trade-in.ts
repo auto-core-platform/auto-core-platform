@@ -8,9 +8,9 @@ import { Prisma } from '@prisma/client';
 /**
  * Trade-in netting for vehicle sales (AUT-443, phase B).
  *
- * The allowance is the value the dealer credits the buyer for their own car. It reduces the
- * cash billed on the sale invoice and is the purchase price (cost basis) of the trade-in
- * VehiclePurchase. Margin VAT is still computed on the full sale price: the trade-in value is
+ * The allowance is the value the dealer credits the buyer for their own car. It reduces what is
+ * still open on the sale invoice, not the invoice total, and is the purchase price (cost basis) of
+ * the trade-in VehiclePurchase. Margin VAT is still computed on the full sale price: the trade-in value is
  * part of the consideration for the sold vehicle (see vehicle-sale.service finalize).
  */
 
@@ -64,7 +64,7 @@ export function assertValidTradeInAllowance(
   }
 }
 
-/** Cash amount billed after the trade-in allowance; the full sale price when there is no trade-in. */
+/** Amount still to pay after the trade-in allowance; the full sale price when there is no trade-in. */
 export function netAmountDue(
   salePrice: Prisma.Decimal,
   allowance: Prisma.Decimal | null,
@@ -81,6 +81,18 @@ export function tradeInLineDescription(vehicle: {
   return `Trade-in ${vehicle.year} ${vehicle.make} ${vehicle.model} VIN ${vehicle.vin ?? ''}`.trim();
 }
 
+/** The trade-in as it is frozen on the invoice snapshot and printed below the total. */
+export function tradeInOffset(
+  purchase: Parameters<typeof tradeInLineDescription>[0] & {
+    purchase_price: Prisma.Decimal;
+  },
+) {
+  return {
+    description: tradeInLineDescription(purchase),
+    amount: purchase.purchase_price,
+  };
+}
+
 export type MarginSaleInvoiceLine = {
   description: string;
   quantity: Prisma.Decimal;
@@ -92,49 +104,23 @@ export type MarginSaleInvoiceLine = {
 };
 
 /**
- * Invoice lines for a margin-scheme vehicle sale. The trade-in credit is a negative line in the
- * same tax mode and revenue group, so the lines always sum to the amount billed.
+ * The invoice line of a margin-scheme vehicle sale, always at the full sale price: a trade-in is a
+ * part payment (§ 10 Abs. 2 UStG), so it settles the invoice instead of lowering it.
  */
 export function buildMarginSaleInvoiceLines(input: {
   vehicleDescription: string;
   salePrice: Prisma.Decimal;
   taxRate: Prisma.Decimal;
   revenueGroup: RevenueGroupRef | null;
-  tradeIn: { description: string; allowance: Prisma.Decimal } | null;
 }): MarginSaleInvoiceLine[] {
-  const lines: MarginSaleInvoiceLine[] = [
-    buildLine({
+  return [
+    {
       description: input.vehicleDescription,
-      amount: input.salePrice,
-      taxRate: input.taxRate,
-      revenueGroup: input.revenueGroup,
-    }),
+      quantity: new Prisma.Decimal(1),
+      unit_price: input.salePrice,
+      tax_rate: input.taxRate,
+      line_total: input.salePrice,
+      ...revenueGroupColumns(input.revenueGroup),
+    },
   ];
-  if (input.tradeIn) {
-    lines.push(
-      buildLine({
-        description: input.tradeIn.description,
-        amount: input.tradeIn.allowance.negated(),
-        taxRate: input.taxRate,
-        revenueGroup: input.revenueGroup,
-      }),
-    );
-  }
-  return lines;
-}
-
-function buildLine(input: {
-  description: string;
-  amount: Prisma.Decimal;
-  taxRate: Prisma.Decimal;
-  revenueGroup: RevenueGroupRef | null;
-}): MarginSaleInvoiceLine {
-  return {
-    description: input.description,
-    quantity: new Prisma.Decimal(1),
-    unit_price: input.amount,
-    tax_rate: input.taxRate,
-    line_total: input.amount,
-    ...revenueGroupColumns(input.revenueGroup),
-  };
 }

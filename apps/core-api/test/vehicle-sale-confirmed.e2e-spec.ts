@@ -175,6 +175,7 @@ describe('AUT-4398 vehicle sale finalize against the confirmed draft (e2e)', () 
       trade_in: { vin: tradeInVin.toLowerCase(), allowance: 2000 },
     }).expect(201);
 
-    expect(Number(res.body.invoice.total_gross)).toBe(5300);
+    // AUT-3583: the invoice carries the full price; the trade-in is a part payment.
+    expect(Number(res.body.invoice.total_gross)).toBe(7300);
   });
 });

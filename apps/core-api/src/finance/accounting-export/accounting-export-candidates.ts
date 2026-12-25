@@ -23,6 +23,7 @@ import {
 import { readSnapshotDocumentFacts as documentFacts } from './accounting-export-document-facts.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import {
+  invoiceLineGrosses,
   marginDocumentIssue,
   marginLineIssue,
   marginSchemeAvailability,
@@ -278,7 +279,7 @@ export function collectBlockersForInvoice(
     notSupportedMessage:
       'Margin-scheme invoices are not supported by the active export profile.',
     margin: snapshot.margin,
-    lineGrosses: snapshot.items.map((line) => line.gross),
+    lineGrosses: invoiceLineGrosses(snapshot),
     tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {

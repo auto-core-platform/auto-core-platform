@@ -23,7 +23,8 @@ import {
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
-import { netAmountDue } from './vehicle-trade-in.js';
+import { netAmountDue, tradeInOffset } from './vehicle-trade-in.js';
+import { settleWithTradeIn } from './vehicle-sale-trade-in-settlement.js';
 import { daysInStock } from './vehicle-stock-reports.math.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -263,7 +264,7 @@ export class VehicleSaleFinalizeService {
     return { sale, persistedSiteId, commitmentContext, invoiceDate, figures };
   }
 
-  /** Writes the margin invoice with its snapshot and number, netting an attached trade-in. */
+  /** Writes the margin invoice with its snapshot and number; an attached trade-in settles part of it. */
   private async writeMarginInvoice(
     tx: Prisma.TransactionClient,
     id: string,
@@ -299,8 +300,6 @@ export class VehicleSaleFinalizeService {
         dueDate,
         figures,
         salePrice: sale.sale_price,
-        amountDue,
-        tradeIn,
         revenueGroup:
           (await loadDefaultRevenueGroups(tx, tenantId)).vehicle_margin ?? null,
       }),
@@ -315,7 +314,7 @@ export class VehicleSaleFinalizeService {
       margin: figures.margin,
       commitmentContext,
       lockInvoiceRow: false,
-      inKindCredit: tradeIn?.purchase_price,
+      inKindOffset: tradeIn ? tradeInOffset(tradeIn) : undefined,
     });
     await assertEInvoiceIssuanceAllowed(tx, {
       tenantId,
@@ -335,7 +334,20 @@ export class VehicleSaleFinalizeService {
       invoice.id,
       prepared,
     );
+    let status = invoice.status;
     if (tradeIn) {
+      status = await settleWithTradeIn(tx, {
+        tenantId,
+        invoiceId: invoice.id,
+        ownership: commitmentContext.ownership,
+        recordedByUserId: await findAuditActorId(
+          tx,
+          this.tenantContext,
+          tenantId,
+        ),
+        allowance: tradeIn.purchase_price,
+        amountDue,
+      });
       await this.recordTradeInNettedAudit(tx, tenantId, posted.id, {
         invoiceId: invoice.id,
         invoiceNumber,
@@ -346,7 +358,12 @@ export class VehicleSaleFinalizeService {
       });
     }
 
-    return { posted, invoice, invoiceNumber, prepared };
+    return {
+      posted,
+      invoice: { ...invoice, status },
+      invoiceNumber,
+      prepared,
+    };
   }
 
   /**
