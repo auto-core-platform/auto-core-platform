@@ -67,8 +67,6 @@ test.describe('Cash registers setup (AUT-4488)', () => {
   test('WHEN FinanzOnline does not confirm the start receipt THEN the register takes no payment and says why', async ({
     page,
   }, testInfo) => {
-    const attach = async (name: string) =>
-      testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
     const register = {
       id: 'register-1',
       siteId: SITE.id,
@@ -122,23 +120,35 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     await dialog.getByLabel(t.finanzOnline.participantId).fill('123456789012')
     await dialog.getByLabel(t.finanzOnline.userId).fill('kassauser')
     await dialog.getByLabel(t.finanzOnline.pin).fill('geheim-pin')
-    await attach('finanzonline-user-dialog-de-375')
+    await testInfo.attach('finanzonline-user-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await dialog.getByRole('button', { name: t.finanzOnline.send }).tap()
     await expect(dialog).toBeHidden()
 
     await page.getByRole('button', { name: t.setUp }).tap()
     await expect(page.getByText(t.startCheck.failed)).toBeVisible()
-    await attach('cash-register-at-check-failed-de-375')
+    await testInfo.attach('cash-register-at-check-failed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     await page.getByRole('button', { name: t.receipt.open }).tap()
     await expect(dialog.getByText(t.receipt.type.INITIALIZATION)).toBeVisible()
     await expect(dialog.getByText(t.receipt.result.FAILED)).toBeVisible()
-    await attach('register-receipts-dialog-de-375')
+    await testInfo.attach('register-receipts-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
 
     await page.getByRole('button', { name: t.decommission }).tap()
     await expect(page.getByRole('alertdialog')).toBeVisible()
-    await attach('cash-register-decommission-dialog-de-375')
+    await testInfo.attach('cash-register-decommission-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
