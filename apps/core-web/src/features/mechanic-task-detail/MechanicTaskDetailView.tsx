@@ -89,7 +89,11 @@ export function MechanicTaskDetailView({
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 
-  const dialogSend = useFindingSendSequence(submitFinding.reportText, lifecycle.handleComplete);
+  const dialogSend = useFindingSendSequence({
+    reportText: submitFinding.reportText,
+    sendPending: submitFinding.submitFindingPending,
+    finishTask: lifecycle.handleComplete,
+  });
 
   const hasChecklist = hasInspectionChecklist(task);
 
@@ -243,7 +247,7 @@ export function MechanicTaskDetailView({
         taskId={task.taskId}
         notesValue={diagnostics.notesValue}
         sentText={submitFinding.sentText}
-        reportPending={submitFinding.submitFindingPending || dialogSend.busy}
+        reportPending={dialogSend.busy}
         uploading={mediaUpload.uploadState === "uploading"}
         onReport={dialogSend.report}
         unsentFileCount={mediaUpload.attachedMediaIds.length}
