@@ -4,6 +4,10 @@
  * extensions, no gross invoicing elements and no CategoryTradeTax.
  */
 import { Prisma } from '@prisma/client';
+import {
+  type EInvoiceCreditNoteInput,
+  projectCreditNote,
+} from './einvoice-credit-note.js';
 import { EInvoiceMappingError } from './einvoice-mapping.error.js';
 import type { EInvoiceProfile } from './einvoice-profile.registry.js';
 import {
@@ -119,6 +123,23 @@ const vat = (rate: string) => [
   leaf('ram:RateApplicablePercent', decimal(rate)),
 ];
 
+/**
+ * The difference between price times quantity and the line net. Negative only where a partial credit
+ * takes a rounded share of the original line, which makes it a charge.
+ */
+function lineAdjustment(allowance: string): Xml {
+  const amount = new Prisma.Decimal(allowance);
+  if (amount.isZero()) return '';
+  const charge = amount.isNegative();
+  return node(
+    'ram:SpecifiedTradeAllowanceCharge',
+    node('ram:ChargeIndicator', leaf('udt:Indicator', String(charge))),
+    leaf('ram:ActualAmount', amount.abs().toFixed(2)),
+    // UNTDID 5189 95: discount; UNTDID 7161 ZZZ: mutually defined.
+    leaf('ram:ReasonCode', charge ? 'ZZZ' : '95'),
+  );
+}
+
 function lineItem(line: EInvoiceLine): Xml {
   const unit = { unitCode: line.unitCode };
   return node(
@@ -144,15 +165,7 @@ function lineItem(line: EInvoiceLine): Xml {
         leaf('ram:TypeCode', 'VAT'),
         ...vat(line.taxRate),
       ),
-      new Prisma.Decimal(line.allowance).isZero()
-        ? ''
-        : node(
-            'ram:SpecifiedTradeAllowanceCharge',
-            node('ram:ChargeIndicator', leaf('udt:Indicator', 'false')),
-            leaf('ram:ActualAmount', line.allowance),
-            // UNTDID 5189: discount.
-            leaf('ram:ReasonCode', '95'),
-          ),
+      lineAdjustment(line.allowance),
       node(
         'ram:SpecifiedTradeSettlementLineMonetarySummation',
         leaf('ram:LineTotalAmount', line.net),
@@ -224,8 +237,29 @@ function headerSettlement(document: EInvoiceDocument): Xml {
       leaf('ram:GrandTotalAmount', totals.grand),
       leaf('ram:DuePayableAmount', totals.due),
     ),
+    correctionReference(document.correction),
   );
 }
+
+/** BG-3 with BT-25 and BT-26. */
+function correctionReference(correction: EInvoiceDocument['correction']): Xml {
+  if (!correction) return '';
+  return node(
+    'ram:InvoiceReferencedDocument',
+    leaf('ram:IssuerAssignedID', correction.number),
+    node(
+      'ram:FormattedIssueDateTime',
+      leaf('qdt:DateTimeString', correction.date.replaceAll('-', ''), {
+        format: '102',
+      }),
+    ),
+  );
+}
+
+/** Only a credit note uses it, so that invoice bytes stay as they were. */
+const QUALIFIED_NAMESPACE = attributes({
+  'xmlns:qdt': 'urn:un:unece:uncefact:data:standard:QualifiedDataType:100',
+});
 
 const NAMESPACES = attributes({
   'xmlns:rsm': 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100',
@@ -253,7 +287,7 @@ export function writeCiiInvoice(
     node(
       'rsm:ExchangedDocument',
       leaf('ram:ID', document.number),
-      leaf('ram:TypeCode', '380'),
+      leaf('ram:TypeCode', document.correction ? '381' : '380'),
       dateString('ram:IssueDateTime', document.issueDate),
     ),
     node(
@@ -271,7 +305,7 @@ export function writeCiiInvoice(
     ),
   ].join('');
   return Buffer.from(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice${NAMESPACES}>${body}</rsm:CrossIndustryInvoice>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice${NAMESPACES}${document.correction ? QUALIFIED_NAMESPACE : ''}>${body}</rsm:CrossIndustryInvoice>\n`,
     'utf8',
   );
 }
@@ -282,5 +316,14 @@ export function serializeStandardInvoice(input: EInvoiceStandardInvoiceInput): {
   document: EInvoiceDocument;
 } {
   const document = projectStandardInvoice(input);
+  return { xml: writeCiiInvoice(input.profile, document), document };
+}
+
+/** As `serializeStandardInvoice`, for a credit note that corrects one original invoice. */
+export function serializeCreditNote(input: EInvoiceCreditNoteInput): {
+  xml: Buffer;
+  document: EInvoiceDocument;
+} {
+  const document = projectCreditNote(input);
   return { xml: writeCiiInvoice(input.profile, document), document };
 }

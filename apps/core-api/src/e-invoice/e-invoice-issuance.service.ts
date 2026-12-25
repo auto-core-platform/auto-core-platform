@@ -168,7 +168,6 @@ export class EInvoiceIssuanceService {
       invoiceId: draft.id,
       supplyDate: prepared.supplyTo,
       taxMode: draft.tax_mode,
-      structuredInvoice: true,
     });
     if (!structured) return null;
     return buildEInvoiceCandidate(

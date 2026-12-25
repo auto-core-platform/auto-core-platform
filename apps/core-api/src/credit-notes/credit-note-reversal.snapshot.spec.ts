@@ -31,6 +31,7 @@ const credit = {
   total_tax: '18.00',
   total_gross: '108.00',
   rounding_amount: '0.01',
+  e_invoice: { profile_code: 'XRECHNUNG_CII_3_0' },
 } as unknown as CreditNoteSnapshotV2;
 
 describe('buildCreditNoteReversalSnapshot (AUT-2954)', () => {
@@ -66,6 +67,7 @@ describe('buildCreditNoteReversalSnapshot (AUT-2954)', () => {
       reversed_credit_note: { number: 'CN-2026-0001', date: '2026-01-15' },
     });
     expect(credit.total_gross).toBe('108.00');
+    expect(reversal).not.toHaveProperty('e_invoice');
   });
 
   it('reverses the margin VAT of a margin-scheme note', () => {
