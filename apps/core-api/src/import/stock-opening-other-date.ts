@@ -78,6 +78,8 @@ type Walk = {
   gone: Share[];
   /** What each counted stock correction took from the openings. */
   corrections: Map<string, Share[]>;
+  /** Revaluations of corrections that never counted: their new booking does not either. */
+  ignoredGroups: Set<string>;
   ownDateBooked: boolean;
 };
 
@@ -138,6 +140,29 @@ function takeBack(walk: Walk, returned: Prisma.Decimal): void {
   }
 }
 
+/**
+ * Reversing a correction that was never counted (older than the opening, or booked after it
+ * was settled) cancels other stock, so it leaves the openings alone.
+ */
+function isUncountedRevision(walk: Walk, posting: LedgerPosting): boolean {
+  const group = posting.movement_group_id;
+  if (posting.reversal_of_transaction_id === null) {
+    return group !== null && walk.ignoredGroups.has(group);
+  }
+  if (group !== null) {
+    walk.ignoredGroups.add(group);
+  }
+  return true;
+}
+
+function countsAgainstOpenings(walk: Walk, posting: LedgerPosting): boolean {
+  return (
+    posting.type === TransactionType.ADJUSTMENT &&
+    !isUncountedRevision(walk, posting) &&
+    totalOpen(walk).gt(0)
+  );
+}
+
 function otherDateOf(posting: LedgerPosting): string | null {
   const reference = posting.reference_id ?? '';
   return posting.type === TransactionType.INITIAL_BALANCE &&
@@ -162,10 +187,7 @@ function book(walk: Walk, posting: LedgerPosting, cutoverDate: string): void {
   } else if (isReturn(posting)) {
     // A return after the row's own opening belongs to the new go-live.
     takeBack(walk, walk.ownDateBooked ? ZERO : quantity);
-  } else if (
-    posting.type === TransactionType.ADJUSTMENT &&
-    totalOpen(walk).gt(0)
-  ) {
+  } else if (countsAgainstOpenings(walk, posting)) {
     correct(walk, posting);
   }
 }
@@ -218,6 +240,7 @@ function openDate(
     open: new Map(),
     gone: [],
     corrections: new Map(),
+    ignoredGroups: new Set(),
     ownDateBooked: false,
   };
   ordered.forEach((posting, index) => {

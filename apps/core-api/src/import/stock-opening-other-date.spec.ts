@@ -1,6 +1,7 @@
 import { TransactionType } from '@prisma/client';
 import {
   findOtherOpeningDates,
+  loadLedgerHistory,
   type LedgerPosting,
 } from './stock-opening-other-date.js';
 
@@ -214,6 +215,20 @@ describe('findOtherOpeningDates', () => {
     ).toBe('2026-03-01');
   });
 
+  it('refuses correction +5, opening 3, reversal -5', () => {
+    const trial = correction('5');
+    expect(openDate([trial, opening('3'), reversal(trial)])).toBe('2026-03-01');
+  });
+
+  it('refuses correction +5, opening 3, revaluation -5/+5', () => {
+    const trial = correction('5');
+    const group = { movement_group_id: 'revaluation-6' };
+    const revalued = correction('5', group);
+    const history = [trial, opening('3'), reversal(trial, group), revalued];
+    expect(openDate(history)).toBe('2026-03-01');
+    expect(openDate([...history, reversal(revalued)])).toBe('2026-03-01');
+  });
+
   it('ignores a correction booked before the opening', () => {
     expect(openDate([correction('10'), correction('-10'), opening('10')])).toBe(
       '2026-03-01',
@@ -241,5 +256,35 @@ describe('findOtherOpeningDates', () => {
     );
     expect(dates.has(KEY)).toBe(false);
     expect(dates.get('part-1|loc-2')).toBe('2026-03-01');
+  });
+});
+
+describe('loadLedgerHistory', () => {
+  it('marks the receipts that a credit note of the tenant booked back', async () => {
+    const receipts = [
+      { ...receipt('1'), reference_id: 'CN-1' },
+      { ...receipt('1'), reference_id: 'PO-1' },
+    ];
+    const db = {
+      inventoryTransaction: {
+        findMany: jest.fn().mockResolvedValue(receipts),
+      },
+      creditNote: {
+        findMany: jest.fn().mockResolvedValue([{ credit_number: 'CN-1' }]),
+      },
+    };
+    const history = await loadLedgerHistory(db as never, 'tenant-1', {});
+    expect(history.map((p) => p.credit_note_return ?? false)).toEqual([
+      true,
+      false,
+    ]);
+    expect(db.creditNote.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          credit_number: { in: ['CN-1', 'PO-1'] },
+        },
+      }),
+    );
   });
 });
