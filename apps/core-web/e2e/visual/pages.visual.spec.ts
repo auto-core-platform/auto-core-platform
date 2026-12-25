@@ -1,16 +1,20 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../fixtures/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
-import { DE_COMMON } from '../helpers/de-common';
 import { DE_SHELL } from '../helpers/de-shell';
 import { expectVisualMatch, prepareVisualPage } from '../helpers/visual';
+import { expectVisualDashboardReady, mockVisualDashboard } from '../helpers/visual-dashboard';
+import { A11Y_SMOKE_IDS } from '../utils/a11y-smoke-route-paths';
 import { A11Y_SMOKE_ROUTES, type A11ySmokeRoute } from '../utils/a11y-smoke-routes';
+import { mockCursorList } from '../utils/cursor-list-mock';
 import {
   createMockCustomer,
+  createMockFinanceSettings,
   createMockInventoryItem,
-  createMockListResponse,
-  createMockSalesOrder,
+  createMockVehicle,
   createMockVehicleListItem,
+  createMockWorkshopOrder,
 } from '../utils/mock-factories';
+import { mockJson, mockVehicleDetailRoutes } from '../utils/start-service-mocks';
 
 /**
  * AUT-657: one screenshot per core page (the login page is in its own describe because it needs the dev server).
@@ -19,12 +23,10 @@ import {
 
 type VisualPage = Pick<A11ySmokeRoute, 'path' | 'mock' | 'ready'> & {
   name: string;
-  /** Waits for a state that settles on its own, so the shot never catches it half way. */
-  settle?: (page: Page) => Promise<void>;
 };
 
-/** The a11y route's mocks, plus empty `{ data: [] }` answers for the cards that would otherwise show a load error. */
-function a11yRoute(name: string, emptyPaths: string[] = []): VisualPage {
+/** The a11y route, with `extraMocks` for what a screenshot needs beyond a scan. They are registered last, so they win. */
+function a11yRoute(name: string, extraMocks?: (page: Page) => Promise<void>): VisualPage {
   const route = A11Y_SMOKE_ROUTES.find((candidate) => candidate.name === name);
   if (!route) throw new Error(`No a11y smoke route named "${name}"`);
   return {
@@ -32,84 +34,44 @@ function a11yRoute(name: string, emptyPaths: string[] = []): VisualPage {
     name: name.replace(/\W+/g, '-'),
     mock: async (page) => {
       await route.mock(page);
-      for (const path of emptyPaths) await mockJson(page, path, { data: [] });
+      await extraMocks?.(page);
     },
   };
 }
-
-async function mockJson(page: Page, path: string, body: unknown) {
-  await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-  );
-}
-
-const widgets = [
-  {
-    id: 'widget-list-1',
-    name: 'Lagerartikel',
-    sourceKey: 'inventory',
-    sourceLabel: 'Lager',
-    href: '/inventory?search=',
-    displayType: 'list',
-    createdAt: '2026-01-01T00:00:00Z',
-  },
-  {
-    id: 'widget-metric-1',
-    name: 'Auftragswert',
-    sourceKey: 'sales-orders',
-    sourceLabel: 'Kundenaufträge',
-    href: '/sales-orders?search=',
-    displayType: 'metric',
-    metricCalculation: 'sum',
-    metricField: 'total_amount',
-    createdAt: '2026-01-02T00:00:00Z',
-  },
-];
 
 const vehicle = {
   ...createMockVehicleListItem({ id: 'veh-visual-1', year: 2020, make: 'Skoda', model: 'Octavia', plate: 'W-4711X' }),
   sales_orders: [],
   workshop_orders: [],
   invoices: [],
-  customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
+  customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith', email: 'jane.smith@example.com' }),
+};
+
+const NO_RECEIVABLES = {
+  referenceDate: '2026-06-15',
+  totalOutstanding: '0.00',
+  totalOverdue: '0.00',
+  invoiceCount: 0,
+  nonEurInvoiceCount: 0,
+  totalCustomerCredit: '0.00',
+  creditInvoiceCount: 0,
+  buckets: [],
 };
 
 const PAGES: VisualPage[] = [
   {
     name: 'dashboard',
     path: '/dashboard',
-    mock: async (page) => {
-      await mockJson(page, '/api/dashboard-widgets', { data: widgets });
-      await mockJson(
-        page,
-        '/api/inventory',
-        createMockListResponse([
-          createMockInventoryItem({ id: '1', sku: 'BRK-001', name: 'Bremsbeläge', brand: 'Bosch', status: 'ACTIVE' }),
-          createMockInventoryItem({ id: '2', sku: 'OIL-005', name: 'Motoröl 5W-30', brand: 'Castrol', status: 'ACTIVE' }),
-        ]),
-      );
-      await mockJson(
-        page,
-        '/api/sales-orders',
-        createMockListResponse([
-          createMockSalesOrder({ id: 'so-1', order_number: 'SO-2026-0001', total_amount: '1250.00' }),
-          createMockSalesOrder({ id: 'so-2', order_number: 'SO-2026-0002', total_amount: '750.00' }),
-        ]),
-      );
-    },
-    ready: async (page) => {
-      await expect(page.getByRole('heading', { level: 1, name: DE_COMMON.dashboard.title })).toBeVisible();
-      await expect(page.getByText('BRK-001')).toBeVisible();
-    },
+    mock: mockVisualDashboard,
+    ready: expectVisualDashboardReady,
   },
   {
     name: 'customers',
     path: '/customers',
     mock: async (page) => {
-      await mockJson(
-        page,
-        '/api/customers',
-        createMockListResponse([
+      await mockCursorList(page, {
+        path: '/api/customers',
+        rows: [
           createMockCustomer({ id: 'c-1', first_name: 'Jane', last_name: 'Smith', email: 'jane.smith@example.com' }),
           createMockCustomer({ id: 'c-2', first_name: 'Max', last_name: 'Mustermann', email: 'max@example.com' }),
           createMockCustomer({
@@ -120,45 +82,68 @@ const PAGES: VisualPage[] = [
             last_name: null,
             email: 'office@acme.example',
           }),
-        ]),
-      );
+        ],
+        // The count of the hidden legacy customers comes from the same endpoint: there are none.
+        filterRows: (rows, params) => (params.get('restricted') === 'true' ? [] : rows),
+      });
     },
     ready: async (page) => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.getByText('Acme Motors GmbH')).toBeVisible();
     },
   },
-  a11yRoute('customer detail'),
-  {
-    ...a11yRoute('workshop order detail', [
-      '/api/workshop/orders/ws-a11y-1/estimates',
-      '/api/workshop/orders/ws-a11y-1/communications',
-      '/api/workshop-orders/ws-a11y-1/tyre-measurements',
-      '/api/workshop-orders/ws-a11y-1/measurements?limit=50&page=1',
-      '/api/workshop-orders/inspection-device-sources',
-      '/api/tyre-sets/by-vehicle/veh-123',
-    ]),
-    // The vehicle banner shows a skeleton until its unmocked request fails (404, one retry after 1s); the shot waits for the end state.
-    settle: async (page) => {
-      await expect(page.locator('.animate-pulse')).toHaveCount(0, { timeout: 15_000 });
-    },
-  },
+  a11yRoute('customer detail', (page) => mockJson(page, '/api/finance/receivables/summary', NO_RECEIVABLES)),
+  a11yRoute('workshop order detail', async (page) => {
+    // The factory dates the order today, but the page is rendered at the fixed time.
+    await mockJson(
+      page,
+      `/api/workshop/orders/${A11Y_SMOKE_IDS.workshopOrder}`,
+      createMockWorkshopOrder({
+        id: A11Y_SMOKE_IDS.workshopOrder,
+        order_number: 'WO-2026-0901',
+        createdAt: '2026-06-15T06:30:00.000Z',
+        updatedAt: '2026-06-15T06:30:00.000Z',
+      }),
+    );
+    // The a11y scan wants the error alert of a failed load, the screenshot does not.
+    await mockJson(page, `/api/workshop/orders/${A11Y_SMOKE_IDS.workshopOrder}/estimates`, { data: [] });
+    await mockJson(page, `/api/workshop/orders/${A11Y_SMOKE_IDS.workshopOrder}/check-in`, null);
+    await mockJson(page, '/api/vehicles/veh-123', createMockVehicleListItem({ ...createMockVehicle(), vin: null }));
+  }),
   {
     name: 'vehicle-detail',
     path: `/vehicles/${vehicle.id}`,
-    mock: async (page) => {
-      await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle);
-      await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null });
-      await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null);
-      await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, []);
-      await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, { data: [] });
-    },
+    mock: (page) => mockVehicleDetailRoutes(page, vehicle),
     ready: async (page) => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     },
   },
-  a11yRoute('inventory list'),
-  a11yRoute('settings: finance'),
+  a11yRoute('inventory list', async (page) => {
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [
+        createMockInventoryItem({
+          id: 'inv-1',
+          sku: 'BRK-001',
+          name: 'Bremsbeläge',
+          warehouse_location: 'Regal A-01',
+          warehouse_location_quantity: 10,
+          default_location: 'Regal A-01',
+        }),
+        createMockInventoryItem({ id: 'inv-2', sku: 'OIL-005', name: 'Motoröl 5W-30', brand: 'Castrol', status: 'OUT_OF_STOCK', stock_quantity: 0, quantity_available: 0 }),
+      ],
+    });
+    await mockJson(page, '/api/inventory/price-operations', { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } });
+  }),
+  a11yRoute('settings: finance', (page) =>
+    // The factory has no value for these selects, they would stay blank.
+    mockJson(page, '/api/finance/settings', {
+      ...createMockFinanceSettings(),
+      estimate_overrun_threshold_pct: '15',
+      write_off_small_amount_limit: '5',
+      write_off_skonto_percent_limit: '3',
+    }),
+  ),
 ];
 
 test.describe('core pages', () => {
@@ -168,7 +153,6 @@ test.describe('core pages', () => {
       await visualPage.mock(page);
       await new AutoCorePage(page, visualPage.name).navigate(visualPage.path);
       await visualPage.ready(page);
-      await visualPage.settle?.(page);
       await expectVisualMatch(page, visualPage.name);
     });
   }
@@ -186,7 +170,6 @@ test.describe('core pages (dark)', () => {
       await visualPage.mock(page);
       await new AutoCorePage(page, visualPage.name).navigate(visualPage.path);
       await visualPage.ready(page);
-      await visualPage.settle?.(page);
       await expect(page.locator('html')).toHaveClass(/\bdark\b/);
       await expectVisualMatch(page, `${visualPage.name}-dark`);
     });

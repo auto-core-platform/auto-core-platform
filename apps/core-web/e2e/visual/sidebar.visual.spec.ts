@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { DE_SHELL } from '../helpers/de-shell';
 import { expectVisualMatch, prepareVisualPage } from '../helpers/visual';
+import { expectVisualDashboardReady, mockVisualDashboard } from '../helpers/visual-dashboard';
 
 /** AUT-657: the grouped sidebar (AUT-656) expanded and collapsed on a desktop, and open as a sheet on a phone. */
 
@@ -17,8 +18,9 @@ test.describe('sidebar', () => {
       await page.setViewportSize(state.viewport);
       await page.addInitScript((collapsed) => window.localStorage.setItem('acp:sidebar-collapsed', String(collapsed)), state.collapsed);
       await prepareVisualPage(page);
+      await mockVisualDashboard(page);
       await new AutoCorePage(page, state.name).navigate('/dashboard');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expectVisualDashboardReady(page);
 
       if (state.openSheet) {
         await page.locator('[data-sidebar="trigger"]').click();
