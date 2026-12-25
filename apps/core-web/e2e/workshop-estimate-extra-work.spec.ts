@@ -303,6 +303,7 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
 
     await page.getByPlaceholder(COPY.de.taskLineEditor.searchPlaceholder).fill('Bremsen')
     await page.getByRole('option', { name: '„Bremsen“ als Arbeit hinzufügen' }).click()
+    await page.getByRole('textbox', { name: COPY.de.taskLineEditor.newRateAria }).fill('240')
     await page.getByRole('button', { name: COPY.de.taskLineEditor.add }).click()
 
     await expect(page.getByText('€ 288,00 über der Freigabe')).toBeVisible()

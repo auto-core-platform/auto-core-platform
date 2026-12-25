@@ -165,6 +165,15 @@ Margin-scheme invoices and credit notes are blocked with `UNSUPPORTED_EXPORT_TAX
 - **Export-only gaps:** a missing Steuercode for 20%, 13% or 10%, the format identifier, chart, account length or default debtor account. They appear in `export_missing_fields` and as a global blocker in preview and generation. They are not part of `mapping_readiness`, so issuance is unaffected.
 - **Known gap (out of scope, AUT-369):** the export readiness view (AUT-352) still counts RZL gaps only (`profileExportGapCount`). For a BMD profile it shows no gaps, while preview and generation do block on BMD gaps. Changing that view is not part of this change.
 
+## Date of supply (AUT-4535)
+
+ACP writes **no date of supply and no tax period** into the BMD file. Finding of 2026-12-25:
+
+- The public MTF field list of source S3 (`BMD_MTF_PUBLIC_FIELD_NAMES`) has `Buchungsdatum` and `Belegdatum`, and no field for the date of supply or the UVA period.
+- A web search found no official, current BMD description of the booking import and no evidenced field for either value.
+
+Before BMD gets this function, a person checks the import definition in BMD NTCS or asks BMD support.
+
 ## Release gate
 
 - Environment variable `ACCOUNTING_EXPORT_BMD_SERIALIZER_ENABLED`, default **off**. It is listed in `.env.example` and in the env schema.

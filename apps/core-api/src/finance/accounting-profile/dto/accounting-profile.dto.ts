@@ -194,6 +194,15 @@ export class DatevSerializerParamsDto {
   @IsString()
   @Matches(/^[0-9]{1,9}$/)
   thirdCountryExpenseAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Write date of supply and tax period into the DATEV file (AUT-4535). Off by default.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  writeSupplyPeriod?: boolean;
 }
 
 export class AccountingProfileSerializerParamsDto {

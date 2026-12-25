@@ -56,6 +56,21 @@ export function DataImportCustomFieldCounts({ job }: { job: ImportJob }) {
   )
 }
 
+/** Opening stock: rows refused because an opening of another cutover date is still in stock. */
+function OpeningOtherDateNotice({ job }: { job: ImportJob }) {
+  const { t } = useTranslation('settings')
+  const other = job.totals.opening_other_date
+  if (!other) return null
+  return (
+    <p className="text-sm text-destructive" data-testid="opening-other-date">
+      {t('dataImport.dryRun.totals.openingOtherDate', {
+        dates: other.cutover_dates.join(', '),
+        value: formatNumber(other.rows),
+      })}
+    </p>
+  )
+}
+
 export function DataImportDryRunTotalsBadges({ job }: { job: ImportJob }) {
   const { t } = useTranslation(['settings', 'common'])
   return (
@@ -77,6 +92,7 @@ export function DataImportDryRunTotalsBadges({ job }: { job: ImportJob }) {
           {t('dataImport.dryRun.totals.error', { value: formatNumber(job.totals.error) })}
         </Badge>
       </div>
+      <OpeningOtherDateNotice job={job} />
       <DataImportCustomFieldCounts job={job} />
     </div>
   )

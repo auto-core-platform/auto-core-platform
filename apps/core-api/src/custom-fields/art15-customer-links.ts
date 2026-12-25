@@ -30,6 +30,10 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'CustomerPrivacyNoticeReceipt.customer_id': {
     section: 'privacy_notice_receipts',
   },
+  'CashMovementLine.old_document_customer_name': {
+    leftOut:
+      'Name copied from an old-system document, with no link to a customer record; no cash movement can be written yet (AUT-4490).',
+  },
   'CostBearerPayer.payer_customer_id': {
     leftOut:
       'Billing setup of the tenant (which company pays warranty or insurance work), not data about a person beyond the master data.',

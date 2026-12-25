@@ -85,6 +85,8 @@ const DEFINITIONS = [
   ['brand.delete', 'Marke löschen', 'Delete brand'],
   ['brand.read', 'Marken ansehen', 'View brands'],
   ['brand.update', 'Marke ändern', 'Edit brand'],
+  ['cash_register.manage', 'Kassen anlegen', 'Create cash registers'],
+  ['cash_register.read', 'Kassen ansehen', 'View cash registers'],
   [
     'catalog.external.read',
     'Externen Katalog durchsuchen',

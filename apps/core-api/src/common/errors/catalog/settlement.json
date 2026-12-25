@@ -9,6 +9,16 @@
     "de": "Eine Stornierung ist bereits offen.",
     "public": true
   },
+  "CASH_REGISTER_NAME_TAKEN": {
+    "en": "This site already has a register with that name.",
+    "de": "An diesem Standort gibt es bereits eine Kasse mit diesem Namen.",
+    "public": true
+  },
+  "CASH_REGISTER_NOT_AVAILABLE": {
+    "en": "A register needs an active German site with fiscal mode ACP with TSE.",
+    "de": "Eine Kasse braucht einen aktiven deutschen Standort mit Betriebsart ACP mit TSE.",
+    "public": true
+  },
   "CREDIT_AMOUNT_EXCEEDS_CREDIT": {
     "en": "The amount exceeds the credit.",
     "de": "Der Betrag ist höher als das Guthaben.",
@@ -43,6 +53,21 @@
     "en": "Synthetic illustration. No receipt was stored for this receipt id.",
     "de": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
     "public": false
+  },
+  "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": {
+    "en": "This fiscal mode is not available for this country.",
+    "de": "Diese Betriebsart gibt es für dieses Land nicht.",
+    "public": true
+  },
+  "FISCAL_MODE_NOT_AVAILABLE_FOR_TAXATION": {
+    "en": "ACP cannot be the register of a company taxed on payments received (§ 20 UStG).",
+    "de": "Bei Ist-Versteuerung (§ 20 UStG) kann ACP nicht die Kasse sein.",
+    "public": true
+  },
+  "FISCAL_MODE_TAXATION_REQUIRED": {
+    "en": "First state how the company is taxed.",
+    "de": "Bitte zuerst die Versteuerungsart angeben.",
+    "public": true
   },
   "FISCAL_PATH_DISABLED": {
     "en": "Fiscal path disabled.",
