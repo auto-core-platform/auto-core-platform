@@ -4,7 +4,7 @@ import {
 } from '../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { buildPurchaseOrderDocument } from './purchase-order-document.document.js';
-import type { PurchaseOrderDocumentData } from './purchase-order-document.layout.js';
+import type { PurchaseOrderDocumentData } from './purchase-order-document.data.js';
 
 const data = (
   overrides: Partial<PurchaseOrderDocumentData> = {},

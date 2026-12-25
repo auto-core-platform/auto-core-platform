@@ -57,60 +57,11 @@ function readJsonFile<T>(filePath: string): T {
 
 function readPlaywrightVersionFromLockfile(): string {
   const lockfile = readJsonFile<Lockfile>(LOCKFILE_PATH);
-  const version =
-    lockfile.packages?.['apps/core-api/node_modules/playwright']?.version ??
-    lockfile.packages?.['node_modules/playwright']?.version;
+  const version = lockfile.packages?.['node_modules/playwright']?.version;
   if (!version) {
     throw new Error('Could not find playwright version in package-lock.json');
   }
   return version;
-}
-
-function readBundledChromiumVersion(playwrightVersion: string): string {
-  const browsersPath = path.join(
-    REPO_ROOT,
-    'node_modules',
-    'playwright-core',
-    'browsers.json',
-  );
-  if (!fs.existsSync(browsersPath)) {
-    throw new Error(
-      `Missing ${browsersPath}; run npm ci before check-playwright-docker-version tests.`,
-    );
-  }
-  const manifest = readJsonFile<{
-    browsers: Array<{ name: string; browserVersion?: string }>;
-  }>(browsersPath);
-  const chromium = manifest.browsers.find((entry) => entry.name === 'chromium');
-  if (!chromium?.browserVersion) {
-    throw new Error('Could not read bundled Chromium version from browsers.json');
-  }
-  if (playwrightVersion !== readPlaywrightVersionFromLockfile()) {
-    throw new Error('Playwright version drifted while reading browsers.json');
-  }
-  return chromium.browserVersion;
-}
-
-function parseChromiumVersion(version: string): number[] {
-  return version.split('.').map((part) => Number(part));
-}
-
-function isChromiumAtLeast(
-  version: string,
-  minimum: readonly [number, number, number, number],
-): boolean {
-  const parts = parseChromiumVersion(version);
-  for (let index = 0; index < minimum.length; index += 1) {
-    const current = parts[index] ?? 0;
-    const min = minimum[index] ?? 0;
-    if (current > min) {
-      return true;
-    }
-    if (current < min) {
-      return false;
-    }
-  }
-  return true;
 }
 
 function readEngineVersion(manifestPath: string): string {
@@ -135,9 +86,7 @@ function splitDockerStages(dockerfile: string): {
   const workerSplit = dockerfile.split(workerHeader);
   const builder = workerSplit[0] ?? '';
   const afterWorker = workerSplit[1] ?? '';
-  const workerMatch = afterWorker.match(
-    /^[\s\S]*?^FROM node:[^\n]+ AS api$/m,
-  );
+  const workerMatch = afterWorker.match(/^[\s\S]*?^FROM node:[^\n]+ AS api$/m);
   const worker = workerMatch
     ? workerMatch[0].replace(/^FROM node:[^\n]+ AS api$/m, '').trimEnd()
     : afterWorker;
@@ -145,21 +94,6 @@ function splitDockerStages(dockerfile: string): {
 }
 
 describe('Production image version pins (AUT-167)', () => {
-  it('installs Chromium from the lockfile-pinned playwright package in the worker stage', () => {
-    const packageVersion = readPlaywrightVersionFromLockfile();
-    expect(packageVersion).toMatch(/^\d+\.\d+\.\d+$/);
-    const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');
-    const { worker } = splitDockerStages(dockerfile);
-    expect(worker).toMatch(/playwright install-deps chromium/);
-    expect(worker).toMatch(/playwright install chromium --only-shell/);
-  });
-
-  it('bundles Chromium at or above 157.0.8103.50 (CVE-2026-125350)', () => {
-    const packageVersion = readPlaywrightVersionFromLockfile();
-    const chromiumVersion = readBundledChromiumVersion(packageVersion);
-    expect(isChromiumAtLeast(chromiumVersion, [157, 0, 8103, 50])).toBe(true);
-  });
-
   it('pins every Playwright CI job container to the lockfile version', () => {
     const workflow = fs.readFileSync(BUILD_WORKFLOW_PATH, 'utf8');
     const tags = [
@@ -168,8 +102,8 @@ describe('Production image version pins (AUT-167)', () => {
       ),
     ].map((match) => match[1]);
 
-    // frontend-e2e and backend-e2e-browser
-    expect(tags).toHaveLength(2);
+    // frontend-e2e only: no backend job runs in a browser image (ADR-0055).
+    expect(tags).toHaveLength(1);
     for (const tag of tags) {
       expect(tag).toBe(readPlaywrightVersionFromLockfile());
     }
@@ -277,13 +211,37 @@ describe('Production image version pins (AUT-167)', () => {
     );
   });
 
-  it('installs Chromium-only Playwright headless shell and boots in pdf worker mode (AUT-1038)', () => {
+  it('installs no browser in any Docker stage (ADR-0055)', () => {
+    const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');
+
+    expect(dockerfile).not.toMatch(/playwright|chromium|puppeteer/i);
+  });
+
+  it('passes no browser setting to Cloud Build (ADR-0055)', () => {
+    for (const file of [CLOUDBUILD_PATH, CLOUDBUILD_STAGING_PATH]) {
+      expect(fs.readFileSync(file, 'utf8')).not.toMatch(
+        /playwright|chromium|puppeteer/i,
+      );
+    }
+  });
+
+  it('runs no backend CI job in a browser image (ADR-0055)', () => {
+    const workflow = fs.readFileSync(BUILD_WORKFLOW_PATH, 'utf8');
+    const backendJobs = workflow.slice(
+      workflow.indexOf('\n  backend:\n'),
+      workflow.indexOf('\n  frontend-static:\n'),
+    );
+
+    expect(backendJobs.length).toBeGreaterThan(0);
+    expect(backendJobs).not.toMatch(
+      /mcr\.microsoft\.com\/playwright|chromium/i,
+    );
+  });
+
+  it('boots the worker image in pdf worker mode', () => {
     const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');
     const { worker } = splitDockerStages(dockerfile);
 
-    expect(worker).toMatch(/playwright install-deps chromium/);
-    expect(worker).toMatch(/playwright install chromium --only-shell/);
-    expect(worker).not.toMatch(/firefox|webkit/);
     expect(worker).toMatch(/ENV ACP_WORKER_MODE=pdf/);
     expect(worker).toMatch(/CMD \["node", "dist\/main\.js"\]/);
   });
@@ -295,6 +253,7 @@ describe('Production image version pins (AUT-167)', () => {
     expect(workflow).toMatch(/--target api/);
     expect(workflow).toMatch(/pdf-worker-image-smoke\.mjs/);
     expect(workflow).toMatch(/1300000000/);
+    expect(workflow).toMatch(/check-no-browser\.mjs --image/);
   });
 
   it('requires Node 26 in the root engine declaration', () => {

@@ -4,8 +4,7 @@ import { buildCreditRows } from '../src/finance/accounting-export/accounting-exp
 import { loadAccountingExportCandidates } from '../src/finance/accounting-export/accounting-export-candidates.js';
 import { aggregateRevenueReport } from '../src/finance/finance-revenue-report.aggregate.js';
 import { toRenderableCreditNoteSnapshot } from '../src/credit-notes/credit-note-snapshot-render.adapter.js';
-import { escapeHtml } from '../src/common/pdf/pdf-layout.js';
-import { buildInvoiceTotalsSection } from '../src/invoices/invoice-pdf.layout.js';
+import { invoiceText } from '../src/invoices/invoice-pdf.spec.support.js';
 import { MARGIN_SCHEME_LEGAL_NOTES } from '../src/invoices/margin-scheme-legal-notes.js';
 import { useVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
 
@@ -119,18 +118,18 @@ describe('Price reduction on a margin-scheme invoice (e2e)', () => {
       tax_breakdown: [],
     });
 
-    const html = buildInvoiceTotalsSection(
+    const text = invoiceText(
       toRenderableCreditNoteSnapshot(
         note.snapshot,
         note.credit_number,
         note.id,
       )!,
-      escapeHtml,
     );
-    expect(html).toContain(MARGIN_SCHEME_LEGAL_NOTES.AT);
-    expect(html).not.toContain('Umsatzsteuer');
-    expect(html).not.toContain('50.00 ');
-    expect(html).not.toContain('50,00 €');
+    expect(text).toContain(MARGIN_SCHEME_LEGAL_NOTES.AT);
+    expect(text).not.toContain('Umsatzsteuer');
+    expect(text).not.toContain('50.00 ');
+    expect(text).not.toContain('€ 50,00');
+    expect(text).not.toContain('50,00 €');
 
     const revenue = aggregateRevenueReport({
       period: { from: sold.day, to: sold.day, timezone: 'Europe/Vienna' },

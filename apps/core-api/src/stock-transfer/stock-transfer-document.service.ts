@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { attachLineBins } from './stock-transfer-bins.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { buildStockTransferDocument } from './stock-transfer-document.document.js';
-import type { StockTransferDocumentKind } from './stock-transfer-document.html.js';
+import type { StockTransferDocumentKind } from './stock-transfer-document.content.js';
 import {
   buildDocumentLines,
   suggestPickSplits,

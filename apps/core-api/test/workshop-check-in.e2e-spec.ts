@@ -9,7 +9,8 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { MechanicMediaStorage } from '../src/mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { buildFrozenSnapshot } from '../src/workshop/workshop-check-in-complete-write.js';
-import { buildWorkshopCheckInSection } from '../src/workshop/workshop-pdf-check-in.layout.js';
+import { getWorkshopCheckInPdfCopy } from '../src/workshop/workshop-pdf-check-in-copy.js';
+import { damageBlocks } from '../src/workshop/workshop-pdf-check-in.document.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -1240,22 +1241,20 @@ describe('Workshop check-in (e2e)', () => {
         acknowledgement_text: 'Freigabe',
       },
     });
-    const html = buildWorkshopCheckInSection(
-      snapshot,
-      {
-        photoDataUrls: {
-          [keptPhotoId]: 'data:kept',
-          [removedPhotoId]: 'data:removed',
+    const printed = JSON.stringify(
+      damageBlocks(
+        {
+          snapshot,
+          embedded: { photoDataUrls: {}, signatureDataUrl: '' },
         },
-        signatureDataUrl: '',
-      },
-      (value) => String(value),
-      'de',
+        { [keptPhotoId]: 'kept.jpg', [removedPhotoId]: 'removed.jpg' },
+        getWorkshopCheckInPdfCopy('de'),
+      ),
     );
-    expect(html).toContain('real damage');
-    expect(html).toContain('data:kept');
-    expect(html).not.toContain('tapped by mistake');
-    expect(html).not.toContain('data:removed');
+    expect(printed).toContain('real damage');
+    expect(printed).toContain('kept.jpg');
+    expect(printed).not.toContain('tapped by mistake');
+    expect(printed).not.toContain('removed.jpg');
 
     const locked = await request(app.getHttpServer())
       .delete(

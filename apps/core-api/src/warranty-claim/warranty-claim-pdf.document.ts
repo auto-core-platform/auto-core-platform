@@ -22,7 +22,7 @@ import {
   formatTimestamp,
   safeColor,
   type WarrantyClaimPdfContent,
-} from './warranty-claim-pdf.layout.js';
+} from './warranty-claim-pdf.content.js';
 
 /** Header and footer text are bounded; the full seller identity is in the body. */
 const decorative = (value: string): string =>

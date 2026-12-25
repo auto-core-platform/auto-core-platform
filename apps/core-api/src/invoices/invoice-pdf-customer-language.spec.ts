@@ -1,5 +1,3 @@
-import { extractVisibleTextFromHtml } from '../common/pdf/pdf-html-text.js';
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import {
   DEFAULT_FORMAT_LOCALE,
   I18N_TRANSLATION_BUNDLE_VERSION,
@@ -10,11 +8,12 @@ import {
   pdfLocaleString,
 } from '../common/i18n/pdf-locale-test-helpers.js';
 import { toRenderableCreditNoteSnapshot } from '../credit-notes/credit-note-snapshot-render.adapter.js';
-import { createInvoicePdfDateFormatter } from './invoice-pdf-date-format.helpers.js';
 import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
-import { buildInvoiceHtmlDocumentForSnapshot } from './invoice-pdf-localized.layout.js';
-import { buildInvoicePdfOptions } from './invoice-pdf-render-options.helpers.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
+import {
+  buildTestInvoiceDocument,
+  documentText,
+} from './invoice-pdf.spec.support.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 
 const dePdf = loadPdfLocaleJson('de');
@@ -120,70 +119,36 @@ function localeFields(locale: DisplayLanguage) {
   };
 }
 
-/** Runs a committed snapshot through the production render adapter, then renders its HTML. */
+/** Runs a committed snapshot through the production render adapter, then builds its document. */
+function describeDocument(renderable: InvoiceSnapshot) {
+  const document = buildTestInvoiceDocument(renderable);
+  return {
+    locale: document.snapshot.locale,
+    text: documentText(document),
+    footerText: document.snapshot.footer.label,
+  };
+}
+
 function renderCommittedInvoice(
   committed: Record<string, unknown>,
   number: string,
-): {
-  html: string;
-  text: string;
-  footerText: string;
-  renderable: InvoiceSnapshot | null;
-} {
+) {
   const renderable = toRenderableInvoiceSnapshot(committed, number, 'inv-1');
   if (!renderable) {
     throw new Error('Expected a renderable invoice snapshot.');
   }
-  const ctx = resolveInvoicePdfLayoutContext(renderable);
-  const html = buildInvoiceHtmlDocumentForSnapshot(
-    renderable,
-    number,
-    escapeHtml,
-    createInvoicePdfDateFormatter(renderable),
-    ctx,
-  );
-  const options = buildInvoicePdfOptions({
-    snapshot: renderable,
-    invoiceNumber: number,
-    branded: false,
-    logoDataUrl: null,
-    fontFaceCss: '',
-  });
-  return {
-    html,
-    text: extractVisibleTextFromHtml(html),
-    footerText: extractVisibleTextFromHtml(options.footerTemplate ?? ''),
-    renderable,
-  };
+  return { ...describeDocument(renderable), renderable };
 }
 
 function renderCommittedCreditNote(
   committed: Record<string, unknown>,
   number: string,
-): { text: string; footerText: string } {
+) {
   const renderable = toRenderableCreditNoteSnapshot(committed, number, 'cn-1');
   if (!renderable) {
     throw new Error('Expected a renderable credit-note snapshot.');
   }
-  const ctx = resolveInvoicePdfLayoutContext(renderable);
-  const html = buildInvoiceHtmlDocumentForSnapshot(
-    renderable,
-    number,
-    escapeHtml,
-    createInvoicePdfDateFormatter(renderable),
-    ctx,
-  );
-  const options = buildInvoicePdfOptions({
-    snapshot: renderable,
-    invoiceNumber: number,
-    branded: false,
-    logoDataUrl: null,
-    fontFaceCss: '',
-  });
-  return {
-    text: extractVisibleTextFromHtml(html),
-    footerText: extractVisibleTextFromHtml(options.footerTemplate ?? ''),
-  };
+  return describeDocument(renderable);
 }
 
 function committedCreditNote(
@@ -205,23 +170,24 @@ function committedCreditNote(
 }
 
 describe('AUT-727 invoice PDF renders in the customer language', () => {
-  it('renders an English invoice on the localized layout with English labels', () => {
-    const { html, text, footerText } = renderCommittedInvoice(
+  it('renders an English invoice with English labels', () => {
+    const { locale, text, footerText } = renderCommittedInvoice(
       committedInvoice(localeFields('en')),
       'RE-2026-0007',
     );
 
-    expect(html).toContain('<html lang="en">');
+    expect(locale).toBe('en');
     expect(text).toContain(pdfLocaleString(enPdf, 'invoice.title'));
     expect(text).toContain(pdfLocaleString(enPdf, 'invoice.recipientLabel'));
     expect(text).toContain(pdfLocaleString(enPdf, 'invoice.descriptionHeader'));
     expect(text).toContain(pdfLocaleString(enPdf, 'invoice.taxBreakdownTitle'));
-    expect(text).toContain(pdfLocaleString(enPdf, 'legal.authoritativeGermanNotice'));
+    expect(text).toContain(
+      pdfLocaleString(enPdf, 'legal.authoritativeGermanNotice'),
+    );
     expect(text).not.toContain('Rechnungsempfänger');
     expect(text).not.toContain('Umsatzsteuer-Aufschlüsselung');
-    // Localized footer title and the AUT-716 page counter.
+    // Localized footer title; the template counts pages in the document language.
     expect(footerText).toContain(pdfLocaleString(enPdf, 'invoice.title'));
-    expect(footerText).toContain('Page');
     expect(footerText).not.toContain('Rechnung');
   });
 
@@ -239,13 +205,13 @@ describe('AUT-727 invoice PDF renders in the customer language', () => {
     expect(text).not.toContain('1.500');
   });
 
-  it('renders a German invoice on the localized layout with German labels', () => {
-    const { html, text, footerText } = renderCommittedInvoice(
+  it('renders a German invoice with German labels', () => {
+    const { locale, text, footerText } = renderCommittedInvoice(
       committedInvoice(localeFields('de')),
       'RE-2026-0007',
     );
 
-    expect(html).toContain('<html lang="de">');
+    expect(locale).toBe('de');
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.title'));
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.recipientLabel'));
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.taxBreakdownTitle'));
@@ -253,10 +219,8 @@ describe('AUT-727 invoice PDF renders in the customer language', () => {
     expect(text).not.toContain(
       pdfLocaleString(dePdf, 'legal.authoritativeGermanNotice'),
     );
-    // Localized footer title and the AUT-716 German page counter.
+    // Localized footer title; the template counts pages in the document language.
     expect(footerText).toContain(pdfLocaleString(dePdf, 'invoice.title'));
-    expect(footerText).toContain('Seite');
-    expect(footerText).not.toContain('Page');
   });
 
   it('keeps Austrian number format on the German invoice (AUT-719)', () => {
@@ -273,15 +237,15 @@ describe('AUT-727 invoice PDF renders in the customer language', () => {
     expect(text).not.toContain('1.500');
   });
 
-  it('renders a snapshot frozen before localisation on the unchanged legacy layout', () => {
-    const { html, text, renderable } = renderCommittedInvoice(
+  it('renders a snapshot frozen before localisation with its historical German wording', () => {
+    const { locale, text, renderable } = renderCommittedInvoice(
       committedInvoice(),
       'RE-2026-0007',
     );
 
     expect(renderable?.document_locale).toBeUndefined();
-    expect(resolveInvoicePdfLayoutContext(renderable!)).toBeNull();
-    expect(html).not.toContain('<html lang=');
+    expect(resolveInvoicePdfLayoutContext(renderable)).toBeNull();
+    expect(locale).toBe('de');
     expect(text).toContain('Rechnung');
     expect(text).toContain('Rechnungsempfänger');
   });
@@ -291,34 +255,44 @@ describe('AUT-728 credit-note footer label matches the heading', () => {
   it.each([
     ['full', true],
     ['partial', false],
-  ] as const)('renders an English %s credit note as "Credit note"', (_label, isFull) => {
-    const { text, footerText } = renderCommittedCreditNote(
-      committedCreditNote('en', isFull),
-      'CN-2026-0002',
-    );
+  ] as const)(
+    'renders an English %s credit note as "Credit note"',
+    (_label, isFull) => {
+      const { text, footerText } = renderCommittedCreditNote(
+        committedCreditNote('en', isFull),
+        'CN-2026-0002',
+      );
 
-    expect(text).toContain(pdfLocaleString(enPdf, 'invoice.creditTitle'));
-    expect(text).toContain('CN-2026-0002 · for invoice');
-    expect(footerText).toContain(pdfLocaleString(enPdf, 'invoice.creditTitle'));
-    expect(footerText).not.toContain('Stornorechnung');
-    expect(footerText).not.toContain('Rechnungskorrektur');
-  });
+      expect(text).toContain(pdfLocaleString(enPdf, 'invoice.creditTitle'));
+      expect(text).toContain('CN-2026-0002 · for invoice');
+      expect(footerText).toContain(
+        pdfLocaleString(enPdf, 'invoice.creditTitle'),
+      );
+      expect(footerText).not.toContain('Stornorechnung');
+      expect(footerText).not.toContain('Rechnungskorrektur');
+    },
+  );
 
   it.each([
     ['full', true],
     ['partial', false],
-  ] as const)('renders a German %s credit note footer as the heading term', (_label, isFull) => {
-    const { text, footerText } = renderCommittedCreditNote(
-      committedCreditNote('de', isFull),
-      'CN-2026-0002',
-    );
+  ] as const)(
+    'renders a German %s credit note footer as the heading term',
+    (_label, isFull) => {
+      const { text, footerText } = renderCommittedCreditNote(
+        committedCreditNote('de', isFull),
+        'CN-2026-0002',
+      );
 
-    expect(text).toContain(pdfLocaleString(dePdf, 'invoice.creditTitle'));
-    expect(text).toContain('CN-2026-0002 · zu Rechnung');
-    expect(footerText).toContain(pdfLocaleString(dePdf, 'invoice.creditTitle'));
-    // The frozen full-credit title must not leak into the localized footer.
-    expect(footerText).not.toContain('Stornorechnung');
-  });
+      expect(text).toContain(pdfLocaleString(dePdf, 'invoice.creditTitle'));
+      expect(text).toContain('CN-2026-0002 · zu Rechnung');
+      expect(footerText).toContain(
+        pdfLocaleString(dePdf, 'invoice.creditTitle'),
+      );
+      // The frozen full-credit title must not leak into the localized footer.
+      expect(footerText).not.toContain('Stornorechnung');
+    },
+  );
 });
 
 describe('AUT-2628 invoice PDF lines of parts without a brand', () => {
@@ -334,7 +308,10 @@ describe('AUT-2628 invoice PDF lines of parts without a brand', () => {
     });
 
   it('renders a line stored without a brand prefix without any "N/A"', () => {
-    const { text } = renderCommittedInvoice(withLine('Dichtung'), 'RE-2026-0008');
+    const { text } = renderCommittedInvoice(
+      withLine('Dichtung'),
+      'RE-2026-0008',
+    );
 
     expect(text).toContain('Dichtung');
     expect(text).not.toContain('N/A');

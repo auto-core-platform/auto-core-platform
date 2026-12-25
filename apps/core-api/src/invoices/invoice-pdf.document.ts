@@ -28,13 +28,13 @@ import {
   createInvoicePdfNumberFormatter,
   isCreditNoteSnapshot,
   isDachRechnungSnapshot,
-  resolveMarginSchemeLegalNote,
   type FormatDate,
-} from './invoice-pdf.layout.js';
+} from './invoice-pdf.content.js';
 import {
   amountDueAfterOffset,
   type InvoiceSnapshot,
 } from './invoice-snapshot.js';
+import { resolveMarginSchemeLegalNote } from './margin-scheme-legal-notes.js';
 import { INVOICE_BRANDED_TEMPLATE_VERSION } from './invoice-snapshot-v2.js';
 
 export type InvoiceDocumentOptions = {

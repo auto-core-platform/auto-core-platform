@@ -7,7 +7,6 @@ export function buildWorkshopPdfCopyFromI18n(
 ): WorkshopPdfCopy {
   const t = createPdfTranslator(documentLocale);
   return {
-    htmlLang: t('workshop.htmlLang'),
     jobCardTitle: t('workshop.jobCardTitle'),
     internalDocumentBadge: t('workshop.internalDocumentBadge'),
     orderLabel: t('workshop.orderLabel'),

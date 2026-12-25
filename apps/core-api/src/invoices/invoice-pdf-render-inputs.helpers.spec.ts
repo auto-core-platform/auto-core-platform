@@ -1,19 +1,13 @@
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   createRenderInputUnavailableError,
-  loadInvoiceFontFaceCss,
   resolveInvoiceLogoDataUrl,
 } from './invoice-pdf-render-inputs.helpers.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 import type { InvoiceSnapshotV2Branding } from './invoice-snapshot-v2.js';
 
 const LOGO_BYTES = Buffer.from('logo');
-const bundledAssetDirectory = fileURLToPath(
-  new URL('../document-branding/assets', import.meta.url),
-);
-
 const createBrandedSnapshot = (
   logo: InvoiceSnapshotV2Branding['logo'],
 ): InvoiceSnapshot => ({
@@ -104,21 +98,6 @@ describe('resolveInvoiceLogoDataUrl', () => {
         Buffer.from('other-bytes'),
       ),
     ).toThrow(UnprocessableEntityException);
-  });
-});
-
-describe('loadInvoiceFontFaceCss', () => {
-  it('embeds the bundled brand fonts as @font-face rules', async () => {
-    const css = await loadInvoiceFontFaceCss(bundledAssetDirectory);
-
-    expect(css).toContain('@font-face');
-    expect(css).toContain("font-family: 'ACP Sans'");
-  });
-
-  it('fails closed when the bundled font files cannot be verified', async () => {
-    await expect(
-      loadInvoiceFontFaceCss(`${bundledAssetDirectory}/missing`),
-    ).rejects.toBeInstanceOf(UnprocessableEntityException);
   });
 });
 

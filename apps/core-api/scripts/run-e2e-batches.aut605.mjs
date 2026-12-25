@@ -2,8 +2,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { batchE2eSuitesWithIsolated, isTimingSensitiveE2eSuite } from './run-e2e-isolated-suites.mjs';
-import { parseGroupOption, selectE2eGroup } from './run-e2e-groups.mjs';
+import {
+  batchE2eSuitesWithIsolated,
+  isTimingSensitiveE2eSuite,
+} from './run-e2e-isolated-suites.mjs';
 import {
   assignBalancedE2eShard,
   buildListTestsArgs,
@@ -42,7 +44,9 @@ function assertListedTestsSucceeded(listedTests) {
     throw listedTests.error;
   }
   if (listedTests.status !== 0) {
-    throw new Error(listedTests.stderr || 'Jest could not list backend E2E suites.');
+    throw new Error(
+      listedTests.stderr || 'Jest could not list backend E2E suites.',
+    );
   }
 }
 
@@ -55,17 +59,22 @@ function listAllE2eSuites() {
   return parseJestTestList(listedTests.stdout);
 }
 
-export function planE2eBatches(suites, { group = null, shard = null, weights = {}, size = batchSize } = {}) {
-  const weightOf = (file) => weights[normalizeE2eSuiteKey(file)] ?? defaultE2eSuiteWeight;
+export function planE2eBatches(
+  suites,
+  { shard = null, weights = {}, size = batchSize } = {},
+) {
+  const weightOf = (file) =>
+    weights[normalizeE2eSuiteKey(file)] ?? defaultE2eSuiteWeight;
   const shardWeights = { ...weights };
   for (const file of suites.filter(isTimingSensitiveE2eSuite)) {
     shardWeights[normalizeE2eSuiteKey(file)] = weightOf(file) * ciWorkers;
   }
-  const testFiles = assignBalancedE2eShard(selectE2eGroup(suites, group), shard, shardWeights);
+  const testFiles = assignBalancedE2eShard(suites, shard, shardWeights);
   if (testFiles.length === 0) {
-    const groupLabel = group ? ` in group ${group}` : '';
     const shardLabel = shard ? ` in shard ${shard.index}/${shard.count}` : '';
-    throw new Error(`Jest did not discover any backend E2E suites${groupLabel}${shardLabel}.`);
+    throw new Error(
+      `Jest did not discover any backend E2E suites${shardLabel}.`,
+    );
   }
   return batchE2eSuitesWithIsolated(testFiles, size, chunkItems, weightOf);
 }
@@ -141,7 +150,12 @@ async function runDbWorker(workerIdx, dbUrl, jestPath, batches, state) {
     console.log(
       `[${workerLabel}] Running backend E2E batch ${next.batchIndex + 1}/${batches.length} (${next.batch.length} suites).`,
     );
-    const status = await runBatchAsync(jestPath, next.batch, workerEnv, workerLabel);
+    const status = await runBatchAsync(
+      jestPath,
+      next.batch,
+      workerEnv,
+      workerLabel,
+    );
     recordWorkerFailure(state, status);
     next = nextPendingBatch(batches, state);
   }
@@ -150,39 +164,60 @@ async function runDbWorker(workerIdx, dbUrl, jestPath, batches, state) {
 async function runBatchedE2eParallel(jestPath, batches, dbUrls) {
   const state = { nextIndex: 0, failureCode: 0 };
   await Promise.all(
-    dbUrls.map((dbUrl, idx) => runDbWorker(idx, dbUrl, jestPath, batches, state)),
+    dbUrls.map((dbUrl, idx) =>
+      runDbWorker(idx, dbUrl, jestPath, batches, state),
+    ),
   );
   if (state.failureCode !== 0) {
     process.exit(state.failureCode);
   }
 }
 
-function formatRunBanner(suiteCount, group, shard, dbCount) {
-  const groupLabel = group ? ` in group ${group}` : '';
+function formatRunBanner(suiteCount, shard, dbCount) {
   const shardLabel = shard ? ` in shard ${shard.index}/${shard.count}` : '';
   const workerNote = dbCount >= 2 ? ` across ${dbCount} DB workers` : '';
-  return `Backend E2E: ${suiteCount} suites${groupLabel}${shardLabel}${workerNote}.`;
+  return `Backend E2E: ${suiteCount} suites${shardLabel}${workerNote}.`;
 }
 
 async function runBatchedE2e() {
   const args = process.argv.slice(2);
-  const group = parseGroupOption(args);
   const shard = parseShardOption(args);
   const dbUrls = parseDbUrlsOption(args, process.env);
-  const batches = planE2eBatches(listAllE2eSuites(), { group, shard, weights: loadE2eTimings() });
+  const batches = planE2eBatches(listAllE2eSuites(), {
+    shard,
+    weights: loadE2eTimings(),
+  });
   const suiteCount = batches.reduce((total, batch) => total + batch.length, 0);
-  console.log(formatRunBanner(suiteCount, group, shard, dbUrls.length));
-  const jestPath = path.resolve(apiDirectory, '../../node_modules/jest/bin/jest.js');
+  console.log(formatRunBanner(suiteCount, shard, dbUrls.length));
+  const jestPath = path.resolve(
+    apiDirectory,
+    '../../node_modules/jest/bin/jest.js',
+  );
 
   if (dbUrls.length >= 2) {
     const isTimingSensitive = (batch) => batch.some(isTimingSensitiveE2eSuite);
-    await runBatchedE2eParallel(jestPath, batches.filter((batch) => !isTimingSensitive(batch)), dbUrls);
-    await runBatchedE2eParallel(jestPath, batches.filter(isTimingSensitive), dbUrls.slice(0, 1));
+    await runBatchedE2eParallel(
+      jestPath,
+      batches.filter((batch) => !isTimingSensitive(batch)),
+      dbUrls,
+    );
+    await runBatchedE2eParallel(
+      jestPath,
+      batches.filter(isTimingSensitive),
+      dbUrls.slice(0, 1),
+    );
     return;
   }
 
-  const childEnv = dbUrls.length === 1 ? { ...process.env, DATABASE_URL: dbUrls[0] } : process.env;
-  runJestBatchesSequentially(batches, (batch) => buildJestBatchArgs(jestPath, batch), childEnv);
+  const childEnv =
+    dbUrls.length === 1
+      ? { ...process.env, DATABASE_URL: dbUrls[0] }
+      : process.env;
+  runJestBatchesSequentially(
+    batches,
+    (batch) => buildJestBatchArgs(jestPath, batch),
+    childEnv,
+  );
 }
 
 runCliEntrypoint(import.meta.url, runBatchedE2e);

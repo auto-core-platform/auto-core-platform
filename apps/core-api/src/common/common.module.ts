@@ -5,7 +5,6 @@ import { PdfStorage } from './pdf/pdf-storage.js';
 import { PdfTaskTenantGuard } from './pdf/pdf-task-tenant.guard.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { CloudTasksService } from './services/cloud-tasks.service.js';
-import { PlaywrightBrowserService } from './services/playwright-browser.service.js';
 import { HttpLoggingInterceptor } from './logging/http-logging.interceptor.js';
 import { LogLevelService } from './logging/log-level.service.js';
 
@@ -16,7 +15,6 @@ import { LogLevelService } from './logging/log-level.service.js';
     CronInvokerOidcGuard,
     PdfStorage,
     PdfTaskTenantGuard,
-    PlaywrightBrowserService,
     HttpLoggingInterceptor,
     LogLevelService,
     { provide: TypstRenderer, useFactory: () => new TypstRenderer() },
@@ -27,7 +25,6 @@ import { LogLevelService } from './logging/log-level.service.js';
     CronInvokerOidcGuard,
     PdfStorage,
     PdfTaskTenantGuard,
-    PlaywrightBrowserService,
     HttpLoggingInterceptor,
     LogLevelService,
     TypstRenderer,

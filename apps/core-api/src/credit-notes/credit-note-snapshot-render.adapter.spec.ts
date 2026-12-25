@@ -1,10 +1,9 @@
 import { I18N_TRANSLATION_BUNDLE_VERSION } from '../common/i18n/display-language.js';
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import {
-  buildInvoiceFooterTemplate,
-  buildInvoiceTotalsSection,
-  MARGIN_SCHEME_LEGAL_NOTES,
-} from '../invoices/invoice-pdf.layout.js';
+  buildTestInvoiceDocument,
+  invoiceText,
+} from '../invoices/invoice-pdf.spec.support.js';
+import { MARGIN_SCHEME_LEGAL_NOTES } from '../invoices/margin-scheme-legal-notes.js';
 import { buildCreditNoteSnapshot } from './credit-note-snapshot.js';
 import { toRenderableCreditNoteSnapshot } from './credit-note-snapshot-render.adapter.js';
 
@@ -114,37 +113,20 @@ describe('toRenderableCreditNoteSnapshot', () => {
     });
   });
 
-  it('localizes shared PDF footer page labels via adapter (de)', () => {
-    const renderable = toRenderableCreditNoteSnapshot(
-      localizedSnapshot('de'),
-      'CN-2026-0001',
-      'credit-de',
-    );
-    const footer = buildInvoiceFooterTemplate(
-      'CN-2026-0001',
-      escapeHtml,
-      renderable!,
-    );
+  it.each(['de', 'en'] as const)(
+    'localizes the document and its counted-page footer via adapter (%s)',
+    (locale) => {
+      const renderable = toRenderableCreditNoteSnapshot(
+        localizedSnapshot(locale),
+        'CN-2026-0001',
+        `credit-${locale}`,
+      );
+      const { snapshot: document } = buildTestInvoiceDocument(renderable!);
 
-    expect(footer).toContain('Seite <span class="pageNumber"></span> von');
-    expect(footer).not.toMatch(/Page <span class="pageNumber"/);
-  });
-
-  it('localizes shared PDF footer page labels via adapter (en)', () => {
-    const renderable = toRenderableCreditNoteSnapshot(
-      localizedSnapshot('en'),
-      'CN-2026-0001',
-      'credit-en',
-    );
-    const footer = buildInvoiceFooterTemplate(
-      'CN-2026-0001',
-      escapeHtml,
-      renderable!,
-    );
-
-    expect(footer).toContain('Page <span class="pageNumber"></span> of');
-    expect(footer).not.toContain('Seite');
-  });
+      expect(document.locale).toBe(locale);
+      expect(document.footer.page_numbers).toBe(true);
+    },
+  );
 
   it('renders DE margin-scheme legal wording on Stornorechnung totals', () => {
     const renderable = toRenderableCreditNoteSnapshot(
@@ -162,10 +144,10 @@ describe('toRenderableCreditNoteSnapshot', () => {
       'credit-margin-de',
     );
 
-    const html = buildInvoiceTotalsSection(renderable!, escapeHtml);
-    expect(html).toContain(MARGIN_SCHEME_LEGAL_NOTES.DE);
-    expect(html).toContain('§ 25a UStG');
-    expect(html).not.toContain('§ 24 UStG');
+    const text = invoiceText(renderable!);
+    expect(text).toContain(MARGIN_SCHEME_LEGAL_NOTES.DE);
+    expect(text).toContain('§ 25a UStG');
+    expect(text).not.toContain('§ 24 UStG');
   });
 
   it('renders AT margin-scheme legal wording on Stornorechnung totals', () => {
@@ -185,10 +167,10 @@ describe('toRenderableCreditNoteSnapshot', () => {
       'credit-margin-at',
     );
 
-    const html = buildInvoiceTotalsSection(renderable!, escapeHtml);
-    expect(html).toContain(MARGIN_SCHEME_LEGAL_NOTES.AT);
-    expect(html).toContain('§ 24 UStG 1994');
-    expect(html).not.toContain('§ 25a');
+    const text = invoiceText(renderable!);
+    expect(text).toContain(MARGIN_SCHEME_LEGAL_NOTES.AT);
+    expect(text).toContain('§ 24 UStG 1994');
+    expect(text).not.toContain('§ 25a');
   });
 
   // AUT-986 Scenario 5 & 7: credit-note adapter preserves invoice-brand-v1 and branding
@@ -293,7 +275,8 @@ describe('toRenderableCreditNoteSnapshot', () => {
   // AUT-1087 Scenario 6: reversing an old invoice reverses amounts as issued, not recomputed ones
   it.each([
     {
-      label: 'old invoice with line-summed VAT 6.00 < per-rate 6.01 (3 x 10.02 at 20%)',
+      label:
+        'old invoice with line-summed VAT 6.00 < per-rate 6.01 (3 x 10.02 at 20%)',
       unitPrice: '10.02',
       lineTax: '2.00',
       lineGross: '12.02',
@@ -302,7 +285,8 @@ describe('toRenderableCreditNoteSnapshot', () => {
       issuedGross: '36.06',
     },
     {
-      label: 'old invoice with line-summed VAT 6.03 > per-rate 6.02 (3 x 10.03 at 20%)',
+      label:
+        'old invoice with line-summed VAT 6.03 > per-rate 6.02 (3 x 10.03 at 20%)',
       unitPrice: '10.03',
       lineTax: '2.01',
       lineGross: '12.04',
@@ -333,7 +317,12 @@ describe('toRenderableCreditNoteSnapshot', () => {
           ...snapshot,
           items: lineSnapshots.map((l) => ({ ...l, id: l.original_item_id })),
           tax_breakdown: [
-            { rate: '20.00', net: issuedNet, tax: issuedTax, gross: issuedGross },
+            {
+              rate: '20.00',
+              net: issuedNet,
+              tax: issuedTax,
+              gross: issuedGross,
+            },
           ],
           total_net: issuedNet,
           total_tax: issuedTax,

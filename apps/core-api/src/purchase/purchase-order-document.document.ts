@@ -9,7 +9,7 @@ import {
   PURCHASE_ORDER_LABELS,
   formatPurchaseOrderDate,
   type PurchaseOrderDocumentData,
-} from './purchase-order-document.layout.js';
+} from './purchase-order-document.data.js';
 
 const present = (lines: (string | null)[]): string =>
   lines.filter((line): line is string => Boolean(line)).join('\n');
