@@ -368,3 +368,98 @@ describe('marginScheme.tradeInAccount setting (AUT-4361)', () => {
     );
   });
 });
+
+describe('accounting export of a standard-VAT sale with trade-in (AUT-4507)', () => {
+  const standardAllocation = {
+    ...allocation,
+    sourceCategoryKey: 'vehicle_sale',
+    revenueAccount: '8400',
+    taxMode: 'STANDARD',
+    taxRate: '19.00',
+  };
+
+  function standardInvoice() {
+    const base = invoice([vehicle]);
+    return {
+      ...base,
+      tax_mode: 'STANDARD',
+      snapshot: {
+        ...base.snapshot,
+        tax_mode: 'STANDARD',
+        margin: undefined,
+        tax_breakdown: [{ rate: '19.00', net: '25210.08', tax: '4789.92' }],
+        items: [
+          {
+            id: 'item-car',
+            net: '25210.08',
+            tax: '4789.92',
+            gross: '30000.00',
+            accounting_allocation: standardAllocation,
+          },
+        ],
+        total_net: '25210.08',
+        total_tax: '4789.92',
+        total_gross: '30000.00',
+        in_kind_offset: { description: 'Trade-in', amount: '8000.00' },
+      },
+      items: [{ id: 'item-car', accounting_snapshot: standardAllocation }],
+    };
+  }
+
+  it('books the sale with full VAT and the trade-in, leaving the open amount on the debtor', async () => {
+    const [candidate] = await load(datevRules, [standardInvoice()]);
+
+    expect(candidate.blockers).toEqual([]);
+    expect(bookings(candidate)).toEqual([
+      ['S', '30000.00', '1400', '8400'],
+      ['H', '8000.00', '1400', '3980'],
+    ]);
+    expect(candidate.rows.map((row) => [row.tax, row.taxRate])).toEqual([
+      ['4789.92', '19.00'],
+      ['0.00', '0.00'],
+    ]);
+    expect(debtorBalance(candidate)).toBe('22000.00');
+    expect(datevLines(candidate)).toEqual([
+      ['30000,00', '"S"', '1400', '8400'],
+      ['8000,00', '"H"', '1400', '3980'],
+    ]);
+  });
+
+  it('needs no margin scheme, only the trade-in account', async () => {
+    const [candidate] = await load(
+      allocationRulesForProfile(DATEV_CODE, {
+        marginScheme: { enabled: false, tradeInAccount: '3980' },
+      }),
+      [standardInvoice()],
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(debtorBalance(candidate)).toBe('22000.00');
+  });
+
+  it('names the setting when the trade-in account is missing', async () => {
+    const [candidate] = await load(allocationRulesForProfile(DATEV_CODE, {}), [
+      standardInvoice(),
+    ]);
+
+    expect(candidate.blockers.map((blocker) => blocker.code)).toEqual([
+      'TRADE_IN_ACCOUNT_MISSING',
+    ]);
+    expect(candidate.rows).toEqual([]);
+  });
+
+  it.each(['ACP-RZL-AT-EUR-1', 'ACP-BMD-AT-EUR-1'])(
+    '%s blocks the document instead of exporting it without the offset (ADR-0023)',
+    async (profileCode) => {
+      const [candidate] = await load(
+        allocationRulesForProfile(profileCode, {}),
+        [standardInvoice()],
+      );
+
+      expect(candidate.blockers.map((blocker) => blocker.message)).toContain(
+        'Invoices with a trade-in are not supported by the active export profile.',
+      );
+      expect(candidate.rows).toEqual([]);
+    },
+  );
+});

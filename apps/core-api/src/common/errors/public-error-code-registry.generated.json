@@ -6151,10 +6151,6 @@
       "public": true,
       "params": []
     },
-    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
-      "public": true,
-      "params": []
-    },
     "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
       "public": true,
       "params": [

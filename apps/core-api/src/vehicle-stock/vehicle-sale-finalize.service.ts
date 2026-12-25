@@ -55,7 +55,6 @@ import {
 import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
-  assertNoTradeInOnStandardSale,
   assertTaxConfirmed,
   isStandardSale,
   loadSalePurchaseTax,
@@ -75,7 +74,7 @@ type LockedSale = {
   figures: ReturnType<typeof buildFinalizeFigures>;
 };
 
-/** Completes a draft sale: writes the margin invoice, retires the vehicle from stock and posts the SALE ledger row. */
+/** Completes a draft sale: writes the invoice, retires the vehicle from stock and posts the SALE ledger row. */
 @Injectable()
 export class VehicleSaleFinalizeService {
   private readonly prisma: PrismaService;
@@ -147,7 +146,7 @@ export class VehicleSaleFinalizeService {
       siteId,
       confirmed,
     );
-    const written = await this.writeMarginInvoice(
+    const written = await this.writeSaleInvoice(
       tx,
       id,
       tenantId,
@@ -236,7 +235,6 @@ export class VehicleSaleFinalizeService {
     );
     assertTaxConfirmed(purchase);
     const standard = isStandardSale(sale.vehicle, sale.margin_waived);
-    assertNoTradeInOnStandardSale(standard, sale.trade_in_purchase_id);
     const figures = buildFinalizeFigures(
       sale,
       entries,
@@ -264,8 +262,8 @@ export class VehicleSaleFinalizeService {
     return { sale, persistedSiteId, commitmentContext, invoiceDate, figures };
   }
 
-  /** Writes the margin invoice with its snapshot and number; an attached trade-in settles part of it. */
-  private async writeMarginInvoice(
+  /** Writes the sale invoice with its snapshot and number; an attached trade-in settles part of it. */
+  private async writeSaleInvoice(
     tx: Prisma.TransactionClient,
     id: string,
     tenantId: string,

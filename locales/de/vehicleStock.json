@@ -437,8 +437,7 @@
     },
     "taxUnconfirmed": "Steuerfall im Ankauf noch offen.",
     "taxUnconfirmedLink": "Ankauf öffnen",
-    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen",
-    "blockedTradeIn": "Keine Inzahlungnahme bei Regelbesteuerung"
+    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen"
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",

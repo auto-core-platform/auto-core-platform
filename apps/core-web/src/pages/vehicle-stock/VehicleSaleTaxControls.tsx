@@ -55,7 +55,7 @@ export function VehicleSaleTaxControls({
 }: {
   sale: VehicleSale | undefined
   locked: boolean
-  block: 'unconfirmed' | 'tradeIn' | null
+  block: 'unconfirmed' | null
 }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
