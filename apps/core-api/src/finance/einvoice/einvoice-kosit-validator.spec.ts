@@ -15,10 +15,15 @@ import {
   validatorDirectory,
   type ValidatorProcess,
 } from '../../../test/support/kosit-validator.js';
+import { serializeStandardInvoice } from './einvoice-cii.writer.js';
 import {
   type EInvoiceProfile,
   einvoiceProfiles,
 } from './einvoice-profile.registry.js';
+import {
+  type FixtureOptions,
+  invoiceInput,
+} from './einvoice-standard-invoice.spec.support.js';
 import { validateEInvoiceCandidate } from './einvoice-validator.client.js';
 
 const [zugferd, xrechnung] = einvoiceProfiles;
@@ -198,6 +203,35 @@ describe('pinned KoSIT rule bundles (AUT-4290)', () => {
       expect(generic).toEqual({ decision: 'ACCEPT', rules: [] });
     },
     60_000,
+  );
+
+  describe.each(einvoiceProfiles)(
+    'the CII writer for $profileCode (AUT-4293)',
+    (profile) => {
+      it.each<[string, FixtureOptions]>([
+        ['mixed units, rates and a line discount', {}],
+        ['an invoice discount', { globalDiscount: '5.00' }],
+        [
+          'a supply period',
+          { invoice: { supply_date_from: new Date('2027-01-05T00:00:00Z') } },
+        ],
+        [
+          'gross prices with a rounding amount',
+          { lines: [{ quantity: '100', unit: 'pcs', grossPrice: '10.00' }] },
+        ],
+      ])(
+        'passes the pinned rules with %s',
+        async (_label, options) => {
+          const { xml } = serializeStandardInvoice(
+            invoiceInput(profile, options),
+          );
+          await expect(ruleIds(profile, xml.toString('utf8'))).resolves.toEqual(
+            { decision: 'ACCEPT', rules: [] },
+          );
+        },
+        60_000,
+      );
+    },
   );
 
   it('rejects an unknown unit code in the Factur-X code list', async () => {

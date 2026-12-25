@@ -396,6 +396,7 @@
     "EXTERNAL_RESULT_REQUIRES_REVIEW": "Externes Begutachtungsergebnis erfordert Prüfung — Fälligkeit nicht verlässlich.",
     "E_FAILED_SCHEMA_VALIDATION": "Synthetic schema failure",
     "E_INVOICE_ADDRESS_INCOMPLETE": "Enter both the electronic address and its scheme.",
+    "E_INVOICE_MARGIN_SCHEME_UNSUPPORTED": "Margin scheme documents cannot be issued as e-invoices.",
     "E_INVOICE_NOT_ENTITLED": "E-invoicing is not enabled for this company.",
     "E_INVOICE_PROFILE_INACTIVE": "E-invoice required. The format is not activated.",
     "E_INVOICE_PROFILE_UNSUPPORTED": "E-invoice required. The format is not supported yet.",

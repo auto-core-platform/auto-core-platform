@@ -1651,6 +1651,10 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_MARGIN_SCHEME_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_NOT_ENTITLED": {
       "public": true,
       "params": []
