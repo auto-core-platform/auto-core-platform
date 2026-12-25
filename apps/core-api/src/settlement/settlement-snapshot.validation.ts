@@ -60,9 +60,7 @@ export function assertSettlementInvoiceSlice(
       'Only ISSUED or FINALIZED invoices can be settled.',
     );
   }
-  if (invoice.tax_mode !== InvoiceTaxMode.STANDARD) {
-    throw settlementNotInSlice('Only STANDARD tax mode is supported.');
-  }
+  assertSupportedTaxMode(invoice.tax_mode, entity);
   if (!invoice.currency || invoice.currency !== 'EUR') {
     throw new UnprocessableEntityException({
       code: SETTLEMENT_ERROR_CODES.CURRENCY_UNSUPPORTED,
@@ -74,7 +72,7 @@ export function assertSettlementInvoiceSlice(
     throw settlementNotInSlice('Settlement requires invoice snapshot v2.');
   }
   assertSupportedVat(snapshot, entity);
-  assertSnapshotTotals(snapshot, invoice.total_gross);
+  assertSnapshotTotals(snapshot, invoice);
   return snapshot;
 }
 
@@ -83,6 +81,23 @@ function hasOtherRate(
   rates: readonly number[],
 ): boolean {
   return snapshot.items.some((line) => !rates.includes(Number(line.tax_rate)));
+}
+
+/** An external register signs margin invoices itself; ACP's own signing does not (AUT-4483). */
+function assertSupportedTaxMode(
+  taxMode: InvoiceTaxMode,
+  entity: SettlementFiscalEntity,
+): void {
+  if (
+    taxMode === InvoiceTaxMode.MARGIN_SCHEME &&
+    entity.rksv_mode === RksvMode.REQUIRED_ACP_RKSV
+  ) {
+    throw new UnprocessableEntityException({
+      code: SETTLEMENT_ERROR_CODES.SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED,
+      message:
+        'ACP fiscal signing does not support margin scheme invoices; only an external register does.',
+    });
+  }
 }
 
 /** An external register takes the entity's country rates and the fallback (AUT-4344). */
@@ -107,20 +122,29 @@ function assertSupportedVat(
 
 function assertSnapshotTotals(
   snapshot: InvoiceSnapshotV2,
-  totalGross: Prisma.Decimal,
+  invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
 ): void {
-  const breakdownGross = snapshot.tax_breakdown.reduce(
-    (acc, bucket) => acc.add(new Prisma.Decimal(bucket.gross)),
-    new Prisma.Decimal(0),
-  );
   const snapshotGross = new Prisma.Decimal(snapshot.total_gross);
-  const payableGross = breakdownGross.add(snapshot.rounding_amount ?? 0);
+  // A margin scheme invoice shows no VAT, so its tax breakdown is empty.
+  const payableGross =
+    invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+      ? snapshotGross
+      : breakdownPayableGross(snapshot);
+  const totalGross = invoice.total_gross;
   if (!payableGross.equals(totalGross) || !snapshotGross.equals(totalGross)) {
     throw new UnprocessableEntityException({
       code: SETTLEMENT_ERROR_CODES.SETTLEMENT_AMOUNT_MISMATCH,
       message: 'Invoice snapshot gross does not match total_gross.',
     });
   }
+}
+
+function breakdownPayableGross(snapshot: InvoiceSnapshotV2): Prisma.Decimal {
+  const breakdownGross = snapshot.tax_breakdown.reduce(
+    (acc, bucket) => acc.add(new Prisma.Decimal(bucket.gross)),
+    new Prisma.Decimal(0),
+  );
+  return breakdownGross.add(snapshot.rounding_amount ?? 0);
 }
 
 function settlementNotInSlice(message: string): UnprocessableEntityException {

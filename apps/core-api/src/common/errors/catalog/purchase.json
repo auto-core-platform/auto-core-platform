@@ -182,6 +182,14 @@
     "de": "Der Preis darf höchstens 2 Nachkommastellen haben.",
     "public": true
   },
+  "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
+    "en": "This invoice is vehicle purchase {{purchaseNumber}}, already paid or exported. Do not post it again.",
+    "de": "Diese Rechnung ist der Fahrzeugankauf {{purchaseNumber}} und bereits bezahlt oder exportiert. Nicht erneut buchen.",
+    "public": true,
+    "params": [
+      "purchaseNumber"
+    ]
+  },
   "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
     "en": "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
     "de": "Diese Bestellung ist storniert und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung an.",

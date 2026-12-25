@@ -67,7 +67,7 @@ Resolve the persisted document site, its seller, the effective billed customer a
 
 ### Renderer prerequisite and license boundary
 
-[ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) governs every renderer. AUT-4291 coordinates three separately reviewed implementation PRs. Close it only after AUT-4318 → AUT-4319 → AUT-4320 and their acceptance evidence. No hybrid job runs until the entire catalog, all three previews and the direct callers have moved, the browser-free image passes its negative dependency guard and immutable historical reads pass. The three sub-issues sit under the existing eleven top-level Slice 1 issues. Numbering and XML work may proceed independently.
+[ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) governs every renderer. AUT-4291 coordinates three separately reviewed implementation PRs. Close it only after AUT-4318 → AUT-4319 → AUT-4320 and their acceptance evidence. No hybrid job runs until the entire catalog, all three previews and the direct callers have moved, the browser-free image passes its negative dependency guard and immutable historical reads pass. The three sub-issues sit under the existing eleven top-level Slice 1 issues. Numbering and XML work may proceed independently. Evidence and open items: [acceptance record](typst-cutover-acceptance.md).
 
 | Phase and PR | Acceptance evidence |
 |---|---|
@@ -107,6 +107,15 @@ Serialize deterministic UTF-8 bytes and hash them. Run the exact pinned offline 
 The TypeScript gate and serializer are local and deterministic. Assign the actual number in the transaction, assert equality and compare final bytes with validated bytes. Reject any discrepancy and roll back all writes. Never run KoSIT, start a process, upload or send inside this transaction. Persist document, snapshot, final number, validation evidence, XML staging and publication outbox atomically. Use a single shared issuance contract before sales FINALIZED, workshop ISSUED, vehicle sale number assignment and credit FINALIZED. In particular, move the vehicle preflight ahead of `assignInvoiceNumber` even if an invoice row is created during the transaction.
 
 **Contention.** On stale input release locks before repeating preflight. Allow one automatic retry only for a number-only collision, subject to the same fixed deadline per attempt. Changed business inputs require user review. Exhaustion returns 409. A validator timeout returns 503 without allocation. No silent retries after unknown commit outcome. Resolve by idempotency key before any new work. Qualify this budget before release.
+
+**Measured (AUT-4295, 2026-12-25).** Local development container (4 vCPU), warm KoSIT process, one sales XRechnung per run, five runs of the e2e scenario `the pinned KoSIT rules accept the bytes`. The two values are measured separately and logged per structured issue as `E-invoice issued: attempt N, preflight X ms, commit transaction Y ms.`
+
+| Phase | Locks | Measured |
+|---|---|---|
+| Preflight: read, serialize, one KoSIT run | none | 86–192 ms |
+| Commit transaction: number, stock, snapshot, staging, outbox | held | 72–117 ms |
+
+These are not Cloud Run values and say nothing about cold start, p95 or contention; G1 validation still has to measure them.
 
 ### Publication, evidence and delivery
 

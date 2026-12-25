@@ -76,6 +76,9 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
         fiscal_year_start_month: 1,
         serializer_params: {
           marginScheme: { enabled: true, vatAccount: '1776' },
+          // AUT-4417: the received purchases are booked too.
+          vehiclePurchaseStockAccount: '3200',
+          vehiclePurchaseSellerAccount: '70000',
         },
       },
     });
@@ -209,6 +212,8 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     return response.body;
   }
 
+  const vehiclePurchaseLine = '10000,00 "S" 70001';
+
   it('names the setting while the trade-in account is missing', async () => {
     await closeFinancePeriod(basePrisma, tenantId, day);
 
@@ -254,9 +259,10 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(ready.blockers).toEqual([]);
     // Margin VAT is the figure frozen on the document. The trade-in account has one
     // posting per document, although the trade-in also has a received purchase.
+    // The bought car is booked once against its vendor (AUT-4417), the trade-in never.
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
-    ).toEqual([...tradeInSaleLines].sort());
+    ).toEqual([...tradeInSaleLines, vehiclePurchaseLine].sort());
   });
 
   it('books a sale without trade-in without a trade-in posting', async () => {
@@ -273,7 +279,13 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
     ).toEqual(
-      [...tradeInSaleLines, '18403,36 "S" 8600', '1596,64 "S" 1776'].sort(),
+      // Only the new purchase: the first one is already exported.
+      [
+        ...tradeInSaleLines,
+        vehiclePurchaseLine,
+        '18403,36 "S" 8600',
+        '1596,64 "S" 1776',
+      ].sort(),
     );
   });
 });

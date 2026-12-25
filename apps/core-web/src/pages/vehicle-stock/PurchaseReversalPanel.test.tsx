@@ -1,0 +1,58 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { deVehicleStock } from '@/test/de-vehicleStock'
+import { PurchaseReversalPanel } from './PurchaseReversalPanel'
+
+const reverse = vi.hoisted(() => vi.fn())
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
+vi.mock('@/access/access', () => ({ can: () => true }))
+vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: () => ({}) }))
+vi.mock('@/features/actions/use-current-record-actions', () => ({ usePublishCurrentRecordActions: vi.fn() }))
+vi.mock('@/features/actions/RegistryActionButton', () => ({
+  RegistryActionButton: ({ runContext }: { runContext: { openDialog: () => void } }) => (
+    <button type="button" onClick={runContext.openDialog}>open</button>
+  ),
+}))
+vi.mock('@/api/vehicle-stock', () => ({
+  useVehiclePurchaseReversal: () => ({ data: { eligible: true, blockedCode: null }, isError: false }),
+  useReverseVehiclePurchase: () => ({ mutateAsync: reverse, isPending: false }),
+  useCreateVehiclePurchase: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+
+const texts = deVehicleStock.purchase.reversal
+
+async function cancelPurchase() {
+  render(
+    <MemoryRouter>
+      <PurchaseReversalPanel purchaseId="p1" purchase={{ status: 'RECEIVED' }} draft={null} />
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'open' }))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x' } })
+  fireEvent.click(screen.getByRole('button', { name: texts.confirm }))
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith(texts.done))
+}
+
+describe('PurchaseReversalPanel plate hint (AUT-4446)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('warns when another car has the previous plate by now', async () => {
+    reverse.mockResolvedValue({ plateNotRestored: 'W 4446 AB' })
+
+    await cancelPurchase()
+
+    expect(toast.warning).toHaveBeenCalledWith(texts.plateNotRestored.replace('{{plate}}', 'W 4446 AB'))
+  })
+
+  it('shows no plate hint when the plate came back', async () => {
+    reverse.mockResolvedValue({})
+
+    await cancelPurchase()
+
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+})

@@ -2305,6 +2305,13 @@
         "info": "An account without automatic VAT for rounding differences. Without it, affected documents are blocked from export. RZL and BMD also need the tax code without VAT.",
         "accountLabel": "Rounding account",
         "steuercodeLabel": "Tax code without VAT"
+      },
+      "vehicleAccounts": {
+        "title": "Vehicle purchase",
+        "infoAria": "About the accounts for vehicle purchases",
+        "info": "Purchases are posted to the vehicle stock account against the seller. Suppliers use their creditor account, private sellers the seller account. Without an account the purchase is not exported.",
+        "stockLabel": "Vehicle stock account",
+        "sellerLabel": "Seller account (private)"
       }
     },
     "shopSupplies": {
@@ -2532,7 +2539,9 @@
         "STOCK_ADJUSTMENT": "Stock adjustment",
         "PURCHASE_INVOICE": "Incoming bill",
         "VENDOR_CREDIT_NOTE": "Supplier credit note",
-        "WRITE_OFF": "Write-off"
+        "WRITE_OFF": "Write-off",
+        "VEHICLE_PURCHASE": "Vehicle purchase",
+        "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset"
       }
     },
     "changes": {

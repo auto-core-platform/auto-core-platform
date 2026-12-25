@@ -1,19 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { i18n } from '@/lib/i18n'
 import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), refetch: vi.fn(), toastError: vi.fn(), pendingIds: [] as string[] }))
+const mocks = vi.hoisted(() => ({ create: vi.fn(), refetch: vi.fn(), toastError: vi.fn(), pendingIds: [] as string[], status: 'INTAKE' }))
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError, success: vi.fn() } }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { userId: 'user-1', activeRole: 'ADMIN', activeSiteId: 'site-1', activeTenant: { id: 'tenant-1' } } }),
 }))
 vi.mock('@/api/workshop', () => ({
-  useWorkshopOrder: () => ({ data: { id: 'order-1', status: 'INTAKE', order_number: 'WO-SYNTH-2496' } }),
+  useWorkshopOrder: () => ({ data: { id: 'order-1', status: mocks.status, order_number: 'WO-SYNTH-2496' } }),
   useGenerateWorkshopPdf: () => vi.fn(),
 }))
 vi.mock('@/api/tyre-measurements', () => ({
@@ -43,7 +44,7 @@ vi.mock('./useCheckInOffline', () => ({
   useCheckInOffline: () => ({ queuedPhotos: [], status: 'online', hasUnsyncedChanges: false }),
 }))
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.status = 'INTAKE' })
 
 function show() {
   render(<StrictMode><QueryClientProvider client={new QueryClient()}><MemoryRouter>
@@ -74,5 +75,14 @@ describe('check-in create on open (AUT-2496)', () => {
     mocks.refetch.mockResolvedValue({ data: null })
     show()
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('check-in of an order that cannot be checked in (AUT-4465)', () => {
+  it.each(['SCHEDULED', 'COMPLETED'])('shows the status message for a %s order and creates nothing', (status) => {
+    mocks.status = status
+    show()
+    expect(screen.getByText(i18n.t('checkIn.errors.CHECK_IN_ORDER_STATUS', { ns: 'workshop' }))).toBeTruthy()
+    expect(mocks.create).not.toHaveBeenCalled()
   })
 })

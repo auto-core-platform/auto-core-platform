@@ -161,6 +161,11 @@ export function useRegistrationIntakeOrder() {
       )
       queryClient.invalidateQueries({ queryKey: registrationIntakeKeys.detail(variables.id) })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      // AUT-4465: the order can be an accepted appointment and the answer holds only its id. A stored copy nobody
+      // shows is dropped, a shown one is loaded again before the dialog moves on.
+      const orderKey = workshopKeys.order(data.workshopOrderId)
+      queryClient.removeQueries({ queryKey: orderKey, type: 'inactive' })
+      return queryClient.invalidateQueries({ queryKey: orderKey })
     },
   })
 }

@@ -7,7 +7,8 @@
     secondary: rgb(tokens.secondary_color),
     "none": none,
   ).at(kind)
-  rect(width: 100%, height: 2mm, fill: fill)
+  // Without `stroke: none` Typst outlines an unfilled rect in black.
+  rect(width: 100%, height: 2mm, fill: fill, stroke: none)
 }
 
 // At most `max-lines` lines of `width`; the last line ends with an ellipsis when text is left over.

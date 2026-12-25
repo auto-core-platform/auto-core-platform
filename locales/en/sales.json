@@ -462,7 +462,12 @@
       "title": "Finalize invoice?",
       "description": "This will lock the invoice, assign an official RE number, and deduct stock for catalog lines. You cannot edit the draft after this.",
       "confirm": "Finalize",
-      "finalizing": "Finalizing…"
+      "finalizing": "Finalizing…",
+      "unbilled": {
+        "title": "Dropped, never billed:",
+        "line": "{{name}}: {{missing}} of {{ordered}} missing",
+        "confirm": "Drop rest & finalize"
+      }
     },
     "partSearch": {
       "title": "Search inventory",

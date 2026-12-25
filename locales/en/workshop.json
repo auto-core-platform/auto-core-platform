@@ -586,7 +586,17 @@
         "defectLine": "Defect: {{label}} – {{note}}",
         "sendReport": "Send finding to advisor",
         "skipReport": "Complete without report",
-        "uploading": "Photo is still uploading"
+        "uploading": "Photo is still uploading",
+        "unsent": {
+          "line": "Not sent: {{items}}",
+          "files_one": "{{count}} file",
+          "files_other": "{{count}} files",
+          "note": "note",
+          "textLabel": "Note for the file",
+          "textMissing": "Note for the file is missing",
+          "sendAndFinish": "Send and finish",
+          "finishWithout": "Finish without sending"
+        }
       }
     }
   },
@@ -1670,7 +1680,17 @@
       "adoptFailed": "Lines not added",
       "unitPrice": "{{price}} each",
       "approveNote": "“Approve” does not add them."
-    }
+    },
+    "media": {
+      "title": "Job photos",
+      "item": "File {{number}}",
+      "notSent": "Not sent"
+    },
+    "loadFailed": "Findings and photos not loaded. Reload the page."
+  },
+  "openFindings": {
+    "heading": "Open findings",
+    "loadFailed": "Findings not checked. Please reload."
   },
   "capacity": {
     "weekGrid": {
@@ -2631,7 +2651,8 @@
       "future": "End is in the future",
       "logged": "Old and new value are logged with the reason.",
       "hours": "{{hours}} h"
-    }
+    },
+    "hasMechanicNote": "Mechanic note"
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",

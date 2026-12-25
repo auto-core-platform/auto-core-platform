@@ -23,7 +23,7 @@ Checked in the code on 2026-12-25:
 
 | Point | Today | Needed |
 |---|---|---|
-| Live signing | Switched off in code, every call is refused | AUT-4497 |
+| Live signing | HTTP calls for sign and retrieve built (AUT-4497), switched off by default, never run against fiskaly, see [at-settlement-rksv](at-settlement-rksv.md#live-connection-aut-4497) | Test with the provider account (AUT-4494) |
 | VAT | Only invoices with 20 % on every line | All invoices |
 | Used cars under the margin scheme | Refused | Allowed |
 | Register setup | Ids are typed by hand, register must exist at the provider | Setup in ACP |

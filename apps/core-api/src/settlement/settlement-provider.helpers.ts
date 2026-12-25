@@ -15,7 +15,19 @@ import {
   invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
 import { SETTLEABLE_INVOICE_STATUSES } from './settlement.constants.js';
+import type { FiskalyAccountRef } from '../common/fiskaly/fiskaly-credentials.js';
 import type { FiskalySignAtProviderResult } from './fiskaly-sign-at.types.js';
+
+/** Whose fiskaly account a register signs with. */
+export function fiskalyAccount(register: {
+  tenant_id: string;
+  credentials_secret_ref: string | null;
+}): FiskalyAccountRef {
+  return {
+    tenantId: register.tenant_id,
+    secretRef: register.credentials_secret_ref,
+  };
+}
 
 export function isProviderTransportFailure(
   result: FiskalySignAtProviderResult,

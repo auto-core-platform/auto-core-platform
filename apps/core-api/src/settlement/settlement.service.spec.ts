@@ -1110,7 +1110,7 @@ describe('SettlementService', () => {
       $transaction: transactionMock,
     } as unknown as PrismaService;
     const { service } = createService(prisma, {
-      provider: new FiskalySignAtHttpAdapter(null, false),
+      provider: new FiskalySignAtHttpAdapter(null),
     });
 
     await expect(
@@ -1201,7 +1201,7 @@ describe('SettlementService', () => {
       },
       $transaction: transactionMock,
     } as unknown as PrismaService;
-    const provider = new FiskalySignAtHttpAdapter(null, false);
+    const provider = new FiskalySignAtHttpAdapter(null);
     const signSpy = jest.spyOn(provider, 'signReceipt');
     const retrieveSpy = jest.spyOn(provider, 'retrieveReceipt');
     const { service } = createService(prisma, { provider });
@@ -1275,7 +1275,7 @@ describe('SettlementService', () => {
       },
       $transaction: transactionMock,
     } as unknown as PrismaService;
-    const provider = new FiskalySignAtHttpAdapter(null, false);
+    const provider = new FiskalySignAtHttpAdapter(null);
     const signSpy = jest.spyOn(provider, 'signReceipt');
     const retrieveSpy = jest.spyOn(provider, 'retrieveReceipt');
     const { service } = createService(prisma, { provider });

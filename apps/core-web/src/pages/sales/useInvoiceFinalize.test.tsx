@@ -157,4 +157,45 @@ describe('useInvoiceFinalize', () => {
     expect(result.current.isFinalizeBusy).toBe(true)
     expect(result.current.isFinalizing).toBe(false)
   })
+
+  describe('AUT-4437: less billed than ordered', () => {
+    const lines = [{ itemNo: 'BF-100', description: 'Brake pad', ordered: '3', billed: '1', missing: '2' }]
+    const unbilled = Object.assign(new Error('unbilled'), {
+      status: 409,
+      data: { code: 'SALES_ORDER_QUANTITY_UNBILLED', unbilledLines: lines },
+    })
+    const finalized = { id: 'inv-1', status: 'FINALIZED', invoice_number: 'RE-1' }
+
+    it('lists the lines without an error and sends the confirmation on the next confirm', async () => {
+      const mutateAsync = vi.fn().mockRejectedValueOnce(unbilled).mockResolvedValueOnce(finalized)
+      mockFinalize(mutateAsync)
+      const { result } = renderFinalize()
+
+      act(() => result.current.openDialog())
+      act(() => result.current.confirm())
+      await waitFor(() => expect(result.current.unbilledLines).toEqual(lines))
+      expect(result.current.open).toBe(true)
+      expect(result.current.errorMessage).toBeNull()
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(mutateAsync).toHaveBeenLastCalledWith('inv-1')
+
+      await waitFor(() => expect(result.current.isFinalizing).toBe(false))
+      act(() => result.current.confirm())
+      await waitFor(() => expect(result.current.open).toBe(false))
+      expect(mutateAsync).toHaveBeenLastCalledWith({ invoiceId: 'inv-1', dropUnbilledQuantity: true })
+    })
+
+    it('forgets the confirmation when the dialog is closed', async () => {
+      mockFinalize(vi.fn().mockRejectedValue(unbilled))
+      const { result } = renderFinalize()
+
+      act(() => result.current.openDialog())
+      act(() => result.current.confirm())
+      await waitFor(() => expect(result.current.unbilledLines).toEqual(lines))
+      await waitFor(() => expect(result.current.isFinalizing).toBe(false))
+      act(() => result.current.handleOpenChange(false))
+
+      expect(result.current.unbilledLines).toBeNull()
+    })
+  })
 })

@@ -58,6 +58,10 @@ export type AccountingExportAllocationRules = {
   stockAdjustmentStockAccount?: string;
   /** DATEV and RZL with an expense account (AUT-1541, AUT-2430); BMD has no incoming-bill layout. Other profiles show their bills as blocked. */
   supportsPurchaseInvoices?: boolean;
+  /** AUT-4417: balance account a bought car is posted to. No default. */
+  vehiclePurchaseStockAccount?: string;
+  /** AUT-4417: creditor account of private sellers. No default. */
+  vehiclePurchaseSellerAccount?: string;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
   /** DATEV purchase tax keys for IG and RC at 19 % and 7 % (AUT-2885). */
@@ -243,8 +247,12 @@ function withAccountParams(
     stockAdjustmentAccount,
     stockAdjustmentStockAccount,
     purchaseExpenseAccount,
+    vehiclePurchaseStockAccount,
+    vehiclePurchaseSellerAccount,
   } = params;
   if (
+    !vehiclePurchaseStockAccount &&
+    !vehiclePurchaseSellerAccount &&
     !roundingAccount &&
     !stockAdjustmentAccount &&
     !stockAdjustmentStockAccount &&
@@ -258,6 +266,8 @@ function withAccountParams(
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
     ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
+    ...(vehiclePurchaseStockAccount ? { vehiclePurchaseStockAccount } : {}),
+    ...(vehiclePurchaseSellerAccount ? { vehiclePurchaseSellerAccount } : {}),
   });
 }
 

@@ -72,6 +72,43 @@ export function PurchaseExpenseAccountField({
   )
 }
 
+export function VehiclePurchaseAccountFields({
+  profileCode,
+  stockAccount,
+  sellerAccount,
+  errors: fieldErrors,
+  onChange,
+}: {
+  profileCode: string
+  stockAccount: string
+  sellerAccount: string
+  errors: ProfileFieldErrors
+  onChange: (patch: { vehiclePurchaseStockAccount?: string; vehiclePurchaseSellerAccount?: string }) => void
+}) {
+  const { t } = useTranslation('settings')
+  if (!findAccountingSystem(profileCode)) return null
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-1.5">
+        <h3 className="font-medium">{t('legalEntities.profile.vehicleAccounts.title')}</h3>
+        <InfoHint label={t('legalEntities.profile.vehicleAccounts.infoAria')}>
+          {t('legalEntities.profile.vehicleAccounts.info')}
+        </InfoHint>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="profile-vehicle-stock-account">{t('legalEntities.profile.vehicleAccounts.stockLabel')}</Label>
+          <ProfileInput errors={fieldErrors} id="profile-vehicle-stock-account" inputMode="numeric" pattern="[0-9]{1,9}" maxLength={9} value={stockAccount} onChange={(event) => onChange({ vehiclePurchaseStockAccount: event.target.value })} />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="profile-vehicle-seller-account">{t('legalEntities.profile.vehicleAccounts.sellerLabel')}</Label>
+          <ProfileInput errors={fieldErrors} id="profile-vehicle-seller-account" inputMode="numeric" pattern="[0-9]{1,9}" maxLength={9} value={sellerAccount} onChange={(event) => onChange({ vehiclePurchaseSellerAccount: event.target.value })} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function StockAdjustmentAccountFields({
   profileCode,
   stockAccount,

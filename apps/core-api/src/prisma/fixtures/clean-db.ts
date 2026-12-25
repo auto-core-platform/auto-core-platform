@@ -107,6 +107,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.partsRequisition.deleteMany(),
   },
   {
+    table: 'vehicle_purchase_payments',
+    clean: (p) => p.vehiclePurchasePayment.deleteMany(),
+  },
+  {
     table: 'purchase_invoice_payments',
     clean: (p) => p.purchaseInvoicePayment.deleteMany(),
   },
@@ -317,6 +321,22 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'invoice_dunning_states',
     clean: (p) => p.invoiceDunningState.deleteMany(),
+  },
+  {
+    table: 'e_invoice_dispatches',
+    clean: (p) => p.eInvoiceDispatch.deleteMany(),
+  },
+  {
+    table: 'e_invoice_validations',
+    clean: (p) => p.eInvoiceValidation.deleteMany(),
+  },
+  {
+    table: 'e_invoice_stages',
+    clean: (p) => p.eInvoiceStage.deleteMany(),
+  },
+  {
+    table: 'e_invoice_documents',
+    clean: (p) => p.eInvoiceDocument.deleteMany(),
   },
   {
     table: 'invoice_e_invoice_overrides',
