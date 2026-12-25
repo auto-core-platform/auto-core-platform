@@ -167,7 +167,11 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
     });
   }
 
-  async function sell(vehicleId: string, salePrice = 7000) {
+  async function sell(
+    vehicleId: string,
+    salePrice = 7000,
+    tradeIn?: { allowance: number; vin: string },
+  ) {
     const draft = await http()
       .post('/api/vehicle-sales')
       .set('Authorization', owner)
@@ -177,6 +181,20 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
         sale_price: salePrice,
       })
       .expect(201);
+    if (tradeIn) {
+      await http()
+        .put(`/api/vehicle-sales/${draft.body.id}/trade-in`)
+        .set('Authorization', owner)
+        .send({
+          make: 'Skoda',
+          model: 'Octavia',
+          year: 2016,
+          mileage: 98000,
+          first_registration_date: '2016-03-01',
+          ...tradeIn,
+        })
+        .expect(200);
+    }
     return http()
       .post(`/api/vehicle-sales/${draft.body.id}/finalize`)
       .set('Authorization', owner);
@@ -252,9 +270,9 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
     ]);
 
     expect((await openItem(invoiceId))?.outstanding).toBe('6700.00');
-    expect(
-      (await deposits()).some((d) => d.vehicleId === vehicleId),
-    ).toBe(false);
+    expect((await deposits()).some((d) => d.vehicleId === vehicleId)).toBe(
+      false,
+    );
 
     const invoice = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
@@ -294,6 +312,120 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
       where: { id: invoiceId },
     });
     expect(paid.status).toBe('PAID');
+  });
+
+  async function dunningOutstanding(invoiceId: string) {
+    const invoice = await prisma.invoice.update({
+      where: { id: invoiceId },
+      data: {
+        due_date: new Date(`${addDays(viennaToday(), -30)}T12:00:00.000Z`),
+        date_day: new Date(`${addDays(viennaToday(), -44)}T00:00:00.000Z`),
+      },
+    });
+    const proposal = await http()
+      .get('/api/finance/dunning/proposal')
+      .query({ legalEntityId: invoice.legal_entity_id })
+      .set('Authorization', owner)
+      .expect(200);
+    return (
+      proposal.body.notices as {
+        positions: { invoiceId: string; outstanding: string }[];
+      }[]
+    )
+      .flatMap((notice) => notice.positions)
+      .find((position) => position.invoiceId === invoiceId)?.outstanding;
+  }
+
+  it.each([
+    ['leaves the rest open', 4000, '2700.00', 'FINALIZED'],
+    ['covers the price together', 6700, undefined, 'PAID'],
+  ])(
+    'AUT-4444: trade-in and deposit: %s',
+    async (_label, allowance, open, status) => {
+      const vehicleId = await stockVehicle();
+      await reserve(vehicleId);
+
+      const finalized = await sell(vehicleId, 7000, {
+        allowance,
+        vin: `TRDDEPSAT0000${allowance}`,
+      });
+      expect(finalized.status).toBe(201);
+      const invoiceId = finalized.body.invoice.id as string;
+
+      expect(finalized.body.invoice.status).toBe(status);
+      const settlement = await http()
+        .get(`/api/invoices/${invoiceId}/settlement`)
+        .set('Authorization', owner)
+        .expect(200);
+      expect(settlement.body.outstanding).toBe(open ?? '0.00');
+      expect((await openItem(invoiceId))?.outstanding).toBe(open);
+      expect(await dunningOutstanding(invoiceId)).toBe(open);
+    },
+  );
+
+  it('AUT-4444: a deposit of unknown type is completed in a closed month and sold', async () => {
+    const vehicleId = await stockVehicle();
+    const receivedOn = addDays(viennaToday(), -10);
+    await reserve(vehicleId, { reservation_deposit_received_on: receivedOn });
+    await prisma.vehicleDeposit.updateMany({
+      where: { vehicle_id: vehicleId },
+      data: { method: null },
+    });
+    const lock = (lock_date: Date | null) =>
+      prisma.financeSettings.update({
+        where: { tenant_id: tenantId },
+        data: { lock_date },
+      });
+    await lock(new Date(`${addDays(viennaToday(), -5)}T23:59:59.999Z`));
+
+    try {
+      await reserve(vehicleId);
+      const finalized = await sell(vehicleId);
+      expect(finalized.status).toBe(201);
+      const invoiceId = finalized.body.invoice.id as string;
+      expect((await openItem(invoiceId))?.outstanding).toBe('6700.00');
+    } finally {
+      await lock(null);
+    }
+  });
+
+  it('AUT-4444: a kept credit blocks erasure until it is paid back', async () => {
+    const vehicleId = await stockVehicle();
+    await reserve(vehicleId);
+    const lifted = await release(vehicleId, {
+      reservation_deposit_resolution: 'CUSTOMER_CREDIT',
+    });
+    expect(lifted.status).toBe(200);
+    const kept = await prisma.vehicleDeposit.findFirstOrThrow({
+      where: { vehicle_id: vehicleId },
+    });
+    const blockerIds = async () => {
+      const res = await http()
+        .get(`/api/customers/${buyerId}/erasure-status`)
+        .set('Authorization', owner)
+        .expect(200);
+      return (res.body.blockers.items as { id: string }[]).map(
+        (item) => item.id,
+      );
+    };
+    const payBack = (bearer: string) =>
+      http()
+        .post(`/api/finance/receivables/deposits/${kept.id}/pay-back`)
+        .set('Authorization', bearer);
+    expect(await blockerIds()).toContain(kept.id);
+
+    await payBack(sales).expect(403);
+    await payBack(accounting).expect(204);
+    await payBack(accounting).expect(409);
+
+    expect(await blockerIds()).not.toContain(kept.id);
+    expect((await deposits()).some((d) => d.vehicleId === vehicleId)).toBe(
+      false,
+    );
+    const audits = await prisma.auditLog.findMany({
+      where: { entity_type: 'VehicleDeposit', entity_id: kept.id },
+    });
+    expect(JSON.stringify(audits)).toContain('PAID_BACK');
   });
 
   it('AUT-4444: a cash deposit with its receipt marks a covered invoice as paid', async () => {

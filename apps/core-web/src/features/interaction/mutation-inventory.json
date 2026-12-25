@@ -1575,6 +1575,13 @@
       "serverConfirmedReason": "The server chains pending audit entries and returns the verified chain result; the page shows it only after the response."
     },
     {
+      "operationId": "finance.receivables.deposit.payBack",
+      "owningHook": "usePayBackVehicleDeposit",
+      "sourceFile": "api/receivables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Paying back is money leaving the dealer. The server checks role, site and that the deposit is still kept as credit; the list changes only after the server confirmed it."
+    },
+    {
       "operationId": "invoice.transfer.record",
       "owningHook": "useRecordTransferPayment",
       "sourceFile": "api/useTransferPayments.ts",

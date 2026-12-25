@@ -9804,6 +9804,29 @@
         ]
       }
     },
+    "/api/finance/receivables/deposits/{id}/pay-back": {
+      "post": {
+        "operationId": "ReceivablesController_payBackDeposit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/receivables/export.csv": {
       "get": {
         "operationId": "ReceivablesController_exportCsv",

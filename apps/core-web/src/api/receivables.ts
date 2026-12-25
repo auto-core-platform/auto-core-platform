@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
+import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { useMemo } from 'react'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
@@ -175,6 +175,21 @@ export function useOpenVehicleDeposits() {
       const body = (await response.json()) as components['schemas']['OpenVehicleDepositsDto']
       return body.items
     },
+  })
+}
+
+/** Pays a deposit kept as customer credit back; the list is read anew afterwards. */
+export function usePayBackVehicleDeposit() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...receivablesKeys.all, 'deposits', 'pay-back'],
+    mutationFn: async (depositId: string) => {
+      const response = await fetchWithAuth(`${RECEIVABLES_API}/deposits/${depositId}/pay-back`, { method: 'POST' })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:receivables.deposits.payBackFailed'))
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: receivablesKeys.all }),
   })
 }
 

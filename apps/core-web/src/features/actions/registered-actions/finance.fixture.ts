@@ -24,6 +24,7 @@ import {
   createLegacyOpenItemsExportAction,
 } from '../legacy-open-item-actions'
 import { createPaymentJournalExportAction } from '../payment-journal-actions'
+import { createVehicleDepositPayBackAction } from '../vehicle-deposit-actions'
 import { createReceivablesExportAction } from '../receivables-actions'
 import { createRevenueExportAction } from '../revenue-actions'
 
@@ -45,6 +46,7 @@ export const registeredFinanceActions = () => [
   createLegacyOpenItemsCloseAction(t),
   createLegacyOpenItemsExportAction(t),
   createPaymentJournalExportAction(t),
+  createVehicleDepositPayBackAction(t, { customerName: 'x', amount: '1' }),
   createReceivablesExportAction(t),
   createRevenueExportAction(t),
   createSetCreditorAccountAction(t),

@@ -132,6 +132,40 @@ function depositColumns(
   };
 }
 
+/**
+ * A deposit taken before the payment type was recorded only gets the missing fact; amount and day stay, so no
+ * money moves and a closed month does not block it.
+ */
+function completesUnknownType(
+  held: VehicleDeposit | null,
+  columns: ReturnType<typeof depositColumns>,
+): boolean {
+  return (
+    held !== null &&
+    held.method === null &&
+    columns.amount.equals(held.amount) &&
+    columns.received_on.getTime() === held.received_on.getTime()
+  );
+}
+
+/** The day the money came in decides the period lock (AUT-2907), like for every payment. */
+async function assertReceivedDayOpen(
+  tx: Prisma.TransactionClient,
+  scope: Scope,
+  receivedOn: Date,
+) {
+  const site = await tx.site.findFirst({
+    where: { id: scope.siteId, tenant_id: scope.tenantId },
+    select: { legal_entity_id: true },
+  });
+  await lockFinanceSettingsAndAssertOpen(
+    tx,
+    scope.tenantId,
+    receivedOn,
+    site?.legal_entity_id,
+  );
+}
+
 async function writeHeld(
   tx: Prisma.TransactionClient,
   scope: Scope,
@@ -146,17 +180,9 @@ async function writeHeld(
     columns.received_on.getTime() === held.received_on.getTime() &&
     columns.receipt_number === held.receipt_number;
   if (unchanged) return;
-  // The day the money came in decides the period lock (AUT-2907), like for every payment.
-  const site = await tx.site.findFirst({
-    where: { id: scope.siteId, tenant_id: scope.tenantId },
-    select: { legal_entity_id: true },
-  });
-  await lockFinanceSettingsAndAssertOpen(
-    tx,
-    scope.tenantId,
-    columns.received_on,
-    site?.legal_entity_id,
-  );
+  if (!completesUnknownType(held, columns)) {
+    await assertReceivedDayOpen(tx, scope, columns.received_on);
+  }
   if (held) {
     await tx.vehicleDeposit.updateMany({
       where: {

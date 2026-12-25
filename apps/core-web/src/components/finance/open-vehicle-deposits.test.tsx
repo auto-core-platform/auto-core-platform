@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import deFinance from '../../../../../locales/de/finance.json'
 import { OpenVehicleDeposits } from './open-vehicle-deposits'
 
@@ -25,12 +26,13 @@ const deposit = (over: Record<string, unknown> = {}) => ({
   amount: '300.00', method: 'BANK_TRANSFER', receivedOn: '2026-12-01', receivedByName: 'Anna Huber', status: 'HELD', ...over,
 })
 
-function renderCard(response: Response) {
-  vi.mocked(fetchWithAuth).mockResolvedValue(response)
+function renderCard(response?: Response) {
+  if (response) vi.mocked(fetchWithAuth).mockResolvedValue(response)
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <OpenVehicleDeposits />
+        <EntityActionConfirmHost />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -77,5 +79,26 @@ describe('OpenVehicleDeposits (AUT-4444)', () => {
     renderCard(listed([deposit()]))
     expect(await screen.findByText('2022 Volvo V60')).toBeInTheDocument()
     expect(screen.queryByRole('link', { hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('pays a kept credit back after asking, and reads the list anew', async () => {
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(listed([deposit({ status: 'CUSTOMER_CREDIT' })]))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockImplementation(async () => listed([]))
+    renderCard()
+
+    fireEvent.click(await screen.findByRole('button', { hidden: true, name: t.payBack }))
+    expect(await screen.findByText(t.payBackTitle)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t.payBack }))
+
+    expect(await screen.findByText(t.empty)).toBeInTheDocument()
+    expect(vi.mocked(fetchWithAuth).mock.calls[1]).toEqual(['/api/finance/receivables/deposits/d-1/pay-back', { method: 'POST' }])
+  })
+
+  it('offers paying back only for a kept credit', async () => {
+    renderCard(listed([deposit()]))
+    expect(await screen.findByText(t.title)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { hidden: true, name: t.payBack })).not.toBeInTheDocument()
   })
 })

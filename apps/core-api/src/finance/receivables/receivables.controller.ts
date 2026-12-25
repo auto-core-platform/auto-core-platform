@@ -1,5 +1,20 @@
-import { Controller, Get, Header, Query, UseGuards } from '@nestjs/common';
-import { ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import {
   ListReceivableCustomersQueryDto,
@@ -45,6 +60,14 @@ export class ReceivablesController {
   @ApiOkResponse({ type: OpenVehicleDepositsDto })
   deposits() {
     return this.vehicleDeposits.listOpen();
+  }
+
+  /** AUT-4444: a deposit kept as customer credit is paid back to the customer. */
+  @Post('deposits/:id/pay-back')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  payBackDeposit(@Param('id') id: string) {
+    return this.vehicleDeposits.payBack(id);
   }
 
   @Get('export.csv')

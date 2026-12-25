@@ -2093,6 +2093,12 @@
       "failed": "Deposits could not be loaded.",
       "held": "Reserved",
       "credit": "Customer credit",
+      "payBack": "Pay back",
+      "payBackTitle": "Pay back the deposit?",
+      "payBackDescription": "Record {{amount}} as paid back to {{name}}. This cannot be undone.",
+      "cancel": "Cancel",
+      "paidBack": "Recorded as paid back.",
+      "payBackFailed": "The payback could not be saved.",
       "noMethod": "Payment type missing",
       "by": "by {{name}}",
       "methods": {

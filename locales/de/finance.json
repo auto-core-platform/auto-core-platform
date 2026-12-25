@@ -2093,6 +2093,12 @@
       "failed": "Anzahlungen konnten nicht geladen werden.",
       "held": "Reserviert",
       "credit": "Kundenguthaben",
+      "payBack": "Zurückzahlen",
+      "payBackTitle": "Anzahlung zurückzahlen?",
+      "payBackDescription": "{{amount}} an {{name}} als zurückgezahlt vermerken. Das kann nicht rückgängig gemacht werden.",
+      "cancel": "Abbrechen",
+      "paidBack": "Als zurückgezahlt vermerkt.",
+      "payBackFailed": "Rückzahlung konnte nicht gespeichert werden.",
       "noMethod": "Zahlungsart fehlt",
       "by": "von {{name}}",
       "methods": {

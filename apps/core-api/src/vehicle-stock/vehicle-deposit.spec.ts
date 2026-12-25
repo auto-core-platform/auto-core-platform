@@ -129,4 +129,54 @@ describe('reservation deposit record (AUT-4444)', () => {
       response: { code: 'RESERVATION_DEPOSIT_DATE_IN_FUTURE' },
     });
   });
+
+  const legacy = { ...held, method: null, receipt_number: null };
+  const inClosedMonth = (tx: ReturnType<typeof fakeTx>) =>
+    tx.financeSettings.findFirst.mockResolvedValue({
+      lock_date: new Date(Date.now() + 86_400_000),
+    } as never);
+
+  it('adds the missing payment type although the day is in a closed month', async () => {
+    const tx = fakeTx(legacy as never);
+    inClosedMonth(tx);
+
+    await sync(tx, {
+      customerId: 'c1',
+      amount: 300,
+      method: 'CASH',
+      receiptNumber: 'B-7',
+    });
+
+    expect(tx.vehicleDeposit.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          method: PaymentMethod.CASH,
+          receipt_number: 'B-7',
+        }),
+      }),
+    );
+  });
+
+  it.each([
+    ['another amount', { amount: 400 }],
+    ['another day', { receivedOn: '2000-01-01' }],
+  ])(
+    'still checks the closed month when completing with %s',
+    async (_label, change) => {
+      const tx = fakeTx(legacy as never);
+      inClosedMonth(tx);
+
+      await expect(
+        sync(tx, {
+          customerId: 'c1',
+          amount: 300,
+          method: 'CASH',
+          ...change,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'FISCAL_PERIOD_LOCKED' },
+      });
+      expect(tx.vehicleDeposit.updateMany).not.toHaveBeenCalled();
+    },
+  );
 });

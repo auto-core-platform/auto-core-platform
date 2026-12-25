@@ -1,12 +1,42 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { useOpenVehicleDeposits, type OpenVehicleDeposit } from '@/api/receivables'
+import { useOpenVehicleDeposits, usePayBackVehicleDeposit, type OpenVehicleDeposit } from '@/api/receivables'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createVehicleDepositPayBackAction } from '@/features/actions/vehicle-deposit-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
+
+function PayBackButton({ deposit }: { deposit: OpenVehicleDeposit }) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  const { mutateAsync, isPending } = usePayBackVehicleDeposit()
+  const record = { customerName: deposit.customerName, amount: formatCurrency(deposit.amount) }
+  const payBack = async () => {
+    try {
+      await mutateAsync(deposit.id)
+      toast.success(t('receivables.deposits.paidBack'))
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('receivables.deposits.payBackFailed')))
+    }
+  }
+  return (
+    <RegistryActionButton
+      className="min-h-11"
+      variant="outline"
+      action={createVehicleDepositPayBackAction(t, record)}
+      record={record}
+      runContext={{ payBack }}
+      access={access}
+      loading={isPending}
+    />
+  )
+}
 
 function DepositRow({ deposit, linked }: { deposit: OpenVehicleDeposit; linked: boolean }) {
   const { t } = useTranslation('finance')
@@ -40,6 +70,7 @@ function DepositRow({ deposit, linked }: { deposit: OpenVehicleDeposit; linked: 
           {deposit.status === 'CUSTOMER_CREDIT' ? t('receivables.deposits.credit') : t('receivables.deposits.held')}
         </Badge>
         <span className="font-medium tabular-nums">{formatCurrency(deposit.amount)}</span>
+        {deposit.status === 'CUSTOMER_CREDIT' ? <PayBackButton deposit={deposit} /> : null}
       </div>
     </li>
   )

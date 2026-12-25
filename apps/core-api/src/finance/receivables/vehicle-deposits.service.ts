@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { VehicleDepositStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -18,6 +22,41 @@ export class VehicleDepositsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
   ) {}
+
+  /** Pays a deposit kept as customer credit back to the customer; only once, and only from that state. */
+  async payBack(id: string): Promise<void> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await loadMemberSiteIds(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const actor = await this.prisma.tenantMember.findFirst({
+      where: {
+        tenant_id: tenantId,
+        user: {
+          firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId ?? '',
+        },
+      },
+      select: { user_id: true },
+    });
+    const inScope = { id, tenant_id: tenantId, site_id: { in: siteIds } };
+    const { count } = await this.prisma.vehicleDeposit.updateMany({
+      where: { ...inScope, status: VehicleDepositStatus.CUSTOMER_CREDIT },
+      data: {
+        status: VehicleDepositStatus.PAID_BACK,
+        resolved_at: new Date(),
+        resolved_by_user_id: actor?.user_id ?? null,
+      },
+    });
+    if (count === 1) return;
+    const existing = await this.prisma.vehicleDeposit.findFirst({
+      where: inScope,
+      select: { id: true },
+    });
+    if (!existing) throw new NotFoundException();
+    throw new ConflictException('This deposit is not kept as customer credit');
+  }
 
   async listOpen(): Promise<OpenVehicleDepositsDto> {
     const tenantId = await this.tenantContext.getTenantId();

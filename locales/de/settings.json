@@ -1287,6 +1287,7 @@
       "VEHICLE": "Fahrzeug",
       "VendorCreditNote": "Lieferantengutschrift",
       "Vehicle": "Fahrzeug",
+      "VehicleDeposit": "Fahrzeug-Anzahlung",
       "VehicleInspectionRecord": "Fahrzeugprüfung",
       "VehicleLedgerEntry": "Fahrzeugbuchung",
       "VehicleMakeAlias": "Marken-Alias",
