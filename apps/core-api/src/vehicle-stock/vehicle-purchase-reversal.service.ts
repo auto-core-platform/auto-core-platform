@@ -440,6 +440,13 @@ export class VehiclePurchaseReversalService {
     );
     if (isOpeningBalance(purchase)) {
       await this.postOpeningCounterEntries(tx, tenantId, purchase, reason);
+      // AUT-4528: cost booked in ACP on the imported car carries no purchase.
+      await postCostCounterEntries(tx, this.ledger, {
+        tenantId,
+        vehicleId: vehicle.id,
+        bookedSince: purchase.createdAt,
+        reason,
+      });
     } else {
       await this.postCounterEntry(tx, tenantId, purchase, reason);
     }

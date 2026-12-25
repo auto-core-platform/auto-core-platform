@@ -19,7 +19,7 @@ export async function loadInternalWorkItems({
       status_changed_at: buildExportInstantFilter(dateFrom, dateTo),
       workshop_order: {
         site_id: { in: siteIds },
-        // Stock preparation is listed as preparation cost of the car.
+        // Stock preparation is exported as preparation cost of the car.
         purpose: 'CUSTOMER_REPAIR',
         status: { not: 'CANCELLED' },
       },

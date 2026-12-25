@@ -394,6 +394,27 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
     );
   });
 
+  it('cancels external cost booked in ACP together with its opening purchase', async () => {
+    const purchase = await openingPurchase('V-3');
+    const booked = await post(`/vehicle-stock/${vehicleIds.get('V-3')}/costs`)
+      .send({ category: 'PAINT', amount: 200 })
+      .expect(201);
+
+    await post(`/vehicle-purchases/${purchase.id}/reverse`)
+      .send({ reason: 'Wrong car' })
+      .expect(201);
+
+    const counter = await suite.prisma.vehicleLedgerEntry.findFirstOrThrow({
+      where: { tenant_id: suite.tenantId, reversal_of_id: booked.body.id },
+    });
+    // Without a purchase, like the booked row, so the export writes both: net 0.00.
+    expect(Number(counter.amount)).toBe(-200);
+    expect(counter.vehicle_purchase_id).toBeNull();
+    await importStock();
+    await importCosts();
+    expect(Number((await stockVehicle('V-3')).stock_cost_basis)).toBe(500);
+  });
+
   it('refuses to cancel a car with a workshop cost, and a hand-booked bonus', async () => {
     const purchase = await openingPurchase('V-3');
     // What completing a stock preparation order books on the vehicle.
@@ -432,7 +453,7 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
       })
       .expect(200);
 
-    // AUT-4528: the three sale invoices, their cost of sale, and the cost booked and cancelled
+    // AUT-4528: the three sale invoices, their cost of sale, and the cost rows booked or cancelled
     // in ACP above. Nothing for the opening purchases and costs: the opening balance holds them.
     const rows = readiness.body.data as { id: string; kind: string }[];
     expect(rows.map((row) => row.kind).sort()).toEqual([
@@ -442,6 +463,8 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
       'VEHICLE_COST_OF_SALE',
       'VEHICLE_COST_OF_SALE',
       'VEHICLE_COST_OF_SALE',
+      'VEHICLE_PREPARATION_COST',
+      'VEHICLE_PREPARATION_COST',
       'VEHICLE_PREPARATION_COST',
       'VEHICLE_PREPARATION_COST',
     ]);
