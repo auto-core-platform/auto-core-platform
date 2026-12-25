@@ -80,6 +80,28 @@ function ZeroTotalConfirm({ confirmed, onChange }: { confirmed: boolean; onChang
   )
 }
 
+/** Locked until a total of € 0,00 is ticked (AUT-4066). */
+function IssueButton({ isIssuing, zeroMissing, onConfirm }: { isIssuing: boolean; zeroMissing: boolean; onConfirm: () => void }) {
+  const { t } = useTranslation('workshop')
+  const reason = zeroMissing ? t('issueConfirm.zeroTotalMissing') : null
+  return (
+    <div className='flex flex-col gap-1'>
+      <Button
+        type='button'
+        className='max-sm:min-h-11'
+        disabled={isIssuing || zeroMissing}
+        aria-busy={isIssuing}
+        aria-describedby={disabledReasonDescribedBy(ZERO_REASON_ID, reason)}
+        onClick={onConfirm}
+      >
+        {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
+        {t('checkoutSummary.issue')}
+      </Button>
+      <DisabledReason id={ZERO_REASON_ID} reason={reason} className='text-center' />
+    </div>
+  )
+}
+
 /** Summary and confirmation before the final invoice number is assigned from the checkout. */
 export function IssueInvoiceConfirmDialog({
   open,
@@ -95,7 +117,6 @@ export function IssueInvoiceConfirmDialog({
   const { t } = useTranslation(['workshop', 'common', 'customers'])
   const customerId = invoice?.customer?.id
   const zero = useZeroTotalConfirm(open, totals.gross)
-  const zeroReason = zero.missing ? t('workshop:issueConfirm.zeroTotalMissing') : null
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !isIssuing && onCancel()}>
       <AlertDialogContent>
@@ -146,20 +167,7 @@ export function IssueInvoiceConfirmDialog({
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>
             {t('common:actions.cancel')}
           </AlertDialogCancel>
-          <div className='flex flex-col gap-1'>
-            <Button
-              type='button'
-              className='max-sm:min-h-11'
-              disabled={isIssuing || zero.missing}
-              aria-busy={isIssuing}
-              aria-describedby={disabledReasonDescribedBy(ZERO_REASON_ID, zeroReason)}
-              onClick={onConfirm}
-            >
-              {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
-              {t('workshop:checkoutSummary.issue')}
-            </Button>
-            <DisabledReason id={ZERO_REASON_ID} reason={zeroReason} className='text-center' />
-          </div>
+          <IssueButton isIssuing={isIssuing} zeroMissing={zero.missing} onConfirm={onConfirm} />
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
