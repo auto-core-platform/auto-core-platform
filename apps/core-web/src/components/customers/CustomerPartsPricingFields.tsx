@@ -21,6 +21,12 @@ function selectValue(value: string | null | undefined, isNew: boolean) {
   return value === undefined && isNew ? AUTOMATIC : NONE
 }
 
+/** The stored value of a choice: null = no group, undefined = let the server choose. */
+function fieldValue(choice: string) {
+  if (choice === NONE) return null
+  return choice === AUTOMATIC ? undefined : choice
+}
+
 /** Parts price group of the customer and whether their documents print the parts discount (AUT-4354). */
 export function CustomerPartsPricingFields({
   control,
@@ -44,7 +50,7 @@ export function CustomerPartsPricingFields({
             <FormLabel>{t('dialog.partsPriceGroup.label')}</FormLabel>
             <Select
               value={selectValue(field.value, isNew)}
-              onValueChange={(next) => field.onChange({ [NONE]: null, [AUTOMATIC]: undefined, [next]: next }[next])}
+              onValueChange={(next) => field.onChange(fieldValue(next))}
             >
               <FormControl>
                 <SelectTrigger data-testid="customer-parts-price-group-select">

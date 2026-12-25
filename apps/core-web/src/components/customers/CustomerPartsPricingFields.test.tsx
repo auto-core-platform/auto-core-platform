@@ -52,6 +52,21 @@ describe('CustomerPartsPricingFields', () => {
     expect(holder.form?.getValues('show_parts_discount')).toBe(false)
   })
 
+  it('changes the group of a customer and clears it again', () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const holder = renderFields({ parts_price_group_id: null }, false)
+    const choose = (name: string) => {
+      fireEvent.keyDown(screen.getByTestId('customer-parts-price-group-select'), { key: 'ArrowDown' })
+      fireEvent.keyDown(screen.getByRole('option', { name }), { key: 'Enter' })
+    }
+
+    choose('WERK · Werkstatt')
+    expect(holder.form?.getValues('parts_price_group_id')).toBe('g1')
+
+    choose(texts.none)
+    expect(holder.form?.getValues('parts_price_group_id')).toBeNull()
+  })
+
   it('offers a deactivated group only to the customer who has it', () => {
     expect(offeredPartsGroups(groups as never, null).map((group) => group.id)).toEqual(['g1'])
     expect(offeredPartsGroups(groups as never, 'g2').map((group) => group.id)).toEqual(['g1', 'g2'])

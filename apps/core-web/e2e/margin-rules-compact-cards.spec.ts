@@ -123,5 +123,14 @@ test.describe('Parts price groups below the margin rules (AUT-4354) at 375px', (
       body: await page.getByTestId('parts-pricing-section').screenshot(),
       contentType: 'image/png',
     })
+
+    await page.setViewportSize({ width: 375, height: 1400 })
+    await page.getByRole('button', { name: 'Preisgruppe WERK bearbeiten' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Preisgruppe bearbeiten' })
+    await expect(dialog.getByLabel('Regelname')).toHaveValue('Alle Teile')
+    await testInfo.attach('parts-price-group-dialog-de-375', {
+      body: await dialog.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
