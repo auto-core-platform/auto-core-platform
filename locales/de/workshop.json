@@ -2649,6 +2649,7 @@
     "stock": "Bestand: {{qty}}",
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",
+    "hoursPlaceholder": "Stunden",
     "add": "+ Hinzufügen",
     "resolvedHint": {
       "fitment": "Zeit nach Fahrzeug",
@@ -2682,9 +2683,13 @@
     "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
     "deleteLineAria": "Position {{name}} entfernen",
     "newQtyAria": "Menge der neuen Position",
+    "newHoursAria": "Stunden der neuen Position",
     "noPrice": "Ohne Preis",
     "belowCost": "Unter Einkaufspreis",
     "newPriceAria": "Einzelpreis der neuen Position",
+    "newRateAria": "Stundensatz der neuen Position",
+    "newRateLabel": "Stundensatz *",
+    "addNeedsRate": "Stundensatz fehlt",
     "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
     "addNeedsItem": "Erst eine Position wählen",
     "limit": {

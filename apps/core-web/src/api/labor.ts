@@ -250,6 +250,31 @@ export function useLaborOperation(id: string) {
   })
 }
 
+/** The rate of the customer's active price group on `date`; null when there is none. */
+export async function fetchCustomerLaborRate(customerId: string, date: string): Promise<number | null> {
+  const [customerRes, groupsRes] = await Promise.all([
+    fetchWithAuth(`/api/customers/${customerId}`),
+    fetchWithAuth(`${LABOR_API}/price-groups`),
+  ])
+  if (!customerRes.ok || !groupsRes.ok) throw new Error('Failed to fetch the customer labor rate')
+  const { labor_price_group_id: groupId } = (await customerRes.json()) as { labor_price_group_id?: string | null }
+  const { data } = (await groupsRes.json()) as { data: LaborPriceGroup[] }
+  const group = data.find((candidate) => candidate.id === groupId && candidate.is_active)
+  if (!group) return null
+  // Rates come newest first; without one that has started, the group's own rate applies.
+  return group.rates.find((rate) => rate.valid_from <= date)?.hourly_rate ?? group.hourly_rate
+}
+
+export function useCustomerLaborRate(customerId: string | null | undefined, date: string | null | undefined, enabled: boolean) {
+  const day = date ?? new Date().toISOString().slice(0, 10)
+  return useQuery<number | null>({
+    queryKey: [...laborKeys.priceGroups(), 'customer', customerId, day],
+    queryFn: () => fetchCustomerLaborRate(customerId!, day),
+    enabled: enabled && !!customerId,
+    staleTime: 0,
+  })
+}
+
 /**
  * Standard time and hourly rate that apply to this vehicle and customer on the service date (default today).
  * Returns null on any failure so the caller keeps the operation's own values.

@@ -2649,6 +2649,7 @@
     "stock": "Stock: {{qty}}",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
+    "hoursPlaceholder": "Hours",
     "add": "+ Add",
     "resolvedHint": {
       "fitment": "Time by vehicle",
@@ -2682,9 +2683,13 @@
     "vatReasonPassThrough": "Disbursement passed on without VAT",
     "deleteLineAria": "Remove item {{name}}",
     "newQtyAria": "Quantity of the new item",
+    "newHoursAria": "Hours of the new line",
     "noPrice": "No price",
     "belowCost": "Below purchase price",
     "newPriceAria": "Unit price of the new line",
+    "newRateAria": "Hourly rate of the new line",
+    "newRateLabel": "Hourly rate *",
+    "addNeedsRate": "Hourly rate is missing",
     "notAddedYet": "Not added yet: click “+ Add”",
     "addNeedsItem": "Pick an item first",
     "limit": {
