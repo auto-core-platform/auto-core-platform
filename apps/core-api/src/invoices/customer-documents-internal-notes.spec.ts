@@ -6,22 +6,18 @@ import {
   Prisma,
   RksvMode,
 } from '@prisma/client';
-import { extractVisibleTextFromHtml } from '../common/pdf/pdf-html-text.js';
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
-import { pdfLocaleString, loadPdfLocaleJson } from '../common/i18n/pdf-locale-test-helpers.js';
+import {
+  pdfLocaleString,
+  loadPdfLocaleJson,
+} from '../common/i18n/pdf-locale-test-helpers.js';
 import { buildCreditNoteSnapshot } from '../credit-notes/credit-note-snapshot.js';
 import { ORDER_FOR_ESTIMATE_SELECT } from '../workshop/workshop-estimate-order.select.js';
-import {
-  buildWorkshopHtmlDocument,
-  buildWorkshopInternalNotesSection,
-} from '../workshop/workshop-pdf.layout.js';
+import { buildWorkshopOrderDocument } from '../workshop/workshop-pdf.document.js';
 import { buildWorkshopPdfFixtureOrder } from '../workshop/workshop-pdf.fixture.js';
 import { getWorkshopPdfCopy } from '../workshop/workshop-pdf-copy.js';
 import { customerRow } from './invoice-fixtures.spec.support.js';
+import { documentText, invoiceText } from './invoice-pdf.spec.support.js';
 import { persistDraftInvoice } from './invoice-creation.helpers.js';
-import { createInvoicePdfDateFormatter } from './invoice-pdf-date-format.helpers.js';
-import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
-import { buildInvoiceHtmlDocumentForSnapshot } from './invoice-pdf-localized.layout.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import { buildInvoiceSnapshot } from './invoice-snapshot.js';
 import { buildInvoiceSnapshotV2 } from './invoice-snapshot-v2.js';
@@ -70,7 +66,9 @@ async function invoiceRowCreatedFromOrder(
 ) {
   const tx = {
     site: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
     },
     invoice: {
       create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
@@ -170,19 +168,12 @@ async function invoiceRowCreatedFromOrder(
 function renderPdfText(stored: ReturnType<typeof snapshotV2>): string {
   const snapshot = toRenderableInvoiceSnapshot(stored, 'RE-2026-0001', 'inv-1');
   if (!snapshot) throw new Error('snapshot is not renderable');
-  const ctx = resolveInvoicePdfLayoutContext(snapshot);
-  return extractVisibleTextFromHtml(
-    buildInvoiceHtmlDocumentForSnapshot(
-      snapshot,
-      'RE-2026-0001',
-      escapeHtml,
-      createInvoicePdfDateFormatter(snapshot),
-      ctx,
-    ),
-  );
+  return invoiceText(snapshot);
 }
 
-function snapshotV2(invoice: Awaited<ReturnType<typeof invoiceRowCreatedFromOrder>>) {
+function snapshotV2(
+  invoice: Awaited<ReturnType<typeof invoiceRowCreatedFromOrder>>,
+) {
   return buildInvoiceSnapshotV2({
     invoice: invoice,
     seller,
@@ -219,7 +210,10 @@ function snapshotV2(invoice: Awaited<ReturnType<typeof invoiceRowCreatedFromOrde
 }
 
 describe('AUT-2541 customer documents never carry internal notes', () => {
-  const notesTitle = pdfLocaleString(loadPdfLocaleJson('de'), 'invoice.notesTitle');
+  const notesTitle = pdfLocaleString(
+    loadPdfLocaleJson('de'),
+    'invoice.notesTitle',
+  );
 
   it.each([
     ['regular order invoice', false, null],
@@ -248,7 +242,7 @@ describe('AUT-2541 customer documents never carry internal notes', () => {
     };
     const text = renderPdfText(snapshotV2(invoice));
     expect(text).toContain(notesTitle);
-    expect(text).toContain('Bitte &lt;b&gt;beachten&lt;/b&gt;');
+    expect(text).toContain('Bitte <b>beachten</b>');
   });
 
   it('credit note drops the notes of the original snapshot', async () => {
@@ -275,21 +269,32 @@ describe('AUT-2541 customer documents never carry internal notes', () => {
     expect(Object.keys(ORDER_FOR_ESTIMATE_SELECT)).not.toContain('notes');
   });
 
-  it('job card prints the order note only in its labelled internal section', () => {
-    const order = buildWorkshopPdfFixtureOrder({ notes: MARKER });
-    const html = buildWorkshopHtmlDocument(
-      order,
-      order.order_number,
-      escapeHtml,
-      'de',
-      'localized',
+  it('job card prints the order note only in its labelled internal section', async () => {
+    const document = await buildWorkshopOrderDocument(
+      buildWorkshopPdfFixtureOrder({ notes: MARKER }),
+      {
+        tenantId: 'tenant-1',
+        documentLocale: 'de',
+        renderMode: 'localized',
+        issuedAt: new Date(),
+      },
     );
-    const internal = buildWorkshopInternalNotesSection(
-      MARKER,
-      escapeHtml,
-      getWorkshopPdfCopy('de', 'localized'),
+    const { blocks } = document.snapshot;
+    const note = blocks.findIndex(
+      (block) => block.type === 'text' && block.text === MARKER,
     );
-    expect(html).toContain(MARKER);
-    expect(html.replace(internal, '')).not.toContain(MARKER);
+    expect(blocks[note - 1]).toEqual({
+      type: 'section',
+      text: getWorkshopPdfCopy('de', 'localized').internalNotesTitle,
+    });
+    expect(
+      documentText({
+        ...document,
+        snapshot: {
+          ...document.snapshot,
+          blocks: blocks.toSpliced(note, 1),
+        },
+      }),
+    ).not.toContain(MARKER);
   });
 });

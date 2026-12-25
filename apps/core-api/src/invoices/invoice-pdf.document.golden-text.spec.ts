@@ -1,5 +1,3 @@
-import { extractVisibleTextFromHtml } from '../common/pdf/pdf-html-text.js';
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import {
   I18N_TRANSLATION_BUNDLE_VERSION,
   type DisplayLanguage,
@@ -9,16 +7,14 @@ import {
   loadPdfLocaleJson,
   pdfLocaleString,
 } from '../common/i18n/pdf-locale-test-helpers.js';
-import { createInvoicePdfDateFormatter } from './invoice-pdf-date-format.helpers.js';
 import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
-import { buildInvoiceHtmlDocumentForSnapshot } from './invoice-pdf-localized.layout.js';
 import {
-  buildInvoiceFooterTemplate,
-  buildInvoiceHtmlDocument,
-} from './invoice-pdf.layout.js';
+  buildTestInvoiceDocument,
+  invoiceText,
+} from './invoice-pdf.spec.support.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 
-describe('invoice-pdf.layout golden text', () => {
+describe('invoice document golden text', () => {
   const dePdf = loadPdfLocaleJson('de');
   const enPdf = loadPdfLocaleJson('en');
 
@@ -105,14 +101,7 @@ describe('invoice-pdf.layout golden text', () => {
             translation_bundle_version: I18N_TRANSLATION_BUNDLE_VERSION,
             legal_text_version: null,
           };
-    const ctx = resolveInvoicePdfLayoutContext(withLocale);
-    return buildInvoiceHtmlDocumentForSnapshot(
-      withLocale,
-      'RE-2026-0042',
-      escapeHtml,
-      createInvoicePdfDateFormatter(withLocale),
-      ctx,
-    );
+    return invoiceText(withLocale);
   };
 
   it.each([
@@ -128,9 +117,7 @@ describe('invoice-pdf.layout golden text', () => {
       const snapshot = createV2Snapshot();
       snapshot.seller!.country_iso = country as never;
       snapshot.customer.vat_id = 'VAT-FIXTURE';
-      expect(
-        extractVisibleTextFromHtml(renderInvoice(snapshot, 'de')),
-      ).toContain(`${label}: VAT-FIXTURE`);
+      expect(renderInvoice(snapshot, 'de')).toContain(`${label}: VAT-FIXTURE`);
     },
   );
 
@@ -143,7 +130,7 @@ describe('invoice-pdf.layout golden text', () => {
       first_name: 'Max',
       last_name: 'Muster',
     });
-    expect(extractVisibleTextFromHtml(renderInvoice(snapshot, 'de'))).toContain(
+    expect(renderInvoice(snapshot, 'de')).toContain(
       'Herrn Dr. Max Muster, BSc',
     );
   });
@@ -151,15 +138,11 @@ describe('invoice-pdf.layout golden text', () => {
   it('AUT-1168: EN address block uses the English salutation', () => {
     const snapshot = createV2Snapshot();
     Object.assign(snapshot.customer, { salutation: 'MS', title: 'Dr.' });
-    expect(extractVisibleTextFromHtml(renderInvoice(snapshot, 'en'))).toContain(
-      'Ms Dr. Ada Lovelace',
-    );
+    expect(renderInvoice(snapshot, 'en')).toContain('Ms Dr. Ada Lovelace');
   });
 
   it('AUT-1168: no stray comma or empty title without salutation fields', () => {
-    const text = extractVisibleTextFromHtml(
-      renderInvoice(createV2Snapshot(), 'de'),
-    );
+    const text = renderInvoice(createV2Snapshot(), 'de');
     expect(text).toContain('Ada Lovelace');
     expect(text).not.toContain('Ada Lovelace,');
   });
@@ -172,7 +155,7 @@ describe('invoice-pdf.layout golden text', () => {
       salutation: 'MR',
       title: 'Dr.',
     });
-    const text = extractVisibleTextFromHtml(renderInvoice(snapshot, 'de'));
+    const text = renderInvoice(snapshot, 'de');
     expect(text).toContain('Muster GmbH');
     expect(text).not.toContain('Herrn');
   });
@@ -185,21 +168,19 @@ describe('invoice-pdf.layout golden text', () => {
       snapshot.customer.company_name = null;
       snapshot.customer.first_name = 'Synthetic';
       snapshot.customer.last_name = 'Person';
-      expect(
-        extractVisibleTextFromHtml(renderInvoice(snapshot, locale)),
-      ).toContain('Synthetic Person');
+      expect(renderInvoice(snapshot, locale)).toContain('Synthetic Person');
     },
   );
 
-  it('keeps legacy German labels when document_locale is absent', () => {
+  it('keeps historical German labels when document_locale is absent', () => {
     const snapshot = createV2Snapshot();
-    const text = extractVisibleTextFromHtml(renderInvoice(snapshot));
+    const text = renderInvoice(snapshot);
     expect(text).toContain('Rechnung');
     expect(text).toContain('Rechnungsempfänger');
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.taxBreakdownTitle'));
   });
 
-  it('re-renders pre-resources-v1 snapshots on the legacy path with identical text', () => {
+  it('re-renders pre-resources-v1 snapshots with the text of the frozen wording', () => {
     const snapshot: InvoiceSnapshot = {
       ...createV2Snapshot(),
       document_locale: 'de',
@@ -208,31 +189,14 @@ describe('invoice-pdf.layout golden text', () => {
       legal_text_version: null,
     };
     expect(resolveInvoicePdfLayoutContext(snapshot)).toBeNull();
-    const legacyHtml = buildInvoiceHtmlDocument(
-      snapshot,
-      'RE-2026-0042',
-      escapeHtml,
-      createInvoicePdfDateFormatter(snapshot),
-    );
-    const rerenderHtml = buildInvoiceHtmlDocumentForSnapshot(
-      snapshot,
-      'RE-2026-0042',
-      escapeHtml,
-      createInvoicePdfDateFormatter(snapshot),
-      null,
-    );
-    expect(extractVisibleTextFromHtml(rerenderHtml)).toBe(
-      extractVisibleTextFromHtml(legacyHtml),
-    );
-    expect(extractVisibleTextFromHtml(legacyHtml)).toContain(
+    expect(invoiceText(snapshot)).toBe(invoiceText(createV2Snapshot()));
+    expect(invoiceText(snapshot)).toContain(
       pdfLocaleString(dePdf, 'invoice.taxBreakdownTitle'),
     );
   });
 
   it('renders localized DE labels from pdf.json including tax breakdown', () => {
-    const text = extractVisibleTextFromHtml(
-      renderInvoice(createV2Snapshot(), 'de'),
-    );
+    const text = renderInvoice(createV2Snapshot(), 'de');
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.title'));
     expect(text).toContain(pdfLocaleString(dePdf, 'invoice.recipientLabel'));
     expect(text).toContain(
@@ -245,9 +209,7 @@ describe('invoice-pdf.layout golden text', () => {
   });
 
   it('AUT-2541: omits the notes section when no customer-visible note exists', () => {
-    const text = extractVisibleTextFromHtml(
-      renderInvoice({ ...createV2Snapshot(), notes: null }, 'de'),
-    );
+    const text = renderInvoice({ ...createV2Snapshot(), notes: null }, 'de');
     expect(text).not.toContain(pdfLocaleString(dePdf, 'invoice.notesTitle'));
     expect(text).not.toContain('INTERNAL-ONLY');
   });
@@ -260,7 +222,7 @@ describe('invoice-pdf.layout golden text', () => {
       translation_bundle_version: I18N_TRANSLATION_BUNDLE_VERSION,
       legal_text_version: null,
     };
-    const text = extractVisibleTextFromHtml(renderInvoice(snapshot, 'en'));
+    const text = renderInvoice(snapshot, 'en');
     expect(text).toContain(pdfLocaleString(enPdf, 'invoice.title'));
     expect(text).toContain(pdfLocaleString(enPdf, 'invoice.recipientLabel'));
     expect(text).toContain(
@@ -272,14 +234,7 @@ describe('invoice-pdf.layout golden text', () => {
       pdfLocaleString(enPdf, 'legal.authoritativeGermanNotice'),
     );
 
-    const footer = buildInvoiceFooterTemplate(
-      'RE-2026-0042',
-      escapeHtml,
-      snapshot,
-      '',
-      pdfLocaleString(enPdf, 'invoice.title'),
-    );
-    expect(extractVisibleTextFromHtml(footer)).toContain(
+    expect(buildTestInvoiceDocument(snapshot).snapshot.footer.label).toContain(
       pdfLocaleString(enPdf, 'invoice.title'),
     );
   });
@@ -301,7 +256,7 @@ describe('invoice-pdf.layout golden text', () => {
         ...createV2Snapshot(),
         ordering_customer: orderingCustomer,
       };
-      const text = extractVisibleTextFromHtml(renderInvoice(snapshot, locale));
+      const text = renderInvoice(snapshot, locale);
       expect(text).toContain(pdfLocaleString(pdf, 'invoice.recipientLabel'));
       expect(text).toContain('Ada Lovelace');
       expect(text).toContain(
@@ -314,18 +269,12 @@ describe('invoice-pdf.layout golden text', () => {
     },
   );
 
-  it('shows the ordering customer on the legacy path', () => {
+  it('shows the ordering customer without a frozen locale', () => {
     const snapshot = {
       ...createV2Snapshot(),
       ordering_customer: orderingCustomer,
     };
-    const html = buildInvoiceHtmlDocument(
-      snapshot,
-      'RE-2026-0042',
-      escapeHtml,
-      createInvoicePdfDateFormatter(snapshot),
-    );
-    expect(extractVisibleTextFromHtml(html)).toContain(
+    expect(invoiceText(snapshot)).toContain(
       'Auftraggeber: Synthetic Orderer GmbH',
     );
   });
@@ -333,9 +282,7 @@ describe('invoice-pdf.layout golden text', () => {
   it.each(['de', 'en'] as const)(
     'omits the ordering customer without a bill-to (%s)',
     (locale) => {
-      const text = extractVisibleTextFromHtml(
-        renderInvoice(createV2Snapshot(), locale),
-      );
+      const text = renderInvoice(createV2Snapshot(), locale);
       expect(text).not.toContain('Auftraggeber');
       expect(text).not.toContain('Ordered by');
     },

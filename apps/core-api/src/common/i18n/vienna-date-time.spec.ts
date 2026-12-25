@@ -27,7 +27,7 @@ describe('formatViennaDateTime', () => {
     const files = readdirSync(searchDir)
       .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))
       .map((f) => join(searchDir, f));
-    files.push(join(root, 'warranty-claim', 'warranty-claim-pdf.layout.ts'));
+    files.push(join(root, 'warranty-claim', 'warranty-claim-pdf.content.ts'));
     for (const file of files) {
       expect(readFileSync(file, 'utf8')).not.toMatch(/dateStyle:\s*'short'/);
     }

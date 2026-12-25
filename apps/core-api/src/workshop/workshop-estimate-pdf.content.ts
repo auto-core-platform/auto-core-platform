@@ -1,4 +1,4 @@
-/** Wording and figures of the estimate, shared by the document builder and the legacy layout. */
+/** Wording and figures of the estimate, used by the document builder. */
 import type { WorkshopLineItemType } from '@prisma/client';
 import type { TFunction } from 'i18next';
 import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
@@ -46,7 +46,7 @@ const DECIMAL_FORMAT = new Intl.NumberFormat('de-AT', {
 });
 
 /** Display only: the money values are already rounded strings from the frozen snapshot. */
-export function formatEstimateMoney(value: string): string {
+function formatEstimateMoney(value: string): string {
   return `${MONEY_FORMAT.format(Number(value))} €`;
 }
 

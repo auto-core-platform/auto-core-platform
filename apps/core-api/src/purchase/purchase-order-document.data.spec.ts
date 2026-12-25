@@ -3,9 +3,9 @@ import {
   buildPurchaseOrderDocumentData,
   buildPurchaseOrderEmail,
   firstVendorArticleNumbers,
-  buildPurchaseOrderHtml,
   type PurchaseOrderDocumentData,
-} from './purchase-order-document.layout.js';
+} from './purchase-order-document.data.js';
+import { buildPurchaseOrderDocument } from './purchase-order-document.document.js';
 
 const data: PurchaseOrderDocumentData = {
   orderNumber: 'PO-2026-0006',
@@ -52,14 +52,21 @@ const data: PurchaseOrderDocumentData = {
   deliveryDate: null,
 };
 
-describe('purchase order document layout (AUT-1568)', () => {
+/** The printed blocks of the document as searchable text. */
+const printed = (value: PurchaseOrderDocumentData, language: 'de' | 'en') =>
+  JSON.stringify(
+    buildPurchaseOrderDocument('tenant-a', value, language).snapshot.blocks,
+  );
+
+describe('purchase order document content (AUT-1568)', () => {
   it('renders header, vendor, lines with vendor article numbers, total and delivery', () => {
-    const html = buildPurchaseOrderHtml(data, 'de');
-    expect(html).toContain('Bestellung PO-2026-0006');
-    expect(html).toContain('Mahle Parts');
-    expect(html).toContain('OX-123');
-    expect(html).toContain('Gesamtsumme netto: € 18,00');
-    expect(html).toContain('Liefertermin: nach Vereinbarung');
+    const blocks = printed(data, 'de');
+    expect(blocks).toContain('Bestellung PO-2026-0006');
+    expect(blocks).toContain('Mahle Parts');
+    expect(blocks).toContain('OX-123');
+    expect(blocks).toContain('Gesamtsumme netto');
+    expect(blocks).toContain('€ 18,00');
+    expect(blocks).toContain('Liefertermin: nach Vereinbarung');
   });
 
   it('prints a dash for a line without purchase price and leaves it out of the total (AUT-2327)', () => {
@@ -99,8 +106,8 @@ describe('purchase order document layout (AUT-1568)', () => {
   ] as const)(
     'prints the delivery date (%s, %s)',
     (language, deliveryDate, expected) => {
-      const html = buildPurchaseOrderHtml({ ...data, deliveryDate }, language);
-      expect(html).toContain(expected);
+      const blocks = printed({ ...data, deliveryDate }, language);
+      expect(blocks).toContain(expected);
     },
   );
 
@@ -110,7 +117,7 @@ describe('purchase order document layout (AUT-1568)', () => {
   ] as const)(
     'prints our customer number at the vendor (%s, AUT-1831)',
     (language, expected) => {
-      expect(buildPurchaseOrderHtml(data, language)).toContain(expected);
+      expect(printed(data, language)).toContain(expected);
     },
   );
 
@@ -130,7 +137,7 @@ describe('purchase order document layout (AUT-1568)', () => {
   });
 
   it('leaves out the vendor email and customer number lines when the vendor has none (AUT-1832)', () => {
-    const html = buildPurchaseOrderHtml(
+    const blocks = printed(
       {
         ...data,
         vendor: {
@@ -145,16 +152,14 @@ describe('purchase order document layout (AUT-1568)', () => {
       },
       'de',
     );
-    expect(html).toContain('Händler ums Eck');
-    expect(html).not.toContain('null');
-    expect(html).not.toContain('Kundennummer:');
+    expect(blocks).toContain('"text":"Händler ums Eck"}');
+    expect(blocks).not.toContain('Kundennummer:');
   });
 
-  it('escapes HTML in tenant-controlled text', () => {
-    const html = buildPurchaseOrderHtml(data, 'en');
-    expect(html).toContain('Autohaus &lt;Muster&gt;');
-    expect(html).not.toContain('<Muster>');
-    expect(html).toContain('Purchase order PO-2026-0006');
+  it('writes tenant-controlled text literally', () => {
+    const blocks = printed(data, 'en');
+    expect(blocks).toContain('Autohaus <Muster>');
+    expect(blocks).toContain('Purchase order PO-2026-0006');
   });
 
   it('builds a localized e-mail', () => {
@@ -265,11 +270,11 @@ describe('purchase order document data (AUT-1568)', () => {
 
     it('shows 12 Stk. and 20,5 l without English unit codes', () => {
       const built = buildPurchaseOrderDocumentData(order, new Map());
-      const html = buildPurchaseOrderHtml(built, 'de');
-      expect(html).toContain('12 Stk.');
-      expect(html).toContain('20,5 l');
-      expect(html).not.toContain('pcs');
-      expect(html).not.toContain('20.5');
+      const blocks = printed(built, 'de');
+      expect(blocks).toContain('12 Stk.');
+      expect(blocks).toContain('20,5 l');
+      expect(blocks).not.toContain('pcs');
+      expect(blocks).not.toContain('20.5');
     });
 
     it.each([
@@ -307,14 +312,13 @@ describe('purchase order document data (AUT-1568)', () => {
     });
 
     it('prints the vendor address and VAT ID in the vendor block', () => {
-      const html = buildPurchaseOrderHtml(
+      const blocks = printed(
         buildPurchaseOrderDocumentData(order, new Map()),
         'de',
       );
-      expect(html).toContain('<div>Teststraße 5</div>');
-      expect(html).toContain('<div>4020 Linz</div>');
-      expect(html).toContain('<div>AT</div>');
-      expect(html).toContain('<div>UID: ATU12345678</div>');
+      expect(blocks).toContain(
+        String.raw`V\nTeststraße 5\n4020 Linz\nAT\nUID: ATU12345678`,
+      );
     });
 
     it('prints no empty line when the vendor has no address', () => {
@@ -325,9 +329,9 @@ describe('purchase order document data (AUT-1568)', () => {
         },
         new Map(),
       );
-      const html = buildPurchaseOrderHtml(built, 'de');
-      expect(html).not.toContain('<div></div>');
-      expect(html).not.toContain('UID');
+      const blocks = printed(built, 'de');
+      expect(blocks).toContain('"text":"V"');
+      expect(blocks).not.toContain('UID');
     });
   });
 });

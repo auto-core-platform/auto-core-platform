@@ -1,6 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { loadBundledBrandFontCss } from '../document-branding/bundled-brand-font-css.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 
 export function createRenderInputUnavailableError(): UnprocessableEntityException {
@@ -35,18 +34,4 @@ export function resolveInvoiceLogoDataUrl(
   logoPng: Buffer | undefined,
 ): string | null {
   return resolveBrandingLogoDataUrl(snapshot.branding, logoPng);
-}
-
-/**
- * Loads the bundled brand font CSS from the asset directory. Fails closed when
- * the font files or their manifest are missing or do not match.
- */
-export async function loadInvoiceFontFaceCss(
-  assetDirectory: string,
-): Promise<string> {
-  const css = await loadBundledBrandFontCss(assetDirectory);
-  if (!css) {
-    throw createRenderInputUnavailableError();
-  }
-  return css;
 }

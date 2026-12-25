@@ -5,7 +5,6 @@ export { GlobalExceptionFilter } from './filters/global-exception.filter.js';
 
 export { CloudTasksService } from './services/cloud-tasks.service.js';
 export { PdfStorage, signPdfTaskPayload } from './pdf/index.js';
-export { PlaywrightBrowserService } from './services/playwright-browser.service.js';
 export {
   createGlobalValidationPipe,
   createGlobalValidationPipes,

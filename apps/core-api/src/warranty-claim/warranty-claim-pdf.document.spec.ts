@@ -6,7 +6,10 @@ import {
 } from '../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { buildWarrantyClaimDocument } from './warranty-claim-pdf.document.js';
-import type { WarrantyClaimPdfContent } from './warranty-claim-pdf.layout.js';
+import {
+  formatDeEuro,
+  type WarrantyClaimPdfContent,
+} from './warranty-claim-pdf.content.js';
 import { WarrantyClaimPdfRenderer } from './warranty-claim-pdf.renderer.js';
 import type { WarrantyClaimResponse } from './warranty-claim.mapper.js';
 
@@ -68,6 +71,136 @@ const content = (
   logoDataUrl: `data:image/png;base64,${logoPng.toString('base64')}`,
   generatedAt: new Date('2026-10-10T09:00:00.000Z'),
   ...overrides,
+});
+
+describe('warranty claim document blocks', () => {
+  const blocksOf = (value: WarrantyClaimPdfContent) =>
+    JSON.stringify(
+      buildWarrantyClaimDocument('tenant-a', value).snapshot.blocks,
+    ).replace(/\u00a0/g, ' ');
+
+  it('formats amounts in EUR with German notation', () => {
+    expect(formatDeEuro('1250')).toBe('1.250,00 €');
+    expect(formatDeEuro('0.5')).toBe('0,50 €');
+  });
+
+  it('lists labour and part lines with unit and net amounts and the lines total', () => {
+    const labour = {
+      ...claim().lines[0],
+      id: 'line-2',
+      lineType: 'LABOR' as const,
+      itemNo: 'LAB-KUPPLUNG',
+      description: 'Kupplung entlüften',
+      quantity: '2.500',
+      unitPrice: '100.00',
+      netAmount: '250.00',
+    };
+    const blocks = blocksOf(
+      content({ claim: claim({ lines: [claim().lines[0], labour] }) }),
+    );
+
+    for (const expected of [
+      'Arbeit',
+      'Teil',
+      'A1234567',
+      'Kupplung entlüften',
+      '2,5',
+      '1.000,00 €',
+      '250,00 €',
+      'Summe der Positionen (netto)',
+      '1.250,00 €',
+    ]) {
+      expect(blocks).toContain(expected);
+    }
+  });
+
+  it('prints dates and times with a four-digit year', () => {
+    const blocks = blocksOf(content());
+
+    expect(blocks).toContain('Stand 10.10.2026, 11:00');
+    expect(blocks).toContain('10.10.2026, 10:30');
+    expect(blocks).not.toMatch(/\d{2}\.\d{2}\.\d{2},/);
+  });
+
+  it('keeps markup in the decision note, OEM reference and line texts literal', () => {
+    const hostile = '<img src=x onerror=alert(1)>';
+    const blocks = blocksOf(
+      content({
+        claim: claim({
+          decisionNote: hostile,
+          externalReference: hostile,
+          lines: [
+            { ...claim().lines[0], description: hostile, itemNo: hostile },
+          ],
+        }),
+      }),
+    );
+
+    expect(blocks.split(hostile).length - 1).toBeGreaterThanOrEqual(4);
+  });
+
+  it('applies valid brand colours and falls back for malformed ones', () => {
+    const tokensOf = (value: WarrantyClaimPdfContent) =>
+      buildWarrantyClaimDocument('tenant-a', value).snapshot.branding.tokens;
+
+    expect(tokensOf(content())).toMatchObject({
+      primary_color: '#0a7d4b',
+      secondary_color: '#111827',
+    });
+    expect(
+      tokensOf(
+        content({
+          tokens: {
+            primaryColor: 'red; background: url(x)',
+            secondaryColor: '#12',
+          },
+        }),
+      ),
+    ).toMatchObject({
+      primary_color: '#1d4ed8',
+      secondary_color: '#0f172a',
+    });
+  });
+
+  it('carries seller and order number into header and footer', () => {
+    const { snapshot } = buildWarrantyClaimDocument(
+      'tenant-a',
+      content({
+        seller: {
+          name: 'Demo Werkstatt & Söhne GmbH',
+          addressLines: [],
+          vatId: null,
+        },
+      }),
+    );
+
+    expect(snapshot.branding.tokens.header_text).toBe(
+      'Demo Werkstatt & Söhne GmbH',
+    );
+    expect(snapshot.footer.label).toContain('Auftrag WO-2026-0007');
+    expect(snapshot.footer.page_numbers).toBe(true);
+  });
+
+  it('marks missing optional values with a dash instead of printing null', () => {
+    const blocks = buildWarrantyClaimDocument(
+      'tenant-a',
+      content({
+        claim: claim({ externalReference: null }),
+        order: {
+          orderNumber: 'WO-1',
+          odometer: null,
+          vehicle: { make: 'Demo', model: 'Roadster', vin: null, plate: null },
+        },
+      }),
+    ).snapshot.blocks;
+    const json = JSON.stringify(blocks);
+
+    expect(json).not.toContain('null km');
+    expect(json).not.toContain('"null"');
+    expect(json).toContain(
+      '{"label":"Kilometerstand bei Annahme","value":"–"}',
+    );
+  });
 });
 
 describe('warranty claim PDF document', () => {

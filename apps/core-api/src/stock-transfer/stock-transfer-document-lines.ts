@@ -3,7 +3,7 @@ import { loadBinAvailability } from './stock-transfer-availability.js';
 import type {
   StockTransferDocumentKind,
   StockTransferDocumentLine,
-} from './stock-transfer-document.html.js';
+} from './stock-transfer-document.content.js';
 import type { StockTransferWithSitesAndLines } from './stock-transfer-serializer.js';
 
 import Decimal = Prisma.Decimal;

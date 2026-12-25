@@ -1,7 +1,9 @@
-import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { extractVisibleTextFromHtml } from '../../common/pdf/pdf-html-text.js';
-import { buildKaufvertragHtmlDocument } from './kaufvertrag-pdf.layout.js';
+import { buildKaufvertragDocument } from './kaufvertrag-pdf.document.js';
 import { KaufvertragPdfArchiveService } from './kaufvertrag-pdf.archive.service.js';
 import { KaufvertragPdfSnapshotService } from './kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag-pdf.service.js';
@@ -94,7 +96,8 @@ function storedFromUpdate(data: Record<string, unknown>) {
     kaufvertrag_snapshot_sha256: data.kaufvertrag_snapshot_sha256 as string,
     kaufvertrag_archive_bucket: data.kaufvertrag_archive_bucket as string,
     kaufvertrag_archive_key: data.kaufvertrag_archive_key as string,
-    kaufvertrag_archive_generation: data.kaufvertrag_archive_generation as string,
+    kaufvertrag_archive_generation:
+      data.kaufvertrag_archive_generation as string,
     kaufvertrag_archive_sha256: data.kaufvertrag_archive_sha256 as string,
     kaufvertrag_generated_at: data.kaufvertrag_generated_at as Date,
   };
@@ -126,7 +129,10 @@ function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
   };
   const storage = {
     publishImmutableObject: jest.fn(
-      async (params: { key: string; customMetadata: Record<string, string> }) => ({
+      async (params: {
+        key: string;
+        customMetadata: Record<string, string>;
+      }) => ({
         bucket: 'pdf-archive-bucket',
         key: params.key,
         generation: '101',
@@ -163,9 +169,12 @@ function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
     listAuthorizedSiteIds: jest.fn().mockResolvedValue([SITE_ID]),
   };
   const effectiveCapabilities = {
-    resolve: jest
-      .fn()
-      .mockResolvedValue({ kaufvertragAt: true, nova: true, pickerl57a: true, willhabenExport: true }),
+    resolve: jest.fn().mockResolvedValue({
+      kaufvertragAt: true,
+      nova: true,
+      pickerl57a: true,
+      willhabenExport: true,
+    }),
   };
 
   const service = new VehicleSaleKaufvertragPdfService(
@@ -182,7 +191,17 @@ function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
     effectiveCapabilities as never,
   );
 
-  return { service, prisma, vehicleSale, renderer, storage, cloudTasks, tenantContext, siteContext, effectiveCapabilities };
+  return {
+    service,
+    prisma,
+    vehicleSale,
+    renderer,
+    storage,
+    cloudTasks,
+    tenantContext,
+    siteContext,
+    effectiveCapabilities,
+  };
 }
 
 describe('VehicleSaleKaufvertragPdfService', () => {
@@ -213,7 +232,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       );
 
       await expect(
-        harness.service.requestGeneration(SALE_ID, { targetBaseUrl: WORKER_BASE_URL }),
+        harness.service.requestGeneration(SALE_ID, {
+          targetBaseUrl: WORKER_BASE_URL,
+        }),
       ).rejects.toMatchObject({
         response: { code: 'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW' },
       });
@@ -231,7 +252,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
       await expect(
         harness.service.requestGeneration(SALE_ID, { targetBaseUrl: '' }),
-      ).rejects.toMatchObject({ response: { code: 'KAUFVERTRAG_SALE_CANCELLED' } });
+      ).rejects.toMatchObject({
+        response: { code: 'KAUFVERTRAG_SALE_CANCELLED' },
+      });
     });
 
     it('refuses a sale without a site and therefore without a seller', async () => {
@@ -239,7 +262,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
 
       await expect(
         harness.service.requestGeneration(SALE_ID, { targetBaseUrl: '' }),
-      ).rejects.toMatchObject({ response: { code: 'KAUFVERTRAG_SITE_REQUIRED' } });
+      ).rejects.toMatchObject({
+        response: { code: 'KAUFVERTRAG_SITE_REQUIRED' },
+      });
     });
 
     it('refuses a stored Gewährleistung snapshot that no longer matches the sale facts', async () => {
@@ -300,8 +325,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       const expectedIdentity = buildKaufvertragArchiveIdentity({
         tenantId: TENANT_ID,
         saleId: SALE_ID,
-        snapshotSha256: harness.vehicleSale.updateMany.mock.calls[0][0].data
-          .kaufvertrag_snapshot_sha256,
+        snapshotSha256:
+          harness.vehicleSale.updateMany.mock.calls[0][0].data
+            .kaufvertrag_snapshot_sha256,
       });
       expect(harness.storage.publishImmutableObject).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -329,7 +355,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
     it('returns the cached archive without rendering when the snapshot is unchanged', async () => {
       const first = createHarness(loadedSale());
       await first.service.requestGeneration(SALE_ID, { targetBaseUrl: '' });
-      const stored = storedFromUpdate(first.vehicleSale.updateMany.mock.calls[0][0].data);
+      const stored = storedFromUpdate(
+        first.vehicleSale.updateMany.mock.calls[0][0].data,
+      );
 
       const second = createHarness(loadedSale(stored));
       const outcome = await second.service.requestGeneration(SALE_ID, {
@@ -348,7 +376,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
     it('creates a new archive when the sale facts change after the last archive', async () => {
       const first = createHarness(loadedSale());
       await first.service.requestGeneration(SALE_ID, { targetBaseUrl: '' });
-      const stored = storedFromUpdate(first.vehicleSale.updateMany.mock.calls[0][0].data);
+      const stored = storedFromUpdate(
+        first.vehicleSale.updateMany.mock.calls[0][0].data,
+      );
 
       const changed = createHarness(
         loadedSale({
@@ -398,7 +428,16 @@ describe('VehicleSaleKaufvertragPdfService', () => {
     });
 
     it.each([
-      ['off on session', { kaufvertragAt: false, nova: false, pickerl57a: false, willhabenExport: false }, 0],
+      [
+        'off on session',
+        {
+          kaufvertragAt: false,
+          nova: false,
+          pickerl57a: false,
+          willhabenExport: false,
+        },
+        0,
+      ],
       ['off on worker site', null, 1],
     ] as const)(
       'refuses generateNow when kaufvertragAt is %s, before loading the sale',
@@ -411,7 +450,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
           });
         }
 
-        await expect(harness.service.generateNow(SALE_ID)).rejects.toMatchObject({
+        await expect(
+          harness.service.generateNow(SALE_ID),
+        ).rejects.toMatchObject({
           response: { code: 'CAPABILITY_UNAVAILABLE' },
         });
         expect(harness.vehicleSale.findFirst).toHaveBeenCalledTimes(
@@ -471,20 +512,29 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       expect(harness.storage.readImmutableObjectByKey).toHaveBeenCalledTimes(1);
       const { validateMetadata } =
         harness.storage.readImmutableObjectByKey.mock.calls[0][0];
-      const identity = harness.storage.publishImmutableObject.mock.calls[0][0].customMetadata;
+      const identity =
+        harness.storage.publishImmutableObject.mock.calls[0][0].customMetadata;
       expect(validateMetadata(identity)).toBe(true);
-      expect(validateMetadata({ ...identity, tenant_id: OTHER_TENANT_ID })).toBe(false);
-      expect(validateMetadata({ ...identity, vehicle_sale_id: 'sale-2' })).toBe(false);
+      expect(
+        validateMetadata({ ...identity, tenant_id: OTHER_TENANT_ID }),
+      ).toBe(false);
+      expect(validateMetadata({ ...identity, vehicle_sale_id: 'sale-2' })).toBe(
+        false,
+      );
       expect(harness.vehicleSale.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ kaufvertrag_archive_generation: '55' }),
+          data: expect.objectContaining({
+            kaufvertrag_archive_generation: '55',
+          }),
         }),
       );
     });
 
     it('records the generation error for the poll and rethrows when rendering fails', async () => {
       const harness = createHarness(loadedSale());
-      harness.renderer.render.mockRejectedValueOnce(new Error('Render timeout'));
+      harness.renderer.render.mockRejectedValueOnce(
+        new Error('Render timeout'),
+      );
 
       await expect(harness.service.generateNow(SALE_ID)).rejects.toThrow(
         'Render timeout',
@@ -497,7 +547,18 @@ describe('VehicleSaleKaufvertragPdfService', () => {
     });
 
     it('renders the B2B variant without computed end dates', async () => {
-      const harness = createHarness(loadedSale({ buyer_is_consumer: false, gewaehrleistung_ends_on: null, presumption_ends_on: null, customer: { ...loadedSale().customer, type: 'COMPANY', company_name: 'Beispiel GmbH' } }));
+      const harness = createHarness(
+        loadedSale({
+          buyer_is_consumer: false,
+          gewaehrleistung_ends_on: null,
+          presumption_ends_on: null,
+          customer: {
+            ...loadedSale().customer,
+            type: 'COMPANY',
+            company_name: 'Beispiel GmbH',
+          },
+        }),
+      );
 
       await harness.service.generateNow(SALE_ID);
 
@@ -511,6 +572,17 @@ describe('VehicleSaleKaufvertragPdfService', () => {
   });
 
   describe('contract content', () => {
+    /** Every printed string of the blocks in order. */
+    const blockText = (value: unknown): string => {
+      if (typeof value === 'string') return value;
+      if (Array.isArray(value)) return value.map(blockText).join(' ');
+      if (!value || typeof value !== 'object') return '';
+      return Object.entries(value)
+        .filter(([key]) => key !== 'type' && key !== 'style')
+        .map(([, child]) => blockText(child))
+        .join(' ');
+    };
+
     const CONSUMER_TEXT =
       'Kaufvertrag über ein gebrauchtes Kraftfahrzeug Vertragsnummer VS-2026-0001 · Vertragsdatum 02.10.2026 · Übergabe 08.10.2026 Verkäufer Demo Autohaus GmbH Musterweg 1 1010 Wien UID: ATU12345678 Steuernummer: 123/4567 Firmenbuchnummer: FN 123456a Firmenbuchgericht: Handelsgericht Wien Vertreten durch: Max Mustermann Käufer Erika Musterfrau Beispielgasse 2 4020 Linz Verbraucher Fahrzeug Marke / Modell Demo Compact 1.0 Fahrgestellnummer (FIN) DEMOVIN0000000001 HSN / TSN 1234 / ABC Erstzulassung 08.10.2020 Kilometerstand 84.500 km Farbe Grau Kaufpreis (brutto) 18.500,00 € Gewährleistung (gesetzlich) Verbrauchergeschäft: Es gilt die gesetzliche Gewährleistungsfrist: zwei Jahre ab Übergabe. Das Ende der Gewährleistungsfrist ist der 08.10.2028. Hinweis zur Vermutungsfrist (Rechercheangabe, keine Rechtsberatung): Zeigt sich innerhalb eines Jahres ab Übergabe ein Mangel, wird vermutet, dass er bereits bei Übergabe vorlag. Vermutungsfrist bis 08.10.2027. Freiwillige Garantie Zusätzliche freiwillige Zusage des Verkäufers, nicht Teil der gesetzlichen Gewährleistung. Dauer: 12 Monate ab Übergabe Motor und Getriebe Verkäufer Käufer';
     const B2B_TEXT =
@@ -536,18 +608,25 @@ describe('VehicleSaleKaufvertragPdfService', () => {
         },
         B2B_TEXT,
       ],
-    ])('renders the same contract text for %s', async (_label, overrides, expectedText) => {
-      const harness = createHarness(loadedSale(overrides));
+    ])(
+      'renders the same contract text for %s',
+      async (_label, overrides, expectedText) => {
+        const harness = createHarness(loadedSale(overrides));
 
-      await harness.service.generateNow(SALE_ID);
+        await harness.service.generateNow(SALE_ID);
 
-      const snapshot = harness.renderer.render.mock.calls[0][0];
-      expect(
-        extractVisibleTextFromHtml(
-          buildKaufvertragHtmlDocument(snapshot, { fontFaceCss: '' }),
-        ),
-      ).toBe(expectedText);
-    });
+        const snapshot = harness.renderer.render.mock.calls[0][0];
+        const { blocks } = buildKaufvertragDocument(
+          TENANT_ID,
+          snapshot,
+          undefined,
+          'DRAFT',
+        ).snapshot;
+        expect(blockText(blocks).replace(/\s+/g, ' ').trim()).toBe(
+          expectedText,
+        );
+      },
+    );
   });
 
   describe('download', () => {
@@ -557,13 +636,17 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       await expect(harness.service.getPdf(SALE_ID)).rejects.toMatchObject({
         message: 'Kaufvertrag PDF is not generated yet',
       });
-      await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
     it('streams the exact archived generation with an identity check built from the stored snapshot', async () => {
       const first = createHarness(loadedSale());
       await first.service.requestGeneration(SALE_ID, { targetBaseUrl: '' });
-      const stored = storedFromUpdate(first.vehicleSale.updateMany.mock.calls[0][0].data);
+      const stored = storedFromUpdate(
+        first.vehicleSale.updateMany.mock.calls[0][0].data,
+      );
 
       const harness = createHarness(loadedSale(stored));
       const result = await harness.service.getPdf(SALE_ID);
@@ -573,7 +656,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
         contentType: 'application/pdf',
         contentLength: PDF_BYTES.length,
       });
-      expect(harness.storage.readImmutableObjectGeneration).toHaveBeenCalledWith(
+      expect(
+        harness.storage.readImmutableObjectGeneration,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           bucket: 'pdf-archive-bucket',
           key: stored.kaufvertrag_archive_key,
@@ -589,7 +674,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
         snapshotSha256: stored.kaufvertrag_snapshot_sha256,
       });
       expect(validateMetadata(identity)).toBe(true);
-      expect(validateMetadata({ ...identity, tenant_id: OTHER_TENANT_ID })).toBe(false);
+      expect(
+        validateMetadata({ ...identity, tenant_id: OTHER_TENANT_ID }),
+      ).toBe(false);
       expect(
         buildKaufvertragArchiveKey({
           tenantId: TENANT_ID,
@@ -602,7 +689,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
     it('does not serve an earlier archive once the sale facts change', async () => {
       const first = createHarness(loadedSale());
       await first.service.requestGeneration(SALE_ID, { targetBaseUrl: '' });
-      const stored = storedFromUpdate(first.vehicleSale.updateMany.mock.calls[0][0].data);
+      const stored = storedFromUpdate(
+        first.vehicleSale.updateMany.mock.calls[0][0].data,
+      );
 
       // The archive pointer is unchanged, but a Garantie was added after the archive was written.
       const harness = createHarness(
@@ -613,13 +702,19 @@ describe('VehicleSaleKaufvertragPdfService', () => {
         }),
       );
 
-      await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(NotFoundException);
-      expect(harness.storage.readImmutableObjectGeneration).not.toHaveBeenCalled();
+      await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(
+        harness.storage.readImmutableObjectGeneration,
+      ).not.toHaveBeenCalled();
     });
 
     it('scopes the download lookup to the tenant and the authorized sites', async () => {
       const harness = createHarness(loadedSale());
-      await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
 
       expect(harness.vehicleSale.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
