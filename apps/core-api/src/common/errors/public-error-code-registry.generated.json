@@ -2197,6 +2197,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
+      "public": true,
+      "params": [
+        "date"
+      ]
+    },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
       "params": [

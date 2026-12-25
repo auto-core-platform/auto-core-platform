@@ -85027,6 +85027,24 @@
           "difference"
         ]
       },
+      "ImportOpeningOtherDateDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "number"
+          },
+          "cutover_dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "rows",
+          "cutover_dates"
+        ]
+      },
       "ImportDocumentTotalsAmountsDto": {
         "type": "object",
         "properties": {
@@ -85357,6 +85375,14 @@
           },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
+          },
+          "opening_other_date": {
+            "description": "Stock opening dry run: rows refused because an opening of another cutover date is still in stock.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportOpeningOtherDateDto"
+              }
+            ]
           },
           "document_totals": {
             "type": "array",

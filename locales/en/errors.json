@@ -527,6 +527,7 @@
     "IMPORT_MODEL_REQUIRED": "The vehicle model is missing. Enter the model for this row.",
     "IMPORT_NATURAL_KEY_CONFLICT": "A record with the same details already exists. Check duplicate rows and existing vehicle data.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "The file is older than the current open items. Confirm to replace them.",
+    "IMPORT_OPENING_OTHER_CUTOVER_DATE": "This part and location already have an opening stock of {{date}}. Book it out first.",
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": "Possible duplicate document, see row {{row}}.",
     "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": "The snapshot has faulty rows and is not applied. Fix the file and import the whole file again.",
     "IMPORT_ORDER_CANCELLED_IN_ACP": "The imported order was cancelled in ACP and is not imported again. Use the import option to import cancelled orders again if you need it.",

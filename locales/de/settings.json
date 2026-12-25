@@ -2722,7 +2722,8 @@
         "skip": "Übersprungen: {{value}}",
         "error": "Fehler: {{value}}",
         "partPrices": "Teilepreise ändern: {{value}}",
-        "offerOnly": "Nur Lieferantenangebot: {{value}}"
+        "offerOnly": "Nur Lieferantenangebot: {{value}}",
+        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",

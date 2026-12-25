@@ -55,11 +55,17 @@ function toCsv(rows: StockRow[]): Buffer {
   return Buffer.from(`${lines.join('\n')}\n`, 'utf8');
 }
 
-function manifestFor(csv: Buffer, rowCount: number) {
+function dayBefore(date: string, days: number) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() - days);
+  return value.toISOString().slice(0, 10);
+}
+
+function manifestFor(csv: Buffer, rowCount: number, cutover = CUTOVER) {
   const base = FIXTURE_MANIFEST;
   return {
     ...base,
-    cutover_date: CUTOVER,
+    cutover_date: cutover,
     files: [
       {
         name: 'stock_opening.csv',
@@ -87,7 +93,11 @@ describe('Stock opening import (e2e)', () => {
   let siteId: string;
   let partIds: Record<string, string>;
 
-  function upload(rows: StockRow[], options: Record<string, unknown> = {}) {
+  function upload(
+    rows: StockRow[],
+    options: Record<string, unknown> = {},
+    cutover = CUTOVER,
+  ) {
     const csv = toCsv(rows);
     return request(suite.app.getHttpServer())
       .post('/api/imports')
@@ -98,15 +108,15 @@ describe('Stock opening import (e2e)', () => {
       .field(
         'options',
         JSON.stringify({
-          migration_manifest: manifestFor(csv, rows.length),
+          migration_manifest: manifestFor(csv, rows.length, cutover),
           ...options,
         }),
       )
       .attach('file', csv, 'stock_opening.csv');
   }
 
-  async function dryRun(rows: StockRow[], options = {}) {
-    const response = await upload(rows, options);
+  async function dryRun(rows: StockRow[], options = {}, cutover = CUTOVER) {
+    const response = await upload(rows, options, cutover);
     expect(response.status).toBe(201);
     expect(response.body.status).toBe('DRY_RUN_DONE');
     return response.body;
@@ -412,6 +422,64 @@ describe('Stock opening import (e2e)', () => {
         where: { tenant_id: suite.tenant.tenantId, code: 'NOT-THERE' },
       }),
     ).toBe(0);
+  });
+
+  const EARLIER = dayBefore(CUTOVER, 30);
+  const OTHER_DATE = 'IMPORT_OPENING_OTHER_CUTOVER_DATE';
+
+  it('refuses a second opening with another cutover date and names it (AUT-4482)', async () => {
+    await apply((await dryRun(baseRows(), {}, EARLIER)).id);
+
+    const second = await dryRun([
+      ...baseRows(),
+      // Another location of the same part is not affected.
+      stockRow({ external_id: 'OPEN-3', bin_code: 'EXIST-B1' }),
+      // Neither is another part at that bin.
+      stockRow({ external_id: 'OPEN-4', part_external_id: 'PART-2' }),
+    ]);
+    expect(second.totals).toMatchObject({
+      create: 2,
+      error: 2,
+      opening_other_date: { rows: 2, cutover_dates: [EARLIER] },
+    });
+    const [first] = await rowsOf(second.id);
+    expect(first.errors).toEqual([
+      expect.objectContaining({ code: OTHER_DATE, params: { date: EARLIER } }),
+    ]);
+    await apply(second.id);
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
+    expect(await onHand('PART-2', 'EXIST-B1')).toBe(4);
+    expect(await onHand('PART-1', 'EXIST-B1')).toBe(10);
+    expect(await onHand('PART-2', 'OPEN-A1')).toBe(10);
+  });
+
+  it('notices an opening booked between dry run and apply (AUT-4482)', async () => {
+    const pending = await dryRun(baseRows());
+    expect(pending.totals).toMatchObject({ create: 2, error: 0 });
+    // The bin must exist for both jobs to see the same location.
+    await apply((await dryRun(baseRows(), {}, EARLIER)).id);
+
+    await apply(pending.id);
+
+    const rows = await rowsOf(pending.id);
+    expect(rows.map((r: any) => r.errors[0]?.code)).toEqual([
+      OTHER_DATE,
+      OTHER_DATE,
+    ]);
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
+    expect(await onHand('PART-2', 'EXIST-B1')).toBe(4);
+  });
+
+  it('accepts another cutover date after counter entries (AUT-4482)', async () => {
+    await apply((await dryRun(baseRows(), {}, EARLIER)).id);
+    const zeroed = baseRows().map((r) => ({ ...r, quantity: '0.000' }));
+    await apply((await dryRun(zeroed, {}, EARLIER)).id);
+
+    const job = await dryRun(baseRows());
+    expect(job.totals).toMatchObject({ error: 0 });
+    expect(job.totals.opening_other_date).toBeUndefined();
+    await apply(job.id);
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
   });
 
   it('hides jobs from other tenants', async () => {

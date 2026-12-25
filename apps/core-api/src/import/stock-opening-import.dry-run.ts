@@ -15,6 +15,11 @@ import {
   type StockOpeningPlanContext,
   type StockOpeningState,
 } from './stock-opening-import.logic.js';
+import {
+  findOtherOpeningDates,
+  OTHER_DATE_POSTING_SELECT,
+  otherDateLedgerFilter,
+} from './stock-opening-other-date.js';
 
 type OpeningPosting = {
   item_id: string;
@@ -86,7 +91,11 @@ async function loadLedgerState(
   locationIds: string[],
 ) {
   if (partIds.length === 0 || locationIds.length === 0) {
-    return { openingByKey: new Map(), onHandMillisByKey: new Map() };
+    return {
+      openingByKey: new Map(),
+      onHandMillisByKey: new Map(),
+      otherOpeningDateByKey: new Map(),
+    };
   }
   const scope = {
     tenant_id: tenantId,
@@ -94,7 +103,7 @@ async function loadLedgerState(
     item_id: { in: partIds },
     location_id: { in: locationIds },
   };
-  const [openings, others, stocks] = await Promise.all([
+  const [openings, others, stocks, otherDates] = await Promise.all([
     prisma.inventoryTransaction.findMany({
       where: {
         ...scope,
@@ -134,12 +143,21 @@ async function loadLedgerState(
         quantity_on_hand: true,
       },
     }),
+    prisma.inventoryTransaction.findMany({
+      where: {
+        ...scope,
+        site_id: { in: siteIds },
+        OR: otherDateLedgerFilter(cutoverDate),
+      },
+      select: OTHER_DATE_POSTING_SELECT,
+    }),
   ]);
   return {
     openingByKey: indexOpeningState(
       openings,
       keysWithLaterMovement(openings, others),
     ),
+    otherOpeningDateByKey: findOtherOpeningDates(otherDates),
     onHandMillisByKey: new Map(
       stocks.map((stock) => [
         stateKey(stock.catalog_item_id, stock.location_id),
