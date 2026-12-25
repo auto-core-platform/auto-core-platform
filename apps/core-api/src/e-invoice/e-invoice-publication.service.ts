@@ -19,6 +19,8 @@ const BATCH = 20;
 const LEASE_MS = 5 * 60_000;
 const MAX_BACKOFF_MINUTES = 60;
 const HYBRID_RECHECK_MS = 15 * 60_000;
+/** Rule ID on the outbox row while the packaging step has not staged the hybrid. Not an API error. */
+const AWAITING_HYBRID = 'HYBRID_PENDING';
 
 type Claim = {
   id: string;
@@ -126,7 +128,7 @@ export class EInvoicePublicationService {
           await this.finish(claim, {
             state: 'PENDING',
             retry_at: new Date(now.getTime() + HYBRID_RECHECK_MS),
-            error_code: 'HYBRID_PENDING',
+            error_code: AWAITING_HYBRID,
           });
           return;
         }
