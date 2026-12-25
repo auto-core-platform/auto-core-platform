@@ -344,6 +344,8 @@
       "retailPrice": "Retail price (€)",
       "success": "Item updated",
       "failed": "Failed to update item",
+      "changedElsewhere": "Changed meanwhile – check and save again.",
+      "currentValue": "{{field}} now: {{value}}",
       "priceInvalid": "Enter a price of 0 or more"
     }
   },

@@ -731,6 +731,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_NAME_BLANK": {
       "public": true,
       "params": []

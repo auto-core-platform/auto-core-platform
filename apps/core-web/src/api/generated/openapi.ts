@@ -13037,6 +13037,8 @@ export interface components {
             brandId?: number;
             /** @description Revenue group of the tenant; omitted keeps the current group, null clears it. */
             revenue_group_id?: number | null;
+            /** @description Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values. */
+            revision?: number;
         };
         AvailabilityCheckResultDto: {
             sku: string;

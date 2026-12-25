@@ -344,6 +344,8 @@
       "retailPrice": "Verkaufspreis (€)",
       "success": "Artikel aktualisiert",
       "failed": "Artikel konnte nicht aktualisiert werden",
+      "changedElsewhere": "Inzwischen geändert – bitte prüfen und erneut speichern.",
+      "currentValue": "{{field}} aktuell: {{value}}",
       "priceInvalid": "Preis von 0 oder mehr eingeben"
     }
   },

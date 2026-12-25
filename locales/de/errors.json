@@ -179,6 +179,7 @@
     "CANCELLED_DOCUMENT": "Der Beleg wurde storniert.",
     "CAPABILITY_UNAVAILABLE": "Diese Funktion ist für die aktive Rechtseinheit nicht verfügbar.",
     "CATALOG_ADAPTER_UNKNOWN": "Unbekannter Adapter. Bitte aus der Liste wählen.",
+    "CATALOG_ITEM_CHANGED": "Inzwischen geändert. Werte prüfen und erneut speichern.",
     "CATALOG_ITEM_NAME_BLANK": "Die Bezeichnung ist ein Pflichtfeld.",
     "CATALOG_ITEM_NAME_TOO_LONG": "Die Bezeichnung ist zu lang (max. 200 Zeichen).",
     "CATALOG_ITEM_NOT_FOUND": "Katalogteil nicht gefunden.",

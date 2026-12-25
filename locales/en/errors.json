@@ -179,6 +179,7 @@
     "CANCELLED_DOCUMENT": "Document was cancelled.",
     "CAPABILITY_UNAVAILABLE": "This feature is unavailable for the active legal entity.",
     "CATALOG_ADAPTER_UNKNOWN": "Unknown adapter. Pick one from the list.",
+    "CATALOG_ITEM_CHANGED": "Changed meanwhile. Check the values and save again.",
     "CATALOG_ITEM_NAME_BLANK": "The name is required.",
     "CATALOG_ITEM_NAME_TOO_LONG": "The name is too long (max. 200 characters).",
     "CATALOG_ITEM_NOT_FOUND": "Catalog item not found.",
