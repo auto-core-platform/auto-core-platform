@@ -40,8 +40,12 @@ describe('Legal entity accounting profile (e2e)', () => {
   });
 
   afterEach(async () => {
-    await cleanupTestTenantGraph(prisma, tenantA.tenantId).catch(() => undefined);
-    await cleanupTestTenantGraph(prisma, tenantB.tenantId).catch(() => undefined);
+    await cleanupTestTenantGraph(prisma, tenantA.tenantId).catch(
+      () => undefined,
+    );
+    await cleanupTestTenantGraph(prisma, tenantB.tenantId).catch(
+      () => undefined,
+    );
   });
 
   afterAll(async () => {
