@@ -108,12 +108,12 @@ The TypeScript gate and serializer are local and deterministic. Assign the actua
 
 **Contention.** On stale input release locks before repeating preflight. Allow one automatic retry only for a number-only collision, subject to the same fixed deadline per attempt. Changed business inputs require user review. Exhaustion returns 409. A validator timeout returns 503 without allocation. No silent retries after unknown commit outcome. Resolve by idempotency key before any new work. Qualify this budget before release.
 
-**Measured (AUT-4295, 2026-12-25).** Local development container (4 vCPU), warm KoSIT process, one sales XRechnung per run, four runs of the e2e scenario `the pinned KoSIT rules accept the bytes`. The two values are measured separately and logged per structured issue as `E-invoice issued: attempt N, preflight X ms, commit transaction Y ms.`
+**Measured (AUT-4295, 2026-12-25).** Local development container (4 vCPU), warm KoSIT process, one sales XRechnung per run, five runs of the e2e scenario `the pinned KoSIT rules accept the bytes`. The two values are measured separately and logged per structured issue as `E-invoice issued: attempt N, preflight X ms, commit transaction Y ms.`
 
 | Phase | Locks | Measured |
 |---|---|---|
-| Preflight: read, serialize, one KoSIT run | none | 86–117 ms |
-| Commit transaction: number, stock, snapshot, staging, outbox | held | 72–87 ms |
+| Preflight: read, serialize, one KoSIT run | none | 86–192 ms |
+| Commit transaction: number, stock, snapshot, staging, outbox | held | 72–117 ms |
 
 These are not Cloud Run values and say nothing about cold start, p95 or contention; G1 validation still has to measure them.
 
