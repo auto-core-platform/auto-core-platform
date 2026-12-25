@@ -8,7 +8,11 @@ import type { Readable } from 'node:stream';
 import * as Sentry from '@sentry/node';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingAssetStorage } from '../document-branding/document-branding-asset-storage.js';
-import { brandCreditNoteSnapshot } from './credit-note-pdf.branding.js';
+import {
+  loadBrandLogoBytes,
+  resolveLegalEntityBrandingAndLogo,
+} from '../invoices/invoice-pdf-branding.helpers.js';
+import { INVOICE_BRANDED_TEMPLATE_VERSION } from '../invoices/invoice-snapshot-v2.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { CloudTasksService, PdfStorage } from '../common/index.js';
 import { enqueueOrGeneratePdf } from '../common/pdf/pdf-generation-dispatch.js';
@@ -28,6 +32,7 @@ import {
   readCachedCreditNotePdfMetadata,
   type CachedPdfMetadata,
 } from './credit-note-pdf.generation.js';
+import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
 
 export type CreditNotePdfRequestGenerationResponse = {
   mode: 'cached' | 'enqueued' | 'generated';
@@ -221,9 +226,7 @@ export class CreditNotePdfService {
           );
         }
 
-        const { renderSnapshot, logoPng } = await brandCreditNoteSnapshot(
-          this.prisma,
-          this.brandingStorage,
+        const { renderSnapshot, logoPng } = await this.withBranding(
           snapshot,
           tenantId,
           creditNote.legal_entity_id,
@@ -283,6 +286,35 @@ export class CreditNotePdfService {
     );
   }
 
+  private async withBranding(
+    snapshot: InvoiceSnapshot,
+    tenantId: string,
+    legalEntityId: string,
+  ) {
+    const { branding, logoPng } = snapshot.branding
+      ? {
+          branding: snapshot.branding,
+          logoPng: await loadBrandLogoBytes(
+            this.brandingStorage,
+            snapshot.branding.logo,
+          ),
+        }
+      : await resolveLegalEntityBrandingAndLogo(
+          this.prisma,
+          this.brandingStorage,
+          tenantId,
+          legalEntityId,
+        );
+    const renderSnapshot = branding
+      ? {
+          ...snapshot,
+          template_version: INVOICE_BRANDED_TEMPLATE_VERSION,
+          branding,
+        }
+      : snapshot;
+    return { renderSnapshot, logoPng };
+  }
+
   /**
    * AUT-2954: PDF of the "Storno der Gutschrift". Rendered from the frozen reversal snapshot on
    * first read and then served from storage; the credit note's own PDF stays as it is.
@@ -328,9 +360,7 @@ export class CreditNotePdfService {
       opened = await stored();
     } catch (error) {
       if (!(error instanceof NotFoundException)) throw error;
-      const { renderSnapshot, logoPng } = await brandCreditNoteSnapshot(
-        this.prisma,
-        this.brandingStorage,
+      const { renderSnapshot, logoPng } = await this.withBranding(
         snapshot,
         tenantId,
         creditNote.legal_entity_id,

@@ -16,13 +16,19 @@ import { randomUUID } from 'node:crypto';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { RequestContextService } from '../src/common/services/request-context.service.js';
+import { DocumentBrandingAssetStorage } from '../src/document-branding/document-branding-asset-storage.js';
 import { EInvoiceHybridService } from '../src/e-invoice/e-invoice-hybrid.service.js';
 import { EInvoicePublicationService } from '../src/e-invoice/e-invoice-publication.service.js';
 import { EInvoiceValidator } from '../src/e-invoice/e-invoice-validator.js';
 import { einvoiceProfiles } from '../src/finance/einvoice/einvoice-profile.registry.js';
 import type { EInvoiceProfile } from '../src/finance/einvoice/einvoice-profile.registry.js';
 import { validateEInvoiceCandidate } from '../src/finance/einvoice/einvoice-validator.client.js';
-import { inspectPdf } from '../src/pdf-typst/typst-pdf.spec.support.js';
+import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
+import { TypstRenderError } from '../src/pdf-typst/typst-render.error.js';
+import {
+  inspectPdf,
+  logoPng,
+} from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { createHybridDocuments } from './helpers/e-invoice-hybrid-documents.js';
 import { createVehicleStockSuite } from './helpers/vehicle-stock-suite.js';
 import { createFakeGcs } from './support/fake-gcs.js';
@@ -57,6 +63,8 @@ class LocalValidator extends EInvoiceValidator {
 }
 
 const gcs = createFakeGcs();
+/** What the branding bucket answers for the logo frozen at issue. */
+let storedLogo = logoPng;
 const storage = new PdfStorage();
 Object.assign(storage, { storage: gcs });
 
@@ -123,7 +131,9 @@ describe('E-invoice Factur-X hybrid (AUT-4298)', () => {
           .overrideProvider(EInvoiceValidator)
           .useValue(new LocalValidator())
           .overrideProvider(PdfStorage)
-          .useValue(storage),
+          .useValue(storage)
+          .overrideProvider(DocumentBrandingAssetStorage)
+          .useValue({ readGeneration: async () => storedLogo }),
     });
     documents = await createHybridDocuments(suite, PROFILE, removeDocuments);
   }, 300_000);
@@ -131,6 +141,7 @@ describe('E-invoice Factur-X hybrid (AUT-4298)', () => {
   beforeEach(async () => {
     await removeDocuments();
     gcs.objects.clear();
+    storedLogo = logoPng;
     await documents.resetMasterData();
   });
 
@@ -213,6 +224,8 @@ describe('E-invoice Factur-X hybrid (AUT-4298)', () => {
         ...facts,
         'Muster Einkauf GmbH',
         'Bremsbelag',
+        'Alter Briefkopf',
+        'Alte Fusszeile',
         '100,00',
         '19,00',
         '119,00',
@@ -250,6 +263,44 @@ describe('E-invoice Factur-X hybrid (AUT-4298)', () => {
     });
     expect(gcs.find(`${document.id}/hybrid.pdf`)).toBeUndefined();
   }, 120_000);
+
+  it.each([
+    [
+      'the frozen logo no longer has its digest',
+      'HYBRID_RENDER_INPUT',
+      () => {
+        storedLogo = Buffer.from('another logo');
+      },
+    ],
+    [
+      'the renderer rejects the input for good',
+      'HYBRID_RENDER_FAILED',
+      () => {
+        jest
+          .spyOn(InvoicePdfRenderer.prototype, 'render')
+          .mockRejectedValueOnce(
+            new TypstRenderError('COMPILE_FAILED', 'compiler rejected input'),
+          );
+      },
+    ],
+  ])(
+    'quarantines a document when %s',
+    async (_case, rule, arrange) => {
+      const { parent } = await documents.issued('invoice');
+      const document = await documentOf(parent);
+      arrange();
+
+      await sweep();
+      await sweep();
+
+      expect(await publication(document.id)).toMatchObject({
+        state: 'QUARANTINED',
+        error_code: rule,
+      });
+      expect(gcs.find(`${document.id}/hybrid.pdf`)).toBeUndefined();
+    },
+    120_000,
+  );
 
   it('builds one hybrid when the worker task is delivered again', async () => {
     const { parent } = await documents.issued('invoice');

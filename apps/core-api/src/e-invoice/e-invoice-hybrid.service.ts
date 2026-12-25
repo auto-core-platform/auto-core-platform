@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
+  HttpException,
   Injectable,
   Logger,
   Optional,
@@ -8,14 +9,17 @@ import {
 import * as Sentry from '@sentry/node';
 import { Prisma } from '@prisma/client';
 import { resolveSecretKek } from '../common/crypto/secret-envelope.js';
-import { brandCreditNoteSnapshot } from '../credit-notes/credit-note-pdf.branding.js';
 import { toRenderableCreditNoteSnapshot } from '../credit-notes/credit-note-snapshot-render.adapter.js';
 import { DocumentBrandingAssetStorage } from '../document-branding/document-branding-asset-storage.js';
-import { loadFrozenLogo } from '../invoices/invoice-pdf-branding.helpers.js';
+import {
+  loadBrandLogoBytes,
+  loadFrozenLogo,
+} from '../invoices/invoice-pdf-branding.helpers.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { hashInvoiceSnapshot } from '../invoices/invoice-snapshot-hash.js';
 import { resolveInvoiceSnapshot } from '../invoices/invoice-snapshot.resolver.js';
 import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
+import { TypstRenderError } from '../pdf-typst/typst-render.error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   EInvoiceHybridCheckError,
@@ -30,6 +34,18 @@ const UNPUBLISHED = ['PENDING', 'RETRYABLE', 'VERIFYING'] as const;
 type HybridDocument = Prisma.EInvoiceDocumentGetPayload<{
   include: { stages: true; artifacts: true };
 }>;
+
+/**
+ * The quarantine rule of a failure that a retry cannot change, else null. Timeouts, an unavailable
+ * renderer and storage errors answer 5xx or are no HTTP errors, so the task stays retryable.
+ */
+function quarantineRule(error: unknown): string | null {
+  if (error instanceof EInvoiceHybridCheckError) return error.rule;
+  if (!(error instanceof HttpException) || error.getStatus() >= 500) {
+    return null;
+  }
+  return error instanceof TypstRenderError ? 'RENDER_FAILED' : 'RENDER_INPUT';
+}
 
 /**
  * Builds the ZUGFeRD hybrid of one issued document on the PDF worker (AUT-4298, ADR-0054 §6): the
@@ -60,8 +76,9 @@ export class EInvoiceHybridService {
     try {
       await this.stageHybrid(tenantId, document);
     } catch (error) {
-      if (!(error instanceof EInvoiceHybridCheckError)) throw error;
-      await this.quarantine(tenantId, documentId, error.rule);
+      const rule = quarantineRule(error);
+      if (!rule) throw error;
+      await this.quarantine(tenantId, documentId, rule);
     }
   }
 
@@ -79,9 +96,14 @@ export class EInvoiceHybridService {
       encrypted: stage.encrypted_bytes,
       kek,
     });
+    if (
+      createHash('sha256').update(xml).digest('hex') !== document.xml_sha256
+    ) {
+      throw new EInvoiceHybridCheckError('XML_DIGEST');
+    }
     const pdf = await this.renderFrozen(tenantId, document);
     const hybrid = await packageEInvoiceHybrid(pdf, xml);
-    // Checked again on the exact bytes that are staged, against the committed XML.
+    // Checked again on the exact bytes that are staged.
     await verifyEInvoiceHybrid(hybrid, xml);
     await this.store(tenantId, document.id, hybrid, kek);
   }
@@ -140,7 +162,6 @@ export class EInvoiceHybridService {
       where: { id: document.credit_note_id ?? '', tenant_id: tenantId },
       select: {
         id: true,
-        legal_entity_id: true,
         credit_number: true,
         snapshot: true,
       },
@@ -154,14 +175,12 @@ export class EInvoiceHybridService {
     if (!snapshot) {
       throw new ConflictException('The credit note snapshot cannot render.');
     }
-    const { renderSnapshot, logoPng } = await brandCreditNoteSnapshot(
-      this.prisma,
+    // Only the frozen letterhead: without one the layout is neutral, never the live profile.
+    const logoPng = await loadBrandLogoBytes(
       this.brandingStorage,
-      snapshot,
-      tenantId,
-      note.legal_entity_id,
+      snapshot.branding?.logo,
     );
-    return this.renderer.render(tenantId, renderSnapshot, { logoPng });
+    return this.renderer.render(tenantId, snapshot, { logoPng });
   }
 
   /** The intended bytes and their digest are durable before any upload (ADR-0054 §7). */

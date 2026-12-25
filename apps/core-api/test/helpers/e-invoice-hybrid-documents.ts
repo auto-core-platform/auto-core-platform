@@ -2,8 +2,10 @@
  * A German seller under ZUGFeRD with one buyer and one stocked article, and the documents the
  * hybrid specs issue (AUT-4298).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { DEFAULT_DOCUMENT_BRAND_THEME } from '../../src/document-branding/theme-v1.js';
+import { logoPng } from '../../src/pdf-typst/typst-pdf.spec.support.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -24,6 +26,47 @@ export async function createHybridDocuments(
       .set('Authorization', `Bearer ${suite.authToken}`);
   let customerId = '';
   let catalogItemId = '';
+  let sellerName = '';
+
+  const letterhead = (headerText: string, footerText: string) => ({
+    ...DEFAULT_DOCUMENT_BRAND_THEME,
+    headerBand: 'primary' as const,
+    footerBand: 'secondary' as const,
+    headerText,
+    footerText,
+  });
+
+  /** A brand profile with a logo, so that issuing freezes a letterhead. */
+  async function seedLetterhead() {
+    const { prisma, tenantId, legalEntityId } = suite;
+    const owned = { tenant_id: tenantId, legal_entity_id: legalEntityId };
+    const asset = await prisma.documentBrandAsset.create({
+      data: {
+        ...owned,
+        purpose: 'LOGO',
+        state: 'READY',
+        bucket: 'e2e-brand-assets',
+        object_key: `logos/${tenantId}/${randomUUID()}.png`,
+        object_generation: '1',
+        sha256: createHash('sha256').update(logoPng).digest('hex'),
+        byte_length: logoPng.length,
+        detected_mime_type: 'image/png',
+        pixel_width: 120,
+        pixel_height: 40,
+      },
+    });
+    await prisma.documentBrandProfile.create({
+      data: {
+        ...owned,
+        active_revision: 1,
+        active_theme: {
+          ...letterhead('Alter Briefkopf', 'Alte Fusszeile'),
+          logoAssetId: asset.id,
+        },
+        active_logo_asset_id: asset.id,
+      },
+    });
+  }
 
   async function seedSellerAndBuyer() {
     const { prisma, tenantId, legalEntityId } = suite;
@@ -33,6 +76,12 @@ export async function createHybridDocuments(
       taxRate: '19.00',
     });
     await completeEInvoiceSeller(prisma, legalEntityId);
+    sellerName = (
+      await prisma.legalEntity.findUniqueOrThrow({
+        where: { id: legalEntityId },
+      })
+    ).name;
+    await seedLetterhead();
     await prisma.legalEntityFinanceSettings.upsert({
       where: {
         tenant_id_legal_entity_id: owned,
@@ -173,16 +222,38 @@ export async function createHybridDocuments(
       where: { id: catalogItemId },
       data: { name: 'Umbenannter Artikel', retail_price: 999 },
     });
+    await suite.prisma.legalEntity.update({
+      where: { id: suite.legalEntityId },
+      data: { name: 'Umbenannt Verkauf AG' },
+    });
+    await suite.prisma.documentBrandProfile.updateMany({
+      where: { legal_entity_id: suite.legalEntityId },
+      data: {
+        active_revision: 2,
+        active_theme: {
+          ...letterhead('Umbenannt Briefkopf', 'Umbenannt Fusszeile'),
+          logoAssetId: null,
+        },
+        active_logo_asset_id: null,
+      },
+    });
   }
 
   await seedSellerAndBuyer();
-  await resetMasterData();
 
   async function resetMasterData() {
     await suite.prisma.customer.update({
       where: { id: customerId },
       data: { company_name: 'Muster Einkauf GmbH', address_city: 'Berlin' },
     });
+    await suite.prisma.legalEntity.update({
+      where: { id: suite.legalEntityId },
+      data: { name: sellerName },
+    });
+    await suite.prisma.documentBrandProfile.deleteMany({
+      where: { legal_entity_id: suite.legalEntityId },
+    });
+    await seedLetterhead();
   }
 
   return { issued, editMasterData, resetMasterData };
