@@ -1,3 +1,4 @@
+import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Injectable } from '@nestjs/common';
@@ -30,6 +31,7 @@ export type InvoicesServiceDeps = {
   auditService: AuditService;
   prisma: PrismaService;
   domainEventStore: DomainEventStoreService;
+  eInvoiceIssuance: EInvoiceIssuanceService;
 };
 
 export async function createWorkshopDraftInvoice(
@@ -57,21 +59,31 @@ export async function issueTenantInvoice(
   assertRequiredStringId(targetInvoiceId, 'Invoice ID');
   const authUser = deps.tenantContext.getAuthenticatedUser?.();
   const authorizedSiteIds = await deps.siteContext.listAuthorizedSiteIds();
-  return runInvoiceTenantTransaction(
-    deps.prisma,
-    deps.tenantContext,
-    (transactionClient, scopedTenantId) =>
-      executeIssueInvoice(transactionClient, {
-        authorizedSiteIds,
-        tenantId: scopedTenantId,
-        invoiceId: targetInvoiceId,
-        snapshotCommit: deps.snapshotCommitService,
-        override,
-        userRole: authUser?.role,
-        userId: authUser?.userId,
-        auditService: deps.auditService,
-        domainEventStore: deps.domainEventStore,
-      }),
+  const tenantId = await deps.tenantContext.getTenantId();
+  return deps.eInvoiceIssuance.run(
+    deps.eInvoiceIssuance.draftCandidate(
+      tenantId,
+      targetInvoiceId,
+      authorizedSiteIds,
+    ),
+    (preflight) =>
+      runInvoiceTenantTransaction(
+        deps.prisma,
+        deps.tenantContext,
+        (transactionClient, scopedTenantId) =>
+          executeIssueInvoice(transactionClient, {
+            authorizedSiteIds,
+            tenantId: scopedTenantId,
+            invoiceId: targetInvoiceId,
+            snapshotCommit: deps.snapshotCommitService,
+            override,
+            userRole: authUser?.role,
+            userId: authUser?.userId,
+            auditService: deps.auditService,
+            domainEventStore: deps.domainEventStore,
+            eInvoicePreflight: preflight,
+          }),
+      ),
   );
 }
 
@@ -141,6 +153,7 @@ export class InvoicesService {
     private readonly auditService: AuditService,
     private readonly prisma: PrismaService,
     private readonly domainEventStore: DomainEventStoreService,
+    private readonly eInvoiceIssuance: EInvoiceIssuanceService,
   ) {}
 
   createDraftInvoice(orderId: string, estimateOverrideReason?: string) {
@@ -176,6 +189,7 @@ export class InvoicesService {
       auditService: this.auditService,
       prisma: this.prisma,
       domainEventStore: this.domainEventStore,
+      eInvoiceIssuance: this.eInvoiceIssuance,
     };
   }
 }
