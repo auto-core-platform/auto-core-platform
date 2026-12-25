@@ -146,6 +146,22 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'credit_note_requests',
     clean: (p) => p.creditNoteRequest.deleteMany(),
   },
+  {
+    table: 'e_invoice_dispatches',
+    clean: (p) => p.eInvoiceDispatch.deleteMany(),
+  },
+  {
+    table: 'e_invoice_validations',
+    clean: (p) => p.eInvoiceValidation.deleteMany(),
+  },
+  {
+    table: 'e_invoice_stages',
+    clean: (p) => p.eInvoiceStage.deleteMany(),
+  },
+  {
+    table: 'e_invoice_documents',
+    clean: (p) => p.eInvoiceDocument.deleteMany(),
+  },
   { table: 'credit_note_items', clean: (p) => p.creditNoteItem.deleteMany() },
   { table: 'invoice_items', clean: (p) => p.invoiceItem.deleteMany() },
   { table: 'credit_notes', clean: (p) => p.creditNote.deleteMany() },
@@ -296,22 +312,6 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'invoice_dunning_states',
     clean: (p) => p.invoiceDunningState.deleteMany(),
-  },
-  {
-    table: 'e_invoice_dispatches',
-    clean: (p) => p.eInvoiceDispatch.deleteMany(),
-  },
-  {
-    table: 'e_invoice_validations',
-    clean: (p) => p.eInvoiceValidation.deleteMany(),
-  },
-  {
-    table: 'e_invoice_stages',
-    clean: (p) => p.eInvoiceStage.deleteMany(),
-  },
-  {
-    table: 'e_invoice_documents',
-    clean: (p) => p.eInvoiceDocument.deleteMany(),
   },
   {
     table: 'invoice_e_invoice_overrides',

@@ -4,6 +4,7 @@ import { CommonModule } from '../common/index.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
+import { InvoicesModule } from '../invoices/invoices.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { CreditNoteListService } from './credit-note-list.service.js';
 import { CreditNoteRequestsController } from './credit-note-requests.controller.js';
@@ -23,6 +24,7 @@ import { CreditNotesService } from './credit-notes.service.js';
     CommonModule,
     DocumentBrandingModule,
     DomainEventStoreModule,
+    InvoicesModule,
     ScopeContextModule,
   ],
   controllers: [

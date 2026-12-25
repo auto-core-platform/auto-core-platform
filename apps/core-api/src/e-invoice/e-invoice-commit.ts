@@ -5,9 +5,10 @@ import {
   secretEnvelopeContext,
 } from '../common/crypto/secret-envelope.js';
 import type { EInvoiceValidationEvidence } from '../finance/einvoice/einvoice-validator.client.js';
+import type { EInvoiceCorrection } from '../finance/einvoice/einvoice-credit-note.js';
+import type { EInvoiceSnapshot } from '../finance/einvoice/einvoice-standard-invoice.js';
 import { E_INVOICE_UNIT_MAPPING_VERSION } from '../finance/einvoice/einvoice-units.js';
 import { hashInvoiceSnapshot } from '../invoices/invoice-snapshot-hash.js';
-import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import {
   buildEInvoiceCandidate,
   E_INVOICE_SERIALIZER_VERSION,
@@ -20,6 +21,7 @@ import {
 } from './e-invoice-errors.js';
 import {
   type EInvoiceFactSource,
+  loadCorrectionFacts,
   loadEInvoiceFacts,
 } from './e-invoice-facts.js';
 import {
@@ -34,25 +36,34 @@ export type EInvoicePreflight = {
   checkedAt: Date;
 };
 
-export type EInvoiceCommitInput = {
-  gate: Omit<EInvoiceIssuanceInput, 'structuredInvoice'>;
+export type EInvoiceCommitInput<S extends EInvoiceSnapshot> = {
+  gate: EInvoiceIssuanceInput;
   sourceId: string;
   /** The draft's `updatedAt` before this transaction touched it. */
   draftUpdatedAt: Date;
+  /** The invoice itself, or the original of a credit note. */
   invoice: EInvoiceFactSource;
+  /** Set for a credit note: the original that it corrects. */
+  correction?: EInvoiceCorrection;
   prepared: {
-    snapshot: InvoiceSnapshotV2;
+    snapshot: S;
     ownership: { siteId: string };
   };
   preflight: EInvoicePreflight | null;
 };
 
 /** What a commit path does with its number; an ordinary issue keeps the snapshot and stages nothing. */
-export type EInvoiceStaging = {
+export type EInvoiceStaging<S extends EInvoiceSnapshot> = {
   /** Call with the allocated number; returns the snapshot to persist. */
-  seal(number: string): InvoiceSnapshotV2;
-  /** Document, XML staging, evidence and outbox row, in the number's transaction. */
-  persist(tx: Prisma.TransactionClient, invoiceId: string): Promise<void>;
+  seal(number: string): S;
+  /**
+   * Document, XML staging, evidence and outbox row, in the number's transaction. The ID is that of
+   * the invoice, or of the credit note.
+   */
+  persist(
+    tx: Prisma.TransactionClient,
+    sourceDocumentId: string,
+  ): Promise<void>;
 };
 
 /** The exact validated bytes, encrypted; only the publication job reads them. */
@@ -73,8 +84,8 @@ async function persistStaging(
   tx: Prisma.TransactionClient,
   input: EInvoiceCandidateInput,
   preflight: EInvoicePreflight,
-  snapshot: InvoiceSnapshotV2,
-  invoiceId: string,
+  snapshot: EInvoiceSnapshot,
+  sourceDocumentId: string,
 ): Promise<void> {
   const { candidate, evidence } = preflight;
   const { tenantId, profile } = input;
@@ -83,7 +94,9 @@ async function persistStaging(
       tenant_id: tenantId,
       site_id: input.siteId,
       legal_entity_id: input.legalEntityId,
-      invoice_id: invoiceId,
+      ...(input.correction
+        ? { credit_note_id: sourceDocumentId }
+        : { invoice_id: sourceDocumentId }),
       profile_code: profile.profileCode,
       profile_version: profile.profileVersion,
       snapshot_sha256: hashInvoiceSnapshot(snapshot),
@@ -123,15 +136,12 @@ async function persistStaging(
  * deterministic checks on locked facts. Throws `EInvoicePreviewStale` when the preflight does not
  * describe the locked document.
  */
-export async function openEInvoiceCommit(
+export async function openEInvoiceCommit<S extends EInvoiceSnapshot>(
   tx: Prisma.TransactionClient,
-  input: EInvoiceCommitInput,
-): Promise<EInvoiceStaging> {
-  const { preflight, prepared, gate } = input;
-  const structured = await assertEInvoiceIssuanceAllowed(tx, {
-    ...gate,
-    structuredInvoice: true,
-  });
+  input: EInvoiceCommitInput<S>,
+): Promise<EInvoiceStaging<S>> {
+  const { preflight, prepared, gate, correction } = input;
+  const structured = await assertEInvoiceIssuanceAllowed(tx, gate);
   if (!structured && !preflight) {
     return { seal: () => prepared.snapshot, persist: () => Promise.resolve() };
   }
@@ -145,12 +155,21 @@ export async function openEInvoiceCommit(
     draftVersion: input.draftUpdatedAt.toISOString(),
     profile: structured.profile,
     snapshot: prepared.snapshot,
-    facts: await loadEInvoiceFacts(
-      tx,
-      gate.tenantId,
-      gate.legalEntityId,
-      input.invoice,
-    ),
+    facts: correction
+      ? await loadCorrectionFacts(
+          tx,
+          gate.tenantId,
+          gate.legalEntityId,
+          input.invoice,
+          correction.original,
+        )
+      : await loadEInvoiceFacts(
+          tx,
+          gate.tenantId,
+          gate.legalEntityId,
+          input.invoice,
+        ),
+    correction,
   };
   const locked = buildEInvoiceCandidate(
     candidateInput,
@@ -160,7 +179,7 @@ export async function openEInvoiceCommit(
     throw new EInvoicePreviewStale();
   }
 
-  let sealed: InvoiceSnapshotV2 | undefined;
+  let sealed: S | undefined;
   return {
     seal(number) {
       const final = buildEInvoiceCandidate(candidateInput, number);
@@ -183,7 +202,7 @@ export async function openEInvoiceCommit(
       };
       return sealed;
     },
-    async persist(writeTx, invoiceId) {
+    async persist(writeTx, sourceDocumentId) {
       if (!sealed)
         throw new Error('An e-invoice is sealed before it is staged.');
       await persistStaging(
@@ -191,7 +210,7 @@ export async function openEInvoiceCommit(
         candidateInput,
         preflight,
         sealed,
-        invoiceId,
+        sourceDocumentId,
       );
     },
   };

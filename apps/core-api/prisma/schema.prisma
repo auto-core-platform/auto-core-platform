@@ -4994,6 +4994,7 @@ model CreditNote {
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
   request              CreditNoteRequest?
+  eInvoiceDocument     EInvoiceDocument?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_number])
@@ -9274,8 +9275,11 @@ model EInvoiceDocument {
   site            Site        @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   legal_entity_id String
   legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
-  invoice_id      String
-  invoice         Invoice     @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id])
+  /// AUT-4296: exactly one of invoice_id and credit_note_id is set (database check).
+  invoice_id      String?
+  invoice         Invoice?    @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id])
+  credit_note_id  String?
+  credit_note     CreditNote? @relation(fields: [tenant_id, credit_note_id], references: [tenant_id, id])
   profile_code    String
   profile_version String
   snapshot_sha256 String
@@ -9288,6 +9292,7 @@ model EInvoiceDocument {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_id])
+  @@unique([tenant_id, credit_note_id])
   @@map("e_invoice_documents")
 }
 

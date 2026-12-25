@@ -35,8 +35,6 @@ export type EInvoiceIssuanceInput = {
   /** Of the invoice, or of the original that a credit corrects. */
   taxMode: InvoiceTaxMode;
   now?: Date;
-  /** The caller can write a structured invoice (380); credit notes cannot yet (AUT-4296). */
-  structuredInvoice?: boolean;
 };
 
 /** A mandate wins over the draft, the draft over the recipient's preference. */
@@ -125,13 +123,11 @@ async function structuredProfile(
     required,
   );
   assertSellerComplete(seller, code);
-  const profile = input.structuredInvoice
-    ? supportedProfile(
-        code,
-        seller.eInvoiceSetting?.profile_codes ?? [],
-        calendarDateInTimeZone(input.now ?? new Date(), 'Europe/Berlin'),
-      )
-    : undefined;
+  const profile = supportedProfile(
+    code,
+    seller.eInvoiceSetting?.profile_codes ?? [],
+    calendarDateInTimeZone(input.now ?? new Date(), 'Europe/Berlin'),
+  );
   if (!profile) {
     throw new ConflictException({
       code: E_INVOICE_PROFILE_UNSUPPORTED_CODE,

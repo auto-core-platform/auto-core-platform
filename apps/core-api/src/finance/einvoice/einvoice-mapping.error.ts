@@ -6,6 +6,7 @@ export type EInvoiceMappingReason =
   | 'UNSUPPORTED_TAX_CASE'
   | 'UNSUPPORTED_PAYMENT'
   | 'AMOUNT_MISMATCH'
+  | 'MIXED_ORIGINALS'
   | 'MISSING_FACTS'
   | 'INVALID_TEXT';
 

@@ -221,7 +221,6 @@ VALUES
   ('workshop_estimate_versions'),
   ('workshop_tasks'),
   ('credit_notes'),
-  ('e_invoice_documents'),
   ('follow_up_entries'),
   ('inspection_measurements'),
   ('invoice_brand_asset_references'),
@@ -240,9 +239,7 @@ VALUES
   ('credit_note_requests'),
   ('customer_consents'),
   ('customer_privacy_notice_receipts'),
-  ('e_invoice_dispatches'),
-  ('e_invoice_stages'),
-  ('e_invoice_validations'),
+  ('e_invoice_documents'),
   ('fiscal_receipts'),
   ('inspection_finding_references'),
   ('invoice_items'),
@@ -256,6 +253,9 @@ VALUES
   ('workshop_estimate_approvals'),
   ('workshop_inspection_items'),
   ('credit_note_items'),
+  ('e_invoice_dispatches'),
+  ('e_invoice_stages'),
+  ('e_invoice_validations'),
   ('inventory_transactions'),
   ('loaner_driver_records'),
   ('loaner_vehicle_damages'),
@@ -433,6 +433,7 @@ VALUES
   ('dunning_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_dispatches', 'e_invoice_documents', 'tenant_id,document_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_dispatches', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('e_invoice_documents', 'credit_notes', 'tenant_id,credit_note_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_documents', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_documents', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_documents', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1277,6 +1278,12 @@ DELETE FROM public."loaner_driver_records"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_transactions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."e_invoice_validations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."e_invoice_stages"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."e_invoice_dispatches"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."credit_note_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_inspection_items"
@@ -1303,11 +1310,7 @@ DELETE FROM public."inspection_finding_references"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."fiscal_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."e_invoice_validations"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."e_invoice_stages"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."e_invoice_dispatches"
+DELETE FROM public."e_invoice_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_privacy_notice_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1344,8 +1347,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."follow_up_entries"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."e_invoice_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."credit_notes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

@@ -1,6 +1,7 @@
 /**
  * AUT-4295 (ADR-0054 §4): lock-free preflight and atomic numbering on every issuing path. The
- * validator is replaced at its one network call, except for the case that runs the real service.
+ * validator is replaced at its one network call, except for the cases that run the real service.
+ * Includes the credit note paths (AUT-4296).
  */
 import {
   afterAll,
@@ -248,14 +249,16 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
     });
   }
 
-  async function salesDraft(line: { catalog: boolean } = { catalog: true }) {
+  async function salesDraft(
+    line: { catalog: boolean; quantity?: number } = { catalog: true },
+  ) {
     const order = await send('post', '/api/sales-orders')
       .send({
         customer_id: customerId,
         items: [
           {
             description: 'Bremsbelag',
-            quantity: 1,
+            quantity: line.quantity ?? 1,
             unit_price: 100,
             tax_rate: 19,
             ...(line.catalog ? { catalog_item_id: catalogItemId } : {}),
@@ -373,9 +376,11 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
       data: { current: { increment: 1 } },
     });
 
-  async function stagedDocument(invoiceId: string) {
+  async function stagedXmlOf(
+    parent: { invoice_id: string } | { credit_note_id: string },
+  ) {
     const document = await suite.prisma.eInvoiceDocument.findFirstOrThrow({
-      where: { tenant_id: suite.tenantId, invoice_id: invoiceId },
+      where: { tenant_id: suite.tenantId, ...parent },
       include: { stages: true, validations: true, dispatches: true },
     });
     const [stage] = document.stages;
@@ -386,6 +391,9 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
     );
     return { document, xml };
   }
+
+  const stagedDocument = (invoiceId: string) =>
+    stagedXmlOf({ invoice_id: invoiceId });
 
   type Draft = { id: string; issue: () => request.Test };
   type Path = 'sales' | 'workshop' | 'vehicle';
@@ -406,28 +414,47 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
     expect(found.status).toBe('DRAFT');
   }
 
-  /** An invoice issued ordinarily, then a mandate: its credit note must be structured. */
-  async function creditDraft(): Promise<Draft> {
-    const switches = (enabled: boolean) =>
-      suite.prisma.legalEntityEInvoiceSetting.updateMany({
-        where: { legal_entity_id: suite.legalEntityId },
-        data: { enabled },
+  const eInvoiceSwitch = (enabled: boolean) =>
+    suite.prisma.legalEntityEInvoiceSetting.updateMany({
+      where: { legal_entity_id: suite.legalEntityId },
+      data: { enabled },
+    });
+
+  /** An invoice of two pieces, issued as a PDF unless the mandate already applies. */
+  async function issuedOriginal(
+    options: { structured?: boolean; catalog?: boolean } = {},
+  ) {
+    if (!options.structured) {
+      await suite.prisma.eInvoiceRecipientRequirement.deleteMany({
+        where: { customer_id: customerId },
       });
-    await suite.prisma.eInvoiceRecipientRequirement.deleteMany({
-      where: { customer_id: customerId },
+      await eInvoiceSwitch(false);
+    }
+    const sold = await salesDraft({
+      catalog: options.catalog ?? true,
+      quantity: 2,
     });
-    await switches(false);
-    const sold = await salesDraft();
     await sold.issue().expect(200);
-    await switches(true);
-    const invoice = await suite.prisma.invoice.findFirstOrThrow({
+    await eInvoiceSwitch(true);
+    return suite.prisma.invoice.findFirstOrThrow({
       where: { id: sold.id },
+      include: { items: true },
     });
-    const credit = await send('post', `/api/invoices/${sold.id}/credit-notes`)
+  }
+
+  /** A draft credit note for one of the two pieces; the mandate applies to it. */
+  async function creditFor(
+    invoice: Awaited<ReturnType<typeof issuedOriginal>>,
+  ) {
+    const credit = await send(
+      'post',
+      `/api/invoices/${invoice.id}/credit-notes`,
+    )
       .send({
-        date: invoice.date.toISOString().slice(0, 10),
+        date: (invoice.snapshot as { date: string }).date,
         reason: 'Kratzer',
-        mode: 'FULL',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: invoice.items[0].id, quantity: '1' }],
       })
       .expect(201);
     await requireProfile(customerId);
@@ -437,7 +464,7 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
       issue: () =>
         send('post', `/api/credit-notes/${id}/finalize`).send({
           expectedVersion: 1,
-          idempotencyKey: `aut4295-${id}`,
+          idempotencyKey: `aut4296-${id}`,
         }),
     };
   }
@@ -451,21 +478,17 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
   const incomplete = { status: 422, code: 'E_INVOICE_FACTS_INCOMPLETE' };
   const unavailable = { status: 503, code: 'E_INVOICE_VALIDATOR_UNAVAILABLE' };
   const gaps: Gap[] = [
-    ...(['sales', 'workshop', 'vehicle'] as const).flatMap((path) => [
-      { missing: 'endpoint scheme', path, ...incomplete },
-      { missing: 'BT-10', path, ...incomplete },
-      { missing: 'validator bundle', path, ...unavailable },
-    ]),
+    ...(['sales', 'workshop', 'vehicle', 'credit note'] as const).flatMap(
+      (path) => [
+        { missing: 'endpoint scheme', path, ...incomplete },
+        { missing: 'BT-10', path, ...incomplete },
+        { missing: 'validator bundle', path, ...unavailable },
+      ],
+    ),
     // A vehicle sale line is always one piece, so it cannot miss its unit.
     { missing: 'unit mapping', path: 'sales', ...incomplete },
     { missing: 'unit mapping', path: 'workshop', ...incomplete },
-    // No 381 writer yet (AUT-4296): a structured credit note stops at the gate.
-    {
-      missing: 'credit note writer',
-      path: 'credit note',
-      status: 409,
-      code: 'E_INVOICE_PROFILE_UNSUPPORTED',
-    },
+    { missing: 'unit mapping', path: 'credit note', ...incomplete },
   ];
 
   async function takeAway(missing: string, id: string) {
@@ -481,7 +504,9 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
   async function assertGapBlocks({ missing, path, status, code }: Gap) {
     const draft =
       path === 'credit note'
-        ? await creditDraft()
+        ? await creditFor(
+            await issuedOriginal({ catalog: missing !== 'unit mapping' }),
+          )
         : await draftFor(path, missing === 'unit mapping');
     await takeAway(missing, path === 'vehicle' ? suite.buyerId : customerId);
     const before = await ledger();
@@ -640,6 +665,45 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
     });
   }
 
+  const stagedCreditNote = (creditNoteId: string) =>
+    stagedXmlOf({ credit_note_id: creditNoteId });
+
+  /** A second credit note takes the previewed number while the first is being validated. */
+  async function assertCreditNumberRechecked() {
+    const first = await creditFor(await issuedOriginal());
+    const second = await creditFor(await issuedOriginal());
+    validator.calls = [];
+    validator.hook = async (call) => {
+      if (call === 1) await second.issue().expect(201);
+    };
+
+    await first.issue().expect(201);
+
+    // First preflight, the whole concurrent issue, and the repeat.
+    expect(validator.calls).toHaveLength(3);
+    const [{ xml }, note] = await Promise.all([
+      stagedCreditNote(first.id),
+      suite.prisma.creditNote.findFirstOrThrow({ where: { id: first.id } }),
+    ]);
+    expect(xml).toBe(validator.calls[2]);
+    expect(xml).toContain(`<ram:ID>${note.credit_number}</ram:ID>`);
+  }
+
+  /** The preflight holds no lock, so a draft can change under it; then nothing is issued. */
+  async function assertEditedCreditDraftRefused() {
+    const draft = await creditFor(await issuedOriginal());
+    validator.hook = async () => {
+      await send('patch', `/api/credit-notes/${draft.id}`)
+        .send({ expectedVersion: 1, reason: 'Neuer Grund' })
+        .expect(200);
+    };
+    const before = await ledger();
+
+    await draft.issue().expect(409);
+
+    expect(await ledger()).toEqual(before);
+  }
+
   /** The pinned rules themselves; prints the measured preflight and commit times. */
   async function assertRealRulesAccept() {
     const service: ValidatorProcess = await startValidator();
@@ -670,6 +734,8 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
     ['parallel issuing stays bounded without gaps', assertParallelBounded],
     ['New Year repeats it for the new series', assertNewYearRechecked],
     ['the pinned KoSIT rules accept the bytes', assertRealRulesAccept],
+    ['a taken credit number repeats it', assertCreditNumberRechecked],
+    ['an edited credit draft is refused', assertEditedCreditDraftRefused],
   ];
   const drifts: Array<[string, () => Promise<unknown>, number]> = [
     ['the allocated number differs', bumpCounter, 2],
@@ -711,6 +777,66 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
     });
     await assertDraftUntouched('sales', draft.id);
   }
+
+  /** EI12: BT-3 381, positive amounts and BG-3, checked by the pinned rules. */
+  async function assertPartialCreditIsIssued() {
+    const service: ValidatorProcess = await startValidator();
+    try {
+      validator.serviceUrl = service.url;
+      const invoice = await issuedOriginal({ structured: true });
+      const draft = await creditFor(invoice);
+      validator.calls = [];
+
+      await draft.issue().expect(201);
+
+      const { document, xml } = await stagedCreditNote(draft.id);
+      const note = await suite.prisma.creditNote.findFirstOrThrow({
+        where: { id: draft.id },
+      });
+      const originalDate = (invoice.snapshot as { date: string }).date;
+      expect(validator.calls).toEqual([xml]);
+      expect(xml).toContain('<ram:TypeCode>381</ram:TypeCode>');
+      expect(xml).toContain(`<ram:ID>${note.credit_number}</ram:ID>`);
+      expect(xml).toContain(
+        `<ram:IssuerAssignedID>${invoice.invoice_number}</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString format="102">${originalDate.replaceAll('-', '')}<`,
+      );
+      expect(xml).toContain(
+        '<ram:DuePayableAmount>119.00</ram:DuePayableAmount>',
+      );
+      expect(xml).not.toMatch(/Amount[^>]*>-/);
+      expect(document).toMatchObject({
+        invoice_id: null,
+        validations: [{ outcome: 'ACCEPT' }],
+        dispatches: [{ operation: 'PUBLISH', state: 'PENDING' }],
+      });
+      expect(note.snapshot).toMatchObject({
+        e_invoice: { profile_code: PROFILE },
+      });
+    } finally {
+      service.stop();
+    }
+  }
+
+  /** EI12: a missing reference stops the credit note before a CN number. */
+  async function assertMissingReferenceBlocks() {
+    const invoice = await issuedOriginal();
+    const draft = await creditFor(invoice);
+    await suite.prisma.invoice.update({
+      where: { id: invoice.id },
+      data: { invoice_number: null },
+    });
+    const before = await ledger();
+
+    const res = await draft.issue().expect(422);
+
+    expect(res.body.code).toBe('E_INVOICE_FACTS_INCOMPLETE');
+    expect(await ledger()).toEqual(before);
+  }
+
+  it.each([
+    ['a partial credit is issued as 381', assertPartialCreditIsIssued],
+    ['a missing reference blocks the number', assertMissingReferenceBlocks],
+  ])('EI12: %s', (_name, run) => run(), 180_000);
 
   // EI03: the preflight runs outside the locks and stale evidence is discarded.
   it.each(preflightScenarios)('EI03: %s', (_name, run) => run(), 180_000);
