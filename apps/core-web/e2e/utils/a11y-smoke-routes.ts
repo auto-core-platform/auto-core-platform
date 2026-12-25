@@ -607,6 +607,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     path: A11Y_SMOKE_PATHS_BY_NAME['receivables'],
     mock: async (page) => {
       await mockShellApis(page);
+      await mockApi(page, '/api/finance/receivables/deposits', { items: [] });
       await mockApi(page, '/api/finance/receivables/summary', {
         referenceDate: '2026-12-05',
         totalOutstanding: '700.00',
