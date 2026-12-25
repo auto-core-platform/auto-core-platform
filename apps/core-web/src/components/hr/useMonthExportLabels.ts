@@ -36,6 +36,7 @@ export function useMonthExportLabels() {
       t('clock.month.csv.sunday'),
       t('clock.month.csv.night'),
       t('clock.month.csv.hint'),
+      t('clock.site.label'),
     ]
     const totalsHeader = [
       ...person,
@@ -47,6 +48,7 @@ export function useMonthExportLabels() {
       ...BOOKABLE_LEAVE_TYPES.map((type) => t('clock.month.csv.absenceTypeHours', { type: labels.absenceType(type) })),
       t('clock.month.csv.incompleteDays'),
       t('clock.month.csv.shortBreakDays'),
+      t('clock.site.label'),
     ]
     return { labels, dayHeader, totalsHeader }
   }, [t, i18n.language])

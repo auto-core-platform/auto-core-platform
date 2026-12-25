@@ -73,7 +73,7 @@ test.describe('Attendance CSV (AUT-1384)', () => {
     const lines = readFileSync((await download.path())!, 'utf8').replace(/^\uFEFF/, '').split('\r\n').filter(Boolean)
 
     expect(download.suggestedFilename()).toBe(`anwesenheit_thomas-brunner_${today}.csv`)
-    expect(lines[0]).toBe('Mitarbeiter;Datum;Zeit;Ereignis;Quelle;Notiz')
+    expect(lines[0]).toBe('Mitarbeiter;Datum;Zeit;Ereignis;Quelle;Notiz;Standort')
     expect(lines).toHaveLength(3)
     expect(lines[1].startsWith(`Thomas Brunner;${today};07:20;`)).toBe(true)
     expect(lines[2].startsWith(`Thomas Brunner;${today};12:00;`)).toBe(true)

@@ -28912,6 +28912,39 @@
         ]
       }
     },
+    "/api/hr/attendance/home-sites": {
+      "get": {
+        "operationId": "HrController_attendanceHomeSites",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceHomeSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the active sites and the home site of every employee on a day (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/attendance/summary": {
       "get": {
         "operationId": "HrController_attendanceSummary",
@@ -82183,6 +82216,68 @@
           "absences",
           "holidayName",
           "expectedWork"
+        ]
+      },
+      "AttendanceSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Wien"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "AttendanceHomeSiteDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "employeeId",
+          "siteId",
+          "siteName"
+        ]
+      },
+      "AttendanceHomeSitesDto": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "description": "Active sites of the tenant",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceSiteDto"
+            }
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceHomeSiteDto"
+            }
+          }
+        },
+        "required": [
+          "sites",
+          "employees"
         ]
       },
       "CreateHrAttendanceDto": {

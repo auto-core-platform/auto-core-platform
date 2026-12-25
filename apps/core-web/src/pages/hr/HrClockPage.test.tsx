@@ -47,7 +47,12 @@ vi.mock('@/api/hr-attendance-requests', () => ({
 
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 
+vi.mock('@/api/auth-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/auth-session')>()),
+  useAuthSession: () => ({ data: undefined }),
+}))
 vi.mock('@/api/hr', () => ({
+  useHrAttendanceHomeSites: () => ({ data: { sites: [], employees: [] }, isLoading: false }),
   useHrMe: apiMocks.useHrMe,
   useHrMeClock: apiMocks.useHrMeClock,
   usePunchClock: apiMocks.usePunchClock,

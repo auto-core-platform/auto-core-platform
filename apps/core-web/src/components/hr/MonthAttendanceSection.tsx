@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 
 import { MonthHints } from '@/components/hr/AttendanceHints'
+import { HomeSiteFilter } from '@/components/hr/HomeSiteFilter'
+import { useHomeSiteFilter } from '@/components/hr/useHomeSiteFilter'
 import { useAttendanceHints } from '@/api/hr-attendance-rules'
 import { useHrAttendance, useHrAttendanceCalendar, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -101,7 +103,20 @@ function payrollColumns({ t, labels, today }: MonthColumnOptions): ColumnDef<Mon
   ]
 }
 
-function useMonthColumns({ t, labels, today, linked }: MonthColumnOptions & { linked: boolean }) {
+/** Home site per row (AUT-3027), only for companies with more than one site. */
+function siteColumns(t: TFunction<'hr'>, multiSite: boolean): ColumnDef<MonthEmployeeRow>[] {
+  if (!multiSite) return []
+  const label = t('clock.site.label')
+  return [{
+    id: 'site',
+    accessorFn: (row) => row.siteName || t('clock.site.none'),
+    enableSorting: false,
+    meta: { label, mobile: 'details' },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={label} />,
+  }]
+}
+
+function useMonthColumns({ t, labels, today, linked, multiSite }: MonthColumnOptions & { linked: boolean; multiSite: boolean }) {
   return useMemo<ColumnDef<MonthEmployeeRow>[]>(() => {
     const minutes = (key: 'workMinutes' | 'pauseMinutes' | 'doctorMinutes', label: string, mobile?: 'subtitle' | 'details'): ColumnDef<MonthEmployeeRow> => ({
       id: key,
@@ -129,6 +144,7 @@ function useMonthColumns({ t, labels, today, linked }: MonthColumnOptions & { li
           </span>
         ),
       },
+      ...siteColumns(t, multiSite),
       minutes('workMinutes', t('clock.summary.work'), 'subtitle'),
       // Next to the name, so absences are visible without scrolling the table.
       ...payrollColumns({ t, labels, today }),
@@ -159,7 +175,7 @@ function useMonthColumns({ t, labels, today, linked }: MonthColumnOptions & { li
       count('autoClosedCount', t('clock.month.autoClosed')),
       count('correctionCount', t('clock.month.corrections')),
     ]
-  }, [t, labels, today, linked])
+  }, [t, labels, today, linked, multiSite])
 }
 
 function daysOfMonth(from: string, to: string): string[] {
@@ -193,6 +209,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
   const unknownName = t('clock.month.unknownEmployee')
+  const site = useHomeSiteFilter(to < today ? to : today)
 
   const { data: hints } = useAttendanceHints({ from, to })
   const rows = useMemo(
@@ -203,14 +220,15 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
     ),
     [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, hints, queryParams.sortField, queryParams.sortDirection],
   )
+  const siteRows = rows.filter((row) => site.includes(row.employeeId)).map((row) => ({ ...row, siteName: site.siteName(row.employeeId) }))
   const [expandedId] = useExpandedEmployee()
-  const columns = useMonthColumns({ t, labels, today, linked: Boolean(onOpenDay) })
+  const columns = useMonthColumns({ t, labels, today, linked: Boolean(onOpenDay), multiSite: site.multiSite })
   const rowBehaviour = {
     renderRowDetail: (row: MonthEmployeeRow) =>
       row.employeeId === expandedId ? <MonthDayList row={row} today={today} onOpenDay={onOpenDay} /> : null,
   }
-  const pageCount = Math.max(1, Math.ceil(rows.length / queryParams.pageSize))
-  const pagedRows = rows.slice((Math.min(queryParams.page, pageCount) - 1) * queryParams.pageSize, Math.min(queryParams.page, pageCount) * queryParams.pageSize)
+  const pageCount = Math.max(1, Math.ceil(siteRows.length / queryParams.pageSize))
+  const pagedRows = siteRows.slice((Math.min(queryParams.page, pageCount) - 1) * queryParams.pageSize, Math.min(queryParams.page, pageCount) * queryParams.pageSize)
 
   return (
     <section className='space-y-4' aria-labelledby='month-attendance-heading'>
@@ -223,8 +241,9 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
         </div>
         <div className='flex flex-col gap-3 lg:items-end'>
           <MonthSwitcher month={month} currentMonth={currentMonth} onChange={setMonth} />
-          {/* The files carry the tenant's break limit (AUT-3010), so they wait for the hints. */}
-          <MonthExportButtons rows={rows} month={month} today={today} unavailable={isLoading || Boolean(error) || !hints} />
+          <HomeSiteFilter filter={site} />
+          {/* The files carry the tenant's break limit (AUT-3010) and the home sites, so they wait for both. */}
+          <MonthExportButtons rows={siteRows} month={month} today={today} unavailable={isLoading || Boolean(error) || !hints || !site.ready} />
         </div>
       </div>
 
@@ -239,7 +258,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
           data={pagedRows}
           rowBehaviour={rowBehaviour}
           pageCount={pageCount}
-          isLoading={isLoading}
+          isLoading={isLoading || site.isLoading}
           hideSearch
           enableCsvExport={false}
           setPagination={setPagination}
@@ -248,7 +267,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
       )}
 
       {/* The hint list is for those who act on it; report readers get the break limits in the rows and files. */}
-      {onOpenDay ? <MonthHints from={from} to={to} names={knownNames} /> : null}
+      {onOpenDay ? <MonthHints from={from} to={to} names={knownNames} include={site.includes} /> : null}
     </section>
   )
 }
