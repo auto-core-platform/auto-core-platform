@@ -244,7 +244,7 @@ Slice B2. The salesperson issues once; ACP creates two invoices in **one** trans
 - **Only an extra comes back:** normal partial credit note of the extras invoice. The car invoice does not change.
 - **Correct and issue again:** the extras invoice can be credited in full and issued again with slice B2. For the car invoice this needs AUT-4484, which must also change the unique key on `vehicle_sale_id`.
 - `vehicle_sale_id` keeps its meaning: the invoice of the car. These places know only this field and must also accept `extras_vehicle_sale_id`: source check when the snapshot is stored, ownership and row lock, comparison of the stored context, revenue source in report and dashboard, profit in the preview and on the sale page, invoice links on the sale and on credit notes. Customer erasure and MCP read invoices by customer; a test proves that they see both.
-- The warning for an unpaid invoice at the handover (AUT-4467) looks at both invoices.
+- The delivery list and the handover of a sold car (AUT-4510) show the open amount of both invoices.
 - Not on a margin sale: a NoVA line. It stays refused with a message until the tax point is answered.
 
 ## Acceptance Cases
