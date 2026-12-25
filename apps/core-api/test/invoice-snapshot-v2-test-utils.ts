@@ -124,3 +124,20 @@ export async function seedInvoiceReadyCustomer(
     },
   });
 }
+
+/** The lines of a stored draft as `PATCH /api/sales/invoices/:id` takes them. */
+export function draftItemPayload(
+  items: ReadonlyArray<{
+    description: string;
+    quantity: unknown;
+    unit_price: unknown;
+    tax_rate: unknown;
+  }>,
+) {
+  return items.map((item) => ({
+    description: item.description,
+    quantity: Number(item.quantity),
+    unitPrice: Number(item.unit_price),
+    taxRate: Number(item.tax_rate),
+  }));
+}

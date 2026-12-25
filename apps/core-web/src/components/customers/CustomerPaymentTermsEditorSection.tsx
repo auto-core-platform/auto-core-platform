@@ -65,7 +65,8 @@ function PaymentTermsReadOnly({ days, text, mode, creditLimit }: Omit<PaymentTer
   )
 }
 
-function PaymentTermsEditor({ customerId, days, text, mode, creditLimit }: PaymentTermsProps) {
+/** Field values, checks and save of the editor; the stored values replace them when they change. */
+function usePaymentTermsForm({ customerId, days, text, mode, creditLimit }: PaymentTermsProps) {
   const { t } = useTranslation('customers')
   const updateTerms = useUpdateCustomerPaymentTerms()
   const [daysValue, setDaysValue] = useState(days === null || days === undefined ? '' : String(days))
@@ -85,7 +86,11 @@ function PaymentTermsEditor({ customerId, days, text, mode, creditLimit }: Payme
   const handleSave = async () => {
     const invalid = validatePaymentTermsDays(daysValue)
     if (invalid) {
-      setError(t(`dialog.paymentTerms.errors.${invalid}`, { max: CUSTOMER_PAYMENT_TERMS_MAX_DAYS }))
+      setError(
+        t(`dialog.paymentTerms.errors.${invalid}`, {
+          max: CUSTOMER_PAYMENT_TERMS_MAX_DAYS,
+        }),
+      )
       return
     }
     setError(null)
@@ -110,6 +115,37 @@ function PaymentTermsEditor({ customerId, days, text, mode, creditLimit }: Payme
     }
   }
 
+  return {
+    daysValue,
+    setDaysValue,
+    textValue,
+    setTextValue,
+    modeValue,
+    setModeValue,
+    limitValue,
+    setLimitValue,
+    error,
+    limitError,
+    handleSave,
+    isSaving: updateTerms.isPending,
+  }
+}
+
+function FieldError({ message }: { message: string | null }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  )
+}
+
+function PaymentTermsEditor(props: PaymentTermsProps) {
+  const { t } = useTranslation('customers')
+  const form = usePaymentTermsForm(props)
+  const { daysValue, setDaysValue, textValue, setTextValue, modeValue, setModeValue } = form
+  const { limitValue, setLimitValue, error, limitError, handleSave, isSaving } = form
+
   return (
     <div className="pt-2 border-t space-y-2">
       <span className="text-sm font-medium">{t('dialog.paymentTerms.section')}</span>
@@ -117,29 +153,31 @@ function PaymentTermsEditor({ customerId, days, text, mode, creditLimit }: Payme
         <Label htmlFor="customer-payment-mode" className="text-xs text-muted-foreground">
           {t('dialog.paymentTerms.mode.label')}
         </Label>
-        <PaymentModeSelect id="customer-payment-mode" value={modeValue} onChange={(next) => setModeValue(next ?? 'ON_ACCOUNT')} />
-      </div>
-      {modeValue !== 'IMMEDIATE' && <div className="space-y-1">
-        <Label htmlFor="customer-payment-terms-days" className="text-xs text-muted-foreground">
-          {t('dialog.paymentTerms.days')}
-        </Label>
-        <Input
-          id="customer-payment-terms-days"
-          type="number"
-          inputMode="numeric"
-          step="any"
-          placeholder={t('dialog.paymentTerms.daysPlaceholder')}
-          className="max-sm:h-11"
-          value={daysValue}
-          onChange={(e) => setDaysValue(e.target.value)}
-          aria-invalid={error ? true : undefined}
+        <PaymentModeSelect
+          id="customer-payment-mode"
+          value={modeValue}
+          onChange={(next) => setModeValue(next ?? 'ON_ACCOUNT')}
         />
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </div>}
+      </div>
+      {modeValue !== 'IMMEDIATE' && (
+        <div className="space-y-1">
+          <Label htmlFor="customer-payment-terms-days" className="text-xs text-muted-foreground">
+            {t('dialog.paymentTerms.days')}
+          </Label>
+          <Input
+            id="customer-payment-terms-days"
+            type="number"
+            inputMode="numeric"
+            step="any"
+            placeholder={t('dialog.paymentTerms.daysPlaceholder')}
+            className="max-sm:h-11"
+            value={daysValue}
+            onChange={(e) => setDaysValue(e.target.value)}
+            aria-invalid={error ? true : undefined}
+          />
+          <FieldError message={error} />
+        </div>
+      )}
       <div className="space-y-1">
         <Label htmlFor="customer-payment-terms-text" className="text-xs text-muted-foreground">
           {t('dialog.paymentTerms.text')}
@@ -165,11 +203,7 @@ function PaymentTermsEditor({ customerId, days, text, mode, creditLimit }: Payme
           onChange={(e) => setLimitValue(e.target.value)}
           aria-invalid={limitError ? true : undefined}
         />
-        {limitError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {limitError}
-          </p>
-        ) : null}
+        <FieldError message={limitError} />
       </div>
       <Button
         type="button"
@@ -177,7 +211,7 @@ function PaymentTermsEditor({ customerId, days, text, mode, creditLimit }: Payme
         size="sm"
         className="max-sm:min-h-11"
         onClick={() => void handleSave()}
-        disabled={updateTerms.isPending}
+        disabled={isSaving}
       >
         {t('dialog.paymentTerms.save')}
       </Button>

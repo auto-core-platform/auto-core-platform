@@ -67,6 +67,7 @@ async function openSalesOrders(
   db: Prisma.TransactionClient,
   { tenantId, payerId, excludeSalesOrderId }: Scope,
 ): Promise<Prisma.Decimal> {
+  // site-scope-exempt: the credit limit counts the orders of every site (AUT-4520)
   const orders = await db.salesOrder.findMany({
     where: {
       tenant_id: tenantId,
@@ -99,6 +100,7 @@ async function openWorkshopOrders(
   db: Prisma.TransactionClient,
   { tenantId, payerId }: Scope,
 ): Promise<Prisma.Decimal> {
+  // site-scope-exempt: the credit limit counts the orders of every site (AUT-4520)
   const orders = await db.workshopOrder.findMany({
     where: {
       tenant_id: tenantId,

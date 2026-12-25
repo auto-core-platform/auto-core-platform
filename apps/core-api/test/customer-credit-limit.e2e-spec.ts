@@ -4,6 +4,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
+  draftItemPayload,
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import {
@@ -91,9 +92,9 @@ describe('Customer payment mode and credit limit (e2e, AUT-4520)', () => {
     basePrisma = app.get<PrismaService>(PrismaService);
     tenant = await createTestTenant(basePrisma);
     prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
+    siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
     const auth = app.get(AuthService);
     adminBearer = `Bearer ${createTestAuthToken(auth, tenant)}`;
-    siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
     for (const role of ['SALES', 'ACCOUNTING'] as const) {
       const bearer = await createMemberBearer(basePrisma, auth, tenant, role);
       const user = await basePrisma.user.update({
@@ -234,12 +235,7 @@ describe('Customer payment mode and credit limit (e2e, AUT-4520)', () => {
         customerId: id,
         dueDate: later,
         expectedUpdatedAt: stored.updatedAt.toISOString(),
-        items: stored.items.map((item) => ({
-          description: item.description,
-          quantity: Number(item.quantity),
-          unitPrice: Number(item.unit_price),
-          taxRate: Number(item.tax_rate),
-        })),
+        items: draftItemPayload(stored.items),
       })
       .expect(422);
     expect(rejected.body.code).toBe('INVOICE_DUE_DATE_PAYS_IMMEDIATELY');

@@ -180,10 +180,19 @@ function immediateDraftDueDate(
     : {};
 }
 
+function draftPaymentDays(
+  invoice: InvoiceResponseWithPrivateFields,
+): number | null | undefined {
+  if (paysImmediately(invoice.customer)) return 0;
+  return (
+    invoice.customer?.payment_terms_days ??
+    invoice.legal_entity?.payment_terms_days
+  );
+}
+
 function resolveDraftPaymentTerms(
   invoice: InvoiceResponseWithPrivateFields,
 ): PaymentTermsSummary | undefined {
-  const immediate = paysImmediately(invoice.customer);
   const text = resolveInvoicePaymentTermsText(
     {
       payment_mode: invoice.customer?.payment_mode ?? null,
@@ -191,10 +200,7 @@ function resolveDraftPaymentTerms(
     },
     invoice.legal_entity ?? {},
   ).trim();
-  const days = immediate
-    ? 0
-    : (invoice.customer?.payment_terms_days ??
-      invoice.legal_entity?.payment_terms_days);
+  const days = draftPaymentDays(invoice);
   if (!text || days === null || days === undefined) {
     return undefined;
   }
