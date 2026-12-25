@@ -13,6 +13,8 @@ tags: [adr, finance, invoice, fleet]
 
 **Accepted specification baseline — 2026-10-19.** This narrowly amends ADR-0023's one-source shape for a future gated collective workshop origin. It does not mark the feature implemented/activated or certify country/accountant readiness. The [AUT-651 feature spec](../02-Feature-Specs/Finance/fleet-monthly-collective-invoicing.md) is normative for scope, commands, examples and rollout.
 
+**Amended 2026-12-25** for counter sales, see [Amendment](#amendment-2026-12-25-collective-invoice-for-counter-sales).
+
 ## Context and Decision Drivers
 
 Fleet payers need a new fiscal invoice covering unbilled work from several workshop orders. Today's singular `Invoice.workshop_order_id` and AUT-646's per-order/bearer/payer model cannot represent that truth. Choosing one representative source would lose traceability; collecting already issued invoices would duplicate fiscal amounts. Removing uniqueness alone would permit the same allocation to be billed through individual and collective writers.
@@ -29,6 +31,21 @@ Protect exactly-once coverage, persisted seller/site/payer ownership, immutable 
 6. Runs orchestrate outcomes; only invoices are fiscal documents. Commit per invoice, retain successful numbers on partial run/PDF/mail failures, and retry only uncovered entries using durable idempotency. No synthetic monthly workshop order, duplicate operational consumption, per-order shadow receivable or expected-payment posting is introduced.
 
 Sales-order and vehicle-sale source uniqueness, legacy snapshot restrictions, fiscal locks, site authorization, credit semantics, numbering and export-retention invariants of ADR-0023 remain unchanged. AUT-646 per-order behavior remains the default until all collective prerequisites ship and its separate human-only flag/opt-ins are enabled.
+
+## Amendment 2026-12-25: Collective Invoice for Counter Sales
+
+Accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); not implemented. Contract: [collective invoice for counter sales](../02-Feature-Specs/Finance/counter-sales-collective-invoice.md).
+
+This record kept the rule "one invoice per sales order". Business customers who fetch parts daily need one invoice per month, so a second collective origin is allowed:
+
+1. **Origin `COLLECTIVE_COUNTER`.** Its sources are lines of delivery notes, not sales orders and not workshop allocations. Like `COLLECTIVE_WORKSHOP` it has no direct order link, needs at least one source and uses snapshot v3. One invoice never mixes the two origins.
+2. **Stock leaves at handover**, with the delivery note. The collective invoice books no stock. A sales order without a delivery note keeps today's path: one order, one invoice, stock booked when the invoice is finalized.
+3. **A delivery line is billed once.** The database allows one active link between a delivery line and an invoice. A delivered order cannot use the normal invoice path.
+4. **VAT is calculated once per VAT rate** on the sum of the net amounts fixed at handover. Decision 3 above (adding approved VAT cents) stays valid for workshop allocations only.
+5. **New billing after a billing error.** A credit note over the whole remaining amount with the reason "billing error, goods stay with the customer" opens the delivery lines again in the same transaction, without quantities already credited for returned goods. It allows no stock return. Reversing it takes the lines back, and is refused once a line is billed again or goods were returned. This is an exception to decision 2 above, for counter deliveries only. A credit note for returned goods never opens a line.
+6. **One site, legal entity, recipient and calendar month per invoice.** Number series, credits per original invoice and commit per invoice are unchanged.
+
+The workshop origin keeps all its own rules and its own flag. Neither origin waits for the other; the one built first creates the shared base (origin field, snapshot v3, readers that know the origin).
 
 ## Alternatives Considered
 
