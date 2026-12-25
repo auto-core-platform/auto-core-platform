@@ -23,6 +23,7 @@ import { upsertExternalMapping } from './import-external-id.store.js';
 import { recordImportRowEntityId } from './import-row-snapshot.util.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import {
+  everySiteId,
   loadCostTargets,
   loadOpeningSites,
 } from './vehicle-stock-opening.context.js';
@@ -71,6 +72,7 @@ async function loadFreeVehicle(
   tenantId: string,
   payload: OpeningPayload,
 ) {
+  const siteIds = await everySiteId(tx, tenantId);
   const where = { tenant_id: tenantId, vehicle_id: payload.vehicle_id };
   const [vehicle, sales, loaners, lot] = await Promise.all([
     tx.vehicle.findFirst({
@@ -79,12 +81,15 @@ async function loadFreeVehicle(
     tx.vehicleSale.count({
       where: {
         ...where,
+        site_id: { in: siteIds },
         status: {
           in: [VehicleSaleStatus.INVOICED, VehicleSaleStatus.REVERSED],
         },
       },
     }),
-    tx.loanerVehicle.count({ where: { ...where, active: true } }),
+    tx.loanerVehicle.count({
+      where: { ...where, site_id: { in: siteIds }, active: true },
+    }),
     tx.storageLocation.count({
       where: {
         id: payload.location_id,
@@ -120,6 +125,7 @@ export async function applyOpeningRow(
         where: {
           id,
           tenant_id: tenantId,
+          site_id: { in: await everySiteId(tx, tenantId) },
           status: { not: VehiclePurchaseStatus.CANCELLED },
         },
       })) > 0,
@@ -271,7 +277,11 @@ export async function applyOpeningCostRow(
     throw new ApplyRowStaleError();
   }
   const purchase = await tx.vehiclePurchase.findFirstOrThrow({
-    where: { id: target.purchaseId, tenant_id: tenantId },
+    where: {
+      id: target.purchaseId,
+      tenant_id: tenantId,
+      site_id: target.siteId,
+    },
     select: { createdAt: true },
   });
   const entry = await tx.vehicleLedgerEntry.create({

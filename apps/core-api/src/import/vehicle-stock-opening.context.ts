@@ -44,12 +44,28 @@ async function mappingsOf(
   return new Map(rows.map((row) => [row.external_id, row.entity_id]));
 }
 
+/**
+ * Every site of the tenant, inactive ones too: whether a car was sold, is a loaner or was already
+ * imported does not depend on the site.
+ */
+export async function everySiteId(
+  db: Pick<Prisma.TransactionClient, 'site'>,
+  tenantId: string,
+): Promise<string[]> {
+  const sites = await db.site.findMany({
+    where: { tenant_id: tenantId },
+    select: { id: true },
+  });
+  return sites.map((site) => site.id);
+}
+
 async function loadVehicles(
   prisma: PrismaService,
   tenantId: string,
   idByExternalId: Map<string, string>,
 ): Promise<Map<string, OpeningVehicle>> {
   const ids = [...idByExternalId.values()];
+  const siteIds = await everySiteId(prisma, tenantId);
   const [vehicles, sales, loaners] = await Promise.all([
     prisma.vehicle.findMany({
       where: { tenant_id: tenantId, id: { in: ids } },
@@ -65,6 +81,7 @@ async function loadVehicles(
     prisma.vehicleSale.findMany({
       where: {
         tenant_id: tenantId,
+        site_id: { in: siteIds },
         vehicle_id: { in: ids },
         status: {
           in: [VehicleSaleStatus.INVOICED, VehicleSaleStatus.REVERSED],
@@ -73,7 +90,12 @@ async function loadVehicles(
       select: { vehicle_id: true },
     }),
     prisma.loanerVehicle.findMany({
-      where: { tenant_id: tenantId, vehicle_id: { in: ids }, active: true },
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        vehicle_id: { in: ids },
+        active: true,
+      },
       select: { vehicle_id: true },
     }),
   ]);
@@ -153,9 +175,11 @@ export async function standingOpenings(
   tenantId: string,
   idByExternalId: Map<string, string>,
 ): Promise<Set<string>> {
+  const siteIds = await everySiteId(prisma, tenantId);
   const standing = await prisma.vehiclePurchase.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: { in: siteIds },
       id: { in: [...idByExternalId.values()] },
       status: { not: VehiclePurchaseStatus.CANCELLED },
     },
@@ -254,6 +278,7 @@ export async function loadCostTargets(
   const purchases = await prisma.vehiclePurchase.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: { in: [...sites.values()].map((site) => site.id) },
       id: { in: [...purchaseIdByExternalId.values()] },
     },
     select: {
