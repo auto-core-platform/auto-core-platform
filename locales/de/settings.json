@@ -64,7 +64,8 @@
     "scanner": "Scanner-Integration mit autoscan einrichten.",
     "webhooks": "Webhook-Endpunkte für Ereignisse verwalten.",
     "autosign": "Digitale Unterschrift mit autosign einrichten.",
-    "assistant": "Erlaubte Aktionen des Assistenten festlegen."
+    "assistant": "Erlaubte Aktionen des Assistenten festlegen.",
+    "cashRegisters": "Kassen je Standort anlegen."
   },
   "keywords": {
     "finance": "Rechnungsnummer, Rechnungsnummern, Nummernkreis, Sperrdatum, Buchhaltung, Export, DATEV, Zahlungsziel, Skonto, Mahnung",
@@ -91,7 +92,8 @@
     "scanner": "autoscan, Barcode, Scan, Strichcode, Duplikate",
     "webhooks": "Webhook, Ereignis, Callback, URL, Schnittstelle",
     "autosign": "autosign, Unterschrift, Signatur, Tablet, AVV, Kostenvoranschlag",
-    "assistant": "Assistent, Agent, KI, Regeln, Freigabe"
+    "assistant": "Assistent, Agent, KI, Regeln, Freigabe",
+    "cashRegisters": "kasse registrierkasse tse kassenbuch bargeld"
   },
   "tabs": {
     "finance": "Finanzen",
@@ -118,7 +120,8 @@
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
     "autosign": "autosign",
-    "assistant": "Was darf der Assistent?"
+    "assistant": "Was darf der Assistent?",
+    "cashRegisters": "Kassen"
   },
   "employees": {
     "movedHint": "Mitarbeiter werden unter Personal gepflegt.",
@@ -2140,7 +2143,18 @@
         "off": "Aus",
         "unknown": "Unbekannt",
         "externalKasse": "Externe Kasse",
-        "acpRksv": "ACP RKSV (fiskaly) – noch nicht verfügbar"
+        "acpRksv": "ACP RKSV (fiskaly) – noch nicht verfügbar",
+        "acpTse": "ACP mit TSE"
+      },
+      "taxation": {
+        "label": "Versteuerung",
+        "placeholder": "Bitte wählen",
+        "agreed": "Vereinbarte Entgelte (Soll)",
+        "received": "Vereinnahmte Entgelte (Ist)",
+        "required": "Erst mit dieser Angabe wird die Betriebsart gespeichert.",
+        "refused": "Bei Ist-Versteuerung nicht möglich. Betriebsart nicht gespeichert.",
+        "hintLabel": "Info zur Versteuerung",
+        "info": "Die Zahlung an der ACP-Kasse wird ohne Umsatzsteuer erfasst. Das passt nur, wenn nach vereinbarten Entgelten versteuert wird. Bei Versteuerung nach vereinnahmten Entgelten (§ 20 UStG) kann ACP derzeit nicht die Kasse sein. In der Betriebsart „ACP mit TSE“ nimmt ACP noch keine Bar- oder Kartenzahlungen an."
       }
     },
     "profile": {
@@ -2213,6 +2227,12 @@
           "label": "Aufwandskonto Drittland",
           "infoAria": "Hinweis zum Aufwandskonto Drittland",
           "info": "Kein Steuerschlüssel; eigenes Aufwandskonto für Drittland. Einfuhrumsatzsteuer getrennt buchen."
+        },
+        "supplyPeriod": {
+          "label": "Leistungsdatum exportieren",
+          "note": "Mit dem Steuerbüro abstimmen.",
+          "infoAria": "Hinweis zum Leistungsdatum",
+          "info": "Schreibt Leistungsdatum und Steuerperiode von Rechnungen und Gutschriften in die DATEV-Datei. Rechnungen zählen im Leistungsmonat, Gutschriften in ihrem Belegmonat. Vorher einen Testimport machen."
         }
       },
       "rzl": {
@@ -3887,6 +3907,36 @@
         "UNKNOWN_CUSTOMER": "Kunde unbekannt",
         "EXPIRED_RULE": "Regel abgelaufen"
       }
+    }
+  },
+  "cashRegisters": {
+    "title": "Kassen",
+    "site": "Standort",
+    "createButton": "Kasse anlegen",
+    "create": "Anlegen",
+    "name": "Name",
+    "namePlaceholder": "z. B. Werkstatt",
+    "nameRequired": "Bitte einen Namen eingeben.",
+    "created": "Kasse angelegt",
+    "createFailed": "Kasse konnte nicht angelegt werden",
+    "loadFailed": "Kassen konnten nicht geladen werden",
+    "empty": "Noch keine Kasse.",
+    "noSites": "Noch kein Standort.",
+    "serial": "Seriennummer",
+    "blockedCountry": "Für österreichische Standorte folgt die Einrichtung.",
+    "blockedMode": "Betriebsart des Rechtsträgers ist nicht „ACP mit TSE“.",
+    "openLegalEntities": "Rechtsträger öffnen",
+    "hintLabel": "Info zu Kassen",
+    "info": "Eine neue Kasse ist noch nicht bei der TSE eingerichtet und nimmt keine Zahlungen an. Testkassen erzeugen keine gültigen Belege.",
+    "state": {
+      "PENDING_SETUP": "Nicht eingerichtet",
+      "ACTIVE": "Aktiv",
+      "OUTAGE": "Ausfall",
+      "DECOMMISSIONED": "Außer Betrieb"
+    },
+    "env": {
+      "TEST": "Testumgebung",
+      "LIVE": "Echtbetrieb"
     }
   }
 }

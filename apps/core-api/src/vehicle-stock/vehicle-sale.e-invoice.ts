@@ -146,7 +146,6 @@ export function vehicleSaleCandidate(
       customer: sale.customer,
       supplyDate: prepared.supplyTo,
       taxMode: InvoiceTaxMode.STANDARD,
-      structuredInvoice: true,
     });
     if (!structured) return null;
     return buildEInvoiceCandidate(

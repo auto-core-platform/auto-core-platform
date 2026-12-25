@@ -7,7 +7,6 @@ import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIn
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { PurchaseLeaveDialog } from '@/pages/vehicle-stock/use-purchase-leave-guard'
 import { useAutoSaveLeaveGuard } from '../useAutoSaveLeaveGuard'
@@ -24,13 +23,16 @@ import {
   type SellerValidatedField,
 } from '@/lib/legal-entity-seller-validation'
 import { Textarea } from '@/components/ui/textarea'
+import { FiscalModeFields } from './fiscal-mode-fields'
 import { SellerReadinessBox } from './readiness-boxes'
 import {
   SERVER_NORMALIZED_FIELDS,
   type SellerFormState,
   buildSellerUpdatePayload,
   getSellerRequiredErrors,
+  keepSavedFiscalMode,
   keepSavedRequiredFields,
+  fiscalModeBlocker,
   sellerFieldA11y,
   toFormState,
 } from './seller-form-state'
@@ -116,7 +118,7 @@ export function LegalEntitySellerForm({
       enqueueSave(async () => {
         const saved = lastSavedFormRef.current
         const outcome = await saveSellerSnapshot({
-          snapshot: keepSavedRequiredFields(formRef.current, saved, t),
+          snapshot: keepSavedFiscalMode(keepSavedRequiredFields(formRef.current, saved, t), saved),
           saved,
           country: entity.country_iso,
           serverErrors: serverErrorsRef.current,
@@ -174,6 +176,8 @@ export function LegalEntitySellerForm({
     isInputInvalid: () =>
       Object.keys(validateSellerFields(form, entity.country_iso)).length > 0 ||
       Object.keys(serverErrorsRef.current).length > 0 ||
+      // A refused fiscal mode is never saved.
+      (fiscalModeBlocker(form) !== null && form.rksvMode !== lastSavedFormRef.current.rksvMode) ||
       // An untouched stored gap loses nothing on leaving; a typed one is never saved.
       (Object.keys(requiredErrors).length > 0 && JSON.stringify(form) !== JSON.stringify(lastSavedFormRef.current)),
   })
@@ -367,27 +371,12 @@ export function LegalEntitySellerForm({
           />
         </div>
 
-        <div className="grid gap-2 md:col-span-2">
-          <Label htmlFor="seller-rksv-mode">{t('legalEntities.seller.fields.rksvMode')}</Label>
-          <Select
-            value={form.rksvMode}
-            onValueChange={(value) =>
-              updateField('rksvMode', value as LegalEntityRecord['rksv_mode'])
-            }
-          >
-            <SelectTrigger id="seller-rksv-mode">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="OFF">{t('legalEntities.seller.rksv.off')}</SelectItem>
-              <SelectItem value="UNKNOWN">{t('legalEntities.seller.rksv.unknown')}</SelectItem>
-              <SelectItem value="REQUIRED_EXTERNAL_KASSE">{t('legalEntities.seller.rksv.externalKasse')}</SelectItem>
-              <SelectItem value="REQUIRED_ACP_RKSV" disabled>
-                {t('legalEntities.seller.rksv.acpRksv')}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <FiscalModeFields
+          country={entity.country_iso}
+          form={form}
+          onModeChange={(value) => updateField('rksvMode', value)}
+          onTaxationChange={(value) => updateField('vatTaxation', value)}
+        />
 
         <div className="grid gap-2">
           <Label htmlFor="seller-payment-days" className={REQUIRED_LABEL_CLASS}>{t('legalEntities.seller.fields.paymentTermsDays')}</Label>

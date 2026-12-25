@@ -32,6 +32,8 @@ export type PermissionId =
   | 'brand.delete'
   | 'brand.read'
   | 'brand.update'
+  | 'cash_register.manage'
+  | 'cash_register.read'
   | 'catalog.external.read'
   | 'catalog.read'
   | 'credit_note.create'

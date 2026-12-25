@@ -3320,6 +3320,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-export-not-exported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportNotExportedController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-not-exported/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportNotExportedController_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-not-exported/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AccountingExportNotExportedController_mark"];
+        post?: never;
+        delete: operations["AccountingExportNotExportedController_unmark"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-export-readiness/invoices/{invoiceId}/missing-allocations": {
         parameters: {
             query?: never;
@@ -11651,6 +11699,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the cash registers of a site (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterController_listCashRegisters"];
+        put?: never;
+        /** Create a cash register for a site (OWNER/ADMIN) */
+        post: operations["CashRegisterController_createCashRegister"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -14597,7 +14663,9 @@ export interface components {
             shop_supplies_revenue_group?: string | null;
             seller_readiness: components["schemas"]["LegalEntitySellerReadinessDto"];
             /** @enum {string} */
-            rksv_mode: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksv_mode: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
+            /** @enum {string|null} */
+            vat_taxation: "AGREED" | "RECEIVED" | null;
         };
         RzlSteuercodesDto: {
             /** @description RZL Steuercode for 20% VAT (1 to 4 digits). */
@@ -14632,6 +14700,8 @@ export interface components {
         DatevSerializerParamsDto: {
             purchaseTaxKeys?: components["schemas"]["DatevPurchaseTaxKeysDto"];
             thirdCountryExpenseAccount?: string | null;
+            /** @description Write date of supply and tax period into the DATEV file (AUT-4535). Off by default. */
+            writeSupplyPeriod?: boolean;
         };
         MarginSchemeSerializerParamsDto: {
             /** @description Lifts the margin-scheme export block for this legal entity on the DATEV profile (AUT-369). Off by default. */
@@ -14772,7 +14842,12 @@ export interface components {
             shopSuppliesCapNet?: number | null;
             shopSuppliesRevenueGroup?: string | null;
             /** @enum {string} */
-            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
+            /**
+             * @description AGREED (Soll) or RECEIVED (Ist, § 20 UStG)
+             * @enum {string|null}
+             */
+            vatTaxation?: "AGREED" | "RECEIVED" | null;
         };
         CreateSiteOpeningHourDto: {
             weekday: number;
@@ -17588,6 +17663,8 @@ export interface components {
             canGenerate: boolean;
             /** @description Every reason the profile cannot produce an export; the same gaps the settings panel shows. */
             gaps: components["schemas"]["AccountingExportReadinessProfileGapDto"][];
+            /** @description German legal entity whose export writes no date of supply or tax period (AUT-4535). A hint; it blocks nothing. */
+            supplyPeriodOff: boolean;
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
@@ -17684,6 +17761,38 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        ManualBookingMarkDto: {
+            markedByName: string | null;
+            markedAt: string;
+        };
+        NotExportedRowDto: {
+            /** @example 2026-01 */
+            month: string;
+            /** @enum {string} */
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            count: number;
+            total: string | null;
+            withoutCostCount: number;
+            mark: components["schemas"]["ManualBookingMarkDto"] | null;
+        };
+        NotExportedItemDto: {
+            id: string;
+            /** @example 2026-01-15 */
+            date: string;
+            reference: string;
+            party: string | null;
+            quantity: string | null;
+            amount: string | null;
+            discount: string | null;
+            href: string;
+        };
+        NotExportedTargetDto: {
+            legalEntityId: string;
+            /** @example 2026-01 */
+            month: string;
+            /** @enum {string} */
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
         };
         MissingAllocationLineDto: {
             itemId: string;
@@ -23468,7 +23577,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -28758,7 +28867,7 @@ export interface components {
             invoiceId: string;
             invoiceStatus: string;
             /** @enum {string} */
-            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
             /**
              * @description Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.
              * @enum {string|null}
@@ -28851,6 +28960,27 @@ export interface components {
         CancelFiscalReceiptDto: {
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        CashRegisterDto: {
+            id: string;
+            name: string;
+            serialNumber: string | null;
+            /** @enum {string} */
+            env: "TEST" | "LIVE";
+            /** @enum {string} */
+            state: "PENDING_SETUP" | "ACTIVE" | "OUTAGE" | "DECOMMISSIONED";
+        };
+        SiteCashRegistersDto: {
+            /**
+             * @description Why no register can be created: not a German site, or another fiscal mode.
+             * @enum {string|null}
+             */
+            blocker: "COUNTRY" | "MODE" | null;
+            registers: components["schemas"]["CashRegisterDto"][];
+        };
+        CreateCashRegisterDto: {
+            /** @example Werkstatt */
+            name: string;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -36486,6 +36616,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
                 };
+            };
+        };
+    };
+    AccountingExportNotExportedController_summary: {
+        parameters: {
+            query: {
+                dateFrom: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotExportedRowDto"][];
+                };
+            };
+        };
+    };
+    AccountingExportNotExportedController_items: {
+        parameters: {
+            query: {
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                legalEntityId: string;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotExportedItemDto"][];
+                };
+            };
+        };
+    };
+    AccountingExportNotExportedController_mark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotExportedTargetDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingExportNotExportedController_unmark: {
+        parameters: {
+            query: {
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                legalEntityId: string;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -52043,6 +52261,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_listCashRegisters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteCashRegistersDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_createCashRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCashRegisterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterDto"];
                 };
             };
         };

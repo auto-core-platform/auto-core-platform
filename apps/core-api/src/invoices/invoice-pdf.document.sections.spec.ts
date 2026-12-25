@@ -448,6 +448,7 @@ describe('invoice document sections', () => {
         tenant_id: 'tenant-1',
         is_active: true,
         rksv_mode: RksvMode.OFF,
+        vat_taxation: null,
         createdAt: new Date(),
         updatedAt: new Date(),
         ...createV2Snapshot().seller!,

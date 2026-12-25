@@ -95,6 +95,7 @@ import { DecisionShadowLogModule } from './decision-shadow-log/decision-shadow-l
 import { DryRunModule } from './dry-run/dry-run.module.js';
 import { MarginRuleModule } from './margin-rule/margin-rule.module.js';
 import { SettlementModule } from './settlement/settlement.module.js';
+import { CashRegisterModule } from './cash-register/cash-register.module.js';
 import { SearchModule } from './search/search.module.js';
 import { DashboardWidgetsModule } from './dashboard-widgets/dashboard-widgets.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
@@ -180,6 +181,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     TyreMeasurementModule,
     MarginRuleModule,
     SettlementModule,
+    CashRegisterModule,
     SearchModule,
     SavedViewsModule,
     DashboardWidgetsModule,

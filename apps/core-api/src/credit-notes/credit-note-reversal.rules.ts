@@ -15,6 +15,8 @@ import {
 export const CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES = {
   CREDIT_NOTE_NOT_REVERSIBLE: 'Only an issued credit note can be reversed.',
   CREDIT_NOTE_ALREADY_REVERSED: 'This credit note has already been reversed.',
+  CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED:
+    'A structured e-invoice credit note cannot be reversed yet.',
   CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED:
     'The vehicle of this sale has been taken back into stock.',
   CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD:
@@ -88,13 +90,27 @@ async function isOrderUnfinished(
   return unfinished > 0;
 }
 
+/** Its counter document would have to be structured too, and no writer for that exists yet. */
+function isStructured(creditNote: {
+  snapshot: Prisma.JsonValue;
+  eInvoiceDocument: { id: string } | null;
+}): boolean {
+  const snapshot = creditNote.snapshot as { e_invoice?: unknown } | null;
+  return !!creditNote.eInvoiceDocument || !!snapshot?.e_invoice;
+}
+
 export async function findCreditNoteReversalBlock(
   db: Prisma.TransactionClient,
-  creditNote: Pick<CreditNote, 'status'>,
+  creditNote: Pick<CreditNote, 'status' | 'snapshot'> & {
+    eInvoiceDocument: { id: string } | null;
+  },
   invoice: Invoice,
 ): Promise<CreditNoteReversalBlockCode | null> {
   if (creditNote.status === 'REVERSED') return 'CREDIT_NOTE_ALREADY_REVERSED';
   if (creditNote.status !== 'FINALIZED') return 'CREDIT_NOTE_NOT_REVERSIBLE';
+  if (isStructured(creditNote)) {
+    return 'CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED';
+  }
   if (invoice.vehicle_sale_id) {
     const vehicle = await findVehicleBlock(
       db,
