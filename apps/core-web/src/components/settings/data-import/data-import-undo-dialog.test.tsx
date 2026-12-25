@@ -281,6 +281,36 @@ describe('DataImportUndoDialog', () => {
     expect(section).toHaveTextContent(di.prices.removed)
   })
 
+  it('WHEN the list changed only a supplier article THEN the undo says so instead of equal prices', () => {
+    ;(importsApi.useImportUndoPreview as Mock).mockReturnValue({
+      data: {
+        ...mockPreview,
+        restorations: [
+          {
+            ...mockPreview.restorations[0],
+            priceChange: {
+              currentCost: 11,
+              currentRetail: 16.5,
+              previousCost: 11,
+              previousRetail: 16.5,
+              offerOnly: true,
+            },
+          },
+        ],
+        deletions: [],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    })
+
+    renderDialog({})
+
+    const section = screen.getByTestId('undo-price-section')
+    expect(section).toHaveTextContent(deSettings.dataImport.dryRun.offerOnlyBadge)
+    expect(section).not.toHaveTextContent('→')
+  })
+
   it('renders summary counts and sections when preview is loaded', () => {
     ;(importsApi.useImportUndoPreview as Mock).mockReturnValue({
       data: mockPreview,

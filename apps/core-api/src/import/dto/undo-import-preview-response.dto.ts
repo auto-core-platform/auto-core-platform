@@ -29,6 +29,12 @@ export class ImportUndoPriceChangeDto {
 
   @ApiProperty({ type: Number, nullable: true })
   previousRetail!: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      "The list changed only the supplier's article; the part's prices stay.",
+  })
+  offerOnly?: boolean;
 }
 
 export class ImportUndoRowPreviewDto {

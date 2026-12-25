@@ -12,6 +12,12 @@ import {
 } from '../inventory/dto/inventory-item-text.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { assessImportPrices } from './import-price-check.js';
+import {
+  PART_SCOPE,
+  planSupplierOfferRow,
+  setsPartPrice,
+  type SupplierOffer,
+} from './supplier-price-list-main-supplier.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -39,6 +45,9 @@ export type SupplierPriceListMatchContext = {
   marginRules?: MarginRuleItem[];
   priceJumpThresholdPercent?: number;
   articleNoSeenInFile?: Map<string, number>;
+  /** Brands whose parts have another main supplier than the importing one. */
+  otherSupplierBrandIds?: Set<number>;
+  offerByVendorArticleNo?: Map<string, SupplierOffer>;
 };
 
 function cellValue(
@@ -300,6 +309,14 @@ export function planSupplierPriceListDryRunRow(
     }
   }
 
+  if (matchedItem && !setsPartPrice(context, matchedItem.brand_id, options)) {
+    return planSupplierOfferRow(
+      { rowNo, row, item: matchedItem, matchMethod },
+      context,
+      rowWarnings,
+    );
+  }
+
   const brandId = resolveBrandId(
     row.brand,
     context,
@@ -456,6 +473,7 @@ export function planSupplierPriceListDryRunRow(
     cost_change_percent: costChangePercent,
     retail_change_percent: retailChangePercent,
     price_jump_flagged: priceJumpFlagged,
+    price_scope: PART_SCOPE,
     match_method: matchMethod,
     price_check: priceAssessment.check,
   };

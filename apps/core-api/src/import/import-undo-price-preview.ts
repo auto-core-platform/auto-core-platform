@@ -1,6 +1,7 @@
 import type { ImportUndoRowPreviewDto } from './dto/undo-import-preview-response.dto.js';
 import type { UndoPricePlanItem } from './import-undo-plan.js';
 import { UNDO_BLOCKED_REASONS } from './import-undo.types.js';
+import { isOfferOnlyHistory } from './supplier-price-list-main-supplier.js';
 
 type CatalogItemPrices = {
   sku?: string | null;
@@ -32,6 +33,10 @@ export function buildPriceRowPreview(
   const article = (item.entity ?? {}) as CatalogItemPrices;
   const { history, created } = item;
   const currentRetail = toPrice(article.retail_price ?? history.new_retail);
+  const current = {
+    currentCost: toPrice(article.cost_price ?? history.new_cost),
+    currentRetail,
+  };
   return {
     rowNumber,
     entityType: 'CATALOG_ITEM',
@@ -41,13 +46,19 @@ export function buildPriceRowPreview(
     reason: item.reason,
     displayName:
       [article.sku, article.name].filter(Boolean).join(' - ') || undefined,
-    priceChange: {
-      currentCost: toPrice(article.cost_price ?? history.new_cost),
-      currentRetail,
-      previousCost: created ? null : toPrice(history.old_cost),
-      previousRetail: created
-        ? null
-        : (toPrice(history.old_retail) ?? currentRetail),
-    },
+    priceChange: isOfferOnlyHistory(history)
+      ? {
+          ...current,
+          previousCost: current.currentCost,
+          previousRetail: currentRetail,
+          offerOnly: true,
+        }
+      : {
+          ...current,
+          previousCost: created ? null : toPrice(history.old_cost),
+          previousRetail: created
+            ? null
+            : (toPrice(history.old_retail) ?? currentRetail),
+        },
   };
 }

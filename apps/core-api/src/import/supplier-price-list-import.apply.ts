@@ -10,6 +10,7 @@ import {
   vendorArticleSnapshotsJson,
   type VendorArticleSnapshot,
 } from './supplier-price-list-snapshot.js';
+import { isSupplierOnly } from './supplier-price-list-main-supplier.js';
 import type { ImportJobTotals } from './import.types.js';
 
 export type SupplierApplyContext = {
@@ -128,6 +129,38 @@ async function updateCatalogPricesIfChanged(
 }
 
 /**
+ * History row without prices: the list changed only the supplier's article. It lets the
+ * undo find the article without ever touching the part's price.
+ */
+function offerOnlyHistory(
+  ctx: SupplierApplyContext,
+  catalogItemId: string,
+): Prisma.CatalogPriceHistoryCreateManyInput {
+  return {
+    tenant_id: ctx.tenantId,
+    catalog_item_id: catalogItemId,
+    import_job_id: ctx.jobId,
+  };
+}
+
+async function writePartPrices(
+  tx: Prisma.TransactionClient,
+  ctx: SupplierApplyContext,
+  item: CatalogPriceFields,
+  payload: Record<string, unknown>,
+  prices: SupplierPrices,
+): Promise<void> {
+  if (isSupplierOnly(payload)) {
+    await tx.catalogPriceHistory.create({
+      data: offerOnlyHistory(ctx, item.id),
+    });
+    return;
+  }
+  assertCatalogPricesUnchanged(item, payload, prices);
+  await updateCatalogPricesIfChanged(tx, ctx, item, prices);
+}
+
+/**
  * Points the supplier's article number at a catalog item. An existing mapping is matched
  * case-insensitively and keeps its stored spelling.
  */
@@ -198,8 +231,7 @@ async function updateSupplierArticle(
     throw new ApplyRowStaleError('Artikel wurde zwischenzeitlich gelöscht');
   }
 
-  assertCatalogPricesUnchanged(catalogItem, payload, prices);
-  await updateCatalogPricesIfChanged(tx, ctx, catalogItem, prices);
+  await writePartPrices(tx, ctx, catalogItem, payload, prices);
   const snapshot = await linkVendorArticle(
     tx,
     ctx,
@@ -430,7 +462,9 @@ async function loadSupplierChunkLookups(
     if (!item) {
       throw new ApplyRowStaleError('Artikel wurde zwischenzeitlich gelöscht');
     }
-    assertCatalogPricesUnchanged(item, entry.payload, entry.prices);
+    if (!isSupplierOnly(entry.payload)) {
+      assertCatalogPricesUnchanged(item, entry.payload, entry.prices);
+    }
   }
 
   const uniqueArticleNos = [
@@ -598,6 +632,19 @@ function buildSupplierChunkWrites(
     }
 
     const item = itemById.get(op.entityId)!;
+    if (isSupplierOnly(op.payload)) {
+      priceHistoryCreates.push(offerOnlyHistory(ctx, item.id));
+      queueVendorArticleWrite(
+        vendorArticleByLowerNo,
+        pendingVendorCreates,
+        vendorUpdatesByArtNo,
+        ctx,
+        item.id,
+        op.articleNo,
+        op.prices,
+      );
+      continue;
+    }
     const currentCost = currentCostOf(item);
     const currentRetail = Number(item.retail_price);
     const costChanged =

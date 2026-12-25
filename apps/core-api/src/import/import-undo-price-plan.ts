@@ -15,6 +15,8 @@ import {
   readVendorArticleSnapshots,
   type VendorArticleSnapshot,
 } from './supplier-price-list-snapshot.js';
+import { flagForeignOffers } from './import-undo-foreign-offers.js';
+import { isOfferOnlyHistory } from './supplier-price-list-main-supplier.js';
 
 type ImportedArticle = {
   created: boolean;
@@ -111,6 +113,13 @@ async function checkArticles(
     );
     checked.forEach((value, id) => eligibility.set(id, value));
   }
+  await flagForeignOffers(
+    client,
+    params,
+    ids.filter((id) => articles.get(id)?.created),
+    articles,
+    eligibility,
+  );
   return eligibility;
 }
 
@@ -146,6 +155,16 @@ function findOriginalHistory(
   );
 }
 
+/** The part's price was never written, so a later change of the part is no conflict. */
+function planOfferOnly(
+  item: Omit<UndoPricePlanItem, 'action' | 'reason'>,
+  check: ImportUndoEligibility | undefined,
+): UndoPricePlanItem {
+  return check?.entity
+    ? { ...item, action: 'restore' }
+    : { ...item, action: null, reason: UNDO_BLOCKED_REASONS.ENTITY_NOT_FOUND };
+}
+
 function planArticle(
   histories: CatalogPriceHistory[],
   article: ImportedArticle | undefined,
@@ -171,6 +190,9 @@ function planArticle(
     entity: check?.entity,
   };
   const block = (reason: string) => ({ ...item, action: null, reason });
+  if (histories.every(isOfferOnlyHistory)) {
+    return planOfferOnly(item, check);
+  }
   if (!created && history.old_cost == null && history.old_retail == null) {
     return block(UNDO_BLOCKED_REASONS.MISSING_BEFORE_SNAPSHOT);
   }

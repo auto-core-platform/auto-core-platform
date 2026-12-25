@@ -2657,6 +2657,9 @@
         "allowMissingVin": "FIN optional",
         "invalidVatAsError": "Ungültige UID als Fehler",
         "createCatalogItems": "Neue Artikel im Katalog anlegen",
+        "useAsPartPrice": "Auch als Teilepreis übernehmen",
+        "useAsPartPriceHintLabel": "Zum Teilepreis",
+        "useAsPartPriceHint": "Den Preis eines Teils ändert sonst nur die Liste des Lieferanten seiner Marke.",
         "includeReturnedHistory": "Rückgaben (letzte 12 Monate)"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
@@ -2715,7 +2718,9 @@
         "create": "Neu: {{value}}",
         "update": "Aktualisiert: {{value}}",
         "skip": "Übersprungen: {{value}}",
-        "error": "Fehler: {{value}}"
+        "error": "Fehler: {{value}}",
+        "partPrices": "Teilepreise ändern: {{value}}",
+        "offerOnly": "Nur Lieferantenangebot: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",
@@ -2762,6 +2767,7 @@
       "nextPage": "Nächste Seite",
       "editMapping": "Zuordnung bearbeiten",
       "applyImport": "Import anwenden",
+      "offerOnlyBadge": "Nur Angebot",
       "uploadAgain": "Erneut hochladen",
       "expired": {
         "title": "Testlauf abgelaufen",
