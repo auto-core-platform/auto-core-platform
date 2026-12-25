@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Trans, useTranslation } from 'react-i18next'
-import { i18n, SafeTrans } from '@/lib/i18n'
+import { i18n } from '@/lib/i18n'
+import { SafeTrans } from '@/lib/i18n/SafeTrans'
 
 describe('i18n interpolation escaping (AUT-838)', () => {
   it('renders special characters (/ & < > \' ") unchanged in translated strings', () => {
