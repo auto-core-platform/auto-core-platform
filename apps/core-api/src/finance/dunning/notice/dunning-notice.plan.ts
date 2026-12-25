@@ -55,6 +55,28 @@ export function ineligibleReason(
   return balance.pending.gt(0) ? 'PAYMENT_PENDING' : 'NOT_ELIGIBLE';
 }
 
+function dropReason(
+  level: number,
+  entry: NoticeEntry | undefined,
+  earlier: readonly ExistingPosition[],
+  ineligible: () => DunningDropReason,
+): DunningDropReason | null {
+  if (!entry) return ineligible();
+  if (earlier.some((p) => p.level >= level)) return 'ALREADY_NOTICED';
+  return entry.position.level === level ? null : 'LEVEL_CHANGED';
+}
+
+function withoutTakenFee(
+  entry: NoticeEntry,
+  earlier: readonly ExistingPosition[],
+): NoticeEntry {
+  if (!earlier.some((p) => p.holds_b2b_flat_fee)) return entry;
+  return {
+    ...entry,
+    position: { ...entry.position, fee: new Prisma.Decimal(0) },
+  };
+}
+
 /**
  * Rechecks what the caller approved against what is eligible now: an invoice already on a notice at this level
  * or higher is not noticed twice, and the B2B flat fee is dropped when another notice already holds it.
@@ -74,30 +96,18 @@ export function planNotices(input: {
   for (const { invoiceId, level } of input.requested) {
     const entry = eligible.get(invoiceId);
     const earlier = input.existing.filter((p) => p.invoice_id === invoiceId);
-    const reason = !entry
-      ? ineligibleReason(input.rows.get(invoiceId), input.today)
-      : earlier.some((p) => p.level >= level)
-        ? 'ALREADY_NOTICED'
-        : entry.position.level !== level
-          ? 'LEVEL_CHANGED'
-          : null;
-    if (reason || !entry) {
+    const reason = dropReason(level, entry, earlier, () =>
+      ineligibleReason(input.rows.get(invoiceId), input.today),
+    );
+    if (reason) {
       dropped.push({
         invoiceId,
         invoiceNumber: input.rows.get(invoiceId)?.invoice_number ?? null,
-        reason: reason ?? 'NOT_ELIGIBLE',
+        reason,
       });
-      continue;
+    } else if (entry) {
+      entries.push(withoutTakenFee(entry, earlier));
     }
-    const feeTaken = earlier.some((p) => p.holds_b2b_flat_fee);
-    entries.push(
-      feeTaken
-        ? {
-            ...entry,
-            position: { ...entry.position, fee: new Prisma.Decimal(0) },
-          }
-        : entry,
-    );
   }
   return { entries, dropped };
 }

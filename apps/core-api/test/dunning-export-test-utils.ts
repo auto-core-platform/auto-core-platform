@@ -51,3 +51,20 @@ export async function approveDunningNotice(
     .expect(200);
   expect(approval.body.notices).toHaveLength(1);
 }
+
+/** A closed month in the past, derived from today, so an invoice of that month is overdue on any run date. */
+export function closedPastMonth(): {
+  invoiceDay: string;
+  dateFrom: string;
+  dateTo: string;
+} {
+  const month = new Date();
+  month.setUTCDate(1);
+  month.setUTCMonth(month.getUTCMonth() - 4);
+  const prefix = month.toISOString().slice(0, 7);
+  return {
+    invoiceDay: `${prefix}-10`,
+    dateFrom: `${prefix}-01`,
+    dateTo: `${prefix}-28`,
+  };
+}

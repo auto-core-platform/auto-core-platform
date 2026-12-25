@@ -26,6 +26,7 @@ import { teardownTestApp } from './test-lifecycle.js';
 import { backdateIssuedInvoice } from './invoice-date-test-utils.js';
 import {
   approveDunningNotice,
+  closedPastMonth,
   makeInvoiceDunnable,
 } from './dunning-export-test-utils.js';
 import { purgeTestDunningNotices } from './tenant-test-utils.js';
@@ -851,14 +852,7 @@ describe('RZL accounting export (e2e)', () => {
   });
 
   it('AUT-1082: the RZL and BMD files are byte-identical before and after a dunning approval', async () => {
-    // A closed month in the past, derived from today, so the invoice is overdue on any run date.
-    const month = new Date();
-    month.setUTCDate(1);
-    month.setUTCMonth(month.getUTCMonth() - 4);
-    const prefix = month.toISOString().slice(0, 7);
-    const invoiceDay = `${prefix}-10`;
-    const dateFrom = `${prefix}-01`;
-    const dateTo = `${prefix}-28`;
+    const { invoiceDay, dateFrom, dateTo } = closedPastMonth();
     await openFinancePeriod();
     const invoice = await finalizeAtInvoice(1, 100, invoiceDay);
     await makeInvoiceDunnable(tenantPrisma, {
