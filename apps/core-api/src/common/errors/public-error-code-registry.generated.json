@@ -947,6 +947,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": {
       "public": true,
       "params": []
@@ -1688,6 +1692,10 @@
       "params": []
     },
     "E_INVOICE_SELLER_DATA_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": {
       "public": true,
       "params": []
     },
@@ -6227,10 +6235,6 @@
       "params": []
     },
     "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
-      "public": true,
-      "params": []
-    },
-    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
       "public": true,
       "params": []
     },

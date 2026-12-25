@@ -1,5 +1,8 @@
 import type { DiscountType, Prisma } from '@prisma/client';
-import type { EInvoiceFrozenFacts } from '../finance/einvoice/einvoice-standard-invoice.js';
+import type {
+  EInvoiceFrozenFacts,
+  EInvoiceSnapshot,
+} from '../finance/einvoice/einvoice-standard-invoice.js';
 import type { EInvoiceSourceUnit } from '../finance/einvoice/einvoice-units.js';
 
 /** The draft invoice whose facts an e-invoice needs beyond its snapshot. */
@@ -114,4 +117,19 @@ export async function loadEInvoiceFacts(
           }
         : null,
   };
+}
+
+/**
+ * A credit note repeats the frozen facts of the structured invoice it corrects. An original that was
+ * issued as a PDF has none, so they are read from the original draft data and the master data.
+ */
+export async function loadCorrectionFacts(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  invoice: EInvoiceFactSource,
+  original: EInvoiceSnapshot,
+): Promise<EInvoiceFrozenFacts> {
+  const frozen = original.e_invoice?.facts as EInvoiceFrozenFacts | undefined;
+  return frozen ?? loadEInvoiceFacts(tx, tenantId, legalEntityId, invoice);
 }
