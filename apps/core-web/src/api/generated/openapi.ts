@@ -17595,7 +17595,7 @@ export interface components {
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
             count: number;
             total: string | null;
             withoutCostCount: number;
@@ -17617,7 +17617,7 @@ export interface components {
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
         };
         MissingAllocationLineDto: {
             itemId: string;
@@ -36246,7 +36246,7 @@ export interface operations {
     AccountingExportNotExportedController_items: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };
@@ -36290,7 +36290,7 @@ export interface operations {
     AccountingExportNotExportedController_unmark: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };

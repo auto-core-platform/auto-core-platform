@@ -145,8 +145,6 @@
         "CUSTOMER_CREDIT": "Guthaben ausgezahlt oder verrechnet",
         "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
         "INTERNAL_WORK": "Interne Arbeit",
-        "VEHICLE_PREPARATION_COST": "Aufbereitungskosten Fahrzeug",
-        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeugverkauf",
         "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
         "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format"
       }

@@ -10650,8 +10650,6 @@
                 "CUSTOMER_CREDIT",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
-                "VEHICLE_PREPARATION_COST",
-                "VEHICLE_COST_OF_SALE",
                 "SALES_DOCUMENT_UNSUPPORTED",
                 "SUPPLIER_DOCUMENT_UNSUPPORTED"
               ]
@@ -10735,8 +10733,6 @@
                 "CUSTOMER_CREDIT",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
-                "VEHICLE_PREPARATION_COST",
-                "VEHICLE_COST_OF_SALE",
                 "SALES_DOCUMENT_UNSUPPORTED",
                 "SUPPLIER_DOCUMENT_UNSUPPORTED"
               ]
@@ -56158,8 +56154,6 @@
               "CUSTOMER_CREDIT",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
-              "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE",
               "SALES_DOCUMENT_UNSUPPORTED",
               "SUPPLIER_DOCUMENT_UNSUPPORTED"
             ]
@@ -56257,8 +56251,6 @@
               "CUSTOMER_CREDIT",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
-              "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE",
               "SALES_DOCUMENT_UNSUPPORTED",
               "SUPPLIER_DOCUMENT_UNSUPPORTED"
             ]

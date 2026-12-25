@@ -145,8 +145,6 @@
         "CUSTOMER_CREDIT": "Credit refunded or offset",
         "SUPPLIER_PAYMENT": "Supplier payment",
         "INTERNAL_WORK": "Internal work",
-        "VEHICLE_PREPARATION_COST": "Car preparation cost",
-        "VEHICLE_COST_OF_SALE": "Cost of sold car",
         "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
         "SUPPLIER_DOCUMENT_UNSUPPORTED": "Supplier document not in format"
       }
