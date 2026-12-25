@@ -132,7 +132,6 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     CustomerConsentModule,
     CustomerModule,
     FinanceModule,
-    GrossProfitModule,
     LegacyOpenItemModule,
     BankReconciliationModule,
     DunningModule,
@@ -199,6 +198,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     CustomerPrivacyDeclarationModule,
     LandingDemoAccessModule,
     SchedulerModule,
+    GrossProfitModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

@@ -3336,678 +3336,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finance/gross-profit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GrossProfitController_getReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehiclePurchaseController_findAll"];
-        put?: never;
-        post: operations["VehiclePurchaseController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases/vin-check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehiclePurchaseController_checkVin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehiclePurchaseController_findOne"];
-        put?: never;
-        post?: never;
-        delete: operations["VehiclePurchaseController_remove"];
-        options?: never;
-        head?: never;
-        patch: operations["VehiclePurchaseController_updateDraft"];
-        trace?: never;
-    };
-    "/api/vehicle-purchases/{id}/opening-price": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehiclePurchaseController_addOpeningPrice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases/{id}/tax-basis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehiclePurchaseController_confirmTaxBasis"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases/{id}/receive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehiclePurchaseController_receive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases/{id}/reversal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehiclePurchaseController_getReversalStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases/{id}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehiclePurchaseController_reverse"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchases/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehiclePurchaseController_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchase-payables": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Payables of received vehicle purchases (AUT-4417) */
-        get: operations["VehiclePayableController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchase-payables/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehiclePayableController_findOne"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchase-payables/{id}/payments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehiclePayableController_pay"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehiclePayableController_cancelPayment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-purchase-payables/{id}/contract": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehiclePayableController_downloadContract"];
-        put?: never;
-        post: operations["VehiclePayableController_uploadContract"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehicleSaleController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehicleSaleController_findOne"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["VehicleSaleController_updateDraft"];
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}/margin-waiver": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["VehicleSaleController_setMarginWaiver"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}/finalize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehicleSaleController_finalize"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}/reversal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehicleSaleController_getReversalStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehicleSaleController_reverse"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}/trade-in": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["VehicleSaleController_upsertTradeIn"];
-        post?: never;
-        delete: operations["VehicleSaleController_removeTradeIn"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}/gewaehrleistung-correction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehicleSaleController_correctGewaehrleistungSnapshot"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-sales/{id}/kaufvertrag/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehicleSaleController_getKaufvertragPdf"];
-        put?: never;
-        post: operations["VehicleSaleController_generateKaufvertragPdf"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/capped-count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bounded match count for dealer stock list filters (ADR-0035 pilot) */
-        get: operations["VehicleStockController_cappedCount"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehicleStockController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/reports/stock-age": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List dealer stock vehicles by days in stock */
-        get: operations["VehicleStockController_stockAgeReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/reports/margin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List invoiced vehicle margins for a date period */
-        get: operations["VehicleStockController_marginReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/reports/margin-vat-corrections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List invoiced vehicle sales whose stored margin VAT is wrong */
-        get: operations["VehicleStockController_marginVatCorrections"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bounded match count for the Gewährleistung-due list (ADR-0035) */
-        get: operations["VehicleStockController_gewaehrleistungDueCappedCount"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/gewaehrleistung-due": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List consumer vehicle sales nearing base-period end */
-        get: operations["VehicleStockController_gewaehrleistungDue"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["VehicleStockController_detail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["VehicleStockController_patch"];
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/move-site": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["VehicleStockController_moveSite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/costs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Book external cost on a stock vehicle */
-        post: operations["VehicleStockController_createCost"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/costs/{entryId}/reverse": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel (storno) a booked external cost entry */
-        post: operations["VehicleStockController_reverseCost"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/photos": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List vehicle stock photos in display order */
-        get: operations["VehicleMediaController_list"];
-        put?: never;
-        /** Upload a vehicle stock photo (processed variants) */
-        post: operations["VehicleMediaController_upload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/photos/{photoId}/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read the image bytes of a vehicle stock photo */
-        get: operations["VehicleMediaController_content"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/photos/reorder": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Reorder all photos for a vehicle */
-        put: operations["VehicleMediaController_reorder"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/photos/{photoId}/set-cover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Set the cover photo for a vehicle */
-        post: operations["VehicleMediaController_setCover"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/photos/{photoId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete a vehicle stock photo */
-        delete: operations["VehicleMediaController_remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Push the current AutoScout24 listing to the DMS API (feature-flagged, default off) */
-        post: operations["Autoscout24DmsPushController_push"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/finance/legacy-open-items/closure": {
         parameters: {
             query?: never;
@@ -6451,6 +5779,662 @@ export interface paths {
         get?: never;
         put: operations["LoanerDriverRecordsController_setHold"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseController_findAll"];
+        put?: never;
+        post: operations["VehiclePurchaseController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/vin-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseController_checkVin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseController_findOne"];
+        put?: never;
+        post?: never;
+        delete: operations["VehiclePurchaseController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["VehiclePurchaseController_updateDraft"];
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/opening-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_addOpeningPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/tax-basis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_confirmTaxBasis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseController_getReversalStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payables of received vehicle purchases (AUT-4417) */
+        get: operations["VehiclePayableController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePayableController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePayableController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePayableController_cancelPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePayableController_downloadContract"];
+        put?: never;
+        post: operations["VehiclePayableController_uploadContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VehicleSaleController_updateDraft"];
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/margin-waiver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleSaleController_setMarginWaiver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_finalize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_getReversalStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleSaleController_upsertTradeIn"];
+        post?: never;
+        delete: operations["VehicleSaleController_removeTradeIn"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/gewaehrleistung-correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_correctGewaehrleistungSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/kaufvertrag/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_getKaufvertragPdf"];
+        put?: never;
+        post: operations["VehicleSaleController_generateKaufvertragPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for dealer stock list filters (ADR-0035 pilot) */
+        get: operations["VehicleStockController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleStockController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/reports/stock-age": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List dealer stock vehicles by days in stock */
+        get: operations["VehicleStockController_stockAgeReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/reports/margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List invoiced vehicle margins for a date period */
+        get: operations["VehicleStockController_marginReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/reports/margin-vat-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List invoiced vehicle sales whose stored margin VAT is wrong */
+        get: operations["VehicleStockController_marginVatCorrections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the Gewährleistung-due list (ADR-0035) */
+        get: operations["VehicleStockController_gewaehrleistungDueCappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/gewaehrleistung-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List consumer vehicle sales nearing base-period end */
+        get: operations["VehicleStockController_gewaehrleistungDue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleStockController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VehicleStockController_patch"];
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/move-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleStockController_moveSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book external cost on a stock vehicle */
+        post: operations["VehicleStockController_createCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/costs/{entryId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel (storno) a booked external cost entry */
+        post: operations["VehicleStockController_reverseCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List vehicle stock photos in display order */
+        get: operations["VehicleMediaController_list"];
+        put?: never;
+        /** Upload a vehicle stock photo (processed variants) */
+        post: operations["VehicleMediaController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/photos/{photoId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the image bytes of a vehicle stock photo */
+        get: operations["VehicleMediaController_content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/photos/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder all photos for a vehicle */
+        put: operations["VehicleMediaController_reorder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/photos/{photoId}/set-cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the cover photo for a vehicle */
+        post: operations["VehicleMediaController_setCover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a vehicle stock photo */
+        delete: operations["VehicleMediaController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Push the current AutoScout24 listing to the DMS API (feature-flagged, default off) */
+        post: operations["Autoscout24DmsPushController_push"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12928,6 +12912,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/gross-profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GrossProfitController_getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/canonical-migration/validate": {
         parameters: {
             query?: never;
@@ -17543,705 +17543,6 @@ export interface components {
         AccountingAllocationBackfillDto: {
             lines: components["schemas"]["AccountingAllocationBackfillLineDto"][];
         };
-        GrossProfitPeriodDto: {
-            from: string;
-            to: string;
-        };
-        GrossProfitFiguresDto: {
-            /** @description Net revenue (same rules as revenue report). */
-            revenue: string;
-            cost: string | null;
-            gross_profit: string;
-            /** @description Of the revenue with a known cost. */
-            percent: string | null;
-            /** @description Revenue whose cost is unknown. */
-            revenue_without_cost: string;
-            sold_hours: string | null;
-        };
-        GrossProfitRowDto: {
-            /** @enum {string} */
-            row: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
-            current: components["schemas"]["GrossProfitFiguresDto"];
-            previous: components["schemas"]["GrossProfitFiguresDto"];
-        };
-        GrossProfitTotalDto: {
-            current: components["schemas"]["GrossProfitFiguresDto"];
-            previous: components["schemas"]["GrossProfitFiguresDto"];
-        };
-        GrossProfitImportedDto: {
-            /** @description Invoices and credit memos of the previous system; they carry no cost and are not in any figure. */
-            current: number;
-            previous: number;
-        };
-        GrossProfitDocumentDto: {
-            id: string;
-            /** @enum {string} */
-            kind: "invoice" | "credit_note" | "credit_note_reversal";
-            number: string;
-            /** @description Document day (YYYY-MM-DD). */
-            date: string;
-            customer_name: string;
-            revenue: string;
-            cost: string | null;
-            gross_profit: string;
-            revenue_without_cost: string;
-        };
-        GrossProfitReportDto: {
-            month: string;
-            /** @enum {string} */
-            range: "month" | "ytd";
-            /** @description null: all sites */
-            site_id: string | null;
-            period: components["schemas"]["GrossProfitPeriodDto"];
-            previous_period: components["schemas"]["GrossProfitPeriodDto"];
-            rows: components["schemas"]["GrossProfitRowDto"][];
-            total: components["schemas"]["GrossProfitTotalDto"];
-            imported: components["schemas"]["GrossProfitImportedDto"];
-            /** @description Documents of the current period behind `row`. */
-            documents?: components["schemas"]["GrossProfitDocumentDto"][];
-        };
-        CreateVehiclePurchaseDto: {
-            /** @enum {string} */
-            seller_type: "VENDOR" | "CUSTOMER";
-            vendor_id?: string;
-            customer_id?: string;
-            vin: string;
-            make: string;
-            model: string;
-            year: number;
-            engine_code?: string;
-            plate?: string;
-            color?: string;
-            mileage?: number;
-            key_number?: string;
-            registration_certificate_no?: string;
-            /** Format: date */
-            first_registration_date?: string;
-            fuel_type?: string;
-            power_kw?: number;
-            purchase_price: number;
-            /**
-             * @description AUT-3579: how the car was bought; required to receive it from a business.
-             * @enum {string|null}
-             */
-            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
-            seller_invoice_number?: string | null;
-            /** @enum {string} */
-            inventory_role?: "USED" | "NEW" | "DEMO";
-            location_id?: string;
-        };
-        AddVehiclePurchasePriceDto: {
-            /** @description Purchase price in EUR (two decimals), with the same meaning as on a normal purchase. */
-            purchase_price: number;
-        };
-        PatchVehiclePurchaseDto: {
-            /** @enum {string} */
-            seller_type?: "VENDOR" | "CUSTOMER";
-            vendor_id?: Record<string, never>;
-            customer_id?: Record<string, never>;
-            vin?: string;
-            make?: string;
-            model?: string;
-            year?: number;
-            engine_code?: string;
-            plate?: string | null;
-            color?: string | null;
-            mileage?: number | null;
-            key_number?: string | null;
-            registration_certificate_no?: string | null;
-            /** Format: date */
-            first_registration_date?: string | null;
-            fuel_type?: string | null;
-            power_kw?: number | null;
-            purchase_price?: number;
-            /**
-             * @description AUT-3579: how the car was bought; required to receive it from a business.
-             * @enum {string|null}
-             */
-            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
-            seller_invoice_number?: string | null;
-            /** @enum {string} */
-            inventory_role?: "USED" | "NEW" | "DEMO";
-            location_id?: Record<string, never>;
-            /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
-            site_id?: string;
-            /** @description Alias for site_id */
-            siteId?: string;
-            /** @description Expected site ID for optimistic concurrency checks */
-            expectedSiteId?: string;
-        };
-        ConfirmVehiclePurchaseTaxDto: {
-            /** @enum {string} */
-            tax_basis: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE";
-            seller_invoice_number?: string;
-        };
-        ReceiveVehiclePurchaseDto: {
-            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
-            confirm_stock_data_overwrite?: boolean;
-        };
-        VehiclePurchaseReversalStatusDto: {
-            purchaseId: string;
-            /** @enum {string} */
-            status: "DRAFT" | "RECEIVED" | "CANCELLED";
-            eligible: boolean;
-            /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
-            /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
-            plateNotRestored?: string;
-        };
-        ReverseVehiclePurchaseDto: {
-            /** @description Why the purchase is cancelled. */
-            reason: string;
-        };
-        VehiclePayableRowDto: {
-            id: string;
-            purchase_number: string;
-            seller_name: string;
-            /** @enum {string} */
-            seller_type: "VENDOR" | "CUSTOMER";
-            /** @description Decimal string */
-            amount: string;
-            /** @description Decimal string */
-            paid_amount: string;
-            /** @description Decimal string */
-            open_amount: string;
-            /** @description Decimal string: paid on a cancelled purchase, to get back */
-            refund_amount: string;
-            /** Format: date */
-            due_date: string;
-            /** @enum {string} */
-            status: "OPEN" | "PAID" | "SETTLED_BY_SALE" | "BOOKED_AS_BILL" | "CANCELLED" | "REFUND_DUE";
-            is_overdue: boolean;
-            /** @description Sale that settles a trade-in */
-            sale_number: string | null;
-            has_contract: boolean;
-        };
-        VehiclePayableSummaryDto: {
-            /** @description Decimal string */
-            open_amount: string;
-            open_count: number;
-            /** @description Decimal string */
-            overdue_amount: string;
-        };
-        VehiclePayablePageDto: {
-            data: components["schemas"]["VehiclePayableRowDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-            summary: components["schemas"]["VehiclePayableSummaryDto"];
-        };
-        VehiclePayablePaymentDto: {
-            id: string;
-            /** Format: date */
-            paid_at: string;
-            /** @enum {string} */
-            method: "BANK_TRANSFER" | "CASH" | "OFFSET";
-            /** @description Decimal string */
-            amount: string;
-            receipt_number: string | null;
-            invoice_number: string | null;
-            note: string | null;
-            cancelled: boolean;
-            cancel_reason: string | null;
-        };
-        VehiclePayableOffsetInvoiceDto: {
-            id: string;
-            invoice_number: string | null;
-            /** @description Decimal string */
-            outstanding: string;
-        };
-        VehiclePayableContractDto: {
-            filename: string;
-            contentType: string;
-            sizeBytes: number;
-            /** Format: date-time */
-            uploadedAt: string;
-        };
-        VehiclePayableDetailDto: {
-            id: string;
-            purchase_number: string;
-            seller_name: string;
-            /** @enum {string} */
-            seller_type: "VENDOR" | "CUSTOMER";
-            /** @description Decimal string */
-            amount: string;
-            /** @description Decimal string */
-            paid_amount: string;
-            /** @description Decimal string */
-            open_amount: string;
-            /** @description Decimal string: paid on a cancelled purchase, to get back */
-            refund_amount: string;
-            /** Format: date */
-            due_date: string;
-            /** @enum {string} */
-            status: "OPEN" | "PAID" | "SETTLED_BY_SALE" | "BOOKED_AS_BILL" | "CANCELLED" | "REFUND_DUE";
-            is_overdue: boolean;
-            /** @description Sale that settles a trade-in */
-            sale_number: string | null;
-            has_contract: boolean;
-            payments: components["schemas"]["VehiclePayablePaymentDto"][];
-            offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
-            methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
-            contract: components["schemas"]["VehiclePayableContractDto"] | null;
-        };
-        RecordVehiclePayablePaymentDto: {
-            /** @enum {string} */
-            method: "BANK_TRANSFER" | "CASH" | "OFFSET";
-            amount: number;
-            /** @description Calendar day YYYY-MM-DD */
-            paidAt: string;
-            /** @description Cash only: number of the receipt */
-            receiptNumber?: string;
-            /** @description Offset only: the open sales invoice */
-            invoiceId?: string;
-            note?: string;
-        };
-        CancelVehiclePayablePaymentDto: {
-            reason: string;
-        };
-        CreateVehicleSaleDto: {
-            vehicle_id: string;
-            customer_id: string;
-            /**
-             * Format: uuid
-             * @description Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.
-             */
-            seller_employee_id?: string | null;
-            sale_price: number;
-            /** Format: date */
-            contract_concluded_at?: string;
-            /** Format: date */
-            handed_over_at?: string;
-            buyer_is_consumer?: boolean;
-            /** @default false */
-            gewaehrleistung_shortened_negotiated: boolean;
-            gewaehrleistung_note?: string | null;
-            /** @description Voluntary Garantie duration in months. Omit or null for no Garantie block. */
-            garantie_months?: number | null;
-            garantie_terms?: string | null;
-        };
-        PatchVehicleSaleDto: {
-            customer_id?: string;
-            sale_price?: number;
-            /** @description Target site ID to retarget vehicle sale to (DRAFT only) */
-            site_id?: string;
-            /** @description Alias for site_id */
-            siteId?: string;
-            /** @description Expected site ID for optimistic concurrency checks */
-            expectedSiteId?: string;
-            /**
-             * Format: uuid
-             * @description Responsible salesperson (employee). Null clears it.
-             */
-            seller_employee_id?: string | null;
-            /** Format: date */
-            contract_concluded_at?: string | null;
-            /** Format: date */
-            handed_over_at?: string | null;
-            buyer_is_consumer?: boolean;
-            gewaehrleistung_shortened_negotiated?: boolean;
-            gewaehrleistung_note?: string | null;
-            /** @description Voluntary Garantie duration in months. Null removes the Garantie block (DRAFT only). */
-            garantie_months?: number | null;
-            garantie_terms?: string | null;
-        };
-        SetVehicleSaleMarginWaiverDto: {
-            waived: boolean;
-        };
-        ConfirmedTradeInDto: {
-            /** @description VIN of the confirmed trade-in vehicle. */
-            vin: string;
-            /** @description Confirmed trade-in value. */
-            allowance: number;
-        };
-        ConfirmedVehicleSaleDto: {
-            sale_price: number;
-            customer_id: string;
-            /** @description Null when the user confirmed a sale without a trade-in. */
-            trade_in: components["schemas"]["ConfirmedTradeInDto"] | null;
-        };
-        FinalizeVehicleSaleDto: {
-            /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
-            confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
-        };
-        /** @enum {string} */
-        VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
-        VehicleSaleTradeInReturnDto: {
-            vehicleLabel: string;
-            /** @enum {string|null} */
-            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
-        };
-        VehicleSaleReversalStatusDto: {
-            saleId: string;
-            saleNumber: string;
-            vehicleId: string;
-            status: components["schemas"]["VehicleSaleStatus"];
-            eligible: boolean;
-            /** @enum {string|null} */
-            blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
-            tradeIn: components["schemas"]["VehicleSaleTradeInReturnDto"] | null;
-        };
-        ReverseVehicleSaleDto: {
-            /**
-             * @description What happens to the traded-in car; ignored without a trade-in (AUT-4418).
-             * @default KEEP
-             * @enum {string}
-             */
-            trade_in: "KEEP" | "RETURN";
-        };
-        UpsertVehicleSaleTradeInDto: {
-            /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
-            allowance: number;
-            /** @description VIN of the trade-in vehicle (17 characters). */
-            vin: string;
-            make: string;
-            model: string;
-            year: number;
-            mileage?: number;
-            /** Format: date */
-            first_registration_date?: string;
-            plate?: string;
-            color?: string;
-            /** @description Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders. */
-            confirm_stock_data_overwrite?: boolean;
-        };
-        CorrectGewaehrleistungSnapshotDto: {
-            reason: string;
-            /** Format: date */
-            contract_concluded_at?: string | null;
-            /** Format: date */
-            handed_over_at?: string | null;
-            buyer_is_consumer: boolean;
-            gewaehrleistung_shortened_negotiated: boolean;
-            gewaehrleistung_note?: string | null;
-        };
-        VehicleStockMarginRoleTotalsDto: {
-            count: number;
-            gross_margin_known_count: number;
-            gross_margin_unknown_count: number;
-            gross_margin_total: string;
-            gross_margin_average: string | null;
-            gross_margin_percent_average: string | null;
-            sale_price_total: string;
-            sale_price_average: string | null;
-            cost_basis_total: string;
-            cost_basis_average: string | null;
-            days_to_sell_average: string | null;
-        };
-        GewaehrleistungDueSiteDto: {
-            id: string;
-            name: string;
-        };
-        GewaehrleistungDueVehicleDto: {
-            id: string;
-            make: string;
-            model: string;
-            year: number;
-            vin: string | null;
-            plate: string | null;
-        };
-        GewaehrleistungDueCustomerDto: {
-            id: string;
-            /** @enum {string} */
-            type: "COMPANY" | "PRIVATE";
-            first_name: string | null;
-            last_name: string | null;
-            company_name: string | null;
-            email: string | null;
-            phone: string | null;
-        };
-        FollowUpEntryResponseDto: {
-            id: string;
-            /** @enum {string} */
-            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
-            /** @enum {string} */
-            status: "IN_PROGRESS" | "DONE";
-            note: string | null;
-            /** Format: date */
-            follow_up_on: string | null;
-            actor_name: string | null;
-            created_at: string;
-            is_current: boolean;
-        };
-        GewaehrleistungDueWorkOrderDto: {
-            id: string;
-            order_number: string;
-            /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
-            scheduled_start_at: string | null;
-        };
-        GewaehrleistungDueListItemDto: {
-            id: string;
-            site: components["schemas"]["GewaehrleistungDueSiteDto"] | null;
-            sale_number: string;
-            vehicle_id: string;
-            customer_id: string;
-            /** Format: date */
-            handed_over_at: string | null;
-            /** Format: date */
-            gewaehrleistung_ends_on: string;
-            /** Format: date */
-            presumption_ends_on: string | null;
-            gewaehrleistung_rule_version: string | null;
-            /** @description Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none. */
-            garantie_months: number | null;
-            vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
-            customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
-            follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
-            /**
-             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.
-             * @enum {string}
-             */
-            stand: "OPEN" | "IN_PROGRESS" | "DONE";
-            work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
-            /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
-            phone_consent_allowed: boolean;
-        };
-        GewaehrleistungDueListResponseDto: {
-            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
-        GewaehrleistungDueCursorPageResponseDto: {
-            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
-            meta: components["schemas"]["ListCursorPageMetaDto"];
-        };
-        VehicleStockAgeReportRowDto: {
-            id: string;
-            make: string;
-            model: string;
-            year: number;
-            vin: string | null;
-            plate: string | null;
-            /** @enum {string} */
-            inventory_role: "USED" | "NEW" | "DEMO";
-            /** @enum {string|null} */
-            stock_status: "IN_STOCK" | "RESERVED" | "IN_PREP" | null;
-            days_in_stock: number | null;
-            missing_stock_in_date: boolean;
-            stock_in_date: string | null;
-            /** @enum {string|null} */
-            age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
-            cost_basis: string;
-            asking_price: string | null;
-            /** @enum {string|null} */
-            asking_price_source: "LISTING" | "SALE_DRAFT" | null;
-            calculated_profit: string | null;
-            location: string | null;
-            site_id: string | null;
-        };
-        VehicleStockReportPaginationMetaDto: {
-            total: number;
-            page: number;
-            limit: number;
-            pageSize: number;
-            totalPages: number;
-            pageCount: number;
-        };
-        VehicleStockAgeReportTotalsDto: {
-            count: number;
-            cost_basis: string;
-            average_days_in_stock: number | null;
-            over_90_count: number;
-            over_90_cost_basis: string;
-            over_90_share_percent: number | null;
-        };
-        VehicleStockAgeReportSummaryDto: {
-            over_90_count: number;
-            over_90_cost_basis: string;
-            page_calculated_profit_total: string;
-            bucket_counts: {
-                [key: string]: number;
-            };
-            totals: components["schemas"]["VehicleStockAgeReportTotalsDto"];
-        };
-        VehicleStockAgeReportResponseDto: {
-            data: components["schemas"]["VehicleStockAgeReportRowDto"][];
-            meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
-            summary: components["schemas"]["VehicleStockAgeReportSummaryDto"];
-        };
-        VehicleStockMarginReportRowDto: {
-            id: string;
-            sale_number: string;
-            vehicle_id: string;
-            buyer_name: string;
-            make: string;
-            model: string;
-            year: number;
-            /** @enum {string|null} */
-            inventory_role: "USED" | "NEW" | "DEMO" | null;
-            invoice_id: string;
-            invoice_number: string | null;
-            /** @description Invoice date; on a credit note row the credit note date. */
-            invoice_date: string;
-            /** @description Set on a credit note minus row (negative amounts). */
-            credit_note_id: string | null;
-            credit_note_number: string | null;
-            credit_note_reversal?: boolean;
-            sale_price: string;
-            cost_basis_snapshot: string | null;
-            gross_margin_eur: string | null;
-            gross_margin_percent: string | null;
-            days_to_sell: number | null;
-            margin_taxed: boolean;
-            site_id: string | null;
-            seller_employee_id: string | null;
-            seller_name: string | null;
-        };
-        VehicleStockMarginSellerTotalsDto: {
-            seller_employee_id: string | null;
-            seller_name: string | null;
-            count: number;
-            gross_margin_known_count: number;
-            gross_margin_total: string;
-            sale_price_total: string;
-        };
-        VehicleStockMarginTaxSchemeTotalsDto: {
-            MARGIN: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
-            STANDARD: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
-        };
-        VehicleStockMarginReportTotalsDto: {
-            count: number;
-            gross_margin_known_count: number;
-            gross_margin_unknown_count: number;
-            gross_margin_total: string;
-            gross_margin_average: string | null;
-            gross_margin_percent_average: string | null;
-            sale_price_total: string;
-            sale_price_average: string | null;
-            cost_basis_total: string;
-            cost_basis_average: string | null;
-            days_to_sell_average: string | null;
-            by_inventory_role: {
-                [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
-            };
-            by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
-            by_tax_scheme: components["schemas"]["VehicleStockMarginTaxSchemeTotalsDto"];
-        };
-        VehicleStockMarginReportResponseDto: {
-            data: components["schemas"]["VehicleStockMarginReportRowDto"][];
-            meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
-            totals: components["schemas"]["VehicleStockMarginReportTotalsDto"];
-        };
-        VehicleMarginVatCorrectionRowDto: {
-            sale_id: string;
-            invoice_number: string | null;
-            /** Format: date-time */
-            invoice_date: string;
-            /** @description Gross sale price. */
-            sale_price: string;
-            purchase_price: string | null;
-            /** @description Margin VAT stored on the invoice. */
-            tax_old: string;
-            /** @description Margin VAT on sale minus purchase price; null without a purchase price. */
-            tax_new: string | null;
-            difference: string | null;
-            /** @description Part of an accounting export run. */
-            exported: boolean;
-        };
-        VehicleMarginVatCorrectionsResponseDto: {
-            data: components["schemas"]["VehicleMarginVatCorrectionRowDto"][];
-        };
-        PatchVehicleStockDto: {
-            /**
-             * Format: date
-             * @description Date of first registration (Erstzulassung)
-             */
-            first_registration_date?: string | null;
-            /** @description CO₂ emissions WLTP (g/km) */
-            co2_wltp_g_km?: number | null;
-            /** @description CO₂ emissions NEDC (g/km), optional legacy value */
-            co2_nedc_g_km?: number | null;
-            /** @description Type approval certificate number (Typenschein) */
-            typenschein_no?: string | null;
-            /**
-             * @description NoVA classification (values may expand in future releases)
-             * @enum {string|null}
-             */
-            nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
-            /** @description Emission class (e.g. Euro 6d) */
-            emission_class?: string | null;
-            location_id?: Record<string, never> | null;
-            expectedLocationId?: string;
-            reserved_for_customer_id?: Record<string, never> | null;
-            /** @description Customer of the reservation the client saw; null or omitted = it saw none. A reservation write that no longer matches is refused with 409 VEHICLE_RESERVATION_CHANGED. */
-            expected_reserved_for_customer_id?: Record<string, never> | null;
-            /** @description `reserved_at` of the reservation the client saw; detects a newer reservation for the same customer. */
-            expected_reserved_at?: Record<string, never> | null;
-            /** @description Last day the reservation holds (YYYY-MM-DD). */
-            reserved_until?: Record<string, never> | null;
-            reservation_note?: Record<string, never> | null;
-            reservation_deposit?: Record<string, never> | null;
-            mileage?: number;
-            color?: string;
-            key_number?: string;
-            registration_certificate_no?: string;
-        };
-        MoveVehicleSiteDto: {
-            toSiteId: string;
-            toLocationId: string;
-            expectedLocationId: string;
-        };
-        /** @enum {string} */
-        BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
-        CreateVehicleCostDto: {
-            /** @description Net amount in EUR, at most two decimals */
-            amount: number;
-            category: components["schemas"]["BookableVehicleCostCategory"];
-            supplier?: string;
-            /** @description Receipt or invoice number */
-            documentReference?: string;
-            /**
-             * Format: date
-             * @description Defaults to today
-             */
-            postingDate?: string;
-            notes?: string;
-        };
-        VehicleMediaDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            vehicleId: string;
-            /** Format: uuid */
-            siteId: string;
-            sortOrder: number;
-            isCover: boolean;
-            contentType: string;
-            width: number;
-            height: number;
-            contentSha256: string;
-            variants: {
-                [key: string]: unknown;
-            };
-            /** Format: uuid */
-            createdByUserId: Record<string, never> | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        ReorderVehicleMediaDto: {
-            /** @description Full ordered list of photo ids belonging to this vehicle (tenant-scoped). */
-            mediaIds: string[];
-        };
-        /** @enum {string} */
-        Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
-        Autoscout24DmsPushRequestDto: {
-            idempotency_key: string;
-            expected_revision: number;
-            action: components["schemas"]["Autoscout24DmsPushActionDto"];
-        };
-        /** @enum {string} */
-        VehicleListingDmsProvider: "AS24_DMS";
-        /** @enum {string} */
-        VehicleListingDmsSyncState: "NEVER_SYNCED" | "PENDING" | "SYNCED" | "FAILED" | "DEACTIVATION_PENDING" | "DEACTIVATED";
-        Autoscout24DmsPushResponseDto: {
-            channel_id: string;
-            provider: components["schemas"]["VehicleListingDmsProvider"];
-            sync_state: components["schemas"]["VehicleListingDmsSyncState"];
-            external_listing_id: Record<string, never> | null;
-            last_sync_at: Record<string, never> | null;
-            last_sync_error_code: Record<string, never> | null;
-            idempotent_replay: boolean;
-        };
         LegacyOpenItemClosureCandidateDto: {
             legal_entity_id: string;
             legal_entity_name: string;
@@ -21450,6 +20751,19 @@ export interface components {
         PhoneContactState: "GRANTED" | "UNKNOWN" | "BLOCKED";
         /** @enum {string} */
         EstimateFollowUpCallBlockReason: "CONTACT_BLOCKED" | "NOT_REQUESTED" | "WINDOW_PASSED";
+        FollowUpEntryResponseDto: {
+            id: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "DONE";
+            note: string | null;
+            /** Format: date */
+            follow_up_on: string | null;
+            actor_name: string | null;
+            created_at: string;
+            is_current: boolean;
+        };
         WorkshopEstimateListRowDto: {
             /** Format: uuid */
             version_id: string;
@@ -22249,6 +21563,635 @@ export interface components {
              * @enum {string|null}
              */
             reason: "OPEN_DAMAGE" | "OPEN_INQUIRY" | "LEGAL_DISPUTE" | null;
+        };
+        CreateVehiclePurchaseDto: {
+            /** @enum {string} */
+            seller_type: "VENDOR" | "CUSTOMER";
+            vendor_id?: string;
+            customer_id?: string;
+            vin: string;
+            make: string;
+            model: string;
+            year: number;
+            engine_code?: string;
+            plate?: string;
+            color?: string;
+            mileage?: number;
+            key_number?: string;
+            registration_certificate_no?: string;
+            /** Format: date */
+            first_registration_date?: string;
+            fuel_type?: string;
+            power_kw?: number;
+            purchase_price: number;
+            /**
+             * @description AUT-3579: how the car was bought; required to receive it from a business.
+             * @enum {string|null}
+             */
+            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
+            seller_invoice_number?: string | null;
+            /** @enum {string} */
+            inventory_role?: "USED" | "NEW" | "DEMO";
+            location_id?: string;
+        };
+        AddVehiclePurchasePriceDto: {
+            /** @description Purchase price in EUR (two decimals), with the same meaning as on a normal purchase. */
+            purchase_price: number;
+        };
+        PatchVehiclePurchaseDto: {
+            /** @enum {string} */
+            seller_type?: "VENDOR" | "CUSTOMER";
+            vendor_id?: Record<string, never>;
+            customer_id?: Record<string, never>;
+            vin?: string;
+            make?: string;
+            model?: string;
+            year?: number;
+            engine_code?: string;
+            plate?: string | null;
+            color?: string | null;
+            mileage?: number | null;
+            key_number?: string | null;
+            registration_certificate_no?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
+            purchase_price?: number;
+            /**
+             * @description AUT-3579: how the car was bought; required to receive it from a business.
+             * @enum {string|null}
+             */
+            tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
+            seller_invoice_number?: string | null;
+            /** @enum {string} */
+            inventory_role?: "USED" | "NEW" | "DEMO";
+            location_id?: Record<string, never>;
+            /** @description Target site ID to retarget vehicle purchase to (DRAFT only) */
+            site_id?: string;
+            /** @description Alias for site_id */
+            siteId?: string;
+            /** @description Expected site ID for optimistic concurrency checks */
+            expectedSiteId?: string;
+        };
+        ConfirmVehiclePurchaseTaxDto: {
+            /** @enum {string} */
+            tax_basis: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE";
+            seller_invoice_number?: string;
+        };
+        ReceiveVehiclePurchaseDto: {
+            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
+            confirm_stock_data_overwrite?: boolean;
+        };
+        VehiclePurchaseReversalStatusDto: {
+            purchaseId: string;
+            /** @enum {string} */
+            status: "DRAFT" | "RECEIVED" | "CANCELLED";
+            eligible: boolean;
+            /** @enum {string|null} */
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
+            /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
+            plateNotRestored?: string;
+        };
+        ReverseVehiclePurchaseDto: {
+            /** @description Why the purchase is cancelled. */
+            reason: string;
+        };
+        VehiclePayableRowDto: {
+            id: string;
+            purchase_number: string;
+            seller_name: string;
+            /** @enum {string} */
+            seller_type: "VENDOR" | "CUSTOMER";
+            /** @description Decimal string */
+            amount: string;
+            /** @description Decimal string */
+            paid_amount: string;
+            /** @description Decimal string */
+            open_amount: string;
+            /** @description Decimal string: paid on a cancelled purchase, to get back */
+            refund_amount: string;
+            /** Format: date */
+            due_date: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "SETTLED_BY_SALE" | "BOOKED_AS_BILL" | "CANCELLED" | "REFUND_DUE";
+            is_overdue: boolean;
+            /** @description Sale that settles a trade-in */
+            sale_number: string | null;
+            has_contract: boolean;
+        };
+        VehiclePayableSummaryDto: {
+            /** @description Decimal string */
+            open_amount: string;
+            open_count: number;
+            /** @description Decimal string */
+            overdue_amount: string;
+        };
+        VehiclePayablePageDto: {
+            data: components["schemas"]["VehiclePayableRowDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+            summary: components["schemas"]["VehiclePayableSummaryDto"];
+        };
+        VehiclePayablePaymentDto: {
+            id: string;
+            /** Format: date */
+            paid_at: string;
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "CASH" | "OFFSET";
+            /** @description Decimal string */
+            amount: string;
+            receipt_number: string | null;
+            invoice_number: string | null;
+            note: string | null;
+            cancelled: boolean;
+            cancel_reason: string | null;
+        };
+        VehiclePayableOffsetInvoiceDto: {
+            id: string;
+            invoice_number: string | null;
+            /** @description Decimal string */
+            outstanding: string;
+        };
+        VehiclePayableContractDto: {
+            filename: string;
+            contentType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        VehiclePayableDetailDto: {
+            id: string;
+            purchase_number: string;
+            seller_name: string;
+            /** @enum {string} */
+            seller_type: "VENDOR" | "CUSTOMER";
+            /** @description Decimal string */
+            amount: string;
+            /** @description Decimal string */
+            paid_amount: string;
+            /** @description Decimal string */
+            open_amount: string;
+            /** @description Decimal string: paid on a cancelled purchase, to get back */
+            refund_amount: string;
+            /** Format: date */
+            due_date: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "SETTLED_BY_SALE" | "BOOKED_AS_BILL" | "CANCELLED" | "REFUND_DUE";
+            is_overdue: boolean;
+            /** @description Sale that settles a trade-in */
+            sale_number: string | null;
+            has_contract: boolean;
+            payments: components["schemas"]["VehiclePayablePaymentDto"][];
+            offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
+            methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
+            contract: components["schemas"]["VehiclePayableContractDto"] | null;
+        };
+        RecordVehiclePayablePaymentDto: {
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "CASH" | "OFFSET";
+            amount: number;
+            /** @description Calendar day YYYY-MM-DD */
+            paidAt: string;
+            /** @description Cash only: number of the receipt */
+            receiptNumber?: string;
+            /** @description Offset only: the open sales invoice */
+            invoiceId?: string;
+            note?: string;
+        };
+        CancelVehiclePayablePaymentDto: {
+            reason: string;
+        };
+        CreateVehicleSaleDto: {
+            vehicle_id: string;
+            customer_id: string;
+            /**
+             * Format: uuid
+             * @description Responsible salesperson (employee). Omitted: the employee linked to the signed-in user, if any. Null: no salesperson.
+             */
+            seller_employee_id?: string | null;
+            sale_price: number;
+            /** Format: date */
+            contract_concluded_at?: string;
+            /** Format: date */
+            handed_over_at?: string;
+            buyer_is_consumer?: boolean;
+            /** @default false */
+            gewaehrleistung_shortened_negotiated: boolean;
+            gewaehrleistung_note?: string | null;
+            /** @description Voluntary Garantie duration in months. Omit or null for no Garantie block. */
+            garantie_months?: number | null;
+            garantie_terms?: string | null;
+        };
+        PatchVehicleSaleDto: {
+            customer_id?: string;
+            sale_price?: number;
+            /** @description Target site ID to retarget vehicle sale to (DRAFT only) */
+            site_id?: string;
+            /** @description Alias for site_id */
+            siteId?: string;
+            /** @description Expected site ID for optimistic concurrency checks */
+            expectedSiteId?: string;
+            /**
+             * Format: uuid
+             * @description Responsible salesperson (employee). Null clears it.
+             */
+            seller_employee_id?: string | null;
+            /** Format: date */
+            contract_concluded_at?: string | null;
+            /** Format: date */
+            handed_over_at?: string | null;
+            buyer_is_consumer?: boolean;
+            gewaehrleistung_shortened_negotiated?: boolean;
+            gewaehrleistung_note?: string | null;
+            /** @description Voluntary Garantie duration in months. Null removes the Garantie block (DRAFT only). */
+            garantie_months?: number | null;
+            garantie_terms?: string | null;
+        };
+        SetVehicleSaleMarginWaiverDto: {
+            waived: boolean;
+        };
+        ConfirmedTradeInDto: {
+            /** @description VIN of the confirmed trade-in vehicle. */
+            vin: string;
+            /** @description Confirmed trade-in value. */
+            allowance: number;
+        };
+        ConfirmedVehicleSaleDto: {
+            sale_price: number;
+            customer_id: string;
+            /** @description Null when the user confirmed a sale without a trade-in. */
+            trade_in: components["schemas"]["ConfirmedTradeInDto"] | null;
+        };
+        FinalizeVehicleSaleDto: {
+            /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
+            confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
+        };
+        /** @enum {string} */
+        VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
+        VehicleSaleTradeInReturnDto: {
+            vehicleLabel: string;
+            /** @enum {string|null} */
+            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+        };
+        VehicleSaleReversalStatusDto: {
+            saleId: string;
+            saleNumber: string;
+            vehicleId: string;
+            status: components["schemas"]["VehicleSaleStatus"];
+            eligible: boolean;
+            /** @enum {string|null} */
+            blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
+            tradeIn: components["schemas"]["VehicleSaleTradeInReturnDto"] | null;
+        };
+        ReverseVehicleSaleDto: {
+            /**
+             * @description What happens to the traded-in car; ignored without a trade-in (AUT-4418).
+             * @default KEEP
+             * @enum {string}
+             */
+            trade_in: "KEEP" | "RETURN";
+        };
+        UpsertVehicleSaleTradeInDto: {
+            /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
+            allowance: number;
+            /** @description VIN of the trade-in vehicle (17 characters). */
+            vin: string;
+            make: string;
+            model: string;
+            year: number;
+            mileage?: number;
+            /** Format: date */
+            first_registration_date?: string;
+            plate?: string;
+            color?: string;
+            /** @description Confirms that the known vehicle with this VIN is taken over although its data, owner, plate or mileage differ or it has open orders. */
+            confirm_stock_data_overwrite?: boolean;
+        };
+        CorrectGewaehrleistungSnapshotDto: {
+            reason: string;
+            /** Format: date */
+            contract_concluded_at?: string | null;
+            /** Format: date */
+            handed_over_at?: string | null;
+            buyer_is_consumer: boolean;
+            gewaehrleistung_shortened_negotiated: boolean;
+            gewaehrleistung_note?: string | null;
+        };
+        VehicleStockMarginRoleTotalsDto: {
+            count: number;
+            gross_margin_known_count: number;
+            gross_margin_unknown_count: number;
+            gross_margin_total: string;
+            gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            sale_price_average: string | null;
+            cost_basis_total: string;
+            cost_basis_average: string | null;
+            days_to_sell_average: string | null;
+        };
+        GewaehrleistungDueSiteDto: {
+            id: string;
+            name: string;
+        };
+        GewaehrleistungDueVehicleDto: {
+            id: string;
+            make: string;
+            model: string;
+            year: number;
+            vin: string | null;
+            plate: string | null;
+        };
+        GewaehrleistungDueCustomerDto: {
+            id: string;
+            /** @enum {string} */
+            type: "COMPANY" | "PRIVATE";
+            first_name: string | null;
+            last_name: string | null;
+            company_name: string | null;
+            email: string | null;
+            phone: string | null;
+        };
+        GewaehrleistungDueWorkOrderDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            scheduled_start_at: string | null;
+        };
+        GewaehrleistungDueListItemDto: {
+            id: string;
+            site: components["schemas"]["GewaehrleistungDueSiteDto"] | null;
+            sale_number: string;
+            vehicle_id: string;
+            customer_id: string;
+            /** Format: date */
+            handed_over_at: string | null;
+            /** Format: date */
+            gewaehrleistung_ends_on: string;
+            /** Format: date */
+            presumption_ends_on: string | null;
+            gewaehrleistung_rule_version: string | null;
+            /** @description Voluntary dealer guarantee in months from handover (not the legal Gewährleistung); null = none. */
+            garantie_months: number | null;
+            vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
+            customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+            follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
+            /**
+             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.
+             * @enum {string}
+             */
+            stand: "OPEN" | "IN_PROGRESS" | "DONE";
+            work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
+            /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
+            phone_consent_allowed: boolean;
+        };
+        GewaehrleistungDueListResponseDto: {
+            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        GewaehrleistungDueCursorPageResponseDto: {
+            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        VehicleStockAgeReportRowDto: {
+            id: string;
+            make: string;
+            model: string;
+            year: number;
+            vin: string | null;
+            plate: string | null;
+            /** @enum {string} */
+            inventory_role: "USED" | "NEW" | "DEMO";
+            /** @enum {string|null} */
+            stock_status: "IN_STOCK" | "RESERVED" | "IN_PREP" | null;
+            days_in_stock: number | null;
+            missing_stock_in_date: boolean;
+            stock_in_date: string | null;
+            /** @enum {string|null} */
+            age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
+            cost_basis: string;
+            asking_price: string | null;
+            /** @enum {string|null} */
+            asking_price_source: "LISTING" | "SALE_DRAFT" | null;
+            calculated_profit: string | null;
+            location: string | null;
+            site_id: string | null;
+        };
+        VehicleStockReportPaginationMetaDto: {
+            total: number;
+            page: number;
+            limit: number;
+            pageSize: number;
+            totalPages: number;
+            pageCount: number;
+        };
+        VehicleStockAgeReportTotalsDto: {
+            count: number;
+            cost_basis: string;
+            average_days_in_stock: number | null;
+            over_90_count: number;
+            over_90_cost_basis: string;
+            over_90_share_percent: number | null;
+        };
+        VehicleStockAgeReportSummaryDto: {
+            over_90_count: number;
+            over_90_cost_basis: string;
+            page_calculated_profit_total: string;
+            bucket_counts: {
+                [key: string]: number;
+            };
+            totals: components["schemas"]["VehicleStockAgeReportTotalsDto"];
+        };
+        VehicleStockAgeReportResponseDto: {
+            data: components["schemas"]["VehicleStockAgeReportRowDto"][];
+            meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
+            summary: components["schemas"]["VehicleStockAgeReportSummaryDto"];
+        };
+        VehicleStockMarginReportRowDto: {
+            id: string;
+            sale_number: string;
+            vehicle_id: string;
+            buyer_name: string;
+            make: string;
+            model: string;
+            year: number;
+            /** @enum {string|null} */
+            inventory_role: "USED" | "NEW" | "DEMO" | null;
+            invoice_id: string;
+            invoice_number: string | null;
+            /** @description Invoice date; on a credit note row the credit note date. */
+            invoice_date: string;
+            /** @description Set on a credit note minus row (negative amounts). */
+            credit_note_id: string | null;
+            credit_note_number: string | null;
+            credit_note_reversal?: boolean;
+            sale_price: string;
+            cost_basis_snapshot: string | null;
+            gross_margin_eur: string | null;
+            gross_margin_percent: string | null;
+            days_to_sell: number | null;
+            margin_taxed: boolean;
+            site_id: string | null;
+            seller_employee_id: string | null;
+            seller_name: string | null;
+        };
+        VehicleStockMarginSellerTotalsDto: {
+            seller_employee_id: string | null;
+            seller_name: string | null;
+            count: number;
+            gross_margin_known_count: number;
+            gross_margin_total: string;
+            sale_price_total: string;
+        };
+        VehicleStockMarginTaxSchemeTotalsDto: {
+            MARGIN: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+            STANDARD: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+        };
+        VehicleStockMarginReportTotalsDto: {
+            count: number;
+            gross_margin_known_count: number;
+            gross_margin_unknown_count: number;
+            gross_margin_total: string;
+            gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            sale_price_average: string | null;
+            cost_basis_total: string;
+            cost_basis_average: string | null;
+            days_to_sell_average: string | null;
+            by_inventory_role: {
+                [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
+            };
+            by_seller: components["schemas"]["VehicleStockMarginSellerTotalsDto"][];
+            by_tax_scheme: components["schemas"]["VehicleStockMarginTaxSchemeTotalsDto"];
+        };
+        VehicleStockMarginReportResponseDto: {
+            data: components["schemas"]["VehicleStockMarginReportRowDto"][];
+            meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
+            totals: components["schemas"]["VehicleStockMarginReportTotalsDto"];
+        };
+        VehicleMarginVatCorrectionRowDto: {
+            sale_id: string;
+            invoice_number: string | null;
+            /** Format: date-time */
+            invoice_date: string;
+            /** @description Gross sale price. */
+            sale_price: string;
+            purchase_price: string | null;
+            /** @description Margin VAT stored on the invoice. */
+            tax_old: string;
+            /** @description Margin VAT on sale minus purchase price; null without a purchase price. */
+            tax_new: string | null;
+            difference: string | null;
+            /** @description Part of an accounting export run. */
+            exported: boolean;
+        };
+        VehicleMarginVatCorrectionsResponseDto: {
+            data: components["schemas"]["VehicleMarginVatCorrectionRowDto"][];
+        };
+        PatchVehicleStockDto: {
+            /**
+             * Format: date
+             * @description Date of first registration (Erstzulassung)
+             */
+            first_registration_date?: string | null;
+            /** @description CO₂ emissions WLTP (g/km) */
+            co2_wltp_g_km?: number | null;
+            /** @description CO₂ emissions NEDC (g/km), optional legacy value */
+            co2_nedc_g_km?: number | null;
+            /** @description Type approval certificate number (Typenschein) */
+            typenschein_no?: string | null;
+            /**
+             * @description NoVA classification (values may expand in future releases)
+             * @enum {string|null}
+             */
+            nova_class?: "NOT_SET" | "STANDARD" | "ELECTRIC_EXEMPT" | "OTHER" | null;
+            /** @description Emission class (e.g. Euro 6d) */
+            emission_class?: string | null;
+            location_id?: Record<string, never> | null;
+            expectedLocationId?: string;
+            reserved_for_customer_id?: Record<string, never> | null;
+            /** @description Customer of the reservation the client saw; null or omitted = it saw none. A reservation write that no longer matches is refused with 409 VEHICLE_RESERVATION_CHANGED. */
+            expected_reserved_for_customer_id?: Record<string, never> | null;
+            /** @description `reserved_at` of the reservation the client saw; detects a newer reservation for the same customer. */
+            expected_reserved_at?: Record<string, never> | null;
+            /** @description Last day the reservation holds (YYYY-MM-DD). */
+            reserved_until?: Record<string, never> | null;
+            reservation_note?: Record<string, never> | null;
+            reservation_deposit?: Record<string, never> | null;
+            mileage?: number;
+            color?: string;
+            key_number?: string;
+            registration_certificate_no?: string;
+        };
+        MoveVehicleSiteDto: {
+            toSiteId: string;
+            toLocationId: string;
+            expectedLocationId: string;
+        };
+        /** @enum {string} */
+        BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
+        CreateVehicleCostDto: {
+            /** @description Net amount in EUR, at most two decimals */
+            amount: number;
+            category: components["schemas"]["BookableVehicleCostCategory"];
+            supplier?: string;
+            /** @description Receipt or invoice number */
+            documentReference?: string;
+            /**
+             * Format: date
+             * @description Defaults to today
+             */
+            postingDate?: string;
+            notes?: string;
+        };
+        VehicleMediaDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vehicleId: string;
+            /** Format: uuid */
+            siteId: string;
+            sortOrder: number;
+            isCover: boolean;
+            contentType: string;
+            width: number;
+            height: number;
+            contentSha256: string;
+            variants: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            createdByUserId: Record<string, never> | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ReorderVehicleMediaDto: {
+            /** @description Full ordered list of photo ids belonging to this vehicle (tenant-scoped). */
+            mediaIds: string[];
+        };
+        /** @enum {string} */
+        Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
+        Autoscout24DmsPushRequestDto: {
+            idempotency_key: string;
+            expected_revision: number;
+            action: components["schemas"]["Autoscout24DmsPushActionDto"];
+        };
+        /** @enum {string} */
+        VehicleListingDmsProvider: "AS24_DMS";
+        /** @enum {string} */
+        VehicleListingDmsSyncState: "NEVER_SYNCED" | "PENDING" | "SYNCED" | "FAILED" | "DEACTIVATION_PENDING" | "DEACTIVATED";
+        Autoscout24DmsPushResponseDto: {
+            channel_id: string;
+            provider: components["schemas"]["VehicleListingDmsProvider"];
+            sync_state: components["schemas"]["VehicleListingDmsSyncState"];
+            external_listing_id: Record<string, never> | null;
+            last_sync_at: Record<string, never> | null;
+            last_sync_error_code: Record<string, never> | null;
+            idempotent_replay: boolean;
         };
         HolderDto: {
             firstName: string;
@@ -30166,6 +30109,63 @@ export interface components {
             /** @example true */
             ok: boolean;
         };
+        GrossProfitPeriodDto: {
+            from: string;
+            to: string;
+        };
+        GrossProfitFiguresDto: {
+            /** @description Net revenue (same rules as revenue report). */
+            revenue: string;
+            cost: string | null;
+            gross_profit: string;
+            /** @description Of the revenue with a known cost. */
+            percent: string | null;
+            /** @description Revenue whose cost is unknown. */
+            revenue_without_cost: string;
+            sold_hours: string | null;
+        };
+        GrossProfitRowDto: {
+            /** @enum {string} */
+            row: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
+            current: components["schemas"]["GrossProfitFiguresDto"];
+            previous: components["schemas"]["GrossProfitFiguresDto"];
+        };
+        GrossProfitTotalDto: {
+            current: components["schemas"]["GrossProfitFiguresDto"];
+            previous: components["schemas"]["GrossProfitFiguresDto"];
+        };
+        GrossProfitImportedDto: {
+            /** @description Invoices and credit memos of the previous system; they carry no cost and are not in any figure. */
+            current: number;
+            previous: number;
+        };
+        GrossProfitDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "invoice" | "credit_note" | "credit_note_reversal";
+            number: string;
+            /** @description Document day (YYYY-MM-DD). */
+            date: string;
+            customer_name: string;
+            revenue: string;
+            cost: string | null;
+            gross_profit: string;
+            revenue_without_cost: string;
+        };
+        GrossProfitReportDto: {
+            month: string;
+            /** @enum {string} */
+            range: "month" | "ytd";
+            /** @description null: all sites */
+            site_id: string | null;
+            period: components["schemas"]["GrossProfitPeriodDto"];
+            previous_period: components["schemas"]["GrossProfitPeriodDto"];
+            rows: components["schemas"]["GrossProfitRowDto"][];
+            total: components["schemas"]["GrossProfitTotalDto"];
+            imported: components["schemas"]["GrossProfitImportedDto"];
+            /** @description Documents of the current period behind `row`. */
+            documents?: components["schemas"]["GrossProfitDocumentDto"][];
+        };
         CanonicalMigrationValidationIssueDto: {
             code: string;
             message: string;
@@ -36197,1185 +36197,6 @@ export interface operations {
             };
         };
     };
-    GrossProfitController_getReport: {
-        parameters: {
-            query?: {
-                /** @description Month (YYYY-MM); default: the current month at the site. */
-                month?: string;
-                range?: "month" | "ytd";
-                /** @description Also return the documents behind this row. */
-                row?: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
-                /** @description A site of the signed-in user, or ALL (default: active site). */
-                site_id?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GrossProfitReportDto"];
-                };
-            };
-        };
-    };
-    VehiclePurchaseController_findAll: {
-        parameters: {
-            query: {
-                limit: string;
-                page: string;
-                pageSize: string;
-                search: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateVehiclePurchaseDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_checkVin: {
-        parameters: {
-            query: {
-                vin: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_findOne: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_updateDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PatchVehiclePurchaseDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_addOpeningPrice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddVehiclePurchasePriceDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_confirmTaxBasis: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmVehiclePurchaseTaxDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_receive: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePurchaseController_getReversalStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiclePurchaseReversalStatusDto"];
-                };
-            };
-        };
-    };
-    VehiclePurchaseController_reverse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReverseVehiclePurchaseDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiclePurchaseReversalStatusDto"];
-                };
-            };
-        };
-    };
-    VehiclePurchaseController_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehiclePayableController_list: {
-        parameters: {
-            query?: {
-                page?: number;
-                pageSize?: number;
-                status?: "open" | "all";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiclePayablePageDto"];
-                };
-            };
-        };
-    };
-    VehiclePayableController_findOne: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
-                };
-            };
-        };
-    };
-    VehiclePayableController_pay: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordVehiclePayablePaymentDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
-                };
-            };
-        };
-    };
-    VehiclePayableController_cancelPayment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                paymentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CancelVehiclePayablePaymentDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
-                };
-            };
-        };
-    };
-    VehiclePayableController_downloadContract: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                    "image/jpeg": string;
-                    "image/png": string;
-                };
-            };
-        };
-    };
-    VehiclePayableController_uploadContract: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description PDF, JPG or PNG, at most 10 MB
-                     */
-                    file: string;
-                };
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateVehicleSaleDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_findOne: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_updateDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PatchVehicleSaleDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_setMarginWaiver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetVehicleSaleMarginWaiverDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_finalize: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FinalizeVehicleSaleDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_getReversalStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
-                };
-            };
-        };
-    };
-    VehicleSaleController_reverse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReverseVehicleSaleDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
-                };
-            };
-        };
-    };
-    VehicleSaleController_upsertTradeIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpsertVehicleSaleTradeInDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_removeTradeIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_correctGewaehrleistungSnapshot: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectGewaehrleistungSnapshotDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleSaleController_getKaufvertragPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    VehicleSaleController_generateKaufvertragPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleStockController_cappedCount: {
-        parameters: {
-            query: {
-                search: string;
-                stock_status: string;
-            };
-            header: {
-                "X-ACP-Scope-Context": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CappedListCountResponseDto"];
-                };
-            };
-        };
-    };
-    VehicleStockController_list: {
-        parameters: {
-            query?: {
-                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
-                cursor?: string;
-                limit?: number;
-                page?: number;
-                pageSize?: number;
-                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
-                pagination?: "offset" | "cursor";
-                search?: string;
-                sortDirection?: "asc" | "desc";
-                sortField?: string;
-                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED";
-            };
-            header?: {
-                /** @description Required in cursor mode (ADR-0038). */
-                "X-ACP-Scope-Context"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleStockController_stockAgeReport: {
-        parameters: {
-            query?: {
-                bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
-                inventory_role?: "USED" | "NEW" | "DEMO";
-                limit?: number;
-                page?: number;
-                /** @description Search in plate, VIN, make and model */
-                q?: string;
-                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
-                siteId?: string;
-                /** @description Sort as field:direction, e.g. cost_basis:desc */
-                sort?: "cost_basis:asc" | "cost_basis:desc" | "days_in_stock:asc" | "days_in_stock:desc" | "asking_price:asc" | "asking_price:desc";
-                stock_status?: "IN_STOCK" | "RESERVED" | "IN_PREP";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Paginated stock age report */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleStockAgeReportResponseDto"];
-                };
-            };
-        };
-    };
-    VehicleStockController_marginReport: {
-        parameters: {
-            query: {
-                from: string;
-                limit?: number;
-                page?: number;
-                /** @description Only sales of this salesperson (employee). */
-                sellerEmployeeId?: string;
-                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
-                siteId?: string;
-                /** @description Sort as field:direction, e.g. cost_basis:desc */
-                sort?: "invoice_date:asc" | "invoice_date:desc" | "gross_margin_eur:asc" | "gross_margin_eur:desc" | "gross_margin_percent:asc" | "gross_margin_percent:desc";
-                to: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Paginated vehicle margin report and totals */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleStockMarginReportResponseDto"];
-                };
-            };
-        };
-    };
-    VehicleStockController_marginVatCorrections: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleMarginVatCorrectionsResponseDto"];
-                };
-            };
-        };
-    };
-    VehicleStockController_gewaehrleistungDueCappedCount: {
-        parameters: {
-            query?: {
-                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
-                cursor?: string;
-                /** @description Required unless expiredWithinDays is set. */
-                endsWithinDays?: 30 | 60 | 90;
-                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
-                expiredWithinDays?: 30;
-                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
-                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
-                /** @description Cursor mode only. Default 50, maximum 100. */
-                limit?: string;
-                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
-                page?: number;
-                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
-                pageSize?: number;
-                pagination?: "offset" | "cursor";
-                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
-                siteId?: string;
-                sortDirection?: "asc" | "desc";
-                sortField?: "gewaehrleistung_ends_on";
-            };
-            header: {
-                "X-ACP-Scope-Context": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CappedListCountResponseDto"];
-                };
-            };
-        };
-    };
-    VehicleStockController_gewaehrleistungDue: {
-        parameters: {
-            query?: {
-                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
-                cursor?: string;
-                /** @description Required unless expiredWithinDays is set. */
-                endsWithinDays?: 30 | 60 | 90;
-                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
-                expiredWithinDays?: 30;
-                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
-                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
-                /** @description Cursor mode only. Default 50, maximum 100. */
-                limit?: string;
-                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
-                page?: number;
-                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
-                pageSize?: number;
-                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
-                pagination?: "offset" | "cursor";
-                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
-                siteId?: string;
-                sortDirection?: "asc" | "desc";
-                sortField?: "gewaehrleistung_ends_on";
-            };
-            header?: {
-                /** @description Required in cursor mode (ADR-0038). */
-                "X-ACP-Scope-Context"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GewaehrleistungDueListResponseDto"] | components["schemas"]["GewaehrleistungDueCursorPageResponseDto"];
-                };
-            };
-        };
-    };
-    VehicleStockController_detail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleStockController_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PatchVehicleStockDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleStockController_moveSite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MoveVehicleSiteDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleStockController_createCost: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateVehicleCostDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleStockController_reverseCost: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entryId: string;
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    VehicleMediaController_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleMediaDto"][];
-                };
-            };
-        };
-    };
-    VehicleMediaController_upload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleMediaDto"];
-                };
-            };
-        };
-    };
-    VehicleMediaController_content: {
-        parameters: {
-            query?: {
-                variant?: "thumbnail";
-            };
-            header?: never;
-            path: {
-                photoId: string;
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": string;
-                };
-            };
-        };
-    };
-    VehicleMediaController_reorder: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReorderVehicleMediaDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleMediaDto"][];
-                };
-            };
-        };
-    };
-    VehicleMediaController_setCover: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                photoId: string;
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleMediaDto"];
-                };
-            };
-        };
-    };
-    VehicleMediaController_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                photoId: string;
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Autoscout24DmsPushController_push: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                vehicleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Autoscout24DmsPushRequestDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Autoscout24DmsPushResponseDto"];
-                };
-            };
-        };
-    };
     LegacyOpenItemController_closurePreview: {
         parameters: {
             query?: never;
@@ -42051,6 +40872,1158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerDriverRecordDto"];
+                };
+            };
+        };
+    };
+    VehiclePurchaseController_findAll: {
+        parameters: {
+            query: {
+                limit: string;
+                page: string;
+                pageSize: string;
+                search: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehiclePurchaseDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_checkVin: {
+        parameters: {
+            query: {
+                vin: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_updateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchVehiclePurchaseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_addOpeningPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddVehiclePurchasePriceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_confirmTaxBasis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmVehiclePurchaseTaxDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePurchaseController_getReversalStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePurchaseReversalStatusDto"];
+                };
+            };
+        };
+    };
+    VehiclePurchaseController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseVehiclePurchaseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePurchaseReversalStatusDto"];
+                };
+            };
+        };
+    };
+    VehiclePurchaseController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePayableController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "open" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayablePageDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehiclePayablePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_cancelPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehiclePayablePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_downloadContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    VehiclePayableController_uploadContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleSaleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_updateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchVehicleSaleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_setMarginWaiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehicleSaleMarginWaiverDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_finalize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeVehicleSaleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_getReversalStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
+                };
+            };
+        };
+    };
+    VehicleSaleController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseVehicleSaleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleReversalStatusDto"];
+                };
+            };
+        };
+    };
+    VehicleSaleController_upsertTradeIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertVehicleSaleTradeInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_removeTradeIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_correctGewaehrleistungSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectGewaehrleistungSnapshotDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_getKaufvertragPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    VehicleSaleController_generateKaufvertragPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_cappedCount: {
+        parameters: {
+            query: {
+                search: string;
+                stock_status: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                limit?: number;
+                page?: number;
+                pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: string;
+                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_stockAgeReport: {
+        parameters: {
+            query?: {
+                bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
+                inventory_role?: "USED" | "NEW" | "DEMO";
+                limit?: number;
+                page?: number;
+                /** @description Search in plate, VIN, make and model */
+                q?: string;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
+                /** @description Sort as field:direction, e.g. cost_basis:desc */
+                sort?: "cost_basis:asc" | "cost_basis:desc" | "days_in_stock:asc" | "days_in_stock:desc" | "asking_price:asc" | "asking_price:desc";
+                stock_status?: "IN_STOCK" | "RESERVED" | "IN_PREP";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated stock age report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleStockAgeReportResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_marginReport: {
+        parameters: {
+            query: {
+                from: string;
+                limit?: number;
+                page?: number;
+                /** @description Only sales of this salesperson (employee). */
+                sellerEmployeeId?: string;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
+                /** @description Sort as field:direction, e.g. cost_basis:desc */
+                sort?: "invoice_date:asc" | "invoice_date:desc" | "gross_margin_eur:asc" | "gross_margin_eur:desc" | "gross_margin_percent:asc" | "gross_margin_percent:desc";
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated vehicle margin report and totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleStockMarginReportResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_marginVatCorrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMarginVatCorrectionsResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_gewaehrleistungDueCappedCount: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                page?: number;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "gewaehrleistung_ends_on";
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_gewaehrleistungDue: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Required unless expiredWithinDays is set. */
+                endsWithinDays?: 30 | 60 | 90;
+                /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
+                expiredWithinDays?: 30;
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                page?: number;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
+                /** @description Site of the sale: a site id the caller may use, or ALL for every authorized site. Default: the active site. */
+                siteId?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "gewaehrleistung_ends_on";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GewaehrleistungDueListResponseDto"] | components["schemas"]["GewaehrleistungDueCursorPageResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchVehicleStockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_moveSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveVehicleSiteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_createCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleCostDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleStockController_reverseCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleMediaController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMediaDto"][];
+                };
+            };
+        };
+    };
+    VehicleMediaController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMediaDto"];
+                };
+            };
+        };
+    };
+    VehicleMediaController_content: {
+        parameters: {
+            query?: {
+                variant?: "thumbnail";
+            };
+            header?: never;
+            path: {
+                photoId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    VehicleMediaController_reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderVehicleMediaDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMediaDto"][];
+                };
+            };
+        };
+    };
+    VehicleMediaController_setCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photoId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMediaDto"];
+                };
+            };
+        };
+    };
+    VehicleMediaController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photoId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Autoscout24DmsPushController_push: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Autoscout24DmsPushRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Autoscout24DmsPushResponseDto"];
                 };
             };
         };
@@ -54010,6 +53983,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GrossProfitController_getReport: {
+        parameters: {
+            query?: {
+                /** @description Month (YYYY-MM); default: the current month at the site. */
+                month?: string;
+                range?: "month" | "ytd";
+                /** @description Also return the documents behind this row. */
+                row?: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
+                /** @description A site of the signed-in user, or ALL (default: active site). */
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrossProfitReportDto"];
+                };
             };
         };
     };
