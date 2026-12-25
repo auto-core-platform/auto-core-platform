@@ -126,6 +126,20 @@ flowchart TD
 2. **Vendor Article Mapping (`vendor_article_no`)**: Secondary match. Looks up existing `VendorArticle` mappings for `(tenant_id, vendor_id, supplier_article_no)`.
 3. **SKU (`sku`)**: Tertiary fallback. Matches `supplier_article_no` against `CatalogItem.sku` (case-insensitive).
 
+### Main Supplier of a Part
+A part has one main supplier, the supplier of its make: an active `Vendor` whose `supportedBrands` contain the part's `brand_id`. Only its list changes `CatalogItem.cost_price` and `retail_price`. An invoice or list of another supplier never changes them silently.
+
+| Situation | Row writes the part's prices |
+|-----------|------------------------------|
+| The importing vendor carries the part's brand | yes |
+| Only other active vendors carry the brand | **no**, only the supplier article |
+| No active vendor carries the brand, or the part has no brand | yes (no main supplier) |
+| Upload option `use_as_part_price` ("also use as the part's price") | yes |
+
+If several active vendors carry the same brand, each of them counts as the make's supplier. A row that writes only the supplier article (`price_scope = SUPPLIER_ONLY`) is `UPDATE` when the article's part, last cost or last RRP differ, else `SKIP`. It has no price jump or loss check, because the part keeps its prices. The dry run counts these rows as `supplier_offer_only`. The match order and new-part creation are unchanged.
+
+For undo, such a row stores a `CatalogPriceHistory` entry with all four prices `null`. Undo restores the supplier article and leaves the part untouched; MCP price history omits these entries.
+
 ### Duplicate Article Detection
 If the same `supplier_article_no` appears multiple times within a single CSV file, the second and subsequent occurrences are marked as `ERROR` (`DUPLICATE_ARTICLE_NO_IN_FILE`) referencing the line number of the initial entry.
 
@@ -205,7 +219,7 @@ Applying a supplier price list job (`POST /api/imports/:id/apply`) is chunked, n
 
 Each applied row writes the following within its own transaction:
 
-1. **Catalog Price Updates**:
+1. **Catalog Price Updates** (only when the row may set the part's prices, see "Main Supplier of a Part"):
    - When cost or retail price changed, updates `CatalogItem.cost_price` and `CatalogItem.retail_price`.
    - In that case, inserts a `CatalogPriceHistory` record containing `old_cost`, `new_cost`, `old_retail`, `new_retail`, and `import_job_id`.
 2. **Vendor Article Mapping Upsert**:
@@ -267,6 +281,7 @@ All endpoints require authentication and active tenant membership. Modifying mar
 
 - **Pure Engine Tests**: `apps/core-api/src/margin-rule/retail-from-cost.util.spec.ts` (100% coverage of rounding strategies, cost brackets, RRP fallback, and precedence order).
 - **Number Parsing Tests**: `apps/core-api/src/import/number-parse.util.spec.ts` (German decimal commas, thousand separators, negative numbers, invalid inputs).
+- **Main Supplier Tests**: `apps/core-api/src/import/supplier-price-list-main-supplier.spec.ts` and `apps/core-api/test/supplier-price-list-main-supplier.e2e-spec.ts` (two suppliers in both orders, preview counts, "also use as the part's price", undo).
 - **Import Logic Tests**: `apps/core-api/src/import/supplier-price-list-import.logic.spec.ts` (3-tier matching cascade, action determination, in-file duplicate detection, price jump warnings).
 - **E2E Integration Suite**: `apps/core-api/test/supplier-price-list-import.e2e-spec.ts`:
   - 5,000-row CSV fixture benchmark completing dry run under 5 seconds.
