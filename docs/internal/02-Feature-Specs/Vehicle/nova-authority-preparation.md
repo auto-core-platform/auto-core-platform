@@ -490,7 +490,7 @@ No new agent action. Do not register a filing tool.
 
 ### Backend
 
-The follow-up loads the three JSON files under `docs/internal/02-Feature-Specs/Vehicles/fixtures/nova-authority-preparation/`.
+The follow-up loads the three JSON files under `docs/internal/02-Feature-Specs/Vehicle/fixtures/nova-authority-preparation/`.
 
 - `ready-factor-one` asserts all 77 `expect.fields` values, `READY_FOR_REVIEW`, warning `legal_entity_tax_number_not_used`, check `UNKNOWN`, and `documentSiteId` equal to the vehicle site rather than `sessionSiteId`. Money uses `roundMoneyEuro` on both sides. Confirmed amount is 2650.
 - `scaled-wertentwicklung` asserts malus 200, Abzug 175, Rechtslage `01.01.2024 - 31.12.2024`, and amount 2625.

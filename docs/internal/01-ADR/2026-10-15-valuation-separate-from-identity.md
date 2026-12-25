@@ -73,9 +73,9 @@ Pragmatic mode is enabled for ADR creation.
 
 ## References
 
-- [vehicle-nationalcode-valuation.md](../02-Feature-Specs/Vehicles/vehicle-nationalcode-valuation.md)
+- [vehicle-nationalcode-valuation.md](../02-Feature-Specs/Vehicle/vehicle-nationalcode-valuation.md)
 - [ADR-0021](2026-08-28-vehicle-intelligence-catalog-providers.md)
-- [registration-document-intake.md](../02-Feature-Specs/Vehicles/registration-document-intake.md)
+- [registration-document-intake.md](../02-Feature-Specs/Vehicle/registration-document-intake.md)
 
 ---
 

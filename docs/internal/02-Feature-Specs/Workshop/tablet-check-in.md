@@ -214,4 +214,4 @@ These are future implementation requirements. No local tests were run for this d
 - Epic [AUT-552](https://linear.app/auto-core-platform/issue/AUT-552), spec [AUT-385](https://linear.app/auto-core-platform/issue/AUT-385); scope limited to this spec. Implementation children already Backlog except AUT-554 Todo at inspection time.
 - [Customer communication and approvals](customer-communication-and-approvals.md) and [ADR-0025](../../01-ADR/2026-10-02-customer-communication-and-approvals.md).
 - [ADR-0007 async PDF](../../01-ADR/2026-04-12-async-pdf-pipeline.md), [ADR-0024 branding](../../01-ADR/2026-09-27-legal-entity-document-branding.md), ADR-0022 operational site rules in repository AGENTS.md.
-- [Registration intake spec](../Vehicles/registration-document-intake.md); existing `docs/deletion-policy.md` and `tools/tenant-restore/`.
+- [Registration intake spec](../Vehicle/registration-document-intake.md); existing `docs/deletion-policy.md` and `tools/tenant-restore/`.
