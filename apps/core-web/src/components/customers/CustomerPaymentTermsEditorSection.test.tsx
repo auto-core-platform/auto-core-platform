@@ -72,6 +72,22 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  it('saves "sofort" although the hidden days are wrong, and keeps the stored days (AUT-4520)', async () => {
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={30} text={null} mode="IMMEDIATE" />)
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+
+    cleanup()
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={400} text={null} mode="IMMEDIATE" />)
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(update).toHaveBeenLastCalledWith({
+      id: 'cust-1',
+      data: { payment_terms_days: 400, payment_terms_text: null, payment_mode: 'IMMEDIATE', credit_limit: null },
+    })
+  })
+
   it.each(['OWNER', 'ACCOUNTING'] as const)('lets %s save through the payment-terms route', async (role) => {
     session.role = role
     render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} />)

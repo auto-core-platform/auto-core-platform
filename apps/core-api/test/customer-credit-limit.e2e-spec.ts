@@ -298,7 +298,12 @@ describe('Customer payment mode and credit limit (e2e, AUT-4520)', () => {
       },
     });
     expect(audit.actor_user_id).toBeTruthy();
-    expect(audit.after).toMatchObject({ limit: '500.00' });
+    expect(audit.after).toMatchObject({
+      reason: 'Stammkunde, Zahlung zugesagt',
+      limit: '500.00',
+      used: '360.00',
+      documentAmount: '180.00',
+    });
 
     // Handover of the goods warns again, without counting the order twice.
     await patchOrder(order, { status: 'IN_PROGRESS' }).expect(200);
@@ -311,6 +316,40 @@ describe('Customer payment mode and credit limit (e2e, AUT-4520)', () => {
       documentAmount: '180.00',
       currency: 'EUR',
     });
+  });
+
+  it('WHEN a draft order above the limit is invoiced directly THEN it needs a reason, which is logged', async () => {
+    const id = await newCustomer({
+      payment_mode: 'ON_ACCOUNT',
+      credit_limit: 100,
+    });
+    const order = await createOrder(id, 150);
+    const invoice = (body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/sales-orders/${order}/create-invoice`)
+        .set('Authorization', adminBearer)
+        .send(body);
+
+    const warned = await invoice({}).expect(409);
+    expect(warned.body).toMatchObject({
+      code: 'CUSTOMER_CREDIT_LIMIT_EXCEEDED',
+      params: { limit: '100.00', used: '0.00', documentAmount: '180.00' },
+    });
+    const untouched = await prisma.salesOrder.findFirstOrThrow({
+      where: { id: order, tenant_id: tenant.tenantId },
+      include: { invoice: true },
+    });
+    expect(untouched).toMatchObject({ status: 'DRAFT', invoice: null });
+
+    await invoice({ creditLimitReason: 'Barzahlung an der Kasse' }).expect(201);
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: {
+        tenant_id: tenant.tenantId,
+        entity_id: order,
+        source: 'credit_limit_override',
+      },
+    });
+    expect(audit.after).toMatchObject({ reason: 'Barzahlung an der Kasse' });
   });
 
   it('WHEN a workshop order is open for the payer THEN it counts, although someone else drives the car', async () => {

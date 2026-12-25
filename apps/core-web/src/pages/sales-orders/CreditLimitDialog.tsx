@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useAdvanceSalesOrderStatus } from '@/api/sales-orders'
+import { useAdvanceSalesOrderStatus, useCreateInvoiceFromOrder } from '@/api/sales-orders'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
+import { requestInvoiceDraftEditorNavigation } from '@/pages/sales/invoice-draft-editor-navigation'
 import { setCreditLimitWarning, useCreditLimitWarning, type CreditLimitWarning } from './credit-limit-warning-store'
 
 const REASON_MAX = 500
@@ -22,6 +23,7 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
   const reasonHintId = useId()
   const [reason, setReason] = useState('')
   const advance = useAdvanceSalesOrderStatus()
+  const createInvoice = useCreateInvoiceFromOrder()
   const missingReason = reason.trim() === '' ? t('orders.creditLimit.reasonRequired') : null
   const amounts = [
     ['limit', warning.limit],
@@ -29,10 +31,23 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
     ['document', warning.documentAmount],
   ] as const
 
+  /** Repeats the refused step with the reason. */
+  const goOn = async () => {
+    const { orderId, status } = warning
+    const creditLimitReason = reason.trim()
+    if (status) {
+      await advance.mutateAsync({ orderId, status, creditLimitReason })
+      toast.success(t('orders.detail.advance.done'))
+    } else {
+      const invoice = await createInvoice.mutateAsync({ orderId, creditLimitReason })
+      toast.success(t('orders.detail.invoiceDraftCreated'))
+      requestInvoiceDraftEditorNavigation(invoice.id)
+    }
+  }
+
   const submit = async () => {
     try {
-      await advance.mutateAsync({ orderId: warning.orderId, status: warning.status, creditLimitReason: reason.trim() })
-      toast.success(t('orders.detail.advance.done'))
+      await goOn()
       onClose()
     } catch (error: unknown) {
       toast.error(translateSalesApiError(t, error, 'errors.generic'))
@@ -72,7 +87,7 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
         </Button>
         <div className="flex flex-col gap-1 sm:items-end">
           <SubmitButtonPending
-            pending={advance.isPending}
+            pending={advance.isPending || createInvoice.isPending}
             label={t('orders.creditLimit.submit')}
             className="max-sm:min-h-11"
             disabled={missingReason !== null}

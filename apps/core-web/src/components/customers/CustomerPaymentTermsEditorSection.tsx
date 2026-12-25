@@ -85,7 +85,8 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit }: Paym
 
   const handleSave = async () => {
     const invalid = validatePaymentTermsDays(daysValue)
-    if (invalid) {
+    // "Sofort" hides the days, so a wrong entry there neither blocks the save nor is sent (AUT-4520).
+    if (invalid && modeValue !== 'IMMEDIATE') {
       setError(
         t(`dialog.paymentTerms.errors.${invalid}`, {
           max: CUSTOMER_PAYMENT_TERMS_MAX_DAYS,
@@ -103,7 +104,7 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit }: Paym
       await updateTerms.mutateAsync({
         id: customerId,
         data: {
-          payment_terms_days: toPaymentTermsDays(daysValue, true),
+          payment_terms_days: invalid ? (days ?? null) : toPaymentTermsDays(daysValue, true),
           payment_terms_text: toPaymentTermsText(textValue, true),
           payment_mode: modeValue,
           credit_limit: toCreditLimit(limitValue, true),

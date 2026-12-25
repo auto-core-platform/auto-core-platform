@@ -444,13 +444,10 @@ export class SalesOrderService {
     const lockOrderSites =
       isRetargeting || statusChanging ? lockSitesAndAssertActive : lockSites;
 
-    const actorUserId = updateDto.creditLimitReason
-      ? await findActorUserId({
-          prisma: this.prisma,
-          tenantContext: this.tenantContext,
-          tenantId,
-        })
-      : null;
+    const actorUserId = await this.findCreditOverrideActor(
+      tenantId,
+      updateDto.creditLimitReason,
+    );
 
     return this.prisma.$transaction(async (tx) => {
       // Sites before the order row, the order invoice finalization takes them in. Every edit takes
@@ -530,7 +527,18 @@ export class SalesOrderService {
     });
   }
 
-  async createInvoiceFromOrder(orderId: string) {
+  /** Only an override of the credit limit is logged with its actor (AUT-4520). */
+  private async findCreditOverrideActor(tenantId: string, reason?: string) {
+    return reason
+      ? findActorUserId({
+          prisma: this.prisma,
+          tenantContext: this.tenantContext,
+          tenantId,
+        })
+      : null;
+  }
+
+  async createInvoiceFromOrder(orderId: string, creditLimitReason?: string) {
     const tenantId = await this.tenantContext.getTenantId();
     // Validate transaction date against lock period
     await this.financeService.validateTransactionDate(new Date());
@@ -557,12 +565,26 @@ export class SalesOrderService {
       order.site_id,
       'Sales order site ownership is required',
     );
+    const actorUserId = await this.findCreditOverrideActor(
+      tenantId,
+      creditLimitReason,
+    );
     try {
       return await this.prisma.$transaction((tx) =>
         createDraftInvoiceFromOrder(tx, {
           tenantId,
           siteId,
           orderId: order.id,
+          assertCreditLimit: () =>
+            assertSalesOrderCreditAcknowledged({
+              tx,
+              tenantId,
+              salesOrderId: order.id,
+              nextStatus: SalesOrderStatus.COMPLETED,
+              reason: creditLimitReason,
+              actorUserId,
+              auditService: this.auditService,
+            }),
         }),
       );
     } catch (error) {

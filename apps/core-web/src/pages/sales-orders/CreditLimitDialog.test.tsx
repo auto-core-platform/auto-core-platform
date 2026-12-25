@@ -2,12 +2,20 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { CreditLimitDialog } from './CreditLimitDialog'
-import { setCreditLimitWarning } from './credit-limit-warning-store'
+import { openCreditLimitWarning, setCreditLimitWarning } from './credit-limit-warning-store'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 
 const mutateAsync = vi.fn()
 const toastError = vi.fn()
-vi.mock('@/api/sales-orders', () => ({ useAdvanceSalesOrderStatus: () => ({ mutateAsync, isPending: false }) }))
+const createInvoice = vi.fn()
+const openDraft = vi.fn()
+vi.mock('@/api/sales-orders', () => ({
+  useAdvanceSalesOrderStatus: () => ({ mutateAsync, isPending: false }),
+  useCreateInvoiceFromOrder: () => ({ mutateAsync: createInvoice, isPending: false }),
+}))
+vi.mock('@/pages/sales/invoice-draft-editor-navigation', () => ({
+  requestInvoiceDraftEditorNavigation: (id: string) => openDraft(id),
+}))
 vi.mock('sonner', () => ({ toast: { error: (message: string) => toastError(message), success: vi.fn() } }))
 
 const overLimit = Object.assign(new Error('over'), {
@@ -67,6 +75,20 @@ describe('CreditLimitDialog (AUT-4520)', () => {
 
     await waitFor(() => expect(screen.queryByTestId('credit-limit-dialog')).not.toBeInTheDocument())
     expect(mutateAsync).toHaveBeenLastCalledWith({ orderId: 'so-1', status: 'CONFIRMED', creditLimitReason: 'Chef sagt ja' })
+  })
+
+  it('repeats a refused "create invoice" with the reason and opens the draft', async () => {
+    render(<CreditLimitDialog />)
+    act(() => void openCreditLimitWarning(overLimit, { orderId: 'so-1' }))
+    await screen.findByTestId('credit-limit-dialog')
+    createInvoice.mockResolvedValueOnce({ id: 'inv-1' })
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Barzahlung' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Trotzdem fortfahren' }))
+
+    await waitFor(() => expect(openDraft).toHaveBeenCalledWith('inv-1'))
+    expect(createInvoice).toHaveBeenCalledWith({ orderId: 'so-1', creditLimitReason: 'Barzahlung' })
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('stays open and shows the error when the second try fails', async () => {

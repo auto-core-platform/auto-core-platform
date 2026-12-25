@@ -12908,6 +12908,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesOrderInvoiceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -58119,6 +58129,15 @@
         "required": [
           "released_quantity"
         ]
+      },
+      "CreateSalesOrderInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "creditLimitReason": {
+            "type": "string",
+            "description": "AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged."
+          }
+        }
       },
       "PublicEstimateDecision": {
         "type": "string",

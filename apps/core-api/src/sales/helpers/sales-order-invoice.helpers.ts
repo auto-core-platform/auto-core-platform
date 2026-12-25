@@ -42,12 +42,6 @@ export function orderHasNoItems() {
   });
 }
 
-/**
- * Holds the order row until the transaction ends, so "create invoice" and an
- * order change run one after the other; every statement after it sees what the
- * previous holder committed. It leaves `updatedAt`, the order version, as is.
- * Callers that need the site lock take it first (finalization's lock order).
- */
 type TotalledItem = Parameters<typeof loanerFeeGrossUnitPrices>[0][number] &
   Pick<
     SalesOrderItem,
@@ -77,6 +71,12 @@ export function salesOrderTotals(
   );
 }
 
+/**
+ * Holds the order row until the transaction ends, so "create invoice" and an
+ * order change run one after the other; every statement after it sees what the
+ * previous holder committed. It leaves `updatedAt`, the order version, as is.
+ * Callers that need the site lock take it first (finalization's lock order).
+ */
 export async function lockSalesOrderRow(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -115,7 +115,13 @@ export async function assertNotInvoicedMeanwhile(
 /** Locks the order, reads it, and writes the draft invoice from exactly that state. */
 export async function createDraftInvoiceFromOrder(
   tx: Prisma.TransactionClient,
-  params: { tenantId: string; siteId: string; orderId: string },
+  params: {
+    tenantId: string;
+    siteId: string;
+    orderId: string;
+    /** AUT-4520: runs while the invoice still skips the handover step of the order. */
+    assertCreditLimit: () => Promise<void>;
+  },
 ) {
   const { tenantId, siteId, orderId } = params;
   // The invoice insert needs the site row, so the site is locked before the order.
@@ -152,6 +158,9 @@ export async function createDraftInvoiceFromOrder(
   }
 
   await ensureSalesOrderInvoiceable(tx, tenantId, siteId, orderId);
+  if (order.status !== SalesOrderStatus.COMPLETED) {
+    await params.assertCreditLimit();
+  }
 
   // The line's revenue group: its catalog group, else the default group for manual lines (AUT-2595).
   const defaultGroups = await loadDefaultRevenueGroups(tx, tenantId);

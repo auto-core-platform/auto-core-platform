@@ -18222,6 +18222,10 @@ export interface components {
             /** @example 3.000 */
             released_quantity: string;
         };
+        CreateSalesOrderInvoiceDto: {
+            /** @description AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged. */
+            creditLimitReason?: string;
+        };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
         PublicEstimateDecisionDto: {
@@ -36998,7 +37002,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSalesOrderInvoiceDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
