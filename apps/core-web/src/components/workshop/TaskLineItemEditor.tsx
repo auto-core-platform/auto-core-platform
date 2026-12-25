@@ -861,9 +861,9 @@ export function TaskLineItemEditor({
               ref={qtyInputRef}
               {...qtyInputProps}
               onKeyDown={handleQtyKeyDown}
-              aria-label={tw(freeTextPrice.isLabor ? 'taskLineEditor.newHoursAria' : 'taskLineEditor.newQtyAria')}
+              aria-label={tw(freeTextPrice.qtyKeys.aria)}
               inputMode='decimal'
-              placeholder={tw(freeTextPrice.isLabor ? 'taskLineEditor.hoursPlaceholder' : 'taskLineEditor.qtyPlaceholder')}
+              placeholder={tw(freeTextPrice.qtyKeys.placeholder)}
               className='h-8 text-xs text-right'
               disabled={!stagedLineItem}
             />
@@ -885,7 +885,7 @@ export function TaskLineItemEditor({
             stagedLabel={stagedLineItem?.label ?? null}
           />
           <LaborTimeChoice draft={stagedLineItem} onChoose={chooseLaborTime} />
-          <StagedLaborHint draft={freeTextPrice.hint ? freeTextPrice : stagedLineItem} />
+          <StagedLaborHint draft={freeTextPrice.hintDraft} />
         </div>
       )}
 

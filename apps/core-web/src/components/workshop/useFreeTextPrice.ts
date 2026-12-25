@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useCustomerLaborRate } from '@/api/labor'
-import type { LaborResolveContext } from './labor-resolution'
+import type { LaborResolveContext, LaborResolvedHint } from './labor-resolution'
 import { validateLineNumber, type LineNumberError } from './line-number-input'
 
 export const NEW_PRICE_ERROR_ID = 'task-line-new-price-error'
@@ -8,6 +8,7 @@ export const NEW_PRICE_ERROR_ID = 'task-line-new-price-error'
 interface StagedFreeText {
   type: string
   isFreeText?: boolean
+  hint?: LaborResolvedHint | null
 }
 
 /**
@@ -50,8 +51,12 @@ export function useFreeTextPrice(staged: StagedFreeText | null, context: LaborRe
   }
 
   const missingRate = isLabor && !text.trim()
-  /** Set while the shown rate is the price group's, so the page can say where it comes from. */
-  const hint = typed === null && defaultRate !== null ? ('priceGroup' as const) : null
+  /** While the shown rate is the price group's, the line under the entry says so. */
+  const hintDraft = typed === null && defaultRate !== null ? { hint: 'priceGroup' as const } : staged
+  /** A free-text labor line takes its quantity in hours. */
+  const qtyKeys = isLabor
+    ? ({ aria: 'taskLineEditor.newHoursAria', placeholder: 'taskLineEditor.hoursPlaceholder' } as const)
+    : ({ aria: 'taskLineEditor.newQtyAria', placeholder: 'taskLineEditor.qtyPlaceholder' } as const)
 
-  return [{ text, error, isLabor, missingRate, hint, start, resolve, change }, inputRef] as const
+  return [{ text, error, isLabor, missingRate, hintDraft, qtyKeys, start, resolve, change }, inputRef] as const
 }
