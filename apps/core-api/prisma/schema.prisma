@@ -3662,6 +3662,8 @@ model VehiclePurchase {
   received_at                 DateTime?
   // Vehicle.customer_id that the stock intake cleared; the cancellation gives it back (AUT-3576).
   previous_owner_customer_id  String?
+  // Vehicle.plate before the stock intake; the cancellation gives it back (AUT-4446).
+  previous_plate              String?
   ledger_entries              VehicleLedgerEntry[]
   trade_in_sales              VehicleSale[]                  @relation("VehicleSaleTradeIn")
   equipmentSelections         VehicleEquipmentSelection[]

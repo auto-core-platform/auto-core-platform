@@ -21469,6 +21469,8 @@ export interface components {
             eligible: boolean;
             /** @enum {string|null} */
             blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
+            /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
+            plateNotRestored?: string;
         };
         ReverseVehiclePurchaseDto: {
             /** @description Why the purchase is cancelled. */

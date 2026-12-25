@@ -28,8 +28,14 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
-import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
-import { VEHICLE_IDENTITY_RESET } from '../vehicle/vehicle-identity.util.js';
+import {
+  normalizePlate,
+  withPlateNormalized,
+} from '../vehicle/vehicle-plate.util.js';
+import {
+  VEHICLE_IDENTITY_RESET,
+  normalizeVehicleIdentityValue,
+} from '../vehicle/vehicle-identity.util.js';
 import { deactivateVehicleListingsOnSale } from '../vehicle/listing/vehicle-listing-sale-deactivate.js';
 import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-listing-push.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
@@ -119,25 +125,36 @@ export class VehiclePurchaseReversalService {
     reason: string,
   ): Promise<VehiclePurchaseReversalStatusDto> {
     const { tenantId, siteId } = await this.scope();
-    const stockCycle = await this.prisma.$transaction(async (tx) => {
-      const found = await this.load(tx, id, tenantId, siteId);
-      const persistedSiteId = assertPersistedSiteId(
-        found.site_id,
-        'Vehicle purchase site ownership is required',
-      );
-      await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
-      const purchase = await this.load(tx, id, tenantId, siteId);
-      const blocked = await this.findRuleBlock(tx, purchase, tenantId);
-      if (blocked) {
-        throw blockedException(blocked);
-      }
-      // Throws FISCAL_PERIOD_LOCKED; the counter booking itself is checked again by the ledger.
-      if (!isOpeningBalance(purchase)) {
-        await this.finance.validateTransactionDate(purchase.received_at!, tx);
-      }
-      await this.applyReversal(tx, purchase, tenantId, persistedSiteId, reason);
-      return { siteId: persistedSiteId, vehicleId: purchase.vehicle!.id };
-    });
+    const { plateNotRestored, ...stockCycle } = await this.prisma.$transaction(
+      async (tx) => {
+        const found = await this.load(tx, id, tenantId, siteId);
+        const persistedSiteId = assertPersistedSiteId(
+          found.site_id,
+          'Vehicle purchase site ownership is required',
+        );
+        await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
+        const purchase = await this.load(tx, id, tenantId, siteId);
+        const blocked = await this.findRuleBlock(tx, purchase, tenantId);
+        if (blocked) {
+          throw blockedException(blocked);
+        }
+        // Throws FISCAL_PERIOD_LOCKED; the counter booking itself is checked again by the ledger.
+        if (!isOpeningBalance(purchase)) {
+          await this.finance.validateTransactionDate(purchase.received_at!, tx);
+        }
+        return {
+          siteId: persistedSiteId,
+          vehicleId: purchase.vehicle!.id,
+          plateNotRestored: await this.applyReversal(
+            tx,
+            purchase,
+            tenantId,
+            persistedSiteId,
+            reason,
+          ),
+        };
+      },
+    );
     await this.autoscout24DmsPush
       .deactivateAfterVehicleSale({
         tenantId,
@@ -146,7 +163,8 @@ export class VehiclePurchaseReversalService {
         stockPurchaseId: id,
       })
       .catch(() => undefined);
-    return this.getStatus(id);
+    const status = await this.getStatus(id);
+    return plateNotRestored ? { ...status, plateNotRestored } : status;
   }
 
   private async scope() {
@@ -250,7 +268,7 @@ export class VehiclePurchaseReversalService {
     tenantId: string,
     siteId: string,
     reason: string,
-  ): Promise<void> {
+  ): Promise<string | null> {
     const vehicle = purchase.vehicle!;
     const guarded = await tx.vehiclePurchase.updateMany({
       where: {
@@ -271,6 +289,10 @@ export class VehiclePurchaseReversalService {
       vehicleId: vehicle.id,
       stockPurchaseId: purchase.id,
     });
+    // The opening import did not write the plate; the car keeps the one of vehicles.csv.
+    const plate = isOpeningBalance(purchase)
+      ? null
+      : await planPlateRestore(tx, tenantId, vehicle, purchase.previous_plate);
     const removed = await tx.vehicle.updateMany({
       where: {
         id: vehicle.id,
@@ -285,8 +307,7 @@ export class VehiclePurchaseReversalService {
         stock_cost_basis: null,
         tax_scheme: null,
         location_id: null,
-        // The opening import did not write the plate; the car keeps the one of vehicles.csv.
-        ...(isOpeningBalance(purchase) ? {} : removedPlate(vehicle.plate)),
+        ...plate?.data,
       }),
     });
     if (removed.count === 0) {
@@ -314,11 +335,16 @@ export class VehiclePurchaseReversalService {
           status: VehiclePurchaseStatus.RECEIVED,
           plate: vehicle.plate,
         },
-        after: { status: VehiclePurchaseStatus.CANCELLED, reason },
+        after: {
+          status: VehiclePurchaseStatus.CANCELLED,
+          reason,
+          ...(plate ? { plate: plate.data.plate } : {}),
+        },
         diff: { status: VehiclePurchaseStatus.CANCELLED },
       },
       tx,
     );
+    return plate?.taken ?? null;
   }
 
   /** The purchase row and every imported cost row, each by its own counter booking. */
@@ -404,13 +430,40 @@ export class VehiclePurchaseReversalService {
   }
 }
 
-function removedPlate(plate: string | null) {
-  // Removing a plate resets the identity derived from it, as every plate change does.
+/**
+ * The plate from before the receipt comes back, unless another car carries it by now: that car keeps it,
+ * this one stays without and the plate is reported (AUT-4446). A car first recorded by the purchase had none.
+ */
+async function planPlateRestore(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  vehicle: { id: string; plate: string | null },
+  previousPlate: string | null,
+) {
+  const normalized = normalizePlate(previousPlate);
+  const holder = normalized
+    ? await tx.vehicle.findFirst({
+        where: {
+          tenant_id: tenantId,
+          id: { not: vehicle.id },
+          plate_normalized: normalized,
+        },
+        select: { id: true },
+      })
+    : null;
+  const plate = holder ? null : previousPlate;
+  // A changed plate resets the identity derived from it, as every plate change does.
+  const changed =
+    normalizeVehicleIdentityValue(vehicle.plate) !==
+    normalizeVehicleIdentityValue(plate);
   return {
-    plate: null,
-    ...(plate
-      ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
-      : {}),
+    taken: holder ? previousPlate : null,
+    data: {
+      plate,
+      ...(changed
+        ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
+        : {}),
+    },
   };
 }
 
