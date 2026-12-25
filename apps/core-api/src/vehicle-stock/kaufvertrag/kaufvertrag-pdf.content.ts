@@ -55,7 +55,6 @@ export function kaufvertragColors(snapshot: KaufvertragSnapshot): {
 
 type LabelKey =
   | 'titleFull'
-  | 'htmlLang'
   | 'contractNumberLabel'
   | 'contractDateLabel'
   | 'handoverLabel'
@@ -75,7 +74,6 @@ type LabelKey =
 /** Wording of snapshots frozen before the localised bundle. */
 const LEGACY_LABELS: Record<LabelKey, string> = {
   titleFull: 'Kaufvertrag über ein gebrauchtes Kraftfahrzeug',
-  htmlLang: 'de-AT',
   contractNumberLabel: 'Vertragsnummer',
   contractDateLabel: 'Vertragsdatum',
   handoverLabel: 'Übergabe',
