@@ -34,6 +34,10 @@ The service listens only after every bundle passed its probe (`GET /health`).
 `npm run test -w core-api -- finance/einvoice` needs Java 17+ and curl. The validator jar 1.6.3 is
 fetched once from Maven Central and checked by SHA-256; validation itself is offline.
 
+CI (`build.yaml`) caches the JAR for the specs and the image build; the SHA-256 is checked in both cases. Maven Central is
+needed only while a cache is cold: on the first run, after a new JAR version or base image digest, or after GitHub evicted it. The `einvoice-validator-image` job builds this image and waits for `GET /health`. It runs when this
+directory changes and in every merge queue run.
+
 ## Deployment (manual, not part of the release pipeline)
 
 1. `docker build -t <image> apps/core-api/einvoice-validator` and push it.

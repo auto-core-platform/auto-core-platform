@@ -33,6 +33,8 @@ export type LoadedSale = Prisma.VehicleSaleGetPayload<{
 export type PreparedKaufvertrag = {
   snapshot: KaufvertragSnapshot;
   snapshotSha256: string;
+  /** Not part of the frozen facts: it only tells whether their text can still be edited. */
+  saleStatus: LoadedSale['status'];
 };
 
 function buyerSnapshot(
@@ -232,6 +234,7 @@ export class KaufvertragPdfSnapshotService {
     return {
       snapshot,
       snapshotSha256: hashKaufvertragSnapshot(snapshot),
+      saleStatus: sale.status,
     };
   }
 }

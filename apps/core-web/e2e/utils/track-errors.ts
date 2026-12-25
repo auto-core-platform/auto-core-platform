@@ -14,6 +14,8 @@ export function trackErrors(page: Page, expected?: ExpectedApiError) {
   });
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('requestfailed', (request) => {
+    // Headless Chromium has no PDF viewer, so it aborts a frame that opens a PDF object URL.
+    if (request.url().startsWith('blob:') && request.resourceType() === 'document') return;
     if (!isCancelled(request)) errors.push(`requestfailed: ${request.url()}`);
   });
   page.on('response', (response) => {

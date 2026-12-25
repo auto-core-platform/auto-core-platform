@@ -30,6 +30,7 @@ import { createReceivablesExportAction } from './receivables-actions'
 import { createPaymentJournalExportAction } from './payment-journal-actions'
 import { createRevenueExportAction } from './revenue-actions'
 import { createDashboardAddWidgetAction, createDashboardResetWidgetsAction, createDashboardToggleCardsAction } from './dashboard-actions'
+import { createPdfPreviewActions } from './pdf-preview-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -187,6 +188,8 @@ import { createAutosignPrivacyPageActions, createAutosignPrivacyVersionActions }
 import { createAutosignConnectionActions, createAutosignFailedRequestActions, createAutosignPageActions } from './autosign-connection-actions'
 import { createFinancePeriodUnlockAction } from './finance-period-unlock-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
+import { createVendorCreditNoteActions } from './vendor-credit-note-actions'
+import { createLoanerFeeActions } from './loaner-fee-actions'
 
 type RecordItem = { id: string; status: string }
 type Context = { navigate: (path: string) => void }
@@ -255,6 +258,7 @@ describe('entity action registry helpers', () => {
         createElement(QueryClientProvider, { client: queryClient }, children),
     })
     const allRegistered = [
+      ...Object.values(createVendorCreditNoteActions(passthroughT as TFunction<'finance'>)),
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
       liftRestriction.current,
       createCustomerBillToAction(passthroughT as TFunction<'customers'>),
@@ -425,6 +429,7 @@ describe('entity action registry helpers', () => {
       createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       createDashboardToggleCardsAction(passthroughT as TFunction<'workshop'>, true),
       createDashboardResetWidgetsAction(passthroughT as TFunction<'workshop'>),
+      ...createPdfPreviewActions(passthroughT as TFunction<'common'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       createAgentProposalSwitchSiteAction(passthroughT as TFunction<'agent'>, null),
       createTriageSeenAction(passthroughT as TFunction<'agent'>),
@@ -446,6 +451,7 @@ describe('entity action registry helpers', () => {
       createVehicleSaleReverseAction(passthroughT as TFunction<'finance'>, true),
       createCreditNoteReverseAction(passthroughT as TFunction<'finance'>, { eligible: true, warnings: [] }),
       createCreditNoteReversalPdfAction(passthroughT as TFunction<'finance'>, true),
+      ...createLoanerFeeActions(passthroughT as TFunction<'workshop'>),
       createPrintCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createEmailCheckInProtocolAction(passthroughT as TFunction<'workshop'>),
       createVehiclePurchaseReverseAction(passthroughT as TFunction<'vehicleStock'>, true),

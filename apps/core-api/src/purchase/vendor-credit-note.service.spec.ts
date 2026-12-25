@@ -1,0 +1,115 @@
+import { Prisma } from '@prisma/client';
+import { VendorCreditNoteService } from './vendor-credit-note.service.js';
+
+const D = (value: string) => new Prisma.Decimal(value);
+
+function setup(prisma: Record<string, unknown>) {
+  return new VendorCreditNoteService(
+    prisma as never,
+    {
+      getTenantId: () => Promise.resolve('t1'),
+      getAuthenticatedUser: () => undefined,
+    } as never,
+    {} as never,
+    {} as never,
+  );
+}
+
+describe('VendorCreditNoteService (AUT-2779)', () => {
+  it('caps the page size and totals all open credit, not only the page', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const aggregate = jest
+      .fn()
+      .mockResolvedValue({ _sum: { remaining_amount: D('900.5') } });
+    const service = setup({
+      vendorCreditNote: {
+        findMany,
+        aggregate,
+        count: jest.fn().mockResolvedValue(250),
+      },
+    });
+
+    const result = await service.list({
+      openOnly: true,
+      page: 2,
+      pageSize: 1000,
+    });
+
+    const open = { tenant_id: 't1', remaining_amount: { gt: 0 } };
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: open, skip: 100, take: 100 }),
+    );
+    expect(aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({ where: open }),
+    );
+    expect(result.meta).toEqual({
+      page: 2,
+      pageSize: 100,
+      totalCount: 250,
+      pageCount: 3,
+      hasMore: true,
+    });
+    expect(result.open_total).toBe('900.50');
+  });
+
+  it.each([
+    ['another company', 'le-2', [], 'VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH'],
+    ['the same company', 'le-1', [], undefined],
+    [
+      'the same company that was reversed',
+      'le-1',
+      [{ id: 'counter' }],
+      'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
+    ],
+  ])(
+    'offset against a bill of %s',
+    async (_label, billEntity, reversals, code) => {
+      const note = {
+        id: 'c1',
+        vendor_id: 'v1',
+        legal_entity_id: 'le-1',
+        total_amount: D('60'),
+        remaining_amount: D('60'),
+        tax_rate: D('20'),
+        vendor: { name: 'Teile' },
+        purchase_invoice: null,
+      };
+      const tx = {
+        vendorCreditNote: {
+          updateMany: jest.fn(),
+          findFirst: jest.fn().mockResolvedValue(note),
+          findFirstOrThrow: jest.fn().mockResolvedValue(note),
+        },
+        purchaseInvoice: {
+          updateMany: jest.fn(),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'b1',
+            vendor_id: 'v1',
+            legal_entity_id: billEntity,
+            status: 'POSTED',
+            total_amount: D('100'),
+            payments: [],
+            reversals,
+          }),
+        },
+        purchaseInvoicePayment: { create: jest.fn() },
+      };
+      const service = setup({
+        $transaction: (run: (client: typeof tx) => unknown) => run(tx),
+        user: { findFirst: jest.fn().mockResolvedValue(null) },
+      });
+      const call = service.offset('c1', {
+        purchaseInvoiceId: 'b1',
+        amount: 10,
+      });
+
+      if (code) {
+        await expect(call).rejects.toMatchObject({ response: { code } });
+        expect(tx.purchaseInvoicePayment.create).not.toHaveBeenCalled();
+      } else {
+        await call;
+        expect(tx.purchaseInvoicePayment.create).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
+});

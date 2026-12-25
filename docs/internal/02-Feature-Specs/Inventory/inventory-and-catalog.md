@@ -2,7 +2,7 @@
 title: "Inventory & Catalog Management"
 date: "2026-04-12"
 module: "Inventory"
-status: approved
+status: accepted
 linear-project: "N/A"
 linear-milestone: "N/A"
 tags:

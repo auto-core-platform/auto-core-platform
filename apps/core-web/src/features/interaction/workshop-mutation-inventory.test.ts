@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -15,8 +16,18 @@ import {
   workshopMutationInventory,
   workshopMutationKeyBaseline,
 } from './workshop-mutation-inventory'
+import { WORKSHOP_MUTATION_SOURCE_FILES } from './workshop-mutation-scope'
 
 describe('workshop mutation inventory (AUT-894)', () => {
+  it('scans every topic file of the workshop API', () => {
+    const topicFiles = readdirSync(new URL('../../api/workshop', import.meta.url))
+      .filter((name) => !name.includes('.test.'))
+      .map((name) => `apps/core-web/src/api/workshop/${name}`)
+    const scanned = WORKSHOP_MUTATION_SOURCE_FILES.filter((file) => file.startsWith('apps/core-web/src/api/workshop/'))
+
+    expect([...scanned].sort()).toEqual(topicFiles.sort())
+  })
+
   it('lists exactly one inventory entry per discovered operation hook', () => {
     const discovered = discoverWorkshopMutationHooks()
     const inventory = getWorkshopMutationInventoryMap()
@@ -97,7 +108,7 @@ describe('workshop mutation inventory (AUT-894)', () => {
     expect(isWorkshopTaskStatusUpdateOptimisticEligible({ status: 'DONE' })).toBe(true)
     expect(isWorkshopTaskStatusUpdateOptimisticEligible({})).toBe(false)
 
-    const workshopSource = readWorkshopPilotSourceFile('apps/core-web/src/api/workshop.ts')
+    const workshopSource = readWorkshopPilotSourceFile('apps/core-web/src/api/workshop/tasks.ts')
     expect(workshopSource).toContain(
       'shouldOptimistic: isWorkshopTaskStatusUpdateOptimisticEligible',
     )

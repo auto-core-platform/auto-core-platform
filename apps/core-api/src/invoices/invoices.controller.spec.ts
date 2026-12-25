@@ -25,11 +25,12 @@ const { InvoicesController } = await import('./invoices.controller.js');
 const { InvoicesService } = await import('./invoices.service.js');
 const { InvoicePdfService } = await import('./invoice-pdf.service.js');
 const { InvoicePreviewService } = await import('./invoice-preview.service.js');
+const { InvoicePreviewThrottlerGuard } =
+  await import('./invoice-preview.throttling.js');
 const { OrderCostBearerSummaryService } =
   await import('./order-cost-bearer-summary.service.js');
-const { TenantContextService } = await import(
-  '../common/services/tenant-context.service.js'
-);
+const { TenantContextService } =
+  await import('../common/services/tenant-context.service.js');
 
 describe('InvoicesController', () => {
   let controller: InstanceType<typeof InvoicesController>;
@@ -59,9 +60,13 @@ describe('InvoicesController', () => {
     };
 
     invoicePdfService = {
-      requestGeneration: jest.fn<
-        (invoiceId: string, params: { targetBaseUrl: string }) => Promise<unknown>
-      >(),
+      requestGeneration:
+        jest.fn<
+          (
+            invoiceId: string,
+            params: { targetBaseUrl: string },
+          ) => Promise<unknown>
+        >(),
       generateNow: jest.fn<(invoiceId: string) => Promise<unknown>>(),
       getPdf: jest.fn<(invoiceId: string) => Promise<PdfStreamResult>>(),
     };
@@ -82,7 +87,10 @@ describe('InvoicesController', () => {
         },
         { provide: PermissionResolver, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(InvoicePreviewThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(InvoicesController);
     jest.clearAllMocks();

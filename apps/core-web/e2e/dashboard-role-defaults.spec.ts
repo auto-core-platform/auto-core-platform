@@ -14,6 +14,7 @@ import { heightOf } from './utils/height-of'
 import { settledBoxes } from './utils/settled-boxes'
 import { cancelledByNavigation } from './utils/cancelled-by-navigation'
 import { addLocalDays, formatLocalDateInZone, zonedWallClockToUtc } from '../src/lib/format/timezone'
+import { NO_VENDOR_CREDITS } from './utils/vendor-credit-mock'
 
 /**
  * AUT-1260: a first-time user sees role defaults with real numbers; each links to the filtered order list; the empty
@@ -294,6 +295,8 @@ async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: F
       window.localStorage.setItem('e2e-dunning-enabled', 'true')
     })
   }
+  // AUT-2779: the payables page, which the bill card opens, also lists the open supplier credit.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json(NO_VENDOR_CREDITS)))
   const list = await mockCursorList(page, {
     path: '/api/finance/receivables',
     rows,
@@ -464,6 +467,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     const today = page
       .locator('.dashboard-widgets-grid > *')
       .filter({ has: page.getByRole('button', { name: TEMPLATES.workshopToday, exact: true }) })
+    // The card comes first; its error only after the app has repeated the failed read a second later.
+    await expect(today).toBeVisible()
     await expect(today.getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
     await expect(today.getByText('0', { exact: true })).toHaveCount(0)
     await today.scrollIntoViewIfNeeded()
@@ -651,6 +656,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     )
     await page.goto('/dashboard')
 
+    // The card comes first; its error only after the app has repeated the failed read a second later.
+    await expect(readyCard(page)).toBeVisible()
     await expect(readyCard(page).getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible()
     await expect(readyCard(page).getByText('0', { exact: true })).toHaveCount(0)
     await readyCard(page).scrollIntoViewIfNeeded()

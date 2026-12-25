@@ -1,3 +1,11 @@
+---
+title: "Agent policy (AUT-393)"
+date: "2026-10-03"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Agent policy (AUT-393)
 
 Deterministic autonomy tiers for future agent actions. The policy evaluator is the final authority: model suggestions may only make outcomes stricter, never looser.

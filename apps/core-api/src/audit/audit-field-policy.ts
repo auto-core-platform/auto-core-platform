@@ -82,6 +82,9 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'preferred_language',
     'legacy_restricted_at',
     'payment_terms_days',
+    'erasure_requested_at',
+    'erasure_response_due_at',
+    'erasure_response_completed_at',
     'mail_stop',
     'privacy_objection',
     ...TIMESTAMPS,
@@ -171,6 +174,11 @@ export const AUDIT_MASKED_FIELDS: AuditFieldPolicyTables['masked'] = {
   Vendor: { iban: maskString(maskIban), bic: maskString(maskBic) },
   // Free text of the reservation note never reaches the log: a set note shows as the marker, null stays null.
   VehicleReservation: { note: () => AUDIT_OMITTED_MARKER },
+  // AUT-2819: no column, the erasure request journals that it locked marketing. Only the flag itself is kept.
+  Customer: {
+    marketing_locked: (value) =>
+      typeof value === 'boolean' ? value : AUDIT_OMITTED_MARKER,
+  },
 };
 
 /** Explicit opt-in to full rows (unchanged behaviour, not a statement that the rows are free of personal data). Everything else is IDs only. */
@@ -184,6 +192,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'PurchaseInvoiceItem',
   'PurchaseInvoiceLine',
   'PurchaseInvoicePayment',
+  'VendorCreditNote',
   'SalesOrder',
   'SalesOrderItem',
   'Invoice',

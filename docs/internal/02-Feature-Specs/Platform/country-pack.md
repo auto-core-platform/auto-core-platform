@@ -1,3 +1,11 @@
+---
+title: "Country pack and effective capabilities"
+date: "2026-10-29"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, legal-entity]
+---
+
 # Country pack and effective capabilities
 
 ## Contract
@@ -35,11 +43,11 @@ The Swagger DTO generates the OpenAPI contract and `apps/core-web/src/api/genera
 
 ## Compatibility and AUT-686
 
-This ticket exposes policy but does not gate any UI, endpoint or export. AUT-686 should consume `selectEffectiveCapabilities(useAuthSession().data)`, preserve loading/error states, and require a flag to be explicitly `true` before enabling a country-specific action. Backend authorization must independently resolve effective capabilities; browser flags are not authorization. Later module toggles belong in the effective-capability resolution, not in a second frontend map.
+The country pack exposes policy. The gating is separate: `@RequireCapability` on API endpoints, `CapabilityGate` in the web app and the capability gate of the MCP server. A flag must be explicitly `true` to enable a country-specific action. The backend resolves effective capabilities on its own; browser flags are not authorization. Later module toggles belong in the effective-capability resolution, not in a second frontend map.
 
 Pack VAT and locale defaults are metadata for country-aware initialization. This ticket does not replace existing invoice VAT fallbacks, stored snapshots, tenant/user locale preferences or explicit site settings. In particular, legacy DE documents can retain 20% fallback VAT and de-AT formatting. AT behavior, accounting release gates, legal note wording, missing-field ordering and document language are unchanged.
 
-Tyre profile selection and thresholds remain in the tyre evaluator to avoid changing parallel tyre work. Holiday-client `DE` selects the German language, not Germany, and is not a country-pack lookup. Statutory invoice/contract rules, frozen allocation-country checks and frontend legal-entity settings guards remain in their domains; AUT-686 feature gating is deferred.
+Tyre profile selection and thresholds remain in the tyre evaluator to avoid changing parallel tyre work. Holiday-client `DE` selects the German language, not Germany, and is not a country-pack lookup. Statutory invoice/contract rules, frozen allocation-country checks and frontend legal-entity settings guards remain in their domains.
 
 The seller IBAN-length map validates the bank-country prefix independently of the seller country. Vehicle valuation still requests the provider's fixed Austrian market. Document-branding previews retain their sample-country dispatch. Site creation retains its explicit Vienna fallback for unsupported strings as a tested compatibility exception; supported legal-entity countries still resolve AT/DE pack time zones. Legacy PDF labels retain their third-country fallback.
 

@@ -1,3 +1,11 @@
+---
+title: "AUT-252 Implementation Notes — Multi-Location: LegalEntity, Site, SiteMembership and Safe Backfill"
+date: "2026-09-01"
+module: "Platform"
+status: reference
+tags: [implementation-notes, platform, site]
+---
+
 # AUT-252 Implementation Notes — Multi-Location: LegalEntity, Site, SiteMembership and Safe Backfill
 
 **Date:** 2026-09-01

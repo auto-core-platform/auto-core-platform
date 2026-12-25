@@ -309,7 +309,7 @@ function OrderDialogs({
 
         <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
-        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
+        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} loanerStatus={order.loanerBooking?.status} />
 
         <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
 

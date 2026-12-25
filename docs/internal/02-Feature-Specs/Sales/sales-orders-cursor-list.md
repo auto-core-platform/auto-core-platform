@@ -2,7 +2,8 @@
 title: "Sales Orders Cursor List (AUT-891 wave 2)"
 date: "2026-11-08"
 module: "Sales"
-status: "approved (Planner + SE, 2026-11-09)"
+status: accepted
+status-note: "approved by Planner + SE, 2026-11-09"
 linear-project: "N/A"
 linear-milestone: "N/A"
 tags:

@@ -83,13 +83,33 @@ export class PdfWorkerController {
   @Post('workshop/orders/:id/pdf/worker')
   @PdfWorker('workshop-order')
   async generateWorkshopOrderPdf(@Param('id', ResourceIdPipe) id: string) {
-    await this.workshopPdfService.generateNow(id);
+    try {
+      await this.workshopPdfService.generateNow(id);
+    } catch (error) {
+      handleNonRetryablePdfWorkerError({
+        label: 'workshop order',
+        tagKey: 'workshopOrderId',
+        id,
+        error,
+        logger: this.logger,
+      });
+    }
   }
 
   @Post('workshop/estimates/:id/pdf/worker')
   @PdfWorker('workshop-estimate')
   async generateWorkshopEstimatePdf(@Param('id', ResourceIdPipe) id: string) {
-    await this.workshopEstimatePdfService.generateNow(id);
+    try {
+      await this.workshopEstimatePdfService.generateNow(id);
+    } catch (error) {
+      handleNonRetryablePdfWorkerError({
+        label: 'workshop estimate',
+        tagKey: 'versionId',
+        id,
+        error,
+        logger: this.logger,
+      });
+    }
   }
 
   @Post('workshop/orders/:orderId/warranty-claims/:id/pdf/worker')

@@ -2,7 +2,7 @@
 title: "Vehicle Intelligence & Parts Catalog"
 date: "2026-08-28"
 module: "Vehicle"
-status: approved
+status: accepted
 linear-project: "https://linear.app/auto-core-platform/project/vehicle-intelligence-and-parts-catalog-bb669a797c7b"
 linear-milestone: "M2 JIT parts & labor snapshot"
 tags:

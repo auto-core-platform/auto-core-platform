@@ -216,6 +216,11 @@ export function useDiscardDocumentBrandDraft() {
   );
 }
 
+function pdfFromBase64(base64: string): Blob {
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  return new Blob([bytes], { type: "application/pdf" });
+}
+
 export function usePreviewDocumentBranding() {
   return useMutation({
     mutationFn: async (payload: {
@@ -237,11 +242,12 @@ export function usePreviewDocumentBranding() {
       if (!response.ok) {
         await throwHttpError(response, "Failed to create preview");
       }
-      return response.json() as Promise<{
-        html: string;
+      const { pdfBase64, warnings, themeHash } = (await response.json()) as {
+        pdfBase64: string;
         warnings: string[];
         themeHash: string;
-      }>;
+      };
+      return { pdf: pdfFromBase64(pdfBase64), warnings, themeHash };
     },
   });
 }

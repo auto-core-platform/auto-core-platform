@@ -1,0 +1,75 @@
+{
+  "LABOR_ENTRY_ALREADY_OPEN": {
+    "en": "You are already working on a task.",
+    "de": "Sie arbeiten bereits an einer Aufgabe.",
+    "public": true,
+    "params": [
+      "runningTaskId"
+    ],
+    "note": "The task the mechanic is already clocked in on, so the client can offer to switch."
+  },
+  "LABOR_ENTRY_NOT_FOUND": {
+    "en": "No running time entry for this task.",
+    "de": "Keine laufende Stempelung für diese Aufgabe.",
+    "public": true
+  },
+  "MECHANIC_ATTENDANCE_REQUIRED": {
+    "en": "You are not clocked in. Clock in first.",
+    "de": "Nicht eingestempelt. Zuerst „Kommen“ buchen.",
+    "public": true
+  },
+  "MECHANIC_TASK_PARTS_OPEN": {
+    "en": "Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.",
+    "de": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
+    "public": true,
+    "params": [
+      "parts"
+    ],
+    "note": "The mechanic task detail names the open part lines; the complete button is disabled with the same gate. Comma-joined open part lines (description and quantity) that block completing a mechanic task."
+  },
+  "PART_NOT_STAGED": {
+    "en": "Nothing staged yet. Wait for the parts desk.",
+    "de": "Noch nichts bereitgestellt. Auf den Teiledienst warten.",
+    "public": true
+  },
+  "PART_REQUEST_DESCRIPTION_REQUIRED": {
+    "en": "Description is required.",
+    "de": "Beschreibung fehlt.",
+    "public": true,
+    "note": "AUT-2318: blank or over-long part request description (field_issues of PART_REQUEST_VALIDATION_FAILED)."
+  },
+  "PART_REQUEST_DESCRIPTION_TOO_LONG": {
+    "en": "Description is too long.",
+    "de": "Beschreibung ist zu lang.",
+    "public": true,
+    "note": "AUT-2318: blank or over-long part request description (field_issues of PART_REQUEST_VALIDATION_FAILED)."
+  },
+  "PART_REQUEST_QTY_TOO_LARGE": {
+    "en": "Quantity too large (max. {{max}}).",
+    "de": "Menge zu groß (max. {{max}}).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field."
+  },
+  "PART_REQUEST_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-2318: blank or over-long part request description (field_issues of PART_REQUEST_VALIDATION_FAILED)."
+  },
+  "TASK_ALREADY_COMPLETED": {
+    "en": "This task is already completed.",
+    "de": "Diese Aufgabe ist bereits erledigt.",
+    "public": true
+  },
+  "TASK_LINE_NOT_FOUND": {
+    "en": "This part line was not found on the task.",
+    "de": "Diese Teilezeile gehört nicht zur Aufgabe.",
+    "public": true
+  }
+}

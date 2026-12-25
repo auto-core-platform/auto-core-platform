@@ -34,9 +34,7 @@ function client(options: { actorId?: string; atLoadedVersion?: boolean } = {}) {
     salesOrder: {
       findFirst: jest
         .fn()
-        .mockResolvedValue(
-          options.atLoadedVersion ? { id: 'so-1' } : null,
-        ),
+        .mockResolvedValue(options.atLoadedVersion ? { id: 'so-1' } : null),
     },
   };
 }

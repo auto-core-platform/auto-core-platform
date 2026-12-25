@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   Logger,
   OnModuleDestroy,
@@ -8,6 +9,7 @@ import {
 import { OnEvent } from '@nestjs/event-emitter';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
@@ -17,15 +19,12 @@ import {
 } from '../auth/scope-context/session-ended.event.js';
 import { McpAuthorization } from './mcp.authorization.js';
 import { MCP_MAX_OPEN_SESSIONS } from './mcp.constants.js';
-import {
-  createMcpServer,
-  type McpServerSessionContext,
-} from './mcp-server.factory.js';
+import type { McpServerSessionContext } from './mcp-server.factory.js';
 import {
   formatMcpAgentId,
   resolveMcpClientNameFromInitializeBody,
 } from './mcp-agent-id.util.js';
-import { McpToolHandlerService } from './mcp-tool-handler.service.js';
+import type { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import { McpCapabilityGateService } from './mcp-capability-gate.service.js';
 import { connectWithCapabilityFilter } from './mcp-capability-tool-filter.js';
 import { assertMcpSessionQuota } from './mcp-session-quota.js';
@@ -33,6 +32,15 @@ import { respondMcpSessionNotFound } from './mcp-session.util.js';
 
 const MCP_IDLE_SESSION_MS = 30 * 60 * 1000;
 const MCP_SESSION_SWEEP_MS = 60_000;
+
+export const MCP_SESSION_STACK = Symbol('MCP_SESSION_STACK');
+
+/** What differs between the MCP stacks; `mcp-stack.providers.wave2.ts` selects one. */
+export type McpSessionStack = {
+  logContext: string;
+  toolHandler: Pick<McpToolHandlerService, 'recordInvalidWriteArguments'>;
+  createServer: (context: McpServerSessionContext) => McpServer;
+};
 
 type McpSessionRecord = {
   transport: StreamableHTTPServerTransport;
@@ -44,15 +52,17 @@ type McpSessionRecord = {
 
 @Injectable()
 export class McpSessionService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(McpSessionService.name);
+  private readonly logger: Logger;
   private readonly sessions = new Map<string, McpSessionRecord>();
   private sweepTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(
-    private readonly toolHandler: McpToolHandlerService,
+    @Inject(MCP_SESSION_STACK) private readonly stack: McpSessionStack,
     private readonly capabilityGate: McpCapabilityGateService,
     private readonly authorization: McpAuthorization,
-  ) {}
+  ) {
+    this.logger = new Logger(stack.logContext);
+  }
 
   onModuleInit(): void {
     this.sweepTimer = setInterval(() => {
@@ -125,7 +135,7 @@ export class McpSessionService implements OnModuleInit, OnModuleDestroy {
         }
       };
 
-      const server = createMcpServer(this.toolHandler, context);
+      const server = this.stack.createServer(context);
       await connectWithCapabilityFilter(
         server,
         transport,
@@ -211,7 +221,7 @@ export class McpSessionService implements OnModuleInit, OnModuleDestroy {
         return [];
       }
       return [
-        this.toolHandler.recordInvalidWriteArguments(
+        this.stack.toolHandler.recordInvalidWriteArguments(
           params.name,
           params.arguments,
           context,

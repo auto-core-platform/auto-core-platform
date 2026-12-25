@@ -62,7 +62,7 @@ docs/superpowers/
 .acp/
 
 # Terraform
-infra/.terraform/
+infra/**/.terraform/
 *.tfstate
 *.tfstate.*
 

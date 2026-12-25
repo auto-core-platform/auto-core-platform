@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useLayoutEffect } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequirePermission } from '@/access/RequirePermission'
@@ -110,8 +111,15 @@ const listPage = (rows: unknown[], totalCount = rows.length) => ({
   meta: { nextCursor: null, hasNextPage: false, limit: 50, totalCount },
 })
 
+/** Runs once the search stands in the URL on screen, before the effects of that render. */
+const searchShown = { run: () => undefined as unknown }
+
 function LocationProbe() {
   const location = useLocation()
+  const hasSearch = location.search.includes('search=')
+  useLayoutEffect(() => {
+    if (hasSearch) searchShown.run()
+  }, [hasSearch])
   return <output data-testid='location'>{`${location.pathname}${location.search}`}</output>
 }
 
@@ -264,6 +272,29 @@ describe('ReceivablesPage', () => {
     await waitFor(() => expect(calls(fetchWithAuth).at(-1)).toContain('/summary?search=1.889%2C28'))
     fireEvent.click(await screen.findByRole('button', { name: t.export }))
     await waitFor(() => expect(calls(fetchWithAuth).at(-1)).toContain('/export.csv?search=1.889%2C28'))
+  })
+
+  /** The table writes its sort into the URL 500 ms after opening, the search box 300 ms after the last key. */
+  it.each([
+    { moment: 'before the page shows the search', typedAt: 199, whenShown: 0 },
+    { moment: 'right after the page shows the search', typedAt: 100, whenShown: 100 },
+  ])('keeps the typed search when the table writes its URL $moment', async ({ typedAt, whenShown }) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      searchShown.run = () => vi.advanceTimersByTime(whenShown)
+      renderPage()
+      await act(async () => undefined)
+      act(() => void vi.advanceTimersByTime(typedAt))
+      fireEvent.change(screen.getByRole('searchbox', { name: t.filters.search }), { target: { value: 'Muster' } })
+      act(() => void vi.advanceTimersByTime(whenShown ? 300 : 301))
+      expect(screen.getByTestId('location')).toHaveTextContent('search=Muster')
+      expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('Muster')
+      act(() => void vi.advanceTimersByTime(500))
+      expect(screen.getByTestId('location')).toHaveTextContent('search=Muster&sortField=dueDate')
+    } finally {
+      searchShown.run = () => undefined
+      vi.useRealTimers()
+    }
   })
 
   it('AUT-2932 restores the search from the URL, keeps it across tabs and clears it with reset', async () => {

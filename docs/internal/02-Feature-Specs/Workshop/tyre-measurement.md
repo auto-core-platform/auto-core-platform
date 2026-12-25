@@ -1,3 +1,11 @@
+---
+title: "Tyre measurement (Reifenmessung)"
+date: "2026-10-29"
+module: "Workshop"
+status: implemented
+tags: [feature-spec, workshop, tyre]
+---
+
 # Tyre measurement (Reifenmessung)
 
 ## Summary
@@ -24,7 +32,10 @@ AUT-802 T1 defined append-only tyre evidence on workshop orders and reception ch
 - Resolve tenant/site through authenticated context and validate every parent/media reference within that scope. Derive the document's site from its parent and require it to match the active site; recheck site activity when creating.
 - Capture `country` from the site's `LegalEntity`, never from a request default. The current shared fiscal schema permits only `AT`/`DE`; this feature does not expand it. The capture payload supports other countries (tested with `ES`): valid facts retain state/reason `UNSUPPORTED_COUNTRY` and **null status and thresholds**, without an Austrian fallback. This path becomes reachable through the API when legal entities support those countries.
 - `Vehicle` has no authoritative permissible gross-weight field. Never infer this class from kerb mass or a vehicle name. Explicit `weightClass` is `UP_TO_3500_KG` or `OVER_3500_KG`, with provenance `CAPTURE`; omission uses `UP_TO_3500_KG` with provenance `DEFAULT`.
-- Optional wheel photos reference only existing **image** `WorkshopMedia` with purpose `CHECK_IN`, attached to the matching check-in and workshop order in the same tenant/site. Reject signatures, videos, unattached media and mismatched parents. An order without a check-in has no photo support. Hotel photo support remains later work; this phase adds no upload route.
+- Optional wheel photos reference only existing **images** of the same tenant/site. Everything else, such as signatures, videos or photos of another parent, is rejected:
+  - Check-in measurement: photos of that check-in (`WorkshopMedia`, purpose `CHECK_IN`).
+  - Order measurement: photos uploaded with `POST /api/workshop-orders/:id/tyre-measurements/media` (also without a check-in), and check-in photos that a tyre measurement of the order already uses.
+  - Tyre hotel `CHECK_IN`: photos uploaded with `POST /api/tyre-storage/tyre-measurements/media` that no wheel reading uses yet. Only `OWNER`/`ADMIN`/`SALES` can upload them.
 
 ## API Contract Changes
 
@@ -40,9 +51,9 @@ AUT-802 T1 defined append-only tyre evidence on workshop orders and reception ch
 
 All measurement reads and creates allow `OWNER`, `ADMIN`, `SALES`, `TECH`, with active tenant/site authorization, including nested reads. Creates accept wheel facts, optional weight class and eligible existing media references; parent bindings, actor, country and evaluation come from the server. Lists use `{ data, meta }`. No PATCH, PUT or DELETE measurement API; corrections are new measurements, not edits.
 
-Hotel event routes reuse `TyreSetLocationActionDto`. `wheels` is accepted only on `CHECK_IN`, `CHECK_OUT` and `INSPECTED`; `MOVED` and `DISPOSED` reject readings with `TYRE_MEASUREMENT_EVENT_INVALID`. Readings require a set linked to a vehicle (`TYRE_MEASUREMENT_VEHICLE_REQUIRED`) and reject media ids (`TYRE_MEASUREMENT_MEDIA_INVALID`); an optional `workshopOrderId` must belong to the set's vehicle (`TYRE_MEASUREMENT_ORDER_MISMATCH`). An optional `weightClass` is forwarded to the measurement and recorded with `CAPTURE` provenance; omission keeps the `UP_TO_3500_KG` default. Events without readings behave exactly as before. Wheel validation, DOT parsing and evaluation are the T1 capture code; this route adds no duplicate rules.
+Hotel event routes reuse `TyreSetLocationActionDto`. `wheels` is accepted only on `CHECK_IN`, `CHECK_OUT` and `INSPECTED`; `MOVED` and `DISPOSED` reject readings with `TYRE_MEASUREMENT_EVENT_INVALID`. Readings require a set linked to a vehicle (`TYRE_MEASUREMENT_VEHICLE_REQUIRED`) and accept media ids only on `CHECK_IN` (otherwise `TYRE_MEASUREMENT_MEDIA_INVALID`); an optional `workshopOrderId` must belong to the set's vehicle (`TYRE_MEASUREMENT_ORDER_MISMATCH`). An optional `weightClass` is forwarded to the measurement and recorded with `CAPTURE` provenance; omission keeps the `UP_TO_3500_KG` default. Events without readings behave exactly as before. Wheel validation, DOT parsing and evaluation are the T1 capture code; this route adds no duplicate rules.
 
-`INSPECTED` keeps the current location and status and is the only hotel event available to `TECH` (marked `@MechanicAccessible`); `CHECK_IN`/`CHECK_OUT` remain `OWNER`/`ADMIN`/`SALES`. Set detail and list rows expose `latestMeasurement` with the newest measurement's frozen wheel snapshots (evaluation status, reason codes, DOT age data) plus `worstStatus`; pages load it with one batched query instead of per-row queries. Captures that share a measurement time resolve to the newest stored row, so a later correction is not hidden by an older snapshot.
+`INSPECTED` keeps the current location and status. `TECH` may use it and, since AUT-4182, also `CHECK_IN`, `CHECK_OUT` and `MOVED`; billing the storage fee and disposal remain `OWNER`/`ADMIN`/`SALES`. Set detail and list rows expose `latestMeasurement` with the newest measurement's frozen wheel snapshots (evaluation status, reason codes, DOT age data) plus `worstStatus`; pages load it with one batched query instead of per-row queries. Captures that share a measurement time resolve to the newest stored row, so a later correction is not hidden by an older snapshot.
 
 Existing `GET/PUT /api/tyre-sets/settings` exposes `recommendationOverrides` backed by `TyreStorageSettings.recommendation_overrides`. Settings retain existing permissions: `OWNER`/`ADMIN`/`SALES` can update; existing REST settings routes remain unavailable to `TECH`. Measurement routes explicitly allow `TECH`.
 
@@ -121,8 +132,8 @@ npm run db:backfill:tyre-measurements --workspace=core-api -- --execute --tenant
 - Wheel layout uses `FL`, `FR`, `RL`, `RR` and optional `SPARE`, with localized position labels. Capture uses three numeric tread points per recorded wheel (inner/middle/outer), each 0–20 mm inclusive, plus brand, model, size, season, DOT, construction and winter marking. Weight class belongs to the measurement. The copy action copies only brand/model/size to all wheels; it does not copy tread or legal context. The lowest point per wheel drives the stored evaluation.
 - Workshop order detail has a report section and the registry action **Reifenmessung erfassen** / **Record tyre measurement**, also reachable via Cmd+K with identical role gating. Reception embeds capture/report in the condition step; keep the existing three-step flow and check-in offline queue, not a fourth step.
 - Tyre hotel exposes `latestMeasurement` and opt-in wheel capture on `CHECK_IN`, `CHECK_OUT` and `INSPECTED`; no readings on move/dispose. A vehicle link is required. Leaving capture off preserves existing event behaviour. Inspection changes neither status nor location.
-- `OWNER`/`ADMIN`/`SALES`/`TECH` may read reports and record order/check-in evidence within authorized tenant/site scope. Hotel `TECH` may inspect and record readings but cannot check in/out; those actions remain `OWNER`/`ADMIN`/`SALES`. UI gating mirrors the backend, not a new permission policy.
-- Measurement capture currently requires a connection. There are no persisted or queued offline measurement drafts. Only existing check-in photos use the offline photo queue; wait for successful upload before saving a measurement that references them. Photos must be attached to the order's matching check-in. An order without a check-in has no photo support. Hotel event photos remain unavailable and rejected by the backend, even when an event links an order.
+- `OWNER`/`ADMIN`/`SALES`/`TECH` may read reports and record order/check-in evidence within authorized tenant/site scope. Hotel `TECH` may inspect, record readings and, since AUT-4182, check in, check out and move; billing the storage fee and disposal remain `OWNER`/`ADMIN`/`SALES`. UI gating mirrors the backend, not a new permission policy.
+- Measurement capture currently requires a connection. There are no persisted or queued offline measurement drafts. Only existing check-in photos use the offline photo queue; wait for successful upload before saving a measurement that references them. Which photos a measurement may reference is listed under "Capture context and photos"; the backend rejects photos on hotel events other than `CHECK_IN`.
 - Corrections append a new measurement; no edit/delete of stored evidence. T3 does not change backend evaluation, upload/media eligibility, retarget helpers, deletion rules, state transitions, stock or fiscal policies, and adds no new realtime dashboard wiring. Copy and documentation are matching DE/EN, with German authoritative.
 
 ### T3 verification scope
@@ -132,13 +143,13 @@ These are UI acceptance checks, not a claim that the backend fixtures below exer
 - Shared report tests cover server snapshot status/reasons/thresholds, amber recommendation wording, lowest/worst tread highlighting, DOT age versus legacy minimum age, unsupported evaluation and blank missing fields.
 - Form tests cover all wheel positions and optional spare, numeric range/invalid values, three tread points, metadata and weight class, copy-only brand/model/size, pending/error save handling and no offline measurement persistence.
 - Order/check-in integration checks cover the registry action and Cmd+K role parity, condition-step placement with three steps unchanged, existing offline photo queuing, and blocking measurement save until referenced photos upload.
-- Hotel integration checks cover latest report rendering, opt-in capture on all three supported events, unchanged actions without readings, required vehicle, TECH inspect-only gating, and no photo controls/media payload for hotel events.
+- Hotel integration checks cover latest report rendering, opt-in capture on all three supported events, unchanged actions without readings, required vehicle, `TECH` gating (no storage fee, no disposal), and photo controls in the guided check-in but not in the plain event dialog.
 
 ## Verification
 
 - Pure tests cover eight profiles, exact boundaries/reasons, mixed tyres, DOT week/year/age cases, unsupported countries and override validation. DTO tests reject excess precision, including exponent-form numbers, without throwing.
 - Backend E2E covers order/check-in creation, detail and parent reads, ADMIN/TECH access, tenant/site isolation, inactive memberships, duplicates, invalid facts and mismatched media. OWNER/SALES share the existing role guard but are not separate HTTP fixtures.
-- Hotel E2E covers readings on check-in, check-out and inspection, unchanged behaviour without readings, latest/worst exposure, order linkage, unsupported events, missing vehicle, media rejection, TECH inspect-only and tenant/site isolation.
+- Hotel E2E covers readings on check-in, check-out and inspection, unchanged behaviour without readings, latest/worst exposure, order linkage, unsupported events, missing vehicle, media rejection on events other than check-in, `TECH` gating and tenant/site isolation.
 - Backfill E2E covers dry-run, middle-only conversion, warnings for unusable and over-precise values, idempotent second run, untouched legacy JSON, tenant isolation, set-snapshot recency after a later tread correction (with the fixture's creation time before the event), a wheels-only inspection followed by backfill keeping the live capture newest, an event carrying both tread JSON and wheels keeping its full live reading, and the latest-measurement read after conversion.
 - Hotel E2E also covers equal capture times resolving to the newest row and an explicit heavy-vehicle weight class with `CAPTURE` provenance.
 - E2E also verifies frozen reads after settings changes, default/captured weight provenance, author snapshot survival, referenced-media deletion restrictions, order/site and tyre-set/vehicle FK protection, settings omission/reset and unchanged legacy JSON.
@@ -146,7 +157,7 @@ These are UI acceptance checks, not a claim that the backend fixtures below exer
 
 ## Open Questions / Tracking
 
-Tracking: AUT-802 (T1), AUT-803 (T2), AUT-804 (T3 shared report and capture UI). T3 reuses check-in photo uploads; hotel event photos and offline measurement drafts remain excluded. The optional MCP `get_tyre_report` tool was not added in T2 and is not part of T3; MCP `list_tyre_sets` is unchanged.
+Tracking: AUT-802 (T1), AUT-803 (T2), AUT-804 (T3 shared report and capture UI). T3 reuses check-in photo uploads; offline measurement drafts remain excluded. Photo uploads for orders and the hotel check-in came later. The optional MCP `get_tyre_report` tool was not added in T2 and is not part of T3; MCP `list_tyre_sets` is unchanged.
 
 ## References
 

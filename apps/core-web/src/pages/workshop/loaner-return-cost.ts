@@ -60,3 +60,8 @@ export function buildReturnCostPayload(
 export function formatLoanerDailyRate(cents: number | null | undefined, emptyLabel: string): string {
   return cents == null ? emptyLabel : formatCurrency(cents / 100)
 }
+
+/** An own invoice needs a customer-borne amount and no order it goes onto instead. */
+export function canInvoiceSeparately(form: LoanerReturnCostForm | null, orderId: string): boolean {
+  return !orderId && form?.bearer === 'CUSTOMER' && (parseEuroToCents(form.amount) ?? 0) > 0
+}

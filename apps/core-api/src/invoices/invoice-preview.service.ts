@@ -6,35 +6,16 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { resolveInvoiceOwnershipFromSource } from './invoice-ownership.resolver.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { DocumentBrandingAssetStorage } from '../document-branding/document-branding-asset-storage.js';
+import { loadBrandLogoBytes } from './invoice-pdf-branding.helpers.js';
 import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import { resolveInvoiceSnapshot } from './invoice-snapshot.resolver.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 
-export interface InvoicePreview {
-  html: string;
-  draft: boolean;
-}
-
-const WATERMARK_CSS = `
-<style>
-  .invoice-preview-watermark {
-    position: fixed; top: 45%; left: 0; right: 0; text-align: center;
-    font: 700 96px sans-serif; letter-spacing: 12px; color: rgba(160, 160, 160, 0.28);
-    transform: rotate(-30deg); pointer-events: none; z-index: 1000;
-  }
-</style>`;
-
-export function applyDraftWatermark(html: string, label: string): string {
-  const mark = `${WATERMARK_CSS}<div class="invoice-preview-watermark">${label}</div>`;
-  return html.includes('</body>')
-    ? html.replace('</body>', `${mark}</body>`)
-    : `${html}${mark}`;
-}
-
 /**
- * The customer document before and after issuing, rendered by the PDF layout. A draft is built from its current
+ * The customer document before and after issuing, rendered by the PDF template. A draft is built from its current
  * lines and watermarked; nothing is stored: no number, snapshot, archive or PDF pointer changes.
  */
 @Injectable()
@@ -45,9 +26,10 @@ export class InvoicePreviewService {
     private readonly snapshotCommit: InvoiceSnapshotCommitService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly brandingStorage: DocumentBrandingAssetStorage,
   ) {}
 
-  async getPreview(invoiceId: string): Promise<InvoicePreview> {
+  async getPreview(invoiceId: string): Promise<Buffer> {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const invoice = await this.prisma.client.invoice.findFirst({
@@ -69,11 +51,7 @@ export class InvoicePreviewService {
         invoice.snapshot,
         tenantId,
       );
-      const html = await this.renderer.renderHtml(
-        snapshot,
-        snapshot.invoice_number ?? snapshot.id,
-      );
-      return { html, draft: false };
+      return this.renderPreview(tenantId, snapshot, false);
     }
 
     const snapshot = await this.buildDraftSnapshot(
@@ -81,11 +59,22 @@ export class InvoicePreviewService {
       tenantId,
       authorizedSiteIds,
     );
-    const html = await this.renderer.renderHtml(snapshot, '');
-    return {
-      html: applyDraftWatermark(html, watermarkLabel(snapshot)),
-      draft: true,
-    };
+    return this.renderPreview(tenantId, snapshot, true);
+  }
+
+  private async renderPreview(
+    tenantId: string,
+    snapshot: InvoiceSnapshot,
+    draft: boolean,
+  ): Promise<Buffer> {
+    const logoPng = await loadBrandLogoBytes(
+      this.brandingStorage,
+      snapshot.branding?.logo,
+    );
+    return this.renderer.render(tenantId, snapshot, {
+      logoPng,
+      watermark: draft ? watermarkLabel(snapshot) : undefined,
+    });
   }
 
   private async buildDraftSnapshot(

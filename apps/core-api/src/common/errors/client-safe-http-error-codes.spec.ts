@@ -792,7 +792,7 @@ describe('registry and allowlist consistency (AUT-2261)', () => {
     expect(missingFromRegistry).toEqual([]);
   });
 
-  // Independent of the registry (the generator derives it from the allowlist): every domain code that a
+  // Independent of the registry (the allowlist is derived from it): every domain code that a
   // service throws through an HTTP exception must be allowlisted, unless it is a known internal gap.
   it('allowlists every thrown domain code except the reviewed internal baseline', () => {
     const unlisted = [

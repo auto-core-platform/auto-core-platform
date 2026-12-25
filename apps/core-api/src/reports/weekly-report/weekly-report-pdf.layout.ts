@@ -179,7 +179,7 @@ export function buildWeeklyReportHtmlDocument(
 </html>`;
 }
 
-function sourceLabel(source: string): string {
+export function sourceLabel(source: string): string {
   switch (source) {
     case 'workshop':
       return 'Werkstatt';

@@ -829,5 +829,8 @@
   "inputErrors": {
     "amount": "Invalid amount, e.g. 1.200,50",
     "integer": "Enter a whole number."
+  },
+  "pdfPreview": {
+    "openInNewTab": "Open in new tab"
   }
 }

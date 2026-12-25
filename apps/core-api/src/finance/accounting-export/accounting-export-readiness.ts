@@ -98,6 +98,8 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE_REVERSAL: '/finance/credit-notes/:id',
   STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
   PURCHASE_INVOICE: '/purchase-bills/:id',
+  // Supplier credit notes have no page of their own; they are listed under payables.
+  VENDOR_CREDIT_NOTE: '/finance/payables',
   WRITE_OFF: '/sales/invoices/:id',
 };
 
@@ -149,6 +151,7 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   CREDIT_NOTE_REVERSAL: 'credit note reversal',
   STOCK_ADJUSTMENT: 'stock adjustment',
   PURCHASE_INVOICE: 'purchase invoice',
+  VENDOR_CREDIT_NOTE: 'supplier credit note',
   WRITE_OFF: 'write-off',
 };
 

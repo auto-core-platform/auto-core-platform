@@ -16,6 +16,7 @@ export function buildWorkshopPdfFixtureOrder(
     id: 'order-pdf-fixture',
     order_number: WORKSHOP_PDF_FIXTURE_ORDER_NUMBER,
     status: 'INTAKE',
+    purpose: 'CUSTOMER_REPAIR',
     odometer: 45000,
     fuel_level: 80,
     reported_issue: 'Squeaking brakes',

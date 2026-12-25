@@ -1,3 +1,11 @@
+---
+title: "Domain event store (AUT-536)"
+date: "2026-10-15"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Domain event store (AUT-536)
 
 Transactional occurrence log for agent orchestration. Not a replacement for the notification outbox or dashboard WebSocket realtime. Domain events are **not** pushed on the dashboard WebSocket allowlist; agents consume them via `GET /api/agent/domain-events` (poll/resume with cursor).
@@ -10,6 +18,7 @@ Transactional occurrence log for agent orchestration. Not a replacement for the 
 | `workshop_order.rescheduled.v1` | Bay or window of an order changed (AUT-1159) | Workshop order id | `previous` / `current` slot: `bay_id`, `start_at`, `end_at` |
 | `workshop_order.status_changed.v1` | Order moved to `INTAKE`, `IN_PROGRESS`, `COMPLETED` or `INVOICED` (AUT-1159) | Workshop order id | `from_status`, `to_status` |
 | `workshop_order.cancelled.v1` | `SCHEDULED` or `INTAKE` order cancelled before work started (AUT-1159) | Workshop order id | `from_status` |
+| `workshop_order.ready.v1` | Customer message "order is ready" queued in the outbox, also for a resend | Workshop order id | `occurrence_id`, `outbox_id` (nullable), `resend` |
 | `workshop_estimate.decided.v1` | Estimate approval evidence committed (public link or advisor) | Workshop order id | `estimate_version_id`, `decision` (`APPROVED` / `DECLINED`) |
 | `signature_request.status_changed.v1` | Signature request changed status (AUT-2730, ADR-0049 §8.4) | Signature request id | `signature_request_id`, `kind`, `from_status`, `to_status` |
 | `customer_privacy_declaration.signed.v1` | Signed privacy declaration written back to the customer (AUT-2734, ADR-0049 §8.4) | Customer id | `signature_request_id`, `customer_id`, `controller_legal_entity_id`, `template_version_id` (no names, no values) |

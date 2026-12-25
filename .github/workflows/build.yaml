@@ -49,6 +49,7 @@ jobs:
       docker: ${{ steps.filter.outputs.docker }}
       infra: ${{ steps.filter.outputs.infra }}
       api_contract_code: ${{ steps.filter.outputs.api_contract_code }}
+      einvoice_validator: ${{ steps.filter.outputs.einvoice_validator }}
       # Playwright UI smoke plan: `pr` (golden-path tests plus changed specs, 2-6 shards by weight) or `full` (merge queue 10, else 6 shards).
       ui_smoke_mode: ${{ steps.filter.outputs.ui_smoke_mode }}
       ui_smoke_shards: ${{ steps.filter.outputs.ui_smoke_shards }}
@@ -121,6 +122,11 @@ jobs:
       - name: Verify Mintlify excludes app assets
         run: npm run docs:verify-mintignore
 
+      - name: Verify title and status of the feature specs
+        run: |
+          npm run docs:specs:check
+          npm run docs:specs:check:test
+
       - name: Verify spec quality guard
         if: github.event_name != 'pull_request'
         run: npm run spec-quality:check
@@ -164,7 +170,7 @@ jobs:
       - name: Verify gate-override script (unit tests)
         run: npm run gate-override:verify:test
 
-      - name: Verify CI path filter script (unit tests)
+      - name: Verify CI path filter script and its frontend-only locale list (unit tests)
         run: npm run ci-path-filter:test
 
       - name: Verify required aggregate gates fail on red jobs (unit tests)
@@ -196,6 +202,15 @@ jobs:
         run: npm run worktree:test
 
       # The PR body checks (Risk line, UI screenshots) run in pr-body.yaml.
+
+      - name: Verify public error code i18n coverage
+        # Reads the API source and the locales, so it must also run on pull requests that change only one side.
+        if: needs.changes.outputs.api_contract_code == 'true'
+        run: npm run error-codes:check
+
+      - name: Verify public error code check script (unit tests)
+        if: needs.changes.outputs.api_contract_code == 'true'
+        run: npm run error-codes:check:test
 
       - name: Restore Prisma Client
         if: needs.changes.outputs.api_contract_code == 'true'
@@ -426,17 +441,18 @@ jobs:
       - name: Lint Prisma tenant isolation invariants
         run: npm run lint:prisma-tenant --workspace=core-api
 
-      - name: Lint backend
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192
-        run: npm run lint --workspace=core-api
-
+      # Types before lint: lint takes 3 minutes, and a type error is the usual reason why a queued PR no longer fits main.
       - name: Typecheck backend specs
         run: npm run typecheck:spec --workspace=core-api
 
       - name: Build backend
         # Typecheck gate: tsc runs here and fails the job on any type error.
         run: npm run build --workspace=core-api
+
+      - name: Lint backend
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npm run lint --workspace=core-api
 
       - name: Verify backend ESM production artifact
         run: npm run verify:esm-artifact --workspace=core-api
@@ -451,7 +467,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      fail-fast: false
+      # In the queue one red shard already decides the run, see queue-stop-*.
+      fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         shard: [1, 2]
     steps:
@@ -496,6 +513,14 @@ jobs:
           restore-keys: |
             jest-unit-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-
             jest-unit-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-
+
+      - name: Restore KoSIT validator JAR
+        # einvoice-kosit-validator.spec.ts downloads the JAR from Maven Central when it is missing. The helper
+        # test/support/kosit-validator.ts checks the SHA-256 before every use, also for a restored file.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/kosit-validator-*.jar
+          key: kosit-validator-jar-${{ hashFiles('apps/core-api/test/support/kosit-validator.ts') }}
 
       - name: Run unit tests in parallel
         # No Postgres service: no unit spec opens a database connection.
@@ -761,10 +786,71 @@ jobs:
           echo "Expected Node ${expected}, got ${actual}"
           test "$actual" = "$expected"
 
+  einvoice-validator-image:
+    # AUT-4391: builds the production image of the private KoSIT validator and starts it. The service answers GET /health
+    # only after every pinned rule bundle passed its probe.
+    name: E-Invoice Validator Image (build and health)
+    needs: [changes]
+    if: needs.changes.outputs.einvoice_validator == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Expose GitHub Actions cache runtime for BuildKit
+        uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build validator image
+        # mode=max also caches the build stage with the JAR: with a warm cache and unchanged base image digests, no Maven Central.
+        run: |
+          docker buildx build --load \
+            -t acp-einvoice-validator:ci \
+            --cache-from type=gha,scope=einvoice-validator \
+            --cache-to type=gha,mode=max,scope=einvoice-validator \
+            apps/core-api/einvoice-validator
+
+      - name: Verify validator JAR checksum in image
+        # Independent of the build cache: compares the JAR in the image with the checksum pinned in the Dockerfile.
+        run: |
+          expected="$(sed -nE 's/^ADD .*--checksum=sha256:([0-9a-f]{64}).*/\1/p' apps/core-api/einvoice-validator/Dockerfile)"
+          actual="$(docker run --rm --entrypoint sha256sum acp-einvoice-validator:ci validator.jar | cut -d ' ' -f 1)"
+          echo "Expected SHA-256 ${expected}, got ${actual}"
+          test -n "$expected"
+          test "$actual" = "$expected"
+
+      - name: Start validator and wait for GET /health
+        # Same CPU, memory and 120 s startup limit as infra/einvoice-validator/main.tf. No --user: the image sets it.
+        run: |
+          docker run -d --name einvoice-validator --cpus 1 --memory 1g -p 127.0.0.1:8080:8080 acp-einvoice-validator:ci
+          deadline=$((SECONDS + 120))
+          until curl -fs --max-time 3 http://127.0.0.1:8080/health; do
+            if [ "$(docker inspect -f '{{.State.Running}}' einvoice-validator)" != true ]; then
+              echo "::error::Validator exited with code $(docker inspect -f '{{.State.ExitCode}}' einvoice-validator) before GET /health succeeded"
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::GET /health did not succeed within 120 s"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo
+          uid="$(docker exec einvoice-validator id -u)"
+          echo "Runtime user: ${uid}"
+          test "$uid" != 0
+
+      - name: Print validator logs
+        if: failure()
+        run: docker logs einvoice-validator || true
+
   backend-gate:
     # Aggregator: keeps the original required-check name and passes only when every required backend job passed.
     name: Backend Build and Test
-    needs: [changes, backend, backend-unit, backend-e2e, backend-ui-audit-seed, pdf-worker-image]
+    needs: [changes, backend, backend-unit, backend-e2e, backend-ui-audit-seed, pdf-worker-image, einvoice-validator-image]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -773,18 +859,21 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           NEED_BACKEND: ${{ needs.changes.outputs.backend }}
           NEED_DOCKER: ${{ needs.changes.outputs.docker }}
+          NEED_EINVOICE_VALIDATOR: ${{ needs.changes.outputs.einvoice_validator }}
           LINT_BUILD: ${{ needs.backend.result }}
           UNIT: ${{ needs.backend-unit.result }}
           E2E: ${{ needs.backend-e2e.result }}
           UI_AUDIT_SEED: ${{ needs.backend-ui-audit-seed.result }}
           PDF_WORKER_IMAGE: ${{ needs.pdf-worker-image.result }}
+          EINVOICE_VALIDATOR_IMAGE: ${{ needs.einvoice-validator-image.result }}
         run: |
-          echo "changes: $CHANGES_RESULT (need_backend=$NEED_BACKEND, need_docker=$NEED_DOCKER)"
+          echo "changes: $CHANGES_RESULT (need_backend=$NEED_BACKEND, need_docker=$NEED_DOCKER, need_einvoice_validator=$NEED_EINVOICE_VALIDATOR)"
           echo "backend (lint, typecheck, build): $LINT_BUILD"
           echo "backend-unit: $UNIT"
           echo "backend-e2e: $E2E"
           echo "backend-ui-audit-seed: $UI_AUDIT_SEED"
           echo "pdf-worker-image: $PDF_WORKER_IMAGE"
+          echo "einvoice-validator-image: $EINVOICE_VALIDATOR_IMAGE"
           # Exit explicitly: `bash -e` ignores a failing `test` inside an `&&` list, so a chain would let red jobs pass.
           require() {
             if [ "$2" != "$3" ]; then
@@ -808,6 +897,12 @@ jobs:
             *) echo "Unexpected need_docker value: '$NEED_DOCKER'"; exit 1 ;;
           esac
           require pdf-worker-image "$PDF_WORKER_IMAGE" "$docker_expected"
+          case "$NEED_EINVOICE_VALIDATOR" in
+            true) einvoice_validator_expected=success ;;
+            false) einvoice_validator_expected=skipped ;;
+            *) echo "Unexpected need_einvoice_validator value: '$NEED_EINVOICE_VALIDATOR'"; exit 1 ;;
+          esac
+          require einvoice-validator-image "$EINVOICE_VALIDATOR_IMAGE" "$einvoice_validator_expected"
 
   frontend-unit:
     # Lint, build and Vitest. Runs in parallel with frontend-e2e; the `frontend` job below is the
@@ -818,7 +913,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      fail-fast: false
+      # In the queue one red shard already decides the run, see queue-stop-*.
+      fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         shard: [1, 2]
     steps:
@@ -887,14 +983,6 @@ jobs:
       - name: Verify i18n key check script (unit tests)
         if: matrix.shard == 1
         run: npm run i18n:check:test
-
-      - name: Verify public error code i18n coverage
-        if: matrix.shard == 1
-        run: npm run error-codes:check
-
-      - name: Verify public error code check script (unit tests)
-        if: matrix.shard == 1
-        run: npm run error-codes:check:test
 
       - name: Verify golden-path Playwright tags
         # Pull requests run only @golden-*/@smoke UI tests (plus changed specs); this keeps that selection from shrinking.
@@ -1126,6 +1214,73 @@ jobs:
             *) echo "Unexpected need_frontend value: '$NEED_FRONTEND'"; exit 1 ;;
           esac
 
+  # Merge queue only: when one of the short jobs is red, the run is stopped at once. Without this, GitHub waits for the
+  # last required check, so a type error known after 2 minutes blocked the queue for another 15, together with every PR
+  # that was built on top of it. The two gates above run on `always()` and report the failure right after the stop.
+  # One job per source, because a job with several `needs` starts only when all of them have finished. They are separate
+  # jobs without a checkout, so that no code of the pull request runs with the write permission.
+  # The UI smoke and backend e2e shards have none: they end last, so a stop would save little and drop their reports.
+  queue-stop-api-contract:
+    name: Stop Queue Run (API contract)
+    needs: [api-contract]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: &queue_stop_permissions
+      actions: write
+    steps: &queue_stop_steps
+      - name: Cancel this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::error::A required job is red, so this merge queue run is stopped. The red job above has the cause."
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel"
+
+  queue-stop-backend:
+    name: Stop Queue Run (backend build)
+    needs: [backend]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-backend-unit:
+    name: Stop Queue Run (backend unit tests)
+    needs: [backend-unit]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-backend-ui-audit-seed:
+    name: Stop Queue Run (UI audit seed)
+    needs: [backend-ui-audit-seed]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-pdf-worker-image:
+    name: Stop Queue Run (PDF worker image)
+    needs: [pdf-worker-image]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-frontend-unit:
+    name: Stop Queue Run (frontend build)
+    needs: [frontend-unit]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
   infrastructure:
     name: Terraform Infrastructure Validation
     needs: [changes]
@@ -1148,6 +1303,12 @@ jobs:
 
       - name: Validate Terraform configuration
         run: terraform -chdir=infra validate
+
+      - name: Initialize e-invoice validator Terraform providers
+        run: terraform -chdir=infra/einvoice-validator init -backend=false -input=false
+
+      - name: Validate e-invoice validator Terraform configuration
+        run: terraform -chdir=infra/einvoice-validator validate
 
   code-health:
     # Fallow audit: fails only on findings this PR introduces (dead code, complexity, duplication,

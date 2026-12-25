@@ -1,3 +1,11 @@
+---
+title: "Loaner vehicles (Ersatzmobilität)"
+date: "2026-10-02"
+module: "Workshop"
+status: implemented
+tags: [feature-spec, workshop, loaner]
+---
+
 # Loaner vehicles (Ersatzmobilität)
 
 ## Summary
@@ -26,7 +34,7 @@ Registered in tenant-restore manifest.
 - `GET /api/workshop/loaner-bookings/overdue`
 - Workshop order detail includes optional `loanerBooking` summary.
 
-RBAC: write — tenant `OWNER`/`ADMIN` or linked `SERVICE_ADVISOR` employee; read — all authenticated members.
+RBAC: write — `OWNER`/`ADMIN`/`SALES`; read — every role except `TECH`; driver records — `OWNER`/`ADMIN` only.
 
 ## UI
 
@@ -38,9 +46,18 @@ RBAC: write — tenant `OWNER`/`ADMIN` or linked `SERVICE_ADVISOR` employee; rea
 - Print protocol page (`/workshop/loaner-bookings/:id/print`) — no new PDF engine
 - “Wer hatte den Wagen?” (`/workshop/loaner-vehicles/who-had`): number plate, date and time (Europe/Vienna) → customer with address, real times, protocol; printable; loan history as CSV (AUT-3984)
 
+## Loaner cost that is on no order (AUT-3985)
+
+- The return stores the amount on the booking (`fee_*` columns, migration `20261228110000_aut3985_loaner_open_fees`). It goes onto the workshop order when one is linked and still billable.
+- Otherwise it is listed under "Noch zu verrechnen" until it is invoiced or waived with a reason: `GET /api/workshop/loaner-fees`, `POST .../:id/invoice` (counter-sale order plus invoice draft, once per booking), `POST .../:id/waive`.
+- Invoicing and waiving need `sales.order.invoice`; goodwill and manufacturer cost can only be waived.
+- The cost includes VAT (AUT-3986). The sales order line stores net; the invoice draft gets the gross unit price, so it charges the listed amount to the cent.
+- A removed order line, a cancelled order or a discarded draft reopens the cost. A cancelled counter-sale order is not reused; invoicing creates a new one. Returns recorded before this change are not listed.
+- While the car is out, the workshop order can be linked or changed (same customer only).
+
 ## Out of scope
 
-Rental invoicing, insurance telematics, customer self-service booking.
+Rental contracts and recurring rental billing, insurance telematics, customer self-service booking.
 
 ## Testing
 

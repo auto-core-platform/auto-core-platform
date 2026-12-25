@@ -1,3 +1,11 @@
+---
+title: "MCP server (AE5) — phase 2 read and write tools"
+date: "2026-10-03"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent, mcp]
+---
+
 # MCP server (AE5) — phase 2 read and write tools
 
 ## Summary

@@ -76,6 +76,7 @@ import { StockTransferModule } from './stock-transfer/stock-transfer.module.js';
 import { InventoryCountModule } from './inventory-count/inventory-count.module.js';
 import { DocumentBrandingModule } from './document-branding/document-branding.module.js';
 import { AppObservabilityModule } from './common/observability/observability.module.js';
+import { LoanerFeesModule } from './loaner-vehicles/loaner-fees.module.js';
 import { LoanerVehiclesModule } from './loaner-vehicles/loaner-vehicles.module.js';
 import { WarrantyClaimModule } from './warranty-claim/warranty-claim.module.js';
 import { ImportModule } from './import/import.module.js';
@@ -98,6 +99,7 @@ import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
 import { WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS } from './workshop/workshop-estimate-preview.throttling.js';
+import { INVOICE_PREVIEW_THROTTLER_OPTIONS } from './invoices/invoice-preview.throttling.js';
 import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-storage/tyre-set-resolve.throttling.js';
 import { MCP_THROTTLER_OPTIONS } from './mcp/mcp-throttling.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
@@ -116,6 +118,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
       LANDING_DEMO_THROTTLER_OPTIONS,
       TYRE_SET_RESOLVE_THROTTLER_OPTIONS,
       WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS,
+      INVOICE_PREVIEW_THROTTLER_OPTIONS,
       MCP_THROTTLER_OPTIONS,
     ]),
     DryRunModule,
@@ -133,6 +136,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SalesOrderModule,
     WorkshopModule,
     LoanerVehiclesModule,
+    LoanerFeesModule,
     WarrantyClaimModule,
     MechanicModule,
     NotificationSenderModule,

@@ -3,10 +3,9 @@ import { countDbStatements } from './helpers/db-statement-counter.js';
 import { countStockTransferActionStatements } from './helpers/stock-transfer-statement-counter.js';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { Browser } from 'playwright';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import { PlaywrightBrowserService } from '../src/common/index.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SiteService } from '../src/site/site.service.js';
@@ -1604,28 +1603,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   });
 
   describe('documents (GET /api/stock-transfers/:id/document/:kind, AUT-1684)', () => {
-    let browser: PlaywrightBrowserService;
-    let getBrowser: jest.SpyInstance;
-
-    beforeEach(() => {
-      browser = app.get(PlaywrightBrowserService);
-      const page = {
-        route: jest.fn().mockResolvedValue(undefined),
-        setContent: jest.fn().mockResolvedValue(undefined),
-        pdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4 fake')),
-        close: jest.fn().mockResolvedValue(undefined),
-      };
-      const fakeBrowser: Browser = Object.assign(Object.create(null), {
-        newPage: () => Promise.resolve(page),
-      });
-      getBrowser = jest
-        .spyOn(browser, 'getBrowser')
-        .mockResolvedValue(fakeBrowser);
-    });
-
-    afterEach(() => {
-      getBrowser.mockRestore();
-    });
+    beforeAll(() => {
+      installTypst();
+    }, 180_000);
 
     function getDocument(
       transferId: string,

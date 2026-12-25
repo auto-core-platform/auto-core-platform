@@ -238,6 +238,17 @@ export class PurchaseInvoicePaymentService {
         fail(CODES.ALREADY_CANCELLED, 'The payment is already cancelled.');
       }
 
+      if (payment.vendor_credit_note_id) {
+        // AUT-2779: a cancelled offset gives its amount back to the credit note.
+        await tx.vendorCreditNote.updateMany({
+          where: { id: payment.vendor_credit_note_id, tenant_id: tenantId },
+          data: {
+            remaining_amount: {
+              increment: payment.amount.plus(payment.discount_amount),
+            },
+          },
+        });
+      }
       await tx.purchaseInvoice.updateMany({
         where: {
           id: invoiceId,

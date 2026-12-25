@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import type { ViteDevServer } from 'vite'
 import { describe, expect, it, vi } from 'vitest'
 import { E2E_SHELL_API_DEFAULTS, e2eShellApiDefaultsPlugin } from '../vite-plugins/e2e-shell-api-defaults'
@@ -14,6 +14,23 @@ function answer(method: string, url: string, server: 'configureServer' | 'config
   let body: unknown = null
   handlers[0]({ method, url }, { setHeader: vi.fn(), end: (text) => (body = JSON.parse(text)) }, vi.fn())
   return body
+}
+
+const DOMAIN_FILES = new URL('../vite-plugins/e2e-shell-api-defaults/', import.meta.url)
+
+/** The entry paths of every file in vite-plugins/e2e-shell-api-defaults/. */
+const domains = await Promise.all(
+  readdirSync(DOMAIN_FILES).map(async (file) => {
+    // Without the hint Vite caches the list of files, and a new domain fails as "Unknown variable dynamic import".
+    const exported = await import(/* @vite-ignore */ new URL(file, DOMAIN_FILES).href)
+    return { file, paths: Object.values<object>(exported).flatMap((defaults) => Object.keys(defaults)) }
+  }),
+)
+
+/** True when one request path can match both entries. */
+function overlap(a: string, b: string): boolean {
+  const [left, right] = [a.split('/'), b.split('/')]
+  return left.length === right.length && left.every((part, i) => part === right[i] || part === ':id' || right[i] === ':id')
 }
 
 type Schema = { $ref?: string; type?: string; required?: string[] }
@@ -45,6 +62,25 @@ describe('e2e shell API defaults', () => {
     expect(answer('GET', '/api/saved-views/import-status')).toBeNull()
     expect(answer('GET', '/api/me/site-setup')).toBeNull()
     expect(answer('POST', '/api/auth/scope-context')).toBeNull()
+  })
+
+  it('answers a path with an id, but not a neighbouring one', () => {
+    expect(answer('GET', '/api/vehicle-stock/v1/photos?size=thumb')).toEqual([])
+    expect(answer('GET', '/api/vehicle-stock//photos')).toBeNull()
+    expect(answer('GET', '/api/vehicle-stock/v1/x/photos')).toBeNull()
+    expect(answer('GET', '/api/vehicle-stock/v1/photos/p1')).toBeNull()
+    expect(answer('POST', '/api/vehicle-stock/v1/photos')).toBeNull()
+  })
+
+  it('uses every domain file, and no request matches two entries', () => {
+    const paths = domains.flatMap((domain) => domain.paths)
+    expect(paths.flatMap((a, i) => paths.slice(i + 1).filter((b) => overlap(a, b)).map((b) => `${a} and ${b}`))).toEqual([])
+    expect(paths.toSorted()).toEqual(Object.keys(E2E_SHELL_API_DEFAULTS).toSorted())
+  })
+
+  it.each(domains)('$file is sorted by path and names every id :id', ({ paths }) => {
+    expect(paths).toEqual(paths.toSorted())
+    expect(paths.filter((path) => !/^(\/(:id|[^/:{}]+))+$/.test(path))).toEqual([])
   })
 
   it.each(['/api/me/sites', '/api/saved-views', '/api/finance/legacy-open-items/overdue-flags'])('%s has the shape of the API contract', (path) => {

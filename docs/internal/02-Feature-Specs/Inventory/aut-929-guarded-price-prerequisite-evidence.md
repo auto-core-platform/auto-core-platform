@@ -1,3 +1,11 @@
+---
+title: "AUT-929 prerequisite evidence (ADR-0037 implementation validation)"
+date: "2026-11-10"
+module: "Inventory"
+status: reference
+tags: [evidence, inventory, pricing]
+---
+
 # AUT-929 prerequisite evidence (ADR-0037 implementation validation)
 
 Recorded as the first commit of AUT-929 (886b). Product: pilot customer hosting stack only; no production configuration changes in this ticket.

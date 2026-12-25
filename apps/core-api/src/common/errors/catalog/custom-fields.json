@@ -1,0 +1,85 @@
+{
+  "CUSTOM_FIELDS_DISABLED": {
+    "en": "Custom fields disabled.",
+    "de": "Eigene Felder sind für diesen Mandanten nicht aktiviert.",
+    "public": false
+  },
+  "CUSTOM_FIELD_ART9_BLOCKED": {
+    "en": "Custom field art9 blocked.",
+    "de": "Dieser Feldname weist auf besondere Kategorien personenbezogener Daten (Art. 9 DSGVO) hin und ist nicht zulässig.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED": {
+    "en": "Custom field art9 confirmation required.",
+    "de": "Dieser Feldname könnte auf Daten nach Art. 9 DSGVO hinweisen. Bitte bestätigen Sie ausdrücklich, dass keine solchen Daten gespeichert werden.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_FILTER_INVALID": {
+    "en": "Check the custom field filter.",
+    "de": "Prüfen Sie den Filter für eigene Felder.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_FILTER_REQUIRES_CURSOR": {
+    "en": "Custom field filters require cursor pagination mode.",
+    "de": "Filter für eigene Felder erfordern die blockweise Seitennummerierung (Cursor-Modus).",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_KEY_CONFLICT": {
+    "en": "Custom field key conflict.",
+    "de": "Ein eigenes Feld mit diesem Schlüssel existiert für diesen Bereich bereits.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_LIMIT_EXCEEDED": {
+    "en": "Custom field limit exceeded.",
+    "de": "Die maximale Anzahl eigener Felder pro Bereich ist erreicht.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_NOT_FOUND": {
+    "en": "Custom field not found.",
+    "de": "Das eigene Feld wurde nicht gefunden.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_NUMBER_INVALID": {
+    "en": "The custom field needs a number, such as 1,200 or 12.5.",
+    "de": "Das eigene Feld braucht eine Zahl, z. B. 1.200 oder 12,5.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_PURPOSE_REQUIRED": {
+    "en": "Custom field purpose required.",
+    "de": "Für ein eigenes Feld muss ein Zweck angegeben werden.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_REORDER_INVALID": {
+    "en": "The order must include every custom field of this area exactly once.",
+    "de": "Die Reihenfolge muss alle eigenen Felder dieses Bereichs genau einmal enthalten.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": {
+    "en": "Custom field select options required.",
+    "de": "Für ein Auswahlfeld muss mindestens eine Option angegeben werden.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": {
+    "en": "Custom field unknown or archived.",
+    "de": "Dieses eigene Feld ist unbekannt oder archiviert.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
+  "CUSTOM_FIELD_VALUE_INVALID": {
+    "en": "Custom field value invalid.",
+    "de": "Der Wert für dieses eigene Feld ist ungültig.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  }
+}

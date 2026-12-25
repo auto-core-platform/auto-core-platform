@@ -76,8 +76,40 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
         notes: SECRET,
         damage_notes_out: SECRET,
         damage_notes_in: SECRET,
+        ...(status === 'RETURNED' && {
+          fee_waived_at: now,
+          fee_waived_reason: SECRET,
+        }),
       },
     });
+  }
+
+  /** A returned loan of 3 days at 39.00 that is neither billed nor waived. */
+  async function createOpenFee(
+    on: { fee_sales_order_id?: string; fee_line_item_id?: string } = {},
+  ) {
+    const { id } = await createBooking('RETURNED', -3);
+    return prisma.loanerBooking.update({
+      where: { tenant_id: tenantId, id },
+      data: {
+        fee_quantity_days: 3,
+        fee_unit_price_cents: 3900,
+        fee_waived_at: null,
+        fee_waived_reason: null,
+        ...on,
+      },
+    });
+  }
+
+  async function blockers() {
+    const { body } = await http()
+      .get(`/api/customers/${customerId}/erasure-status`)
+      .set('Authorization', admin)
+      .expect(200);
+    return body.blockers as {
+      items: unknown[];
+      countsByCategory: Record<string, number>;
+    };
   }
 
   beforeAll(async () => {
@@ -179,6 +211,126 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
     ).resolves.toMatchObject({ status: 'CANCELLED', notes: null });
   });
 
+  it('refuses while the cost of a returned loan is still to be billed, until it is waived (AUT-2819)', async () => {
+    // The waiver works at the active site only.
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const user = await basePrisma.user.update({
+      where: { firebaseUid: `e2e-owner-${tenantId}` },
+      data: { active_site_id: siteId },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: user.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    const booking = await createOpenFee();
+
+    const refused = await erase().expect(409);
+
+    expect(refused.body.code).toBe('CUSTOMER_ERASURE_BLOCKED');
+    expect((await blockers()).items).toEqual([
+      expect.objectContaining({
+        category: 'OPEN_LOANER_FEE',
+        id: booking.id,
+        reference: 'W-LEIH1',
+        loanerFee: expect.objectContaining({
+          href: '/workshop/loaner-vehicles',
+        }),
+      }),
+    ]);
+
+    await http()
+      .post(`/api/workshop/loaner-fees/${booking.id}/waive`)
+      .set('Authorization', admin)
+      .send({ reason: 'Kulanz' })
+      .expect(201);
+    await erase().expect(201);
+  });
+
+  it('counts a loaner cost on a sales order once, with the order (AUT-2819)', async () => {
+    const order = await prisma.salesOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+        order_number: 'SO-LEIH-1',
+        customer_id: customerId,
+        status: 'DRAFT',
+        total_amount: 97.5,
+      },
+    });
+    await createOpenFee({ fee_sales_order_id: order.id });
+
+    expect((await blockers()).countsByCategory).toEqual({
+      OPEN_SALES_ORDER: 1,
+    });
+
+    // A cancelled order bills nothing: the cost is open again.
+    await prisma.salesOrder.update({
+      where: { tenant_id: tenantId, id: order.id },
+      data: { status: 'CANCELLED' },
+    });
+    expect((await blockers()).countsByCategory).toEqual({ OPEN_LOANER_FEE: 1 });
+  });
+
+  it('counts a loaner cost on a workshop order with the order, and not at all once billed (AUT-2819)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+      },
+    });
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+        customer_id: customerId,
+        vehicle_id: vehicle.id,
+        order_number: 'WO-LEIH-1',
+        status: 'IN_PROGRESS',
+      },
+    });
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: 'Service',
+      },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: 'LABOR',
+        item_no: 'LEIH',
+        description: 'Leihwagen',
+        quantity: 3,
+        unit_price: 32.5,
+      },
+    });
+    await createOpenFee({ fee_line_item_id: line.id });
+    const inStatus = async (status: 'INVOICED' | 'CANCELLED') => {
+      await prisma.workshopOrder.update({
+        where: { tenant_id: tenantId, id: order.id },
+        data: { status },
+      });
+      return (await blockers()).countsByCategory;
+    };
+
+    expect((await blockers()).countsByCategory).toEqual({
+      OPEN_WORKSHOP_ORDER: 1,
+    });
+    await expect(inStatus('INVOICED')).resolves.toEqual({});
+    await expect(inStatus('CANCELLED')).resolves.toEqual({
+      OPEN_LOANER_FEE: 1,
+    });
+  });
+
   it('clears the loan texts and keeps only name, address, period and plate', async () => {
     const booking = await createBooking('RETURNED', -3);
     await prisma.loanerVehicleDamage.create({
@@ -202,6 +354,8 @@ describe('Customer erasure with loaner loans (AUT-3987, e2e)', () => {
       notes: null,
       damage_notes_out: null,
       damage_notes_in: null,
+      fee_waived_reason: null,
+      fee_waived_at: now,
     });
     const damage = await prisma.loanerVehicleDamage.findFirstOrThrow({
       where: { tenant_id: tenantId, booking_id: booking.id },

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { erasureStatus } from './erasure-status-data'
 
 type Defaults = { page: RegExp; answers: Array<[RegExp, unknown]> }
 
@@ -28,6 +29,7 @@ const DETAIL_PAGES: Defaults[] = [
       [/\/api\/finance\/legacy-open-items\/customers\/[^/?]+\/summary(\?.*)?$/, { count: 0, overdue_count: 0, net_open_amount: '0.00', currency: 'EUR' }],
       [/\/api\/finance\/receivables\/summary(\?.*)?$/, {}],
       [/\/api\/legacy-documents(\?.*)?$/, { data: [], next_cursor: null }],
+      [/\/api\/customers\/[^/?]+\/erasure-status$/, erasureStatus('')],
       [/\/api\/tyre-sets\/by-customer\/[^/?]+(\?.*)?$/, []],
     ],
   },

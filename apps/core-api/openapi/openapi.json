@@ -3544,6 +3544,187 @@
         ]
       }
     },
+    "/api/vendor-credit-notes": {
+      "get": {
+        "operationId": "VendorCreditNoteController_list",
+        "parameters": [
+          {
+            "name": "forBillId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "openOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Supplier credit notes (AUT-2779)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      },
+      "post": {
+        "operationId": "VendorCreditNoteController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVendorCreditNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a supplier credit note with its document (PDF, JPG, PNG)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/{id}/document": {
+      "get": {
+        "operationId": "VendorCreditNoteController_downloadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open the supplier credit note document",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/{id}/offsets": {
+      "post": {
+        "operationId": "VendorCreditNoteController_offset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OffsetVendorCreditNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set part of the credit against a posted bill",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
     "/api/parts-reservations": {
       "post": {
         "operationId": "PartsRequisitionController_createReservation",
@@ -6374,9 +6555,10 @@
           "200": {
             "description": "",
             "content": {
-              "application/json": {
+              "application/pdf": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvoicePreviewDto"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -7734,6 +7916,106 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/erasure-status": {
+      "get": {
+        "operationId": "CustomerController_erasureStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerErasureStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/erase-request": {
+      "post": {
+        "operationId": "CustomerController_requestErasure",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerErasureRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerErasureStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/erasure-response-complete": {
+      "post": {
+        "operationId": "CustomerController_completeErasureResponse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerErasureStatusDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -10148,6 +10430,7 @@
                 "CREDIT_NOTE_REVERSAL",
                 "STOCK_ADJUSTMENT",
                 "PURCHASE_INVOICE",
+                "VENDOR_CREDIT_NOTE",
                 "WRITE_OFF"
               ]
             }
@@ -16589,9 +16872,10 @@
           "200": {
             "description": "",
             "content": {
-              "application/json": {
+              "application/pdf": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkshopEstimatePreviewDto"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -20629,6 +20913,103 @@
         },
         "tags": [
           "FollowUp"
+        ]
+      }
+    },
+    "/api/workshop/loaner-fees": {
+      "get": {
+        "operationId": "LoanerFeesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenLoanerFeeListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-fees/{id}/invoice": {
+      "post": {
+        "operationId": "LoanerFeesController_createInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerFeeInvoiceDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cost is no longer open"
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-fees/{id}/waive": {
+      "post": {
+        "operationId": "LoanerFeesController_waive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaiveLoanerFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerFeeWaivedDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cost is no longer open"
+          }
+        },
+        "tags": [
+          "Workshop"
         ]
       }
     },
@@ -42780,6 +43161,17 @@
           "email"
         ]
       },
+      "PurchaseInvoicePaymentCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "credit_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "credit_number"
+        ]
+      },
       "PurchaseInvoicePaymentResponseDto": {
         "type": "object",
         "properties": {
@@ -42808,6 +43200,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "vendor_credit_note": {
+            "nullable": true,
+            "description": "Set when the row is a supplier credit offset (AUT-2779).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentCreditNoteDto"
               }
             ]
           },
@@ -43301,6 +43703,190 @@
           "quantityPending",
           "lastUnitCost",
           "unit"
+        ]
+      },
+      "VendorCreditNoteResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vendor_id": {
+            "type": "string"
+          },
+          "vendor_name": {
+            "type": "string"
+          },
+          "credit_number": {
+            "type": "string"
+          },
+          "credit_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "remaining_amount": {
+            "type": "string",
+            "description": "Decimal string, not yet offset"
+          },
+          "tax_rate": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "tax_code": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "purchase_invoice_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchase_invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_filename": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vendor_id",
+          "vendor_name",
+          "credit_number",
+          "credit_date",
+          "total_amount",
+          "remaining_amount",
+          "tax_rate",
+          "tax_code",
+          "purchase_invoice_id",
+          "purchase_invoice_number",
+          "document_filename"
+        ]
+      },
+      "VendorCreditNotePageMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "pageCount",
+          "hasMore"
+        ]
+      },
+      "VendorCreditNoteListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VendorCreditNotePageMetaDto"
+          },
+          "open_total": {
+            "type": "string",
+            "description": "Decimal string: open credit of all matching notes, not only of this page"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "open_total"
+        ]
+      },
+      "CreateVendorCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "purchaseInvoiceId": {
+            "type": "string",
+            "description": "Bill the credit note belongs to."
+          },
+          "creditNumber": {
+            "type": "string",
+            "description": "Number printed by the supplier."
+          },
+          "creditDate": {
+            "type": "string",
+            "example": "2026-12-19"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Gross amount, positive."
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "taxCode": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "exportTaxRate": {
+            "type": "number",
+            "enum": [
+              19,
+              7
+            ],
+            "description": "DATEV rate of intra-community and reverse-charge notes."
+          }
+        },
+        "required": [
+          "vendorId",
+          "creditNumber",
+          "creditDate",
+          "amount",
+          "taxRate"
+        ]
+      },
+      "OffsetVendorCreditNoteDto": {
+        "type": "object",
+        "properties": {
+          "purchaseInvoiceId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Amount of the credit to set against the bill."
+          }
+        },
+        "required": [
+          "purchaseInvoiceId",
+          "amount"
         ]
       },
       "CreatePartsReservationDto": {
@@ -46059,7 +46645,7 @@
         "properties": {
           "open_amount": {
             "type": "string",
-            "description": "Open amount of all posted bills"
+            "description": "Open amount of all posted bills minus the open supplier credit; negative = credit balance"
           },
           "overdue_amount": {
             "type": "string",
@@ -46071,6 +46657,10 @@
           "overdue_count": {
             "type": "number"
           },
+          "credit_amount": {
+            "type": "string",
+            "description": "Supplier credit not yet offset, already subtracted"
+          },
           "vendor_id": {
             "type": "string"
           }
@@ -46080,6 +46670,7 @@
           "overdue_amount",
           "open_count",
           "overdue_count",
+          "credit_amount",
           "vendor_id"
         ]
       },
@@ -46159,7 +46750,7 @@
         "properties": {
           "open_amount": {
             "type": "string",
-            "description": "Open amount of all posted bills"
+            "description": "Open amount of all posted bills minus the open supplier credit; negative = credit balance"
           },
           "overdue_amount": {
             "type": "string",
@@ -46170,13 +46761,18 @@
           },
           "overdue_count": {
             "type": "number"
+          },
+          "credit_amount": {
+            "type": "string",
+            "description": "Supplier credit not yet offset, already subtracted"
           }
         },
         "required": [
           "open_amount",
           "overdue_amount",
           "open_count",
-          "overdue_count"
+          "overdue_count",
+          "credit_amount"
         ]
       },
       "VendorInvoiceRowDto": {
@@ -47710,6 +48306,12 @@
             "type": "string",
             "example": "10.00"
           },
+          "gross_unit_price": {
+            "type": "string",
+            "nullable": true,
+            "example": "35.00",
+            "description": "Price incl. VAT of a line agreed gross; the totals follow it to the cent."
+          },
           "tax_rate": {
             "type": "number"
           },
@@ -48898,23 +49500,6 @@
           }
         }
       },
-      "InvoicePreviewDto": {
-        "type": "object",
-        "properties": {
-          "html": {
-            "type": "string",
-            "description": "Customer document as HTML for a sandboxed frame."
-          },
-          "draft": {
-            "type": "boolean",
-            "description": "True for a draft: watermarked, no number."
-          }
-        },
-        "required": [
-          "html",
-          "draft"
-        ]
-      },
       "DocumentBrandThemeResponseDto": {
         "type": "object",
         "properties": {
@@ -49275,8 +49860,9 @@
       "DocumentBrandPreviewResponseDto": {
         "type": "object",
         "properties": {
-          "html": {
-            "type": "string"
+          "pdfBase64": {
+            "type": "string",
+            "description": "The synthetic sample document as a base64 encoded PDF."
           },
           "warnings": {
             "type": "array",
@@ -49290,7 +49876,7 @@
           }
         },
         "required": [
-          "html",
+          "pdfBase64",
           "warnings",
           "themeHash"
         ]
@@ -50369,6 +50955,213 @@
             "type": "string",
             "nullable": true,
             "maxLength": 1000
+          }
+        }
+      },
+      "ErasureBlockerPageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "href",
+          "siteId",
+          "siteName"
+        ]
+      },
+      "ErasureBlockerItemDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "OPEN_INVOICE",
+              "OPEN_LEGACY_ITEM",
+              "OPEN_CREDIT",
+              "OPEN_WORKSHOP_ORDER",
+              "OPEN_SALES_ORDER",
+              "OPEN_WARRANTY_CLAIM",
+              "STORED_TYRE_SET",
+              "LOANER_OUT",
+              "OPEN_LOANER_FEE"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "legacy": {
+            "type": "boolean"
+          },
+          "credited": {
+            "type": "boolean"
+          },
+          "tyreSet": {
+            "$ref": "#/components/schemas/ErasureBlockerPageDto"
+          },
+          "loanerFee": {
+            "$ref": "#/components/schemas/ErasureBlockerPageDto"
+          }
+        },
+        "required": [
+          "category",
+          "id",
+          "reference",
+          "amount",
+          "currency"
+        ]
+      },
+      "ErasureBlockerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "totalCredit": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasureBlockerItemDto"
+            }
+          },
+          "countsByCategory": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "blocked",
+          "totalCount",
+          "totalAmount",
+          "totalCredit",
+          "currency",
+          "items",
+          "countsByCategory"
+        ]
+      },
+      "CustomerErasureTaskDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "REPLY_TO_CUSTOMER",
+              "ERASURE_READY_FOR_CONFIRMATION"
+            ]
+          },
+          "dueAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "dueAt",
+          "completedAt"
+        ]
+      },
+      "CustomerErasureStatusDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ELIGIBLE",
+              "BLOCKED",
+              "PENDING_BLOCKED",
+              "PENDING_REPLY",
+              "READY_FOR_ERASURE",
+              "ERASED"
+            ]
+          },
+          "erased": {
+            "type": "boolean"
+          },
+          "erasureRequestedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "erasureResponseDueAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "erasureResponseCompletedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "blockers": {
+            "$ref": "#/components/schemas/ErasureBlockerSummaryDto"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerErasureTaskDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "state",
+          "erased",
+          "erasureRequestedAt",
+          "erasureResponseDueAt",
+          "erasureResponseCompletedAt",
+          "blockers",
+          "tasks"
+        ]
+      },
+      "CustomerErasureRequestDto": {
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -53235,6 +54028,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -53357,6 +54151,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -53387,6 +54182,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -53738,6 +54534,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -53958,6 +54755,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -54137,6 +54935,7 @@
               "CREDIT_NOTE_REVERSAL",
               "STOCK_ADJUSTMENT",
               "PURCHASE_INVOICE",
+              "VENDOR_CREDIT_NOTE",
               "WRITE_OFF"
             ]
           },
@@ -65368,18 +66167,6 @@
           "total_gross"
         ]
       },
-      "WorkshopEstimatePreviewDto": {
-        "type": "object",
-        "properties": {
-          "html": {
-            "type": "string",
-            "description": "Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame."
-          }
-        },
-        "required": [
-          "html"
-        ]
-      },
       "WorkshopResumeWaitingTasksResponseDto": {
         "type": "object",
         "properties": {
@@ -67334,6 +68121,10 @@
             "type": "string",
             "nullable": true
           },
+          "customerId": {
+            "type": "string",
+            "description": "Customer of the loan; only their orders can be linked."
+          },
           "orderInvoiced": {
             "type": "boolean"
           },
@@ -67350,6 +68141,7 @@
           "suggestedCents",
           "fuelOut",
           "workshopOrderId",
+          "customerId",
           "orderInvoiced",
           "splitInvoicingEnabled"
         ]
@@ -67378,6 +68170,10 @@
           },
           "damageNotesIn": {
             "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "description": "Links this workshop order (same customer, not invoiced or cancelled) before the cost is booked."
           },
           "costBearer": {
             "type": "string",
@@ -69564,6 +70360,80 @@
           "subject_type",
           "subject_id",
           "outcome"
+        ]
+      },
+      "OpenLoanerFeeDto": {
+        "type": "object",
+        "properties": {
+          "booking": {
+            "$ref": "#/components/schemas/LoanerBookingResponseDto"
+          },
+          "amountCents": {
+            "type": "number",
+            "description": "Amount incl. VAT; omitted without customer.read."
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ]
+          }
+        },
+        "required": [
+          "booking",
+          "costBearer"
+        ]
+      },
+      "OpenLoanerFeeListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenLoanerFeeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "LoanerFeeInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "description": "The invoice draft of this loaner cost."
+          }
+        },
+        "required": [
+          "invoiceId"
+        ]
+      },
+      "WaiveLoanerFeeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "LoanerFeeWaivedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "WarrantyClaimLineResponseDto": {

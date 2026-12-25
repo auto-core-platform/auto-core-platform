@@ -1,5 +1,6 @@
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
 import { useCustomer, useCustomerNotes } from '@/api/customers'
+import { useCustomerErasureStatus } from '@/api/customer-gdpr'
 import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
@@ -7,7 +8,7 @@ import { useCreditNote } from '@/api/useCreditNotes'
 import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
 import { can, type Access } from '@/access/access'
-import { canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canEraseCustomerData, canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
 import { latestDownloadableEstimateVersion, latestEstimateVersion } from '@/features/actions/work-order-estimate-actions'
@@ -26,6 +27,7 @@ import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useAuthSession } from '@/api/auth-session'
 import { useBookingRequestHistory, useBookingRequests } from '@/api/online-booking'
+import { useOpenLoanerFees } from '@/api/loaner-fees'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import { useVehicleStockActionRecord } from '@/features/actions/vehicle-stock-prep-orders'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -33,6 +35,19 @@ import type { GlobalSearchRecordRef } from './global-search-record-route'
 /** The id of the record when the palette is open on a record of that entity, else an empty id (no fetch). */
 function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearchRecordRef['entity'], enabled: boolean) {
   return enabled && recordRef?.entity === entity ? recordRef.id : ''
+}
+
+/** Fleet, bookings and open cost behind the loaner page's sub-menu actions. */
+function useLoanerPaletteLists(enabled: boolean, access: Access | null | undefined) {
+  const fleet = useLoanerFleet(undefined, { enabled })
+  const bookings = useLoanerBookings(undefined, { enabled })
+  const fees = useOpenLoanerFees({ enabled: enabled && can(access, 'loaner.booking.read') })
+  return {
+    loanerFleet: fleet.data?.data,
+    loanerBookings: bookings.data?.data,
+    loanerFees: fees.data?.data,
+    isLoadingLoaners: fleet.isLoading || bookings.isLoading,
+  }
 }
 
 /** Open requests for the decisions and the newest decided ones for the Sperrvermerk, only on the request page. */
@@ -52,18 +67,14 @@ function useBookingRequestPaletteLists(enabled: boolean) {
  * Lists behind the sub-menu actions: the order's warranty claims, and the loaner fleet and bookings. The
  * loaner page has page-level actions without a focused row, so its lists load whenever it is the record page.
  */
-function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
+function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean, access: Access | null | undefined) {
   const warrantyClaimsQuery = useWarrantyClaims(idOfEntity(recordRef, 'workshop_order', enabled))
-  const loanerEnabled = enabled && recordRef?.entity === 'loaner_vehicle'
-  const loanerFleetQuery = useLoanerFleet(undefined, { enabled: loanerEnabled })
-  const loanerBookingsQuery = useLoanerBookings(undefined, { enabled: loanerEnabled })
+  const loanerLists = useLoanerPaletteLists(enabled && recordRef?.entity === 'loaner_vehicle', access)
   const bookingRequestLists = useBookingRequestPaletteLists(enabled && recordRef?.entity === 'booking_request')
   return {
     ...bookingRequestLists,
+    ...loanerLists,
     warrantyClaims: warrantyClaimsQuery.data?.data,
-    loanerFleet: loanerFleetQuery.data?.data,
-    loanerBookings: loanerBookingsQuery.data?.data,
-    isLoadingLoaners: loanerFleetQuery.isLoading || loanerBookingsQuery.isLoading,
   }
 }
 
@@ -73,6 +84,19 @@ function useVehicleManagementPaletteData(vehicleId: string, access: Access | nul
   return {
     parties: useVehicleParties(managedId).data?.data,
     notices: useVehicleNotices(managedId, 'OPEN').data?.data,
+  }
+}
+
+/** The customer with its notes, and for administrators the recorded erasure request (AUT-2819). */
+function useCustomerPaletteData(customerId: string, access: Access | null | undefined) {
+  const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
+  const notes = useCustomerNotes(customerId, canManageCustomerNotes(access))
+  const erasure = useCustomerErasureStatus(customerId, customerId !== '' && canEraseCustomerData(access))
+  return {
+    customer: customerQuery.data,
+    notes: notes.data?.data,
+    erasure: erasure.data,
+    isLoading: customerQuery.isLoading,
   }
 }
 
@@ -162,11 +186,9 @@ function isRecordContextLoading(
 
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, access: Access | null | undefined, inspectionEnabled: boolean) {
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled), access)
-  const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled)
+  const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled, access)
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
-  const customerId = idOfEntity(recordRef, 'customer', enabled)
-  const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
-  const customerNotes = useCustomerNotes(customerId, canManageCustomerNotes(access))
+  const customerData = useCustomerPaletteData(idOfEntity(recordRef, 'customer', enabled), access)
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
   const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, inspection } = useVehiclePaletteData(vehicleId, access, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
@@ -180,7 +202,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
     workshop_order: orderData.isLoading,
-    customer: customerQuery.isLoading,
+    customer: customerData.isLoading,
     vehicle: vehicleQuery.isLoading,
     estimate: estimateQuery.isLoading,
     tyre_set: tyreSetQuery.isLoading,
@@ -216,8 +238,9 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     workOrderSignature: orderData.workOrderSignature,
     ...actionLists,
     loanerBooking: loanerBookingQuery.data,
-    customer: customerQuery.data,
-    customerNotes: customerNotes.data?.data,
+    customer: customerData.customer,
+    customerNotes: customerData.notes,
+    customerErasure: customerData.erasure,
     vehicle: vehicleQuery.data,
     vehicleParties,
     vehicleNotices,

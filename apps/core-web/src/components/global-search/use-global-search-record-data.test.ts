@@ -8,6 +8,7 @@ import { useGlobalSearchRecordData } from './use-global-search-record-data'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ isLoading: false }), useCustomerNotes: () => ({}) }))
+vi.mock('@/api/customer-gdpr', () => ({ useCustomerErasureStatus: () => ({}) }))
 vi.mock('@/api/vehicles', () => ({ useVehicle: () => ({ isLoading: false }), useVehicleParties: () => ({}), useOpenPickerlWorkshopOrder: () => ({}) }))
 vi.mock('@/api/vehicle-notices', () => ({ useVehicleNotices: () => ({}) }))
 vi.mock('@/api/workshop', () => ({

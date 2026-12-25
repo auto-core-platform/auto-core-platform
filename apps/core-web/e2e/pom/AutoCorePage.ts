@@ -1,6 +1,7 @@
 import { Page, expect, Locator } from "@playwright/test";
 import { mockDetailPageSections } from "../utils/detail-page-defaults";
 import { ensureDefaultScopeContextHandshake } from "../utils/scope-context-handshake";
+import { NO_VENDOR_CREDITS } from "../utils/vendor-credit-mock";
 
 /**
  * AutoCorePage encapsulates the "Golden Rules" of the Auto Core Platform UI.
@@ -77,6 +78,18 @@ export class AutoCorePage {
               status: 200,
               contentType: "application/json",
               body: "[]",
+            })
+          : route.fallback(),
+    );
+    // AUT-2779: vendor, bill and payables pages list supplier credit; specs not about it get none.
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher("/api/vendor-credit-notes"),
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: JSON.stringify(NO_VENDOR_CREDITS),
             })
           : route.fallback(),
     );

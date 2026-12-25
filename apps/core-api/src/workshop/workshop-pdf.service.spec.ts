@@ -372,7 +372,7 @@ describe('WorkshopPdfService', () => {
           id: workshopOrderId,
           check_in: null,
         }),
-        { documentLocale: 'de', renderMode: 'localized' },
+        { tenantId, documentLocale: 'de', renderMode: 'localized' },
       );
       expect(storage.uploadPdf).toHaveBeenCalledWith({
         key: `workshop-orders/${workshopOrderId}.pdf`,
@@ -409,7 +409,7 @@ describe('WorkshopPdfService', () => {
           customer: expect.objectContaining({ preferred_language: 'en' }),
           check_in: null,
         }),
-        { documentLocale: 'en', renderMode: 'localized' },
+        { tenantId, documentLocale: 'en', renderMode: 'localized' },
       );
       expect(prisma.client.workshopOrder.updateMany).toHaveBeenCalledWith({
         where: { id: workshopOrderId, tenant_id: tenantId },

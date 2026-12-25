@@ -7,6 +7,8 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 /** AUT-3322: leaving the draft right after an edit saves it, or says why it was not saved. */
 const INVOICE_ID = 'inv-leave-1'
 const EDIT_PATH = `/sales/invoices/${INVOICE_ID}/edit`
+/** The list adds its sorting to the URL half a second after it opens. */
+const LIST_URL = /\/sales\/invoices(\?sortField=date&sortDirection=desc)?$/
 
 const draft = {
   id: INVOICE_ID,
@@ -101,7 +103,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await priceField(page).fill('33')
     await page.goBack()
 
-    await expect(page).toHaveURL(/\/sales\/invoices$/)
+    await expect(page).toHaveURL(LIST_URL)
     await expect.poll(() => savedPrices).toEqual([33])
     await openDraft(page, '33,00')
     await showPrice(page)
@@ -115,7 +117,7 @@ test.describe('Leaving the invoice draft right after an edit (AUT-3322)', () => 
     await priceField(page).fill('33')
     await page.locator('a[href="/sales/invoices"]').first().click()
 
-    await expect(page).toHaveURL(/\/sales\/invoices$/)
+    await expect(page).toHaveURL(LIST_URL)
     await expect.poll(() => savedPrices).toEqual([33])
     await openDraft(page, '33,00')
     await showPrice(page)

@@ -1,3 +1,12 @@
+---
+title: "Decision adapter (AE4, live-apply AUT-413)"
+date: "2026-10-06"
+module: "Platform"
+status: implemented
+status-note: "data-protection sign-off for live document sort open; no live opt-in in production until AUT-395 passes"
+tags: [feature-spec, platform, agent]
+---
+
 # Decision adapter (AE4, live-apply AUT-413)
 
 ## Summary

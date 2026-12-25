@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchInvoicePreview } from '@/api/invoices'
+import { PdfDocumentPreview } from '@/components/pdf/PdfDocumentPreview'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -30,14 +31,12 @@ function PreviewBody({ invoiceId }: { invoiceId: string }) {
       </p>
     )
   }
-  // The server's HTML runs in an empty sandbox: no scripts, no navigation.
   return (
-    <iframe
-      sandbox=''
-      srcDoc={query.data.html}
+    <PdfDocumentPreview
+      pdf={query.data}
       title={t('invoices.detail.previewTitle')}
-      className='h-[70vh] w-full rounded-md border'
-      data-testid='invoice-preview-frame'
+      fileName={`${t('invoices.detail.previewTitle')}.pdf`}
+      testId='invoice-preview-frame'
     />
   )
 }
@@ -55,7 +54,7 @@ export function InvoicePreviewDialog({
   const { t } = useTranslation('sales')
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className='max-h-[95vh] sm:max-w-4xl' aria-describedby={undefined}>
+      <DialogContent className='max-h-[95vh] overflow-y-auto sm:max-w-4xl' aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('invoices.detail.previewTitle')}</DialogTitle>
         </DialogHeader>

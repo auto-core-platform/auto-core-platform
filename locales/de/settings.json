@@ -1285,6 +1285,7 @@
       "TenantMember": "Benutzer",
       "TyreSet": "Reifensatz",
       "VEHICLE": "Fahrzeug",
+      "VendorCreditNote": "Lieferantengutschrift",
       "Vehicle": "Fahrzeug",
       "VehicleInspectionRecord": "Fahrzeugprüfung",
       "VehicleLedgerEntry": "Fahrzeugbuchung",
@@ -2516,6 +2517,7 @@
         "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
         "STOCK_ADJUSTMENT": "Lagerkorrektur",
         "PURCHASE_INVOICE": "Eingangsrechnung",
+        "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
         "WRITE_OFF": "Ausbuchung"
       }
     },
@@ -3046,9 +3048,7 @@
       "previewFailed": "Vorschau konnte nicht erstellt werden",
       "tryAgain": "Bitte versuchen Sie es erneut.",
       "logoUploaded": "Logo hochgeladen; die Prüfung läuft",
-      "sourceUploaded": "Quelldatei hochgeladen; die Prüfung läuft",
-      "logoUploadFailed": "Logo konnte nicht hochgeladen werden",
-      "sourceUploadFailed": "Quelldatei konnte nicht hochgeladen werden"
+      "logoUploadFailed": "Logo konnte nicht hochgeladen werden"
     },
     "letterheadSource": {
       "label": "Briefkopf-Vorlage (PDF oder PNG, bis zu 10 MiB)",

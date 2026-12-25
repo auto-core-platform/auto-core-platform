@@ -7,12 +7,15 @@ import {
   RksvMode,
 } from '@prisma/client';
 import { NotFoundException } from '@nestjs/common';
-import { extractVisibleTextFromHtml } from '../common/pdf/pdf-html-text.js';
 import { customerRow } from './invoice-fixtures.spec.support.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
-import type { PlaywrightBrowserService } from '../common/index.js';
+import type { DocumentBrandingAssetStorage } from '../document-branding/document-branding-asset-storage.js';
+import type {
+  TypstRenderInput,
+  TypstRenderer,
+} from '../pdf-typst/typst-renderer.js';
 import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import type { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { buildInvoiceSnapshotV2 } from './invoice-snapshot-v2.js';
@@ -137,12 +140,33 @@ function snapshotFor(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en') {
   });
 }
 
+/** Records what reaches the template; the real compile is covered by the document specs. */
+function fakeRenderer() {
+  const inputs: TypstRenderInput[] = [];
+  const typst = {
+    render: (input: TypstRenderInput) => {
+      inputs.push(input);
+      return Promise.resolve(Buffer.from('pdf'));
+    },
+  };
+  return {
+    renderer: new InvoicePdfRenderer(typst as unknown as TypstRenderer),
+    /** The template input of the only preview rendered, as searchable text. */
+    rendered: () => JSON.stringify(inputs[0]?.snapshot),
+    watermark: () =>
+      (inputs[0]?.snapshot as { watermark: string | null }).watermark,
+  };
+}
+
+const noLogoStorage = {} as DocumentBrandingAssetStorage;
+
 function setup(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en' = 'de') {
   const header = {
     id: row.id,
     status: row.status,
     invoice_number: row.invoice_number,
-    snapshot: row.status === InvoiceStatus.DRAFT ? null : snapshotFor(row, locale),
+    snapshot:
+      row.status === InvoiceStatus.DRAFT ? null : snapshotFor(row, locale),
   };
   const tx = {
     invoice: { findFirst: jest.fn().mockResolvedValue(row) },
@@ -160,31 +184,39 @@ function setup(row: ReturnType<typeof invoiceRow>, locale: 'de' | 'en' = 'de') {
     $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
   };
   const snapshotCommit = {
-    prepareV2Snapshot: jest.fn().mockImplementation(() =>
-      Promise.resolve({ snapshot: snapshotFor(row, locale) }),
-    ),
+    prepareV2Snapshot: jest
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve({ snapshot: snapshotFor(row, locale) }),
+      ),
   };
-  const renderer = new InvoicePdfRenderer({} as PlaywrightBrowserService);
+  const typst = fakeRenderer();
   const service = new InvoicePreviewService(
     prisma as unknown as PrismaService,
-    renderer,
+    typst.renderer,
     snapshotCommit as unknown as InvoiceSnapshotCommitService,
-    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as unknown as TenantContextService,
-    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as unknown as SiteContextService,
+    {
+      getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    } as unknown as TenantContextService,
+    {
+      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+    } as unknown as SiteContextService,
+    noLogoStorage,
   );
-  return { service, prisma, snapshotCommit };
+  return { service, prisma, snapshotCommit, ...typst };
 }
 
 describe('InvoicePreviewService', () => {
   it('draft: customer document with the watermark, no number, and the invoice remark but never the internal note', async () => {
-    const { service, snapshotCommit } = setup(invoiceRow(InvoiceStatus.DRAFT, REMARK));
+    const { service, snapshotCommit, rendered, watermark } = setup(
+      invoiceRow(InvoiceStatus.DRAFT, REMARK),
+    );
     const preview = await service.getPreview('inv-1');
-    const text = extractVisibleTextFromHtml(preview.html);
 
-    expect(preview.draft).toBe(true);
-    expect(preview.html).toContain('ENTWURF');
-    expect(text).toContain(REMARK);
-    expect(preview.html).not.toContain(MARKER);
+    expect(preview).toEqual(Buffer.from('pdf'));
+    expect(watermark()).toBe('ENTWURF');
+    expect(rendered()).toContain(REMARK);
+    expect(rendered()).not.toContain(MARKER);
     expect(snapshotCommit.prepareV2Snapshot).toHaveBeenCalledWith(
       expect.objectContaining({
         invoiceNumber: '',
@@ -292,38 +324,46 @@ describe('InvoicePreviewService', () => {
       },
       $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
     };
+    const typst = fakeRenderer();
     const service = new InvoicePreviewService(
       prisma as unknown as PrismaService,
-      new InvoicePdfRenderer({} as PlaywrightBrowserService),
+      typst.renderer,
       new RealCommitService({
         listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
       } as unknown as SiteContextService),
-      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as unknown as TenantContextService,
-      { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as unknown as SiteContextService,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      } as unknown as TenantContextService,
+      {
+        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      } as unknown as SiteContextService,
+      noLogoStorage,
     );
 
-    const preview = await service.getPreview('inv-1');
+    await service.getPreview('inv-1');
 
-    expect(preview.draft).toBe(true);
-    expect(preview.html).toContain('Brake labor');
+    expect(typst.rendered()).toContain('Brake labor');
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !/\.(find|count)/.test(call))).toEqual([]);
     expect(JSON.stringify(row)).toBe(before);
   });
 
   it('draft in English: watermark reads DRAFT', async () => {
-    const { service } = setup(invoiceRow(InvoiceStatus.DRAFT, null), 'en');
-    const preview = await service.getPreview('inv-1');
-    expect(preview.html).toContain('>DRAFT<');
-    expect(preview.html).not.toContain('ENTWURF');
+    const { service, watermark } = setup(
+      invoiceRow(InvoiceStatus.DRAFT, null),
+      'en',
+    );
+    await service.getPreview('inv-1');
+    expect(watermark()).toBe('DRAFT');
   });
 
   it('issued: frozen document with its number and without watermark', async () => {
-    const { service, prisma } = setup(invoiceRow(InvoiceStatus.ISSUED, null));
-    const preview = await service.getPreview('inv-1');
-    expect(preview.draft).toBe(false);
-    expect(preview.html).toContain('RE-2026-0001');
-    expect(preview.html).not.toContain('invoice-preview-watermark">');
+    const { service, prisma, rendered, watermark } = setup(
+      invoiceRow(InvoiceStatus.ISSUED, null),
+    );
+    await service.getPreview('inv-1');
+    expect(rendered()).toContain('RE-2026-0001');
+    expect(watermark()).toBeNull();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 

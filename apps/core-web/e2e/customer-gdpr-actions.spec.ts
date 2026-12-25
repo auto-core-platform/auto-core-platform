@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { watchErrors } from './helpers/agent-proposals'
+import { erasureStatus } from './utils/erasure-status-data'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer } from './utils/mock-factories'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
@@ -23,6 +24,21 @@ const SHELL_MOCKS: [string, unknown][] = [
   [`/api/finance/legacy-open-items/customers/${customer.id}/overdue-flag`, { hasOverdue: false }],
   ['/api/legacy-documents', emptyPage],
   [`/api/tyre-sets/by-customer/${customer.id}`, []],
+  [
+    `/api/customers/${customer.id}/erasure-status`,
+    erasureStatus(customer.id, {
+      state: 'BLOCKED',
+      blockers: {
+        blocked: true,
+        totalCount: 1,
+        totalAmount: '120.00',
+        totalCredit: '0.00',
+        currency: 'EUR',
+        items: [{ category: 'OPEN_INVOICE', id: 'inv-1', reference: 'RE-2026-0001', amount: '120.00', currency: 'EUR' }],
+        countsByCategory: { OPEN_INVOICE: 1 },
+      },
+    }),
+  ],
 ]
 
 async function open(page: Page, role?: 'SALES') {
@@ -91,7 +107,7 @@ test('WHEN an admin picks the erasure in Strg+K THEN the dialog shows the open i
 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(gdpr.dialog.title)).toBeVisible()
-  await expect(dialog.getByTestId('erase-open-items')).toContainText('2 ')
+  await expect(dialog.getByTestId('gdpr-erasure-blockers-list')).toContainText('RE-2026-0001')
   await expect(dialog.getByRole('button', { name: gdpr.erase })).toBeDisabled()
   await attach(page, testInfo, 'customer-gdpr-erase-dialog-de-375')
   expect(errors).toEqual([])

@@ -46,9 +46,10 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
     expect(commands.at(-1)?.if).toBe('${{ !cancelled() }}')
   })
 
-  it('rejects unknown spec names only in manual runs', () => {
+  it('rejects unknown spec names only in manual runs, and checks the limit before anything runs', () => {
     const planStep = workflow.jobs.plan.steps.find((step) => step.id === 'plan')
     expect(planStep?.env?.BURN_IN_REJECT_UNKNOWN).toBe("${{ github.event_name == 'workflow_dispatch' }}")
+    expect(planStep?.env?.BURN_IN_LIMIT).toBe('${{ inputs.limit }}')
   })
 
   it('has a time limit and read-only permissions', () => {

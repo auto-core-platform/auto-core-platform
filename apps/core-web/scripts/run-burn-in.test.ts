@@ -54,6 +54,11 @@ describe('toBurnInSummary', () => {
     expect(summary).not.toContain('works')
   })
 
+  it('keeps a title with line breaks in one row', () => {
+    const summary = toBurnInSummary({ errors: [], tests: [{ ...passed, title: 'a\nb', failures: 3, error: 'x' }] }, onlyA)
+    expect(summary).toContain('| e2e/a.spec.ts › a b (chromium) | 3/10 | x |')
+  })
+
   it('is incomplete when the time limit left tests without a run', () => {
     const notStarted = { ...passed, runs: 0 }
     const tests = [passed, { ...notStarted, title: 'second' }, { ...notStarted, title: 'third' }]
@@ -140,10 +145,10 @@ describe('recordUnmockedApi', () => {
   const answer = (request: FakeRequest, status: number, headers: Record<string, string> = {}) => ({ request: () => request, status: () => status, headers: () => headers })
   const fromServer = { [UNMOCKED_API_HEADER]: 'true' }
 
-  function record() {
+  function record(pages: { evaluate: () => Promise<void> }[] = []) {
     const routes: { url: RegExp; handler: Handler }[] = []
     const context = Object.assign(new EventEmitter(), {
-      pages: () => [],
+      pages: () => pages,
       route: async (url: RegExp, handler: Handler) => void routes.push({ url, handler }),
     })
     const recorder = recordUnmockedApi(context as unknown as Parameters<typeof recordUnmockedApi>[0])
@@ -202,6 +207,17 @@ describe('recordUnmockedApi', () => {
     expect(await settled).toEqual(['GET /api/late'])
   })
 
+  it('asks the page again after a request that is already answered, because its answer can start the next', async () => {
+    const rounds = [() => reply('/api/first', 200), () => reply('/api/next', 502, fromServer)]
+    const { context, recorder } = record([{ evaluate: async () => rounds.shift()?.() }])
+    const reply = (url: string, status: number, headers?: Record<string, string>) => {
+      const request = requestOf(url)
+      context.emit('request', request)
+      context.emit('response', answer(request, status, headers))
+    }
+    expect(await recorder.settle()).toEqual(['GET /api/next'])
+  })
+
   it('does not wait forever for a request that a spec leaves unanswered', async () => {
     vi.useFakeTimers()
     const { context, recorder } = record()
@@ -220,7 +236,7 @@ describe('describeUnmockedApi', () => {
     const message = describeUnmockedApi(['GET /api/a', 'GET /api/b'], new Set(['GET /api/b']))
     expect(message.split('\n')[0]).toBe('No mock for GET /api/a, GET /api/b?...')
     expect(message).toContain("page.route(AutoCorePage.apiRouteMatcher('/api/a')")
-    expect(message).toContain('e2e-shell-api-defaults.ts')
+    expect(message).toContain('vite-plugins/e2e-shell-api-defaults/')
     expect(message).not.toContain('mockScopeContextHandshake')
   })
 

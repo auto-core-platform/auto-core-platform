@@ -215,14 +215,17 @@ function walkSourceFiles(dir) {
 }
 
 /**
+ * Reads the namespace from `useTranslation('ns')`, `getFixedT(lng, 'ns')` and, for helpers that
+ * receive `t` as a parameter, from its type `TFunction<'ns'>`.
+ *
  * @param {string} source
  * @returns {string[]}
  */
 export function inferDefaultNamespaces(source) {
   const namespaces = []
-  const useTranslationRe =
-    /useTranslation\(\s*(?:\[([^\]]+)\]|['"]([a-zA-Z0-9_-]+)['"])/g
-  for (const match of source.matchAll(useTranslationRe)) {
+  const typedNamespaceRe =
+    /(?:useTranslation\(|\bTFunction<)\s*(?:\[([^\]]+)\]|['"]([a-zA-Z0-9_-]+)['"])/g
+  for (const match of source.matchAll(typedNamespaceRe)) {
     if (match[1]) {
       const first = match[1].match(/['"]([a-zA-Z0-9_-]+)['"]/)
       if (first) {
@@ -236,7 +239,7 @@ export function inferDefaultNamespaces(source) {
   for (const match of source.matchAll(fixedTRe)) {
     namespaces.push(match[1])
   }
-  return namespaces
+  return [...new Set(namespaces)]
 }
 
 /**

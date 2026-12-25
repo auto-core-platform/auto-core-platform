@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import { DE_SHELL } from './helpers/de-shell'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { bankSuggestion, bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
@@ -307,7 +308,8 @@ test.describe('Receivables page (AUT-1076)', () => {
   test('opens from Cmd+K and offers the CSV export there', async ({ page }, testInfo) => {
     await mockReceivables(page)
     await page.goto('/dashboard')
-    await expect(page.locator('a[href="/finance/receivables"]')).toBeVisible()
+    // Only the menu entry: the receivables card of the dashboard links to the same page once its figures are there.
+    await expect(page.getByRole('navigation', { name: DE_SHELL.mainNavigation }).locator('a[href="/finance/receivables"]')).toBeVisible()
     await page.keyboard.press('Control+k')
     const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
     await input.fill(deNav.modules.receivables)

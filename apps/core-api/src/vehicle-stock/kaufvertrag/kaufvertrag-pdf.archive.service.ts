@@ -72,7 +72,11 @@ export class KaufvertragPdfArchiveService {
       snapshotSha256: prepared.snapshotSha256,
     });
     const logoPng = await this.loadLogo(prepared.snapshot.branding);
-    const pdf = await this.renderer.render(prepared.snapshot, { logoPng });
+    const pdf = await this.renderer.render(prepared.snapshot, {
+      tenantId,
+      logoPng,
+      saleStatus: prepared.saleStatus,
+    });
 
     try {
       return await this.storage.publishImmutableObject({

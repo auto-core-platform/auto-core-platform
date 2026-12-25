@@ -48,6 +48,10 @@ The merge queue is the required full gate: nothing reaches `main` without the wh
 `run-full-e2e` to a PR to get the full suite before it enters the queue (for example after a change in
 `e2e/utils`, a POM, or `playwright.config.ts`, which the tagged tests may not cover).
 
+A queue run stops as soon as the API contract, the backend build or unit tests, the UI audit seed, the PDF worker image, or
+the frontend build or unit tests are red (jobs `Stop Queue Run (...)` in `build.yaml`). It then ends as "cancelled": the cause is in the red job, the UI
+reports may be missing, and the daily flaky report does not read it.
+
 **Golden-path tags.** Each tag names one business path that must not break on any PR:
 
 | Tag | Path |
@@ -149,18 +153,20 @@ spec sets itself.
 - The code of the test is right and only the app is slow: say so in the PR.
 
 **Would it block?** (report only, `scripts/burn-in-decision.mjs`) When a test fails in at least 5 of its 10 runs, the job
-`UI Burn-in Comparison (advisory)` runs that test 10 times on the base commit: main as it was when the check started, without the
-PR. "Would block" means the test is new, or it fails there in fewer than 5 runs. Everything else is a warning: it fails on the
-base commit too, it fails less often, it did not finish its 10 runs, or the comparison broke. A renamed test counts as new. The
-answer is in the job summary and in `burn-in-decision.json` (artifact `ui-burn-in-decision`, which only exists after a comparison).
+`UI Burn-in Comparison (advisory)` runs that test 10 times on the base commit: the target branch of the PR (usually main) as it
+was when the check started, without the PR. "Would block" means the test is new, or it fails there in fewer than 5 runs.
+Everything else is a warning: it fails on the base commit too, it fails less often, it did not finish its 10 runs, or the
+comparison broke. A renamed test counts as new. The answer is in the job summary and in `burn-in-decision.json` (artifact
+`ui-burn-in-decision`, which only exists after a comparison).
 
 **API requests without a mock.** The summary also lists, per test, every `/api/` request that no mock answered. No backend runs in
 the UI tests, so the proxy answers 502, and a test that ends with `expect(errors).toEqual([])` passes or fails depending on when
 that arrives. This was the largest cause of flaky tests. The list is right even if all runs passed.
 
 - A request of the page under test: mock it in the spec, before `page.goto`. Do not filter the 502 out of `errors`.
-- A GET that the app shell (sidebar, header) sends on every page: add its empty answer to `E2E_SHELL_API_DEFAULTS` in
-  `vite-plugins/e2e-shell-api-defaults.ts`. Nothing that belongs to one page, because the default would hide a missing mock there.
+- A GET that the app shell (sidebar, header) sends on every page: add its empty answer to the file of its domain in
+  `vite-plugins/e2e-shell-api-defaults/`, sorted by path, with `:id` for an id in the path. Nothing that belongs to one page, because
+  the default would hide a missing mock there.
 - An error the test needs: `route.fulfill({ status: 502 })`. Mocked answers are never listed.
 - Not recorded: contexts from `browser.newContext()`, unless the spec uses the strict test base.
 
@@ -320,7 +326,7 @@ When you add a new list page, your E2E test MUST:
 - [ ] Register all API mocks **before** calling `corePage.navigate()`.
 - [ ] Call `corePage.verifyHeaderConsistency(pageTitle)` to enforce header layout.
 - [ ] Call `corePage.openRowDetails(seedText)` to verify row interaction.
-- [ ] New background request in the app shell (sidebar, header)? Add its empty answer to `vite-plugins/e2e-shell-api-defaults.ts`, or unrelated specs fail with 502 in the merge queue.
+- [ ] New background request in the app shell (sidebar, header)? Add its empty answer to the file of its domain in `vite-plugins/e2e-shell-api-defaults/`, or unrelated specs fail with 502 in the merge queue.
       The list of sites and the saved views are already answered (empty). Mock them only when the test needs entries or an error.
 - [ ] Use `createMockListResponse()` to wrap mock items.
 - [ ] Add a factory to `mock-factories.ts` if the entity doesn't have one yet.

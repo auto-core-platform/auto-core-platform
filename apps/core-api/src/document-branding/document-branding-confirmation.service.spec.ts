@@ -63,9 +63,9 @@ describe('DocumentBrandingConfirmationService', () => {
   it('requires a saved draft before confirming', async () => {
     lockedProfileIs({ ...draftProfile, draft_theme: null });
 
-    await expect(service.confirm(legalEntityId, 3, 'key-1')).rejects.toMatchObject(
-      { response: { code: 'BRAND_DRAFT_REQUIRED' } },
-    );
+    await expect(
+      service.confirm(legalEntityId, 3, 'key-1'),
+    ).rejects.toMatchObject({ response: { code: 'BRAND_DRAFT_REQUIRED' } });
     expect(tx.documentBrandProfile.updateMany).not.toHaveBeenCalled();
   });
 
@@ -89,9 +89,37 @@ describe('DocumentBrandingConfirmationService', () => {
       last_confirmation_hash: requestHashFor(true, 3),
     });
 
-    await expect(service.confirm(legalEntityId, 3, 'key-1')).rejects.toMatchObject(
-      { response: { code: 'BRAND_IDEMPOTENCY_CONFLICT' } },
-    );
+    await expect(
+      service.confirm(legalEntityId, 3, 'key-1'),
+    ).rejects.toMatchObject({
+      response: { code: 'BRAND_IDEMPOTENCY_CONFLICT' },
+    });
+  });
+
+  it('refuses to confirm a stored draft that no PDF font can show', async () => {
+    lockedProfileIs({
+      ...draftProfile,
+      draft_theme: { ...DEFAULT_DOCUMENT_BRAND_THEME, footerText: 'A → B' },
+    });
+
+    await expect(
+      service.confirm(legalEntityId, 3, 'key-3'),
+    ).rejects.toMatchObject({
+      response: { code: 'PDF_TEXT_UNSUPPORTED_CHARACTER' },
+    });
+    expect(tx.documentBrandProfile.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('resets to the standard even when the stored draft cannot be printed', async () => {
+    lockedProfileIs({
+      ...draftProfile,
+      draft_theme: { ...DEFAULT_DOCUMENT_BRAND_THEME, footerText: 'A → B' },
+    });
+
+    await expect(service.reset(legalEntityId, 3, 'key-4')).resolves.toEqual({
+      revision: 4,
+      activeRevision: 4,
+    });
   });
 
   it('promotes the draft to the next active revision and records the confirmation', async () => {

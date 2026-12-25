@@ -78,6 +78,11 @@ describe('loadRunDocuments (AUT-2893)', () => {
           { id: 'p', total_amount: new Prisma.Decimal('30.20') },
         ]),
       },
+      vendorCreditNote: {
+        findMany: finder([
+          { id: 'v', total_amount: new Prisma.Decimal('12.00') },
+        ]),
+      },
       invoiceWriteOff: {
         findMany: finder([
           { id: 'w', amount: new Prisma.Decimal('51.30') },
@@ -91,6 +96,7 @@ describe('loadRunDocuments (AUT-2893)', () => {
     manifestEntry('i', 'INVOICE'),
     manifestEntry('c', 'CREDIT_NOTE'),
     manifestEntry('p', 'PURCHASE_INVOICE'),
+    manifestEntry('v', 'VENDOR_CREDIT_NOTE'),
     manifestEntry('s', 'STOCK_ADJUSTMENT'),
   ];
 
@@ -109,9 +115,10 @@ describe('loadRunDocuments (AUT-2893)', () => {
       '100.40',
       '-20.10',
       '-30.20',
+      '12.00',
       null,
     ]);
-    expect(result.grossTotal).toBe('50.10');
+    expect(result.grossTotal).toBe('62.10');
     for (const model of Object.values(prisma)) {
       expect(model.findMany.mock.calls[0]?.[0].where.tenant_id).toBe(
         'tenant-1',

@@ -1,7 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 import {
-  assertNoStoredTyreSets,
   CUSTOMER_ERASE_TYRE_SETS_STORED,
+  findStoredTyreSets,
+  storedTyreSetsException,
 } from './customer-erasure-tyre-sets.js';
 
 const set = (n: number) => ({
@@ -16,13 +17,13 @@ const txWith = (sets: Array<ReturnType<typeof set>>) => {
   return { findMany, tx: { tyreSet: { findMany } } as never };
 };
 
-describe('assertNoStoredTyreSets (AUT-4169)', () => {
-  it('passes without stored sets and reads tenant-wide, stored sets only', async () => {
+describe('stored tyre sets of an erasure (AUT-4169)', () => {
+  it('reads tenant-wide, stored sets only', async () => {
     const { findMany, tx } = txWith([]);
 
-    await expect(
-      assertNoStoredTyreSets(tx, 'tenant-1', 'cust-1'),
-    ).resolves.toBeUndefined();
+    await expect(findStoredTyreSets(tx, 'tenant-1', 'cust-1')).resolves.toEqual(
+      [],
+    );
     expect(findMany).toHaveBeenCalledWith({
       where: {
         tenant_id: 'tenant-1',
@@ -42,12 +43,12 @@ describe('assertNoStoredTyreSets (AUT-4169)', () => {
   it('refuses and names every stored set with its page link', async () => {
     const { tx } = txWith([set(1), set(2)]);
 
-    const error = await assertNoStoredTyreSets(tx, 'tenant-1', 'cust-1').catch(
-      (caught: unknown) => caught,
+    const error = storedTyreSetsException(
+      await findStoredTyreSets(tx, 'tenant-1', 'cust-1'),
     );
 
     expect(error).toBeInstanceOf(ConflictException);
-    expect((error as ConflictException).getResponse()).toMatchObject({
+    expect(error.getResponse()).toMatchObject({
       code: CUSTOMER_ERASE_TYRE_SETS_STORED,
       count: 2,
       numbers: 'TS-000001, TS-000002',

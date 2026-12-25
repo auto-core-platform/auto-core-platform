@@ -1,0 +1,57 @@
+import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
+
+export const workshopKeys = {
+  all: ['workshop'] as const,
+  orders: () => [...workshopKeys.all, 'orders'] as const,
+  orderVatRates: (orderId: string | undefined) => [...workshopKeys.all, 'vat-rates', orderId] as const,
+  ordersPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.orders(), queryParams] as const,
+  /** ADR-0035 infinite order list; its own family so an offset refresh never restarts the cursor chain. */
+  orderCursorLists: () => [...workshopKeys.all, 'orders-cursor'] as const,
+  orderCursorList: (params: Record<string, string | undefined>) =>
+    [...workshopKeys.orderCursorLists(), params] as const,
+  orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
+  /** AUT-4021: under the capped counts, so a create resets it with them (AUT-2497). */
+  orderAllViewCount: (search: string, digest: string | undefined) =>
+    [...workshopKeys.orderCappedCounts(), 'all-view', search, digest] as const,
+  orderCappedCount: (filters: Record<string, string | undefined>) =>
+    [...workshopKeys.orderCappedCounts(), filters] as const,
+  pickList: () => [...workshopKeys.all, 'pick-list'] as const,
+  partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
+  pickListPage: (queryParams?: DataTableQueryParams, when?: PickListWhen) =>
+    [...workshopKeys.pickList(), queryParams, when] as const,
+  /** Every order detail; an issue or cancel of a part line refreshes them all. */
+  details: () => [...workshopKeys.all, 'order'] as const,
+  detail: (id: string) => [...workshopKeys.details(), id] as const,
+  /** Under `pickList()`: every pick, conflict and part-request assignment that invalidates the queue refreshes the Fehlmenge badges too. */
+  pickShortages: (orderIds: string[]) => [...workshopKeys.pickList(), 'shortages', ...orderIds] as const,
+  pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
+  taskChecklist: (orderId: string, taskId: string) =>
+    [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
+  order: (id: string) => workshopKeys.detail(id),
+  cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
+  billingPreview: (id: string, signature: string) =>
+    [...workshopKeys.detail(id), 'billing-preview', signature] as const,
+  intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
+  extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
+  taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
+  search: (query: string) => [...workshopKeys.all, 'search', query] as const,
+  planner: (from?: string, to?: string, bayId?: string) =>
+    from && to
+      ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
+      : ([...workshopKeys.all, 'planner'] as const),
+  capacity: (weekStart?: string, siteId?: string) =>
+    [...workshopKeys.all, 'capacity', weekStart ?? 'current', siteId ?? 'active'] as const,
+  freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
+  settings: () => [...workshopKeys.all, 'settings'] as const,
+  holidays: (from?: string, to?: string) =>
+    [...workshopKeys.all, 'holidays', from ?? 'year', to ?? 'year'] as const,
+  /** HR leave data re-charged by holiday changes (hrKeys.all lives in hr.ts, which imports this file). */
+  hrLeaveAll: () => ['hr'] as const,
+  holidaysAll: () => [...workshopKeys.all, 'holidays'] as const,
+  boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
+  boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
+  lastOdometer: (vehicleId: string) => [...workshopKeys.all, 'last-odometer', vehicleId] as const,
+}
+
+/** AUT-4079 day filter of the pick queue; `tomorrow` is the next working day. */
+export type PickListWhen = 'today' | 'tomorrow' | 'all'

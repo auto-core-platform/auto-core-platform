@@ -1100,6 +1100,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendor-credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier credit notes (AUT-2779) */
+        get: operations["VendorCreditNoteController_list"];
+        put?: never;
+        /** Record a supplier credit note with its document (PDF, JPG, PNG) */
+        post: operations["VendorCreditNoteController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open the supplier credit note document */
+        get: operations["VendorCreditNoteController_downloadDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/{id}/offsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set part of the credit against a posted bill */
+        post: operations["VendorCreditNoteController_offset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -2503,6 +2555,54 @@ export interface paths {
         get: operations["CustomerController_art20Export"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/erasure-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerController_erasureStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/erase-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerController_requestErasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{id}/erasure-response-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CustomerController_completeErasureResponse"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6350,6 +6450,54 @@ export interface paths {
         get: operations["FollowUpController_history"];
         put?: never;
         post: operations["FollowUpController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerFeesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-fees/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerFeesController_createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-fees/{id}/waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerFeesController_waive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13581,6 +13729,9 @@ export interface components {
             lastName: string | null;
             email: string;
         };
+        PurchaseInvoicePaymentCreditNoteDto: {
+            credit_number: string;
+        };
         PurchaseInvoicePaymentResponseDto: {
             id: string;
             /** @example 2026-12-06T00:00:00.000Z */
@@ -13591,6 +13742,8 @@ export interface components {
             discount_amount: string;
             note?: string | null;
             recorded_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            /** @description Set when the row is a supplier credit offset (AUT-2779). */
+            vendor_credit_note?: components["schemas"]["PurchaseInvoicePaymentCreditNoteDto"] | null;
             cancelled_at?: string | null;
             cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
             cancel_reason?: string | null;
@@ -13759,6 +13912,62 @@ export interface components {
             lastUnitCost: number | null;
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
+        };
+        VendorCreditNoteResponseDto: {
+            id: string;
+            vendor_id: string;
+            vendor_name: string;
+            credit_number: string;
+            /** Format: date-time */
+            credit_date: string;
+            /** @description Decimal string */
+            total_amount: string;
+            /** @description Decimal string, not yet offset */
+            remaining_amount: string;
+            /** @description Decimal string */
+            tax_rate: string;
+            /** @enum {string} */
+            tax_code: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            purchase_invoice_id: string | null;
+            purchase_invoice_number: string | null;
+            document_filename: string;
+        };
+        VendorCreditNotePageMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
+        VendorCreditNoteListResponseDto: {
+            data: components["schemas"]["VendorCreditNoteResponseDto"][];
+            meta: components["schemas"]["VendorCreditNotePageMetaDto"];
+            /** @description Decimal string: open credit of all matching notes, not only of this page */
+            open_total: string;
+        };
+        CreateVendorCreditNoteDto: {
+            vendorId: string;
+            /** @description Bill the credit note belongs to. */
+            purchaseInvoiceId?: string;
+            /** @description Number printed by the supplier. */
+            creditNumber: string;
+            /** @example 2026-12-19 */
+            creditDate: string;
+            /** @description Gross amount, positive. */
+            amount: number;
+            taxRate: number;
+            /** @enum {string} */
+            taxCode?: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /**
+             * @description DATEV rate of intra-community and reverse-charge notes.
+             * @enum {number}
+             */
+            exportTaxRate?: 19 | 7;
+        };
+        OffsetVendorCreditNoteDto: {
+            purchaseInvoiceId: string;
+            /** @description Amount of the credit to set against the bill. */
+            amount: number;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -14561,12 +14770,14 @@ export interface components {
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         VendorPayablesRowDto: {
-            /** @description Open amount of all posted bills */
+            /** @description Open amount of all posted bills minus the open supplier credit; negative = credit balance */
             open_amount: string;
             /** @description Part of the open amount past its due date */
             overdue_amount: string;
             open_count: number;
             overdue_count: number;
+            /** @description Supplier credit not yet offset, already subtracted */
+            credit_amount: string;
             vendor_id: string;
         };
         VendorDuplicateCandidateDto: {
@@ -14588,12 +14799,14 @@ export interface components {
             expected?: components["schemas"]["VendorExpectedDto"];
         };
         VendorPayablesDto: {
-            /** @description Open amount of all posted bills */
+            /** @description Open amount of all posted bills minus the open supplier credit; negative = credit balance */
             open_amount: string;
             /** @description Part of the open amount past its due date */
             overdue_amount: string;
             open_count: number;
             overdue_count: number;
+            /** @description Supplier credit not yet offset, already subtracted */
+            credit_amount: string;
         };
         VendorInvoiceRowDto: {
             id: string;
@@ -15067,6 +15280,11 @@ export interface components {
             quantity: string;
             /** @example 10.00 */
             unit_price: string;
+            /**
+             * @description Price incl. VAT of a line agreed gross; the totals follow it to the cent.
+             * @example 35.00
+             */
+            gross_unit_price?: string | null;
             tax_rate: number;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             line_discount_value?: string | null;
@@ -15512,12 +15730,6 @@ export interface components {
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
         };
-        InvoicePreviewDto: {
-            /** @description Customer document as HTML for a sandboxed frame. */
-            html: string;
-            /** @description True for a draft: watermarked, no number. */
-            draft: boolean;
-        };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
             schemaVersion: 1;
@@ -15613,7 +15825,8 @@ export interface components {
             sample: "AT_STANDARD" | "DE_STANDARD";
         };
         DocumentBrandPreviewResponseDto: {
-            html: string;
+            /** @description The synthetic sample document as a base64 encoded PDF. */
+            pdfBase64: string;
             warnings: string[];
             themeHash: string;
         };
@@ -15893,6 +16106,57 @@ export interface components {
         UpdateCustomerPaymentTermsDto: {
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+        };
+        ErasureBlockerPageDto: {
+            id: string;
+            number: string;
+            href: string;
+            siteId: string;
+            siteName: string;
+        };
+        ErasureBlockerItemDto: {
+            /** @enum {string} */
+            category: "OPEN_INVOICE" | "OPEN_LEGACY_ITEM" | "OPEN_CREDIT" | "OPEN_WORKSHOP_ORDER" | "OPEN_SALES_ORDER" | "OPEN_WARRANTY_CLAIM" | "STORED_TYRE_SET" | "LOANER_OUT" | "OPEN_LOANER_FEE";
+            id: string;
+            reference: string;
+            amount: string | null;
+            currency: string | null;
+            legacy?: boolean;
+            credited?: boolean;
+            tyreSet?: components["schemas"]["ErasureBlockerPageDto"];
+            loanerFee?: components["schemas"]["ErasureBlockerPageDto"];
+        };
+        ErasureBlockerSummaryDto: {
+            blocked: boolean;
+            totalCount: number;
+            totalAmount: string;
+            totalCredit: string;
+            currency: string;
+            items: components["schemas"]["ErasureBlockerItemDto"][];
+            countsByCategory: {
+                [key: string]: number;
+            };
+        };
+        CustomerErasureTaskDto: {
+            /** @enum {string} */
+            kind: "REPLY_TO_CUSTOMER" | "ERASURE_READY_FOR_CONFIRMATION";
+            dueAt: string | null;
+            completedAt: string | null;
+        };
+        CustomerErasureStatusDto: {
+            customerId: string;
+            /** @enum {string} */
+            state: "ELIGIBLE" | "BLOCKED" | "PENDING_BLOCKED" | "PENDING_REPLY" | "READY_FOR_ERASURE" | "ERASED";
+            erased: boolean;
+            erasureRequestedAt: string | null;
+            erasureResponseDueAt: string | null;
+            erasureResponseCompletedAt: string | null;
+            blockers: components["schemas"]["ErasureBlockerSummaryDto"];
+            tasks: components["schemas"]["CustomerErasureTaskDto"][];
+        };
+        CustomerErasureRequestDto: {
+            /** Format: date */
+            receivedOn?: string;
         };
         EraseCustomerDto: {
             /** @description Cancel the open loaner reservations of the customer and erase (AUT-3987). */
@@ -16746,7 +17010,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -16778,14 +17042,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -16880,7 +17144,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -16937,7 +17201,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -16981,7 +17245,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -20452,10 +20716,6 @@ export interface components {
             /** @description Gross total of the order after the resolution. */
             total_gross: string;
         };
-        WorkshopEstimatePreviewDto: {
-            /** @description Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame. */
-            html: string;
-        };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
         };
@@ -20980,6 +21240,8 @@ export interface components {
             suggestedCents: number;
             fuelOut: number | null;
             workshopOrderId: string | null;
+            /** @description Customer of the loan; only their orders can be linked. */
+            customerId: string;
             orderInvoiced: boolean;
             /** @description Only with split invoicing can goodwill/warranty be booked as cost bearer. */
             splitInvoicingEnabled: boolean;
@@ -20991,6 +21253,8 @@ export interface components {
             confirmOdometerJump?: boolean;
             fuelIn: number;
             damageNotesIn?: string;
+            /** @description Links this workshop order (same customer, not invoiced or cancelled) before the cost is booked. */
+            workshopOrderId?: string;
             /**
              * @description Who bears the loaner cost (default CUSTOMER).
              * @enum {string}
@@ -21613,6 +21877,26 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+        };
+        OpenLoanerFeeDto: {
+            booking: components["schemas"]["LoanerBookingResponseDto"];
+            /** @description Amount incl. VAT; omitted without customer.read. */
+            amountCents?: number;
+            /** @enum {string} */
+            costBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        };
+        OpenLoanerFeeListDto: {
+            data: components["schemas"]["OpenLoanerFeeDto"][];
+        };
+        LoanerFeeInvoiceDto: {
+            /** @description The invoice draft of this loaner cost. */
+            invoiceId: string;
+        };
+        WaiveLoanerFeeDto: {
+            reason: string;
+        };
+        LoanerFeeWaivedDto: {
+            id: string;
         };
         WarrantyClaimLineResponseDto: {
             id: string;
@@ -31282,6 +31566,102 @@ export interface operations {
             };
         };
     };
+    VendorCreditNoteController_list: {
+        parameters: {
+            query?: {
+                forBillId?: string;
+                openOnly?: boolean;
+                page?: number;
+                pageSize?: number;
+                vendorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteListResponseDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateVendorCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_downloadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_offset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OffsetVendorCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
+                };
+            };
+        };
+    };
     PartsRequisitionController_createReservation: {
         parameters: {
             query?: never;
@@ -33057,7 +33437,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoicePreviewDto"];
+                    "application/pdf": string;
                 };
             };
         };
@@ -33760,6 +34140,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CustomerController_erasureStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerErasureStatusDto"];
+                };
+            };
+        };
+    };
+    CustomerController_requestErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerErasureRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerErasureStatusDto"];
+                };
+            };
+        };
+    };
+    CustomerController_completeErasureResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerErasureStatusDto"];
+                };
             };
         };
     };
@@ -35051,7 +35498,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "WRITE_OFF";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
@@ -38568,7 +39015,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkshopEstimatePreviewDto"];
+                    "application/pdf": string;
                 };
             };
         };
@@ -40964,6 +41411,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
                 };
+            };
+        };
+    };
+    LoanerFeesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenLoanerFeeListDto"];
+                };
+            };
+        };
+    };
+    LoanerFeesController_createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerFeeInvoiceDto"];
+                };
+            };
+            /** @description The cost is no longer open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LoanerFeesController_waive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaiveLoanerFeeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerFeeWaivedDto"];
+                };
+            };
+            /** @description The cost is no longer open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

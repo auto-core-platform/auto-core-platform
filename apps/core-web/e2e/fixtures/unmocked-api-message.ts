@@ -20,7 +20,7 @@ export function describeUnmockedApi(requests: string[], withQuery: ReadonlySet<s
     )
   }
   if (others.some((request) => request.startsWith('GET '))) {
-    lines.push('- A GET that the app shell sends on every page: add its empty answer to vite-plugins/e2e-shell-api-defaults.ts.')
+    lines.push('- A GET that the app shell sends on every page: add its empty answer to the file of its domain in vite-plugins/e2e-shell-api-defaults/.')
   }
   lines.push(`Only if the test is about the missing backend: test.use({ allowUnmockedApi: ['${requests[0]}'] })`)
   return lines.join('\n')
