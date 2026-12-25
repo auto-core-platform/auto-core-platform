@@ -10,6 +10,9 @@ export const laborKeys = {
   all: ['labor'] as const,
   categories: () => [...laborKeys.all, 'categories'] as const,
   priceGroups: () => [...laborKeys.all, 'price-groups'] as const,
+  /** Below `priceGroups`, so saving a group also refreshes the customer's rate. */
+  customerRate: (customerId: string | null | undefined, date: string) =>
+    [...laborKeys.priceGroups(), 'customer', customerId, date] as const,
   priceGroupImpact: (id: string, rate: number, validFrom: string) =>
     [...laborKeys.priceGroups(), id, 'rate-impact', rate, validFrom] as const,
   operations: () => [...laborKeys.all, 'operations'] as const,
@@ -247,6 +250,31 @@ export function useLaborOperation(id: string) {
       return res.json()
     },
     enabled: !!id,
+  })
+}
+
+/** The rate of the customer's active price group on `date`; null when there is none. */
+export async function fetchCustomerLaborRate(customerId: string, date: string): Promise<number | null> {
+  const [customerRes, groupsRes] = await Promise.all([
+    fetchWithAuth(`/api/customers/${customerId}`),
+    fetchWithAuth(`${LABOR_API}/price-groups`),
+  ])
+  if (!customerRes.ok || !groupsRes.ok) throw new Error('Failed to fetch the customer labor rate')
+  const { labor_price_group_id: groupId } = (await customerRes.json()) as { labor_price_group_id?: string | null }
+  const { data } = (await groupsRes.json()) as { data: LaborPriceGroup[] }
+  const group = data.find((candidate) => candidate.id === groupId && candidate.is_active)
+  if (!group) return null
+  // Rates come newest first; without one that has started, the group's own rate applies.
+  return group.rates.find((rate) => rate.valid_from <= date)?.hourly_rate ?? group.hourly_rate
+}
+
+export function useCustomerLaborRate(customerId: string | null | undefined, date: string | null | undefined, enabled: boolean) {
+  const day = date ?? new Date().toISOString().slice(0, 10)
+  return useQuery<number | null>({
+    queryKey: laborKeys.customerRate(customerId, day),
+    queryFn: () => fetchCustomerLaborRate(customerId!, day),
+    enabled: enabled && !!customerId,
+    staleTime: 0,
   })
 }
 

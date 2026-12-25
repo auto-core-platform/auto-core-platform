@@ -66,14 +66,16 @@ for (const { lang, copy, text, option, width } of cases) {
     })
 
     await page.getByRole('option', { name: option }).click()
-    // AUT-4066: the price is asked for right away, empty and focused.
-    const price = page.getByRole('textbox', { name: copy.taskLineEditor.newPriceAria })
+    // AUT-4066 / AUT-4461: the rate is asked for right away, empty and focused; labor needs one.
+    const price = page.getByRole('textbox', { name: copy.taskLineEditor.newRateAria })
     await expect(price).toBeFocused()
     await expect(price).toHaveValue('')
+    await expect(page.getByText(copy.taskLineEditor.addNeedsRate)).toBeVisible()
     await testInfo.attach(`aut-4066-free-text-price-focus-${lang}-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    await price.fill('0')
     await page.getByRole('button', { name: copy.taskLineEditor.add }).click()
 
     await expect.poll(() => replaceBody?.items.length).toBe(1)
