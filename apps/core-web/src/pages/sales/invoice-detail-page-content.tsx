@@ -264,8 +264,6 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
         />
       ) : null}
 
-      <RecordTasksCard type="invoice" id={invoice.id} />
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">
           <InvoiceInfoCard invoice={invoice} />
@@ -275,6 +273,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           <InvoiceLineItemsCard invoice={invoice} remainingLines={creditNotes.context?.remainingLines} />
         </div>
       </div>
+
+      <RecordTasksCard type="invoice" id={invoice.id} />
     </div>
   )
 }
