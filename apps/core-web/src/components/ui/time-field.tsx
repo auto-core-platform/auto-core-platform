@@ -50,10 +50,13 @@ export function TimeField({
 }: TimeFieldProps) {
   const { t } = useTranslation('common')
   const [draft, setDraft] = React.useState(value)
+  const [shownValue, setShownValue] = React.useState(value)
 
-  React.useEffect(() => {
+  // Not in an effect: its first run could come after the first typed text and put the old time back.
+  if (value !== shownValue) {
+    setShownValue(value)
     setDraft(value)
-  }, [value])
+  }
 
   const draftInvalid = draft !== '' && !isValidTime(draft)
   React.useEffect(() => {

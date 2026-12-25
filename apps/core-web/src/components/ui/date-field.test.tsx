@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { renderWithPendingEffects } from '@/test/render-with-pending-effects'
 import { autoDotDate, DateField, parseDisplayDate, reportInvalidDateField } from './date-field'
 
 registerGermanUiForTests()
@@ -50,6 +51,15 @@ describe('DateField', () => {
 
     fireEvent.change(input, { target: { value: '' } })
     expect(screen.getByTestId('iso')).toHaveTextContent('')
+  })
+
+  it('WHEN a date is typed right after the field appears THEN the text is kept', async () => {
+    const container = await renderWithPendingEffects(<Harness />)
+    const input = within(container).getByLabelText('Von')
+
+    fireEvent.change(input, { target: { value: '31.11.2026' } })
+
+    expect(input).toHaveValue('31.11.2026')
   })
 
   it('inserts the dots while digits are typed', () => {

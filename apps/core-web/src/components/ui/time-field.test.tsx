@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { renderWithPendingEffects } from '@/test/render-with-pending-effects'
 import { autoColonTime, isValidTime, TimeField } from './time-field'
 
 registerGermanUiForTests()
@@ -25,6 +26,15 @@ describe('TimeField', () => {
     const input = screen.getByLabelText('Von')
     expect(input).toHaveValue('17:05')
     expect(input).toHaveAttribute('type', 'text')
+  })
+
+  it('WHEN a time is typed right after the field appears THEN the text is kept', async () => {
+    const container = await renderWithPendingEffects(<Harness />)
+    const input = within(container).getByLabelText('Von')
+
+    fireEvent.change(input, { target: { value: '25:00' } })
+
+    expect(input).toHaveValue('25:00')
   })
 
   it('inserts the colon while digits are typed and emits only a real time', () => {

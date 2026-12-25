@@ -205,6 +205,18 @@ function DateFieldCalendar({ value, minDate, maxDate, disabled, ariaLabel, onPic
   )
 }
 
+/** The text in the field. It follows a value changed from outside and otherwise stays as typed. */
+function useDateDraft(value: string) {
+  const [draft, setDraft] = React.useState(() => toDisplay(value))
+  const [shownValue, setShownValue] = React.useState(value)
+  // Not in an effect: its first run could come after the first typed text and put the old date back.
+  if (value !== shownValue) {
+    setShownValue(value)
+    if (parseDisplayDate(draft) !== value) setDraft(toDisplay(value))
+  }
+  return [draft, setDraft] as const
+}
+
 /** Date input that always shows `TT.MM.JJJJ`, whatever the browser locale (native `type="date"` follows it). */
 export function DateField({
   value,
@@ -222,13 +234,9 @@ export function DateField({
   onInvalidChange,
 }: DateFieldProps) {
   const { t } = useTranslation('common')
-  const [draft, setDraft] = React.useState(() => toDisplay(value))
+  const [draft, setDraft] = useDateDraft(value)
   const [isLeft, setIsLeft] = React.useState(false)
   const errorId = React.useId()
-
-  React.useEffect(() => {
-    setDraft((current) => (parseDisplayDate(current) === value ? current : toDisplay(value)))
-  }, [value])
 
   const inputRef = React.useRef<HTMLInputElement>(null)
   const state = draftState(draft, minDate, maxDate)
