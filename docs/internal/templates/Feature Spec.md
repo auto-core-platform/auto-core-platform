@@ -2,7 +2,7 @@
 title: "{{title}}"
 date: "{{date}}"
 module: ""
-status: draft
+status: draft  # draft | proposed | accepted | implemented | superseded | reference
 linear-project: ""
 linear-milestone: ""
 tags:

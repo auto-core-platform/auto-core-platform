@@ -2,7 +2,7 @@
 title: "Supplier Price List Import & Margin Rules"
 date: "2026-10-09"
 module: "Inventory"
-status: approved
+status: accepted
 linear-project: "AUT-409"
 linear-milestone: "M2"
 tags:

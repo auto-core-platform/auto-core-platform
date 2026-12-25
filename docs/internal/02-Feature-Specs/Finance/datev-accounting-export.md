@@ -2,7 +2,7 @@
 title: "DATEV Accounting Export"
 date: "2026-09-20"
 module: "Finance"
-status: approved
+status: accepted
 linear-project: "https://linear.app/auto-core-platform/project/legal-invoicing-and-accounting-export-e2ee5c7e7695"
 linear-milestone: "0 — Spec & ADR; delivery milestone 4"
 tags: [feature-spec, finance, accounting, export]

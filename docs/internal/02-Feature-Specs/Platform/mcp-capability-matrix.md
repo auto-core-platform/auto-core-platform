@@ -1,3 +1,11 @@
+---
+title: 'MCP capability matrix: "the agent runs the shop"'
+date: "2026-12-05"
+module: "Platform"
+status: reference
+tags: [platform, agent, mcp]
+---
+
 # MCP capability matrix: "the agent runs the shop"
 
 Which shop job an MCP agent can do today, with which tools, and what is still missing. Written for AUT-616 from the registered tool set (`MCP_TOOL_NAMES_WITH_WAVE2`, 68 tools). Tool details: [mcp-server.md](./mcp-server.md). Agent rules: [the MCP AGENTS.md](../../../../apps/core-api/src/mcp/AGENTS.md).

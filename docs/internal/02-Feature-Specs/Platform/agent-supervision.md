@@ -1,3 +1,11 @@
+---
+title: "Agent Supervision (AUT-401)"
+date: "2026-10-06"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Agent Supervision (AUT-401)
 
 ## Summary

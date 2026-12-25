@@ -45,7 +45,7 @@ Using the template at `templates/Feature Spec.md`. Every section must be filled 
 
 ### 3. Review & Approve
 
-The stakeholder reviews the spec. The PO iterates until approved. The `status` frontmatter field moves from `draft` → `approved`.
+The stakeholder reviews the spec. The PO iterates until approved. The `status` frontmatter field moves from `draft` → `accepted` ([all statuses](../README.md#spec-status)).
 
 ### 4. Create Linear Project
 

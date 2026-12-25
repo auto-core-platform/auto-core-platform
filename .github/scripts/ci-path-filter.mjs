@@ -10,7 +10,34 @@ export const ALL_TRUE_OUTPUTS = Object.freeze({
   docker: true,
   infra: true,
   api_contract_code: true,
+  einvoice_validator: true,
 })
+
+const LOCALE_LANGUAGES = ['de', 'en']
+
+/**
+ * Locale namespaces that core-api never reads: not at runtime, not in seeds, unit specs or e2e specs. A change to one of
+ * them needs only the frontend jobs. Every other locale file keeps the backend jobs, also a new namespace or language.
+ * `locale-namespace-guard.test.mjs` fails when core-api starts to read one of them: then remove it here.
+ */
+export const FRONTEND_ONLY_LOCALE_NAMESPACES = Object.freeze([
+  'agent',
+  'common',
+  'customers',
+  'glossary',
+  'hr',
+  'platform',
+  'reports',
+  'sales',
+  'vehicleStock',
+  'vehicles',
+])
+
+const FRONTEND_ONLY_LOCALE_FILES = new Set(
+  LOCALE_LANGUAGES.flatMap((language) =>
+    FRONTEND_ONLY_LOCALE_NAMESPACES.map((namespace) => `locales/${language}/${namespace}.json`.toLowerCase()),
+  ),
+)
 
 const DOCS_AND_AUXILIARY_PREFIXES = [
   'docs/',
@@ -144,11 +171,17 @@ const ALL_KEYS = Object.keys(ALL_TRUE_OUTPUTS)
 const PATH_RULES = [
   { match: (p) => p.startsWith('infra/'), enable: ['infra'] },
   { match: (p) => p === '.dockerignore', enable: ['docker'] },
+  {
+    match: (p) => p.startsWith('apps/core-api/einvoice-validator/'),
+    enable: ['backend', 'docker', 'api_contract_code', 'einvoice_validator'],
+  },
   { match: (p) => matchesAny(p, ERROR_CODE_SOURCES), enable: ['backend', 'frontend', 'docker', 'api_contract_code'] },
   { match: (p) => matchesAny(p, BACKEND_EXACT_OR_PREFIX), enable: ['backend', 'docker', 'api_contract_code'] },
   { match: (p) => matchesAny(p, FRONTEND_EXACT_OR_PREFIX), enable: ['frontend', 'api_contract_code'] },
   { match: (p) => matchesAny(p, SHARED_CODE_PREFIXES), enable: ['backend', 'frontend', 'api_contract_code'] },
   { match: (p) => isPureDocsOrAuxiliary(p), enable: [] },
+  // Without api_contract_code: the ESM, OpenAPI, API type, API route and DTO checks behind it read no locale file.
+  { match: (p) => FRONTEND_ONLY_LOCALE_FILES.has(p), enable: ['frontend'] },
   { match: (p) => matchesAny(p, SHARED_ROOT_WITHOUT_INFRA), enable: ['backend', 'frontend', 'docker', 'api_contract_code'] },
 ]
 
@@ -171,7 +204,7 @@ function applyPathDomains(out, rawPath) {
  * Fails closed: empty lists or unrecognized files enable all relevant checks.
  *
  * @param {string[]} paths
- * @returns {{ backend: boolean, frontend: boolean, docker: boolean, infra: boolean, api_contract_code: boolean }}
+ * @returns {{ backend: boolean, frontend: boolean, docker: boolean, infra: boolean, api_contract_code: boolean, einvoice_validator: boolean }}
  */
 export function classifyChangedPaths(paths) {
   if (!Array.isArray(paths) || paths.length === 0) {
@@ -184,6 +217,7 @@ export function classifyChangedPaths(paths) {
     docker: false,
     infra: false,
     api_contract_code: false,
+    einvoice_validator: false,
   }
 
   for (const rawPath of paths) {

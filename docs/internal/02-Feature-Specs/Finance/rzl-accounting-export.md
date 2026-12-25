@@ -2,7 +2,8 @@
 title: "RZL Accounting Export (ACP-RZL-AT-EUR-1)"
 date: "2026-10-12"
 module: "Finance"
-status: implementation-draft
+status: draft
+status-note: "implementation draft: code on main, profile disabled, not verified by RZL or an accountant"
 linear-issue: "https://linear.app/auto-core-platform/issue/AUT-350"
 linear-hardening: "https://linear.app/auto-core-platform/issue/AUT-521"
 linear-project: "https://linear.app/auto-core-platform/project/legal-invoicing-and-accounting-export-e2ee5c7e7695"

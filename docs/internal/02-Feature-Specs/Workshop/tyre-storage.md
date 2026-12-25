@@ -1,6 +1,14 @@
+---
+title: "Tyre storage (Reifeneinlagerung)"
+date: "2026-10-02"
+module: "Workshop"
+status: implemented
+tags: [feature-spec, workshop, tyre-storage]
+---
+
 # Tyre storage (Reifeneinlagerung)
 
-Customer-owned wheel/tyre sets tracked per site with storage location, season, check-in/out history, and a manual due-for-swap list. This is **not** parts inventory: no stock ledger, valuation, invoices, or outbound reminders.
+Customer-owned wheel/tyre sets tracked per site with storage location, season, check-in/out history, and a manual due-for-swap list. This is **not** parts inventory: no stock ledger, valuation, or invoices. Staff can send season-swap reminders by email from the list (AUT-2100); nothing is sent automatically.
 
 ## Data model
 
@@ -50,4 +58,4 @@ An explicitly assigned outgoing set on a booked wheel-change or tyre pickup orde
 
 ## Non-goals
 
-TPMS/legal profile checks, automated email/SMS, parts catalog sales.
+TPMS/legal profile checks, automatic email/SMS without a staff action, parts catalog sales.

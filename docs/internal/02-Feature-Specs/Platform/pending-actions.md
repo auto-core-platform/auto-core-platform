@@ -1,3 +1,11 @@
+---
+title: "Pending Actions"
+date: "2026-10-06"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Pending Actions
 
 Pending actions are simulated, policy-approved operations stored in the existing `AgentProposal` queue. REST and MCP submissions share the typed executor registry. A pending response means the business operation has not been applied.
@@ -13,6 +21,8 @@ Pending actions are simulated, policy-approved operations stored in the existing
 | `workshop_order.add_line` | Existing REST proposal compatibility | Add a line using the legacy proposal payload |
 | `customer.create` | `propose_customer_create` | Create a customer master-data record; the proposal checks the tenant for duplicates first |
 | `customer.update` | `propose_customer_update` | Update tenant-scoped customer master data; existing REST proposals keep the legacy payload |
+
+The table shows the first actions. The full list is `PendingActionType` in `apps/core-api/src/pending-action-executor/pending-action-executor.types.ts`.
 
 Unknown action keys fail closed. Policy context is built by the executor from the authenticated tenant and active site; request payloads cannot select a tenant or policy tier.
 
@@ -41,7 +51,7 @@ OWNER, ADMIN, and SALES (the service advisor) can review and apply proposals. SA
 
 Workshop-order creation stores its server-resolved submission site in the simulation context. Apply requires that same site to remain the caller's active authorized site, preventing a site switch from changing the simulated destination.
 
-Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. Approvals multi-select remains a follow-up; the batch API is available now.
+Paperclip and Cloudflare OS informed the design as patterns only. This implementation adds no external dependency and uses no copied code. The Approvals tab can approve several actions at once through the batch API. Left out are proposals with warnings, `HUMAN_ONLY` proposals, those of another site or closed to the user's role, and those whose order can no longer be edited; rejecting works one at a time.
 
 ```mermaid
 flowchart LR

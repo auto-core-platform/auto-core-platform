@@ -1,3 +1,11 @@
+---
+title: "Agent action log (AE2)"
+date: "2026-10-03"
+module: "Platform"
+status: implemented
+tags: [feature-spec, platform, agent]
+---
+
 # Agent action log (AE2)
 
 ## Summary
