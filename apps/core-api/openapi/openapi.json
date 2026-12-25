@@ -9783,6 +9783,50 @@
         ]
       }
     },
+    "/api/finance/receivables/deposits": {
+      "get": {
+        "operationId": "ReceivablesController_deposits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenVehicleDepositsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/deposits/{id}/pay-back": {
+      "post": {
+        "operationId": "ReceivablesController_payBackDeposit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/receivables/export.csv": {
       "get": {
         "operationId": "ReceivablesController_exportCsv",
@@ -54758,6 +54802,85 @@
           "buckets"
         ]
       },
+      "OpenVehicleDepositDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "vehicleLabel": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "CREDIT_REFUND",
+              "CREDIT_OFFSET",
+              "TRADE_IN_OFFSET",
+              "PURCHASE_OFFSET"
+            ],
+            "nullable": true
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "receivedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HELD",
+              "APPLIED",
+              "PAID_BACK",
+              "CUSTOMER_CREDIT"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "vehicleLabel",
+          "customerId",
+          "customerName",
+          "amount",
+          "method",
+          "receivedOn",
+          "receivedByName",
+          "status"
+        ]
+      },
+      "OpenVehicleDepositsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleDepositDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "DashboardRevenuePeriodDto": {
         "type": "object",
         "properties": {
@@ -71640,6 +71763,31 @@
           "reservation_deposit": {
             "type": "object",
             "nullable": true
+          },
+          "reservation_deposit_method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER"
+            ],
+            "nullable": true
+          },
+          "reservation_deposit_received_on": {
+            "type": "object",
+            "format": "date",
+            "nullable": true
+          },
+          "reservation_deposit_receipt_number": {
+            "type": "object",
+            "nullable": true
+          },
+          "reservation_deposit_resolution": {
+            "type": "string",
+            "enum": [
+              "PAID_BACK",
+              "CUSTOMER_CREDIT"
+            ]
           },
           "mileage": {
             "type": "number"
@@ -91314,6 +91462,10 @@
           "manual": {
             "type": "boolean",
             "description": "True for a transfer recorded by hand without a statement."
+          },
+          "deposit": {
+            "type": "boolean",
+            "description": "True for a reservation deposit credited at invoice issue."
           },
           "reversalReason": {
             "type": "string",

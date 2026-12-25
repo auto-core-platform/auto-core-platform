@@ -168,6 +168,11 @@ class BankPaymentHistoryItemDto {
   })
   manual!: boolean;
 
+  @ApiPropertyOptional({
+    description: 'True for a reservation deposit credited at invoice issue.',
+  })
+  deposit?: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   reversalReason!: string | null;
 

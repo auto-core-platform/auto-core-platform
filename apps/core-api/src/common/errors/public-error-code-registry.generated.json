@@ -4745,6 +4745,18 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []

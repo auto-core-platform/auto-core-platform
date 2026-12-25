@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query'
+import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { useMemo } from 'react'
 import { useScopeContextDigest, useScopeContextQuarantined, useScopeContextReady } from '@/auth/use-scope-context-digest'
@@ -16,6 +16,7 @@ export const RECEIVABLES_PAGE_LIMIT = 50
 export type ReceivableRow = components['schemas']['ReceivableRowDto']
 export type ReceivableCustomerRow = components['schemas']['ReceivableCustomerRowDto']
 export type ReceivablesSummary = components['schemas']['ReceivablesSummaryDto']
+export type OpenVehicleDeposit = components['schemas']['OpenVehicleDepositDto']
 
 export type ReceivablesSort = { field?: string; direction?: 'asc' | 'desc' }
 
@@ -30,6 +31,7 @@ export const receivablesKeys = {
   customerOpen: (customerId: string, digest: string | undefined) =>
     [...receivablesKeys.all, 'customer-open', customerId, digest ?? 'default'] as const,
   oldestOpen: (limit: number, digest: string | undefined) => [...receivablesKeys.all, 'oldest-open', limit, digest ?? 'default'] as const,
+  openDeposits: (digest: string | undefined) => [...receivablesKeys.all, 'deposits', digest ?? 'default'] as const,
   /** Dunning notices due today: under the receivables root, so a recorded payment refreshes them. */
   dunningDue: (digest: string | undefined) => [...receivablesKeys.all, 'dunning-due', digest ?? 'default'] as const,
 }
@@ -155,6 +157,39 @@ export function useCustomerOpenReceivables(customerId: string, enabled: boolean)
       } while (cursor)
       return rows
     },
+  })
+}
+
+/** Deposits on cars not yet sold, and those kept as customer credit (AUT-4444). Read anew on every visit. */
+export function useOpenVehicleDeposits() {
+  const gate = useScopedListGate(true)
+  return useQuery<OpenVehicleDeposit[]>({
+    queryKey: receivablesKeys.openDeposits(gate.digest),
+    enabled: gate.enabled,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(`${RECEIVABLES_API}/deposits`, { signal })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:receivables.deposits.failed'))
+      }
+      const body = (await response.json()) as components['schemas']['OpenVehicleDepositsDto']
+      return body.items
+    },
+  })
+}
+
+/** Pays a deposit kept as customer credit back; the list is read anew afterwards. */
+export function usePayBackVehicleDeposit() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...receivablesKeys.all, 'deposits', 'pay-back'],
+    mutationFn: async (depositId: string) => {
+      const response = await fetchWithAuth(`${RECEIVABLES_API}/deposits/${depositId}/pay-back`, { method: 'POST' })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:receivables.deposits.payBackFailed'))
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: receivablesKeys.all }),
   })
 }
 

@@ -236,6 +236,7 @@ export const ENTITY_ACTION_IDS = {
   revenueExportCsv: 'revenue.exportCsv',
   grossProfitExportCsv: 'grossProfit.exportCsv',
   paymentJournalExportCsv: 'paymentJournal.exportCsv',
+  vehicleDepositPayBack: 'vehicleDeposit.payBack',
   workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
   workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',
   autosignConnectionCreate: 'autosign.connectionCreate',
