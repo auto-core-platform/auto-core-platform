@@ -518,6 +518,34 @@ export async function deleteAuditLogsForTest(
   });
 }
 
+/** Tables that tests fill with 1,000 rows or more and whose Prisma deletes are audited. */
+type BulkSeededTable =
+  | 'invoices'
+  | 'sales_orders'
+  | 'purchase_invoices'
+  | 'purchase_orders'
+  | 'workshop_orders'
+  | 'vehicles'
+  | 'customers'
+  | 'catalog_items'
+  | 'vendors';
+
+/**
+ * Plain SQL on purpose: an audited `deleteMany` reads every row and writes one
+ * audit log per row inside a 5 s transaction. With 2,000 rows on a busy runner
+ * that expires, and the cleanup drops those audit logs again anyway.
+ */
+async function deleteTenantRows(
+  prisma: PrismaService,
+  table: BulkSeededTable,
+  tenantId: string,
+): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM ${table} WHERE tenant_id = $1`,
+    tenantId,
+  );
+}
+
 export async function cleanupTestTenantGraph(
   prisma: PrismaService,
   tenantId: string,
@@ -584,16 +612,16 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.invoiceItem.deleteMany({});
   await tenantPrisma.invoiceWriteOff.deleteMany({});
   await tenantPrisma.payment.deleteMany({});
-  await tenantPrisma.invoice.deleteMany({});
+  await deleteTenantRows(prisma, 'invoices', tenantId);
   await tenantPrisma.invoiceSequence.deleteMany({});
   await tenantPrisma.salesOrderItem.deleteMany({});
-  await tenantPrisma.salesOrder.deleteMany({});
+  await deleteTenantRows(prisma, 'sales_orders', tenantId);
   await tenantPrisma.vehicleSale.deleteMany({});
   await tenantPrisma.vehiclePurchase.deleteMany({});
   await tenantPrisma.purchaseInvoicePayment.deleteMany({});
   await tenantPrisma.vendorCreditNote.deleteMany({});
   await tenantPrisma.purchaseInvoiceLine.deleteMany({});
-  await tenantPrisma.purchaseInvoice.deleteMany({});
+  await deleteTenantRows(prisma, 'purchase_invoices', tenantId);
   await purgeTestInventoryTransactions(prisma, tenantId);
   await tenantPrisma.stockTransferCommand.deleteMany({});
   await tenantPrisma.stockTransferLine.deleteMany({});
@@ -607,7 +635,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.purchaseReceiptLine.deleteMany({});
   await tenantPrisma.purchaseReceipt.deleteMany({});
   await tenantPrisma.purchaseOrderItem.deleteMany({});
-  await tenantPrisma.purchaseOrder.deleteMany({});
+  await deleteTenantRows(prisma, 'purchase_orders', tenantId);
   await tenantPrisma.workshopMedia.deleteMany({});
   await tenantPrisma.workshopCheckIn.deleteMany({});
   await tenantPrisma.workshopInspectionItem.deleteMany({});
@@ -649,7 +677,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.tyreSetDocument.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
-  await tenantPrisma.workshopOrder.deleteMany({});
+  await deleteTenantRows(prisma, 'workshop_orders', tenantId);
   await tenantPrisma.httpIdempotencyKey.deleteMany({});
   await tenantPrisma.workshopBookingRequestIdempotency.deleteMany({});
   await tenantPrisma.workshopBookingRequest.deleteMany({});
@@ -704,21 +732,21 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.vehicleEquipmentSelection.deleteMany({});
   await tenantPrisma.vehicleEquipmentFreeTextItem.deleteMany({});
   await tenantPrisma.vehicleMedia.deleteMany({});
-  await tenantPrisma.vehicle.deleteMany({});
+  await deleteTenantRows(prisma, 'vehicles', tenantId);
   await tenantPrisma.vehicleEquipmentOption.deleteMany({});
   await tenantPrisma.catalogOemConcernMake.deleteMany({});
   await tenantPrisma.catalogOemConcern.deleteMany({});
   await tenantPrisma.vehicleMakeAlias.deleteMany({});
   await tenantPrisma.catalogProviderSettings.deleteMany({});
   await tenantPrisma.costBearerPayer.deleteMany({});
-  await tenantPrisma.customer.deleteMany({});
+  await deleteTenantRows(prisma, 'customers', tenantId);
   await tenantPrisma.laborPriceGroupRate.deleteMany({});
   await tenantPrisma.laborPriceGroup.deleteMany({});
   await tenantPrisma.inventoryPriceOperation.deleteMany({});
   await tenantPrisma.vendorArticle.deleteMany({});
-  await tenantPrisma.catalogItem.deleteMany({});
+  await deleteTenantRows(prisma, 'catalog_items', tenantId);
   await tenantPrisma.revenueGroup.deleteMany({});
-  await tenantPrisma.vendor.deleteMany({});
+  await deleteTenantRows(prisma, 'vendors', tenantId);
   await tenantPrisma.storageLocation.deleteMany({});
   await tenantPrisma.brand.deleteMany({});
   await tenantPrisma.workshopHoliday.deleteMany({});

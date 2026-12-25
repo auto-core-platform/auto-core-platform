@@ -261,7 +261,16 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
     }
   });
 
+  /** While the module is off, its routes answer 404 for tenant B. */
+  const enableModuleForTenantB = () =>
+    request(app.getHttpServer())
+      .patch('/api/finance/settings')
+      .set('Authorization', ownerB)
+      .send({ bank_reconciliation_enabled: true })
+      .expect(200);
+
   it('AUT-2931: finds the transaction by allocated invoice number, customer, part and rest amount', async () => {
+    await enableModuleForTenantB();
     const transfer = await runWithTenantContext(tenantAId, async () => {
       const where = { tenant_id: tenantAId };
       const row = await prismaA.bankTransaction.findFirstOrThrow({
@@ -365,11 +374,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
     await get('transactions/summary', salesA).expect(403);
     await get('transactions?q=huber', salesA).expect(403);
     // With the module on for tenant B, it still sees nothing of tenant A.
-    await request(app.getHttpServer())
-      .patch('/api/finance/settings')
-      .set('Authorization', ownerB)
-      .send({ bank_reconciliation_enabled: true })
-      .expect(200);
+    await enableModuleForTenantB();
     const summary = await get('transactions/summary?q=huber', ownerB).expect(
       200,
     );
