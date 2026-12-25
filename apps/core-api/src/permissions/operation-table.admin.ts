@@ -165,6 +165,31 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'CashRegisterController.saveFinanzOnlineUser': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
+  'CashRegisterController.setUpCashRegister': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
+  'CashRegisterController.decommissionCashRegister': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
+  'CashRegisterController.listRegisterReceipts': op(
+    'cash_register.read',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CashRegisterController.markRegisterReceiptPrinted': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
   'StandardFeeController.list': op(
     'legal_entity.read',
     ADMINS_ACCOUNTING,

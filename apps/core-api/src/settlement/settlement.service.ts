@@ -60,6 +60,10 @@ import {
 import { loadReversalActorNames } from './payment-history.js';
 import type { RecordSettlementDto } from './dto/record-settlement.dto.js';
 import type { ReconcileSettlementDto } from './dto/record-settlement.dto.js';
+import {
+  assertRegisterTakesPayments,
+  registerBlocker,
+} from './settlement-register-gate.js';
 import type { CancelFiscalReceiptDto } from './dto/record-settlement.dto.js';
 import {
   isDefiniteProviderRejection,
@@ -229,7 +233,12 @@ export class SettlementService {
       ).toFixed(2),
       // AUT-4344: told before anyone types, not only on submit.
       fiscalisationBlocker: legalEntity
-        ? fiscalisationBlocker(invoice.snapshot, legalEntity)
+        ? (fiscalisationBlocker(invoice.snapshot, legalEntity) ??
+          (await registerBlocker(this.prisma, {
+            tenantId,
+            siteId,
+            mode: legalEntity.rksv_mode,
+          })))
         : null,
     };
     if (!bankPayments.length) return settlement;
@@ -696,6 +705,13 @@ export class SettlementService {
           'External receipt fields are not allowed on the ACP RKSV path.',
       });
     }
+
+    // AUT-4498: checked start receipt first, and no test register in production.
+    await assertRegisterTakesPayments(this.prisma, {
+      tenantId: params.tenantId,
+      siteId: params.invoice.site_id!,
+      mode: params.rksvMode,
+    });
 
     const register = await this.prisma.fiscalRegister.findFirst({
       where: {

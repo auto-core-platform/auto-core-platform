@@ -1,0 +1,87 @@
+/**
+ * AUT-4498: what the site's registers say about a cash or card payment on ACP's Austrian register.
+ */
+import { UnprocessableEntityException } from '@nestjs/common';
+import {
+  CashRegisterState,
+  FiscalRegisterEnv,
+  LegalEntityCountry,
+  RksvMode,
+  type Prisma,
+} from '@prisma/client';
+
+export type RegisterBlocker = 'ACP_REGISTER_NOT_READY' | 'ACP_TEST_REGISTER';
+
+const REFUSALS: Record<RegisterBlocker, { code: string; message: string }> = {
+  ACP_REGISTER_NOT_READY: {
+    code: 'CASH_REGISTER_NOT_READY',
+    message:
+      'The start receipt of the cash register has not passed the FinanzOnline check.',
+  },
+  ACP_TEST_REGISTER: {
+    code: 'FISCAL_REGISTER_NOT_LIVE',
+    message: 'A test register takes no payment in a production company.',
+  },
+};
+
+type GateDb = Pick<
+  Prisma.TransactionClient,
+  'cashRegister' | 'fiscalRegister' | 'tenant'
+>;
+
+/** Test registers work outside production, and in tenants marked as test tenants. */
+async function testRegistersAllowed(db: GateDb, tenantId: string) {
+  if (process.env.NODE_ENV !== 'production') return true;
+  const tenant = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: { is_test_tenant: true },
+  });
+  return tenant?.is_test_tenant === true;
+}
+
+async function usesTestRegister(
+  db: GateDb,
+  where: { tenant_id: string; site_id: string },
+  active: { env: FiscalRegisterEnv }[],
+) {
+  if (active.length) {
+    return active.every((row) => row.env === FiscalRegisterEnv.TEST);
+  }
+  const bound = await db.fiscalRegister.findFirst({
+    where,
+    select: { env: true },
+  });
+  return bound?.env === FiscalRegisterEnv.TEST;
+}
+
+export async function registerBlocker(
+  db: GateDb,
+  params: { tenantId: string; siteId: string; mode: RksvMode },
+): Promise<RegisterBlocker | null> {
+  if (params.mode !== RksvMode.REQUIRED_ACP_RKSV) return null;
+  const where = { tenant_id: params.tenantId, site_id: params.siteId };
+  const registers = await db.cashRegister.findMany({
+    where: {
+      ...where,
+      country: LegalEntityCountry.AT,
+      state: { not: CashRegisterState.DECOMMISSIONED },
+    },
+    select: { state: true, env: true },
+  });
+  const active = registers.filter(
+    (row) => row.state === CashRegisterState.ACTIVE,
+  );
+  if (registers.length && !active.length) return 'ACP_REGISTER_NOT_READY';
+  if (await testRegistersAllowed(db, params.tenantId)) return null;
+  return (await usesTestRegister(db, where, active))
+    ? 'ACP_TEST_REGISTER'
+    : null;
+}
+
+export async function assertRegisterTakesPayments(
+  db: GateDb,
+  params: { tenantId: string; siteId: string; mode: RksvMode },
+): Promise<void> {
+  const blocker = await registerBlocker(db, params);
+  if (blocker) throw new UnprocessableEntityException(REFUSALS[blocker]);
+}

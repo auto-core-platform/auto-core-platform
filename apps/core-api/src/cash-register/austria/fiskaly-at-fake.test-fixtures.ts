@@ -1,0 +1,165 @@
+/**
+ * A stateful stand-in for the fiskaly management and SIGN AT APIs, for tests only (AUT-4498).
+ * It keeps what was created, so a test can see that a repeated setup made no second object.
+ */
+type Body = Record<string, unknown>;
+
+export type FakeCall = { method: string; path: string; body?: Body };
+
+type FakeRegister = Body & { state: string };
+
+export function createFakeFiskalyAt() {
+  const calls: FakeCall[] = [];
+  const organizations: Body[] = [];
+  const signatureUnits = new Map<string, Body>();
+  const registers = new Map<string, FakeRegister>();
+  const receipts = new Map<string, Body[]>();
+  const state = {
+    /** The provider applies the change, but the answer never arrives. Cleared once used. */
+    loseAnswerTo: null as null | { method: string; path: RegExp },
+    fonCheck: 'SUCCESS' as 'SUCCESS' | 'ERROR' | null,
+    /** Refuses the FinanzOnline user with a message that repeats what was sent. */
+    rejectFinanzOnline: false,
+    keys: 0,
+  };
+
+  const addReceipt = (registerId: string, type: string) => {
+    const list = receipts.get(registerId) ?? [];
+    list.push({
+      _id: `${registerId}-${type}`,
+      receipt_type: type,
+      receipt_number: list.length + 1,
+      time_signature: Math.floor(Date.now() / 1000),
+      qr_code_data: `_R1-AT1_${type}`,
+      fon_validations: [],
+    });
+    receipts.set(registerId, list);
+  };
+
+  /** The check is read at the time of the request, like a result that arrives later. */
+  const withCheck = (receipt: Body) => ({
+    ...receipt,
+    fon_validations: state.fonCheck
+      ? [{ validation_result: state.fonCheck }]
+      : [],
+  });
+
+  function registerRoute(method: string, id: string, body?: Body) {
+    const register = registers.get(id);
+    if (method === 'GET') {
+      return register ? [200, register] : [404, { message: 'not found' }];
+    }
+    if (method === 'PUT') {
+      const created = register ?? {
+        _id: id,
+        _env: 'TEST',
+        state: 'CREATED',
+        serial_number: `FAKE-${registers.size + 1}`,
+        ...body,
+      };
+      registers.set(id, created);
+      return [200, created];
+    }
+    if (!register) return [404, { message: 'not found' }];
+    register.state = body!.state as string;
+    if (register.state === 'INITIALIZED') addReceipt(id, 'INITIALIZATION');
+    if (register.state === 'DECOMMISSIONED') addReceipt(id, 'DECOMMISSION');
+    return [200, register];
+  }
+
+  function unitRoute(method: string, id: string, body?: Body) {
+    const unit = signatureUnits.get(id);
+    if (method === 'GET') {
+      return unit ? [200, unit] : [404, { message: 'not found' }];
+    }
+    if (method === 'PUT') {
+      signatureUnits.set(id, { _id: id, state: 'CREATED', ...body });
+    } else {
+      unit!.state = body!.state;
+    }
+    return [200, signatureUnits.get(id)!];
+  }
+
+  function route(method: string, url: URL, body?: Body): [number, Body] {
+    const path = url.pathname.replace(/^\/api\/v[01]/, '');
+    const [, root, id, child] = path.split('/');
+    if (root === 'auth') {
+      return [200, { access_token: 'fake-access-token' }];
+    }
+    if (root === 'organizations' && !id) {
+      if (method === 'GET') {
+        const offset = Number(url.searchParams.get('offset'));
+        const limit = Number(url.searchParams.get('limit'));
+        return [200, { data: organizations.slice(offset, offset + limit) }];
+      }
+      const organization = { _id: `org-${organizations.length + 1}`, ...body };
+      organizations.push(organization);
+      return [200, organization];
+    }
+    if (root === 'organizations' && child === 'api-keys') {
+      // The provider's rule for key names.
+      if (!/^[a-z0-9-]{3,30}$/.test(body!.name as string)) {
+        return [400, { message: 'invalid name' }];
+      }
+      state.keys += 1;
+      return [
+        200,
+        { key: `fake-key-${state.keys}`, secret: `fake-secret-${state.keys}` },
+      ];
+    }
+    if (root === 'fon') {
+      return state.rejectFinanzOnline
+        ? [400, { message: `Login failed for ${JSON.stringify(body)}` }]
+        : [200, {}];
+    }
+    if (root === 'signature-creation-unit') {
+      return unitRoute(method, id, body) as [number, Body];
+    }
+    if (root === 'cash-register' && child === 'receipt') {
+      const type = url.searchParams.get('receipt_types');
+      const list = (receipts.get(id) ?? []).filter(
+        (receipt) => receipt.receipt_type === type,
+      );
+      return [200, { data: list.map(withCheck) }];
+    }
+    if (root === 'cash-register' && child === 'export') {
+      return [200, { 'Belege-Gruppe': [{ register: id }] }];
+    }
+    return registerRoute(method, id, body) as [number, Body];
+  }
+
+  const fetchImpl = ((input: string, init: RequestInit) => {
+    const url = new URL(input);
+    const method = init.method!;
+    const body = init.body
+      ? (JSON.parse(init.body as string) as Body)
+      : undefined;
+    calls.push({ method, path: url.pathname, body });
+    const [status, answer] = route(method, url, body);
+    const lose = state.loseAnswerTo;
+    if (lose && lose.method === method && lose.path.test(url.pathname)) {
+      state.loseAnswerTo = null;
+      return Promise.reject(new TypeError('fetch failed'));
+    }
+    return Promise.resolve(new Response(JSON.stringify(answer), { status }));
+  }) as typeof fetch;
+
+  const env: NodeJS.ProcessEnv = {
+    FISKALY_MANAGEMENT_CREDENTIALS_JSON: JSON.stringify({
+      apiKey: 'management-key',
+      apiSecret: 'management-secret',
+      organizationId: 'management-org',
+    }),
+  };
+
+  return {
+    calls,
+    organizations,
+    signatureUnits,
+    registers,
+    receipts,
+    state,
+    fetchImpl,
+    env,
+  };
+}

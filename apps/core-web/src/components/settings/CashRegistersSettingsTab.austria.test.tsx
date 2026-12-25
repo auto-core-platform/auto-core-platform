@@ -1,0 +1,229 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import deSettings from '../../../../../locales/de/settings.json'
+import enSettings from '../../../../../locales/en/settings.json'
+import { registerGermanUiForTests } from '@/test/german-ui'
+
+import { CashRegistersSettingsTab } from './CashRegistersSettingsTab'
+
+const state = vi.hoisted(() => ({
+  query: {} as { data?: unknown; isLoading: boolean },
+  receipts: {} as { data?: unknown; isLoading: boolean; error?: Error },
+  saveUser: vi.fn(),
+  setUp: vi.fn(),
+  decommission: vi.fn(),
+  markPrinted: vi.fn(),
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
+}))
+
+vi.mock('@/api/site-admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/site-admin')>()),
+  useAdminSites: () => ({ data: [{ id: 'site-1', name: 'Wien', legal_entity: { country_iso: 'AT' } }], isLoading: false }),
+}))
+vi.mock('@/api/cash-registers', () => ({
+  useSiteCashRegisters: () => state.query,
+  useCreateCashRegister: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useSaveFinanzOnlineUser: () => ({ mutateAsync: state.saveUser, isPending: false }),
+  useSetUpCashRegister: () => ({ mutate: state.setUp, isPending: false }),
+  useDecommissionCashRegister: () => ({ mutate: state.decommission, isPending: false }),
+  useRegisterReceipts: () => state.receipts,
+  useMarkReceiptPrinted: () => ({ mutate: state.markPrinted }),
+}))
+vi.mock('@/components/finance/SettlementReceiptQr', () => ({
+  SettlementReceiptQr: ({ data }: { data: string }) => <span data-testid="qr">{data}</span>,
+}))
+vi.mock('sonner', () => ({ toast: { success: state.toastSuccess, error: state.toastError } }))
+
+registerGermanUiForTests()
+
+const t = deSettings.cashRegisters
+const VERIFIED = '2026-12-01T10:00:00.000Z'
+const REGISTER = {
+  id: 'r1',
+  name: 'Werkstatt',
+  country: 'AT',
+  state: 'PENDING_SETUP',
+  env: 'TEST',
+  serialNumber: null,
+  startCheck: null as string | null,
+}
+const RECEIPT = {
+  id: 'receipt-1',
+  type: 'INITIALIZATION',
+  companyName: 'Beispiel GmbH',
+  registerName: 'Werkstatt',
+  registerNumber: 'FAKE-1',
+  receiptNumber: '1',
+  signedAt: VERIFIED,
+  check: 'OK',
+  qrCodeData: '_R1-AT1_test',
+  printedAt: null as string | null,
+}
+
+const answer = (register: Partial<typeof REGISTER> = {}, verifiedAt: string | null = VERIFIED) => {
+  state.query = {
+    data: { blocker: null, country: 'AT', finanzOnlineVerifiedAt: verifiedAt, registers: [{ ...REGISTER, ...register }] },
+    isLoading: false,
+  }
+}
+const show = () =>
+  render(
+    <MemoryRouter>
+      <CashRegistersSettingsTab />
+    </MemoryRouter>,
+  )
+const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name })
+
+describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
+  beforeEach(() => {
+    answer()
+    state.receipts = { data: [RECEIPT], isLoading: false }
+    for (const mock of [state.saveUser, state.setUp, state.decommission, state.markPrinted, state.toastError, state.toastSuccess]) {
+      mock.mockReset()
+    }
+    state.saveUser.mockResolvedValue({ verifiedAt: VERIFIED })
+  })
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('WHEN no register user is confirmed THEN setup is disabled and says why', () => {
+    answer({}, null)
+    show()
+
+    expect(screen.getByText(t.finanzOnline.missing)).toBeTruthy()
+    expect(button(t.setUp)!.disabled).toBe(true)
+    expect(screen.getByText(t.userFirst)).toBeTruthy()
+  })
+
+  it('WHEN the register user is entered THEN it is sent once and the dialog forgets it', async () => {
+    show()
+    fireEvent.click(button(t.finanzOnline.enter)!)
+    const send = () => button(t.finanzOnline.send)!
+
+    expect(screen.getByText(t.finanzOnline.invalid.participantId)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(t.finanzOnline.participantId), { target: { value: 'TEILNEHM1' } })
+    fireEvent.change(screen.getByLabelText(t.finanzOnline.userId), { target: { value: 'kasse1' } })
+    expect(screen.getByText(t.finanzOnline.invalid.pin)).toBeTruthy()
+    expect(send().disabled).toBe(true)
+    const pin = screen.getByLabelText<HTMLInputElement>(t.finanzOnline.pin)
+    expect(pin.type).toBe('password')
+    fireEvent.change(pin, { target: { value: 'geheim-pin' } })
+    fireEvent.click(send())
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(state.saveUser).toHaveBeenCalledWith({ participantId: 'TEILNEHM1', userId: 'kasse1', pin: 'geheim-pin' })
+    fireEvent.click(button(t.finanzOnline.enter)!)
+    expect(screen.getByLabelText<HTMLInputElement>(t.finanzOnline.pin).value).toBe('')
+  })
+
+  it('WHEN the provider refuses the user THEN the dialog stays with the error', async () => {
+    state.saveUser.mockRejectedValue(new Error('abgelehnt'))
+    show()
+    fireEvent.click(button(t.finanzOnline.enter)!)
+    fireEvent.change(screen.getByLabelText(t.finanzOnline.participantId), { target: { value: 'TEILNEHM1' } })
+    fireEvent.change(screen.getByLabelText(t.finanzOnline.userId), { target: { value: 'kasse1' } })
+    fireEvent.change(screen.getByLabelText(t.finanzOnline.pin), { target: { value: 'geheim-pin' } })
+    fireEvent.click(button(t.finanzOnline.send)!)
+
+    await waitFor(() => expect(state.toastError).toHaveBeenCalledWith(t.finanzOnline.failed))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('WHEN a register is set up THEN the mutation runs and success is said for an active one', () => {
+    state.setUp.mockImplementation((_id, options) => options.onSuccess({ state: 'ACTIVE' }))
+    show()
+    fireEvent.click(button(t.setUp)!)
+
+    expect(state.setUp).toHaveBeenCalledWith('r1', expect.anything())
+    expect(state.toastSuccess).toHaveBeenCalledWith(t.setupDone)
+    expect(button(t.receipt.open)).toBeNull()
+  })
+
+  it.each([
+    ['FAILED', t.startCheck.failed],
+    ['PENDING', t.startCheck.pending],
+  ])('A9: WHEN the start receipt check is %s THEN the reason is shown and it can be checked again', (check, reason) => {
+    answer({ startCheck: check })
+    show()
+
+    expect(screen.getByRole('status').textContent).toBe(reason)
+    expect(button(t.checkAgain)!.disabled).toBe(false)
+    expect(button(t.setUp)).toBeNull()
+  })
+
+  it('WHEN the start receipt is printed THEN the sheet holds the check result and the print is recorded', () => {
+    answer({ state: 'ACTIVE', startCheck: 'OK', serialNumber: 'FAKE-1' as never })
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    show()
+    fireEvent.click(button(t.receipt.open)!)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(t.receipt.type.INITIALIZATION)).toBeTruthy()
+    expect(within(dialog).getByText(t.receipt.result.OK)).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: t.receipt.print }))
+
+    expect(print).toHaveBeenCalledTimes(1)
+    const sheet = screen.getByTestId('register-receipt-print')
+    expect(sheet.textContent).toContain('FAKE-1')
+    expect(sheet.textContent).toContain(t.receipt.result.OK)
+    expect(state.markPrinted).toHaveBeenCalledWith('receipt-1', expect.anything())
+  })
+
+  it.each([
+    ['there is none', { data: [], isLoading: false }, t.receipt.empty],
+    ['loading fails', { isLoading: false, error: new Error('x') }, t.receipt.loadFailed],
+  ])('WHEN receipts are opened and %s THEN it is said', (_name, receipts, text) => {
+    state.receipts = receipts
+    answer({ state: 'ACTIVE', startCheck: 'OK' })
+    show()
+    fireEvent.click(button(t.receipt.open)!)
+
+    expect(within(screen.getByRole('dialog')).getByText(text)).toBeTruthy()
+  })
+
+  it('WHEN a register is taken out of use THEN it asks first and runs once confirmed', () => {
+    answer({ state: 'ACTIVE', startCheck: 'OK' })
+    state.decommission.mockImplementation((_id, options) => options.onSuccess())
+    show()
+    fireEvent.click(button(t.decommission)!)
+    expect(state.decommission).not.toHaveBeenCalled()
+
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: t.decommission }))
+
+    expect(state.decommission).toHaveBeenCalledWith('r1', expect.anything())
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('WHEN taking out of use is refused THEN the reason is shown and the question stays', () => {
+    answer({ state: 'ACTIVE', startCheck: 'OK' })
+    state.decommission.mockImplementation((_id, options) => options.onError(new Error('x')))
+    show()
+    fireEvent.click(button(t.decommission)!)
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: t.decommission }))
+
+    expect(state.toastError).toHaveBeenCalledWith(t.decommissionFailed)
+    expect(screen.getByRole('alertdialog')).toBeTruthy()
+  })
+
+  it('WHEN a register is out of use THEN only its receipts remain', () => {
+    answer({ state: 'DECOMMISSIONED', startCheck: 'OK' })
+    show()
+
+    expect(button(t.decommission)).toBeNull()
+    expect(button(t.setUp)).toBeNull()
+    expect(button(t.receipt.open)).toBeTruthy()
+  })
+
+  it('has every Austrian text in German and English', () => {
+    const keys = (value: object, prefix = ''): string[] =>
+      Object.entries(value).flatMap(([key, entry]) =>
+        typeof entry === 'string' ? [`${prefix}${key}`] : keys(entry, `${prefix}${key}.`),
+      )
+    expect(keys(enSettings.cashRegisters).sort()).toEqual(keys(deSettings.cashRegisters).sort())
+  })
+})

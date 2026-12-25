@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 
 import { type CashRegisterRecord, useSiteCashRegisters } from '@/api/cash-registers'
 import { useAdminSites } from '@/api/site-admin'
+import { AustrianRegisterActions } from '@/components/settings/cash-registers/austrian-register-actions'
+import { FinanzOnlineUserDialog } from '@/components/settings/cash-registers/finanzonline-user-dialog'
 import { CreateCashRegisterDialog } from '@/components/settings/create-cash-register-dialog'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Badge } from '@/components/ui/badge'
@@ -12,8 +14,9 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatDateTime } from '@/lib/format'
 
-function RegisterRow({ register }: { register: CashRegisterRecord }) {
+function RegisterRow({ register, children }: { register: CashRegisterRecord; children?: React.ReactNode }) {
   const { t } = useTranslation('settings')
   return (
     <li className="space-y-2 rounded-lg border bg-card p-4">
@@ -22,10 +25,28 @@ function RegisterRow({ register }: { register: CashRegisterRecord }) {
         <Badge variant="secondary">{t(`cashRegisters.state.${register.state}`)}</Badge>
         <Badge variant="outline">{t(`cashRegisters.env.${register.env}`)}</Badge>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {t('cashRegisters.serial')} <span className="break-all font-mono">{register.serialNumber}</span>
-      </p>
+      {register.serialNumber ? (
+        <p className="text-xs text-muted-foreground">
+          {t('cashRegisters.serial')} <span className="break-all font-mono">{register.serialNumber}</span>
+        </p>
+      ) : null}
+      {children}
     </li>
+  )
+}
+
+/** Austria: the provider needs the FinanzOnline register user before a register can be set up. */
+function FinanzOnlineStatus({ siteId, verifiedAt }: { siteId: string; verifiedAt: string | null }) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-4">
+      <p className="text-sm">
+        {verifiedAt
+          ? t('cashRegisters.finanzOnline.verified', { date: formatDateTime(verifiedAt) })
+          : t('cashRegisters.finanzOnline.missing')}
+      </p>
+      <FinanzOnlineUserDialog siteId={siteId} />
+    </div>
   )
 }
 
@@ -38,12 +59,14 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
     return <p role="alert" className="text-sm text-destructive">{getErrorMessage(error, t('cashRegisters.loadFailed'))}</p>
   }
 
+  const austrian = data.country === 'AT'
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <h2 className="font-medium">{t('cashRegisters.title')}</h2>
-          <InfoHint label={t('cashRegisters.hintLabel')}>{t('cashRegisters.info')}</InfoHint>
+          <InfoHint label={t('cashRegisters.hintLabel')}>{t(austrian ? 'cashRegisters.infoAustria' : 'cashRegisters.info')}</InfoHint>
         </div>
         {data.blocker === null ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
       </div>
@@ -52,16 +75,27 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
       ) : null}
       {data.blocker === 'MODE' ? (
         <p className="text-sm text-muted-foreground">
-          {t('cashRegisters.blockedMode')}{' '}
+          {t(austrian ? 'cashRegisters.blockedModeAustria' : 'cashRegisters.blockedMode')}{' '}
           <Link to="/settings/legal-entities" className="inline-flex min-h-11 items-center underline">
             {t('cashRegisters.openLegalEntities')}
           </Link>
         </p>
       ) : null}
+      {austrian && data.blocker === null ? (
+        <FinanzOnlineStatus siteId={siteId} verifiedAt={data.finanzOnlineVerifiedAt} />
+      ) : null}
       {data.registers.length > 0 ? (
         <ul className="space-y-2">
           {data.registers.map((register) => (
-            <RegisterRow key={register.id} register={register} />
+            <RegisterRow key={register.id} register={register}>
+              {register.country === 'AT' ? (
+                <AustrianRegisterActions
+                  siteId={siteId}
+                  register={register}
+                  userVerified={Boolean(data.finanzOnlineVerifiedAt)}
+                />
+              ) : null}
+            </RegisterRow>
           ))}
         </ul>
       ) : (
@@ -73,7 +107,7 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
   )
 }
 
-/** Cash registers of one site (AUT-4488). German sites come first: only they can create one so far. */
+/** Cash registers of one site (AUT-4488, Austria: AUT-4498). German sites come first. */
 export function CashRegistersSettingsTab() {
   const { t } = useTranslation('settings')
   const { data: sites, isLoading } = useAdminSites(false)

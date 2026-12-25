@@ -431,7 +431,6 @@ Sign and retrieve are real HTTP calls in `apps/core-api/src/settlement/fiskaly-s
 
 | Missing | Issue |
 |---|---|
-| Register and signature unit setup in ACP, FinanzOnline user, checked start receipt | AUT-4498 |
 | Payment with all VAT rates, receipt, signing later after an outage | AUT-4499 |
 | Monthly and annual receipts | AUT-4500 |
 | Data export (DEP) | AUT-4500 |

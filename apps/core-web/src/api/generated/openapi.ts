@@ -11573,6 +11573,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers/finanzonline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Austria: send the FinanzOnline register user to the provider (OWNER/ADMIN) */
+        put: operations["CashRegisterController_saveFinanzOnlineUser"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Austria: set up the register at the provider and check the start receipt; safe to repeat (OWNER/ADMIN) */
+        post: operations["CashRegisterController_setUpCashRegister"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/decommission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Austria: take a register out of use for good (OWNER/ADMIN) */
+        post: operations["CashRegisterController_decommissionCashRegister"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Austria: receipts the provider created for a register (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterController_listRegisterReceipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/receipts/{receiptId}/printed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Austria: record the print of a receipt (OWNER/ADMIN) */
+        post: operations["CashRegisterController_markRegisterReceiptPrinted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -28467,7 +28552,7 @@ export interface components {
              * @description Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.
              * @enum {string|null}
              */
-            fiscalisationBlocker?: "ACP_COUNTRY" | "ACP_VAT_RATE" | null;
+            fiscalisationBlocker?: "ACP_COUNTRY" | "ACP_VAT_RATE" | "ACP_REGISTER_NOT_READY" | "ACP_TEST_REGISTER" | null;
             /** @example Europe/Vienna */
             siteTimezone?: string;
             /** @description Amount still collectable: gross minus finalized credit notes minus settled payments (never negative). Set on GET only. */
@@ -28559,23 +28644,65 @@ export interface components {
         CashRegisterDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            country: "AT" | "DE";
             serialNumber: string | null;
             /** @enum {string} */
             env: "TEST" | "LIVE";
             /** @enum {string} */
             state: "PENDING_SETUP" | "ACTIVE" | "OUTAGE" | "DECOMMISSIONED";
+            /**
+             * @description Austria: FinanzOnline check of the start receipt; null before it exists.
+             * @enum {string|null}
+             */
+            startCheck: "PENDING" | "OK" | "FAILED" | null;
         };
         SiteCashRegistersDto: {
             /**
-             * @description Why no register can be created: not a German site, or another fiscal mode.
+             * @description Why no register can be created: no register for this country, or another fiscal mode.
              * @enum {string|null}
              */
             blocker: "COUNTRY" | "MODE" | null;
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /**
+             * Format: date-time
+             * @description Austria: when the provider last accepted the FinanzOnline register user.
+             */
+            finanzOnlineVerifiedAt: string | null;
             registers: components["schemas"]["CashRegisterDto"][];
         };
         CreateCashRegisterDto: {
             /** @example Werkstatt */
             name: string;
+        };
+        FinanzOnlineUserDto: {
+            /** @description Participant ID (8-12) */
+            participantId: string;
+            /** @description Web service user ID (5-12) */
+            userId: string;
+            /** @description PIN (5-128) */
+            pin: string;
+        };
+        FinanzOnlineStatusDto: {
+            /** Format: date-time */
+            verifiedAt: string | null;
+        };
+        RegisterReceiptDto: {
+            id: string;
+            /** @enum {string} */
+            type: "INITIALIZATION" | "MONTHLY_CLOSE" | "YEARLY_CLOSE" | "DECOMMISSION" | "SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE";
+            companyName: string;
+            registerName: string;
+            registerNumber: string | null;
+            receiptNumber: string;
+            /** Format: date-time */
+            signedAt: string;
+            /** @enum {string} */
+            check: "PENDING" | "OK" | "FAILED";
+            qrCodeData: string | null;
+            /** Format: date-time */
+            printedAt: string | null;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -51615,6 +51742,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashRegisterDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_saveFinanzOnlineUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanzOnlineUserDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanzOnlineStatusDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_setUpCashRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_decommissionCashRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_listRegisterReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterReceiptDto"][];
+                };
+            };
+        };
+    };
+    CashRegisterController_markRegisterReceiptPrinted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receiptId: string;
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterReceiptDto"];
                 };
             };
         };

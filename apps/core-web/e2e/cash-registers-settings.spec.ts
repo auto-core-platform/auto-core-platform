@@ -15,7 +15,8 @@ const SITE = {
 }
 
 test.describe('Cash registers setup (AUT-4488)', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
+  // Touch: a toast that opens under a resting mouse pointer never closes and covers the next button.
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
 
   test('WHEN an admin creates a register for a German site THEN it is listed as test register awaiting setup', async ({
     page,
@@ -61,5 +62,83 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
+  })
+
+  test('WHEN FinanzOnline does not confirm the start receipt THEN the register takes no payment and says why', async ({
+    page,
+  }, testInfo) => {
+    const attach = async (name: string) =>
+      testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    const register = {
+      id: 'register-1',
+      siteId: SITE.id,
+      name: 'Kassa Werkstatt',
+      country: 'AT',
+      env: 'TEST',
+      state: 'PENDING_SETUP',
+      serialNumber: null,
+      startCheck: null as string | null,
+      createdAt: new Date().toISOString(),
+    }
+    let finanzOnlineVerifiedAt: string | null = null
+    await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+      route.fulfill({ json: [{ ...SITE, legal_entity: { ...SITE.legal_entity, country_iso: 'AT' } }] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
+      route.fulfill({ json: { registers: [register], blocker: null, country: 'AT', finanzOnlineVerifiedAt } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/finanzonline'), (route) => {
+      finanzOnlineVerifiedAt = new Date().toISOString()
+      return route.fulfill({ json: { verifiedAt: finanzOnlineVerifiedAt } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/setup'), (route) => {
+      register.startCheck = 'FAILED'
+      return route.fulfill({ json: register })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/receipts'), (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 'receipt-1',
+            type: 'INITIALIZATION',
+            check: 'FAILED',
+            receiptNumber: '1',
+            signedAt: new Date().toISOString(),
+            companyName: 'Beispiel GmbH',
+            registerName: register.name,
+            registerNumber: 'ACP-0f8b1c2d3e4f5a6b7c8d9e0f1a2b3c4d',
+            qrCodeData: '_R1-AT1_ACP_1_2030-01-01T10:00:00_0,00_0,00_0,00_0,00_0,00_abc=_def_ghi=_jkl=',
+            printedAt: null,
+          },
+        ],
+      }),
+    )
+
+    await new AutoCorePage(page, '').navigate('/settings/cash-registers')
+    await expect(page.getByRole('button', { name: t.setUp })).toBeDisabled()
+    await page.getByRole('button', { name: t.finanzOnline.enter }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(t.finanzOnline.participantId).fill('123456789012')
+    await dialog.getByLabel(t.finanzOnline.userId).fill('kassauser')
+    await dialog.getByLabel(t.finanzOnline.pin).fill('geheim-pin')
+    await attach('finanzonline-user-dialog-de-375')
+    await dialog.getByRole('button', { name: t.finanzOnline.send }).tap()
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: t.setUp }).tap()
+    await expect(page.getByText(t.startCheck.failed)).toBeVisible()
+    await attach('cash-register-at-check-failed-de-375')
+
+    await page.getByRole('button', { name: t.receipt.open }).tap()
+    await expect(dialog.getByText(t.receipt.type.INITIALIZATION)).toBeVisible()
+    await expect(dialog.getByText(t.receipt.result.FAILED)).toBeVisible()
+    await attach('register-receipts-dialog-de-375')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: t.decommission }).tap()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await attach('cash-register-decommission-dialog-de-375')
   })
 })
