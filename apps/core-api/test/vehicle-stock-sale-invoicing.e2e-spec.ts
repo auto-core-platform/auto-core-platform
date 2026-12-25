@@ -186,11 +186,7 @@ describe('Vehicle stock trading (e2e)', () => {
         handed_over_at: '2026-10-08',
       })
       .expect(201);
-    const finalized = await request(app.getHttpServer())
-      .post(`/api/vehicle-sales/${created.body.id}/finalize`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(201);
-    const invoiceId: string = finalized.body.invoice.id;
+    const invoiceId = await issueInvoice(created.body.id);
 
     const committed = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
@@ -259,6 +255,15 @@ describe('Vehicle stock trading (e2e)', () => {
     });
   });
 
+  /** Finalizes the sale and returns the id of its invoice. */
+  async function issueInvoice(saleId: string): Promise<string> {
+    const finalized = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${saleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    return finalized.body.invoice.id;
+  }
+
   // The site day of the test seller (Europe/Vienna), optionally some days back.
   function siteDay(daysBack = 0): string {
     return new Intl.DateTimeFormat('en-CA', {
@@ -282,11 +287,7 @@ describe('Vehicle stock trading (e2e)', () => {
         handed_over_at: handedOverAt,
       })
       .expect(201);
-    const finalized = await request(app.getHttpServer())
-      .post(`/api/vehicle-sales/${created.body.id}/finalize`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(201);
-    const invoiceId: string = finalized.body.invoice.id;
+    const invoiceId = await issueInvoice(created.body.id);
     return {
       saleId: created.body.id as string,
       invoiceId,

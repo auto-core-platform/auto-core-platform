@@ -31,8 +31,8 @@ import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
 import { BuyerBlockNotice } from './buyer-block'
 import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
-import { buildVehicleSaleConfirmSummary, confirmedVehicleSale } from './vehicle-sale-confirm'
-import { useSiteDay } from '@/hooks/use-site-day'
+import { confirmedVehicleSale } from './vehicle-sale-confirm'
+import { useVehicleSaleConfirmSummary } from './useVehicleSaleConfirmSummary'
 import { saleTax } from './sale-tax'
 import { VehicleSaleTaxControls } from './VehicleSaleTaxControls'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -240,25 +240,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     tradeInAllowance: currentTradeIn?.purchase_price,
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle, currentTradeIn, tradeInPurchase)
-  const invoiceDay = useSiteDay()
-  const confirmSummary = useMemo(
-    () =>
-      buildVehicleSaleConfirmSummary(t, {
-        vehicle,
-        customer: form.customer,
-        price: form.priceNumber,
-        handoverDate: form.handoverDate,
-        invoiceDay,
-        buyerIsConsumer: form.buyerIsConsumer,
-        garantieMonths: form.garantie.value,
-        tradeIn: currentTradeIn,
-        deposit,
-        openNotices,
-        taxScheme,
-        loanerReservations: selectSaleLoan(vehicle).reservations,
-      }),
-    [t, taxScheme, vehicle, openNotices, form.customer, form.priceNumber, form.handoverDate, invoiceDay, form.buyerIsConsumer, form.garantie.value, currentTradeIn, deposit],
-  )
+  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, tradeIn: currentTradeIn, deposit, openNotices, taxScheme })
 
   useVehicleSaleRegistryActions({
     t,
