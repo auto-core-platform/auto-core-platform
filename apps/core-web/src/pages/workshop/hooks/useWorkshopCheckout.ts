@@ -92,7 +92,7 @@ export function useWorkshopCheckout({
   const invoiceStatus = fetchedInvoice?.status ?? null
 
   const {
-    canCreateDraftInCheckout,
+    canCreateDraftInCheckout: orderAllowsDraft,
     canIssueInvoiceInCheckout,
     isInvoicedWithLinkedInvoice,
     hasIssuedInvoice,
@@ -109,6 +109,8 @@ export function useWorkshopCheckout({
   })
 
   const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
+
+  const canCreateDraftInCheckout = orderAllowsDraft && draftBlockReason?.kind !== 'noLines'
 
   const handlers = createWorkshopCheckoutEventHandlers({
     navigate,

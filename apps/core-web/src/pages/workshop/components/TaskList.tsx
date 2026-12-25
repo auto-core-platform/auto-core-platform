@@ -624,6 +624,8 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     onOrderQty: item.onOrderQty,
     unitPrice: item.unitPrice,
     grossUnitPrice: item.grossUnitPrice,
+    belowCost: item.belowCost,
+    packageVersionId: item.packageVersionId,
     laborOperationId: item.laborOperationId,
     standardAw: item.standardAw ?? null,
     standardTimeSource: item.standardTimeSource ?? null,

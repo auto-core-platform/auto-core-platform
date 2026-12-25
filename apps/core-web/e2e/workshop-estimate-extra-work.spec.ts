@@ -82,7 +82,11 @@ const ISSUED_LINE = {
   consumedQty: 1,
 }
 
-function orderWith(status: 'IN_PROGRESS' | 'COMPLETED', lineItems: unknown[] = []) {
+/** A completed order has a line, else the draft button is locked (AUT-4066). */
+function orderWith(
+  status: 'IN_PROGRESS' | 'COMPLETED',
+  lineItems: unknown[] = status === 'COMPLETED' ? [{ id: 'line-oil', type: 'PART', itemNo: 'OF-1', description: 'Ölfilter', qty: 1, unitPrice: 240 }] : [],
+) {
   return createMockWorkshopOrder({
     id: ORDER_ID,
     order_number: 'WO-2026-3871',
@@ -98,7 +102,7 @@ async function mockGate(page: Page, status: 'IN_PROGRESS' | 'COMPLETED', options
   const resolutions: Array<Record<string, unknown>> = []
   const taskBodies: Array<Record<string, unknown>> = []
   const drafts: Array<Record<string, unknown>> = []
-  const order = orderWith(status, options.issuedPart ? [ISSUED_LINE] : [])
+  const order = orderWith(status, options.issuedPart ? [ISSUED_LINE] : undefined)
   await page.route(AutoCorePage.apiRouteMatcher(ORDER_API), (route) => route.fulfill(json(order)))
   await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_API}/estimates`), (route) => route.fulfill(json({ data: [estimate(true)] })))
   await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_API}/communications`), (route) => route.fulfill(json({ data: [] })))

@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditInventoryItemDialog } from './EditInventoryItemDialog'
 import * as inventoryApi from '@/api/inventory'
 import { deInventory } from '@/test/de-inventory'
+import deErrors from '../../../../../locales/de/errors.json'
 
 vi.mock('@/api/inventory')
 vi.mock('@/api/margin-rules', () => ({
@@ -39,7 +41,7 @@ describe('InventoryItemForm', () => {
     cleanup()
   })
 
-  it('edit form omits revision', async () => {
+  it('sends the revision the dialog was opened with (AUT-4435)', async () => {
     render(
       <EditInventoryItemDialog
         open
@@ -69,9 +71,9 @@ describe('InventoryItemForm', () => {
         cost_price: 6,
         retail_price: 12.5,
         brandId: undefined,
+        revision: 42,
       })
     })
-    expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('revision')
   })
 
   it('keeps a stored unit outside the list when only the price changes (AUT-1466)', async () => {
@@ -218,6 +220,66 @@ describe('InventoryItemForm', () => {
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
     expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('revenue_group_id')
+  })
+
+  it('ERROR: WHEN the save is refused as outdated THEN the conflict message and current values show and typed values stay (AUT-4435)', async () => {
+    mutateAsync.mockRejectedValueOnce({ data: { code: 'CATALOG_ITEM_CHANGED' } })
+    const current = { ...baseItem, price: 12, cost_price: 7, revision: 43 }
+    vi.mocked(inventoryApi.useReloadInventoryItem).mockReturnValue(vi.fn().mockResolvedValue(current))
+    const onOpenChange = vi.fn()
+    render(<EditInventoryItemDialog open onOpenChange={onOpenChange} item={baseItem} />)
+    const name = screen.getByLabelText(deInventory.dialogs.editItem.name)
+    const cost = screen.getByLabelText(deInventory.dialogs.editItem.costPrice)
+
+    fireEvent.change(name, { target: { value: 'Filter neu' } })
+    fireEvent.change(cost, { target: { value: '8' } })
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent(deInventory.dialogs.editItem.changedElsewhere)
+    expect(notice).toHaveTextContent(`${deInventory.dialogs.editItem.costPrice} aktuell:`)
+    expect(notice).not.toHaveTextContent(`${deInventory.dialogs.editItem.retailPrice} aktuell:`)
+    expect(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice)).toHaveValue('12')
+    expect(name).toHaveValue('Filter neu')
+    expect(cost).toHaveValue('8')
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      sku: 'SKU-1',
+      name: 'Filter neu',
+      cost_price: 8,
+      retail_price: 12,
+      brandId: undefined,
+      revision: 43,
+    })
+  })
+
+  it('ERROR: WHEN the dialog is closed while a save is refused as outdated THEN a toast still says so (AUT-4435)', async () => {
+    let refuse = (_reason: unknown) => {}
+    mutateAsync.mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)))
+    const { unmount } = render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={baseItem} />)
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+
+    unmount()
+    refuse({ data: { code: 'CATALOG_ITEM_CHANGED' } })
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes.CATALOG_ITEM_CHANGED))
+  })
+
+  it('keeps the opened values and revision when the item is refetched behind the open dialog (AUT-4435)', async () => {
+    const props = { open: true, onOpenChange: vi.fn() }
+    const { rerender } = render(<EditInventoryItemDialog {...props} item={baseItem} />)
+    fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.name), { target: { value: 'Filter neu' } })
+
+    rerender(<EditInventoryItemDialog {...props} item={{ ...baseItem, price: 12, revision: 43 }} />)
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ name: 'Filter neu', retail_price: 12.5, revision: 42 })
   })
 
   it('suggests the rule retail price after the cost changed and applies it (AUT-2179)', async () => {

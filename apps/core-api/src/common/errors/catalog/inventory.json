@@ -4,6 +4,12 @@
     "de": "Unbekannter Adapter. Bitte aus der Liste wählen.",
     "public": true
   },
+  "CATALOG_ITEM_CHANGED": {
+    "en": "Changed meanwhile. Check the values and save again.",
+    "de": "Inzwischen geändert. Werte prüfen und erneut speichern.",
+    "public": true,
+    "note": "AUT-4435: item edit based on an outdated revision. The edit dialog reloads the values."
+  },
   "CATALOG_ITEM_NAME_BLANK": {
     "en": "The name is required.",
     "de": "Die Bezeichnung ist ein Pflichtfeld.",

@@ -247,6 +247,55 @@ export const STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
     'external_id;part_external_id;site_code;bin_code;quantity;unit_cost',
 };
 
+export const VEHICLE_STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.VEHICLE_STOCK_OPENING,
+  fields: [
+    { key: 'external_id', label_de: 'Bestandszeile-Nr', required: true },
+    { key: 'vehicle_external_id', label_de: 'Fahrzeug-Nr', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'location_code', label_de: 'Stellplatz-Code', required: false },
+    { key: 'inventory_role', label_de: 'Fahrzeugart', required: true },
+    { key: 'tax_basis', label_de: 'Steuerart', required: true },
+    { key: 'received_on', label_de: 'Eingangsdatum', required: true },
+    { key: 'purchase_price', label_de: 'Einkaufspreis', required: true },
+    {
+      key: 'seller_vendor_external_id',
+      label_de: 'Lieferanten-Nr',
+      required: false,
+    },
+    {
+      key: 'seller_customer_external_id',
+      label_de: 'Kunden-Nr',
+      required: false,
+    },
+    {
+      key: 'seller_invoice_number',
+      label_de: 'Rechnungsnummer Verkäufer',
+      required: false,
+    },
+  ],
+  csv_header:
+    'external_id;vehicle_external_id;site_code;location_code;inventory_role;tax_basis;received_on;purchase_price;seller_vendor_external_id;seller_customer_external_id;seller_invoice_number',
+};
+
+export const VEHICLE_STOCK_OPENING_COST_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.VEHICLE_STOCK_OPENING_COST,
+  fields: [
+    { key: 'external_id', label_de: 'Kostenzeile-Nr', required: true },
+    {
+      key: 'opening_external_id',
+      label_de: 'Bestandszeile-Nr',
+      required: true,
+    },
+    { key: 'posting_date', label_de: 'Buchungsdatum', required: true },
+    { key: 'amount', label_de: 'Betrag netto', required: true },
+    { key: 'cost_category', label_de: 'Kostenart', required: true },
+    { key: 'notes', label_de: 'Notiz', required: false },
+  ],
+  csv_header:
+    'external_id;opening_external_id;posting_date;amount;cost_category;notes',
+};
+
 export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.LABOR_PRICE_GROUP,
   fields: [

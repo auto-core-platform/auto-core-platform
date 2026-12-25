@@ -731,6 +731,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_NAME_BLANK": {
       "public": true,
       "params": []
@@ -2643,6 +2647,74 @@
       "params": []
     },
     "IMPORT_VALUE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_ALREADY_IN_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_CAR_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_COST_BEFORE_RECEIPT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_DATE_AFTER_CUTOVER": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_DUPLICATE_VEHICLE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_FLEET_CAR": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_NEGATIVE_COST_BASIS": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_NEW_FROM_PRIVATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_NO_LOT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_NO_PRICE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_OTHER_VAT_RATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_SELLER_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_SOLD_BEFORE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_UNKNOWN_OPENING": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_UNKNOWN_SELLER": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_UNKNOWN_VEHICLE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VEHICLE_STOCK_YEAR_UNKNOWN": {
       "public": true,
       "params": []
     },
@@ -5913,7 +5985,19 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_PRICE_BELOW_REDUCTIONS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_PRICE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_REVERSAL_IN_PREP": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_MOVED": {
       "public": true,
       "params": []
     },
@@ -5930,6 +6014,10 @@
       "params": []
     },
     "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST": {
       "public": true,
       "params": []
     },
@@ -6563,6 +6651,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_NO_BILLABLE_LINES": {
       "public": true,
       "params": []
     },

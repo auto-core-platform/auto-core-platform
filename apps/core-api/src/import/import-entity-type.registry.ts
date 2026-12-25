@@ -32,6 +32,8 @@ import {
   VEHICLE_DUE_DATE_TEMPLATE,
   VEHICLE_NOTICE_TEMPLATE,
   VEHICLE_PARTY_TEMPLATE,
+  VEHICLE_STOCK_OPENING_COST_TEMPLATE,
+  VEHICLE_STOCK_OPENING_TEMPLATE,
   VEHICLE_TEMPLATE,
   VENDOR_TEMPLATE,
 } from './import.templates.js';
@@ -55,6 +57,10 @@ import { VehicleDueDateImportHandler } from './vehicle-due-date-import.handler.j
 import { VehicleNoticeImportHandler } from './vehicle-notice-import.handler.js';
 import { VehicleImportHandler } from './vehicle-import.handler.js';
 import { VehiclePartyImportHandler } from './vehicle-party-import.handler.js';
+import {
+  VehicleStockOpeningCostImportHandler,
+  VehicleStockOpeningImportHandler,
+} from './vehicle-stock-opening.handler.js';
 import { VendorImportHandler } from './vendor-import.handler.js';
 
 export type ImportHandlerDeps = {
@@ -218,6 +224,28 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
         deps.audit,
         deps.rowRunner,
         deps.ledger,
+      ),
+  },
+  [ImportEntityType.VEHICLE_STOCK_OPENING]: {
+    template: VEHICLE_STOCK_OPENING_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new VehicleStockOpeningImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+      ),
+  },
+  [ImportEntityType.VEHICLE_STOCK_OPENING_COST]: {
+    template: VEHICLE_STOCK_OPENING_COST_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new VehicleStockOpeningCostImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
       ),
   },
   [ImportEntityType.TYRE_SET]: {

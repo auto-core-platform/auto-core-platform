@@ -26,7 +26,7 @@ export function PurchaseYearField({
 }) {
   const { t } = useTranslation('vehicleStock')
   const [touched, setTouched] = useState(false)
-  const missing = isYearMissing(form, touched)
+  const missing = !disabled && isYearMissing(form, touched)
   return (
     <label className="space-y-1 text-sm">
       <span className="text-muted-foreground">{t('purchase.year')} *</span>

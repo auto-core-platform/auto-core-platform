@@ -464,7 +464,7 @@ Decisions for the margin-scheme (`MARGIN_SCHEME`) document path under [ADR-0023]
 
 ## Opening balance for cars already in stock (AUT-4384)
 
-**Status: accepted on 2026-12-25, not implemented.** Decision: [ADR-0016 amendment of 2026-12-24](../../01-ADR/2026-08-15-vehicle-stock-not-parts-inventory.md).
+**Status: accepted on 2026-12-25, implemented.** Decision: [ADR-0016 amendment of 2026-12-24](../../01-ADR/2026-08-15-vehicle-stock-not-parts-inventory.md).
 
 **Model:** new value `OPENING_BALANCE` in `VehicleAcquisitionKind`. Two import types, because an import job has one file: `VEHICLE_STOCK_OPENING` and `VEHICLE_STOCK_OPENING_COST`. The link to the import job comes from `ExternalIdMapping`; there is no extra column.
 

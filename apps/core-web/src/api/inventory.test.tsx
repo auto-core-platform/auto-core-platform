@@ -9,6 +9,7 @@ import {
   useInventory,
   useMoveInventoryStock,
   useReceiveInventoryStock,
+  useReloadInventoryItem,
   useReverseInventoryTransaction,
   useUpdateInventoryItem,
 } from './inventory'
@@ -55,6 +56,17 @@ describe('inventory api hooks', () => {
     expect(url).toBe('/api/inventory?page=2&pageSize=10&sortField=sku&sortDirection=desc')
     // Regression: the offset read (unsupported-sort fallback) omitted the scope header the cursor reads send.
     expect(new Headers(init?.headers).get(SCOPE_CONTEXT_HEADER)).toBe('vitest-sc')
+  })
+
+  it('reads the item anew on reload, even while the cached one still counts as fresh (AUT-4435)', async () => {
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(createJsonResponse({ id: 'item-1', revision: 1 }))
+      .mockResolvedValueOnce(createJsonResponse({ id: 'item-1', revision: 2 }))
+    const { result } = renderHook(() => useReloadInventoryItem('item-1'), { wrapper: createWrapper() })
+
+    await expect(result.current()).resolves.toMatchObject({ revision: 1 })
+    await expect(result.current()).resolves.toMatchObject({ revision: 2 })
+    expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/inventory/item-1')
   })
 
   it('omits sort parameters when no sort is requested', async () => {

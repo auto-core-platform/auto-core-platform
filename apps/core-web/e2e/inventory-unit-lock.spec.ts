@@ -65,3 +65,27 @@ for (const size of SIZES) {
     })
   })
 }
+
+test.describe('Outdated save in the part edit dialog at 375px (AUT-4435)', () => {
+  test.use({ viewport: { width: 375, height: 812 }, locale: 'en-US' })
+
+  test('WHEN the save is refused as outdated THEN the message is in view and the typed name stays beside the current price', async ({ page }, testInfo) => {
+    const dialog = await openEditDialog(page, false)
+    const item = { ...createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter' }), unit: 'pcs', cost_price: 4.5 }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) =>
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ ...json({ code: 'CATALOG_ITEM_CHANGED', statusCode: 409 }), status: 409 })
+        : route.fulfill(json({ ...item, price: 12, revision: 99 })),
+    )
+    await dialog.getByLabel(deInventory.dialogs.editItem.name).fill('Ölfilter neu')
+    await dialog.getByRole('button', { name: deInventory.actions.saveChanges }).click()
+
+    const notice = dialog.getByRole('alert')
+    await expect(notice).toContainText(deInventory.dialogs.editItem.changedElsewhere)
+    await expect(notice).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByLabel(deInventory.dialogs.editItem.name)).toHaveValue('Ölfilter neu')
+    await expect(dialog.getByLabel(deInventory.dialogs.editItem.retailPrice)).toHaveValue('12')
+    expect(await pageOverflow(page)).toBe(0)
+    await testInfo.attach('item-edit-changed-meanwhile-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

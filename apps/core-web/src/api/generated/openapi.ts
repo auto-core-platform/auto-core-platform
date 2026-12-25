@@ -5833,6 +5833,22 @@ export interface paths {
         patch: operations["VehiclePurchaseController_updateDraft"];
         trace?: never;
     };
+    "/api/vehicle-purchases/{id}/opening-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseController_addOpeningPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchases/{id}/tax-basis": {
         parameters: {
             query?: never;
@@ -13021,6 +13037,8 @@ export interface components {
             brandId?: number;
             /** @description Revenue group of the tenant; omitted keeps the current group, null clears it. */
             revenue_group_id?: number | null;
+            /** @description Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values. */
+            revision?: number;
         };
         AvailabilityCheckResultDto: {
             sku: string;
@@ -19372,6 +19390,8 @@ export interface components {
             /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
+            /** @description Set when the unit price is above 0 but below the purchase price (AUT-4066). */
+            belowCost?: boolean;
             grossUnitPrice?: number | null;
             /** @description VAT rate of the line in percent (AUT-4368). */
             taxRate?: number;
@@ -21393,6 +21413,10 @@ export interface components {
             inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: string;
         };
+        AddVehiclePurchasePriceDto: {
+            /** @description Purchase price in EUR (two decimals), with the same meaning as on a normal purchase. */
+            purchase_price: number;
+        };
         PatchVehiclePurchaseDto: {
             /** @enum {string} */
             seller_type?: "VENDOR" | "CUSTOMER";
@@ -21444,7 +21468,7 @@ export interface components {
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "FISCAL_PERIOD_LOCKED" | null;
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
         };
         ReverseVehiclePurchaseDto: {
             /** @description Why the purchase is cancelled. */
@@ -21820,11 +21844,11 @@ export interface components {
             expectedLocationId: string;
         };
         /** @enum {string} */
-        VehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
+        BookableVehicleCostCategory: "PAINT" | "TRANSPORT" | "INSPECTION" | "REPAIR" | "OTHER";
         CreateVehicleCostDto: {
             /** @description Net amount in EUR, at most two decimals */
             amount: number;
-            category: components["schemas"]["VehicleCostCategory"];
+            category: components["schemas"]["BookableVehicleCostCategory"];
             supplier?: string;
             /** @description Receipt or invoice number */
             documentReference?: string;
@@ -26350,7 +26374,7 @@ export interface components {
             fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
         };
         /** @enum {string} */
-        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
+        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
         ImportStockValueTotalsDto: {
@@ -26407,6 +26431,28 @@ export interface components {
             /** @description At most 200 of them, orders without lines first. */
             orders: components["schemas"]["ImportOpenOrderDifferenceDto"][];
         };
+        ImportVehicleStockGroupDto: {
+            site_code: string;
+            /** @description USED, NEW or DEMO. */
+            inventory_role: string;
+            /** @description Tax basis of the purchase. */
+            tax_basis: string;
+            count: number;
+            /** @description Purchase price as in the file (two decimals). */
+            purchase_price: string;
+            /** @description Price without deductible VAT plus cost rows (two decimals). */
+            net_value: string;
+            without_price: number;
+        };
+        ImportVehicleStockCarDto: {
+            external_id: string;
+            vin: string | null;
+            days_in_stock: number;
+        };
+        ImportVehicleStockTotalsDto: {
+            groups: components["schemas"]["ImportVehicleStockGroupDto"][];
+            cars_without_price: components["schemas"]["ImportVehicleStockCarDto"][];
+        };
         ImportOpenItemsComparisonDto: {
             current_count: number;
             current_sum: string;
@@ -26438,6 +26484,7 @@ export interface components {
             custom_field_counts?: {
                 [key: string]: number;
             };
+            vehicle_stock?: components["schemas"]["ImportVehicleStockTotalsDto"];
             open_items_comparison?: components["schemas"]["ImportOpenItemsComparisonDto"];
         };
         ImportWrittenCountsDto: {
@@ -26591,7 +26638,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -26763,6 +26810,30 @@ export interface components {
              *           "bin_code",
              *           "quantity",
              *           "unit_cost"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "VEHICLE_STOCK_OPENING",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "vehicle_external_id",
+             *           "site_code",
+             *           "inventory_role",
+             *           "tax_basis",
+             *           "received_on",
+             *           "purchase_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "VEHICLE_STOCK_OPENING_COST",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "opening_external_id",
+             *           "posting_date",
+             *           "amount",
+             *           "cost_category"
              *         ]
              *       },
              *       {
@@ -40528,6 +40599,29 @@ export interface operations {
             };
         };
     };
+    VehiclePurchaseController_addOpeningPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddVehiclePurchasePriceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehiclePurchaseController_confirmTaxBasis: {
         parameters: {
             query?: never;
@@ -48485,7 +48579,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -48520,7 +48614,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -48592,7 +48686,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;
