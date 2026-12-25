@@ -80,25 +80,45 @@ function ZeroTotalConfirm({ confirmed, onChange }: { confirmed: boolean; onChang
   )
 }
 
-/** Locked until a total of € 0,00 is ticked (AUT-4066). */
-function IssueButton({ isIssuing, zeroMissing, onConfirm }: { isIssuing: boolean; zeroMissing: boolean; onConfirm: () => void }) {
-  const { t } = useTranslation('workshop')
-  const reason = zeroMissing ? t('issueConfirm.zeroTotalMissing') : null
+/** Why the last issue attempt was refused, where the user can fix it. */
+function IssueFailureNotes({
+  missingFields,
+  customerId,
+  numberTaken,
+}: {
+  missingFields: MissingCustomerField[]
+  customerId: string | undefined
+  numberTaken: InvoiceNumberTakenNotice | null | undefined
+}) {
+  const { t } = useTranslation(['workshop', 'common', 'customers'])
   return (
-    <div className='flex flex-col gap-1'>
-      <Button
-        type='button'
-        className='max-sm:min-h-11'
-        disabled={isIssuing || zeroMissing}
-        aria-busy={isIssuing}
-        aria-describedby={disabledReasonDescribedBy(ZERO_REASON_ID, reason)}
-        onClick={onConfirm}
-      >
-        {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
-        {t('checkoutSummary.issue')}
-      </Button>
-      <DisabledReason id={ZERO_REASON_ID} reason={reason} className='text-center' />
-    </div>
+    <>
+      {missingFields.length > 0 && (
+        <Alert variant='destructive' data-testid='issue-confirm-customer-incomplete' className='space-y-2'>
+          <p>
+            {t('workshop:issueConfirm.customerIncomplete', {
+              fields: missingCustomerFieldLabels(missingFields, (key) => t(key)),
+            })}
+          </p>
+          {customerId && (
+            <Link
+              to={`/customers/${encodeURIComponent(customerId)}`}
+              className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
+            >
+              {missingFields.some(isAddressField)
+                ? t('workshop:issueConfirm.addAddress')
+                : t('workshop:issueConfirm.openCustomer')}
+            </Link>
+          )}
+        </Alert>
+      )}
+      {numberTaken && (
+        <Alert variant='destructive' data-testid='issue-confirm-number-taken' className='space-y-2'>
+          <p>{numberTaken.message}</p>
+          <InvoiceNumberSettingsLink to={numberTaken.settingsPath} />
+        </Alert>
+      )}
+    </>
   )
 }
 
@@ -115,8 +135,8 @@ export function IssueInvoiceConfirmDialog({
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
   const { t } = useTranslation(['workshop', 'common', 'customers'])
-  const customerId = invoice?.customer?.id
   const zero = useZeroTotalConfirm(open, totals.gross)
+  const zeroReason = zero.missing ? t('workshop:issueConfirm.zeroTotalMissing') : null
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !isIssuing && onCancel()}>
       <AlertDialogContent>
@@ -138,36 +158,25 @@ export function IssueInvoiceConfirmDialog({
         {loanerStatus === 'HANDED_OVER' && (
           <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
         )}
-        {missingFields.length > 0 && (
-          <Alert variant='destructive' data-testid='issue-confirm-customer-incomplete' className='space-y-2'>
-            <p>
-              {t('workshop:issueConfirm.customerIncomplete', {
-                fields: missingCustomerFieldLabels(missingFields, (key) => t(key)),
-              })}
-            </p>
-            {customerId && (
-              <Link
-                to={`/customers/${encodeURIComponent(customerId)}`}
-                className='inline-flex min-h-11 items-center font-medium underline underline-offset-2'
-              >
-                {missingFields.some(isAddressField)
-                  ? t('workshop:issueConfirm.addAddress')
-                  : t('workshop:issueConfirm.openCustomer')}
-              </Link>
-            )}
-          </Alert>
-        )}
-        {numberTaken && (
-          <Alert variant='destructive' data-testid='issue-confirm-number-taken' className='space-y-2'>
-            <p>{numberTaken.message}</p>
-            <InvoiceNumberSettingsLink to={numberTaken.settingsPath} />
-          </Alert>
-        )}
+        <IssueFailureNotes missingFields={missingFields} customerId={invoice?.customer?.id} numberTaken={numberTaken} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>
             {t('common:actions.cancel')}
           </AlertDialogCancel>
-          <IssueButton isIssuing={isIssuing} zeroMissing={zero.missing} onConfirm={onConfirm} />
+          <div className='flex flex-col gap-1'>
+            <Button
+              type='button'
+              className='max-sm:min-h-11'
+              disabled={isIssuing || zero.missing}
+              aria-busy={isIssuing}
+              aria-describedby={disabledReasonDescribedBy(ZERO_REASON_ID, zeroReason)}
+              onClick={onConfirm}
+            >
+              {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
+              {t('workshop:checkoutSummary.issue')}
+            </Button>
+            <DisabledReason id={ZERO_REASON_ID} reason={zeroReason} className='text-center' />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
