@@ -6,6 +6,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import deFinance from '../../../../../locales/de/finance.json'
 import { OpenVehicleDeposits } from './open-vehicle-deposits'
 
@@ -26,6 +27,21 @@ const deposit = (over: Record<string, unknown> = {}) => ({
   amount: '300.00', method: 'BANK_TRANSFER', receivedOn: '2026-12-01', receivedByName: 'Anna Huber', status: 'HELD', ...over,
 })
 
+/** What Cmd+K offers while the card is mounted. */
+function Palette() {
+  return (
+    <ul aria-label="palette">
+      {useMountedPageActions().flatMap((action) =>
+        (action.children ?? []).map((child) => (
+          <li key={child.id}>
+            <button type="button" onClick={child.onSelect}>{`${action.label}: ${child.label}`}</button>
+          </li>
+        )),
+      )}
+    </ul>
+  )
+}
+
 function renderCard(response?: Response) {
   if (response) vi.mocked(fetchWithAuth).mockResolvedValue(response)
   render(
@@ -33,6 +49,7 @@ function renderCard(response?: Response) {
       <MemoryRouter>
         <OpenVehicleDeposits />
         <EntityActionConfirmHost />
+        <Palette />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -100,5 +117,23 @@ describe('OpenVehicleDeposits (AUT-4444)', () => {
     renderCard(listed([deposit()]))
     expect(await screen.findByText(t.title)).toBeInTheDocument()
     expect(screen.queryByRole('button', { hidden: true, name: t.payBack })).not.toBeInTheDocument()
+  })
+
+  it('offers each kept credit in Cmd+K, with the same confirmation', async () => {
+    renderCard(listed([deposit({ status: 'CUSTOMER_CREDIT' }), deposit({ id: 'd-2', customerName: 'Max Muster' })]))
+    const entry = await screen.findByRole('button', { name: new RegExp(`^${t.payBackPalette}: Susi Sorglos`) })
+    expect(screen.queryByRole('button', { name: new RegExp('Max Muster') })).not.toBeInTheDocument()
+
+    fireEvent.click(entry)
+    expect(await screen.findByText(t.payBackTitle)).toBeInTheDocument()
+    // The confirm host keeps its request across mounts, so close it.
+    fireEvent.click(screen.getByRole('button', { name: t.cancel }))
+  })
+
+  it('offers nothing in Cmd+K without the permission to record transfers', async () => {
+    session.role = 'SALES'
+    renderCard(listed([deposit({ status: 'CUSTOMER_CREDIT' })]))
+    expect(await screen.findByText(t.title)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { hidden: true, name: new RegExp(t.payBack) })).not.toBeInTheDocument()
   })
 })

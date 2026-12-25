@@ -46,7 +46,7 @@ export const registeredFinanceActions = () => [
   createLegacyOpenItemsCloseAction(t),
   createLegacyOpenItemsExportAction(t),
   createPaymentJournalExportAction(t),
-  createVehicleDepositPayBackAction(t, { customerName: 'x', amount: '1' }),
+  createVehicleDepositPayBackAction(t),
   createReceivablesExportAction(t),
   createRevenueExportAction(t),
   createSetCreditorAccountAction(t),

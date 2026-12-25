@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -6,40 +7,55 @@ import { useAccess } from '@/access/use-access'
 import { useOpenVehicleDeposits, usePayBackVehicleDeposit, type OpenVehicleDeposit } from '@/api/receivables'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createVehicleDepositPayBackAction } from '@/features/actions/vehicle-deposit-actions'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import {
+  createVehicleDepositPayBackAction,
+  vehicleDepositPayBackId,
+  type VehicleDepositPayBackContext,
+  type VehicleDepositPayBackRecord,
+} from '@/features/actions/vehicle-deposit-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
 
-function PayBackButton({ deposit }: { deposit: OpenVehicleDeposit }) {
-  const { t } = useTranslation('finance')
-  const access = useAccess()
-  const { mutateAsync, isPending } = usePayBackVehicleDeposit()
-  const record = { customerName: deposit.customerName, amount: formatCurrency(deposit.amount) }
-  const payBack = async () => {
-    try {
-      await mutateAsync(deposit.id)
-      toast.success(t('receivables.deposits.paidBack'))
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('receivables.deposits.payBackFailed')))
-    }
-  }
-  return (
-    <RegistryActionButton
-      className="min-h-11"
-      variant="outline"
-      action={createVehicleDepositPayBackAction(t, record)}
-      record={record}
-      runContext={{ payBack }}
-      access={access}
-      loading={isPending}
-    />
-  )
+type PayBack = {
+  definitions: ReturnType<typeof createVehicleDepositPayBackAction>[]
+  record: VehicleDepositPayBackRecord
+  context: VehicleDepositPayBackContext
+  pendingId: string | undefined
 }
 
-function DepositRow({ deposit, linked }: { deposit: OpenVehicleDeposit; linked: boolean }) {
+/** Paying back a kept credit: the row buttons and Cmd+K run the same definition. */
+function usePayBack(deposits: OpenVehicleDeposit[] | undefined): PayBack {
   const { t } = useTranslation('finance')
+  const access = useAccess()
+  const { mutateAsync, isPending, variables } = usePayBackVehicleDeposit()
+  const definitions = useMemo(() => [createVehicleDepositPayBackAction(t)], [t])
+  const record = useMemo(
+    () => ({ deposits: (deposits ?? []).filter((deposit) => deposit.status === 'CUSTOMER_CREDIT') }),
+    [deposits],
+  )
+  const context = useMemo(
+    () => ({
+      payBack: async (depositId: string) => {
+        try {
+          await mutateAsync(depositId)
+          toast.success(t('receivables.deposits.paidBack'))
+        } catch (error) {
+          toast.error(getErrorMessage(error, t('receivables.deposits.payBackFailed')))
+        }
+      },
+    }),
+    [mutateAsync, t],
+  )
+  usePublishPageActions(definitions, record, context, access)
+  return { definitions, record, context, pendingId: isPending ? variables : undefined }
+}
+
+function DepositRow({ deposit, linked, payBack }: { deposit: OpenVehicleDeposit; linked: boolean; payBack: PayBack }) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
   const method = deposit.method
   const methodLabel =
     method === 'CASH' || method === 'CARD' || method === 'BANK_TRANSFER'
@@ -65,12 +81,24 @@ function DepositRow({ deposit, linked }: { deposit: OpenVehicleDeposit; linked: 
         )}
         <p className="break-words text-muted-foreground">{facts.join(' · ')}</p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Badge variant={deposit.status === 'CUSTOMER_CREDIT' ? 'secondary' : 'outline'}>
           {deposit.status === 'CUSTOMER_CREDIT' ? t('receivables.deposits.credit') : t('receivables.deposits.held')}
         </Badge>
         <span className="font-medium tabular-nums">{formatCurrency(deposit.amount)}</span>
-        {deposit.status === 'CUSTOMER_CREDIT' ? <PayBackButton deposit={deposit} /> : null}
+        {deposit.status === 'CUSTOMER_CREDIT' ? (
+          <RegistryActionByIdButton
+            className="min-h-11"
+            variant="outline"
+            definitions={payBack.definitions}
+            actionId={vehicleDepositPayBackId(deposit.id)}
+            label={t('receivables.deposits.payBack')}
+            record={payBack.record}
+            runContext={payBack.context}
+            access={access}
+            loading={payBack.pendingId === deposit.id}
+          />
+        ) : null}
       </div>
     </li>
   )
@@ -81,6 +109,7 @@ export function OpenVehicleDeposits() {
   const { t } = useTranslation('finance')
   const linked = can(useAccess(), 'vehicle_stock.read')
   const { data, isError } = useOpenVehicleDeposits()
+  const payBack = usePayBack(data)
   if (!data && !isError) return null
   const total = (data ?? []).reduce((sum, deposit) => sum + Number(deposit.amount), 0)
   return (
@@ -96,7 +125,7 @@ export function OpenVehicleDeposits() {
             </summary>
             <ul>
               {data.map((deposit) => (
-                <DepositRow key={deposit.id} deposit={deposit} linked={linked} />
+                <DepositRow key={deposit.id} deposit={deposit} linked={linked} payBack={payBack} />
               ))}
             </ul>
           </details>

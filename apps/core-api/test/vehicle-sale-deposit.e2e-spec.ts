@@ -7,6 +7,7 @@ import {
   viennaToday,
 } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
@@ -373,19 +374,24 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
       where: { vehicle_id: vehicleId },
       data: { method: null },
     });
-    const lock = (lock_date: Date | null) =>
-      prisma.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: { lock_date },
-      });
+    const lock = (lockDate: Date | null) =>
+      seedTenantLockDate(prisma, tenantId, lockDate);
     await lock(new Date(`${addDays(viennaToday(), -5)}T23:59:59.999Z`));
+    const entered = {
+      reserved_for_customer_id: buyerId,
+      reservation_deposit: 300,
+      reservation_deposit_method: 'BANK_TRANSFER',
+    };
 
     try {
-      const completed = await patchAsSeen(vehicleId, {
-        reserved_for_customer_id: buyerId,
-        reservation_deposit: 300,
-        reservation_deposit_method: 'BANK_TRANSFER',
+      // The month is closed: moving money is refused, adding the missing type is not.
+      const changed = await patchAsSeen(vehicleId, {
+        ...entered,
+        reservation_deposit: 400,
       });
+      expect(changed.status).toBe(422);
+      expect(changed.body.code).toBe('FISCAL_PERIOD_LOCKED');
+      const completed = await patchAsSeen(vehicleId, entered);
       expect(completed.status).toBe(200);
       const finalized = await sell(vehicleId);
       expect(finalized.status).toBe(201);

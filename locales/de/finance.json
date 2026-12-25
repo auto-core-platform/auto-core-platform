@@ -2094,6 +2094,7 @@
       "held": "Reserviert",
       "credit": "Kundenguthaben",
       "payBack": "Zurückzahlen",
+      "payBackPalette": "Anzahlung zurückzahlen",
       "payBackTitle": "Anzahlung zurückzahlen?",
       "payBackDescription": "{{amount}} an {{name}} als zurückgezahlt vermerken. Das kann nicht rückgängig gemacht werden.",
       "cancel": "Abbrechen",

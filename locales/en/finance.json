@@ -2094,6 +2094,7 @@
       "held": "Reserved",
       "credit": "Customer credit",
       "payBack": "Pay back",
+      "payBackPalette": "Pay back deposit",
       "payBackTitle": "Pay back the deposit?",
       "payBackDescription": "Record {{amount}} as paid back to {{name}}. This cannot be undone.",
       "cancel": "Cancel",
