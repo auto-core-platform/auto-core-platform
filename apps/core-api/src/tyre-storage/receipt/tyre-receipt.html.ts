@@ -52,7 +52,7 @@ export type TyreReceiptTenantTexts = {
   privacyUrl?: string | null;
 };
 
-const VIENNA_DATE_TIME = (date: Date, locale: DisplayLanguage): string =>
+export const VIENNA_DATE_TIME = (date: Date, locale: DisplayLanguage): string =>
   new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -67,7 +67,10 @@ export function formatTreadMm(value: number, locale: DisplayLanguage): string {
   }).format(value);
 }
 
-type Translate = (key: string, options?: Record<string, string>) => string;
+export type Translate = (
+  key: string,
+  options?: Record<string, string>,
+) => string;
 
 function field(
   e: EscapeHtml,
@@ -79,35 +82,54 @@ function field(
     : `<tr><th>${e(label)}</th><td>${e(value)}</td></tr>`;
 }
 
+/** L3 to L6 of the receipt, shared by every rendering of it. */
+export function tyreReceiptLegalTexts(
+  r: Translate,
+  tenantTexts: TyreReceiptTenantTexts = {},
+): {
+  liability: string;
+  liabilityExtra: string;
+  gdpr: string;
+  noPrices: string;
+} {
+  const termsUrl = tenantTexts.termsUrl?.trim() || null;
+  const privacyUrl = tenantTexts.privacyUrl?.trim() || null;
+  const termsApply = tenantTexts.termsApply === true;
+  return {
+    liability: r('l3Liability', {
+      agbClause: termsApply ? r('l3AgbClause') : '',
+    }),
+    liabilityExtra: [
+      termsApply ? r('l3AgbApplies') : '',
+      termsUrl ? r('l3AgbUrl', { url: termsUrl }) : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    gdpr: [
+      r('l5Gdpr'),
+      privacyUrl ? r('l5PrivacyUrl', { url: privacyUrl }) : '',
+      r('l5Rights'),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    noPrices: r('l6NoPrices'),
+  };
+}
+
 function buildLegalSection(
   r: Translate,
   e: EscapeHtml,
   tenantTexts: TyreReceiptTenantTexts,
 ): string {
-  const termsUrl = tenantTexts.termsUrl?.trim() || null;
-  const privacyUrl = tenantTexts.privacyUrl?.trim() || null;
-  const termsApply = tenantTexts.termsApply === true;
-  const liability = r('l3Liability', {
-    agbClause: termsApply ? r('l3AgbClause') : '',
-  });
-  const liabilityExtra = [
-    termsApply ? r('l3AgbApplies') : '',
-    termsUrl ? r('l3AgbUrl', { url: termsUrl }) : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const gdpr = [
-    r('l5Gdpr'),
-    privacyUrl ? r('l5PrivacyUrl', { url: privacyUrl }) : '',
-    r('l5Rights'),
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const { liability, liabilityExtra, gdpr, noPrices } = tyreReceiptLegalTexts(
+    r,
+    tenantTexts,
+  );
   return `<div class="section"><div class="section-title">${e(r('legalSection'))}</div>
     <p class="legal">${e(liability)}</p>
     ${liabilityExtra ? `<p class="legal">${e(liabilityExtra)}</p>` : ''}
     <p class="legal">${e(gdpr)}</p>
-    <p class="legal"><strong>${e(r('l6NoPrices'))}</strong></p>
+    <p class="legal"><strong>${e(noPrices)}</strong></p>
   </div>`;
 }
 

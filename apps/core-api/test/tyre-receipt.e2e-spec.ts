@@ -18,6 +18,7 @@ import {
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const LEGAL_ENV = 'TYRE_STORAGE_RECEIPT_LEGAL_VERSION';
@@ -163,6 +164,7 @@ describe('Tyre storage receipt (e2e)', () => {
   }
 
   beforeAll(async () => {
+    installTypst();
     defaultPng = await makePng();
     previousBucket = process.env.INVOICE_PDF_BUCKET;
     process.env.INVOICE_PDF_BUCKET = 'e2e-tyre-receipt';
@@ -304,8 +306,8 @@ describe('Tyre storage receipt (e2e)', () => {
     const spy = jest.spyOn(renderer, 'render');
     try {
       await generate(created.body.id, event.id).expect(200);
-      expect(spy.mock.calls[0][0].storage).toBe('RCPT-RACK · C-4');
-      expect(spy.mock.calls[0][0].conditionNotes).toBe('Kratzer links');
+      expect(spy.mock.calls[0][1].storage).toBe('RCPT-RACK · C-4');
+      expect(spy.mock.calls[0][1].conditionNotes).toBe('Kratzer links');
     } finally {
       spy.mockRestore();
     }
@@ -568,7 +570,7 @@ describe('Tyre storage receipt (e2e)', () => {
     const spy = jest.spyOn(renderer, 'render');
     try {
       await generate(setId, eventId).expect(200);
-      const data = spy.mock.calls[0][0];
+      const data = spy.mock.calls[0][1];
       expect(data.storage).toBe('RCPT-RACK · A-3');
       expect(data.wheels).toHaveLength(4);
       expect(data.wheels[0].lowestTreadMm).toBe(3.2);

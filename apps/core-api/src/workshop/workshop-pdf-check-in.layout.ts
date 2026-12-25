@@ -1,9 +1,14 @@
-import { WorkshopMediaPurpose, type DisplayLanguage } from '@prisma/client';
+import type { DisplayLanguage } from '@prisma/client';
 import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
 import type { EscapeHtml } from '../common/pdf/pdf-layout.js';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
 import { getWorkshopCheckInPdfCopy } from './workshop-pdf-check-in-copy.js';
 import type { WorkshopCheckInPdfEmbeddedMedia } from './workshop-pdf-check-in.assets.js';
+import {
+  checklistStatusLabel,
+  formatCheckInTimestamp,
+  unattachedCheckInPhotoIds,
+} from './workshop-pdf.content.js';
 
 export const buildWorkshopCheckInSectionStyles = (): string => `
   .check-in-section { margin-top: 28px; padding-top: 20px; border-top: 2px solid #e5e7eb; page-break-inside: avoid; }
@@ -18,39 +23,20 @@ export const buildWorkshopCheckInSectionStyles = (): string => `
   .check-in-ack { font-size: 10px; color: #4b5563; white-space: pre-wrap; margin-top: 8px; padding: 10px; background: #f9fafb; border-radius: 6px; }
 `;
 
-function formatCheckInTimestamp(
-  iso: string,
-  documentLocale: DisplayLanguage,
-): string {
-  const date = new Date(iso);
-  return new Intl.DateTimeFormat(documentLocale === 'de' ? 'de-AT' : 'en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(date);
-}
-
-function checklistStatusLabel(
-  passed: boolean | null,
-  copy: ReturnType<typeof getWorkshopCheckInPdfCopy>,
-): string {
-  if (passed === true) {
-    return copy.checklistPassedLabel;
-  }
-  if (passed === false) {
-    return copy.checklistFailedLabel;
-  }
-  return copy.checklistOpenLabel;
-}
-
-/** One block per damage marker, with its photos. */
-export function buildCheckInDamageMarkersHtml(
+export function buildWorkshopCheckInSection(
   snapshot: WorkshopCheckInEvidenceSnapshot,
   embedded: WorkshopCheckInPdfEmbeddedMedia,
   escape: EscapeHtml,
-  copy: ReturnType<typeof getWorkshopCheckInPdfCopy>,
+  documentLocale: DisplayLanguage,
+  renderMode: PdfRenderMode = 'legacy',
 ): string {
-  return snapshot.damage_markers
+  const copy = getWorkshopCheckInPdfCopy(documentLocale, renderMode);
+  const warningLights =
+    snapshot.warning_lights.length > 0
+      ? snapshot.warning_lights.join(', ')
+      : '—';
+
+  const markersHtml = snapshot.damage_markers
     .map((marker) => {
       const photos = marker.media_ids
         .map((id) => embedded.photoDataUrls[id])
@@ -66,48 +52,12 @@ export function buildCheckInDamageMarkersHtml(
       `;
     })
     .join('');
-}
 
-/** Check-in photos that no damage marker shows. */
-export function buildCheckInUnattachedPhotosHtml(
-  snapshot: WorkshopCheckInEvidenceSnapshot,
-  embedded: WorkshopCheckInPdfEmbeddedMedia,
-): string {
-  const markerPhotoIds = new Set(
-    snapshot.damage_markers.flatMap((marker) => marker.media_ids),
-  );
-  return snapshot.media
-    .filter(
-      (item) =>
-        item.purpose === WorkshopMediaPurpose.CHECK_IN &&
-        !markerPhotoIds.has(item.id),
-    )
-    .map((item) => embedded.photoDataUrls[item.id])
+  const unattachedPhotos = unattachedCheckInPhotoIds(snapshot)
+    .map((id) => embedded.photoDataUrls[id])
     .filter(Boolean)
     .map((url) => `<img class="check-in-photo" src="${url}" alt="" />`)
     .join('');
-}
-
-export function buildWorkshopCheckInSection(
-  snapshot: WorkshopCheckInEvidenceSnapshot,
-  embedded: WorkshopCheckInPdfEmbeddedMedia,
-  escape: EscapeHtml,
-  documentLocale: DisplayLanguage,
-  renderMode: PdfRenderMode = 'legacy',
-): string {
-  const copy = getWorkshopCheckInPdfCopy(documentLocale, renderMode);
-  const warningLights =
-    snapshot.warning_lights.length > 0
-      ? snapshot.warning_lights.join(', ')
-      : '—';
-
-  const markersHtml = buildCheckInDamageMarkersHtml(
-    snapshot,
-    embedded,
-    escape,
-    copy,
-  );
-  const unattachedPhotos = buildCheckInUnattachedPhotosHtml(snapshot, embedded);
 
   const checklistHtml =
     snapshot.checklist && snapshot.checklist.length > 0

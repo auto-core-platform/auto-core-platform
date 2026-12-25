@@ -108,8 +108,8 @@ export class TyreReceiptService {
   ) {}
 
   /**
-   * Request the receipt (idempotent). Rendering needs Chromium, so deployed
-   * environments queue it for the PDF worker; dev and test render inline.
+   * Request the receipt (idempotent). Deployed environments queue it for the PDF worker;
+   * dev and test render inline.
    */
   async requestGeneration(
     tyreSetId: string,
@@ -210,7 +210,7 @@ export class TyreReceiptService {
     let published = { key: '', sha256: '' };
     await renderAndUploadPdf({
       render: () =>
-        this.renderer.render(data, {
+        this.renderer.render(tenantId, data, {
           documentLocale: locale,
           branding,
           logoPng,

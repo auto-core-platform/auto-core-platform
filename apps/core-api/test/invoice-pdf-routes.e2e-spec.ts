@@ -514,6 +514,19 @@ describe('Credit note PDF routes (e2e)', () => {
         .expect(404);
     });
 
+    it('limits a user to 20 previews per minute, then answers 429', async () => {
+      const preview = (bearer: string) =>
+        request(app.getHttpServer())
+          .get(`/api/invoices/${MISSING_INVOICE_ID}/preview`)
+          .set('Authorization', bearer);
+      for (let request_ = 0; request_ < 20; request_ += 1) {
+        await preview(bearers.ADMIN).expect(404);
+      }
+      const limited = await preview(bearers.ADMIN).expect(429);
+      expect(limited.body).toMatchObject({ code: 'RATE_LIMITED' });
+      await preview(bearers.SALES).expect(404);
+    });
+
     it('returns 404 for an invoice of another tenant', async () => {
       await request(app.getHttpServer())
         .get(`/api/invoices/${foreignInvoiceId}/preview`)

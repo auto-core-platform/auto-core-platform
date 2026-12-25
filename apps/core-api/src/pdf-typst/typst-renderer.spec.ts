@@ -1,10 +1,11 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   buildSnapshot,
   inspectPdf,
+  itemTable,
   installTypst,
   logoPng,
 } from './typst-pdf.spec.support.js';
@@ -32,14 +33,13 @@ describe('TypstRenderer', () => {
     });
 
   it('renders several pages with logo, decorative texts, page numbers and embedded fonts', async () => {
-    const items = Array.from({ length: 80 }, (_, index) => ({
-      description: `Position ${index + 1}`,
-      quantity: '1',
-      unit_price: '10.00',
-      total: '10.00',
-    }));
+    const blocks = [
+      itemTable(
+        Array.from({ length: 80 }, (_, index) => `Position ${index + 1}`),
+      ),
+    ];
 
-    const { pages, fonts } = await inspectPdf(await render({ items }));
+    const { pages, fonts } = await inspectPdf(await render({ blocks }));
 
     expect(pages.length).toBeGreaterThan(1);
     pages.forEach((page, index) => {
@@ -98,14 +98,14 @@ describe('TypstRenderer', () => {
       );
 
       expect(pages[0]?.shapes.map((shape) => shape.fill)).toContain(secondary);
-      for (const word of ['Beschreibung', 'Menge', 'Einzelpreis', 'Gesamt']) {
+      for (const word of ['Beschreibung', 'Menge', 'Gesamt']) {
         expect(pages[0]?.textFills.get(word)).toBe(label);
       }
     },
   );
 
   it('labels English pages and renders an empty document without a logo', async () => {
-    const snapshot = buildSnapshot({ locale: 'en', items: [], notes: '' });
+    const snapshot = buildSnapshot({ locale: 'en', blocks: [] });
     snapshot.branding.logo = null;
 
     const { pages } = await inspectPdf(
@@ -123,10 +123,11 @@ describe('TypstRenderer', () => {
 
     const { pages } = await inspectPdf(
       await render({
-        title: hostile,
-        notes: `${hostile}\nzweite Zeile`,
-        items: [
-          { description: hostile, quantity: '1', unit_price: '1', total: '1' },
+        title: 'RE-1',
+        blocks: [
+          { type: 'title', text: hostile },
+          { type: 'text', text: `${hostile}\nzweite Zeile` },
+          itemTable([hostile]),
         ],
       }),
     );
@@ -182,15 +183,6 @@ describe('TypstRenderer', () => {
 
     await expect(document.getAttachments()).resolves.toBeNull();
     await task.destroy();
-  });
-
-  it('leaves the worker routes on their current renderers', async () => {
-    const controller = await readFile(
-      new URL('../pdf-worker/pdf-worker.controller.ts', import.meta.url),
-      'utf8',
-    );
-
-    expect(controller).not.toMatch(/typst/i);
   });
 
   it('fails closed when no toolchain is installed', async () => {

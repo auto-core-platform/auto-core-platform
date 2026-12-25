@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -14,10 +15,6 @@ import {
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { resolveCustomerDocumentLanguage } from '../common/i18n/customer-document-language.js';
-import {
-  buildPdfFooterTemplate,
-  escapeHtml,
-} from '../common/pdf/pdf-layout.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
@@ -36,7 +33,6 @@ import {
   loadCheckInProtocolFacts,
   type CheckInProtocolFacts,
 } from './workshop-check-in-protocol-facts.js';
-import { buildWorkshopCheckInProtocolHtml } from './workshop-check-in-protocol.layout.js';
 import { assertOrderInSite } from './workshop-check-in-order.helpers.js';
 import { resolveEstimateScope } from './workshop-estimate-scope.js';
 import { embedWorkshopCheckInPdfMedia } from './workshop-pdf-check-in.assets.js';
@@ -290,27 +286,16 @@ export class WorkshopCheckInProtocolService {
         tenantId,
         context.legalEntityId,
       );
-      const pdf = await this.renderer.renderDocument(
-        () =>
-          buildWorkshopCheckInProtocolHtml(
-            {
-              orderNumber,
-              snapshot,
-              facts,
-              commitmentsRecorded: Boolean(snapshot.protocol),
-              embedded,
-              documentLocale,
-            },
-            escapeHtml,
-          ),
-        buildPdfFooterTemplate(
-          escapeHtml(
-            `${getWorkshopCheckInProtocolCopy(documentLocale).title} ${orderNumber}`,
-          ),
-          documentLocale,
-        ),
-        branding,
-      );
+      const pdf = await this.renderer.renderCheckInProtocol({
+        tenantId,
+        orderNumber,
+        snapshot,
+        facts,
+        commitmentsRecorded: Boolean(snapshot.protocol),
+        embedded,
+        documentLocale,
+        ...branding,
+      });
       const safeNumber = orderNumber.replace(/[^a-zA-Z0-9._-]/g, '_');
       const prefix =
         documentLocale === 'de' ? 'annahmeprotokoll' : 'check-in-record';
@@ -322,6 +307,10 @@ export class WorkshopCheckInProtocolService {
       };
     } catch (error) {
       this.logger.error(`Check-in protocol render failed: ${String(error)}`);
+      // A busy renderer or a logo that does not match keeps its own answer.
+      if (error instanceof HttpException && error.getStatus() !== 500) {
+        throw error;
+      }
       throw new ServiceUnavailableException({
         code: CHECK_IN_PROTOCOL_ERROR_CODES.PDF_UNAVAILABLE,
         message: 'The check-in protocol PDF could not be generated.',

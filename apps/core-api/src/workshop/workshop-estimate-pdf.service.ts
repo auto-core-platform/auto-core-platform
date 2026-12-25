@@ -28,11 +28,6 @@ import {
 } from '../invoices/invoice-pdf-branding.helpers.js';
 import { wakeWaitingSignatureDispatches } from './workshop-estimate-signature-wake.js';
 import { buildEstimateSnapshotInTx } from './workshop-estimate-snapshot-builder.js';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
-import { loadBundledBrandFontCss } from '../document-branding/bundled-brand-font-css.js';
-import { buildWorkshopEstimateHtmlPreview } from './workshop-estimate-pdf.layout.js';
 import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js';
 import {
   WORKSHOP_ESTIMATE_SNAPSHOT_SCHEMA_VERSION,
@@ -43,10 +38,6 @@ import {
   type WorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
 
-const BRAND_ASSET_DIRECTORY = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../document-branding/assets',
-);
 const PDF_CONTENT_TYPE = 'application/pdf';
 /** Shown to the workshop. The raw error stays in the logs. */
 const SAFE_GENERATION_ERROR =
@@ -345,14 +336,14 @@ export class WorkshopEstimatePdfService {
   }
 
   /**
-   * The DRAFT as the customer would see it, as HTML with the "Entwurf" watermark. The API image has no browser, so
-   * nothing is rendered by Chromium here. Nothing is stored: no status, number, snapshot, archive or PDF pointer
-   * changes, and the order rows are only read.
+   * The DRAFT as the customer would see it: a PDF with the "Entwurf" watermark, rendered by the PDF
+   * template. Nothing is stored: no status, number, snapshot, archive or PDF pointer changes,
+   * and the order rows are only read.
    */
   async renderDraftPreview(
     scope: WorkshopEstimatePdfScope,
     versionId: string,
-  ): Promise<{ html: string }> {
+  ): Promise<Buffer> {
     const row = await this.findVersionInScope(scope, versionId);
     if (row.status !== WorkshopEstimateStatus.DRAFT) {
       throw new ConflictException({
@@ -367,24 +358,19 @@ export class WorkshopEstimatePdfService {
         mode: 'preview',
       }),
     );
-    const logoDataUrl = snapshot.branding.logo
-      ? await this.readPreviewLogoDataUrl(snapshot)
-      : null;
-    const fontFaceCss = await loadBundledBrandFontCss(BRAND_ASSET_DIRECTORY);
-    if (!fontFaceCss) throw brandRenderInputUnavailable();
-    return {
-      html: buildWorkshopEstimateHtmlPreview(
-        snapshot,
-        logoDataUrl,
-        fontFaceCss,
-        escapeHtml,
-      ),
-    };
+    const logoPng = snapshot.branding.logo
+      ? await this.readPreviewLogo(snapshot)
+      : undefined;
+    return this.renderer.renderDraft({
+      tenantId: scope.tenantId,
+      snapshot,
+      logoPng,
+    });
   }
 
-  private async readPreviewLogoDataUrl(
+  private async readPreviewLogo(
     snapshot: WorkshopEstimateSnapshot,
-  ): Promise<string> {
+  ): Promise<Buffer> {
     const logo = snapshot.branding.logo;
     if (!logo) throw brandRenderInputUnavailable();
     const bytes = await this.brandingStorage.readGeneration(
@@ -395,7 +381,7 @@ export class WorkshopEstimatePdfService {
     if (!verifyFrozenLogoHash(bytes, logo.sha256)) {
       throw brandRenderInputUnavailable();
     }
-    return `data:image/png;base64,${bytes.toString('base64')}`;
+    return bytes;
   }
 
   /** Serves the archived bytes after checking the key, the identity and the SHA-256. */
@@ -501,7 +487,11 @@ export class WorkshopEstimatePdfService {
   ): Promise<ImmutablePdfObject> {
     const key = buildArchiveKey(tenantId, versionId, snapshotSha256);
     const identity = buildArchiveIdentity(tenantId, versionId, snapshotSha256);
-    const pdf = await this.renderer.render({ snapshot, logoPng });
+    const pdf = await this.renderer.render({
+      tenantId,
+      snapshot,
+      logoPng,
+    });
 
     try {
       return await this.storage.publishImmutableObject({

@@ -109,7 +109,7 @@ function brandingApi(profiles: Record<string, DocumentBrandProfile>) {
     }
     if (action === "assets") return { id: "logo-1", state: "QUARANTINED" };
     if (action === "preview") {
-      return { html: "<p>sample</p>", warnings: [], themeHash: "hash" };
+      return { pdfBase64: btoa("%PDF-1.4"), warnings: [], themeHash: "hash" };
     }
     const revision = current.revision + 1;
     if (action === "draft" && method === "PUT") {
@@ -187,6 +187,8 @@ beforeEach(() => {
     }),
   });
   vi.spyOn(window, "confirm").mockReturnValue(true);
+  // jsdom has no object URLs, which the PDF preview frame needs.
+  Object.assign(URL, { createObjectURL: () => "blob:sample", revokeObjectURL: () => {} });
 });
 
 afterEach(() => {

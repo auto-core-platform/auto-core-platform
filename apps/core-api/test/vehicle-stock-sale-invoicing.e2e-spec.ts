@@ -3,6 +3,7 @@ import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTenantAwarePrisma } from './tenant-test-utils.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
+import { installTypst } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { InvoicePdfService } from '../src/invoices/invoice-pdf.service.js';
 import { InvoicesModule } from '../src/invoices/invoices.module.js';
 import { MARGIN_SCHEME_LEGAL_NOTES } from '../src/invoices/margin-scheme-legal-notes.js';
@@ -32,6 +33,7 @@ describe('Vehicle stock trading (e2e)', () => {
   let createAndReceive: VehicleStockSuite['createAndReceive'];
 
   beforeAll(async () => {
+    installTypst();
     ({
       app,
       basePrisma,

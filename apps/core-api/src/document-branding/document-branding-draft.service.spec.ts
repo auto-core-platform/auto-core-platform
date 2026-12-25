@@ -84,6 +84,18 @@ describe('DocumentBrandingDraftService', () => {
     expect(tx.documentBrandProfile.updateMany).not.toHaveBeenCalled();
   });
 
+  it('refuses a letterhead text that no PDF font can show and writes nothing', async () => {
+    await expect(
+      service.saveDraft(legalEntityId, {
+        expectedRevision: 3,
+        theme: { ...DEFAULT_DOCUMENT_BRAND_THEME, headerText: '☎ 0316 1234' },
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'PDF_TEXT_UNSUPPORTED_CHARACTER' },
+    });
+    expect(tx.documentBrandProfile.updateMany).not.toHaveBeenCalled();
+  });
+
   it('saves the draft theme at the next revision and reads the profile back', async () => {
     const draft = { ...DEFAULT_DOCUMENT_BRAND_THEME, headerText: 'Draft' };
 

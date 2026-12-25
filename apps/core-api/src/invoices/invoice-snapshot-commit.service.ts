@@ -22,6 +22,9 @@ import {
   calendarDateInTimeZone,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
+import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
+import { buildInvoiceDocument } from './invoice-pdf.document.js';
+import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import {
   buildInvoiceSnapshotV2,
   type InvoiceSnapshotV2,
@@ -319,6 +322,7 @@ export class InvoiceSnapshotCommitService {
     invoiceId: string,
     prepared: PreparedInvoiceSnapshot,
   ): Promise<void> {
+    assertInvoiceTextRenderable(tenantId, invoiceId, prepared.snapshot);
     const isMarginScheme =
       prepared.snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
     await tx.invoice.updateMany({
@@ -383,6 +387,28 @@ export class InvoiceSnapshotCommitService {
     );
     return prepared.snapshot;
   }
+}
+
+/**
+ * An issued snapshot is frozen: refuse text its PDF could never show (422) before that.
+ * Checks what the document prints; the logo bytes play no part in that.
+ */
+function assertInvoiceTextRenderable(
+  tenantId: string,
+  invoiceId: string,
+  snapshot: InvoiceSnapshotV2,
+): void {
+  const renderable = toRenderableInvoiceSnapshot(snapshot, null, invoiceId);
+  if (!renderable) return;
+  const { branding } = renderable;
+  const document = buildInvoiceDocument(
+    {
+      ...renderable,
+      ...(branding ? { branding: { ...branding, logo: null } } : {}),
+    },
+    { tenantId },
+  );
+  assertPdfRenderableText(document.snapshot);
 }
 
 export function assertInvoiceHasSourceDocument(invoice: {

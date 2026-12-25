@@ -199,8 +199,11 @@ export class DocumentBrandProfileResponseDto {
 }
 
 export class DocumentBrandPreviewResponseDto {
-  @ApiProperty({ type: String })
-  html!: string;
+  @ApiProperty({
+    type: String,
+    description: 'The synthetic sample document as a base64 encoded PDF.',
+  })
+  pdfBase64!: string;
 
   @ApiProperty({ type: [String] })
   warnings!: string[];

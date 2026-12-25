@@ -9,6 +9,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingService } from './document-branding.service.js';
 import { DocumentBrandingConfirmationService } from './document-branding-confirmation.service.js';
 import { DocumentBrandingDraftService } from './document-branding-draft.service.js';
+import { installTypst } from '../pdf-typst/typst-pdf.spec.support.js';
+import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { DocumentBrandingProfilePreviewService } from './document-branding-profile-preview.service.js';
 import { DocumentBrandingProfileStore } from './document-branding-profile-store.service.js';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from './theme-v1.js';
@@ -50,6 +52,8 @@ describe('DocumentBrandingService', () => {
   let prisma: Record<string, any>;
   let service: DocumentBrandingService;
 
+  beforeAll(() => installTypst(), 180_000);
+
   beforeEach(() => {
     previewCount.mockResolvedValue(0);
     tx = {
@@ -65,7 +69,9 @@ describe('DocumentBrandingService', () => {
       },
       documentBrandAsset: { findFirst: jest.fn().mockResolvedValue(null) },
       documentBrandExtraction: { findFirst: jest.fn().mockResolvedValue(null) },
-      invoiceBrandAssetReference: { findFirst: jest.fn().mockResolvedValue(null) },
+      invoiceBrandAssetReference: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: {
         findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
@@ -101,6 +107,7 @@ describe('DocumentBrandingService', () => {
         prismaService,
         tenantContext,
         profiles,
+        new TypstRenderer(),
       ),
     );
   });
@@ -190,7 +197,9 @@ describe('DocumentBrandingService', () => {
       ...baseProfile,
       revision: 2,
     });
-    tx.documentBrandAsset.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    tx.documentBrandAsset.updateMany = jest
+      .fn()
+      .mockResolvedValue({ count: 1 });
 
     await service.saveDraft(legalEntityId, {
       expectedRevision: 1,
@@ -198,7 +207,10 @@ describe('DocumentBrandingService', () => {
     });
 
     const graceUpdate = tx.documentBrandAsset.updateMany.mock.calls[0][0];
-    expect(graceUpdate.where).toMatchObject({ id: logoAssetId, purpose: 'LOGO' });
+    expect(graceUpdate.where).toMatchObject({
+      id: logoAssetId,
+      purpose: 'LOGO',
+    });
     expect(graceUpdate.data.expires_at.getTime()).toBeGreaterThan(
       Date.now() + 6 * 24 * 60 * 60 * 1000,
     );
@@ -262,7 +274,8 @@ describe('DocumentBrandingService', () => {
         'AT_STANDARD',
       ),
     ).resolves.toMatchObject({
-      html: expect.stringContaining('SAMPLE — NOT AN INVOICE'),
+      // base64 of "%PDF-"
+      pdfBase64: expect.stringMatching(/^JVBERi/),
     });
     expect(tx.documentBrandQuotaEvent.create).toHaveBeenCalledWith({
       data: { tenant_id: tenantId, user_id: 'user-1', action: 'PREVIEW' },
@@ -391,7 +404,9 @@ describe('DocumentBrandingService', () => {
 
       expect(
         tx.legalEntity.updateMany.mock.invocationCallOrder[0],
-      ).toBeLessThan(tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0]);
+      ).toBeLessThan(
+        tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0],
+      );
       expect(
         tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0],
       ).toBeLessThan(
