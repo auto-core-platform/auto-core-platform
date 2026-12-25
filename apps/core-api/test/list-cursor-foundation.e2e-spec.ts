@@ -64,7 +64,6 @@ async function cleanupTenantPair(app: INestApplication, tenantIds: string[]) {
   }
 }
 
-/** A TECH member of `tenantId`: the role without stock or invoice access. */
 /** For a describe that boots the app once: removes the tenants after every test and closes the app at the end. */
 function cleanUpTenantsAndApp(
   getApp: () => INestApplication,
@@ -74,6 +73,7 @@ function cleanUpTenantsAndApp(
   afterAll(() => teardownTestApp(getApp(), getApp().get(PrismaService)));
 }
 
+/** A TECH member of `tenantId`: the role without stock or invoice access. */
 async function createTechToken(
   app: INestApplication,
   tenantId: string,
@@ -2077,14 +2077,8 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       });
       await prisma.invoice.createMany({
         data: [
-          invoiceRow({
-            invoice_number: 'SUM-DRAFT',
-            status: InvoiceStatus.DRAFT,
-          }),
-          invoiceRow({
-            invoice_number: 'SUM-PAID',
-            status: InvoiceStatus.PAID,
-          }),
+          invoiceRow({ invoice_number: 'SUM-DRAFT', status: InvoiceStatus.DRAFT }),
+          invoiceRow({ invoice_number: 'SUM-PAID', status: InvoiceStatus.PAID }),
         ],
       });
       const otherPrisma = createTenantAwarePrisma(
@@ -2092,11 +2086,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         otherTenantId,
       );
       const other = await otherPrisma.customer.create({
-        data: {
-          tenant_id: otherTenantId,
-          first_name: 'Erika',
-          last_name: 'Fremd',
-        },
+        data: { tenant_id: otherTenantId, first_name: 'Erika', last_name: 'Fremd' },
       });
       await otherPrisma.invoice.create({
         data: invoiceRow({
