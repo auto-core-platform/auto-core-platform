@@ -1,5 +1,4 @@
 import { globSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packWeightedShards, parseShardSpec } from '../../../tools/ci-shard-lib.mjs';
@@ -48,7 +47,7 @@ export function buildEslintArgs(shardValue, cwd = apiDirectory) {
 
 async function runLint() {
   process.chdir(apiDirectory);
-  const eslintPackage = createRequire(import.meta.url).resolve('eslint/package.json');
+  const eslintPackage = fileURLToPath(import.meta.resolve('eslint/package.json'));
   const eslintBin = path.join(path.dirname(eslintPackage), 'bin/eslint.js');
   // Runs the ESLint CLI in this process: thousands of paths could exceed the argument length limit of a new one.
   process.argv = [process.execPath, eslintBin, ...buildEslintArgs(process.env.LINT_SHARD)];
