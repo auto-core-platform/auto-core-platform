@@ -48,6 +48,11 @@ export function settlementState(
   }
 }
 
+/** ACP with TSE takes no register payment until it can sign one (AUT-4489). */
+export function takesNoRegisterPayment(rksvMode: string | undefined): boolean {
+  return rksvMode === 'OFF' || rksvMode === 'UNKNOWN' || rksvMode === 'REQUIRED_ACP_TSE'
+}
+
 type SettlementVisibilityInput = {
   canManage: boolean
   rksvMode: string | undefined
@@ -79,6 +84,6 @@ export function settlementVisibility({
     if (canOpenBank) return 'bankLink'
     return canIssue ? 'adminOnly' : 'hidden'
   }
-  if (rksvMode === 'OFF' || rksvMode === 'UNKNOWN') return open ? 'fiscalOff' : 'hidden'
+  if (takesNoRegisterPayment(rksvMode)) return open ? 'fiscalOff' : 'hidden'
   return isSettleableStatus(invoiceStatus) || invoiceStatus === 'PAID' ? 'actions' : 'hidden'
 }

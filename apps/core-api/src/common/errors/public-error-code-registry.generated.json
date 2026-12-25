@@ -727,6 +727,14 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ADAPTER_UNKNOWN": {
       "public": true,
       "params": []
@@ -1720,6 +1728,18 @@
       "params": []
     },
     "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_TAXATION": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_TAXATION_REQUIRED": {
       "public": true,
       "params": []
     },

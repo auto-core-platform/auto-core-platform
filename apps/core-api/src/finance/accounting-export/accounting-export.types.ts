@@ -87,6 +87,10 @@ export type AccountingExportBookingRow = {
   documentKind: Exclude<AccountingExportDocumentKind, 'WRITE_OFF'>;
   documentNumber: string;
   documentDate: string;
+  /** AUT-4535: date of supply of an invoice or credit note; absent on other kinds. */
+  supplyDate?: string;
+  /** AUT-4535: day that decides the VAT period; set together with `supplyDate`. */
+  taxPeriodDate?: string;
   lineId: string;
   polarity: 'S' | 'H';
   net: string;

@@ -91,7 +91,7 @@ tags:
 | **EU/EWR used import** | Tariff at **first EU registration**; Malus + Abzug via **Wertentwicklung** | § 6 Abs. 8; BMF EU-Import |
 | **Previously NoVA-befreit**, now taxable | Tariff at **first (befreite) domestic registration** | BMF “Befreite Kraftfahrzeuge” |
 | **Dealer demo / Tageszulassung ≤3 months** | **Exempt** under § 3 Abs. 1 Z 2 while condition holds; if &gt;3 months → § 1 Z 3; **§ 6 Abs. 8 does not apply** | § 3 Abs. 1 Z 2; RIS |
-| **Unwiderruflicher Kaufvertrag** (Übergang) | May use law until **31 Dec** of contract year | § 6 Abs. 7 |
+| **Unwiderruflicher Kaufvertrag** (Übergang) | The values valid until **31 Dec** may still be used if the binding **written** contract was made **before 1 December** and the delivery (or intra-EU acquisition) is **before 1 April** of the following year. It is an option, not a duty. A contract made in December does not count | [§ 6 Abs. 7](https://www.jusline.at/gesetz/novag/paragraf/6), read 2026-12-25 |
 
 **Engine v1:** Caller passes explicit `tariffVersion`. **`taxableEventDate`** drives `resolveTariffVersion()` when auto-resolving. **`firstRegistrationDate`** is optional; required only for warnings (`wertentwicklung_not_applied`, `eu_import_tariff_hint`). Wertentwicklung and Übergang are **not computed** in v1.
 
@@ -278,7 +278,7 @@ Steuerschuld Lieferung: **Ende des Kalendermonats** der Lieferung (§ 7 Abs. 1 Z
 | **CO₂ rounding after NEDC×1.27** | Whole grams before rate/malus vs fractional (e.g. 165.1 g) |
 | **Final EUR rounding** | Cent precision vs FinanzOnline |
 | **Percent rounding** | § 6 auf-/abzurunden vs kaufmännisch at .5 |
-| **Extras on Entgelt** | Factory/dealer extras in NoVA base |
+| **Extras on Entgelt** | Factory/dealer extras in NoVA base. Until answered, the [sale lines](vehicle-sale-lines.md#nova-line) propose accessories as part of the base and leave fitting and transfer out; the user can change it |
 | **Trade-in / margin VAT** | NoVA Bemessungsgrundlage with Differenzbesteuerung |
 | **§ 6 Abs. 9 workflow** | 16,67% Vergütung on chained sale — operational steps |
 | **Goods N1 classification** | Kastenwagen vs personenbefördernd per Einzelfall (§ 2 Z 4) |

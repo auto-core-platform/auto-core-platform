@@ -54,6 +54,12 @@ An acknowledged overlapping run re-exports the full period, including stock corr
   </Accordion>
 </AccordionGroup>
 
+## Date of supply (DATEV)
+
+In Germany VAT follows the month of supply. The switch **Export date of supply** in the DATEV profile of the legal entity is off at first. Agree it with your tax office and run a test import.
+
+When it is on, the file carries date of supply and tax period: invoices count in the month of supply, credit notes keep the date of supply and count in the month of the credit note. ACP does not write these values for RZL or BMD.
+
 ## Vehicle purchases
 
 Received purchases are posted once to the vehicle stock account against the seller, offsets against the receivable. Set the **Vehicle stock account** in the export profile and, for private sellers, the **Seller account**; vendors need a creditor account. While an account is missing, the readiness check says so and the export is blocked.

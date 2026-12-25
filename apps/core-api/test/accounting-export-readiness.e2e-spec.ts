@@ -503,7 +503,11 @@ describe('Accounting export readiness (e2e)', () => {
     expect(response.body).toMatchObject({
       periodClosed: false,
       lockDate: null,
-      exportProfile: { configured: true, canGenerate: true },
+      exportProfile: {
+        configured: true,
+        canGenerate: true,
+        supplyPeriodOff: true,
+      },
     });
   });
 
@@ -817,6 +821,7 @@ describe('Accounting export readiness (e2e)', () => {
       configured: false,
       canGenerate: false,
       gaps: [{ code: 'profileMissing' }],
+      supplyPeriodOff: false,
     });
   });
 

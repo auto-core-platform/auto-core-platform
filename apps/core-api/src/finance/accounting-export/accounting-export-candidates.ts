@@ -38,6 +38,7 @@ import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invo
 import { loadVehicleCostCandidates } from './accounting-export-vehicle-costs.js';
 import { loadVehiclePurchaseCandidates } from './accounting-export-vehicle-purchases.js';
 import { loadVendorCreditNoteCandidates } from './accounting-export-vendor-credit-notes.js';
+import { withSupplyPeriod } from './accounting-export-supply-period.js';
 import {
   buildWriteOffRows,
   loadWriteOffExportEntries,
@@ -765,6 +766,8 @@ function buildCreditCandidate(
   const blockers = collectBlockersForCreditNote(creditNote, rules);
   const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
 
+  const date = creditNote.date.toISOString().slice(0, 10);
+
   return withDocumentRounding(
     withRowAmountBlocker(
       withRowTextBlocker(
@@ -772,10 +775,10 @@ function buildCreditCandidate(
           id: creditNote.id,
           kind: 'CREDIT_NOTE' as const,
           number: creditNote.credit_number,
-          date: creditNote.date.toISOString().slice(0, 10),
+          date,
           siteId: creditNote.site_id,
           snapshotHash: computeSnapshotHash(creditNote.snapshot),
-          rows,
+          rows: withSupplyPeriod(rows, creditNote.snapshot, date),
           blockers,
           ...documentFacts(creditNote.snapshot, -1),
         },
@@ -836,6 +839,8 @@ function toReversalCandidate(
       documentKind: kind,
       documentNumber: number,
       documentDate: date,
+      // AUT-4535: the reversal is taxed in its own month, like its booking.
+      ...(row.supplyDate ? { taxPeriodDate: date } : {}),
       polarity: REVERSE_BOOKING_POLARITY[row.polarity],
       bookingText:
         `Storno ${creditNote.credit_number} zu ${row.originalInvoiceNumber}`.slice(
@@ -978,7 +983,7 @@ export async function loadAccountingExportCandidates(
               date: documentDate,
               siteId: invoice.site_id ?? '',
               snapshotHash: computeSnapshotHash(invoice.snapshot),
-              rows,
+              rows: withSupplyPeriod(rows, invoice.snapshot),
               blockers,
               ...documentFacts(invoice.snapshot, 1),
             },
