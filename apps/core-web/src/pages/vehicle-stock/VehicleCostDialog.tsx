@@ -14,14 +14,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { VEHICLE_COST_CATEGORIES, toCostInput, type VehicleCostFormValues } from './vehicle-cost-form'
 
 /** Literal keys (no dynamic key prefix), so the i18n check sees every label as used. */
-export function useCostCategoryLabel(): (category: VehicleCostCategory) => string {
+export function useCostCategoryLabel(): (category: VehicleCostCategory | 'DEPRECIATION' | 'BONUS') => string {
   const { t } = useTranslation('vehicleStock')
-  const labels: Record<VehicleCostCategory, string> = {
+  const labels: Record<VehicleCostCategory | 'DEPRECIATION' | 'BONUS', string> = {
     PAINT: t('stockDetail.cost.categories.PAINT'),
     TRANSPORT: t('stockDetail.cost.categories.TRANSPORT'),
     INSPECTION: t('stockDetail.cost.categories.INSPECTION'),
     REPAIR: t('stockDetail.cost.categories.REPAIR'),
     OTHER: t('stockDetail.cost.categories.OTHER'),
+    DEPRECIATION: t('stockDetail.cost.categories.DEPRECIATION'),
+    BONUS: t('stockDetail.cost.categories.BONUS'),
   }
   return (category) => labels[category]
 }

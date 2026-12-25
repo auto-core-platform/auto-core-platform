@@ -7,6 +7,7 @@ import {
 import {
   AuditLogAction,
   Prisma,
+  VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehicleLedgerEntryType,
   VehiclePurchaseStatus,
@@ -50,12 +51,20 @@ const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
   VEHICLE_PURCHASE_REVERSAL_IN_PREP:
     'Finish the stock preparation of the vehicle first.',
   VEHICLE_PURCHASE_REVERSAL_RESERVED: 'Release the reservation first.',
+  VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST:
+    'Workshop costs were booked on the vehicle.',
+  VEHICLE_PURCHASE_REVERSAL_MOVED: 'The vehicle was moved.',
 };
 
 type Db = Prisma.TransactionClient | PrismaService;
 type LoadedPurchase = Prisma.VehiclePurchaseGetPayload<{
   include: { vehicle: true };
 }>;
+
+/** Its receipt date lies before the migration, so no period check applies to it (AUT-4384). */
+function isOpeningBalance(purchase: LoadedPurchase): boolean {
+  return purchase.acquisition_kind === VehicleAcquisitionKind.OPENING_BALANCE;
+}
 
 /** Cancels a received purchase with a counter booking and takes the vehicle out of stock (AUT-3576). */
 @Injectable()
@@ -122,7 +131,9 @@ export class VehiclePurchaseReversalService {
         throw blockedException(blocked);
       }
       // Throws FISCAL_PERIOD_LOCKED; the counter booking itself is checked again by the ledger.
-      await this.finance.validateTransactionDate(purchase.received_at!, tx);
+      if (!isOpeningBalance(purchase)) {
+        await this.finance.validateTransactionDate(purchase.received_at!, tx);
+      }
       await this.applyReversal(tx, purchase, tenantId, persistedSiteId, reason);
       return { siteId: persistedSiteId, vehicleId: purchase.vehicle!.id };
     });
@@ -177,10 +188,17 @@ export class VehiclePurchaseReversalService {
         status: {
           in: [VehicleSaleStatus.INVOICED, VehicleSaleStatus.REVERSED],
         },
-        createdAt: { gte: purchase.received_at ?? purchase.createdAt },
+        createdAt: {
+          gte: isOpeningBalance(purchase)
+            ? purchase.createdAt
+            : (purchase.received_at ?? purchase.createdAt),
+        },
       },
     });
     return findPurchaseReversalBlock({
+      opening: isOpeningBalance(purchase)
+        ? await this.openingFacts(db, purchase, tenantId)
+        : undefined,
       status: purchase.status,
       acquisition_kind: purchase.acquisition_kind,
       received_at: purchase.received_at,
@@ -189,11 +207,32 @@ export class VehiclePurchaseReversalService {
     });
   }
 
+  private async openingFacts(
+    db: Db,
+    purchase: LoadedPurchase,
+    tenantId: string,
+  ) {
+    const workshopCosts = await db.vehicleLedgerEntry.count({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: purchase.vehicle_id ?? '',
+        entry_type: VehicleLedgerEntryType.WORKSHOP_COST,
+        createdAt: { gte: purchase.createdAt },
+      },
+    });
+    const moved =
+      purchase.vehicle?.site_id !== purchase.site_id ||
+      purchase.vehicle?.location_id !== purchase.location_id;
+    return { workshopCosts, moved };
+  }
+
   private async findPeriodBlock(
     purchase: LoadedPurchase,
   ): Promise<'FISCAL_PERIOD_LOCKED' | null> {
     try {
-      await this.finance.validateTransactionDate(purchase.received_at!);
+      if (!isOpeningBalance(purchase)) {
+        await this.finance.validateTransactionDate(purchase.received_at!);
+      }
       await this.finance.validateTransactionDate(new Date());
       return null;
     } catch (error) {
@@ -245,11 +284,8 @@ export class VehiclePurchaseReversalService {
         stock_cost_basis: null,
         tax_scheme: null,
         location_id: null,
-        plate: null,
-        // Removing a plate resets the identity derived from it, as every plate change does.
-        ...(vehicle.plate
-          ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
-          : {}),
+        // The opening import did not write the plate; the car keeps the one of vehicles.csv.
+        ...(isOpeningBalance(purchase) ? {} : removedPlate(vehicle.plate)),
       }),
     });
     if (removed.count === 0) {
@@ -261,7 +297,11 @@ export class VehiclePurchaseReversalService {
       vehicle.id,
       purchase.previous_owner_customer_id,
     );
-    await this.postCounterEntry(tx, tenantId, purchase, reason);
+    if (isOpeningBalance(purchase)) {
+      await this.postOpeningCounterEntries(tx, tenantId, purchase, reason);
+    } else {
+      await this.postCounterEntry(tx, tenantId, purchase, reason);
+    }
     await this.auditService.recordTenantMutation(
       {
         entityType: 'VehiclePurchase',
@@ -278,6 +318,37 @@ export class VehiclePurchaseReversalService {
       },
       tx,
     );
+  }
+
+  /** The purchase row and every imported cost row, each by its own counter booking. */
+  private async postOpeningCounterEntries(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    purchase: LoadedPurchase,
+    reason: string,
+  ): Promise<void> {
+    const originals = await tx.vehicleLedgerEntry.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_purchase_id: purchase.id,
+        reversal_of_id: null,
+      },
+      select: { id: true, amount: true, entry_type: true },
+    });
+    for (const original of originals) {
+      await this.ledger.append(
+        {
+          vehicleId: purchase.vehicle!.id,
+          entryType: original.entry_type,
+          amount: original.amount.negated(),
+          vehiclePurchaseId: purchase.id,
+          reversalOfId: original.id,
+          notes: reason,
+          createdAt: purchase.createdAt,
+        },
+        tx,
+      );
+    }
   }
 
   /** The owner the stock intake cleared gets the vehicle back; otherwise it has none. */
@@ -330,6 +401,16 @@ export class VehiclePurchaseReversalService {
       tx,
     );
   }
+}
+
+function removedPlate(plate: string | null) {
+  // Removing a plate resets the identity derived from it, as every plate change does.
+  return {
+    plate: null,
+    ...(plate
+      ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
+      : {}),
+  };
 }
 
 function blockedException(

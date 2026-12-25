@@ -1,4 +1,5 @@
 import type { RevenueGroupRef } from '../finance/default-revenue-groups.helpers.js';
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import {
   ConflictException,
   NotFoundException,
@@ -195,8 +196,17 @@ export function buildFinalizeFigures(
     taxRate,
     vat,
     net: sale.sale_price.sub(vat),
-    description:
-      `${sale.vehicle.year} ${sale.vehicle.make} ${sale.vehicle.model} VIN ${sale.vehicle.vin ?? ''}`.trim(),
+    // An unknown model year is left out, never printed as 0 (AUT-4384).
+    description: [
+      knownVehicleYear(sale.vehicle.year),
+      sale.vehicle.make,
+      sale.vehicle.model,
+      'VIN',
+      sale.vehicle.vin ?? '',
+    ]
+      .filter((part) => part !== null)
+      .join(' ')
+      .trim(),
     margin: tax.standard
       ? undefined
       : {

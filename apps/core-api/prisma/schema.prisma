@@ -3559,6 +3559,7 @@ enum VehiclePurchaseSellerType {
 enum VehicleAcquisitionKind {
   DIRECT
   TRADE_IN
+  OPENING_BALANCE
 }
 
 enum VehiclePurchaseStatus {
@@ -3588,6 +3589,8 @@ enum VehicleCostCategory {
   INSPECTION
   REPAIR
   OTHER
+  DEPRECIATION
+  BONUS
 }
 
 enum InvoiceTaxMode {
@@ -7597,6 +7600,8 @@ enum ImportEntityType {
   LABOR_STANDARD_TIME
   LABOR_PRICE_GROUP
   LABOR_PACKAGE
+  VEHICLE_STOCK_OPENING
+  VEHICLE_STOCK_OPENING_COST
 }
 
 enum ShopSuppliesBase {

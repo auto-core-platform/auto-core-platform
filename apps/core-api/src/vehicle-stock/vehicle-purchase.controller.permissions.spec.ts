@@ -19,6 +19,10 @@ const HANDLERS = {
     path: '/api/vehicle-purchases/p1/tax-basis',
   },
   receive: { method: 'POST', path: '/api/vehicle-purchases/p1/receive' },
+  addOpeningPrice: {
+    method: 'POST',
+    path: '/api/vehicle-purchases/p1/opening-price',
+  },
   cancel: { method: 'POST', path: '/api/vehicle-purchases/p1/cancel' },
   remove: { method: 'DELETE', path: '/api/vehicle-purchases/p1' },
   getReversalStatus: {

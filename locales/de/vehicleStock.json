@@ -98,7 +98,12 @@
     "ledgerDate": "Datum",
     "ledgerReceipt": "Beleg",
     "ledgerTotal": "Kostenbasis",
-    "ledgerTypes": {"PURCHASE": "Ankauf", "WORKSHOP_COST": "Werkstattkosten", "ADJUSTMENT": "Korrektur", "SALE": "Verkauf"},
+    "ledgerTypes": {
+      "PURCHASE": "Ankauf",
+      "WORKSHOP_COST": "Werkstattkosten",
+      "ADJUSTMENT": "Korrektur",
+      "SALE": "Verkauf"
+    },
     "ledgerAmount": "Betrag",
     "saveFailed": "Speichern fehlgeschlagen",
     "prepFailed": "Bestandsaufbereitung konnte nicht gestartet werden",
@@ -132,7 +137,9 @@
         "TRANSPORT": "Transport",
         "INSPECTION": "Pickerl extern",
         "REPAIR": "Reparatur extern",
-        "OTHER": "Sonstiges"
+        "OTHER": "Sonstiges",
+        "DEPRECIATION": "Abschreibung",
+        "BONUS": "Bonus"
       },
       "supplier": "Lieferant",
       "document": "Belegnummer",
@@ -199,7 +206,9 @@
         "sold": "Fahrzeug verkauft oder nicht mehr im Bestand",
         "inPrep": "Zuerst die Aufbereitung abschließen",
         "reserved": "Zuerst die Reservierung aufheben",
-        "periodLocked": "Die Periode ist gesperrt"
+        "periodLocked": "Die Periode ist gesperrt",
+        "workshopCost": "Werkstattkosten wurden gebucht",
+        "moved": "Das Auto wurde umgebucht"
       }
     },
     "leave": {
@@ -268,6 +277,18 @@
       "confirmed": "Steuerfall gespeichert",
       "confirmFailed": "Steuerfall nicht gespeichert",
       "unanswered": "Steuerfall offen: vor dem Verkauf speichern."
+    },
+    "opening": {
+      "badge": "Anfangsbestand",
+      "sellerUnknown": "Verkäufer unbekannt",
+      "priceMissing": "Einkaufspreis fehlt",
+      "importedFrom": "Importiert aus {{file}} am {{date}}",
+      "addPrice": "Einkaufspreis nachtragen",
+      "priceLabel": "Einkaufspreis (wie auf der Rechnung)",
+      "priceMissingReason": "Einkaufspreis eingeben",
+      "save": "Preis speichern",
+      "priceSaved": "Einkaufspreis gespeichert",
+      "priceFailed": "Der Einkaufspreis konnte nicht gespeichert werden"
     }
   },
   "seller": {

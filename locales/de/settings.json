@@ -2589,7 +2589,9 @@
         "LABOR_OPERATION": "AW und Stundensatz: z. B. 8 oder 120,00.",
         "VENDOR": "Land: Name oder Code, z. B. Österreich oder AT. Marken mit Komma: VW, Audi.",
         "PART": "Beträge: 12,50, 1.200 oder 1.234,56. Einheit: Stk, l, m, kg, Set. Pfandteil: Ja/Nein.",
-        "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ)."
+        "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ).",
+        "VEHICLE_STOCK_OPENING": "Art: USED, NEW, DEMO. Steuer: PRIVATE_SELLER, VAT_SHOWN (Bruttopreis), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Preis 0 = noch unbekannt.",
+        "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ."
       },
       "templateDateFormat": "Datum: TT.MM.JJJJ oder JJJJ-MM-TT.",
       "templateFieldsInfo": "Vorlagenfelder anzeigen"
@@ -2781,6 +2783,28 @@
       "rowState": {
         "created": "Angelegt",
         "notCreated": "Nicht angelegt"
+      },
+      "vehicleStock": {
+        "title": "Autos nach Art und Steuerfall",
+        "count_one": "{{count}} Auto",
+        "count_other": "{{count}} Autos",
+        "purchase": "Preis {{value}}",
+        "net": "Nettowert {{value}}",
+        "withoutPrice": "{{value}} ohne Preis",
+        "checkCars": "Ohne Preis: prüfen, ob diese Autos da sind",
+        "car": "{{id}} · FIN {{vin}} · {{days}} Tage",
+        "roles": {
+          "USED": "Gebrauchtwagen",
+          "NEW": "Neuwagen",
+          "DEMO": "Vorführwagen"
+        },
+        "bases": {
+          "PRIVATE_SELLER": "Privatverkäufer",
+          "VAT_SHOWN": "USt ausgewiesen",
+          "DEALER_MARGIN": "Händler, Differenzbesteuerung",
+          "EXEMPT_NO_VAT": "Ohne USt (befreit)",
+          "EU_TAX_FREE": "Steuerfrei aus der EU"
+        }
       }
     },
     "openItems": {

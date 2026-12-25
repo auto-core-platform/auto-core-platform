@@ -35,6 +35,8 @@ export type VehicleLedgerAppendInput = {
   supplier?: string;
   documentReference?: string;
   reversalOfId?: string;
+  /** Sets the stock cycle of the row; opening-balance purchases share one (AUT-4384). */
+  createdAt?: Date;
 };
 
 @Injectable()
@@ -88,6 +90,7 @@ export class VehicleLedgerService {
         supplier: input.supplier,
         document_reference: input.documentReference,
         reversal_of_id: input.reversalOfId,
+        createdAt: input.createdAt,
       },
     });
     if (
