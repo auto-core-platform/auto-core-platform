@@ -12,6 +12,7 @@ const complete: VehicleSaleConfirmInput = {
   customer: { first_name: 'Susi', last_name: 'Sorglos', company_name: null },
   price: 24990,
   handoverDate: '2026-12-10',
+  invoiceDay: '2026-12-24',
   buyerIsConsumer: true,
   garantieMonths: 12,
   tradeIn: { make: 'Skoda', model: 'Octavia', vin: 'WVWZZZ1KZAW000001', purchase_price: 5000 },
@@ -35,6 +36,7 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain(deVehicleStock.sale.confirm.irreversible)
     expect(text).not.toContain(deVehicleStock.sale.confirm.missingHandover)
     expect(text).not.toContain(deVehicleStock.sale.confirm.missingFirstRegistration)
+    expect(text).not.toContain(deVehicleStock.sale.confirm.handoverOtherMonth)
   })
 
   it('warns about a missing handover date and first registration', () => {
@@ -48,6 +50,21 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain(deVehicleStock.sale.confirm.missingHandover)
     expect(text).toContain(deVehicleStock.sale.confirm.missingFirstRegistration)
     expect(text).toContain(deVehicleStock.sale.confirm.warrantyConsumer)
+  })
+
+  it.each([
+    ['another month', '2026-11-30', '2026-12-01'],
+    ['the same month of another year', '2025-12-24', '2026-12-24'],
+  ])('points out a handover in %s than the invoice', (_case, handoverDate, invoiceDay) => {
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, handoverDate, invoiceDay })
+    expect(text).toContain(deVehicleStock.sale.confirm.handoverOtherMonth)
+    expect(text).not.toContain(deVehicleStock.sale.confirm.missingHandover)
+  })
+
+  it('names the invoice day as date of supply without a handover date, and no month difference', () => {
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, handoverDate: '' })
+    expect(text).toContain('Leistungsdatum ist der Rechnungstag')
+    expect(text).not.toContain(deVehicleStock.sale.confirm.handoverOtherMonth)
   })
 
   it('names type, number and title of each open notice without blocking', () => {

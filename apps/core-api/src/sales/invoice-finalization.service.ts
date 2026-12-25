@@ -26,7 +26,10 @@ import {
   assertInvoiceHasSourceDocument,
   InvoiceSnapshotCommitService,
 } from '../invoices/invoice-snapshot-commit.service.js';
-import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import {
+  type EInvoicePreflight,
+  openEInvoiceCommit,
+} from '../e-invoice/e-invoice-commit.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
 import { StockMoveService } from '../inventory/stock-move.service.js';
@@ -112,6 +115,8 @@ export class InvoiceFinalizationService {
     tenantId: string,
     invoice: InvoiceWithItems,
     blockContext?: FinalizeBlockContext,
+    /** AUT-4295: the validated e-invoice candidate; null for an ordinary issue. */
+    eInvoicePreflight: EInvoicePreflight | null = null,
   ) {
     return withSpan(
       'Finalize invoice',
@@ -155,13 +160,20 @@ export class InvoiceFinalizationService {
             lockInvoiceRow: false,
           });
 
-          await assertEInvoiceIssuanceAllowed(tx, {
-            tenantId,
-            legalEntityId: prepared.ownership.legalEntityId,
-            customer: fullInvoice.customer,
-            invoiceId: fullInvoice.id,
-            supplyDate: prepared.supplyTo,
-            taxMode: fullInvoice.tax_mode,
+          const eInvoice = await openEInvoiceCommit(tx, {
+            gate: {
+              tenantId,
+              legalEntityId: prepared.ownership.legalEntityId,
+              customer: fullInvoice.customer,
+              invoiceId: fullInvoice.id,
+              supplyDate: prepared.supplyTo,
+              taxMode: fullInvoice.tax_mode,
+            },
+            sourceId: invoice.sales_order_id,
+            draftUpdatedAt: fullInvoice.updatedAt,
+            invoice: fullInvoice,
+            prepared,
+            preflight: eInvoicePreflight,
           });
 
           span.setAttribute('step', 'allocate_number');
@@ -169,6 +181,9 @@ export class InvoiceFinalizationService {
             siteId: prepared.ownership.siteId,
             legalEntityId: prepared.ownership.legalEntityId,
           });
+
+          // Before stock moves: a drifted candidate rolls everything back.
+          const snapshot = eInvoice.seal(invoiceNumber);
 
           span.setAttribute('step', 'deduct_inventory');
           const createdByUserId = await resolveInternalUserId(
@@ -204,8 +219,12 @@ export class InvoiceFinalizationService {
             tx,
             tenantId,
             invoice.id,
-            prepared,
+            {
+              ...prepared,
+              snapshot,
+            },
           );
+          await eInvoice.persist(tx, invoice.id);
 
           span.setAttribute('step', 'reload_invoice');
           const updatedInvoice = await tx.invoice.findFirst({
