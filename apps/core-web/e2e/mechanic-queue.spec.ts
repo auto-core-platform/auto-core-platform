@@ -373,12 +373,12 @@ test.describe('Mechanic queue card navigation', () => {
     })
 
     await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
-    await expect(page.getByText('Batterie testen')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Batterie testen' })).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toBeVisible()
 
     await page.getByRole('button', { name: 'Gehen' }).click()
 
-    await expect(page.getByText('Batterie testen')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Batterie testen' })).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
     // AUT-1381: receipt with the punch time (12:02 Vienna) and a polite live region for the badge.
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Ausgestempelt um 12:02 · Aufgabe Batterie testen pausiert' })

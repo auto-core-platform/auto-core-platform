@@ -13,6 +13,7 @@ import { ReceivablesExportButton } from '@/components/finance/receivables-export
 import { ReceivablesFilterBar } from '@/components/finance/receivables-filter-bar'
 import { ReceivablesSummaryHeader } from '@/components/finance/receivables-summary'
 import { ReceivableCustomersTable, ReceivableInvoicesTable } from '@/components/finance/receivables-tables'
+import { useDataTableUrl } from '@/hooks/use-data-table-url'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -40,6 +41,7 @@ export default function ReceivablesPage() {
   const access = useAccess()
   const session = useAuthSession().data
   const [searchParams, setSearchParams] = useSearchParams()
+  const { updateSearch } = useDataTableUrl()
   const filter = parseReceivablesFilter(searchParams)
   const tab = parseReceivablesTab(searchParams)
   const summary = useReceivablesSummary(filter, canReadReceivables(access))
@@ -49,12 +51,14 @@ export default function ReceivablesPage() {
     (next: ReceivablesFilter) => setSearchParams((previous) => withReceivablesFilter(previous, next)),
     [setSearchParams],
   )
+  // Through the table's URL writer: both write after a pause, and neither may drop what the other has just written.
   const setSearch = useCallback(
     (search: string | undefined) =>
-      setSearchParams((previous) => withReceivablesFilter(previous, { ...parseReceivablesFilter(previous), search }), {
+      updateSearch((current) => ({
+        next: withReceivablesFilter(current, { ...parseReceivablesFilter(current), search }),
         replace: true,
-      }),
-    [setSearchParams],
+      })),
+    [updateSearch],
   )
   const setTab = (next: ReceivablesTab) =>
     setSearchParams((previous) => {

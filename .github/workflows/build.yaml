@@ -435,17 +435,18 @@ jobs:
       - name: Lint Prisma tenant isolation invariants
         run: npm run lint:prisma-tenant --workspace=core-api
 
-      - name: Lint backend
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192
-        run: npm run lint --workspace=core-api
-
+      # Types before lint: lint takes 3 minutes, and a type error is the usual reason why a queued PR no longer fits main.
       - name: Typecheck backend specs
         run: npm run typecheck:spec --workspace=core-api
 
       - name: Build backend
         # Typecheck gate: tsc runs here and fails the job on any type error.
         run: npm run build --workspace=core-api
+
+      - name: Lint backend
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npm run lint --workspace=core-api
 
       - name: Verify backend ESM production artifact
         run: npm run verify:esm-artifact --workspace=core-api
@@ -460,7 +461,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      fail-fast: false
+      # In the queue one red shard already decides the run, see queue-stop-*.
+      fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         shard: [1, 2]
     steps:
@@ -827,7 +829,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      fail-fast: false
+      # In the queue one red shard already decides the run, see queue-stop-*.
+      fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         shard: [1, 2]
     steps:
@@ -1126,6 +1129,73 @@ jobs:
             false) test "$UNIT_RESULT" = "skipped" && test "$E2E_RESULT" = "skipped" ;;
             *) echo "Unexpected need_frontend value: '$NEED_FRONTEND'"; exit 1 ;;
           esac
+
+  # Merge queue only: when one of the short jobs is red, the run is stopped at once. Without this, GitHub waits for the
+  # last required check, so a type error known after 2 minutes blocked the queue for another 15, together with every PR
+  # that was built on top of it. The two gates above run on `always()` and report the failure right after the stop.
+  # One job per source, because a job with several `needs` starts only when all of them have finished. They are separate
+  # jobs without a checkout, so that no code of the pull request runs with the write permission.
+  # The UI smoke and backend e2e shards have none: they end last, so a stop would save little and drop their reports.
+  queue-stop-api-contract:
+    name: Stop Queue Run (API contract)
+    needs: [api-contract]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: &queue_stop_permissions
+      actions: write
+    steps: &queue_stop_steps
+      - name: Cancel this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::error::A required job is red, so this merge queue run is stopped. The red job above has the cause."
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel"
+
+  queue-stop-backend:
+    name: Stop Queue Run (backend build)
+    needs: [backend]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-backend-unit:
+    name: Stop Queue Run (backend unit tests)
+    needs: [backend-unit]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-backend-ui-audit-seed:
+    name: Stop Queue Run (UI audit seed)
+    needs: [backend-ui-audit-seed]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-pdf-worker-image:
+    name: Stop Queue Run (PDF worker image)
+    needs: [pdf-worker-image]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
+
+  queue-stop-frontend-unit:
+    name: Stop Queue Run (frontend build)
+    needs: [frontend-unit]
+    if: failure() && github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: *queue_stop_permissions
+    steps: *queue_stop_steps
 
   infrastructure:
     name: Terraform Infrastructure Validation
