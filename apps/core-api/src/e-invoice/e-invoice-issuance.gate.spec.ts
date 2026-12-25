@@ -397,10 +397,11 @@ type Database = ReturnType<typeof numberingDatabase>;
 const transactionOn = (tx: object) =>
   jest.fn(async (run: (client: object) => Promise<unknown>) => run(tx));
 
-const stub = (service: object, method: string, result: unknown) =>
-  jest
-    .spyOn(service, method)
-    .mockImplementation(() => result);
+/** Replaces one private method of a service. */
+const stub = (service: object, method: string, result: unknown) => {
+  const internals = service as unknown as Record<string, () => unknown>;
+  return jest.spyOn(internals, method).mockImplementation(() => result);
+};
 
 /** The real finalize of a margin vehicle sale; only the locked draft it starts from is given. */
 function marginVehicleSale(db: Database) {
