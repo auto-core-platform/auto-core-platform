@@ -53,13 +53,12 @@ export class AnkaufvertragService {
   ) {}
 
   private async find(id: string) {
-    const { tenantId, where } = await vehiclePurchaseScope(
+    const { tenantId, siteIds } = await vehiclePurchaseScope(
       this.tenantContext,
       this.siteContext,
-      id,
     );
     const purchase = await this.prisma.vehiclePurchase.findFirst({
-      where,
+      where: { id, tenant_id: tenantId, site_id: { in: siteIds } },
       include: PURCHASE_CONTRACT_INCLUDE,
     });
     if (!purchase) {

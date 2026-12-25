@@ -1,18 +1,17 @@
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 
-/** The filter for one vehicle purchase of the caller's tenant at a site they may work at. */
+/**
+ * Who is asking and at which sites. Each query writes the tenant and site filter itself, so the
+ * tenant guard can read it there.
+ */
 export async function vehiclePurchaseScope(
   tenantContext: TenantContextService,
   siteContext: SiteContextService,
-  id: string,
 ) {
   const [tenantId, siteIds] = await Promise.all([
     tenantContext.getTenantId(),
     siteContext.listAuthorizedSiteIds(),
   ]);
-  return {
-    tenantId,
-    where: { id, tenant_id: tenantId, site_id: { in: siteIds } },
-  };
+  return { tenantId, siteIds };
 }

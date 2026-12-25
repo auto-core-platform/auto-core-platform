@@ -51,14 +51,15 @@ export class VehiclePayableContractService {
   ) {}
 
   private async find(id: string, owner: SignedContractOwner) {
-    const { tenantId, where } = await vehiclePurchaseScope(
+    const { tenantId, siteIds } = await vehiclePurchaseScope(
       this.tenantContext,
       this.siteContext,
-      id,
     );
     const purchase = await this.prisma.vehiclePurchase.findFirst({
       where: {
-        ...where,
+        id,
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
         ...(owner === 'payable' ? { payable_due_date: { not: null } } : {}),
       },
       select: {
