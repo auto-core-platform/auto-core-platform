@@ -5073,6 +5073,10 @@
       "public": true,
       "params": []
     },
+    "STAGING_TOTE_NONE_FREE": {
+      "public": true,
+      "params": []
+    },
     "STAGING_TOTE_OCCUPIED": {
       "public": true,
       "params": [

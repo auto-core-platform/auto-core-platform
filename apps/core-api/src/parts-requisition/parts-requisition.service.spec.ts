@@ -87,6 +87,10 @@ function buildTransactionClient() {
       findMany: jest.fn(),
       create: jest.fn(),
       updateMany: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
+    },
+    workshopOrder: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     storageLocation: {
       findFirst: jest.fn(),
@@ -292,9 +296,10 @@ describe('PartsRequisitionService', () => {
     tx.workshopTaskLineItem.findFirst.mockResolvedValue({
       ...buildLine(),
       workshop_task: {
-        workshop_order: { staging_location_id: 'tote-1' },
+        workshop_order: { id: 'order-1', staging_location_id: 'tote-1' },
       },
     });
+    tx.$queryRaw.mockResolvedValue([{ id: 'order-1' }]);
     tx.partsReservation.findMany
       .mockResolvedValueOnce([stagedReservation])
       .mockResolvedValueOnce([
@@ -310,6 +315,10 @@ describe('PartsRequisitionService', () => {
     });
 
     expect(result.quantityConsumed).toBe('1.5');
+    // Nothing is staged for the order any more, so its tote is free again (AUT-4436).
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { staging_location_id: null } }),
+    );
     expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
       [
         expect.objectContaining({
