@@ -13,6 +13,8 @@ describe('PdfWorkerController render errors', () => {
     service,
     service,
     service,
+    { buildHybrid: generateNow } as never,
+    { getTenantId: () => Promise.resolve('tenant-1') } as never,
   );
 
   const tasks: [string, () => Promise<void>][] = [
@@ -23,6 +25,7 @@ describe('PdfWorkerController render errors', () => {
     ['warranty claim', () => controller.generateWarrantyClaimPdf('o-1', 'c-1')],
     ['tyre receipt', () => controller.generateTyreReceiptPdf('id-1')],
     ['Kaufvertrag', () => controller.generateKaufvertragPdf('id-1')],
+    ['e-invoice hybrid', () => controller.generateEInvoiceHybrid('id-1')],
   ];
 
   it.each(tasks)('drops the %s task on a permanent error', async (_n, run) => {

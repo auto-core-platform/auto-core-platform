@@ -24,6 +24,7 @@ const VIRTUAL_COLUMNS: Record<string, string[]> = {
     'customer_id',
     'reserved_until',
     'deposit',
+    'deposit_resolution',
     'note',
     'event',
     'note_changed',

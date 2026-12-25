@@ -11,6 +11,7 @@ import {
   renderEstimateApprovalConfirmedEmail,
   renderEstimateSentEmail,
   renderOrderReadyEmail,
+  renderSalesPickupEmail,
 } from './customer-email-templates.js';
 
 const RECIPIENT = {
@@ -161,4 +162,31 @@ describe('customer email templates golden text (AUT-588)', () => {
     expect(deDraft).toMatchSnapshot();
     expect(enDraft).toMatchSnapshot();
   });
+
+  it.each([
+    ['de', deEmail],
+    ['en', enEmail],
+  ] as const)(
+    'renders the %s parts pickup e-mail with the order number (AUT-4512)',
+    (documentLocale, strings) => {
+      const draft = renderSalesPickupEmail({
+        ...RECIPIENT,
+        orderNumber: 'SO-2026-0007',
+        documentLocale,
+      });
+
+      expect(draft.subject).toBe(
+        emailLocaleString(strings, 'customer.salesPickup.subject').replace(
+          '{{orderNumber}}',
+          'SO-2026-0007',
+        ),
+      );
+      expect(draft.text).toContain(
+        emailLocaleString(strings, 'customer.salesPickup.body').replace(
+          '{{orderNumber}}',
+          'SO-2026-0007',
+        ),
+      );
+    },
+  );
 });

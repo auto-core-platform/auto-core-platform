@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { LocationType, Prisma, SalesOrderStatus } from '@prisma/client';
+import { NOT_YET_ISSUED } from '../counter-parts/counter-parts.helpers.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { AtpService } from '../../inventory/atp.service.js';
 import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
@@ -179,6 +180,67 @@ export class SalesPickService {
         }
       }
     });
+  }
+
+  /**
+   * AUT-4512: sets freshly received goods aside for the counter order they were bought for, in the receipt's
+   * transaction. A cancelled or invoiced order takes nothing (a draft invoice does not count); more than the line needs stays free.
+   */
+  async reserveReceivedInTx(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    received: {
+      salesOrderItemId: string;
+      catalogItemId: string;
+      quantity: Prisma.Decimal;
+      sourceLocationId: string;
+    },
+  ): Promise<void> {
+    await this.lockLines(tx, scope, [received.salesOrderItemId]);
+    const item = await tx.salesOrderItem.findFirst({
+      where: {
+        id: received.salesOrderItemId,
+        tenant_id: scope.tenantId,
+        // A line that got another article meanwhile must not take this one.
+        catalog_item_id: received.catalogItemId,
+        sales_order: {
+          site_id: scope.siteId,
+          ...NOT_YET_ISSUED,
+          status: {
+            notIn: [SalesOrderStatus.CANCELLED, SalesOrderStatus.INVOICED],
+          },
+        },
+      },
+      select: { id: true, catalog_item_id: true, quantity: true },
+    });
+    if (!item?.catalog_item_id) return;
+    const open = item.quantity.sub(
+      await this.pickedQuantityOfLine(tx, item.id),
+    );
+    const quantity = Decimal.min(received.quantity, open);
+    if (quantity.lte(0)) return;
+    await this.pickLocked(
+      tx,
+      scope,
+      { id: item.id, catalog_item_id: item.catalog_item_id },
+      quantity,
+      received.sourceLocationId,
+    );
+  }
+
+  /** Set aside and handed over: what the line no longer needs. */
+  private async pickedQuantityOfLine(
+    tx: Prisma.TransactionClient,
+    itemId: string,
+  ): Promise<Prisma.Decimal> {
+    const picks = await tx.salesOrderItemPick.findMany({
+      where: { sales_order_item_id: itemId },
+      select: { quantity: true, released_quantity: true },
+    });
+    return picks.reduce(
+      (sum, pick) => sum.add(pick.quantity).sub(pick.released_quantity),
+      new Decimal(0),
+    );
   }
 
   /** Moves `quantity` of the line's article to the pick location and reserves it; the line is locked. */
