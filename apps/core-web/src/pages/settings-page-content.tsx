@@ -55,6 +55,7 @@ import { AgentRulesSettingsTab } from "@/components/settings/AgentRulesSettingsT
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
 import { NotificationsSettingsTab } from "@/components/settings/notifications/NotificationsSettingsTab"
 import { LegalEntitiesSettingsTab } from "@/components/settings/LegalEntitiesSettingsTab"
+import { PurchaseContractTextNotice } from "@/components/settings/PurchaseContractTextNotice"
 import { SitesSettingsTab } from "@/components/settings/sites-settings-tab"
 import { VehicleDataSettingsPanel } from "@/components/settings/vehicle-data-settings-panel"
 import { MarginRulesTab } from "@/components/settings/MarginRulesTab"
@@ -285,7 +286,12 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "voice-translation": () => <VoiceTranslationSettingsTab />,
     "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
     "brands": () => <SettingsForbiddenGuard section="brands"><BrandsSection /></SettingsForbiddenGuard>,
-    "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
+    "legal-entities": ({ entityId }) => (
+        <div className="space-y-4">
+            <PurchaseContractTextNotice />
+            <LegalEntitiesSettingsTab initialEntityId={entityId} />
+        </div>
+    ),
     "sites": () => <SitesSettingsTab />,
     "locations": () => <SettingsForbiddenGuard section="locations"><StorageLocationsTab /></SettingsForbiddenGuard>,
     "employees": () => <EmployeeSettingsTab />,

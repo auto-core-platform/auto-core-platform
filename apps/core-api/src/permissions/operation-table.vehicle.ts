@@ -360,6 +360,36 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'site_membership'],
   ),
+  // AUT-4509: purchase contract; rights follow the purchase it belongs to.
+  'AnkaufvertragController.getText': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'AnkaufvertragController.getState': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'AnkaufvertragController.getVersionPdf': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'AnkaufvertragController.saveDetails': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'AnkaufvertragController.createVersion': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehiclePurchaseController.create': op(
     'vehicle_purchase.create',
     BACK_OFFICE,

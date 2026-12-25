@@ -3719,5 +3719,9 @@
     "saved": "Regel gespeichert",
     "saveFailed": "Regel konnte nicht gespeichert werden",
     "loadFailed": "Regeln konnten nicht geladen werden"
+  },
+  "purchaseContractText": {
+    "title": "Ankaufvertrag: Text nicht anwaltlich bestätigt",
+    "body": "Textversion {{version}} ist noch nicht von einem Anwalt bestätigt. Vor der Verwendung prüfen lassen."
   }
 }

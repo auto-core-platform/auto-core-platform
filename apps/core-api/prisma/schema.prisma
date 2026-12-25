@@ -97,6 +97,7 @@ model Tenant {
   customerConsentUnsubscribeTokens CustomerConsentUnsubscribeToken[]
   vehicles                         Vehicle[]
   vehiclePurchases                 VehiclePurchase[]
+  vehiclePurchaseContracts         VehiclePurchaseContractVersion[]
   vehicleSales                     VehicleSale[]
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
@@ -3574,6 +3575,12 @@ enum VehicleAcquisitionKind {
   OPENING_BALANCE
 }
 
+/// AUT-4509: how the seller is paid, as the purchase contract states it.
+enum VehiclePurchasePaymentWay {
+  BANK_TRANSFER
+  CASH
+}
+
 enum VehiclePurchaseStatus {
   DRAFT
   RECEIVED
@@ -3662,6 +3669,16 @@ model VehiclePurchase {
   received_at                 DateTime?
   // Vehicle.customer_id that the stock intake cleared; the cancellation gives it back (AUT-3576).
   previous_owner_customer_id  String?
+  // AUT-4509: what the seller declares in the purchase contract. No bank account or ID numbers.
+  payment_way                 VehiclePurchasePaymentWay?
+  loan_open                   Boolean?
+  loan_bank                   String?
+  loan_amount                 Decimal?                       @db.Decimal(12, 2)
+  known_accidents             String?
+  known_defects               String?
+  key_count                   Int?
+  handed_over_documents       String?
+  contract_versions           VehiclePurchaseContractVersion[]
   ledger_entries              VehicleLedgerEntry[]
   trade_in_sales              VehicleSale[]                  @relation("VehicleSaleTradeIn")
   equipmentSelections         VehicleEquipmentSelection[]
@@ -3675,6 +3692,28 @@ model VehiclePurchase {
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("vehicle_purchases")
+}
+
+/// AUT-4509: one printed purchase contract; an older version stays readable.
+model VehiclePurchaseContractVersion {
+  id                  String          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant          @relation(fields: [tenant_id], references: [id])
+  vehicle_purchase_id String
+  vehicle_purchase    VehiclePurchase @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Cascade)
+  version             Int
+  text_version        String
+  snapshot            Json
+  snapshot_sha256     String
+  archive_bucket      String
+  archive_key         String
+  archive_generation  String
+  archive_sha256      String
+  createdAt           DateTime        @default(now())
+
+  @@unique([tenant_id, vehicle_purchase_id, version])
+  @@index([tenant_id])
+  @@map("vehicle_purchase_contract_versions")
 }
 
 model VehicleSale {

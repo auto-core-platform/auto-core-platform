@@ -1,0 +1,81 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
+import {
+  ANKAUFVERTRAG_LAWYER_CONFIRMED,
+  ANKAUFVERTRAG_TEXT_VERSION,
+} from './ankaufvertrag-text.js';
+import { AnkaufvertragService } from './ankaufvertrag.service.js';
+import {
+  PurchaseContractStateDto,
+  PurchaseContractTextDto,
+  SavePurchaseContractDetailsDto,
+} from './dto/purchase-contract.dto.js';
+
+@ApiTags('vehicle-purchases')
+@UseGuards(PermissionGuard)
+@Controller()
+export class AnkaufvertragController {
+  constructor(private readonly contracts: AnkaufvertragService) {}
+
+  /** Version of the contract wording, for the notice on the settings page. */
+  @Get('vehicle-purchase-contract-text')
+  @ApiOkResponse({ type: PurchaseContractTextDto })
+  getText(): PurchaseContractTextDto {
+    return {
+      version: ANKAUFVERTRAG_TEXT_VERSION,
+      lawyer_confirmed: ANKAUFVERTRAG_LAWYER_CONFIRMED,
+    };
+  }
+
+  @Get('vehicle-purchases/:id/purchase-contract')
+  @ApiOkResponse({ type: PurchaseContractStateDto })
+  getState(@Param('id', ResourceIdPipe) id: string) {
+    return this.contracts.getState(id);
+  }
+
+  @Put('vehicle-purchases/:id/purchase-contract/details')
+  @ApiOkResponse({ type: PurchaseContractStateDto })
+  saveDetails(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: SavePurchaseContractDetailsDto,
+  ) {
+    return this.contracts.saveDetails(id, dto);
+  }
+
+  @Post('vehicle-purchases/:id/purchase-contract/versions')
+  @ApiCreatedResponse({ type: PurchaseContractStateDto })
+  createVersion(@Param('id', ResourceIdPipe) id: string) {
+    return this.contracts.createVersion(id);
+  }
+
+  @Get('vehicle-purchases/:id/purchase-contract/versions/:version/pdf')
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async getVersionPdf(
+    @Param('id', ResourceIdPipe) id: string,
+    @Param('version', ParseIntPipe) version: number,
+  ): Promise<StreamableFile> {
+    const pdf = await this.contracts.getVersionPdf(id, version);
+    return new StreamableFile(pdf.body, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${pdf.filename}"`,
+    });
+  }
+}

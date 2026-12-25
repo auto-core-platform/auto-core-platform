@@ -47,6 +47,7 @@ import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAct
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseOpeningSection } from './PurchaseOpeningSection'
 import { PurchaseTaxSection } from './PurchaseTaxSection'
+import { PurchaseContractSection } from './PurchaseContractSection'
 import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
   clearedSellerTaxAnswer,
@@ -460,6 +461,7 @@ export default function VehiclePurchasePage() {
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
       </div>
+      <PurchaseContractSection purchase={existing} settle={autosave.flush} />
       <PurchaseLeaveDialog
         open={leaveGuard.dialogOpen}
         reason={autosave.failureReason}

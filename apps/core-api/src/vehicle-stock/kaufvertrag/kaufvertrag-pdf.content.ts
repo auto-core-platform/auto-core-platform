@@ -33,7 +33,9 @@ function safeColor(value: string, fallback: string): string {
 }
 
 /** The frozen brand colours; unreadable or malformed values fall back. */
-export function kaufvertragColors(snapshot: KaufvertragSnapshot): {
+export function kaufvertragColors(
+  snapshot: Pick<KaufvertragSnapshot, 'branding'>,
+): {
   primary: string;
   secondary: string;
 } {

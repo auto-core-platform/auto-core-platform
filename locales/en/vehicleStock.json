@@ -846,5 +846,39 @@
   "tax": {
     "margin": "Margin scheme",
     "standard": "Standard VAT"
+  },
+  "purchaseContract": {
+    "title": "Purchase contract",
+    "paymentWay": "Way of payment",
+    "choose": "Please choose",
+    "BANK_TRANSFER": "Bank transfer",
+    "CASH": "Cash",
+    "loan": "Open loan",
+    "loanNo": "No",
+    "loanYes": "Yes",
+    "loanBank": "Lender",
+    "loanAmount": "Open amount",
+    "accidents": "Known accidents",
+    "defects": "Known defects",
+    "emptyMeansNone": "Empty = none known",
+    "keyCount": "Number of keys",
+    "documents": "Papers handed over",
+    "create": "Create contract",
+    "created": "Contract created",
+    "createFailed": "Contract not created",
+    "loadFailed": "Contract cannot be loaded",
+    "retry": "Reload",
+    "empty": "No contract created yet.",
+    "version": "Version {{version}} · {{date}}",
+    "download": "PDF",
+    "downloadFailed": "Download failed",
+    "outdated": "Changed since version {{version}}.",
+    "missing": {
+      "paymentWay": "Way of payment is missing",
+      "loan": "Loan answer is missing",
+      "loanDetails": "Lender and amount are missing",
+      "keyCount": "Number of keys is missing",
+      "mileage": "Mileage is missing"
+    }
   }
 }

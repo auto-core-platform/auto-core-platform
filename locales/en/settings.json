@@ -3719,5 +3719,9 @@
     "saved": "Rule saved",
     "saveFailed": "Rule could not be saved",
     "loadFailed": "Rules could not be loaded"
+  },
+  "purchaseContractText": {
+    "title": "Purchase contract: wording not confirmed by a lawyer",
+    "body": "Text version {{version}} is not yet confirmed by a lawyer. Have it checked before use."
   }
 }

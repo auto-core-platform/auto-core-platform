@@ -1,0 +1,72 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { throwHttpError } from '@/lib/error-utils'
+import { triggerBlobDownload } from '@/lib/download'
+import { fetchWithAuth } from './client'
+import type { components } from './generated/openapi'
+
+export type PurchaseContractState = components['schemas']['PurchaseContractStateDto']
+export type SavePurchaseContractDetails = components['schemas']['SavePurchaseContractDetailsDto']
+export type PurchaseContractText = components['schemas']['PurchaseContractTextDto']
+
+const keys = {
+  state: (purchaseId: string) => ['vehicle-purchase-contract', purchaseId] as const,
+  text: () => ['vehicle-purchase-contract', 'text'] as const,
+}
+
+const base = (purchaseId: string) => `/api/vehicle-purchases/${encodeURIComponent(purchaseId)}/purchase-contract`
+
+async function readJson<T>(response: Response, fallback: string): Promise<T> {
+  if (!response.ok) await throwHttpError(response, fallback)
+  return response.json() as Promise<T>
+}
+
+export function usePurchaseContract(purchaseId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.state(purchaseId),
+    queryFn: async () =>
+      readJson<PurchaseContractState>(await fetchWithAuth(base(purchaseId)), 'Failed to load purchase contract'),
+    enabled: enabled && purchaseId !== '',
+    // The purchase form autosaves next to this card, so "changed since" must not come from an old answer.
+    staleTime: 0,
+  })
+}
+
+/** Saves the declarations of the seller and prints the purchase as a new contract version. */
+export function useCreatePurchaseContract(purchaseId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['vehicle-purchase-contract', 'create'],
+    mutationFn: async (details: SavePurchaseContractDetails) => {
+      const saved = await fetchWithAuth(`${base(purchaseId)}/details`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(details),
+      })
+      await readJson(saved, 'Failed to save purchase contract')
+      return readJson<PurchaseContractState>(
+        await fetchWithAuth(`${base(purchaseId)}/versions`, { method: 'POST' }),
+        'Failed to create purchase contract',
+      )
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.state(purchaseId) }),
+  })
+}
+
+export async function downloadPurchaseContract(purchaseId: string, version: number, filename: string) {
+  const response = await fetchWithAuth(`${base(purchaseId)}/versions/${version}/pdf`)
+  if (!response.ok) await throwHttpError(response, 'Failed to download purchase contract')
+  triggerBlobDownload(await response.blob(), filename)
+}
+
+export function usePurchaseContractText(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.text(),
+    queryFn: async () =>
+      readJson<PurchaseContractText>(
+        await fetchWithAuth('/api/vehicle-purchase-contract-text'),
+        'Failed to load contract text version',
+      ),
+    enabled,
+  })
+}

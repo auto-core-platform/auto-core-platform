@@ -1,0 +1,158 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AnkaufvertragService } from './ankaufvertrag.service.js';
+import {
+  contractPurchase,
+  PURCHASE_ID,
+  TENANT,
+} from './ankaufvertrag.spec.support.js';
+
+type Row = Record<string, unknown> & { version: number };
+
+const ARCHIVE = {
+  bucket: 'bucket',
+  key: 'key',
+  generation: '1',
+  sha256: 'file-hash',
+};
+
+function setup(overrides: Record<string, unknown> = {}) {
+  let purchase = contractPurchase(overrides);
+  const rows: Row[] = [];
+  const prisma = {
+    vehiclePurchase: {
+      findFirst: jest.fn(async () => purchase),
+      updateMany: jest
+        .fn<(args: unknown) => Promise<{ count: number }>>()
+        .mockResolvedValue({ count: 1 }),
+    },
+    vehiclePurchaseContractVersion: {
+      findMany: jest.fn(async () =>
+        [...rows].sort((a, b) => b.version - a.version),
+      ),
+      findFirst: jest.fn(
+        async ({ where }: { where: { version: number } }) =>
+          rows.find((row) => row.version === where.version) ?? null,
+      ),
+      create: jest.fn(async ({ data }: { data: Row }) => {
+        rows.push({ ...data, createdAt: new Date() });
+      }),
+    },
+    $transaction: jest.fn(async (run: (tx: unknown) => unknown) =>
+      run({
+        documentBrandProfile: { findFirst: jest.fn(async () => null) },
+        $queryRaw: jest.fn(async () => []),
+      }),
+    ),
+  };
+  const archives = {
+    renderAndArchive: jest.fn(async () => ARCHIVE),
+    read: jest
+      .fn<(ref: unknown, pointer: unknown) => Promise<Buffer>>()
+      .mockResolvedValue(Buffer.from('%PDF')),
+  };
+  const service = new AnkaufvertragService(
+    prisma as never,
+    { getTenantId: async () => TENANT } as never,
+    { listAuthorizedSiteIds: async () => ['site-1'] } as never,
+    archives as never,
+  );
+  return {
+    service,
+    prisma,
+    archives,
+    change: (next: Record<string, unknown>) => {
+      purchase = contractPurchase({ ...overrides, ...next });
+    },
+  };
+}
+
+describe('AnkaufvertragService', () => {
+  let context: ReturnType<typeof setup>;
+
+  beforeEach(() => {
+    context = setup();
+  });
+
+  it('shows no version before the first print', async () => {
+    const state = await context.service.getState(PURCHASE_ID);
+    expect(state.versions).toEqual([]);
+    expect(state.up_to_date).toBe(false);
+  });
+
+  it('keeps the version while the purchase is unchanged', async () => {
+    await context.service.createVersion(PURCHASE_ID);
+    const state = await context.service.createVersion(PURCHASE_ID);
+
+    expect(state.versions.map((row) => row.version)).toEqual([1]);
+    expect(state.up_to_date).toBe(true);
+    expect(context.archives.renderAndArchive).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a new version for a changed purchase and keeps the old one readable', async () => {
+    await context.service.createVersion(PURCHASE_ID);
+    context.change({ purchase_price: new Prisma.Decimal('11000') });
+    expect((await context.service.getState(PURCHASE_ID)).up_to_date).toBe(
+      false,
+    );
+
+    const state = await context.service.createVersion(PURCHASE_ID);
+    expect(state.versions.map((row) => row.version)).toEqual([2, 1]);
+
+    const old = await context.service.getVersionPdf(PURCHASE_ID, 1);
+    expect(old.filename).toBe('ankaufvertrag-VP_2026_0007-v1.pdf');
+    expect(context.archives.read).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: TENANT, purchaseId: PURCHASE_ID }),
+      ARCHIVE,
+    );
+  });
+
+  it('answers 404 for a version that does not exist', async () => {
+    await expect(context.service.getVersionPdf(PURCHASE_ID, 3)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('reports a contract as outdated when the purchase can no longer be printed', async () => {
+    await context.service.createVersion(PURCHASE_ID);
+    context.change({ mileage: null });
+
+    const state = await context.service.getState(PURCHASE_ID);
+    expect(state.up_to_date).toBe(false);
+    expect(state.versions).toHaveLength(1);
+  });
+
+  it('drops bank and amount when no loan is open', async () => {
+    await context.service.saveDetails(PURCHASE_ID, {
+      payment_way: 'CASH',
+      loan_open: false,
+      loan_bank: 'Beispielbank',
+      loan_amount: 100,
+      key_count: 1,
+    });
+
+    expect(context.prisma.vehiclePurchase.updateMany).toHaveBeenCalledWith({
+      where: { id: PURCHASE_ID, tenant_id: TENANT },
+      data: expect.objectContaining({
+        loan_open: false,
+        loan_bank: null,
+        loan_amount: null,
+      }),
+    });
+  });
+
+  it('saves nothing when a free text holds an account number', async () => {
+    await expect(
+      context.service.saveDetails(PURCHASE_ID, {
+        payment_way: 'BANK_TRANSFER',
+        loan_open: false,
+        key_count: 1,
+        known_defects: 'AT611904300234573201',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'PURCHASE_CONTRACT_ACCOUNT_NUMBER' },
+    });
+    expect(context.prisma.vehiclePurchase.updateMany).not.toHaveBeenCalled();
+  });
+});
