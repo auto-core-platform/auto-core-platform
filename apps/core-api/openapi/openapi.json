@@ -9332,6 +9332,46 @@
         ]
       }
     },
+    "/api/finance/dunning/approve": {
+      "post": {
+        "operationId": "DunningApprovalController_approve",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDunningDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningApprovalDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -54030,6 +54070,194 @@
           "noticeCount",
           "invoiceCount",
           "outstandingTotal"
+        ]
+      },
+      "ApproveDunningPositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number",
+            "description": "Level the proposal showed for this invoice."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "level"
+        ]
+      },
+      "ApproveDunningDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApproveDunningPositionDto"
+            }
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "positions"
+        ]
+      },
+      "DunningNoticePositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "level": {
+            "type": "number"
+          },
+          "outstanding": {
+            "type": "string",
+            "description": "Decimal string, EUR."
+          },
+          "fee": {
+            "type": "string",
+            "nullable": true,
+            "description": "No VAT."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "level",
+          "outstanding",
+          "fee"
+        ]
+      },
+      "DunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "noticeNumber": {
+            "type": "string",
+            "description": "MA-YYYY-NNNN."
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number"
+          },
+          "noticeDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "newDeadline": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "retainUntil": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "outstandingTotal": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string",
+            "nullable": true
+          },
+          "total": {
+            "type": "string",
+            "description": "Outstanding plus fee."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticePositionDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "noticeNumber",
+          "customerId",
+          "level",
+          "noticeDate",
+          "newDeadline",
+          "retainUntil",
+          "language",
+          "outstandingTotal",
+          "fee",
+          "total",
+          "positions"
+        ]
+      },
+      "DunningDroppedPositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "BLOCKED",
+              "PAYMENT_PENDING",
+              "ALREADY_NOTICED",
+              "LEVEL_CHANGED",
+              "NOT_ELIGIBLE"
+            ]
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason"
+        ]
+      },
+      "DunningApprovalDto": {
+        "type": "object",
+        "properties": {
+          "approvalId": {
+            "type": "string"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticeDto"
+            }
+          },
+          "dropped": {
+            "description": "Approved positions left out because they changed meanwhile.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningDroppedPositionDto"
+            }
+          }
+        },
+        "required": [
+          "approvalId",
+          "notices",
+          "dropped"
         ]
       },
       "ReceivableBucket": {

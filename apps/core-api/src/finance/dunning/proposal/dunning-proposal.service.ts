@@ -6,21 +6,19 @@ import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
 } from '../../receivables/invoice-balance.js';
-import { DEFAULT_DUNNING_LEVELS } from '../dunning.constants.js';
 import { viennaToday } from '../../receivables/receivables-bucket.js';
-import {
-  loadCustomerLabels,
-  viennaMidnightUtc,
-} from '../../receivables/receivables-items.js';
+import { loadCustomerLabels } from '../../receivables/receivables-items.js';
 import { loadMemberSiteIds } from '../../receivables/member-site-ids.js';
 import {
   evaluateInvoices,
   groupNotices,
-  type ProposalContext,
-  type ProposalInvoiceRow,
   type ProposalNotice,
 } from './dunning-proposal.build.js';
-import type { ProposalLevelConfig } from './dunning-proposal.rules.js';
+import {
+  loadDunningContext,
+  loadCandidateRows,
+  OPEN_CAPABLE,
+} from './dunning-proposal.load.js';
 import type {
   DunningDueSummaryDto,
   DunningProposalDto,
@@ -28,19 +26,6 @@ import type {
 } from './dunning-proposal.dto.js';
 
 const money = (value: Prisma.Decimal): string => value.toFixed(2);
-
-function defaultLevelConfigs(): ProposalLevelConfig[] {
-  return DEFAULT_DUNNING_LEVELS.map((entry) => ({
-    level: entry.level,
-    days_after_due: entry.days_after_due,
-    min_amount: new Prisma.Decimal(0),
-    fee_amount_private: null,
-    postage_amount_private: null,
-    consumer_fee_agb_confirmed: false,
-  }));
-}
-
-const OPEN_CAPABLE = [InvoiceStatus.ISSUED, InvoiceStatus.FINALIZED];
 
 @Injectable()
 export class DunningProposalService {
@@ -62,12 +47,16 @@ export class DunningProposalService {
     if (!legalEntity) throw new NotFoundException();
 
     const today = viennaToday(now);
-    const ctx = await this.loadContext(tenantId, today);
+    const ctx = await loadDunningContext(this.prisma, tenantId, today);
     const base = {
       referenceDay: today,
       legalEntityId: legalEntity.id,
     };
-    const rows = await this.loadCandidateRows(tenantId, legalEntity.id, today);
+    const rows = await loadCandidateRows(this.prisma, {
+      tenantId,
+      legalEntityId: legalEntity.id,
+      today,
+    });
     const { positions, missing } = evaluateInvoices(rows, ctx);
     const excludedInvoices = new Set(query.excludeInvoiceIds ?? []);
     const excludedCustomers = new Set(query.excludeCustomerIds ?? []);
@@ -122,14 +111,19 @@ export class DunningProposalService {
       tenantId,
     );
     const today = viennaToday(now);
-    const ctx = await this.loadContext(tenantId, today);
+    const ctx = await loadDunningContext(this.prisma, tenantId, today);
     const legalEntities = await this.prisma.legalEntity.findMany({
       where: { tenant_id: tenantId },
       select: { id: true },
     });
     const notices: ProposalNotice[] = [];
     for (const { id } of legalEntities) {
-      const rows = await this.loadCandidateRows(tenantId, id, today, siteIds);
+      const rows = await loadCandidateRows(this.prisma, {
+        tenantId,
+        legalEntityId: id,
+        today,
+        siteIds,
+      });
       const { positions } = evaluateInvoices(rows, ctx);
       notices.push(...groupNotices(positions, ctx.levels));
     }
@@ -160,75 +154,6 @@ export class DunningProposalService {
         name(a).localeCompare(name(b)) ||
         a.customerId.localeCompare(b.customerId),
     );
-  }
-
-  private async loadContext(
-    tenantId: string,
-    today: string,
-  ): Promise<ProposalContext> {
-    const [settings, levels] = await Promise.all([
-      this.prisma.financeSettings.findFirst({
-        where: { tenant_id: tenantId },
-        select: { dunning_b2b_flat_fee_enabled: true },
-      }),
-      this.prisma.dunningLevel.findMany({
-        where: { tenant_id: tenantId },
-        orderBy: { level: 'asc' },
-      }),
-    ]);
-    return {
-      today,
-      // No saved levels yet: the defaults the settings screen would seed (nothing is written here).
-      levels: levels.length > 0 ? levels : defaultLevelConfigs(),
-      flatFeeEnabled: settings?.dunning_b2b_flat_fee_enabled ?? true,
-    };
-  }
-
-  /** Open-capable invoices of the legal entity due before the reference day; bank follow-ups are filtered in the query. */
-  private loadCandidateRows(
-    tenantId: string,
-    legalEntityId: string,
-    today: string,
-    siteIds?: readonly string[],
-  ): Promise<ProposalInvoiceRow[]> {
-    return this.prisma.invoice.findMany({
-      where: {
-        tenant_id: tenantId,
-        legal_entity_id: legalEntityId,
-        ...(siteIds ? { site_id: { in: [...siteIds] } } : {}),
-        status: { in: OPEN_CAPABLE },
-        due_date: { lt: viennaMidnightUtc(today) },
-        payments: {
-          none: {
-            tenant_id: tenantId,
-            bank_transaction: { has_open_remainder: true },
-          },
-        },
-      },
-      select: {
-        id: true,
-        invoice_number: true,
-        customer_id: true,
-        date_day: true,
-        due_date: true,
-        currency: true,
-        customer: {
-          select: {
-            type: true,
-            dunning_block: { select: { block_until: true } },
-          },
-        },
-        dunning_state: {
-          select: {
-            current_level: true,
-            blocked: true,
-            block_until: true,
-          },
-        },
-        ...invoiceBalanceSelect(tenantId),
-      },
-      orderBy: { id: 'asc' },
-    });
   }
 
   /** Hint only: customers with an overpayment (negative signed balance); never offset. */

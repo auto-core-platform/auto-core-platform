@@ -14,6 +14,8 @@ import { DunningSettingsController } from './dunning/dunning-settings.controller
 import { DunningSettingsService } from './dunning/dunning-settings.service.js';
 import { DunningProposalController } from './dunning/proposal/dunning-proposal.controller.js';
 import { DunningProposalService } from './dunning/proposal/dunning-proposal.service.js';
+import { DunningApprovalController } from './dunning/notice/dunning-approval.controller.js';
+import { DunningApprovalService } from './dunning/notice/dunning-approval.service.js';
 import { PaymentJournalController } from './payment-journal/payment-journal.controller.js';
 import { PaymentJournalService } from './payment-journal/payment-journal.service.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
@@ -28,6 +30,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     FiscalPeriodUnlockController,
     DunningSettingsController,
     DunningProposalController,
+    DunningApprovalController,
     ReceivablesController,
     DashboardRevenueController,
     PaymentJournalController,
@@ -39,6 +42,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     CostBearerPayerService,
     DunningSettingsService,
     DunningProposalService,
+    DunningApprovalService,
     DunningEnabledGuard,
     ReceivablesService,
     DashboardRevenueService,

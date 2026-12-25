@@ -145,6 +145,7 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'CustomerDunningBlock',
   'CustomerNote',
   'CustomerPrivacyNoticeReceipt',
+  'DunningNotice',
   'Invoice',
   'LegacyDocument',
   'LoanerBooking',
@@ -224,6 +225,7 @@ async function getCustomerReferenceCounts(
     costBearerPayers,
     signatureProofs,
     privacyReceipts,
+    dunningNotices,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -271,6 +273,7 @@ async function getCustomerReferenceCounts(
       },
     }),
     prisma.customerPrivacyNoticeReceipt.count({ where: tenantScoped }),
+    prisma.dunningNotice.count({ where: tenantScoped }),
   ]);
   return {
     salesOrders,
@@ -290,6 +293,7 @@ async function getCustomerReferenceCounts(
     costBearerPayers,
     signatureProofs,
     privacyReceipts,
+    dunningNotices,
   };
 }
 
@@ -737,6 +741,8 @@ export class CustomerService {
       counts.loanerBookings,
       counts.tyreSets,
       counts.legacyDocuments,
+      // Retained dunning letters (AUT-1082) keep their customer.
+      counts.dunningNotices,
     ].some((count) => count > 0);
 
     if (hasActiveReferences) {

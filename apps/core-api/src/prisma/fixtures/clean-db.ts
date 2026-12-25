@@ -318,6 +318,16 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.bankStatementImport.deleteMany(),
   },
   {
+    table: 'dunning_notice_positions',
+    clean: (p) => p.dunningNoticePosition.deleteMany(),
+  },
+  { table: 'dunning_notices', clean: (p) => p.dunningNotice.deleteMany() },
+  { table: 'dunning_approvals', clean: (p) => p.dunningApproval.deleteMany() },
+  {
+    table: 'dunning_notice_sequences',
+    clean: (p) => p.dunningNoticeSequence.deleteMany(),
+  },
+  {
     table: 'invoice_dunning_states',
     clean: (p) => p.invoiceDunningState.deleteMany(),
   },

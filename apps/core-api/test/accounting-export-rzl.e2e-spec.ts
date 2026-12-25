@@ -24,6 +24,16 @@ import {
 import { seedInvoiceReadyCustomer } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { backdateIssuedInvoice } from './invoice-date-test-utils.js';
+import {
+  approveDunningNotice,
+  makeInvoiceDunnable,
+} from './dunning-export-test-utils.js';
+import { purgeTestDunningNotices } from './tenant-test-utils.js';
+import {
+  BMD_SERIALIZER_RELEASE_ENV,
+  DEFAULT_BMD_AT_PROFILE_CODE,
+  DEFAULT_BMD_FORMAT_VERSION,
+} from '../src/finance/accounting-profile/bmd-profile.codes.js';
 
 describe('RZL accounting export (e2e)', () => {
   let app: INestApplication;
@@ -204,6 +214,7 @@ describe('RZL accounting export (e2e)', () => {
       process.env[RZL_SERIALIZER_RELEASE_ENV] = previousReleaseFlag;
     }
     // Invoice numbers are unique across tenants, so this tenant's invoices must not outlive the suite.
+    await purgeTestDunningNotices(prisma, tenant.tenantId);
     await tenantPrisma.invoiceItem.deleteMany();
     await tenantPrisma.invoice.deleteMany();
     await tenantPrisma.invoiceSequence.deleteMany();
@@ -674,9 +685,9 @@ describe('RZL accounting export (e2e)', () => {
       acknowledgeOverlap: true,
     }).expect(201);
 
-    const csv = ((await downloadRun(generated.body.id)).body as Buffer).toString(
-      'latin1',
-    );
+    const csv = (
+      (await downloadRun(generated.body.id)).body as Buffer
+    ).toString('latin1');
     expect(csv).toContain('S;120,00;"2000";"8400";20;');
     expect(csv).toContain('S;0,01;"2000";"4900";0;');
     expect(csv).toContain('H;0,01;"2000";"4900";0;');
@@ -837,5 +848,91 @@ describe('RZL accounting export (e2e)', () => {
       where: profileWhere(),
       data: { is_enabled: false },
     });
+  });
+
+  it('AUT-1082: the RZL and BMD files are byte-identical before and after a dunning approval', async () => {
+    // A closed month in the past, derived from today, so the invoice is overdue on any run date.
+    const month = new Date();
+    month.setUTCDate(1);
+    month.setUTCMonth(month.getUTCMonth() - 4);
+    const prefix = month.toISOString().slice(0, 7);
+    const invoiceDay = `${prefix}-10`;
+    const dateFrom = `${prefix}-01`;
+    const dateTo = `${prefix}-28`;
+    await openFinancePeriod();
+    const invoice = await finalizeAtInvoice(1, 100, invoiceDay);
+    await makeInvoiceDunnable(tenantPrisma, {
+      tenantId: tenant.tenantId,
+      invoiceId: invoice.id,
+      invoiceDay,
+    });
+    await closeFinancePeriod(prisma, tenant.tenantId, dateTo);
+    const previousBmdFlag = process.env[BMD_SERIALIZER_RELEASE_ENV];
+    process.env[BMD_SERIALIZER_RELEASE_ENV] = 'true';
+    process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
+    const rzl =
+      await tenantPrisma.legalEntityAccountingProfile.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, legal_entity_id: atEntityId },
+      });
+    await tenantPrisma.legalEntityAccountingProfile.update({
+      where: profileWhere(),
+      data: { is_enabled: true },
+    });
+
+    const exportFile = async () => {
+      const preview = await previewRzlExport(dateFrom, dateTo).expect(200);
+      const run = await generateRzlExport({
+        legalEntityId: atEntityId,
+        dateFrom,
+        dateTo,
+        previewHash: preview.body.previewHash,
+        profileVersion: preview.body.profileVersion,
+        idempotencyKey: `dun-${randomUUID()}`,
+        acknowledgeOverlap: true,
+      }).expect(201);
+      const file = (await downloadRun(run.body.id)).body as Buffer;
+      // Only the file's own creation timestamp differs between two runs.
+      return file.toString('latin1').replace(/\d{14,17}/g, '<created>');
+    };
+    const useBmd = () =>
+      tenantPrisma.legalEntityAccountingProfile.update({
+        where: profileWhere(),
+        data: {
+          profile_code: DEFAULT_BMD_AT_PROFILE_CODE,
+          format_version: DEFAULT_BMD_FORMAT_VERSION,
+          serializer_params: {
+            bmd: { steuercodes: { vat20: '20', vat13: '13', vat10: '10' } },
+          },
+        },
+      });
+
+    try {
+      const rzlBefore = await exportFile();
+      await useBmd();
+      const bmdBefore = await exportFile();
+
+      await approveDunningNotice(app, {
+        authToken,
+        legalEntityId: atEntityId,
+        invoiceId: invoice.id,
+      });
+
+      expect(await exportFile()).toBe(bmdBefore);
+      await tenantPrisma.legalEntityAccountingProfile.update({
+        where: profileWhere(),
+        data: {
+          profile_code: rzl.profile_code,
+          format_version: rzl.format_version,
+          serializer_params: rzl.serializer_params ?? {},
+        },
+      });
+      expect(await exportFile()).toBe(rzlBefore);
+    } finally {
+      if (previousBmdFlag === undefined) {
+        delete process.env[BMD_SERIALIZER_RELEASE_ENV];
+      } else {
+        process.env[BMD_SERIALIZER_RELEASE_ENV] = previousBmdFlag;
+      }
+    }
   });
 });

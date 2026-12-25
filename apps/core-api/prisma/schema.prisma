@@ -314,6 +314,10 @@ model Tenant {
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
   eInvoiceArtifacts EInvoiceArtifact[]
+  dunningApprovals DunningApproval[]
+  dunningNotices DunningNotice[]
+  dunningNoticePositions DunningNoticePosition[]
+  dunningNoticeSequences DunningNoticeSequence[]
 
   @@map("tenants")
 }
@@ -792,6 +796,7 @@ model LegalEntity {
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
+  dunningNotices DunningNotice[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -1584,6 +1589,83 @@ model CustomerDunningBlock {
   @@unique([tenant_id, id])
   @@unique([tenant_id, customer_id])
   @@map("customer_dunning_blocks")
+}
+
+/// AUT-1082: one approval request; its idempotency key makes a retry return the same notices.
+model DunningApproval {
+  id              String          @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant          @relation(fields: [tenant_id], references: [id])
+  idempotency_key String          @db.VarChar(128)
+  request_hash    String          @db.VarChar(64)
+  dropped         Json
+  notices         DunningNotice[]
+  createdAt       DateTime        @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, idempotency_key])
+  @@map("dunning_approvals")
+}
+
+/// AUT-1082: an approved dunning letter. The snapshot is immutable and the row delete-protected until
+/// `retain_until` (DB triggers in the migration). Fees are only shown here, never booked.
+model DunningNotice {
+  id                  String                  @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                  @relation(fields: [tenant_id], references: [id])
+  approval_id         String
+  approval            DunningApproval         @relation(fields: [tenant_id, approval_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity_id     String
+  legal_entity        LegalEntity             @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  customer_id         String
+  customer            Customer                @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  notice_number       String
+  level               Int
+  notice_date         DateTime                @db.Date
+  snapshot            Json
+  retain_until        DateTime                @db.Date
+  /// Set by cancellation (AUT-1083); the record stays.
+  cancelled_at        DateTime?
+  approved_by_user_id String?
+  positions           DunningNoticePosition[]
+  createdAt           DateTime                @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, notice_number]) // tenant-scoped
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, approval_id])
+  @@map("dunning_notices")
+}
+
+model DunningNoticePosition {
+  id                   String        @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant        @relation(fields: [tenant_id], references: [id])
+  notice_id            String
+  notice               DunningNotice @relation(fields: [tenant_id, notice_id], references: [tenant_id, id], onDelete: Restrict)
+  invoice_id           String
+  invoice              Invoice       @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  level                Int
+  /// True while this position holds the invoice's one B2B flat fee; a cancelled notice releases it. A partial
+  /// unique index (migration) allows one holder per invoice.
+  holds_b2b_flat_fee   Boolean       @default(false)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, notice_id, invoice_id])
+  @@index([tenant_id, invoice_id])
+  @@map("dunning_notice_positions")
+}
+
+/// AUT-1082: MA-{YYYY}-NNNN counter per tenant and Vienna calendar year.
+model DunningNoticeSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year]) // tenant-scoped
+  @@map("dunning_notice_sequences")
 }
 
 // AUT-1079: dunning level 0 = payment reminder, 1..5 = reminders. Days are cumulative after the due date.
@@ -2994,6 +3076,7 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   eInvoiceRequirements EInvoiceRecipientRequirement[]
+  dunningNotices DunningNotice[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -4904,6 +4987,7 @@ model Invoice {
   write_offs InvoiceWriteOff[]
   eInvoiceOverride   InvoiceEInvoiceOverride?
   eInvoiceDocument   EInvoiceDocument?
+  dunningPositions DunningNoticePosition[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped

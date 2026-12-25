@@ -58,6 +58,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'FollowUpEntry',
   'ImportJob',
   'InvoiceDunningState',
+  'DunningNotice',
   'InventoryCount',
   'LaborFitment',
   'LaborPackageItem',

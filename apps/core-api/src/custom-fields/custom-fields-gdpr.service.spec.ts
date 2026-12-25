@@ -32,6 +32,7 @@ describe('CustomFieldsGdprService', () => {
         'workshopBookingRequest',
         'customerCommunicationState',
         'customerDunningBlock',
+        'dunningNotice',
         'customerPrivacyNoticeReceipt',
         'signatureRequest',
         'pickerlContactLog',

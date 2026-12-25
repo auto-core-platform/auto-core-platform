@@ -12,7 +12,12 @@ import {
   createTestTenant,
   resolveTestMainSiteId,
   type TestTenantResult,
+  purgeTestDunningNotices,
 } from './tenant-test-utils.js';
+import {
+  approveDunningNotice,
+  makeInvoiceDunnable,
+} from './dunning-export-test-utils.js';
 import {
   closeFinancePeriod,
   createAccountingExportInvoice,
@@ -231,6 +236,7 @@ describe('Accounting export (e2e)', () => {
   });
 
   afterAll(async () => {
+    await purgeTestDunningNotices(prisma, tenantA.tenantId);
     await tenantPrisma.accountingExport.deleteMany();
     await tenantPrisma.creditNoteItem.deleteMany();
     await tenantPrisma.creditNote.deleteMany();
@@ -1206,6 +1212,53 @@ describe('Accounting export (e2e)', () => {
       }
     },
   );
+
+  it('AUT-1082: the DATEV file is byte-identical before and after a dunning approval', async () => {
+    // A closed month in the past, derived from today, so the invoice is overdue on any run date.
+    const month = new Date();
+    month.setUTCDate(1);
+    month.setUTCMonth(month.getUTCMonth() - 4);
+    const prefix = month.toISOString().slice(0, 7);
+    const invoiceDay = `${prefix}-10`;
+    const dateFrom = `${prefix}-01`;
+    const dateTo = `${prefix}-28`;
+    await openFinancePeriod();
+    const invoice = await finalizeSalesInvoice(1, 100, invoiceDay, deSiteId);
+    await makeInvoiceDunnable(tenantPrisma, {
+      tenantId: tenantA.tenantId,
+      invoiceId: invoice.id,
+      invoiceDay,
+    });
+    await closeFinancePeriod(prisma, tenantA.tenantId, dateTo);
+
+    const exportFile = async () => {
+      const preview = await previewExport({
+        legalEntityId: deEntityId,
+        dateFrom,
+        dateTo,
+      }).expect(200);
+      const run = await generateExport({
+        legalEntityId: deEntityId,
+        dateFrom,
+        dateTo,
+        previewHash: preview.body.previewHash,
+        profileVersion: preview.body.profileVersion,
+        idempotencyKey: `dun-${randomUUID()}`,
+        acknowledgeOverlap: true,
+      }).expect(201);
+      const file = (await downloadExport(run.body.id)).body as Buffer;
+      // Only the header's creation timestamp differs between two runs.
+      return file.toString('latin1').replace(/;\d{14,17};/, ';<created>;');
+    };
+
+    const before = await exportFile();
+    await approveDunningNotice(app, {
+      authToken: authTokenA,
+      legalEntityId: deEntityId,
+      invoiceId: invoice.id,
+    });
+    expect(await exportFile()).toBe(before);
+  });
 
   it('AUT-1102 scenario 1: overlapping preview counts include already-exported adjustments and lists the prior run', async () => {
     await openFinancePeriod();
