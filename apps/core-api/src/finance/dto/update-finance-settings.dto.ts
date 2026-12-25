@@ -170,6 +170,48 @@ export class UpdateFinanceSettingsDto {
     type: Number,
     nullable: true,
     description:
+      'Default revenue group (AUT-4545) for the car on a standard-VAT vehicle sale; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.default_revenue_group_vehicle_standard_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_vehicle_standard_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-4545) for accessories on a vehicle sale; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.default_revenue_group_accessory_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_accessory_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-4545) for the transfer on a vehicle sale; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.default_revenue_group_transfer_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_transfer_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
       'Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it.',
   })
   @IsOptional()

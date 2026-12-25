@@ -301,6 +301,8 @@ export type InvoiceBilledLineInput = {
   taxRate: Prisma.Decimal;
   lineDiscountType: DiscountType | null;
   lineDiscountValue: Prisma.Decimal | null;
+  /** AUT-4545: agreed gross discount of a vehicle sale line; the rounding takes it instead of the net one. */
+  lineDiscountGross?: Prisma.Decimal | null;
 };
 
 export type InvoiceBilledLineAmounts = {
@@ -339,7 +341,10 @@ function computeGrossPriceRounding(
       .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
     const netDiscount = originalNet.sub(net);
     targetGross = targetGross.add(
-      gross.sub(netDiscount).sub(halfUpTax(netDiscount, line.taxRate)),
+      gross.sub(
+        line.lineDiscountGross ??
+          netDiscount.add(halfUpTax(netDiscount, line.taxRate)),
+      ),
     );
     grossPricedNets.push({ taxRate: line.taxRate, net });
   }

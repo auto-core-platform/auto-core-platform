@@ -258,6 +258,7 @@ describe('Inventory Valuation (e2e)', () => {
               tax_reason: null,
               line_discount_type: null,
               line_discount_value: null,
+              line_discount_gross: null,
               line_total: new Decimal(300),
               revenue_group_name: null,
               revenue_group_id: null,

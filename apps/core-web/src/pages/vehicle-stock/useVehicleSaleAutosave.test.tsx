@@ -5,10 +5,11 @@ import type { VehicleSale } from '@/api/vehicle-stock'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { buildVehicleSaleDraftFacts } from './vehicle-sale-draft'
 
-const { createSale, updateSale } = vi.hoisted(() => ({ createSale: vi.fn(), updateSale: vi.fn() }))
+const { createSale, updateSale, requestLine } = vi.hoisted(() => ({ createSale: vi.fn(), updateSale: vi.fn(), requestLine: vi.fn() }))
 vi.mock('@/api/vehicle-stock', () => ({
   useCreateVehicleSale: () => ({ mutateAsync: createSale }),
   useUpdateVehicleSale: () => ({ mutateAsync: updateSale }),
+  requestVehicleSaleLine: requestLine,
 }))
 
 const existing = { id: 'sale-1', vehicle_id: 'vehicle-1', customer_id: 'buyer-1', sale_price: 14990 } as unknown as VehicleSale
@@ -20,6 +21,7 @@ const facts = (salePrice: number) => buildVehicleSaleDraftFacts({
 beforeEach(() => {
   vi.useFakeTimers()
   updateSale.mockReset()
+  requestLine.mockReset()
 })
 afterEach(() => vi.useRealTimers())
 
@@ -83,4 +85,31 @@ it('sends the last saved price again when the user returns to it after a lost an
 
   await act(async () => answers[2].resolve())
   expect(result.current.hasPendingSave()).toBe(false)
+})
+
+it('saves the typed price on the car position once the sale has further positions (AUT-4545)', async () => {
+  const withExtras = {
+    ...existing,
+    sale_price: 15585,
+    buyer_is_consumer: true,
+    lines: [
+      { id: 'car', line_type: 'VEHICLE', unit_price_gross: 14990, total_gross: 14990 },
+      { id: 'wheels', line_type: 'ACCESSORY', unit_price_gross: 595, total_gross: 595 },
+    ],
+  } as unknown as VehicleSale
+  updateSale.mockResolvedValue(undefined)
+  const onCreated = vi.fn()
+  const { rerender } = renderHook(
+    (props: { facts: ReturnType<typeof facts> }) =>
+      useVehicleSaleAutosave({ routeSaleId: 'sale-1', existing: withExtras, enabled: true, onCreated, ...props }),
+    { initialProps: { facts: facts(14990) }, wrapper: MemoryRouter },
+  )
+  await act(() => vi.advanceTimersByTimeAsync(750))
+  // Reopening the unchanged sale saves nothing.
+  expect(updateSale).not.toHaveBeenCalled()
+
+  rerender({ facts: facts(14500) })
+  await act(() => vi.advanceTimersByTimeAsync(750))
+  expect(requestLine).toHaveBeenCalledWith('sale-1', { type: 'update', lineId: 'car', data: { unit_price_gross: 14500 } })
+  expect(updateSale.mock.calls[0][0].data.sale_price).toBeUndefined()
 })

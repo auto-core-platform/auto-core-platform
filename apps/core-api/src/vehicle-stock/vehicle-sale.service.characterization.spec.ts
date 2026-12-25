@@ -55,6 +55,12 @@ describe('VehicleSaleService characterization', () => {
       update: jest.fn(),
       create: jest.fn(),
     },
+    vehicleSaleLine: {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: jest.fn(),
+    },
     vehicle: { findFirst: jest.fn(), updateMany: jest.fn() },
     vehicleParty: { findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
     vehiclePurchase: { findFirst: jest.fn() },
@@ -141,6 +147,7 @@ describe('VehicleSaleService characterization', () => {
     gewaehrleistung_note: null,
     vehicle: vehicleFixture(),
     customer: customerFixture(),
+    lines: [],
     ...overrides,
   });
 

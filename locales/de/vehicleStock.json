@@ -302,6 +302,37 @@
     "totalsLine_other": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
   },
   "sale": {
+    "lines": {
+      "add": "Position",
+      "edit": "Position ändern",
+      "remove": "Position entfernen",
+      "editAria": "{{name}} ändern",
+      "removeAria": "{{name}} entfernen",
+      "addTitle": "Position hinzufügen",
+      "editTitle": "Position ändern",
+      "type": "Art",
+      "target": "Rabatt auf",
+      "description": "Bezeichnung",
+      "quantity": "Menge",
+      "price": "Einzelpreis (brutto)",
+      "discountAmount": "Rabatt (brutto)",
+      "vatRule": "USt. wie beim Fahrzeug",
+      "incomplete": "Bezeichnung und Betrag eingeben",
+      "save": "Speichern",
+      "saveFirst": "Zuerst Käufer und Preis wählen",
+      "failed": "Position konnte nicht gespeichert werden",
+      "total": "Gesamt (brutto)",
+      "notInContract": "Der Kaufvertrag führt diese Positionen nicht auf.",
+      "discountOn": "auf {{name}}",
+      "types": {
+        "VEHICLE": "Fahrzeug",
+        "ACCESSORY": "Zubehör",
+        "FITTING": "Montage",
+        "TRANSFER": "Überstellung",
+        "OTHER": "Sonstiges",
+        "DISCOUNT": "Rabatt"
+      }
+    },
     "title": "Fahrzeugverkauf",
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",

@@ -19508,6 +19508,109 @@
         ]
       }
     },
+    "/api/vehicle-sales/{id}/lines": {
+      "post": {
+        "operationId": "VehicleSaleController_addLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleSaleLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/lines/{lineId}": {
+      "patch": {
+        "operationId": "VehicleSaleController_updateLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchVehicleSaleLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleSaleController_removeLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
     "/api/vehicle-sales/{id}/margin-waiver": {
       "put": {
         "operationId": "VehicleSaleController_setMarginWaiver",
@@ -53261,6 +53364,18 @@
             "type": "number",
             "nullable": true
           },
+          "default_revenue_group_vehicle_standard_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_accessory_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_transfer_id": {
+            "type": "number",
+            "nullable": true
+          },
           "default_revenue_group_manual_id": {
             "type": "number",
             "nullable": true
@@ -53291,6 +53406,9 @@
           "default_revenue_group_labor_id",
           "default_revenue_group_fee_id",
           "default_revenue_group_vehicle_margin_id",
+          "default_revenue_group_vehicle_standard_id",
+          "default_revenue_group_accessory_id",
+          "default_revenue_group_transfer_id",
           "default_revenue_group_manual_id"
         ]
       },
@@ -53360,6 +53478,21 @@
             "type": "number",
             "nullable": true,
             "description": "Default revenue group (AUT-2595) for vehicle margin sales; null clears it."
+          },
+          "default_revenue_group_vehicle_standard_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for the car on a standard-VAT vehicle sale; null clears it."
+          },
+          "default_revenue_group_accessory_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for accessories on a vehicle sale; null clears it."
+          },
+          "default_revenue_group_transfer_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for the transfer on a vehicle sale; null clears it."
           },
           "default_revenue_group_manual_id": {
             "type": "number",
@@ -69944,6 +70077,58 @@
           }
         }
       },
+      "CreateVehicleSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "line_type": {
+            "type": "string",
+            "enum": [
+              "ACCESSORY",
+              "FITTING",
+              "TRANSFER",
+              "OTHER",
+              "DISCOUNT"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number",
+            "default": 1
+          },
+          "unit_price_gross": {
+            "type": "number",
+            "description": "Gross unit price. A discount is entered as a positive amount."
+          },
+          "discount_target_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Discount only. Omitted: the vehicle line."
+          }
+        },
+        "required": [
+          "line_type",
+          "description",
+          "unit_price_gross"
+        ]
+      },
+      "PatchVehicleSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price_gross": {
+            "type": "number"
+          }
+        }
+      },
       "SetVehicleSaleMarginWaiverDto": {
         "type": "object",
         "properties": {
@@ -69972,6 +70157,29 @@
           "allowance"
         ]
       },
+      "ConfirmedSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "total_gross": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "quantity",
+          "total_gross"
+        ]
+      },
       "ConfirmedVehicleSaleDto": {
         "type": "object",
         "properties": {
@@ -69990,6 +70198,13 @@
                 "$ref": "#/components/schemas/ConfirmedTradeInDto"
               }
             ]
+          },
+          "lines": {
+            "description": "The confirmed positions besides the car. Omitted: a sale without any.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedSaleLineDto"
+            }
           }
         },
         "required": [

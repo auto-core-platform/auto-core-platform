@@ -914,6 +914,7 @@ export async function resolveInvoiceLineAllocations(
     taxReason: string | null;
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
+    lineDiscountGross: Prisma.Decimal | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
   }>
@@ -950,6 +951,7 @@ export async function resolveInvoiceLineAllocations(
       taxReason: item.tax_reason,
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
+      lineDiscountGross: item.line_discount_gross,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
     };

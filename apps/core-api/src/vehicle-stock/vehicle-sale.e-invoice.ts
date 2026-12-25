@@ -24,6 +24,8 @@ import {
   findFinalizeLedgerEntries,
   findSaleForFinalize,
 } from './vehicle-sale.finalize.js';
+import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
+import { findSaleLines } from './lines/vehicle-sale-line.store.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 
@@ -59,7 +61,8 @@ async function draftInvoice(
     dueDate,
     figures,
     salePrice: sale.sale_price,
-    revenueGroup: null,
+    groups: await loadDefaultRevenueGroups(tx, tenantId),
+    lines: await findSaleLines(tx, tenantId, sale.id),
   });
   return {
     ...data,
@@ -80,6 +83,7 @@ async function draftInvoice(
       tax_reason: null,
       line_discount_type: null,
       line_discount_value: null,
+      line_discount_gross: null,
       accounting_snapshot: null,
       is_shop_supplies: false,
       position,

@@ -119,6 +119,15 @@ export class FinanceSettingsResponseDto {
   default_revenue_group_vehicle_margin_id!: number | null;
 
   @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_vehicle_standard_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_accessory_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_transfer_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
   default_revenue_group_manual_id!: number | null;
 }
 

@@ -196,6 +196,7 @@ describe('buildInvoiceSnapshotV2', () => {
             tax_reason: null,
             line_discount_type: null,
             line_discount_value: null,
+            line_discount_gross: null,
             line_total: new Prisma.Decimal('100.00'),
             revenue_group_name: 'Sales',
             revenue_group_id: null,

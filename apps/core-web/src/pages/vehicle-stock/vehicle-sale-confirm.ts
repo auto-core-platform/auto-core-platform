@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { Customer } from '@/api/types'
-import type { ConfirmedVehicleSale, VehicleLoanerBooking, VehicleStockDetail } from '@/api/vehicle-stock'
+import type { ConfirmedVehicleSale, VehicleLoanerBooking, VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
@@ -9,6 +9,7 @@ import { loanerCustomerName } from './sale-loan'
 import type { SaleDeposit } from './sale-deposit'
 import type { SaleTaxScheme } from './sale-tax'
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
+import { confirmedLines, saleTotal } from './vehicle-sale-lines'
 
 export type VehicleSaleConfirmInput = {
   vehicle: Pick<VehicleStockDetail, 'year' | 'make' | 'model' | 'first_registration_date'> | undefined
@@ -54,13 +55,16 @@ function depositWarnings(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | nu
   return deposit ? [t('sale.deposit.notOnInvoice')] : []
 }
 
-/** The price, buyer and trade-in of that summary, sent with the invoice request so the server can compare. */
+/** The price, positions, buyer and trade-in of that summary, sent with the invoice request so the server can compare. */
 export function confirmedVehicleSale(
   facts: Pick<VehicleSaleDraftFacts, 'sale_price' | 'customer_id'>,
   tradeIn: TradeInSummary | null,
+  sale?: Pick<VehicleSale, 'lines'>,
 ): ConfirmedVehicleSale {
+  const lines = confirmedLines(sale)
   return {
-    sale_price: facts.sale_price,
+    sale_price: saleTotal(sale, facts.sale_price),
+    ...(lines ? { lines } : {}),
     customer_id: facts.customer_id,
     trade_in: tradeIn ? { vin: tradeIn.vin, allowance: tradeIn.purchase_price } : null,
   }

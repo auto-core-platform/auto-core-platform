@@ -562,6 +562,9 @@ export class FinanceService {
       labor: tenantWide.default_revenue_group_labor_id,
       fee: tenantWide.default_revenue_group_fee_id,
       vehicle_margin: tenantWide.default_revenue_group_vehicle_margin_id,
+      vehicle_standard: tenantWide.default_revenue_group_vehicle_standard_id,
+      accessory: tenantWide.default_revenue_group_accessory_id,
+      transfer: tenantWide.default_revenue_group_transfer_id,
       manual: tenantWide.default_revenue_group_manual_id,
     });
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
