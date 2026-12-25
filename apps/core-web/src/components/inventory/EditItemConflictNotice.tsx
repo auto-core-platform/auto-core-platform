@@ -1,0 +1,46 @@
+import * as React from 'react'
+import { useTranslation } from 'react-i18next'
+import type { InventoryItemDetail } from '@/api/inventory'
+import type { useRevenueGroups } from '@/api/useFinance'
+import { formatCurrency } from '@/lib/format'
+import { INVENTORY_UNITS } from '@/lib/inventory-unit'
+import type { EditItemField } from './edit-item-values'
+
+/** Says the item was changed meanwhile and names the current value of every field the next save overwrites. */
+export function EditItemConflictNotice({
+  current,
+  overwrites,
+  groups,
+}: {
+  current: InventoryItemDetail
+  overwrites: EditItemField[]
+  groups: ReturnType<typeof useRevenueGroups>['data']
+}) {
+  const { t } = useTranslation('inventory')
+  // The dialog body scrolls on a phone and the save button sits at its end: bring the message into view.
+  const ref = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => ref.current?.scrollIntoView?.({ block: 'nearest' }), [current.revision])
+  const knownUnit = INVENTORY_UNITS.find((unit) => unit === current.unit)
+  const shown: Record<EditItemField, [label: string, value: string]> = {
+    sku: [t('dialogs.editItem.sku'), current.sku],
+    name: [t('dialogs.editItem.name'), current.name],
+    brandId: [t('dialogs.editItem.brand'), current.brand_id ? current.brand : '–'],
+    unit: [t('unit.label'), knownUnit ? t(`unit.option.${knownUnit}`) : current.unit],
+    cost: [t('dialogs.editItem.costPrice'), formatCurrency(current.cost_price)],
+    retail: [t('dialogs.editItem.retailPrice'), formatCurrency(current.price)],
+    revenueGroupId: [
+      t('revenueGroup.label'),
+      groups?.find((group) => group.id === current.revenue_group_id)?.name ?? t('revenueGroup.none'),
+    ],
+  }
+  return (
+    <div ref={ref} role="alert" className="rounded-md border border-destructive/50 p-2 text-sm text-destructive">
+      <p className="font-medium">{t('dialogs.editItem.changedElsewhere')}</p>
+      {overwrites.map((field) => (
+        <p key={field} className="break-words">
+          {t('dialogs.editItem.currentValue', { field: shown[field][0], value: shown[field][1] })}
+        </p>
+      ))}
+    </div>
+  )
+}

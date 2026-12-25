@@ -9,6 +9,10 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import {
+  revisionWhere,
+  toRevisionError,
+} from './catalog-item-revision-guard.js';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import { lockCreditNoteStockReturn } from '../credit-notes/credit-note-stock-return.js';
 import {
@@ -546,20 +550,28 @@ export class InventoryItemMutationsService {
           existing.unit,
           unit,
         );
-        const updated = await tx.catalogItem.update({
-          where: { id: itemId, tenant_id: tenantId },
-          data: {
-            sku,
-            name: dto.name,
-            cost_price: dto.cost_price,
-            retail_price: dto.retail_price,
-            brand_id: dto.brandId ?? null,
-            ...(dto.revenue_group_id === undefined
-              ? {}
-              : { revenue_group_id: dto.revenue_group_id }),
-            ...(unit === undefined ? {} : { unit }),
-          },
-        });
+        const updated = await tx.catalogItem
+          .update({
+            where: {
+              id: itemId,
+              tenant_id: tenantId,
+              ...revisionWhere(dto.revision),
+            },
+            data: {
+              sku,
+              name: dto.name,
+              cost_price: dto.cost_price,
+              retail_price: dto.retail_price,
+              brand_id: dto.brandId ?? null,
+              ...(dto.revenue_group_id === undefined
+                ? {}
+                : { revenue_group_id: dto.revenue_group_id }),
+              ...(unit === undefined ? {} : { unit }),
+            },
+          })
+          .catch((error: unknown) => {
+            throw toRevisionError(error, dto.revision);
+          });
 
         await this.auditService.recordTenantMutation(
           {
