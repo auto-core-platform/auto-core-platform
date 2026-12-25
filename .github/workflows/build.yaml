@@ -690,15 +690,6 @@ jobs:
         if: steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
 
-      - name: Restore Typst toolchain
-        # Without it, test/typst-global-setup.mjs installs a C compiler with apt-get, which took six minutes with a slow
-        # mirror. The setup checks the binary digest and rebuilds the launcher when its source has changed. The launcher
-        # is linked against the glibc of this container, so jobs that run directly on the runner must not share the key.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/core-api/.typst
-          key: typst-playwright-noble-${{ runner.arch }}-${{ hashFiles('apps/core-api/src/pdf-typst/assets/typst-pin.json', 'apps/core-api/scripts/install-typst.mjs', 'apps/core-api/native/typst-sandbox.c') }}
-
       - name: Restore Jest E2E cache
         # A pull request and the queue have more shards than main, so shards without an own cache take that of shard 1.
         # Most of it is the app itself, which every shard loads.
@@ -806,6 +797,15 @@ jobs:
       - name: Generate Prisma Client
         if: steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
+
+      - name: Restore Typst toolchain
+        # Without it, test/typst-global-setup.mjs installs a C compiler with apt-get, which took six minutes with a slow
+        # mirror. The setup checks the binary digest and rebuilds the launcher when its source has changed. The launcher
+        # is linked against the glibc of this container, so jobs that run directly on the runner must not share the key.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/core-api/.typst
+          key: typst-playwright-noble-${{ runner.arch }}-${{ hashFiles('apps/core-api/src/pdf-typst/assets/typst-pin.json', 'apps/core-api/scripts/install-typst.mjs', 'apps/core-api/native/typst-sandbox.c') }}
 
       - name: Restore Jest E2E cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
