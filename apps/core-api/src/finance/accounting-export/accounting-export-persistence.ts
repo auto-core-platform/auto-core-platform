@@ -1,3 +1,4 @@
+import { markVehicleBookingsExported } from './accounting-export-vehicle-purchases.js';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -152,6 +153,21 @@ export async function persistAccountingExport(
           exported_at: null,
         },
         data: { exported_at: createdAt },
+      });
+    }
+
+    // AUT-4417: a vehicle purchase or offset is written exactly once.
+    if (
+      !(await markVehicleBookingsExported(
+        tx,
+        tenantId,
+        context.candidates,
+        createdAt,
+      ))
+    ) {
+      throw new ConflictException({
+        code: 'EXPORT_PREVIEW_STALE',
+        message: 'Preview hash is stale. Run preview again before generating.',
       });
     }
 

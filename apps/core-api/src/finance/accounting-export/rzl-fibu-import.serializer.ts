@@ -1,3 +1,4 @@
+import { isPlainBookingKind } from './accounting-export.types.js';
 import { createHash } from 'node:crypto';
 import {
   buildReadableExportFilename,
@@ -156,7 +157,7 @@ export function buildRzlFibuImportBookingFields(
   row: AccountingExportBookingRow,
   steuercodes: RzlSteuercodes,
 ): string[] {
-  if (row.documentKind === 'STOCK_ADJUSTMENT') {
+  if (isPlainBookingKind(row.documentKind)) {
     return buildRzlStockAdjustmentFields(row);
   }
   // A reversal (AUT-2954) debits again, on the open item of the original invoice.
