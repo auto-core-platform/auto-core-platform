@@ -853,6 +853,36 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
     expect(await ledger()).toEqual(before);
   }
 
+  it('AUT-4296: refuses to reverse a structured credit note', async () => {
+    const draft = await creditFor(await issuedOriginal());
+    await draft.issue().expect(201);
+    const url = `/api/credit-notes/${draft.id}/reversal`;
+    const state = async () => ({
+      note: await suite.prisma.creditNote.findFirstOrThrow({
+        where: { id: draft.id },
+        select: { status: true, version: true, reversal_number: true },
+      }),
+      counters: await suite.prisma.creditNoteSequence.findMany({
+        where: { tenant_id: suite.tenantId },
+        select: { reversal_current: true },
+      }),
+    });
+    const before = await state();
+
+    const offer = await request(http())
+      .get(url)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .expect(200);
+    const res = await send('post', url)
+      .send({ expectedVersion: before.note.version })
+      .expect(409);
+
+    const code = 'CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED';
+    expect(offer.body.blockedCode).toBe(code);
+    expect(res.body.code).toBe(code);
+    expect(await state()).toEqual(before);
+  });
+
   it.each([
     ['a partial credit is issued as 381', assertPartialCreditIsIssued],
     ['a missing reference blocks the number', assertMissingReferenceBlocks],

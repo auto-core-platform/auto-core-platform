@@ -7,7 +7,7 @@ export type ReversedCreditNoteReference = { number: string; date: string };
 
 export type CreditNoteReversalSnapshot = Omit<
   CreditNoteSnapshotV2,
-  'credit_title'
+  'credit_title' | 'e_invoice'
 > & {
   credit_title: typeof CREDIT_NOTE_REVERSAL_TITLE;
   reversed_credit_note: ReversedCreditNoteReference;
@@ -29,7 +29,9 @@ export function buildCreditNoteReversalSnapshot(input: {
   reversalDate: string;
   committedAt: Date;
 }): CreditNoteReversalSnapshot {
-  const source = input.creditSnapshot;
+  // The counter document is not issued as an e-invoice, so it must not claim to be one.
+  const source = { ...input.creditSnapshot };
+  delete source.e_invoice;
   return {
     ...source,
     credit_title: CREDIT_NOTE_REVERSAL_TITLE,
