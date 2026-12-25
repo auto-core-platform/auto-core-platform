@@ -47,6 +47,7 @@ import {
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
+import { NovaUnknownHint } from './NovaUnknownHint'
 import { guardDateSave, hasInvalidDateText } from '@/components/ui/date-guard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
@@ -353,6 +354,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
             }}
           />
           <CapabilityGate capability="nova">
+            {isDraft ? <NovaUnknownHint vehicle={vehicle} /> : null}
             <VehicleSaleNovaPreview vehicle={vehicle} />
           </CapabilityGate>
         </div>

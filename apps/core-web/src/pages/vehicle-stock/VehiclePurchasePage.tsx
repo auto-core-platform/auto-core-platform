@@ -27,6 +27,8 @@ import { StockDataDiffDialog } from './StockDataDiffDialog'
 import { PurchaseVehicleLookup } from './PurchaseVehicleLookup'
 import { PurchaseYearField } from './PurchaseYearField'
 import { PurchasePriceField } from './PurchasePriceField'
+import { ContainedNovaField } from './ContainedNovaField'
+import { containedNovaFromExisting, containedNovaToPayload } from './contained-nova'
 import {
   PurchaseRegistrationFields,
   emptyRegistration,
@@ -74,6 +76,7 @@ type PurchaseForm = PurchaseRegistrationForm &
   color: string
   mileage: string
   purchase_price: string
+  contained_nova_amount: string
 }
 
 const emptyForm: PurchaseForm = {
@@ -88,6 +91,7 @@ const emptyForm: PurchaseForm = {
   color: '',
   mileage: '',
   purchase_price: '',
+  contained_nova_amount: '',
   ...emptyRegistration,
   ...emptyPurchaseTax,
 }
@@ -111,6 +115,7 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
     color: form.color || undefined,
     mileage: form.mileage ? Number(form.mileage) : undefined,
     purchase_price,
+    ...containedNovaToPayload(form),
     ...registrationToPayload(form),
     ...purchaseTaxToPayload(form),
   }
@@ -152,6 +157,7 @@ function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): Purch
     color: existing.color ?? '',
     mileage: existing.mileage != null ? String(existing.mileage) : '',
     purchase_price: String(existing.purchase_price ?? ''),
+    ...containedNovaFromExisting(existing),
     ...registrationFromExisting(existing),
     inventory_role: existing.inventory_role ?? 'USED',
     tax_basis: existing.tax_basis ?? '',
@@ -453,6 +459,11 @@ export default function VehiclePurchasePage() {
             setPriceError(null)
             setForm((current) => ({ ...current, purchase_price }))
           }}
+        />
+        <ContainedNovaField
+          value={form.contained_nova_amount}
+          disabled={!isDraft}
+          onChange={(contained_nova_amount) => setForm((current) => ({ ...current, contained_nova_amount }))}
         />
         <PurchaseRegistrationFields
           form={form}

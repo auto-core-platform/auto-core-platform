@@ -161,6 +161,7 @@ model Tenant {
   purchaseInvoices                 PurchaseInvoice[]
   purchaseInvoicePayments          PurchaseInvoicePayment[]
   vehiclePurchasePayments VehiclePurchasePayment[]
+  vehicle_nova_entries                  VehicleNovaEntry[]
   purchaseInvoiceLines             PurchaseInvoiceLine[]
   inspectionTemplates              InspectionTemplate[]
   inspectionTemplateItems          InspectionTemplateItem[]
@@ -478,6 +479,7 @@ model User {
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   vehiclePurchasePaymentsRecorded  VehiclePurchasePayment[] @relation("VehiclePurchasePaymentRecordedBy")
   vehiclePurchasePaymentsCancelled VehiclePurchasePayment[] @relation("VehiclePurchasePaymentCancelledBy")
+  vehicle_nova_entries            VehicleNovaEntry[]            @relation("VehicleNovaEntryCreatedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
   purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
@@ -3498,6 +3500,7 @@ model Vehicle {
   inspectionMeasurementImports    InspectionMeasurementImport[]
   inspectionMeasurements          InspectionMeasurement[]
   valuation_snapshots             VehicleValuationSnapshot[]
+  nova_entries                    VehicleNovaEntry[]
   media                           VehicleMedia[]
   equipmentSelections             VehicleEquipmentSelection[]
   equipmentFreeTextItems          VehicleEquipmentFreeTextItem[]
@@ -3973,6 +3976,9 @@ model VehiclePurchase {
   contract_size_bytes         Int?
   contract_uploaded_at        DateTime?
   payments                    VehiclePurchasePayment[]
+  /// AUT-4568: NoVA contained in the purchase price ("enthaltene NoVA"); informational, never changes price or margin VAT.
+  contained_nova_amount       Decimal?                       @db.Decimal(12, 2)
+  nova_entries                VehicleNovaEntry[]
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
 
@@ -3981,6 +3987,48 @@ model VehiclePurchase {
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("vehicle_purchases")
+}
+
+enum VehicleNovaStatus {
+  UNKNOWN
+  NOT_PAID
+  PAID
+  EXEMPT
+}
+
+enum VehicleNovaSource {
+  PURCHASE
+  OWN_SALE
+  DEALER_REGISTRATION
+  MANUAL
+}
+
+/// AUT-4568: append-only history of whether NoVA was paid for a car; the newest row is the status. Never updated.
+model VehicleNovaEntry {
+  id                      String             @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant             @relation(fields: [tenant_id], references: [id])
+  vehicle_id              String
+  vehicle                 Vehicle            @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
+  status                  VehicleNovaStatus
+  paid_on                 DateTime?          @db.Date
+  amount                  Decimal?           @db.Decimal(12, 2)
+  source                  VehicleNovaSource?
+  reason                  String?
+  /// Set when a vehicle purchase wrote (or, on its cancellation, reverted) this row.
+  vehicle_purchase_id     String?
+  vehicle_purchase        VehiclePurchase?   @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  document_storage_bucket String?
+  document_storage_key    String?
+  document_filename       String?
+  document_content_type   String?
+  created_by_user_id      String?
+  created_by_user         User?              @relation("VehicleNovaEntryCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  createdAt               DateTime           @default(now())
+
+  @@index([tenant_id])
+  @@index([tenant_id, vehicle_id, createdAt])
+  @@map("vehicle_nova_entries")
 }
 
 /// AUT-4417: payment on a vehicle purchase payable. Cancelled rows stay as history and no longer count.

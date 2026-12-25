@@ -149,6 +149,7 @@ export const AUDITED_MODELS = new Set([
   'VehiclePurchase',
   'VehicleSale',
   'VehicleLedgerEntry',
+  'VehicleNovaEntry',
   'VehicleMedia',
   'VehicleInspectionRecord',
   'PickerlContactLog',

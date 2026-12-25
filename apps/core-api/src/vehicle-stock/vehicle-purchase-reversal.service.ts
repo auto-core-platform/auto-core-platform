@@ -47,6 +47,7 @@ import {
   type VehiclePurchaseReversalRuleCode,
 } from './vehicle-purchase.reversal.js';
 import { withoutReversed } from './vehicle-ledger-reversed.js';
+import { revertPurchaseNova } from './nova-status/vehicle-nova-status.helpers.js';
 import type { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
 
 const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
@@ -410,6 +411,16 @@ export class VehiclePurchaseReversalService {
       vehicleId: vehicle.id,
       stockPurchaseId: purchase.id,
     });
+    if (purchase.contained_nova_amount != null) {
+      await revertPurchaseNova({
+        tx,
+        tenantId,
+        siteId,
+        vehicleId: vehicle.id,
+        purchaseId: purchase.id,
+        userId: await findAuditActorId(tx, this.tenantContext, tenantId),
+      });
+    }
     const plate = await planPlateRestore(tx, tenantId, purchase);
     const removed = await tx.vehicle.updateMany({
       where: {

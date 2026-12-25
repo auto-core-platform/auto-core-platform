@@ -25,6 +25,7 @@ function toPurchasePatch(payload: CreateVehiclePurchaseInput): PatchVehiclePurch
     power_kw: payload.power_kw ?? null,
     tax_basis: payload.tax_basis ?? null,
     seller_invoice_number: payload.seller_invoice_number ?? null,
+    contained_nova_amount: payload.contained_nova_amount ?? null,
   }
 }
 

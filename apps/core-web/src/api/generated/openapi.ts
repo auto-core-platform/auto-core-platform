@@ -6386,6 +6386,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/{vehicleId}/nova-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** NoVA status and history of a stock car */
+        get: operations["VehicleNovaStatusController_get"];
+        put?: never;
+        post: operations["VehicleNovaStatusController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/nova-status/{entryId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleNovaStatusController_downloadDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/photos": {
         parameters: {
             query?: never;
@@ -21683,6 +21716,8 @@ export interface components {
              */
             tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
             seller_invoice_number?: string | null;
+            /** @description AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT. */
+            contained_nova_amount?: number | null;
             /** @enum {string} */
             inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: string;
@@ -21717,6 +21752,8 @@ export interface components {
              */
             tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
             seller_invoice_number?: string | null;
+            /** @description AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT. */
+            contained_nova_amount?: number | null;
             /** @enum {string} */
             inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: Record<string, never>;
@@ -22238,6 +22275,37 @@ export interface components {
              */
             postingDate?: string;
             notes?: string;
+        };
+        VehicleNovaEntryDto: {
+            id: string;
+            /** @enum {string} */
+            status: "UNKNOWN" | "NOT_PAID" | "PAID" | "EXEMPT";
+            /** Format: date */
+            paid_on: string | null;
+            amount: string | null;
+            /** @enum {string|null} */
+            source: "PURCHASE" | "OWN_SALE" | "DEALER_REGISTRATION" | "MANUAL" | null;
+            reason: string | null;
+            document_filename: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string | null;
+        };
+        VehicleNovaStatusDto: {
+            /** @enum {string} */
+            status: "UNKNOWN" | "NOT_PAID" | "PAID" | "EXEMPT";
+            /** @description Newest first; the first entry is the current status. */
+            entries: components["schemas"]["VehicleNovaEntryDto"][];
+        };
+        RecordVehicleNovaStatusDto: {
+            /** @enum {string} */
+            status: "UNKNOWN" | "NOT_PAID" | "PAID" | "EXEMPT";
+            /** Format: date */
+            paid_on?: string;
+            amount?: number;
+            /** @enum {string} */
+            source?: "PURCHASE" | "OWN_SALE" | "DEALER_REGISTRATION" | "MANUAL";
+            reason?: string;
         };
         VehicleMediaDto: {
             /** Format: uuid */
@@ -42018,6 +42086,82 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleNovaStatusController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNovaStatusDto"];
+                };
+            };
+        };
+    };
+    VehicleNovaStatusController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["RecordVehicleNovaStatusDto"] & {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB; only with PAID
+                     */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNovaStatusDto"];
+                };
+            };
+        };
+    };
+    VehicleNovaStatusController_downloadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
             };
         };
     };

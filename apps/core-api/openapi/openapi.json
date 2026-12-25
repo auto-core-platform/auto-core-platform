@@ -20850,6 +20850,140 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/nova-status": {
+      "get": {
+        "operationId": "VehicleNovaStatusController_get",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNovaStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "NoVA status and history of a stock car",
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleNovaStatusController_record",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RecordVehicleNovaStatusDto"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "description": "PDF, JPG or PNG, at most 10 MB; only with PAID"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNovaStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/nova-status/{entryId}/document": {
+      "get": {
+        "operationId": "VehicleNovaStatusController_downloadDocument",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/photos": {
       "get": {
         "operationId": "VehicleMediaController_list",
@@ -69650,6 +69784,11 @@
             "nullable": true,
             "maxLength": 100
           },
+          "contained_nova_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
+          },
           "inventory_role": {
             "type": "string",
             "enum": [
@@ -69766,6 +69905,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 100
+          },
+          "contained_nova_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
           },
           "inventory_role": {
             "type": "string",
@@ -71648,6 +71792,131 @@
         "required": [
           "amount",
           "category"
+        ]
+      },
+      "VehicleNovaEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PURCHASE",
+              "OWN_SALE",
+              "DEALER_REGISTRATION",
+              "MANUAL"
+            ],
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_filename": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "paid_on",
+          "amount",
+          "source",
+          "reason",
+          "document_filename",
+          "created_at",
+          "created_by_name"
+        ]
+      },
+      "VehicleNovaStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "entries": {
+            "description": "Newest first; the first entry is the current status.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleNovaEntryDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "entries"
+        ]
+      },
+      "RecordVehicleNovaStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "paid_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PURCHASE",
+              "OWN_SALE",
+              "DEALER_REGISTRATION",
+              "MANUAL"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "VehicleMediaDto": {

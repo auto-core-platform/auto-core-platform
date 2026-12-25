@@ -219,6 +219,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'VehiclePurchase',
   'VehicleSale',
   'VehicleLedgerEntry',
+  'VehicleNovaEntry',
   'VehicleMedia',
   'VehicleInspectionRecord',
   'PickerlContactLog',

@@ -369,5 +369,30 @@
     "en": "The payment is already cancelled.",
     "de": "Die Zahlung ist bereits storniert.",
     "public": true
+  },
+  "VEHICLE_NOVA_DATE_IN_FUTURE": {
+    "en": "The payment day must not be in the future.",
+    "de": "Der Zahltag darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_NOVA_DATE_INVALID": {
+    "en": "Enter a valid payment day.",
+    "de": "Geben Sie einen gültigen Zahltag ein.",
+    "public": true
+  },
+  "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
+    "en": "A document can only be added to a paid NoVA.",
+    "de": "Ein Beleg ist nur bei bezahlter NoVA möglich.",
+    "public": true
+  },
+  "VEHICLE_NOVA_PAID_DETAILS_REQUIRED": {
+    "en": "Day and source are required for a paid NoVA.",
+    "de": "Bei bezahlter NoVA sind Tag und Quelle erforderlich.",
+    "public": true
+  },
+  "VEHICLE_NOVA_REASON_REQUIRED": {
+    "en": "A reason is required for an exemption.",
+    "de": "Für eine Befreiung ist eine Begründung erforderlich.",
+    "public": true
   }
 }

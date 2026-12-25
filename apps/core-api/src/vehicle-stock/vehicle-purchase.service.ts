@@ -6,6 +6,11 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { assertPurchaseIdentityInput } from './vehicle-purchase.identity.js';
 import * as ops from './vehicle-purchase.helpers.js';
+import {
+  assertNovaSite,
+  recordPurchaseNova,
+} from './nova-status/vehicle-nova-status.helpers.js';
+import { findAuditActorId } from './vehicle-sale.audit.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 
@@ -39,6 +44,7 @@ export class VehiclePurchaseService {
   async create(dto: CreateVehiclePurchaseDto) {
     assertPurchaseIdentityInput(dto);
     const { tenantId, siteId } = await this.currentScope();
+    await this.assertContainedNovaAllowed(tenantId, siteId, dto);
     return ops.executeCreatePurchaseFlow({
       prisma: this.prisma,
       tenantId,
@@ -85,6 +91,11 @@ export class VehiclePurchaseService {
     const { tenantId, siteId } = await this.currentScope();
     const purchase = await this.findOne(id);
     assertNotTradeInKind(purchase.acquisition_kind, 'edited');
+    await this.assertContainedNovaAllowed(
+      tenantId,
+      dto.site_id ?? dto.siteId ?? siteId,
+      dto,
+    );
     return ops.executeDraftUpdateFlow({
       prisma: this.prisma,
       tenantContext: this.tenantContext,
@@ -98,16 +109,39 @@ export class VehiclePurchaseService {
 
   async receive(id: string, confirmStockDataOverwrite?: boolean) {
     const { tenantId, siteId } = await this.currentScope();
-    return this.prisma.$transaction((tx) =>
-      ops.executeReceivePurchaseTx({
+    return this.prisma.$transaction(async (tx) => {
+      const received = await ops.executeReceivePurchaseTx({
         tx,
         tenantId,
         siteId,
         id,
         confirmStockDataOverwrite,
         appendLedger: (params) => this.ledger.append(params, tx),
-      }),
-    );
+      });
+      // AUT-4568: informational only; the price, the cost basis and the margin VAT stay as they are.
+      if (received.contained_nova_amount != null && received.vehicle_id) {
+        await recordPurchaseNova({
+          tx,
+          tenantId,
+          siteId,
+          vehicleId: received.vehicle_id,
+          purchaseId: received.id,
+          amount: received.contained_nova_amount,
+          userId: await findAuditActorId(tx, this.tenantContext, tenantId),
+        });
+      }
+      return received;
+    });
+  }
+
+  /** Setting a contained NoVA needs an Austrian site; clearing it is always possible. */
+  private async assertContainedNovaAllowed(
+    tenantId: string,
+    siteId: string,
+    dto: { contained_nova_amount?: number | null },
+  ): Promise<void> {
+    if (dto.contained_nova_amount == null) return;
+    await assertNovaSite(this.prisma, tenantId, siteId);
   }
 
   async cancel(id: string) {
