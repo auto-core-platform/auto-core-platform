@@ -66,7 +66,7 @@ const BOOKINGS: [string, Run, unknown][] = [
   ['confirms a bank match', () => useConfirmBankTransaction(), { ...bank, invoiceId: 'inv-1' }],
   ['undoes a bank match', () => useUndoBankTransaction(), bank],
   ['confirms a return debit', () => useConfirmBankReturn(), { ...bank, originalTransactionId: 't-0' }],
-  ['reverses a vehicle sale', () => useReverseVehicleSale(), 'sale-1'],
+  ['reverses a vehicle sale', () => useReverseVehicleSale(), { id: 'sale-1' }],
 ]
 
 describe('every booking refreshes the open items (AUT-4203)', () => {

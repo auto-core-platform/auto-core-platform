@@ -3698,4 +3698,30 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
     });
   });
+
+  describe("open mechanic findings (AUT-4464)", () => {
+    afterEach(() => {
+      asMock(fetchWithAuth).mockReset();
+    });
+
+    it("names them in the billing area before the invoice is issued, without locking the draft", async () => {
+      asMock(fetchWithAuth).mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => ({
+          data: url.endsWith("/mechanic-findings")
+            ? [{ proposal_id: "p1", status: "PENDING", workshop_task_id: "task-1", finding_text: "Hitzeschild lose", media: [] }]
+            : [],
+        }),
+      }));
+      setupDefaultMocks(completedOrder);
+      completeCheckIn();
+      renderComponent();
+
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+
+      const billing = within(document.getElementById("order-checkout") as HTMLElement);
+      expect(await billing.findByTestId("open-findings-hint")).toHaveTextContent("Hitzeschild lose");
+      expect(billing.getByRole("button", { name: deWorkshop.checkoutSummary.createDraft })).toBeEnabled();
+    });
+  });
 });

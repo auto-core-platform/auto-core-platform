@@ -210,6 +210,12 @@
       "field_issues"
     ]
   },
+  "STAGING_TOTE_NONE_FREE": {
+    "en": "No staging tote is free. Empty one first.",
+    "de": "Kein Behälter ist frei. Bitte zuerst einen leeren.",
+    "public": true,
+    "params": []
+  },
   "STAGING_TOTE_OCCUPIED": {
     "en": "Staging tote occupied.",
     "de": "Der Behälter ist bereits von einem anderen Auftrag belegt. Bitte einen anderen wählen.",

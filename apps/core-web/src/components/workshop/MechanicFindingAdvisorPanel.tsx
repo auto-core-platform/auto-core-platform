@@ -48,6 +48,8 @@ function orderFindingsQuery(orderId: string | null | undefined) {
     queryKey: [...workshopKeys.detail(orderId ?? ''), 'mechanic-findings'],
     queryFn: () => fetchMechanicFindings(orderId as string),
     enabled: Boolean(orderId),
+    // Someone else may have answered in the meantime, and no realtime event says so (AUT-4464).
+    refetchOnMount: 'always' as const,
   }
 }
 

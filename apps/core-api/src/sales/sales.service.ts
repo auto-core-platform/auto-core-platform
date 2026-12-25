@@ -1,3 +1,4 @@
+import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
   Injectable,
@@ -46,6 +47,7 @@ export class SalesService {
     private readonly invoiceFinalization: InvoiceFinalizationService,
     private readonly siteContext: SiteContextService,
     private readonly invoiceReadScope: InvoiceReadScopeService,
+    private readonly eInvoiceIssuance: EInvoiceIssuanceService,
   ) {}
 
   createDraft(createInvoiceDto: CreateInvoiceDto): never {
@@ -172,12 +174,22 @@ export class SalesService {
     );
     assertInvoiceTotalNotNegative(invoice.total_gross);
 
-    const finalized = await this.prisma.$transaction(async (tx) =>
-      this.invoiceFinalization.finalizeInTransaction(tx, tenantId, invoice, {
-        override,
-        userRole: authUser?.role,
-        userId: authUser?.userId,
-      }),
+    const finalized = await this.eInvoiceIssuance.run(
+      this.eInvoiceIssuance.draftCandidate(tenantId, id, authorizedSiteIds),
+      (preflight) =>
+        this.prisma.$transaction(async (tx) =>
+          this.invoiceFinalization.finalizeInTransaction(
+            tx,
+            tenantId,
+            invoice,
+            {
+              override,
+              userRole: authUser?.role,
+              userId: authUser?.userId,
+            },
+            preflight,
+          ),
+        ),
     );
     return omitInvoiceSnapshot(finalized);
   }

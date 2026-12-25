@@ -1688,6 +1688,10 @@
     },
     "loadFailed": "Findings and photos not loaded. Reload the page."
   },
+  "openFindings": {
+    "heading": "Open findings",
+    "loadFailed": "Findings not checked. Please reload."
+  },
   "capacity": {
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",

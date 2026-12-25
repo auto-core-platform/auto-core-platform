@@ -28,8 +28,14 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
-import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
-import { VEHICLE_IDENTITY_RESET } from '../vehicle/vehicle-identity.util.js';
+import {
+  normalizePlate,
+  withPlateNormalized,
+} from '../vehicle/vehicle-plate.util.js';
+import {
+  VEHICLE_IDENTITY_RESET,
+  normalizeVehicleIdentityValue,
+} from '../vehicle/vehicle-identity.util.js';
 import { deactivateVehicleListingsOnSale } from '../vehicle/listing/vehicle-listing-sale-deactivate.js';
 import { Autoscout24DmsListingPushService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-listing-push.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
@@ -37,6 +43,7 @@ import { findAuditActorId } from './vehicle-sale.audit.js';
 import {
   VEHICLE_PURCHASE_REVERSAL_BLOCKED,
   findPurchaseReversalBlock,
+  findStockCycleBlock,
   type VehiclePurchaseReversalRuleCode,
 } from './vehicle-purchase.reversal.js';
 import { withoutReversed } from './vehicle-ledger-reversed.js';
@@ -119,34 +126,151 @@ export class VehiclePurchaseReversalService {
     reason: string,
   ): Promise<VehiclePurchaseReversalStatusDto> {
     const { tenantId, siteId } = await this.scope();
-    const stockCycle = await this.prisma.$transaction(async (tx) => {
-      const found = await this.load(tx, id, tenantId, siteId);
-      const persistedSiteId = assertPersistedSiteId(
-        found.site_id,
-        'Vehicle purchase site ownership is required',
-      );
-      await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
-      const purchase = await this.load(tx, id, tenantId, siteId);
-      const blocked = await this.findRuleBlock(tx, purchase, tenantId);
-      if (blocked) {
-        throw blockedException(blocked);
-      }
-      // Throws FISCAL_PERIOD_LOCKED; the counter booking itself is checked again by the ledger.
-      if (!isOpeningBalance(purchase)) {
-        await this.finance.validateTransactionDate(purchase.received_at!, tx);
-      }
-      await this.applyReversal(tx, purchase, tenantId, persistedSiteId, reason);
-      return { siteId: persistedSiteId, vehicleId: purchase.vehicle!.id };
-    });
+    const { plateNotRestored, ...stockCycle } = await this.prisma.$transaction(
+      async (tx) => {
+        const found = await this.load(tx, id, tenantId, siteId);
+        const persistedSiteId = assertPersistedSiteId(
+          found.site_id,
+          'Vehicle purchase site ownership is required',
+        );
+        await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
+        const purchase = await this.load(tx, id, tenantId, siteId);
+        const blocked = await this.findRuleBlock(tx, purchase, tenantId);
+        if (blocked) {
+          throw blockedException(blocked);
+        }
+        // Throws FISCAL_PERIOD_LOCKED; the counter booking itself is checked again by the ledger.
+        if (!isOpeningBalance(purchase)) {
+          await this.finance.validateTransactionDate(purchase.received_at!, tx);
+        }
+        return {
+          siteId: persistedSiteId,
+          vehicleId: purchase.vehicle!.id,
+          plateNotRestored: await this.applyReversal(
+            tx,
+            purchase,
+            tenantId,
+            persistedSiteId,
+            reason,
+          ),
+        };
+      },
+    );
+    await this.deactivateListing(tenantId, id, stockCycle);
+    const status = await this.getStatus(id);
+    return plateNotRestored ? { ...status, plateNotRestored } : status;
+  }
+
+  /**
+   * AUT-4418: why the car of a trade-in purchase cannot go back to the customer, or null. A purchase
+   * not yet received has no stock data, so nothing blocks it.
+   */
+  async findTradeInReturnBlock(
+    db: Db,
+    purchase: LoadedPurchase,
+    tenantId: string,
+  ): Promise<VehiclePurchaseReversalRuleCode | 'FISCAL_PERIOD_LOCKED' | null> {
+    if (purchase.status === VehiclePurchaseStatus.DRAFT) return null;
+    if (purchase.status !== VehiclePurchaseStatus.RECEIVED) {
+      return VEHICLE_PURCHASE_REVERSAL_BLOCKED.notReceived;
+    }
+    const salesSinceReceipt = await this.countSalesSinceReceipt(
+      db,
+      purchase,
+      tenantId,
+    );
+    return (
+      findStockCycleBlock({
+        received_at: purchase.received_at,
+        vehicle: purchase.vehicle,
+        salesSinceReceipt,
+      }) ?? (await this.findPeriodBlock(purchase))
+    );
+  }
+
+  /**
+   * AUT-4418: cancels a trade-in purchase inside the sale take-back. Returns the stock cycle whose
+   * marketplace listing must be deactivated after the commit, or null for a purchase never received.
+   */
+  async cancelTradeInTx(
+    tx: Prisma.TransactionClient,
+    purchase: LoadedPurchase,
+    tenantId: string,
+    reason: string,
+  ): Promise<{ siteId: string; vehicleId: string } | null> {
+    const siteId = assertPersistedSiteId(
+      purchase.site_id,
+      'Vehicle purchase site ownership is required',
+    );
+    if (purchase.status === VehiclePurchaseStatus.DRAFT) {
+      await this.cancelDraft(tx, purchase, tenantId, siteId, reason);
+      return null;
+    }
+    // The receipt period must be open, as for a direct purchase.
+    await this.finance.validateTransactionDate(purchase.received_at!, tx);
+    // The customer who traded the car in owns it again, also when the intake knew no earlier owner.
+    await this.applyReversal(
+      tx,
+      {
+        ...purchase,
+        previous_owner_customer_id:
+          purchase.previous_owner_customer_id ?? purchase.customer_id,
+      },
+      tenantId,
+      siteId,
+      reason,
+    );
+    return { siteId, vehicleId: purchase.vehicle!.id };
+  }
+
+  /** After the commit of a cancelled trade-in: takes its listing off the marketplace. */
+  async deactivateListing(
+    tenantId: string,
+    purchaseId: string,
+    stockCycle: { siteId: string; vehicleId: string },
+  ): Promise<void> {
     await this.autoscout24DmsPush
       .deactivateAfterVehicleSale({
         tenantId,
         siteId: stockCycle.siteId,
         vehicleId: stockCycle.vehicleId,
-        stockPurchaseId: id,
+        stockPurchaseId: purchaseId,
       })
       .catch(() => undefined);
-    return this.getStatus(id);
+  }
+
+  private async cancelDraft(
+    tx: Prisma.TransactionClient,
+    purchase: LoadedPurchase,
+    tenantId: string,
+    siteId: string,
+    reason: string,
+  ): Promise<void> {
+    const guarded = await tx.vehiclePurchase.updateMany({
+      where: {
+        id: purchase.id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: VehiclePurchaseStatus.DRAFT,
+      },
+      data: { status: VehiclePurchaseStatus.CANCELLED },
+    });
+    if (guarded.count === 0) {
+      throw blockedException(VEHICLE_PURCHASE_REVERSAL_BLOCKED.notReceived);
+    }
+    await this.auditService.recordTenantMutation(
+      {
+        entityType: 'VehiclePurchase',
+        entityId: purchase.id,
+        action: AuditLogAction.UPDATE,
+        actorUserId: await findAuditActorId(tx, this.tenantContext, tenantId),
+        source: this.requestContext.getSource() ?? 'API',
+        before: { status: VehiclePurchaseStatus.DRAFT },
+        after: { status: VehiclePurchaseStatus.CANCELLED, reason },
+        diff: { status: VehiclePurchaseStatus.CANCELLED },
+      },
+      tx,
+    );
   }
 
   private async scope() {
@@ -178,10 +302,32 @@ export class VehiclePurchaseReversalService {
     purchase: LoadedPurchase,
     tenantId: string,
   ): Promise<VehiclePurchaseReversalRuleCode | null> {
+    const salesSinceReceipt = await this.countSalesSinceReceipt(
+      db,
+      purchase,
+      tenantId,
+    );
+    return findPurchaseReversalBlock({
+      opening: isOpeningBalance(purchase)
+        ? await this.openingFacts(db, purchase, tenantId)
+        : undefined,
+      status: purchase.status,
+      acquisition_kind: purchase.acquisition_kind,
+      received_at: purchase.received_at,
+      vehicle: purchase.vehicle,
+      salesSinceReceipt,
+    });
+  }
+
+  private async countSalesSinceReceipt(
+    db: Db,
+    purchase: LoadedPurchase,
+    tenantId: string,
+  ): Promise<number> {
     // A moved vehicle can have been sold at another of the caller's sites.
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
     const vehicleId = purchase.vehicle_id ?? '';
-    const salesSinceReceipt = await db.vehicleSale.count({
+    return db.vehicleSale.count({
       where: {
         tenant_id: tenantId,
         site_id: { in: siteIds },
@@ -195,16 +341,6 @@ export class VehiclePurchaseReversalService {
             : (purchase.received_at ?? purchase.createdAt),
         },
       },
-    });
-    return findPurchaseReversalBlock({
-      opening: isOpeningBalance(purchase)
-        ? await this.openingFacts(db, purchase, tenantId)
-        : undefined,
-      status: purchase.status,
-      acquisition_kind: purchase.acquisition_kind,
-      received_at: purchase.received_at,
-      vehicle: purchase.vehicle,
-      salesSinceReceipt,
     });
   }
 
@@ -250,7 +386,7 @@ export class VehiclePurchaseReversalService {
     tenantId: string,
     siteId: string,
     reason: string,
-  ): Promise<void> {
+  ): Promise<string | null> {
     const vehicle = purchase.vehicle!;
     const guarded = await tx.vehiclePurchase.updateMany({
       where: {
@@ -271,6 +407,7 @@ export class VehiclePurchaseReversalService {
       vehicleId: vehicle.id,
       stockPurchaseId: purchase.id,
     });
+    const plate = await planPlateRestore(tx, tenantId, purchase);
     const removed = await tx.vehicle.updateMany({
       where: {
         id: vehicle.id,
@@ -285,8 +422,7 @@ export class VehiclePurchaseReversalService {
         stock_cost_basis: null,
         tax_scheme: null,
         location_id: null,
-        // The opening import did not write the plate; the car keeps the one of vehicles.csv.
-        ...(isOpeningBalance(purchase) ? {} : removedPlate(vehicle.plate)),
+        ...plate?.data,
       }),
     });
     if (removed.count === 0) {
@@ -314,11 +450,16 @@ export class VehiclePurchaseReversalService {
           status: VehiclePurchaseStatus.RECEIVED,
           plate: vehicle.plate,
         },
-        after: { status: VehiclePurchaseStatus.CANCELLED, reason },
+        after: {
+          status: VehiclePurchaseStatus.CANCELLED,
+          reason,
+          plate: plate?.data.plate,
+        },
         diff: { status: VehiclePurchaseStatus.CANCELLED },
       },
       tx,
     );
+    return plate?.taken ?? null;
   }
 
   /** The purchase row and every imported cost row, each by its own counter booking. */
@@ -404,13 +545,43 @@ export class VehiclePurchaseReversalService {
   }
 }
 
-function removedPlate(plate: string | null) {
-  // Removing a plate resets the identity derived from it, as every plate change does.
+/**
+ * The plate from before the receipt comes back, unless another car carries it by now: that car keeps it,
+ * this one stays without and the plate is reported (AUT-4446). A car first recorded by the purchase had none.
+ */
+async function planPlateRestore(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  purchase: LoadedPurchase,
+) {
+  // The opening import did not write the plate; the car keeps the one of vehicles.csv.
+  if (isOpeningBalance(purchase)) return null;
+  const vehicle = purchase.vehicle!;
+  const previousPlate = purchase.previous_plate;
+  const normalized = normalizePlate(previousPlate);
+  const holder = normalized
+    ? await tx.vehicle.findFirst({
+        where: {
+          tenant_id: tenantId,
+          id: { not: vehicle.id },
+          plate_normalized: normalized,
+        },
+        select: { id: true },
+      })
+    : null;
+  const plate = holder ? null : previousPlate;
+  // A changed plate resets the identity derived from it, as every plate change does.
+  const changed =
+    normalizeVehicleIdentityValue(vehicle.plate) !==
+    normalizeVehicleIdentityValue(plate);
   return {
-    plate: null,
-    ...(plate
-      ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
-      : {}),
+    taken: holder ? previousPlate : null,
+    data: {
+      plate,
+      ...(changed
+        ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
+        : {}),
+    },
   };
 }
 

@@ -33,6 +33,9 @@ import {
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
+import type { VehicleSaleTradeInChoice } from './dto/reverse-vehicle-sale.dto.js';
+import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
 import { taxPurchasePriceOfSale } from './vehicle-cost.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
@@ -47,8 +50,6 @@ const BLOCKED_MESSAGES: Record<VehicleSaleReversalBlockedCode, string> = {
     'Only an invoiced vehicle sale can be reversed.',
   VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED:
     'The sale invoice is not fully credited.',
-  VEHICLE_SALE_REVERSAL_TRADE_IN:
-    'A sale with a trade-in cannot be reversed automatically.',
   VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK:
     'The vehicle was not sold from margin-scheme stock with a known cost basis.',
   VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD:
@@ -66,6 +67,7 @@ export class VehicleSaleReversalService {
   private readonly ledger: VehicleLedgerService;
   private readonly auditService: AuditService;
   private readonly requestContext: RequestContextService;
+  private readonly tradeInReturn: VehicleSaleTradeInReturnService;
 
   // Fields are assigned in the body: cohesion analysis counts parameter-property constructors separately.
   constructor(
@@ -75,6 +77,7 @@ export class VehicleSaleReversalService {
     ledger: VehicleLedgerService,
     auditService: AuditService,
     requestContext: RequestContextService,
+    tradeInReturn: VehicleSaleTradeInReturnService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -82,6 +85,7 @@ export class VehicleSaleReversalService {
     this.ledger = ledger;
     this.auditService = auditService;
     this.requestContext = requestContext;
+    this.tradeInReturn = tradeInReturn;
   }
 
   async getStatus(id: string): Promise<VehicleSaleReversalStatus> {
@@ -90,15 +94,22 @@ export class VehicleSaleReversalService {
     return this.evaluate(this.prisma, id, tenantId, siteIds);
   }
 
-  async reverse(id: string): Promise<VehicleSaleReversalStatus> {
+  async reverse(
+    id: string,
+    tradeInChoice: VehicleSaleTradeInChoice = 'KEEP',
+  ): Promise<VehicleSaleReversalStatus> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
-    await this.prisma.$transaction(async (tx) => {
+    const afterCommit = await this.prisma.$transaction(async (tx) => {
       const found = await this.loadSale(tx, id, tenantId, siteIds);
       const siteId = assertPersistedSiteId(
         found.site_id,
         'Vehicle sale site ownership is required',
       );
+      const returnsCar =
+        tradeInChoice === 'RETURN' && found.trade_in_purchase_id !== null;
+      // Same lock order as a credit payout, which must not use the trade-in value meanwhile.
+      if (returnsCar) await lockFinanceSettings(tx, tenantId);
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const current = await this.evaluate(tx, id, tenantId, siteIds);
       if (current.blockedCode) {
@@ -107,8 +118,12 @@ export class VehicleSaleReversalService {
           message: BLOCKED_MESSAGES[current.blockedCode],
         });
       }
-      await this.applyReversal(tx, found, tenantId, siteId);
+      await this.applyReversal(tx, found, tenantId, siteId, tradeInChoice);
+      return returnsCar
+        ? this.tradeInReturn.returnCarTx(tx, found, tenantId, siteIds)
+        : null;
     });
+    await afterCommit?.();
     return this.getStatus(id);
   }
 
@@ -117,6 +132,7 @@ export class VehicleSaleReversalService {
     sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
     tenantId: string,
     siteId: string,
+    tradeInChoice: VehicleSaleTradeInChoice,
   ): Promise<void> {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {
       id: sale.id,
@@ -187,6 +203,15 @@ export class VehicleSaleReversalService {
       tx,
     );
     await this.carryBackIntoStock(tx, sale, purchasePrice, takenBackAt);
+    await this.recordReversalAudit(tx, sale, tenantId, tradeInChoice);
+  }
+
+  private async recordReversalAudit(
+    tx: Prisma.TransactionClient,
+    sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
+    tenantId: string,
+    tradeInChoice: VehicleSaleTradeInChoice,
+  ): Promise<void> {
     await this.auditService.recordTenantMutation(
       {
         entityType: 'VehicleSale',
@@ -199,6 +224,7 @@ export class VehicleSaleReversalService {
           status: VehicleSaleStatus.REVERSED,
           stock_cost_basis: sale.cost_basis_snapshot?.toFixed(2) ?? null,
           input_vat: sale.input_vat_snapshot?.toFixed(2) ?? null,
+          ...(sale.trade_in_purchase_id ? { trade_in: tradeInChoice } : {}),
         },
         diff: { status: VehicleSaleStatus.REVERSED },
       },
@@ -312,7 +338,6 @@ export class VehicleSaleReversalService {
     const blockedCode = findReversalBlock({
       status: sale.status,
       customer_id: sale.customer_id,
-      trade_in_purchase_id: sale.trade_in_purchase_id,
       inventory_role_snapshot: sale.inventory_role_snapshot,
       cost_basis_snapshot: sale.cost_basis_snapshot,
       invoiceTotalNet: sale.invoice?.[amount] ?? null,
@@ -328,6 +353,7 @@ export class VehicleSaleReversalService {
       status: sale.status,
       eligible: blockedCode === null,
       blockedCode,
+      tradeIn: await this.tradeInReturn.describe(db, sale, tenantId, siteIds),
     };
   }
 }

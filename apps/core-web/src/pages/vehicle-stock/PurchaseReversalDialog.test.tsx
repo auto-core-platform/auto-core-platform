@@ -18,4 +18,13 @@ describe('PurchaseReversalDialog (AUT-3576)', () => {
     expect(screen.getByRole('button', { name: texts.confirm })).toBeEnabled()
     expect(screen.queryByText(texts.draftIncomplete) !== null).toBe(disabled)
   })
+  it('names in its info hint what comes back and what keeps the purchase values (AUT-4446)', () => {
+    render(<PurchaseReversalDialog open pending={false} canCorrect onOpenChange={vi.fn()} onSubmit={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: texts.hintLabel }))
+
+    const hint = screen.getByText(texts.consequences)
+    for (const word of ['Halter', 'Kennzeichen', 'Kilometerstand', 'Farbe', 'Schlüsselnummer', 'behalten die Werte des Ankaufs']) {
+      expect(hint).toHaveTextContent(word)
+    }
+  })
 })

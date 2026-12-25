@@ -21482,6 +21482,8 @@ export interface components {
             eligible: boolean;
             /** @enum {string|null} */
             blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
+            /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
+            plateNotRestored?: string;
         };
         ReverseVehiclePurchaseDto: {
             /** @description Why the purchase is cancelled. */
@@ -21554,6 +21556,11 @@ export interface components {
         };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
+        VehicleSaleTradeInReturnDto: {
+            vehicleLabel: string;
+            /** @enum {string|null} */
+            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+        };
         VehicleSaleReversalStatusDto: {
             saleId: string;
             saleNumber: string;
@@ -21561,7 +21568,16 @@ export interface components {
             status: components["schemas"]["VehicleSaleStatus"];
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_TRADE_IN" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
+            blockedCode: "VEHICLE_SALE_REVERSAL_NOT_INVOICED" | "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED" | "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK" | "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD" | null;
+            tradeIn: components["schemas"]["VehicleSaleTradeInReturnDto"] | null;
+        };
+        ReverseVehicleSaleDto: {
+            /**
+             * @description What happens to the traded-in car; ignored without a trade-in (AUT-4418).
+             * @default KEEP
+             * @enum {string}
+             */
+            trade_in: "KEEP" | "RETURN";
         };
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
@@ -40871,7 +40887,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseVehicleSaleDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
