@@ -531,6 +531,7 @@
     "IMPORT_MODEL_REQUIRED": "Das Fahrzeugmodell fehlt. Bitte ergänzen Sie es in dieser Zeile.",
     "IMPORT_NATURAL_KEY_CONFLICT": "Ein Eintrag mit denselben Angaben ist bereits vorhanden. Bitte prüfen Sie doppelte Zeilen und bestehende Fahrzeugdaten.",
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": "Die Datei ist älter als die aktuellen offenen Posten. Bitte bestätigen Sie das Ersetzen.",
+    "IMPORT_OPENING_OTHER_CUTOVER_DATE": "Für dieses Teil und diesen Lagerplatz gibt es schon einen Anfangsbestand vom {{date}}. Bitte zuerst ausbuchen.",
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": "Möglicher Doppelbeleg, siehe Zeile {{row}}.",
     "IMPORT_OPEN_ITEM_SNAPSHOT_HAS_ERRORS": "Der Stand enthält fehlerhafte Zeilen und wird nicht übernommen. Korrigieren Sie die Datei und spielen Sie sie ganz neu ein.",
     "IMPORT_ORDER_CANCELLED_IN_ACP": "Der übernommene Auftrag wurde in ACP storniert und wird nicht erneut übernommen. Dafür gibt es die Importoption „stornierte Aufträge erneut übernehmen“.",

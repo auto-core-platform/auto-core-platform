@@ -412,6 +412,15 @@
     "public": true,
     "note": "AUT-2261: was public only by a prefix rule and never allowlisted, so clients saw HTTP_<status>."
   },
+  "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
+    "en": "This part and location already have an opening stock of {{date}}. Book it out first.",
+    "de": "Für dieses Teil und diesen Lagerplatz gibt es schon einen Anfangsbestand vom {{date}}. Bitte zuerst ausbuchen.",
+    "public": true,
+    "params": [
+      "date"
+    ],
+    "note": "AUT-4482: opening stock row while an opening of another cutover date is still in stock."
+  },
   "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
     "en": "Possible duplicate document, see row {{row}}.",
     "de": "Möglicher Doppelbeleg, siehe Zeile {{row}}.",

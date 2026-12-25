@@ -26710,6 +26710,10 @@ export interface components {
             control: string | null;
             difference: string | null;
         };
+        ImportOpeningOtherDateDto: {
+            rows: number;
+            cutover_dates: string[];
+        };
         ImportDocumentTotalsAmountsDto: {
             row_count: number;
             /** @description Net total (two decimals; signed for a difference). */
@@ -26805,6 +26809,8 @@ export interface components {
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
             supplier_offer_only?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
+            /** @description Stock opening dry run: rows refused because an opening of another cutover date is still in stock. */
+            opening_other_date?: components["schemas"]["ImportOpeningOtherDateDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
             open_orders?: components["schemas"]["ImportOpenOrderCheckDto"];

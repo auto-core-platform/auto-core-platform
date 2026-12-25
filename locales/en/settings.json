@@ -2786,7 +2786,8 @@
         "skip": "Skip: {{value}}",
         "error": "Error: {{value}}",
         "partPrices": "Part prices change: {{value}}",
-        "offerOnly": "Supplier offer only: {{value}}"
+        "offerOnly": "Supplier offer only: {{value}}",
+        "openingOtherDate": "Opening stock of {{dates}} exists. Rows: {{value}}"
       },
       "customFields": {
         "title": "Mapped custom fields",
