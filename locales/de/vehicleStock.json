@@ -890,7 +890,8 @@
     "save": {
       "saving": "Wird gespeichert…",
       "saved": "Gespeichert",
-      "error": "Nicht gespeichert"
+      "error": "Nicht gespeichert",
+      "incomplete": "Nicht gespeichert: Angaben prüfen"
     },
     "columns": {
       "number": "Nummer",

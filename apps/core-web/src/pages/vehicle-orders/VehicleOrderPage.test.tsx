@@ -128,6 +128,17 @@ describe('VehicleOrderPage (AUT-4544)', () => {
     expect(mocks.update.mock.invocationCallOrder[0]).toBeLessThan(mocks.markOrdered.mock.invocationCallOrder[0])
   })
 
+  it('WHEN a required field is emptied THEN it says so and "ordered" does not run on the old values', async () => {
+    mocks.order = order({ vendor_id: 'vendor-1' })
+    open('o-1')
+    fireEvent.change(await screen.findByLabelText('orders.fields.model'), { target: { value: '' } })
+    expect(screen.getByRole('status')).toHaveTextContent('orders.save.incomplete')
+    fireEvent.click(screen.getByRole('button', { name: 'orders.markOrdered' }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.markOrdered).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
   it('WHEN a promised date is changed THEN a reason is needed before it saves', async () => {
     mocks.order = order()
     open('o-1')

@@ -40,7 +40,10 @@ export function useVehicleOrderAutosave(options: Options) {
   const save = useCallback(async () => {
     const { payload, enabled, orderId, onCreated } = latest.current
     const serialized = JSON.stringify(payload)
-    if (!enabled || !payload || serialized === stored.current) return true
+    if (!enabled) return true
+    // Incomplete input cannot be stored, so an action must not run on the older values.
+    if (!payload) return false
+    if (serialized === stored.current) return true
     setStatus('saving')
     failed.current = null
     try {

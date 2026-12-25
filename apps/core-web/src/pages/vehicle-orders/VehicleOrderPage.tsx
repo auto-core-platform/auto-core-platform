@@ -145,7 +145,7 @@ function OrderHeader({
       badge={order ? <VehicleOrderBadges order={order} /> : undefined}
       description={
         <span role="status" aria-live="polite">
-          {saveStatus === 'idle' ? null : t(`orders.save.${saveStatus as 'saving' | 'saved' | 'error'}`)}
+          {saveStatus === 'idle' ? null : t(`orders.save.${saveStatus as 'saving' | 'saved' | 'error' | 'incomplete'}`)}
         </span>
       }
       leading={
@@ -217,7 +217,11 @@ function OrderEditor({ orderId, editorKey }: { orderId: string; editorKey: strin
   const disabled = !editable
   return (
     <div className="space-y-4">
-      <OrderHeader order={order} state={state} saveStatus={autosave.status} />
+      <OrderHeader
+        order={order}
+        state={state}
+        saveStatus={editable && !vehicleOrderPayload(form, seesExpectedPrice) ? 'incomplete' : autosave.status}
+      />
       <CancelReason order={order} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">

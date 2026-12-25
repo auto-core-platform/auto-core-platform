@@ -890,7 +890,8 @@
     "save": {
       "saving": "Saving…",
       "saved": "Saved",
-      "error": "Not saved"
+      "error": "Not saved",
+      "incomplete": "Not saved: check the fields"
     },
     "columns": {
       "number": "Number",
