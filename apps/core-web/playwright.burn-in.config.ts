@@ -8,6 +8,7 @@ import baseConfig from './playwright.config'
 export default defineConfig(baseConfig, {
   // Swaps '@playwright/test' for e2e-burn-in/throttled-test.ts, which slows the page down and records unmocked /api requests.
   tsconfig: './tsconfig.burn-in.json',
+  // In CI, run-burn-in.mjs splits the ten runs into parts and gives each a shorter time limit.
   repeatEach: 10,
   retries: 0,
   // Twice the normal limits, so that a slow but correct test passes. A one-off check fails no matter how long the limits are.

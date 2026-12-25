@@ -2,7 +2,7 @@ import type { Reporter, TestCase, TestModule } from 'vitest/node'
 
 /** Read by tools/flaky-report-lib.mjs from the CI job log. Keep both in step. */
 const PREFIX = 'vitest-flaky-report: '
-const PROJECT = 'web'
+const PROJECTS = ['web', 'web-forks']
 const ERROR_LENGTH = 240
 
 type Result = Pick<TestCase, 'fullName'> & {
@@ -16,7 +16,7 @@ type Result = Pick<TestCase, 'fullName'> & {
 export function describeTest(test: Result): string | null {
   const { state, errors } = test.result()
   const flaky = test.diagnostic()?.flaky === true
-  if (test.project.name !== PROJECT || (state !== 'failed' && !flaky)) return null
+  if (!PROJECTS.includes(test.project.name) || (state !== 'failed' && !flaky)) return null
   // Spread into characters, so that the cut never splits an emoji: GitHub rejects half of one.
   const error = [...(errors?.[0]?.message ?? '').trim().split('\n')[0]].slice(0, ERROR_LENGTH).join('')
   return PREFIX + JSON.stringify({ file: test.module.relativeModuleId, title: test.fullName, outcome: flaky ? 'flaky' : 'failed', error })
@@ -25,7 +25,7 @@ export function describeTest(test: Result): string | null {
 /** Writes the tests that a retry would hide into the log, for the daily flaky test report (.github/workflows/flaky-report.yaml). */
 export const flakyReporter: Reporter = {
   onTestRunEnd(modules, _errors, reason) {
-    const own = modules.filter((module) => module.project.name === PROJECT)
+    const own = modules.filter((module) => PROJECTS.includes(module.project.name))
     if (own.length === 0) return
     for (const module of own) {
       for (const test of module.children.allTests()) {

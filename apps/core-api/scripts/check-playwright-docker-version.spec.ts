@@ -168,7 +168,7 @@ describe('Production image version pins (AUT-167)', () => {
       ),
     ].map((match) => match[1]);
 
-    // frontend-e2e and backend-e2e
+    // frontend-e2e and backend-e2e-browser
     expect(tags).toHaveLength(2);
     for (const tag of tags) {
       expect(tag).toBe(readPlaywrightVersionFromLockfile());
