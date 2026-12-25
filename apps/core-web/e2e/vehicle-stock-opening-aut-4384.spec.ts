@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockFinanceSettings } from './utils/mock-factories'
@@ -98,6 +98,12 @@ async function openDryRun(page: Page) {
   const route = (path: string, body: unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (r) => r.fulfill(json(body)))
   await route('/api/finance/settings', createMockFinanceSettings())
+  await route('/api/imports/entity-types', [])
+  await route('/api/margin-rules/threshold', { threshold_percent: null })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (r) =>
+    r.fulfill(json({ data: [], meta: { page: 1, pageSize: 100, totalCount: 0, pageCount: 0, hasMore: false } })),
+  )
+  await mockScopeContextHandshake(page)
   await route('/api/imports/sources', {
     data: [
       {
@@ -115,7 +121,7 @@ async function openDryRun(page: Page) {
     fields: [],
     csv: `${headers}\n`,
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/mapping-profiles?*'), (r) => r.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/mapping-profiles'), (r) => r.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (r) =>
     r.request().method() === 'POST' ? r.fulfill(json(job, 201)) : r.fallback(),
   )
