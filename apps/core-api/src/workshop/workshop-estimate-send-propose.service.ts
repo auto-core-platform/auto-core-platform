@@ -1,3 +1,4 @@
+import { discountDigestFields } from '../invoices/discount-digest.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { createHash } from 'node:crypto';
 import {
@@ -7,6 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  DiscountType,
   Prisma,
   WorkshopEstimateStatus,
   WorkshopLineItemType,
@@ -632,6 +634,8 @@ export class WorkshopEstimateSendProposeService {
       unit_price: Prisma.Decimal;
       gross_unit_price?: Prisma.Decimal | null;
       tax_rate?: Prisma.Decimal | null;
+      line_discount_type?: DiscountType | null;
+      line_discount_value?: Prisma.Decimal | null;
     }>,
     shopSupplies: ShopSuppliesSettings | null,
     taxRates: string[],
@@ -645,6 +649,7 @@ export class WorkshopEstimateSendProposeService {
       unit_price: line.unit_price.toString(),
       gross_unit_price: line.gross_unit_price?.toString() ?? null,
       tax_rate: line.tax_rate?.toString() ?? null,
+      ...discountDigestFields(line),
     }));
     const supplies = shopSupplies && {
       percent: shopSupplies.percent.toString(),

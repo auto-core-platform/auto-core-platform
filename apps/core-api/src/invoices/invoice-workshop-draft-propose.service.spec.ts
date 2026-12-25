@@ -1,4 +1,10 @@
-import { CostBearer, WorkshopOrderPurpose } from '@prisma/client';
+import {
+  CostBearer,
+  DiscountType,
+  Prisma,
+  WorkshopLineItemType,
+  WorkshopOrderPurpose,
+} from '@prisma/client';
 import { InvoiceWorkshopDraftProposeService } from './invoice-workshop-draft-propose.service.js';
 import { proposeInvoiceDraftFromOrderInputSchema } from './invoice-workshop-draft-propose.schema.js';
 
@@ -58,5 +64,48 @@ describe('InvoiceWorkshopDraftProposeService split invoicing guard (AUT-640)', (
     ).rejects.toMatchObject({
       response: { code: 'SPLIT_INVOICING_USE_APP' },
     });
+  });
+});
+
+describe('InvoiceWorkshopDraftProposeService lines digest (AUT-4354)', () => {
+  const service = new InvoiceWorkshopDraftProposeService(
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  const digestOf = (percent?: number): string => {
+    const order = {
+      tasks: [
+        {
+          id: 'task-1',
+          line_items: [
+            {
+              id: 'line-1',
+              type: WorkshopLineItemType.PART,
+              description: 'Brake pad',
+              quantity: 1,
+              unit_price: 100,
+              tax_rate: 20,
+              ...(percent === undefined
+                ? {}
+                : {
+                    line_discount_type: DiscountType.PERCENTAGE,
+                    line_discount_value: percent,
+                  }),
+            },
+          ],
+        },
+      ],
+    };
+    return service['digestBillableLines'](order as never, 'tenant-1', null, {
+      countryRate: new Prisma.Decimal(20),
+    } as never);
+  };
+
+  it('changes the digest when only the line discount changes', () => {
+    expect(digestOf(50)).not.toBe(digestOf(10));
+    expect(digestOf(0)).not.toBe(digestOf(10));
+    expect(digestOf(0)).toBe(digestOf());
   });
 });
