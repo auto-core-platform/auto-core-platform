@@ -341,6 +341,15 @@ describe('STANDARD invoice to CII (AUT-4293)', () => {
     );
   });
 
+  it('stops on a trade-in part payment instead of overstating the amount due', () => {
+    const input = invoiceInput(zugferd);
+    input.snapshot = {
+      ...input.snapshot,
+      in_kind_offset: { description: 'Inzahlungnahme', amount: '100.00' },
+    };
+    expect(reasonOf(input)).toBe('UNSUPPORTED_PAYMENT');
+  });
+
   it('stops on an electronic address with an unknown scheme', () => {
     const input = invoiceInput(zugferd);
     input.facts = {

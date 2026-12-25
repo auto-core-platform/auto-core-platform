@@ -117,6 +117,13 @@ export type EInvoiceStandardInvoiceInput = {
 const text = (value: string | null | undefined) => value?.trim() || null;
 
 function assertTaxCase({ snapshot }: EInvoiceStandardInvoiceInput): void {
+  // AUT-3583: a trade-in lowers the amount due, and its e-invoice mapping is not approved.
+  if (snapshot.in_kind_offset) {
+    throw new EInvoiceMappingError(
+      'UNSUPPORTED_PAYMENT',
+      'A trade-in taken as part payment cannot be written yet.',
+    );
+  }
   if (
     snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME ||
     snapshot.margin !== undefined

@@ -4,6 +4,7 @@ export type EInvoiceMappingReason =
   | 'UNIT_PRECISION'
   | 'MARGIN_SCHEME'
   | 'UNSUPPORTED_TAX_CASE'
+  | 'UNSUPPORTED_PAYMENT'
   | 'AMOUNT_MISMATCH'
   | 'MISSING_FACTS'
   | 'INVALID_TEXT';
