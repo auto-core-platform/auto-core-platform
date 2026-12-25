@@ -52,6 +52,11 @@ describe('buildPdfTaskUrl', () => {
       'ev-1',
       'https://app.example.com/api/tyre-sets/events/ev-1/receipt/worker',
     ],
+    [
+      'e-invoice-hybrid',
+      'doc-1',
+      'https://app.example.com/api/e-invoices/doc-1/hybrid/worker',
+    ],
   ] as const)(
     'builds the worker URL for %s without a trailing slash on the base',
     (kind, resourceId, expected) => {
@@ -63,10 +68,18 @@ describe('buildPdfTaskUrl', () => {
 
   it('refuses warranty-claim URLs without an explicit workerRelativePath', () => {
     expect(() =>
-      buildPdfTaskUrl('https://app.example.com/api', 'warranty-claim', 'claim-1'),
+      buildPdfTaskUrl(
+        'https://app.example.com/api',
+        'warranty-claim',
+        'claim-1',
+      ),
     ).toThrow(InternalServerErrorException);
     expect(() =>
-      buildPdfTaskUrl('https://app.example.com/api', 'warranty-claim', 'claim-1'),
+      buildPdfTaskUrl(
+        'https://app.example.com/api',
+        'warranty-claim',
+        'claim-1',
+      ),
     ).toThrow(
       'Warranty claim PDF tasks require workerRelativePath (workshop order id)',
     );
