@@ -4821,6 +4821,13 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_QUANTITY_UNBILLED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "unbilledLines"
+      ]
+    },
     "SALES_ORDER_STALE": {
       "public": true,
       "params": [

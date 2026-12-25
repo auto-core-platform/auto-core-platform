@@ -15658,9 +15658,11 @@ export interface components {
              */
             expectedUpdatedAt?: string;
         };
-        CustomerBlockOverrideDto: {
+        FinalizeInvoiceDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+            /** @description Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED. */
+            dropUnbilledQuantity?: boolean;
         };
         BillableOrderDto: {
             id: string;
@@ -15957,6 +15959,10 @@ export interface components {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
+        };
+        CustomerBlockOverrideDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -33793,7 +33799,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+                "application/json": components["schemas"]["FinalizeInvoiceDto"];
             };
         };
         responses: {

@@ -6138,7 +6138,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerBlockOverrideDto"
+                "$ref": "#/components/schemas/FinalizeInvoiceDto"
               }
             }
           }
@@ -49404,7 +49404,7 @@
           "items"
         ]
       },
-      "CustomerBlockOverrideDto": {
+      "FinalizeInvoiceDto": {
         "type": "object",
         "properties": {
           "overrideCustomerBlock": {
@@ -49413,6 +49413,10 @@
           "blockOverrideReason": {
             "type": "string",
             "maxLength": 500
+          },
+          "dropUnbilledQuantity": {
+            "type": "boolean",
+            "description": "Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED."
           }
         }
       },
@@ -50232,6 +50236,18 @@
             "items": {
               "$ref": "#/components/schemas/UpdateInvoiceDiscountLineDto"
             }
+          }
+        }
+      },
+      "CustomerBlockOverrideDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
           }
         }
       },

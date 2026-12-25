@@ -89,12 +89,15 @@ describe('InvoiceFinalizationService', () => {
     }),
   } as never;
 
+  const defaultAudit = { recordTenantMutation: jest.fn() };
+
   beforeEach(() => {
     service = new InvoiceFinalizationService(
       atpService,
       snapshotCommit,
       inventoryValuationService,
       stockMoveService,
+      defaultAudit as never,
     );
     jest.clearAllMocks();
     tx.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
@@ -607,6 +610,90 @@ describe('InvoiceFinalizationService', () => {
           }),
         }),
         tx,
+      );
+    });
+  });
+
+  describe('AUT-4437: unbilled order quantity', () => {
+    const invoice = {
+      id: 'inv-1',
+      sales_order_id: 'so-1',
+      status: InvoiceStatus.DRAFT,
+      items: [],
+    } as never;
+
+    beforeEach(() => {
+      tx.invoice.findFirst.mockReset();
+      tx.invoice.findFirst
+        .mockResolvedValueOnce({
+          id: 'inv-1',
+          status: InvoiceStatus.DRAFT,
+          items: [],
+          customer: { id: 'customer-1' },
+          vehicle: null,
+        })
+        .mockResolvedValueOnce({
+          id: 'inv-1',
+          status: InvoiceStatus.FINALIZED,
+          items: [],
+          customer: { id: 'customer-1' },
+        });
+      tx.invoice.updateMany.mockResolvedValue({ count: 1 });
+      tx.salesOrder.findFirst.mockResolvedValue({
+        status: SalesOrderStatus.COMPLETED,
+      });
+      tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+      // The invoice has no line, so the whole order line is missing.
+      tx.salesOrderItem.findMany.mockResolvedValue([
+        {
+          catalog_item_id: null,
+          description: 'Delivery',
+          quantity: new Prisma.Decimal(2),
+          unit_price: new Prisma.Decimal(25),
+          catalog_item: null,
+        },
+      ]);
+    });
+
+    afterEach(() => {
+      tx.salesOrderItem.findMany.mockResolvedValue([]);
+    });
+
+    it('refuses before a number is allocated when the drop is not confirmed', async () => {
+      await expect(
+        service.finalizeInTransaction(tx as never, 'tenant-1', invoice),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'SALES_ORDER_QUANTITY_UNBILLED',
+          unbilledLines: [expect.objectContaining({ missing: '2' })],
+        },
+      });
+      expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+      expect(tx.salesOrder.updateMany).not.toHaveBeenCalled();
+      expect(defaultAudit.recordTenantMutation).not.toHaveBeenCalled();
+    });
+
+    it('issues and writes the choice to the audit log when the drop is confirmed', async () => {
+      await service.finalizeInTransaction(tx as never, 'tenant-1', invoice, {
+        dropUnbilledQuantity: true,
+      });
+
+      expect(defaultAudit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'SalesOrder',
+          entityId: 'so-1',
+          source: 'sales_order_unbilled_dropped',
+          after: expect.objectContaining({
+            invoice_id: 'inv-1',
+            dropped_quantities: [expect.objectContaining({ missing: '2' })],
+          }),
+        }),
+        tx,
+      );
+      expect(tx.salesOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: SalesOrderStatus.INVOICED },
+        }),
       );
     });
   });
