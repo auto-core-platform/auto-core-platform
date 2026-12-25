@@ -154,4 +154,33 @@ describe('vehicle purchase payables (AUT-4417)', () => {
         expect(await screen.findByRole('button', { name: 'Vertrag hochladen' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Zahlung erfassen' })).not.toBeInTheDocument()
     })
+
+    it('opens the signed contract of a purchase that has one', async () => {
+        const createObjectURL = vi.fn(() => 'blob:contract')
+        vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }))
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+        serve(page([row]), { ...detail, has_contract: true })
+        open()
+        fireEvent.click(await screen.findByRole('button', { name: 'Vertrag öffnen' }))
+        await waitFor(() => expect(click).toHaveBeenCalled())
+        expect(mocks.fetch).toHaveBeenCalledWith('/api/vehicle-purchase-payables/p1/contract', expect.anything())
+        expect(createObjectURL).toHaveBeenCalled()
+        click.mockRestore()
+    })
+
+    it('offers no contract link without a contract', async () => {
+        open()
+        expect(await screen.findByRole('button', { name: 'Vertrag hochladen' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Vertrag öffnen' })).not.toBeInTheDocument()
+    })
+
+    it('uploads the chosen contract file', async () => {
+        open()
+        const file = new File(['%PDF'], 'Kaufvertrag.pdf', { type: 'application/pdf' })
+        fireEvent.change(await screen.findByLabelText('Vertragsdatei'), { target: { files: [file] } })
+        await waitFor(() => expect(posted()).toHaveLength(1))
+        const [url, init] = posted()[0]
+        expect(url).toBe('/api/vehicle-purchase-payables/p1/contract')
+        expect((init.body as FormData).get('file')).toMatchObject({ name: 'Kaufvertrag.pdf' })
+    })
 })

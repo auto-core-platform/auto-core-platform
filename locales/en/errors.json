@@ -1008,6 +1008,7 @@
     "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": "The unit price must not be negative.",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": "Price too high (max. {{max}}).",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": "The price can have at most 2 decimal places.",
+    "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": "This invoice is vehicle purchase {{purchaseNumber}}, already paid or exported. Do not post it again.",
     "PURCHASE_NUMBER_UNWRITABLE": "The vendor invoice number cannot be written to the export file.",
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
     "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": "Only sent purchase orders can be cancelled. Delete a draft instead.",

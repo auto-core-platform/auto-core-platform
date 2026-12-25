@@ -4332,6 +4332,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
+      "public": true,
+      "params": [
+        "purchaseNumber"
+      ]
+    },
     "PURCHASE_NUMBER_UNWRITABLE": {
       "public": false,
       "params": []

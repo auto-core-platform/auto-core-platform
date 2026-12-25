@@ -1008,6 +1008,7 @@
     "PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE": "Der Stückpreis darf nicht negativ sein.",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE": "Preis zu hoch (max. {{max}}).",
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": "Der Preis darf höchstens 2 Nachkommastellen haben.",
+    "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": "Diese Rechnung ist der Fahrzeugankauf {{purchaseNumber}} und bereits bezahlt oder exportiert. Nicht erneut buchen.",
     "PURCHASE_NUMBER_UNWRITABLE": "Die Rechnungsnummer des Lieferanten kann nicht in die Exportdatei geschrieben werden.",
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Diese Bestellung ist storniert und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung an.",
     "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": "Nur gesendete Bestellungen lassen sich stornieren. Einen Entwurf löschen Sie.",

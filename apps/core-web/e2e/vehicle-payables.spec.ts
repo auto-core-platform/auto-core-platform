@@ -45,6 +45,7 @@ test('a private vehicle purchase can be opened and paid from the payables page',
   const line = page.getByRole('link', { name: /Erika Muster/ })
   await expect(line).toContainText('8.500,00')
   await expectNoPageScroll(page)
+  await testInfo.attach('vehicle-payables-list-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   await line.click()
 
   const dialog = page.getByRole('dialog')

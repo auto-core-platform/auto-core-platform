@@ -1,6 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 import { Prisma } from '@prisma/client';
-import { DATEV_ALLOCATION_RULES } from './accounting-export-allocation-rules.js';
+import {
+  allocationRulesForProfile,
+  DATEV_ALLOCATION_RULES,
+} from './accounting-export-allocation-rules.js';
 import {
   buildVehicleOffsetCandidate,
   buildVehiclePurchaseCandidate,
@@ -8,6 +11,8 @@ import {
   type ExportVehicleOffset,
   type ExportVehiclePurchase,
 } from './accounting-export-vehicle-purchases.js';
+import { RZL_BOOKING_COLUMNS } from './rzl-format.constants.js';
+import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
 
 const rules = {
   ...DATEV_ALLOCATION_RULES,
@@ -86,8 +91,60 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
     );
     expect(candidate.kind).toBe('VEHICLE_PURCHASE');
     expect(candidate.blockers).toEqual([]);
-    expect(candidate.rows[0].gross).toBe('1190.00');
+    expect(candidate.rows).toEqual([
+      expect.objectContaining({
+        documentKind: 'PURCHASE_INVOICE',
+        polarity: 'H',
+        gross: '1190.00',
+        tax: '190.00',
+        buKey: '9',
+        debtorAccount: '70000',
+        revenueAccount: '3200',
+      }),
+    ]);
   });
+
+  it.each([
+    ['the purchase', false, 'H'],
+    ['its reversal', true, 'S'],
+  ])(
+    'writes %s with shown VAT to RZL as an incoming bill with Steuercode',
+    (_, isReversal, polarity) => {
+      const candidate = buildVehiclePurchaseCandidate(
+        purchase({
+          tax_basis: 'VAT_SHOWN',
+          purchase_price: new Prisma.Decimal(1200),
+          payable_cancelled_at: isReversal ? new Date() : null,
+        }),
+        isReversal,
+        {
+          ...allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+            rzl: { steuercodes: { vat20: '20' } },
+          }),
+          vehiclePurchaseStockAccount: '3200',
+          vehiclePurchaseSellerAccount: '70000',
+        },
+      );
+      expect(candidate.blockers).toEqual([]);
+      const fields = buildRzlFibuImportBookingFields(candidate.rows[0], {
+        vat20: '20',
+        vat13: null,
+        vat10: null,
+      });
+      const booking = Object.fromEntries(
+        RZL_BOOKING_COLUMNS.map((column, index) => [column, fields[index]]),
+      );
+      expect(booking).toMatchObject({
+        BUCHUNGSART: 'ER',
+        OP_BELEGNUMMER: '"VP-1"',
+        STEUERCODE: '20',
+        SOLL_HABEN: polarity,
+        BETRAG: '1200,00',
+        KONTO: '"70000"',
+        GEGENKONTO: '"3200"',
+      });
+    },
+  );
 
   it('reverses a cancelled purchase with a counter booking on the cancel day', () => {
     const candidate = buildVehiclePurchaseCandidate(

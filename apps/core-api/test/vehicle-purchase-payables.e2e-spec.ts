@@ -268,6 +268,54 @@ describe('Vehicle purchase payables (e2e)', () => {
     });
   });
 
+  it('refuses to post a supplier bill for a purchase already paid or exported', async () => {
+    const { prisma, tenantId, vendorId, legalEntityId } = suite;
+    const draftBill = (number: string) =>
+      prisma.purchaseInvoice.create({
+        data: {
+          tenant_id: tenantId,
+          vendor_id: vendorId,
+          legal_entity_id: legalEntityId,
+          vendor_invoice_number: number,
+          invoice_date: new Date(),
+          due_date: new Date(),
+          total_amount: 1200,
+          status: 'DRAFT',
+          lines: {
+            create: {
+              tenant_id: tenantId,
+              description: 'Fahrzeug',
+              quantity: 1,
+              unit_price: 1000,
+              line_total: 1200,
+            },
+          },
+        },
+      });
+    const post = (billId: string) =>
+      request(http())
+        .patch(`/api/purchase-invoices/${billId}/post`)
+        .set('Authorization', owner());
+
+    const paid = await receive('PAY13', 'VENDOR', {
+      seller_invoice_number: 'LR-PAID',
+    });
+    await pay(paid, { amount: 1000 }).expect(201);
+    const exported = await receive('PAY14', 'VENDOR', {
+      seller_invoice_number: 'LR-EXPORTED',
+    });
+    await prisma.vehiclePurchase.update({
+      where: { id: exported },
+      data: { export_booked_at: new Date() },
+    });
+
+    for (const number of ['lr-paid', 'LR-EXPORTED']) {
+      const res = await post((await draftBill(number)).id).expect(409);
+      expect(res.body.code).toBe('PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED');
+    }
+    expect((await detail(paid)).status).toBe('PAID');
+  });
+
   it('gives accounting the payables only, and no one without the permission', async () => {
     const id = await receive('PAY10', 'VENDOR');
     const list = (auth: string) =>
