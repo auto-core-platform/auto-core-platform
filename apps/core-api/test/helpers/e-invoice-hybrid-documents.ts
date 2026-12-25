@@ -2,10 +2,10 @@
  * A German seller under ZUGFeRD with one buyer and one stocked article, and the documents the
  * hybrid specs issue (AUT-4298).
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from '../../src/document-branding/theme-v1.js';
-import { logoPng } from '../../src/pdf-typst/typst-pdf.spec.support.js';
+import { createReadyDocumentBrandLogo } from '../invoice-pdf-archive-test-support.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -40,21 +40,13 @@ export async function createHybridDocuments(
   async function seedLetterhead() {
     const { prisma, tenantId, legalEntityId } = suite;
     const owned = { tenant_id: tenantId, legal_entity_id: legalEntityId };
-    const asset = await prisma.documentBrandAsset.create({
-      data: {
-        ...owned,
-        purpose: 'LOGO',
-        state: 'READY',
-        bucket: 'e2e-brand-assets',
-        object_key: `logos/${tenantId}/${randomUUID()}.png`,
-        object_generation: '1',
-        sha256: createHash('sha256').update(logoPng).digest('hex'),
-        byte_length: logoPng.length,
-        detected_mime_type: 'image/png',
-        pixel_width: 120,
-        pixel_height: 40,
-      },
-    });
+    // The suite's storage fake answers every logo read with the bytes of this asset.
+    const asset = await createReadyDocumentBrandLogo(
+      prisma,
+      tenantId,
+      legalEntityId,
+      randomUUID(),
+    );
     await prisma.documentBrandProfile.create({
       data: {
         ...owned,

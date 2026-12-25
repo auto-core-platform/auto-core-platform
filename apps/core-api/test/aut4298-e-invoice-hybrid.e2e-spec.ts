@@ -25,10 +25,7 @@ import type { EInvoiceProfile } from '../src/finance/einvoice/einvoice-profile.r
 import { validateEInvoiceCandidate } from '../src/finance/einvoice/einvoice-validator.client.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
 import { TypstRenderError } from '../src/pdf-typst/typst-render.error.js';
-import {
-  inspectPdf,
-  logoPng,
-} from '../src/pdf-typst/typst-pdf.spec.support.js';
+import { inspectPdf } from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { createHybridDocuments } from './helpers/e-invoice-hybrid-documents.js';
 import { createVehicleStockSuite } from './helpers/vehicle-stock-suite.js';
 import { createFakeGcs } from './support/fake-gcs.js';
@@ -63,8 +60,6 @@ class LocalValidator extends EInvoiceValidator {
 }
 
 const gcs = createFakeGcs();
-/** What the branding bucket answers for the logo frozen at issue. */
-let storedLogo = logoPng;
 const storage = new PdfStorage();
 Object.assign(storage, { storage: gcs });
 
@@ -131,9 +126,7 @@ describe('E-invoice Factur-X hybrid (AUT-4298)', () => {
           .overrideProvider(EInvoiceValidator)
           .useValue(new LocalValidator())
           .overrideProvider(PdfStorage)
-          .useValue(storage)
-          .overrideProvider(DocumentBrandingAssetStorage)
-          .useValue({ readGeneration: async () => storedLogo }),
+          .useValue(storage),
     });
     documents = await createHybridDocuments(suite, PROFILE, removeDocuments);
   }, 300_000);
@@ -141,7 +134,6 @@ describe('E-invoice Factur-X hybrid (AUT-4298)', () => {
   beforeEach(async () => {
     await removeDocuments();
     gcs.objects.clear();
-    storedLogo = logoPng;
     await documents.resetMasterData();
   });
 
@@ -269,7 +261,12 @@ describe('E-invoice Factur-X hybrid (AUT-4298)', () => {
       'the frozen logo no longer has its digest',
       'HYBRID_RENDER_INPUT',
       () => {
-        storedLogo = Buffer.from('another logo');
+        jest
+          .spyOn(
+            suite.app.get(DocumentBrandingAssetStorage),
+            'readGeneration',
+          )
+          .mockResolvedValueOnce(Buffer.from('another logo'));
       },
     ],
     [
