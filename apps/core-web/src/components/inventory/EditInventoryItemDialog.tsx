@@ -90,7 +90,8 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
+      {/* The form is not a direct child here, so the dialog lays out header, scrolling body and footer itself. */}
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-[480px]">
         {/* Mounted with the dialog content, so every opening starts from the values shown then. */}
         <EditItemForm key={item.id} item={item} onSaved={() => onOpenChange(false)} />
       </DialogContent>
@@ -109,11 +110,11 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
   const { errors, pending, handleSubmit } = useSaveItemEdit(item.id, form, prices, onSaved)
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form onSubmit={handleSubmit} noValidate className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <DialogHeader>
         <DialogTitle>{t('dialogs.editItem.title')}</DialogTitle>
       </DialogHeader>
-      <div className="grid gap-4 py-4">
+      <div className="dialog-body grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overflow-x-hidden py-4 pr-1">
         {conflict ? <EditItemConflictNotice current={conflict.current} overwrites={conflict.overwrites} groups={revenueGroups.data} /> : null}
         <div className="grid grid-cols-2 gap-4">
           <RequiredTextField id="edit-sku" name="sku" label={t('dialogs.editItem.sku')} value={values.sku} maxLength={64} invalid={errors.sku} onChange={(next) => set('sku', next)} />

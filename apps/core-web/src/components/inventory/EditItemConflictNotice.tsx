@@ -30,7 +30,9 @@ export function EditItemConflictNotice({
     retail: [t('dialogs.editItem.retailPrice'), formatCurrency(current.price)],
     revenueGroupId: [
       t('revenueGroup.label'),
-      groups?.find((group) => group.id === current.revenue_group_id)?.name ?? t('revenueGroup.none'),
+      current.revenue_group_id
+        ? (groups?.find((group) => group.id === current.revenue_group_id)?.name ?? '–')
+        : t('revenueGroup.none'),
     ],
   }
   return (

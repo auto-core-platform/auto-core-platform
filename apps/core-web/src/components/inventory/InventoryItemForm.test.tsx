@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditInventoryItemDialog } from './EditInventoryItemDialog'
 import * as inventoryApi from '@/api/inventory'
@@ -253,6 +254,19 @@ describe('InventoryItemForm', () => {
       brandId: undefined,
       revision: 43,
     })
+  })
+
+  it('ERROR: WHEN the dialog is closed while a save is refused as outdated THEN a toast still says so (AUT-4435)', async () => {
+    let refuse = (_reason: unknown) => {}
+    mutateAsync.mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)))
+    const { unmount } = render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={baseItem} />)
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+
+    unmount()
+    refuse({ data: { code: 'CATALOG_ITEM_CHANGED' } })
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
   })
 
   it('keeps the opened values and revision when the item is refetched behind the open dialog (AUT-4435)', async () => {

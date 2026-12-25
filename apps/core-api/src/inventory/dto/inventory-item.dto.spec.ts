@@ -36,3 +36,19 @@ describe.each(dtoClasses)(
     });
   },
 );
+
+describe('inventory update DTO revision (AUT-4435)', () => {
+  const body = { sku: 'A-1', name: 'Filter', ...BASE };
+
+  it.each([null, -1, 1.5])('rejects revision %s', async (revision) => {
+    expect(
+      await failing(UpdateInventoryItemDto, { ...body, revision }),
+    ).toEqual(['revision']);
+  });
+
+  it.each([undefined, 0, 7])('accepts revision %s', async (revision) => {
+    expect(
+      await failing(UpdateInventoryItemDto, { ...body, revision }),
+    ).toEqual([]);
+  });
+});

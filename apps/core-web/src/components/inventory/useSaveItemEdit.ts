@@ -19,9 +19,17 @@ export function useSaveItemEdit(
   const [reloading, setReloading] = React.useState(false)
   const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
   const showFailure = (error: unknown) => toast.error(getErrorMessage(error, t('dialogs.editItem.failed')))
+  const mounted = React.useRef(true)
+  React.useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const handleFailure = async (error: unknown) => {
-    if (getErrorCode(error) !== 'CATALOG_ITEM_CHANGED') {
+    // A dialog closed while saving has no place for the notice: the refusal still has to be told.
+    if (getErrorCode(error) !== 'CATALOG_ITEM_CHANGED' || !mounted.current) {
       showFailure(error)
       return
     }
