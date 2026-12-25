@@ -2655,6 +2655,8 @@
     "hasMechanicNote": "Mechanic note"
   },
   "taskLineEditor": {
+    "feeGroup": "Standard fees",
+    "feeAuto": "automatic",
     "searchPlaceholder": "Search labor or part number...",
     "suggestionsAria": "Suggestions",
     "noResults": "No compatible catalog items found.",

@@ -2338,7 +2338,8 @@
         "invoice-data": "Rechnungsdaten",
         "shop-supplies": "Kleinmaterial",
         "accounting": "Buchhaltung",
-        "branding": "Briefpapier"
+        "branding": "Briefpapier",
+        "standard-fees": "Standardgebühren"
       },
       "accounting": {
         "open": "Im Buchhaltungsexport bearbeiten",
@@ -2371,6 +2372,60 @@
       "accountsInfo": "Auszüge dieser Konten lassen sich im Bankabgleich importieren. Auf Rechnungen steht weiterhin die IBAN oben. Eine IBAN gehört zu genau einem Rechtsträger.",
       "ibanLabel": "Neues Konto",
       "ibanPlaceholder": "AT00 0000 0000 0000 0000"
+    },
+    "standardFees": {
+      "title": "Standardgebühren",
+      "infoLabel": "Hinweis zu Standardgebühren",
+      "info": "Liegt ein Auslöser auf einem Auftrag, ergänzt ACP die Gebühr als eigene Zeile. Ein Klick entfernt sie. Preisänderungen gelten nur für neue Zeilen.",
+      "add": "Neue Gebühr",
+      "edit": "Bearbeiten",
+      "editAria": "Gebühr {{name}} bearbeiten",
+      "newTitle": "Neue Gebühr",
+      "editTitle": "Gebühr bearbeiten",
+      "empty": "Noch keine Gebühren, z. B. Altölentsorgung.",
+      "loadFailed": "Gebühren konnten nicht geladen werden.",
+      "sitesLoadFailed": "Standorte konnten nicht geladen werden. Gebühren lassen sich nicht ändern.",
+      "saved": "Gebühr gespeichert",
+      "saveFailed": "Gebühr konnte nicht gespeichert werden.",
+      "save": "Speichern",
+      "hidden": "Ausgeblendet",
+      "name": "Name",
+      "netPrice": "Preis netto",
+      "vat": "USt",
+      "revenueGroup": "Erlösgruppe",
+      "defaultGroup": "Standard",
+      "basis": "Berechnung",
+      "bases": {
+        "PER_ORDER": "Einmal pro Auftrag",
+        "PER_PIECE": "Pro Stück",
+        "PER_UNIT": "Pro Einheit des Teils"
+      },
+      "triggers": "Auslöser",
+      "triggerKind": "Art des Auslösers",
+      "searchTrigger": "Suchen",
+      "removeTrigger": "Auslöser {{name}} entfernen",
+      "kinds": {
+        "LABOR_OPERATION": "Arbeitswert",
+        "LABOR_CATEGORY": "Arbeitskategorie",
+        "PART": "Teil",
+        "PART_REVENUE_GROUP": "Teile der Erlösgruppe"
+      },
+      "sites": "Standorte",
+      "sitePrice": "Eigener Preis für {{site}}",
+      "siteOff": "Aus",
+      "active": "Aktiv",
+      "examplesLabel": "Beispiele:",
+      "examples": {
+        "oil": "Altölentsorgung",
+        "tyres": "Reifenentsorgung",
+        "battery": "Batterieentsorgung",
+        "brakeFluid": "Bremsflüssigkeit"
+      },
+      "issues": {
+        "name": "Name fehlt",
+        "price": "Preis fehlt oder ist ungültig",
+        "sitePrice": "Standortpreis ist ungültig"
+      }
     }
   },
   "accountingExport": {
@@ -2732,7 +2787,8 @@
         "skip": "Übersprungen: {{value}}",
         "error": "Fehler: {{value}}",
         "partPrices": "Teilepreise ändern: {{value}}",
-        "offerOnly": "Nur Lieferantenangebot: {{value}}"
+        "offerOnly": "Nur Lieferantenangebot: {{value}}",
+        "openingOtherDate": "Anfangsbestand vom {{dates}} vorhanden. Zeilen: {{value}}"
       },
       "customFields": {
         "title": "Zugeordnete eigene Felder",

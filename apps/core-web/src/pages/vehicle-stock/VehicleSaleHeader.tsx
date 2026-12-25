@@ -22,7 +22,7 @@ export type FinalizeBlockers = {
   vehicleOnLoan: boolean
   buyerBlocked: boolean
   purchasePriceMissing?: boolean
-  taxBlock: 'unconfirmed' | 'tradeIn' | null
+  taxBlock: 'unconfirmed' | null
 }
 
 const SAVE_STATUS_CLASS: Record<Exclude<SaveStatus, 'idle'>, string> = {
@@ -112,8 +112,7 @@ function finalizeBlockReason(
   if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
-  if (taxBlock === 'unconfirmed') return t('sale.blockedTaxUnconfirmed')
-  return taxBlock === 'tradeIn' ? t('sale.blockedTradeIn') : null
+  return taxBlock === 'unconfirmed' ? t('sale.blockedTaxUnconfirmed') : null
 }
 
 function SaveStatusLabel({ status }: { status: SaveStatus }) {

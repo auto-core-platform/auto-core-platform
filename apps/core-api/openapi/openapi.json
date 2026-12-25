@@ -30390,6 +30390,136 @@
         ]
       }
     },
+    "/api/standard-fees/available": {
+      "get": {
+        "operationId": "StandardFeeController_listAvailable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvailableStandardFeeDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Standard fees of the active site, for orders",
+        "tags": [
+          "standard-fees"
+        ]
+      }
+    },
+    "/api/standard-fees": {
+      "get": {
+        "operationId": "StandardFeeController_list",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StandardFeeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Standard fees of a company (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "standard-fees"
+        ]
+      },
+      "post": {
+        "operationId": "StandardFeeController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStandardFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardFeeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a standard fee (OWNER/ADMIN)",
+        "tags": [
+          "standard-fees"
+        ]
+      }
+    },
+    "/api/standard-fees/{id}": {
+      "patch": {
+        "operationId": "StandardFeeController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStandardFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardFeeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change or hide a standard fee (OWNER/ADMIN)",
+        "tags": [
+          "standard-fees"
+        ]
+      }
+    },
     "/api/me/permissions": {
       "get": {
         "operationId": "MePermissionsController_getPermissions",
@@ -62362,6 +62492,14 @@
             "type": "string",
             "nullable": true,
             "description": "Lines added by one package share this id."
+          },
+          "standardFeeAuto": {
+            "type": "boolean",
+            "description": "ACP added this standard fee line and nobody changed it since."
+          },
+          "standardFeeId": {
+            "type": "string",
+            "description": "Standard fee behind a fee line."
           }
         },
         "required": [
@@ -64437,6 +64575,11 @@
             "type": "string",
             "format": "uuid",
             "description": "Stock item of a new PART line (from the line search). Omit for a free-text part."
+          },
+          "standardFeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Standard fee of a new FEE line picked from the line search."
           },
           "standardAw": {
             "type": "number",
@@ -82864,6 +83007,215 @@
           "deleted"
         ]
       },
+      "AvailableStandardFeeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "netPrice": {
+            "type": "number",
+            "description": "Net price at the active site."
+          },
+          "taxRate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "netPrice",
+          "taxRate"
+        ]
+      },
+      "StandardFeeTriggerResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LABOR_OPERATION",
+              "LABOR_CATEGORY",
+              "PART",
+              "PART_REVENUE_GROUP"
+            ]
+          },
+          "refId": {
+            "type": "string",
+            "description": "Labor operation, labor category, part or revenue group id of the trigger."
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "refId",
+          "label"
+        ]
+      },
+      "StandardFeeSiteSettingDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "netPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "Own net price of the site; null keeps the company price."
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "The fee is switched off at this site."
+          }
+        },
+        "required": [
+          "siteId",
+          "disabled"
+        ]
+      },
+      "StandardFeeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "netPrice": {
+            "type": "number"
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "revenueGroupId": {
+            "type": "number",
+            "nullable": true
+          },
+          "chargeBasis": {
+            "type": "string",
+            "enum": [
+              "PER_ORDER",
+              "PER_PIECE",
+              "PER_UNIT"
+            ]
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeTriggerResponseDto"
+            }
+          },
+          "siteSettings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeSiteSettingDto"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "name",
+          "netPrice",
+          "taxRate",
+          "revenueGroupId",
+          "chargeBasis",
+          "triggers",
+          "siteSettings",
+          "isActive"
+        ]
+      },
+      "StandardFeeTriggerDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LABOR_OPERATION",
+              "LABOR_CATEGORY",
+              "PART",
+              "PART_REVENUE_GROUP"
+            ]
+          },
+          "refId": {
+            "type": "string",
+            "description": "Labor operation, labor category, part or revenue group id of the trigger."
+          }
+        },
+        "required": [
+          "kind",
+          "refId"
+        ]
+      },
+      "CreateStandardFeeDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "netPrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "taxRate": {
+            "type": "number",
+            "description": "VAT rate in percent of the company country."
+          },
+          "revenueGroupId": {
+            "type": "number",
+            "nullable": true
+          },
+          "chargeBasis": {
+            "type": "string",
+            "enum": [
+              "PER_ORDER",
+              "PER_PIECE",
+              "PER_UNIT"
+            ]
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeTriggerDto"
+            }
+          },
+          "siteSettings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandardFeeSiteSettingDto"
+            }
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False hides the fee."
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "name",
+          "netPrice",
+          "taxRate",
+          "chargeBasis"
+        ]
+      },
       "UiProfile": {
         "type": "string",
         "enum": [
@@ -85903,6 +86255,24 @@
           "difference"
         ]
       },
+      "ImportOpeningOtherDateDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "number"
+          },
+          "cutover_dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "rows",
+          "cutover_dates"
+        ]
+      },
       "ImportDocumentTotalsAmountsDto": {
         "type": "object",
         "properties": {
@@ -86233,6 +86603,14 @@
           },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
+          },
+          "opening_other_date": {
+            "description": "Stock opening dry run: rows refused because an opening of another cutover date is still in stock.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportOpeningOtherDateDto"
+              }
+            ]
           },
           "document_totals": {
             "type": "array",

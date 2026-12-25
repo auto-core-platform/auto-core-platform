@@ -5,6 +5,7 @@ import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validati
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { buildMarginBookingRows } from './accounting-export-margin.js';
+import { buildTradeInOffsetRows } from './accounting-export-trade-in.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 
 export function isCreditNoteSnapshotV2(
@@ -231,41 +232,18 @@ export function buildInvoiceRows(
     });
   }
 
-  return finalizeRows(
-    [...rows, ...buildTradeInOffsetRows(invoice.id, snapshot, rows, rules)],
-    snapshot,
-  );
-}
-
-/** AUT-3583: the trade-in part payment, posted against the debtor of the vehicle line. */
-function buildTradeInOffsetRows(
-  invoiceId: string,
-  snapshot: { margin?: unknown; in_kind_offset?: { amount: string } },
-  rows: AccountingExportBookingRow[],
-  rules: AccountingExportAllocationRules,
-): AccountingExportBookingRow[] {
-  const offset = snapshot.in_kind_offset;
-  const vehicleRow = rows[0];
-  if (!offset || !vehicleRow) {
-    return [];
-  }
-  return buildMarginBookingRows({
-    base: {
-      documentId: invoiceId,
-      documentKind: 'INVOICE',
-      documentNumber: vehicleRow.documentNumber,
-      documentDate: vehicleRow.documentDate,
-      lineId: `${invoiceId}:trade-in`,
-      bookingText: vehicleRow.bookingText,
-    },
-    polarity: 'S',
-    gross: `-${offset.amount}`,
-    margin: snapshot.margin,
-    revenueAccount: vehicleRow.revenueAccount,
-    debtorAccount: vehicleRow.debtorAccount,
-    vatAccount: rules.marginScheme.vatAccount,
-    tradeInAccount: rules.marginScheme.tradeInAccount,
-  });
+  // Appended after the tax reconciliation: the offset carries no VAT and must not take part in it.
+  return [
+    ...finalizeRows(rows, snapshot),
+    ...reverseNegativeLines(
+      buildTradeInOffsetRows(
+        invoice.id,
+        snapshot,
+        rows[0],
+        rules.marginScheme.tradeInAccount,
+      ),
+    ),
+  ];
 }
 
 export function buildCreditRows(

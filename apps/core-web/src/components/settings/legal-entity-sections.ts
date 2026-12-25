@@ -1,6 +1,6 @@
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
-export const LEGAL_ENTITY_SECTIONS = ['invoice-data', 'shop-supplies', 'accounting', 'branding'] as const
+export const LEGAL_ENTITY_SECTIONS = ['invoice-data', 'shop-supplies', 'standard-fees', 'accounting', 'branding'] as const
 export type LegalEntitySection = (typeof LEGAL_ENTITY_SECTIONS)[number]
 
 export const DEFAULT_LEGAL_ENTITY_SECTION: LegalEntitySection = 'invoice-data'

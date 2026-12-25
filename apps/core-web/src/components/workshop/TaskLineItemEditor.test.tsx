@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
+import * as standardFeesApi from '@/api/standard-fees'
 import { changeUiLanguage, initI18n, i18n } from '@/lib/i18n'
 import { formatNumber } from '@/lib/format'
 import { deWorkshop } from '@/test/de-workshop'
@@ -12,6 +13,7 @@ import { markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
+vi.mock('@/api/standard-fees')
 
 describe('TaskLineItemEditor labor metadata', () => {
   beforeEach(async () => {
@@ -25,6 +27,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       data: null,
       isFetching: false,
     })
+    ;(standardFeesApi.useAvailableStandardFees as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: [] })
   })
 
   afterEach(() => {
@@ -905,6 +908,78 @@ describe('TaskLineItemEditor labor metadata', () => {
       fireEvent.click(screen.getByRole('button', { name: tle.add }))
       expect(screen.getByRole('textbox', { name: tle.newQtyAria })).toHaveValue('-3')
       expect(screen.getByRole('alert')).toHaveTextContent(tle.error.qtyPositive)
+    })
+  })
+
+  describe('standard fees (AUT-4070)', () => {
+    const fees = [
+      { id: 'fee-oil', name: 'Altölentsorgung', netPrice: 0.8, taxRate: 19 },
+      { id: 'fee-tyre', name: 'Reifenentsorgung', netPrice: 2.5, taxRate: 19 },
+    ]
+    const offer = (data: typeof fees | undefined) =>
+      (standardFeesApi.useAvailableStandardFees as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data })
+
+    async function search(text: string) {
+      fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: text } })
+      await act(async () => {
+        vi.advanceTimersByTime(400)
+      })
+    }
+
+    async function renderEditor(lineItems: Parameters<typeof TaskLineItemEditor>[0]['lineItems'] = []) {
+      vi.useFakeTimers()
+      await changeUiLanguage('de')
+      const onLineItemsChange = vi.fn()
+      render(
+        <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={lineItems} readOnly={false} onLineItemsChange={onLineItemsChange} />,
+      )
+      return onLineItemsChange
+    }
+
+    const tyreLine = { id: 'l1', type: 'FEE' as const, itemNo: 'GEB', description: 'Reifenentsorgung', qty: 4, unitPrice: 2.5, standardFeeId: 'fee-tyre' }
+
+    it('adds a found fee with its price in two clicks, apart from other fees', async () => {
+      offer(fees)
+      const onLineItemsChange = await renderEditor([tyreLine])
+      await search('altöl')
+
+      expect(screen.getByText(formatNumber(0.8, { minimumFractionDigits: 2 }), { exact: false })).toBeTruthy()
+      fireEvent.click(screen.getByRole('option', { name: /Altölentsorgung/ }))
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      const next = onLineItemsChange.mock.calls[0][0]
+      expect(next).toHaveLength(2)
+      expect(next[1]).toMatchObject({ type: 'FEE', description: 'Altölentsorgung', qty: 1, unitPrice: 0.8, standardFeeId: 'fee-oil', taxRate: 19 })
+    })
+
+    it('adds up the same fee on one line', async () => {
+      offer(fees)
+      const onLineItemsChange = await renderEditor([tyreLine])
+      await search('reifenents')
+
+      fireEvent.click(screen.getByRole('option', { name: /Reifenentsorgung/ }))
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(onLineItemsChange.mock.calls[0][0]).toMatchObject([{ id: 'l1', qty: 5 }])
+    })
+
+    it.each([
+      ['no fee matches', fees, 'zzz'],
+      ['the fees are not loaded', undefined, 'altöl'],
+    ])('offers no fee when %s', async (_case, data, text) => {
+      offer(data)
+      await renderEditor()
+      await search(text)
+
+      expect(screen.queryByText(tle.feeGroup)).toBeNull()
+      expect(screen.getByText(tle.noResults)).toBeTruthy()
+    })
+
+    it('marks only untouched automatic lines', async () => {
+      offer([])
+      await renderEditor([{ ...tyreLine, standardFeeAuto: true }, { ...tyreLine, id: 'l2', description: 'Von Hand' }])
+
+      expect(screen.getAllByText(tle.feeAuto)).toHaveLength(1)
     })
   })
 })

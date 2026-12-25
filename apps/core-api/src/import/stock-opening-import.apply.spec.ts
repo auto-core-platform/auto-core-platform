@@ -25,6 +25,7 @@ function setup(posted: string | null, overrides: Record<string, unknown> = {}) {
     $queryRaw: jest.fn().mockResolvedValue([]),
     inventoryTransaction: {
       count: jest.fn().mockResolvedValue(0),
+      findMany: jest.fn().mockResolvedValue([]),
       aggregate: jest.fn().mockResolvedValue({
         _sum: { quantity: posted === null ? null : new Prisma.Decimal(posted) },
         _min: { seq: posted === null ? null : 5n },
@@ -130,6 +131,38 @@ describe('applyStockOpeningRow', () => {
     expect(tx.inventoryTransaction.count).toHaveBeenCalledWith({
       where: expect.objectContaining({ seq: { gt: 5n }, item_id: 'part-1' }),
     });
+    expect(ledger.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('refuses the row when an opening of another date was booked since the dry run', async () => {
+    const { tx, ctx, ledger, row } = setup(null);
+    tx.inventoryTransaction.findMany.mockResolvedValue([
+      {
+        item_id: 'part-1',
+        location_id: 'loc-1',
+        type: TransactionType.INITIAL_BALANCE,
+        reference_id: 'migration-opening:2026-11-30',
+        quantity: '10',
+        seq: 3n,
+        reversal_of_transaction_id: null,
+        movement_group_id: null,
+      },
+    ]);
+    await expect(
+      applyStockOpeningRow(tx as never, ctx as never, row()),
+    ).rejects.toMatchObject({
+      code: 'IMPORT_OPENING_OTHER_CUTOVER_DATE',
+      params: { date: '2026-11-30' },
+    });
+    expect(tx.inventoryTransaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          item_id: 'part-1',
+          location_id: 'loc-1',
+        }),
+      }),
+    );
     expect(ledger.recordTransactions).not.toHaveBeenCalled();
   });
 

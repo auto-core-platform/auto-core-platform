@@ -2655,6 +2655,8 @@
     "hasMechanicNote": "Mechaniker-Notiz"
   },
   "taskLineEditor": {
+    "feeGroup": "Standardgebühren",
+    "feeAuto": "automatisch",
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
     "suggestionsAria": "Vorschläge",
     "noResults": "Keine passenden Katalogpositionen gefunden.",

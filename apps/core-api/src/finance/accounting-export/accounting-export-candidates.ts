@@ -28,6 +28,7 @@ import {
   marginLineIssue,
   marginSchemeAvailability,
 } from './accounting-export-margin.js';
+import { standardTradeInIssue } from './accounting-export-trade-in.js';
 import {
   buildExportDocumentDateFilter,
   buildExportInstantFilter,
@@ -273,16 +274,17 @@ export function collectBlockersForInvoice(
   const snapshot = invoice.snapshot;
   const isMarginDocument = snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
   const marginAvailability = marginSchemeAvailability(rules);
-  const marginIssue = marginDocumentIssue({
-    isMarginDocument,
-    availability: marginAvailability,
-    switchable: rules.marginScheme.switchable,
-    notSupportedMessage:
-      'Margin-scheme invoices are not supported by the active export profile.',
-    margin: snapshot.margin,
-    lineGrosses: invoiceLineGrosses(snapshot),
-    tradeInAccount: rules.marginScheme.tradeInAccount,
-  });
+  const marginIssue =
+    marginDocumentIssue({
+      isMarginDocument,
+      availability: marginAvailability,
+      switchable: rules.marginScheme.switchable,
+      notSupportedMessage:
+        'Margin-scheme invoices are not supported by the active export profile.',
+      margin: snapshot.margin,
+      lineGrosses: invoiceLineGrosses(snapshot),
+      tradeInAccount: rules.marginScheme.tradeInAccount,
+    }) ?? standardTradeInIssue(snapshot, rules);
   if (marginIssue) {
     blockers.push({
       ...marginIssue,
