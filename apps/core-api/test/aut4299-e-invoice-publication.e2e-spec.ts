@@ -264,62 +264,59 @@ describe('E-invoice archive publication (AUT-4299)', () => {
   }
 
   const crashCases = [
-    { name: 'identical bytes', foreign: false },
-    { name: 'different existing bytes', foreign: true },
+    { name: 'a retry after XML keeps it and completes', foreign: false },
+    { name: 'different existing bytes quarantine', foreign: true },
   ];
 
-  it.each(crashCases)(
-    'EI14: a crash between XML and hybrid keeps the XML generation; $name',
-    async ({ foreign }) => {
-      const id = await issuedDocument();
+  it.each(crashCases)('EI14: $name', async ({ foreign }) => {
+    const id = await issuedDocument();
 
-      // The worker dies after the XML: the hybrid is not there yet.
-      await sweep();
-      const partial = await state(id);
-      expect(partial.publication).toBe('PENDING');
-      expect(partial.code).toBe('HYBRID_PENDING');
-      expect(partial.artifacts.map((row) => row.kind)).toEqual(['XML']);
-      expect(partial.staged).toEqual(['XML']);
-      const xml = partial.artifacts[0];
-      expect(xml).toMatchObject({
-        sha256: sha256(XML),
-        object_generation: gcs.find('factur-x.xml')?.generation,
-        profile_code: 'ZUGFERD_EN16931',
-        profile_version: '2.6',
-        validation_outcome: 'ACCEPT',
-      });
+    // The worker dies after the XML: the hybrid is not there yet.
+    await sweep();
+    const partial = await state(id);
+    expect(partial.publication).toBe('PENDING');
+    expect(partial.code).toBe('HYBRID_PENDING');
+    expect(partial.artifacts.map((row) => row.kind)).toEqual(['XML']);
+    expect(partial.staged).toEqual(['XML']);
+    const xml = partial.artifacts[0];
+    expect(xml).toMatchObject({
+      sha256: sha256(XML),
+      object_generation: gcs.find('factur-x.xml')?.generation,
+      profile_code: 'ZUGFERD_EN16931',
+      profile_version: '2.6',
+      validation_outcome: 'ACCEPT',
+    });
 
-      await stage(id, 'HYBRID');
-      if (foreign) {
-        const key = xml.object_key.replace('factur-x.xml', 'hybrid.pdf');
-        gcs.put(key, Buffer.from('someone else'));
-      }
-      await sweep(30);
+    await stage(id, 'HYBRID');
+    if (foreign) {
+      const key = xml.object_key.replace('factur-x.xml', 'hybrid.pdf');
+      gcs.put(key, Buffer.from('someone else'));
+    }
+    await sweep(30);
 
-      const retried = await state(id);
-      expect(retried.artifacts[0]).toEqual(xml);
-      expect(gcs.find('factur-x.xml')?.generation).toBe(xml.object_generation);
-      if (foreign) {
-        // Never overwritten, never adopted, not deliverable, nothing discarded.
-        expect(retried.publication).toBe('QUARANTINED');
-        expect(retried.code).toBe('OBJECT_MISMATCH');
-        expect(retried.artifacts).toHaveLength(1);
-        expect(retried.staged).toEqual(['XML', 'HYBRID']);
-        expect(gcs.find('hybrid.pdf')?.body.toString()).toBe('someone else');
-        await sweep(600);
-        expect((await state(id)).publication).toBe('QUARANTINED');
-      } else {
-        expect(retried.publication).toBe('READY');
-        expect(retried.artifacts.map((row) => row.sha256)).toEqual([
-          sha256(XML),
-          sha256(HYBRID),
-        ]);
-        expect(gcs.find('hybrid.pdf')?.body).toEqual(HYBRID);
-        expect(retried.staged).toEqual([]);
-      }
-      expect(logged.join('\n')).not.toContain('SENTINEL');
-    },
-  );
+    const retried = await state(id);
+    expect(retried.artifacts[0]).toEqual(xml);
+    expect(gcs.find('factur-x.xml')?.generation).toBe(xml.object_generation);
+    if (foreign) {
+      // Never overwritten, never adopted, not deliverable, nothing discarded.
+      expect(retried.publication).toBe('QUARANTINED');
+      expect(retried.code).toBe('OBJECT_MISMATCH');
+      expect(retried.artifacts).toHaveLength(1);
+      expect(retried.staged).toEqual(['XML', 'HYBRID']);
+      expect(gcs.find('hybrid.pdf')?.body.toString()).toBe('someone else');
+      await sweep(600);
+      expect((await state(id)).publication).toBe('QUARANTINED');
+    } else {
+      expect(retried.publication).toBe('READY');
+      expect(retried.artifacts.map((row) => row.sha256)).toEqual([
+        sha256(XML),
+        sha256(HYBRID),
+      ]);
+      expect(gcs.find('hybrid.pdf')?.body).toEqual(HYBRID);
+      expect(retried.staged).toEqual([]);
+    }
+    expect(logged.join('\n')).not.toContain('SENTINEL');
+  });
 
   const unverifiedCases = [
     {
@@ -357,30 +354,27 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     },
   ];
 
-  it.each(unverifiedCases)(
-    'EI15: staging survives cleanup until publication is verified when $name',
-    async ({ expected, arrange }) => {
-      const id = await issuedDocument('XRECHNUNG_CII_3_0');
-      documentUnderTest = id;
-      arrange();
+  it.each(unverifiedCases)('EI15: $name', async ({ expected, arrange }) => {
+    const id = await issuedDocument('XRECHNUNG_CII_3_0');
+    documentUnderTest = id;
+    arrange();
 
-      await sweep();
-      const unverified = await state(id);
-      expect(unverified.staged).toEqual(['XML']);
-      expect(unverified.publication).toBe(expected);
-      const generation = gcs.find('factur-x.xml')?.generation;
+    await sweep();
+    const unverified = await state(id);
+    expect(unverified.staged).toEqual(['XML']);
+    expect(unverified.publication).toBe(expected);
+    const generation = gcs.find('factur-x.xml')?.generation;
 
-      gcs.fail = undefined;
-      await sweep(120);
-      const verified = await state(id);
-      expect(verified.publication).toBe('READY');
-      expect(verified.staged).toEqual([]);
-      expect(verified.artifacts).toMatchObject([
-        { kind: 'XML', sha256: sha256(XML), object_generation: generation },
-      ]);
-      expect(logged.join('\n')).not.toContain('SENTINEL');
-    },
-  );
+    gcs.fail = undefined;
+    await sweep(120);
+    const verified = await state(id);
+    expect(verified.publication).toBe('READY');
+    expect(verified.staged).toEqual([]);
+    expect(verified.artifacts).toMatchObject([
+      { kind: 'XML', sha256: sha256(XML), object_generation: generation },
+    ]);
+    expect(logged.join('\n')).not.toContain('SENTINEL');
+  });
 
   const inconsistencies = [
     {
@@ -404,25 +398,22 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     },
   ];
 
-  it.each(inconsistencies)(
-    'quarantines an inconsistency and keeps the staging copy when $name',
-    async ({ code, arrange }) => {
-      const id = await issuedDocument();
-      await arrange(id);
-      const stored = [...gcs.objects.keys()];
+  it.each(inconsistencies)('quarantine: $name', async ({ code, arrange }) => {
+    const id = await issuedDocument();
+    await arrange(id);
+    const stored = [...gcs.objects.keys()];
 
-      await sweep(30);
+    await sweep(30);
 
-      const after = await state(id);
-      expect(after.publication).toBe('QUARANTINED');
-      expect(after.code).toBe(code);
-      expect(after.staged).toEqual(['XML']);
-      expect([...gcs.objects.keys()]).toEqual(stored);
-      expect(logged).toEqual([
-        `E-invoice publication quarantined: document ${id}, rule ${code}.`,
-      ]);
-    },
-  );
+    const after = await state(id);
+    expect(after.publication).toBe('QUARANTINED');
+    expect(after.code).toBe(code);
+    expect(after.staged).toEqual(['XML']);
+    expect([...gcs.objects.keys()]).toEqual(stored);
+    expect(logged).toEqual([
+      `E-invoice publication quarantined: document ${id}, rule ${code}.`,
+    ]);
+  });
 
   /** The metadata a lost upload had already stored. */
   function bindingFor(key: string) {
