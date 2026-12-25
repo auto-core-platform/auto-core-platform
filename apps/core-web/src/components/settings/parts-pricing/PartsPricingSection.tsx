@@ -24,7 +24,7 @@ export function PartsPricingSection() {
   return (
     <div className="space-y-4" data-testid="parts-pricing-section">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle>{t('partsPricing.title')}</CardTitle>
           {canEdit ? (
             <Button size="sm" className="min-h-11 sm:min-h-9" onClick={() => setDialog({ group: null })}>

@@ -201,7 +201,9 @@
         "saved": "Payer saved",
         "saveFailed": "Could not save payer",
         "removed": "Payer removed",
-        "removeFailed": "Could not remove payer"
+        "removeFailed": "Could not remove payer",
+        "partsGroup": "Parts price group",
+        "partsGroupKeep": "Do not change"
       }
     },
     "inventoryFourEyes": {

@@ -64,35 +64,33 @@ export function usePartsPriceLists(enabled = true) {
   })
 }
 
-function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>, name: string) {
+function useInvalidatePartsPricing() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationKey: [...partsPricingKeys.all, name],
-    mutationFn,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: partsPricingKeys.all })
-    },
-  })
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: partsPricingKeys.all })
+  }
 }
 
 export function useSavePartsPriceGroup() {
-  return useInvalidatingMutation(
-    ({ id, data }: { id?: string; data: PartsPriceGroupPayload }) =>
+  return useMutation({
+    mutationKey: [...partsPricingKeys.all, 'group', 'save'],
+    mutationFn: ({ id, data }: { id?: string; data: PartsPriceGroupPayload }) =>
       send<PartsPriceGroup>(
         id ? `/api/parts-price-groups/${id}` : '/api/parts-price-groups',
         id ? 'PATCH' : 'POST',
         data,
       ),
-    'save-group',
-  )
+    onSuccess: useInvalidatePartsPricing(),
+  })
 }
 
 /** Creates a part group or a price list. */
 export function useCreateNamedCode(resource: 'parts-groups' | 'parts-price-lists') {
-  return useInvalidatingMutation(
-    (data: { code: string; name: string }) => send<NamedCode>(`/api/${resource}`, 'POST', data),
-    resource,
-  )
+  return useMutation({
+    mutationKey: [...partsPricingKeys.all, 'named-code', 'create'],
+    mutationFn: (data: { code: string; name: string }) => send<NamedCode>(`/api/${resource}`, 'POST', data),
+    onSuccess: useInvalidatePartsPricing(),
+  })
 }
 
 export function usePreviewPartsPrice() {
@@ -104,11 +102,15 @@ export function usePreviewPartsPrice() {
 }
 
 export function usePartsPriceImport() {
-  return useInvalidatingMutation(async ({ files, apply }: { files: Record<string, File>; apply: boolean }) => {
-    const form = new FormData()
-    for (const [name, file] of Object.entries(files)) form.append(name, file)
-    const response = await fetchWithAuth(`/api/parts-price-import?apply=${apply}`, { method: 'POST', body: form })
-    if (!response.ok) await throwHttpError(response)
-    return (await response.json()) as PartsPriceImportResult
-  }, 'import')
+  return useMutation({
+    mutationKey: [...partsPricingKeys.all, 'import'],
+    mutationFn: async ({ files, apply }: { files: Record<string, File>; apply: boolean }) => {
+      const form = new FormData()
+      for (const [name, file] of Object.entries(files)) form.append(name, file)
+      const response = await fetchWithAuth(`/api/parts-price-import?apply=${apply}`, { method: 'POST', body: form })
+      if (!response.ok) await throwHttpError(response)
+      return (await response.json()) as PartsPriceImportResult
+    },
+    onSuccess: useInvalidatePartsPricing(),
+  })
 }

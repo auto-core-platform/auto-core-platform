@@ -153,6 +153,8 @@ This document defines when deletion is allowed in Auto Core Platform.
 | TyreStorageSettings | No | Tenant singleton; update in place only. |
 | VendorArticle | Conditional / Hard delete allowed | Hard delete allowed; mapping between vendor article and catalog item. Unlinking vendor article does not affect catalog item or historical documents. |
 | MarginRule | Soft-disable preferred | Soft-disable via `is_active = false` preferred. Hard delete allowed if unused. |
+| PartsPriceGroup, PartsGroup, PartsPriceList | No delete API | Groups are deactivated (`is_active = false`). Customers, payers, parts and rules reference them with restrictive FKs. Removed only during tenant purge. |
+| PartsPriceRule, PartsPriceListItem | Replaced with their parent | Saving or importing a group replaces its rule list; an import updates list prices. Document lines keep the price, group code and rule id they were priced with. |
 | CatalogPriceHistory | No | Immutable price audit trail; never deleted through ordinary APIs. |
 
 ## AUT-802 — Tyre measurement evidence

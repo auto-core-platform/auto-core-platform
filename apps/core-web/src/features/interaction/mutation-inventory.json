@@ -1665,6 +1665,34 @@
       "sourceFile": "api/import-snapshot-restore.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
+    },
+    {
+      "operationId": "parts-pricing.group.save",
+      "owningHook": "useSavePartsPriceGroup",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Prices on new documents follow the rules; the server validates codes, references and ranges before the list shows the group."
+    },
+    {
+      "operationId": "parts-pricing.named-code.create",
+      "owningHook": "useCreateNamedCode",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Codes are unique per tenant; the server answers with the stored entry before rules can use it."
+    },
+    {
+      "operationId": "parts-pricing.preview",
+      "owningHook": "usePreviewPartsPrice",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reads a price the server calculates from stored rules; there is nothing to show before the answer."
+    },
+    {
+      "operationId": "parts-pricing.import",
+      "owningHook": "usePartsPriceImport",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Writes groups, rules and customer assignments from files; the result, including refused rows, only exists on the server."
     }
   ]
 }

@@ -28,11 +28,25 @@ const rules = [
   { ...base, id: 'r30', name: 'Alt (inaktiv)', priority: 30, is_active: false },
 ]
 
-async function openRules(page: Page, list: unknown[]) {
+const partsGroup = {
+  id: 'g1',
+  code: 'WERK',
+  name: 'Werkstattkunden',
+  is_active: true,
+  is_default: true,
+  customer_count: 12,
+  overlaps: [],
+  rules: [{ id: 'pr1', sequence: 10, name: 'Alle Teile', basis: 'SALES_PRICE', discount_percent: 10 }],
+}
+
+async function openRules(page: Page, list: unknown[], partsGroups: unknown[] = []) {
   await mockCommonSettingsApi(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/margin-rules(\/threshold)?(\?.*)?$/, (route) =>
     route.fulfill(json(route.request().url().includes('threshold') ? { thresholdPercent: 10 } : list)),
+  )
+  await page.route(/\/api\/parts-(price-groups|groups|price-lists)(\?.*)?$/, (route) =>
+    route.fulfill(json(route.request().url().includes('parts-price-groups') ? partsGroups : [])),
   )
   await new AutoCorePage(page, '').navigate('/settings/margin-rules')
 }
@@ -91,3 +105,23 @@ for (const { width, height } of [
     })
   })
 }
+
+test.describe('Parts price groups below the margin rules (AUT-4354) at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
+
+  test('lists the groups and their import without sideways scrolling', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await openRules(page, [], [partsGroup])
+    await expect(page.getByTestId('parts-price-group-row')).toContainText('WERK · Werkstattkunden')
+    await expect(page.getByTestId('parts-price-import')).toBeVisible()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+    expect(problems).toEqual([])
+    // Tall enough that the fixed bars of the phone layout do not cover the section.
+    await page.setViewportSize({ width: 375, height: 2200 })
+    await testInfo.attach('parts-price-groups-settings-de-375', {
+      body: await page.getByTestId('parts-pricing-section').screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

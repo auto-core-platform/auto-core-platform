@@ -201,7 +201,9 @@
         "saved": "Empfänger gespeichert",
         "saveFailed": "Empfänger konnte nicht gespeichert werden",
         "removed": "Empfänger entfernt",
-        "removeFailed": "Empfänger konnte nicht entfernt werden"
+        "removeFailed": "Empfänger konnte nicht entfernt werden",
+        "partsGroup": "Teilepreisgruppe",
+        "partsGroupKeep": "Nicht ändern"
       }
     },
     "inventoryFourEyes": {

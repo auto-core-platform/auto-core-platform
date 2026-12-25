@@ -14,6 +14,7 @@ const CUSTOMER = createMockCustomer({ id: ID, first_name: 'Rosa', last_name: 'Le
 /** Endpoints the accounting role has no permission for: the pages must not call them at all. */
 const FORBIDDEN_FOR_ACCOUNTING = [
   '/api/labor/price-groups',
+  '/api/parts-price-groups',
   '/communication-preferences',
   '/communication-history',
   '/privacy-declarations',
