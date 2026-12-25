@@ -417,28 +417,33 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
       .expect(400);
   });
 
-  it('leaves no row in the accounting export', async () => {
+  it('leaves the opening purchases and their costs out of the accounting export, but books the sales', async () => {
     const day = daysAgo(0);
     await closeFinancePeriod(suite.basePrisma, suite.tenantId, day);
 
-    const preview = await post('/finance/accounting-exports/preview')
-      .send({
+    const readiness = await request(suite.app.getHttpServer())
+      .get('/api/finance/accounting-export-readiness')
+      .set('Authorization', bearer())
+      .query({
         legalEntityId: suite.legalEntityId,
         dateFrom: received,
         dateTo: day,
+        limit: 100,
       })
       .expect(200);
 
-    // The three sale invoices of the imported cars, and nothing for the opening purchases.
-    expect(preview.body.documentCount).toBe(3);
-    const text = JSON.stringify(preview.body);
-    const purchases = await suite.prisma.vehiclePurchase.findMany({
-      where: { tenant_id: suite.tenantId },
-      select: { id: true, purchase_number: true },
-    });
-    for (const purchase of purchases) {
-      expect(text).not.toContain(purchase.id);
-      expect(text).not.toContain(purchase.purchase_number);
-    }
+    // AUT-4528: the three sale invoices, their cost of sale, and the cost booked and cancelled
+    // in ACP above. Nothing for the opening purchases and costs: the opening balance holds them.
+    const rows = readiness.body.data as { id: string; kind: string }[];
+    expect(rows.map((row) => row.kind).sort()).toEqual([
+      'INVOICE',
+      'INVOICE',
+      'INVOICE',
+      'VEHICLE_COST_OF_SALE',
+      'VEHICLE_COST_OF_SALE',
+      'VEHICLE_COST_OF_SALE',
+      'VEHICLE_PREPARATION_COST',
+      'VEHICLE_PREPARATION_COST',
+    ]);
   });
 });

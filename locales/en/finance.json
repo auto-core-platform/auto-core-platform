@@ -181,7 +181,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Vehicle stock account missing",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Seller account missing",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Own work account missing",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "External cost account missing",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Cost of sale account missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -192,7 +195,9 @@
       "VENDOR_CREDIT_NOTE": "Supplier credit note",
       "WRITE_OFF": "Write-off",
       "VEHICLE_PURCHASE": "Vehicle purchase",
-      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset"
+      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+      "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
+      "VEHICLE_COST_OF_SALE": "Vehicle cost of sale"
     },
     "missingAccount": {
       "action": "Add account",
@@ -236,7 +241,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Set the vehicle stock account in the export profile.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Set the seller account for private sellers in the export profile.",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\".",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Set the contra account for own workshop work in the export profile.",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Set the contra account for external cost in the export profile.",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Set the cost of sale account for vehicles in the export profile."
     },
     "profileGaps": {
       "editProfile": "Edit profile",

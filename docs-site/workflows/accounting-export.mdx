@@ -57,3 +57,7 @@ Ein bestätigter überlappender Lauf exportiert den Zeitraum vollständig neu, i
 ## Fahrzeugankäufe
 
 Eingebuchte Ankäufe werden einmal gegen den Verkäufer auf das Fahrzeugbestandskonto gebucht, Verrechnungen gegen die Forderung. Setzen Sie im Exportprofil das **Fahrzeugbestandskonto** und für private Verkäufer das **Verkäuferkonto**; Lieferanten brauchen ein Kreditorenkonto. Solange ein Konto fehlt, meldet es die Bereitschaftsprüfung und der Export ist gesperrt.
+
+## Aufbereitung und Verkauf
+
+Eigene Werkstattarbeit und Fremdkosten eines Lagerfahrzeugs erhöhen das **Fahrzeugbestandskonto**. Gegenkonten sind das **Gegenkonto Werkstattarbeit** und das **Gegenkonto Fremdkosten**; bei Lieferantenrechnungen ist das meist deren Aufwandskonto, damit die Rechnung nicht doppelt zählt. Beim Verkauf wird der Fahrzeugeinsatz auf **Wareneinsatz Fahrzeuge** gebucht, eine Rücknahme bucht ihn zurück. Jeder Eintrag trägt die Ankaufsnummer und wird einmal exportiert.

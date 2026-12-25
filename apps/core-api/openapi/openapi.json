@@ -10433,7 +10433,9 @@
                 "VENDOR_CREDIT_NOTE",
                 "WRITE_OFF",
                 "VEHICLE_PURCHASE",
-                "VEHICLE_PURCHASE_OFFSET"
+                "VEHICLE_PURCHASE_OFFSET",
+                "VEHICLE_PREPARATION_COST",
+                "VEHICLE_COST_OF_SALE"
               ]
             }
           },
@@ -10503,6 +10505,9 @@
                 "TRADE_IN_ACCOUNT_MISSING",
                 "VEHICLE_STOCK_ACCOUNT_MISSING",
                 "VEHICLE_SELLER_ACCOUNT_MISSING",
+                "VEHICLE_WORK_ACCOUNT_MISSING",
+                "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
+                "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -45546,6 +45551,21 @@
             "nullable": true,
             "description": "Creditor account of private vehicle sellers (AUT-4417). 1 to 9 digits, no default."
           },
+          "vehicleWorkAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contra account of own preparation work on a stock vehicle (AUT-4528). 1 to 9 digits, no default."
+          },
+          "vehicleExternalCostAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contra account of external cost on a stock vehicle (AUT-4528). 1 to 9 digits, no default."
+          },
+          "vehicleCostOfSaleAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default."
+          },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
           },
@@ -54711,7 +54731,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {
@@ -54836,7 +54858,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "documentNumber": {
@@ -54869,7 +54893,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {
@@ -55223,7 +55249,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {
@@ -55446,7 +55474,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "documentCount": {
@@ -55492,6 +55522,9 @@
               "TRADE_IN_ACCOUNT_MISSING",
               "VEHICLE_STOCK_ACCOUNT_MISSING",
               "VEHICLE_SELLER_ACCOUNT_MISSING",
+              "VEHICLE_WORK_ACCOUNT_MISSING",
+              "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
+              "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -55596,6 +55629,9 @@
               "TRADE_IN_ACCOUNT_MISSING",
               "VEHICLE_STOCK_ACCOUNT_MISSING",
               "VEHICLE_SELLER_ACCOUNT_MISSING",
+              "VEHICLE_WORK_ACCOUNT_MISSING",
+              "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
+              "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -55632,7 +55668,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {

@@ -15,11 +15,13 @@ import {
   buildExportInstantFilter,
 } from './accounting-export-period.js';
 import { buildPurchaseInvoiceCandidate } from './accounting-export-purchase-invoices.js';
+import {
+  plainRow,
+  toBlockers,
+} from './accounting-export-vehicle-booking-row.js';
 import { REVERSAL_SUFFIX } from './accounting-export-write-off-ids.js';
 import type {
-  AccountingExportBlocker,
   AccountingExportBlockerCode,
-  AccountingExportBookingRow,
   AccountingExportCandidate,
 } from './accounting-export.types.js';
 
@@ -129,37 +131,6 @@ function accountBlockers(
   return issues;
 }
 
-type PlainBooking = {
-  id: string;
-  kind: 'VEHICLE_PURCHASE' | 'VEHICLE_PURCHASE_OFFSET';
-  number: string;
-  date: string;
-  amount: Prisma.Decimal;
-  account: string;
-  counterAccount: string;
-  text: string;
-};
-
-/** One booking without tax: `account` is debited (S) against `counterAccount`. */
-function plainRow(booking: PlainBooking): AccountingExportBookingRow {
-  return {
-    documentId: booking.id,
-    documentKind: booking.kind,
-    documentNumber: booking.number,
-    documentDate: booking.date,
-    lineId: booking.id,
-    polarity: 'S',
-    net: booking.amount.toFixed(2),
-    tax: '0.00',
-    taxRate: '0.00',
-    gross: booking.amount.toFixed(2),
-    debtorAccount: booking.account,
-    revenueAccount: booking.counterAccount,
-    buKey: null,
-    bookingText: booking.text.slice(0, 60),
-  };
-}
-
 const POLARITY_REVERSED = { S: 'H', H: 'S' } as const;
 
 function asReversal(
@@ -184,18 +155,6 @@ function asReversal(
       ? new Prisma.Decimal(candidate.grossTotal).neg().toFixed(2)
       : null,
   };
-}
-
-function toBlockers(
-  issues: { code: AccountingExportBlockerCode; message: string }[],
-  candidate: Pick<AccountingExportCandidate, 'id' | 'kind' | 'number'>,
-): AccountingExportBlocker[] {
-  return issues.map((issue) => ({
-    ...issue,
-    documentId: candidate.id,
-    documentKind: candidate.kind,
-    documentNumber: candidate.number,
-  }));
 }
 
 /** VAT shown on the seller's invoice (input tax) and EU acquisitions are booked like a supplier bill. */
@@ -584,6 +543,14 @@ export async function markVehicleBookingsExported(
       ids: idsOf('VEHICLE_PURCHASE_OFFSET', true),
       field: 'export_reversed_at',
     },
+    {
+      model: 'ledger',
+      ids: [
+        ...idsOf('VEHICLE_PREPARATION_COST', false),
+        ...idsOf('VEHICLE_COST_OF_SALE', false),
+      ],
+      field: 'export_booked_at',
+    },
   ] as const;
   for (const claim of claims) {
     if (claim.ids.length === 0) continue;
@@ -593,10 +560,13 @@ export async function markVehicleBookingsExported(
       [claim.field]: null,
     };
     const data = { [claim.field]: exportedAt };
-    const updated =
-      claim.model === 'purchase'
-        ? await tx.vehiclePurchase.updateMany({ where, data })
-        : await tx.vehiclePurchasePayment.updateMany({ where, data });
+    const tables = {
+      purchase: tx.vehiclePurchase,
+      offset: tx.vehiclePurchasePayment,
+      ledger: tx.vehicleLedgerEntry,
+    };
+    const table = tables[claim.model] as typeof tx.vehiclePurchase;
+    const updated = await table.updateMany({ where, data });
     if (updated.count !== claim.ids.length) return false;
   }
   return true;

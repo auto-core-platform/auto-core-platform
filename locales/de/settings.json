@@ -2293,11 +2293,14 @@
         "steuercodeLabel": "Steuercode ohne USt"
       },
       "vehicleAccounts": {
-        "title": "Fahrzeugankauf",
-        "infoAria": "Info zu den Konten für Fahrzeugankäufe",
-        "info": "Ankäufe werden auf das Fahrzeugbestandskonto gegen den Verkäufer gebucht. Lieferanten nutzen ihr Kreditorenkonto, private Verkäufer das Verkäuferkonto. Ohne Konto wird der Ankauf nicht exportiert.",
+        "title": "Fahrzeugkonten",
+        "infoAria": "Info zu den Fahrzeugkonten",
+        "info": "Ankäufe und Aufbereitungskosten erhöhen das Bestandskonto, der Verkauf bucht den Einsatz aus. Fremdkosten werden vom Gegenkonto umgebucht: meist das Aufwandskonto der Lieferantenrechnungen. Lieferanten nutzen ihr Kreditorenkonto, private Verkäufer das Verkäuferkonto. Ohne Konto wird nicht exportiert.",
         "stockLabel": "Fahrzeugbestandskonto",
-        "sellerLabel": "Verkäuferkonto (privat)"
+        "sellerLabel": "Verkäuferkonto (privat)",
+        "workLabel": "Gegenkonto Werkstattarbeit",
+        "externalLabel": "Gegenkonto Fremdkosten",
+        "costOfSaleLabel": "Wareneinsatz Fahrzeuge"
       }
     },
     "shopSupplies": {
@@ -2582,7 +2585,9 @@
         "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
         "WRITE_OFF": "Ausbuchung",
         "VEHICLE_PURCHASE": "Fahrzeugankauf",
-        "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
+        "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+        "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
+        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug"
       }
     },
     "changes": {
