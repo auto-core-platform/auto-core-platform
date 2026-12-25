@@ -51,11 +51,19 @@
       { "name": "web-features", "patterns": ["apps/core-web/src/features/**"] },
       { "name": "web-pages", "patterns": ["apps/core-web/src/pages/**"] },
       { "name": "web-app-shell", "patterns": ["apps/core-web/src/app/**", "apps/core-web/src/*.{ts,tsx}"] },
-      { "name": "web-shared", "patterns": ["apps/core-web/src/**"] }
+      { "name": "web-shared", "patterns": ["apps/core-web/src/**"] },
+      { "name": "api-tests", "patterns": ["apps/core-api/src/**/*.{spec,spec.support}.ts"] },
+      { "name": "api-common", "patterns": ["apps/core-api/src/common/**"] },
+      {
+        "name": "api-platform",
+        "patterns": ["apps/core-api/src/{auth,config,dry-run,pdf-typst,prisma}/**"]
+      },
+      { "name": "api-domains", "patterns": ["apps/core-api/src/**"] }
     ],
     "rules": [
       { "from": "web-ui", "allow": ["web-lib", "web-shared"] },
-      { "from": "web-lib", "allow": ["web-ui", "web-shared"] }
+      { "from": "web-lib", "allow": ["web-ui", "web-shared"] },
+      { "from": "api-common", "allow": ["api-platform"] }
     ]
   },
   "overrides": [
