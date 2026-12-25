@@ -15,7 +15,15 @@ import {
   validatorDirectory,
   type ValidatorProcess,
 } from '../../../test/support/kosit-validator.js';
-import { serializeStandardInvoice } from './einvoice-cii.writer.js';
+import {
+  serializeCreditNote,
+  serializeStandardInvoice,
+} from './einvoice-cii.writer.js';
+import {
+  type CreditFixtureLine,
+  creditNoteInput,
+  partialCredit,
+} from './einvoice-credit-note.spec.support.js';
 import {
   type EInvoiceProfile,
   einvoiceProfiles,
@@ -224,6 +232,41 @@ describe('pinned KoSIT rule bundles (AUT-4290)', () => {
         async (_label, options) => {
           const { xml } = serializeStandardInvoice(
             invoiceInput(profile, options),
+          );
+          await expect(ruleIds(profile, xml.toString('utf8'))).resolves.toEqual(
+            { decision: 'ACCEPT', rules: [] },
+          );
+        },
+        60_000,
+      );
+    },
+  );
+
+  describe.each(einvoiceProfiles)(
+    'the 381 writer for $profileCode (AUT-4296)',
+    (profile) => {
+      it.each<[string, Record<string, CreditFixtureLine>, FixtureOptions]>([
+        ['quantities and a price reduction', partialCredit, {}],
+        [
+          'the share of an invoice discount',
+          partialCredit,
+          { globalDiscount: '5.00' },
+        ],
+        [
+          'a rounded share written as a charge',
+          { 'line-1': { quantity: '0.3' }, 'line-2': { quantity: '1' } },
+          {
+            lines: [
+              { quantity: '0.5', unit: 'h', price: '0.01' },
+              { quantity: '2', unit: 'pcs', price: '50.00' },
+            ],
+          },
+        ],
+      ])(
+        'passes the pinned rules with %s',
+        async (_label, lines, options) => {
+          const { xml } = serializeCreditNote(
+            creditNoteInput(profile, lines, options),
           );
           await expect(ruleIds(profile, xml.toString('utf8'))).resolves.toEqual(
             { decision: 'ACCEPT', rules: [] },

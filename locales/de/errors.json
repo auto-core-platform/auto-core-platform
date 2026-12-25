@@ -234,6 +234,7 @@
     "CREDIT_NOTE_REQUEST_NOT_FOUND": "Die Gutschriftsanforderung wurde nicht gefunden.",
     "CREDIT_NOTE_REQUEST_NOT_OPEN": "Diese Anforderung wurde bereits bearbeitet. Bitte die Liste neu laden.",
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": "Gutschriften gibt es nur für ausgestellte Rechnungen.",
+    "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": "Gesperrt: E-Gutschriften sind noch nicht stornierbar.",
     "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED": "Gesperrt: Der Auftrag ist nicht abgeschlossen.",
     "CREDIT_NOTE_REVERSAL_ORDER_REBILLED": "Gesperrt: Der Auftrag wurde inzwischen neu abgerechnet.",
     "CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED": "Es wurde Geld ausbezahlt. Bitte Betrag neu prüfen und bestätigen.",
