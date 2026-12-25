@@ -203,6 +203,7 @@ const DEFINITIONS = [
     'Periode sperren (Sperrdatum vorsetzen)',
     'Close period (move lock date forward)',
   ],
+  ['finance.gross_profit.read', 'Rohertrag ansehen', 'View gross profit'],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   ['finance.revenue_report.read', 'Umsatz ansehen', 'View revenue'],
   [

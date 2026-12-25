@@ -73,6 +73,7 @@ export type PermissionId =
   | 'finance.dunning.read'
   | 'finance.dunning.run'
   | 'finance.dunning.settings.update'
+  | 'finance.gross_profit.read'
   | 'finance.lock_date.advance'
   | 'finance.receivables.read'
   | 'finance.revenue_group.create'
