@@ -1,6 +1,8 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_DEMO_ACCOUNTING,
   EVERY_ROLE,
@@ -359,6 +361,42 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['document_site', 'site_membership'],
+  ),
+  // AUT-4417: payables of vehicle purchases. Read and pay like supplier bills; no vehicle-stock access needed.
+  'VehiclePayableController.list': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'VehiclePayableController.findOne': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehiclePayableController.pay': op(
+    'purchase.invoice.pay',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehiclePayableController.cancelPayment': op(
+    'purchase.invoice.pay',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehiclePayableController.uploadContract': op(
+    'purchase.invoice.update',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehiclePayableController.downloadContract': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
   ),
   'VehiclePurchaseController.create': op(
     'vehicle_purchase.create',

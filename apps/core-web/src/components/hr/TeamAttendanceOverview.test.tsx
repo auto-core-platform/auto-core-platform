@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AttendanceEvent, LeaveRequest } from '@/api/hr'
@@ -79,5 +79,50 @@ describe('TeamAttendanceOverview absences', () => {
 
   it('WHEN nothing is booked THEN the row says not punched', () => {
     expect(renderRow([]).getByText('Nicht gestempelt')).toBeInTheDocument()
+  })
+})
+
+describe('TeamAttendanceOverview name search (AUT-3026)', () => {
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+  })
+  afterEach(cleanup)
+
+  function renderTeam() {
+    teamLeave.data = []
+    render(
+      <TeamAttendanceOverview
+        day={DAY}
+        today={DAY}
+        timezone='Europe/Vienna'
+        employeeNames={new Map([['a', 'Lukas Hofer'], ['b', 'Stefan Wallner']])}
+        events={[]}
+        isLoading={false}
+        hasError={false}
+        selectedEmployeeId=''
+        onSelectEmployee={() => undefined}
+      />,
+    )
+    return (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Im Team suchen' }), { target: { value } })
+  }
+
+  it('WHEN a name is typed in any word order THEN only that person is listed, with the hit count', () => {
+    renderTeam()('wallner stef')
+
+    expect(screen.getByTestId('team-attendance-row-b')).toBeInTheDocument()
+    expect(screen.queryByTestId('team-attendance-row-a')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('1 Treffer')
+  })
+
+  it('WHEN nobody matches THEN the list says so once, and clearing shows everyone', () => {
+    const search = renderTeam()
+    search('xyz')
+
+    expect(screen.getByText('Keine Treffer')).toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+
+    search('')
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByText('Keine Treffer')).not.toBeInTheDocument()
   })
 })

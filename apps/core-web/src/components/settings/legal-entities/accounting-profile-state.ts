@@ -37,9 +37,12 @@ export type ProfileFormState = {
   rzlSteuercodeVat13: string
   rzlSteuercodeVat10: string
   purchaseExpenseAccount: string
+  vehiclePurchaseStockAccount: string
+  vehiclePurchaseSellerAccount: string
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
+  datevSupplyPeriod: boolean
   roundingAccount: string
   roundingSteuercode: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
@@ -48,6 +51,8 @@ export type ProfileFormState = {
 
 const ACCOUNT_PARAM_KEYS = [
   'purchaseExpenseAccount',
+  'vehiclePurchaseStockAccount',
+  'vehiclePurchaseSellerAccount',
   'stockAdjustmentStockAccount',
   'stockAdjustmentAccount',
   'roundingAccount',
@@ -61,6 +66,8 @@ function splitAccountParams(params: AccountingSerializerParams) {
   delete rest.datev
   const accounts = {
     purchaseExpenseAccount: '',
+    vehiclePurchaseStockAccount: '',
+    vehiclePurchaseSellerAccount: '',
     stockAdjustmentStockAccount: '',
     stockAdjustmentAccount: '',
     roundingAccount: '',
@@ -71,6 +78,10 @@ function splitAccountParams(params: AccountingSerializerParams) {
     delete rest[key]
   }
   return { accounts, rest }
+}
+
+function isSupplyPeriodStored(params: AccountingSerializerParams): boolean {
+  return params.datev?.writeSupplyPeriod === true
 }
 
 export function toProfileFormState(profile: AccountingProfileRecord): ProfileFormState {
@@ -101,6 +112,7 @@ export function toProfileFormState(profile: AccountingProfileRecord): ProfileFor
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
     datevPurchaseTax: toDatevPurchaseTaxFormState(profile.serializer_params.datev),
+    datevSupplyPeriod: isSupplyPeriodStored(profile.serializer_params),
   }
 }
 
@@ -132,6 +144,8 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   const base: AccountingSerializerParams = {
     ...form.serializerParamsRest,
     purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
+    vehiclePurchaseStockAccount: blankToNull(form.vehiclePurchaseStockAccount),
+    vehiclePurchaseSellerAccount: blankToNull(form.vehiclePurchaseSellerAccount),
     stockAdjustmentStockAccount: blankToNull(form.stockAdjustmentStockAccount),
     stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
     roundingAccount: blankToNull(form.roundingAccount),
@@ -139,7 +153,13 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   }
   if (!isRzl) {
     return form.profileCode === DATEV_PROFILE_CODE
-      ? { ...base, datev: buildDatevSerializerParams(form.datevPurchaseTax) }
+      ? {
+          ...base,
+          datev: {
+            ...buildDatevSerializerParams(form.datevPurchaseTax),
+            writeSupplyPeriod: form.datevSupplyPeriod,
+          },
+        }
       : base
   }
   const costCenterLength =

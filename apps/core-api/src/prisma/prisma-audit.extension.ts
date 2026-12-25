@@ -120,6 +120,8 @@ export const AUDITED_MODELS = new Set([
   'PurchaseInvoiceLine',
   'PurchaseInvoicePayment',
   'VendorCreditNote',
+  'VehiclePurchasePayment',
+  'VehicleDeposit',
   'SalesOrder',
   'SalesOrderItem',
   'Invoice',

@@ -42,6 +42,7 @@ import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliat
 import { DunningModule } from './dunning/dunning.module.js';
 import { BrandModule } from './brand/brand.module.js';
 import { SalesOrderModule } from './sales/sales-order/sales-order.module.js';
+import { CounterPartsModule } from './sales/counter-parts/counter-parts.module.js';
 import { WorkshopModule } from './workshop/workshop.module.js';
 import { MechanicModule } from './mechanic/mechanic.module.js';
 import { NotificationSenderModule } from './notifications/notification-sender.module.js';
@@ -59,6 +60,7 @@ import { VehicleListingModule } from './vehicle/listing/vehicle-listing.module.j
 import { DashboardRealtimeModule } from './dashboard-realtime/dashboard-realtime.module.js';
 import { EmployeeModule } from './employee/employee.module.js';
 import { BayModule } from './bay/bay.module.js';
+import { StandardFeeModule } from './standard-fee/standard-fee.module.js';
 import { SiteModule } from './site/site.module.js';
 import { MePermissionsModule } from './permissions/me-permissions.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -93,6 +95,7 @@ import { DecisionShadowLogModule } from './decision-shadow-log/decision-shadow-l
 import { DryRunModule } from './dry-run/dry-run.module.js';
 import { MarginRuleModule } from './margin-rule/margin-rule.module.js';
 import { SettlementModule } from './settlement/settlement.module.js';
+import { CashRegisterModule } from './cash-register/cash-register.module.js';
 import { SearchModule } from './search/search.module.js';
 import { DashboardWidgetsModule } from './dashboard-widgets/dashboard-widgets.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
@@ -135,6 +138,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     DunningModule,
     BrandModule,
     SalesOrderModule,
+    CounterPartsModule,
     WorkshopModule,
     LoanerVehiclesModule,
     LoanerFeesModule,
@@ -155,6 +159,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     DashboardRealtimeModule,
     EmployeeModule,
     BayModule,
+    StandardFeeModule,
     SiteModule,
     MePermissionsModule,
     StockTransferModule,
@@ -176,6 +181,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     TyreMeasurementModule,
     MarginRuleModule,
     SettlementModule,
+    CashRegisterModule,
     SearchModule,
     SavedViewsModule,
     DashboardWidgetsModule,

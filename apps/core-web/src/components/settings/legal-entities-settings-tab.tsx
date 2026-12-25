@@ -7,6 +7,7 @@ import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
 import { RZL_PROFILE_CODE } from './accounting-export-target-label'
 import { DatevPurchaseTaxSettings } from './datev-purchase-tax-settings'
+import { DatevSupplyPeriodSetting } from './datev-supply-period-setting'
 import {
   type AccountingMappingRule,
   type LegalEntityRecord,
@@ -43,7 +44,7 @@ import { AccountingMappingRulesList } from './legal-entities/accounting-mapping-
 import {
   AccountingSystemFields,
   PurchaseExpenseAccountField,
-  StockAdjustmentAccountFields,
+  StockAdjustmentAccountFields, VehiclePurchaseAccountFields,
 } from './legal-entities/accounting-profile-fields'
 import {
   DATEV_PROFILE_CODE,
@@ -324,6 +325,12 @@ export function LegalEntityAccountingProfileForm({
               }
             />
           </div>
+          <DatevSupplyPeriodSetting
+            checked={form.datevSupplyPeriod}
+            onChange={(datevSupplyPeriod) =>
+              updateForm((current) => ({ ...current, datevSupplyPeriod }))
+            }
+          />
           <DatevPurchaseTaxSettings
             legalEntityId={entity.id}
             purchaseExpenseAccount={form.purchaseExpenseAccount}
@@ -363,6 +370,14 @@ export function LegalEntityAccountingProfileForm({
         systemCountry={findAccountingSystem(form.profileCode)?.country}
         account={form.roundingAccount}
         steuercode={form.roundingSteuercode}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
+
+      <VehiclePurchaseAccountFields
+        profileCode={form.profileCode}
+        stockAccount={form.vehiclePurchaseStockAccount}
+        sellerAccount={form.vehiclePurchaseSellerAccount}
+        errors={fieldErrors}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 

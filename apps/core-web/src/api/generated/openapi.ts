@@ -3143,6 +3143,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_deposits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/deposits/{id}/pay-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceivablesController_payBackDeposit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables/export.csv": {
         parameters: {
             query?: never;
@@ -3315,6 +3347,54 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-not-exported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportNotExportedController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-not-exported/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportNotExportedController_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/accounting-export-not-exported/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AccountingExportNotExportedController_mark"];
+        post?: never;
+        delete: operations["AccountingExportNotExportedController_unmark"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3926,6 +4006,102 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SalesOrderController_createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CounterPartsController_demand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/supplier-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CounterPartsController_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CounterPartsController_pickups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CounterPartsController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/orders/{id}/pickup-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CounterPartsController_sendPickupEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counter-parts/cancellations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CounterPartsController_decide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5923,6 +6099,87 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["VehiclePurchaseController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payables of received vehicle purchases (AUT-4417) */
+        get: operations["VehiclePayableController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePayableController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePayableController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePayableController_cancelPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-payables/{id}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePayableController_downloadContract"];
+        put?: never;
+        post: operations["VehiclePayableController_uploadContract"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9324,6 +9581,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/standard-fees/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Standard fees of the active site, for orders */
+        get: operations["StandardFeeController_listAvailable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/standard-fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Standard fees of a company (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["StandardFeeController_list"];
+        put?: never;
+        /** Create a standard fee (OWNER/ADMIN) */
+        post: operations["StandardFeeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/standard-fees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change or hide a standard fee (OWNER/ADMIN) */
+        patch: operations["StandardFeeController_update"];
+        trace?: never;
+    };
     "/api/me/permissions": {
         parameters: {
             query?: never;
@@ -11368,6 +11677,24 @@ export interface paths {
         put?: never;
         /** Sign fiscal cancellation receipt (OWNER/ADMIN) */
         post: operations["FiscalReceiptsController_cancelFiscalReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the cash registers of a site (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterController_listCashRegisters"];
+        put?: never;
+        /** Create a cash register for a site (OWNER/ADMIN) */
+        post: operations["CashRegisterController_createCashRegister"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13513,6 +13840,16 @@ export interface components {
             toteId: string | null;
             toteCode: string | null;
         };
+        PurchaseOrderSalesLinkDto: {
+            /** Format: uuid */
+            salesOrderId: string;
+            salesOrderNumber: string;
+            customerName: string;
+            /** @description The customer line or order was cancelled. */
+            lineCancelled: boolean;
+            /** @enum {string|null} */
+            decision: "CANCEL_ORDER" | "KEEP_STOCK" | "RETURN_TO_VENDOR" | null;
+        };
         PurchaseOrderItemResponseDto: {
             id: string;
             catalog_item_id: string;
@@ -13530,6 +13867,8 @@ export interface components {
             unit_cost: string | null;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
+            /** @description Counter order this line was ordered for. */
+            sales_link?: components["schemas"]["PurchaseOrderSalesLinkDto"] | null;
         };
         PurchaseOrderInvoiceRefDto: {
             id: string;
@@ -14320,7 +14659,9 @@ export interface components {
             shop_supplies_revenue_group?: string | null;
             seller_readiness: components["schemas"]["LegalEntitySellerReadinessDto"];
             /** @enum {string} */
-            rksv_mode: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksv_mode: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
+            /** @enum {string|null} */
+            vat_taxation: "AGREED" | "RECEIVED" | null;
         };
         RzlSteuercodesDto: {
             /** @description RZL Steuercode for 20% VAT (1 to 4 digits). */
@@ -14355,6 +14696,8 @@ export interface components {
         DatevSerializerParamsDto: {
             purchaseTaxKeys?: components["schemas"]["DatevPurchaseTaxKeysDto"];
             thirdCountryExpenseAccount?: string | null;
+            /** @description Write date of supply and tax period into the DATEV file (AUT-4535). Off by default. */
+            writeSupplyPeriod?: boolean;
         };
         MarginSchemeSerializerParamsDto: {
             /** @description Lifts the margin-scheme export block for this legal entity on the DATEV profile (AUT-369). Off by default. */
@@ -14375,6 +14718,10 @@ export interface components {
             stockAdjustmentStockAccount?: string | null;
             /** @description Expense account for incoming bills (DATEV and RZL, AUT-1541, AUT-2430). 1 to 9 digits. */
             purchaseExpenseAccount?: string | null;
+            /** @description Balance account a bought vehicle is posted to (AUT-4417). 1 to 9 digits, no default. */
+            vehiclePurchaseStockAccount?: string | null;
+            /** @description Creditor account of private vehicle sellers (AUT-4417). 1 to 9 digits, no default. */
+            vehiclePurchaseSellerAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
             datev?: components["schemas"]["DatevSerializerParamsDto"];
@@ -14491,7 +14838,12 @@ export interface components {
             shopSuppliesCapNet?: number | null;
             shopSuppliesRevenueGroup?: string | null;
             /** @enum {string} */
-            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
+            /**
+             * @description AGREED (Soll) or RECEIVED (Ist, § 20 UStG)
+             * @enum {string|null}
+             */
+            vatTaxation?: "AGREED" | "RECEIVED" | null;
         };
         CreateSiteOpeningHourDto: {
             weekday: number;
@@ -14541,6 +14893,8 @@ export interface components {
             /** @description Empty string clears the value. */
             holidaySubdivisionCode?: string;
             isActive?: boolean;
+            /** @description Counter parts not collected after this many days are listed (AUT-4512). */
+            partsPickupReminderDays?: number;
             fiscalRegister?: components["schemas"]["UpdateSiteFiscalRegisterDto"];
         };
         CreateSiteMembershipDto: {
@@ -15500,9 +15854,11 @@ export interface components {
              */
             expectedUpdatedAt?: string;
         };
-        CustomerBlockOverrideDto: {
+        FinalizeInvoiceDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+            /** @description Confirms that ordered quantity the invoice does not bill is dropped. Without it such an invoice is refused with 409 SALES_ORDER_QUANTITY_UNBILLED. */
+            dropUnbilledQuantity?: boolean;
         };
         BillableOrderDto: {
             id: string;
@@ -15799,6 +16155,10 @@ export interface components {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
+        };
+        CustomerBlockOverrideDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -17017,6 +17377,24 @@ export interface components {
              */
             customerCredit?: string;
         };
+        OpenVehicleDepositDto: {
+            id: string;
+            vehicleId: string;
+            vehicleLabel: string;
+            customerId: string;
+            customerName: string;
+            amount: string;
+            /** @enum {string|null} */
+            method: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET" | "PURCHASE_OFFSET" | null;
+            /** Format: date */
+            receivedOn: string;
+            receivedByName: string | null;
+            /** @enum {string} */
+            status: "HELD" | "APPLIED" | "PAID_BACK" | "CUSTOMER_CREDIT";
+        };
+        OpenVehicleDepositsDto: {
+            items: components["schemas"]["OpenVehicleDepositDto"][];
+        };
         DashboardRevenuePeriodDto: {
             from: string;
             to: string;
@@ -17032,7 +17410,7 @@ export interface components {
             previous: components["schemas"]["DashboardRevenuePeriodDto"];
         };
         /** @enum {string} */
-        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET";
+        PaymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET" | "PURCHASE_OFFSET";
         PaymentJournalRowDto: {
             /** @description Unique per row, also for reversal rows. */
             id: string;
@@ -17099,7 +17477,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -17131,14 +17509,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -17233,7 +17611,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -17287,17 +17665,19 @@ export interface components {
             canGenerate: boolean;
             /** @description Every reason the profile cannot produce an export; the same gaps the settings panel shows. */
             gaps: components["schemas"]["AccountingExportReadinessProfileGapDto"][];
+            /** @description German legal entity whose export writes no date of supply or tax period (AUT-4535). A hint; it blocks nothing. */
+            supplyPeriodOff: boolean;
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -17326,7 +17706,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
             /** @description Invoice lines without a frozen account; an account can be added. */
             lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
@@ -17334,7 +17714,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -17383,6 +17763,38 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        ManualBookingMarkDto: {
+            markedByName: string | null;
+            markedAt: string;
+        };
+        NotExportedRowDto: {
+            /** @example 2026-01 */
+            month: string;
+            /** @enum {string} */
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            count: number;
+            total: string | null;
+            withoutCostCount: number;
+            mark: components["schemas"]["ManualBookingMarkDto"] | null;
+        };
+        NotExportedItemDto: {
+            id: string;
+            /** @example 2026-01-15 */
+            date: string;
+            reference: string;
+            party: string | null;
+            quantity: string | null;
+            amount: string | null;
+            discount: string | null;
+            href: string;
+        };
+        NotExportedTargetDto: {
+            legalEntityId: string;
+            /** @example 2026-01 */
+            month: string;
+            /** @enum {string} */
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
         };
         MissingAllocationLineDto: {
             itemId: string;
@@ -18225,6 +18637,78 @@ export interface components {
         CreateSalesOrderInvoiceDto: {
             /** @description AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged. */
             creditLimitReason?: string;
+        };
+        CounterDemandLineDto: {
+            salesOrderItemId: string;
+            salesOrderId: string;
+            orderNumber: string;
+            customerName: string;
+            catalogItemId: string;
+            sku: string;
+            name: string;
+            unit: string;
+            brandId: number | null;
+            shortageQuantity: string;
+            suggestedUnitCost: string | null;
+        };
+        CounterOrderLineDto: {
+            salesOrderItemId: string;
+            unitCost?: number;
+        };
+        CreateCounterSupplierOrderDto: {
+            vendorId: string;
+            lines: components["schemas"]["CounterOrderLineDto"][];
+        };
+        CounterSupplierOrderResultDto: {
+            purchaseOrderId: string;
+            orderNumber: string;
+        };
+        CounterPickupDto: {
+            salesOrderId: string;
+            orderNumber: string;
+            customerName: string;
+            phone: string | null;
+            storagePlace: string | null;
+            daysWaiting: number;
+            overdue: boolean;
+            /** Format: date-time */
+            emailSentAt: string | null;
+            /** @description The pickup e-mail did not go out. */
+            emailFailed: boolean;
+        };
+        CounterStatusLineDto: {
+            salesOrderItemId: string;
+            description: string;
+            /** @enum {string|null} */
+            state: "ORDERED" | "READY" | "COLLECTED" | null;
+            quantity: string;
+            readyQuantity: string;
+            missingQuantity: string;
+            storagePlace: string | null;
+        };
+        CounterCancellationDto: {
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            purchaseOrderNumber: string;
+            partName: string;
+            quantity: string;
+            receivedQuantity: string;
+        };
+        CounterOrderStatusDto: {
+            lines: components["schemas"]["CounterStatusLineDto"][];
+            cancellations: components["schemas"]["CounterCancellationDto"][];
+            everythingThere: boolean;
+            /** @description False without a usable e-mail address. */
+            canEmail: boolean;
+            phone: string | null;
+            /** Format: date-time */
+            emailSentAt: string | null;
+            /** @description The pickup e-mail did not go out. */
+            emailFailed: boolean;
+        };
+        DecideCounterCancellationDto: {
+            /** @enum {string} */
+            decision: "CANCEL_ORDER" | "KEEP_STOCK" | "RETURN_TO_VENDOR";
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -19450,6 +19934,10 @@ export interface components {
             packageVersionId?: string | null;
             /** @description Lines added by one package share this id. */
             packageGroupId?: string | null;
+            /** @description ACP added this standard fee line and nobody changed it since. */
+            standardFeeAuto?: boolean;
+            /** @description Standard fee behind a fee line. */
+            standardFeeId?: string;
         };
         WorkshopTaskResponseDto: {
             id: string;
@@ -20102,6 +20590,11 @@ export interface components {
              * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
              */
             catalogItemId?: string;
+            /**
+             * Format: uuid
+             * @description Standard fee of a new FEE line picked from the line search.
+             */
+            standardFeeId?: string;
             standardAw?: number;
             /**
              * @description Where the time of a new LABOR line comes from; kept unchanged on existing lines.
@@ -20334,8 +20827,21 @@ export interface components {
             proposed_line_items: components["schemas"]["WorkshopMechanicFindingLineItemDto"][];
             created_at: string;
         };
+        WorkshopJobMediaDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workshop_task_id: string;
+            mime_type: string;
+            caption: string | null;
+            /** @description Short-lived signed URL; empty if unavailable. */
+            read_url: string;
+            /** @description Carried by a finding that was not rejected. */
+            sent_as_finding: boolean;
+        };
         WorkshopMechanicFindingListResponseDto: {
             data: components["schemas"]["WorkshopMechanicFindingDto"][];
+            job_media: components["schemas"]["WorkshopJobMediaDto"][];
         };
         CreateWorkshopEstimateQuoteDto: {
             overrideCustomerBlock?: boolean;
@@ -21507,6 +22013,110 @@ export interface components {
             /** @description Why the purchase is cancelled. */
             reason: string;
         };
+        VehiclePayableRowDto: {
+            id: string;
+            purchase_number: string;
+            seller_name: string;
+            /** @enum {string} */
+            seller_type: "VENDOR" | "CUSTOMER";
+            /** @description Decimal string */
+            amount: string;
+            /** @description Decimal string */
+            paid_amount: string;
+            /** @description Decimal string */
+            open_amount: string;
+            /** @description Decimal string: paid on a cancelled purchase, to get back */
+            refund_amount: string;
+            /** Format: date */
+            due_date: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "SETTLED_BY_SALE" | "BOOKED_AS_BILL" | "CANCELLED" | "REFUND_DUE";
+            is_overdue: boolean;
+            /** @description Sale that settles a trade-in */
+            sale_number: string | null;
+            has_contract: boolean;
+        };
+        VehiclePayableSummaryDto: {
+            /** @description Decimal string */
+            open_amount: string;
+            open_count: number;
+            /** @description Decimal string */
+            overdue_amount: string;
+        };
+        VehiclePayablePageDto: {
+            data: components["schemas"]["VehiclePayableRowDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+            summary: components["schemas"]["VehiclePayableSummaryDto"];
+        };
+        VehiclePayablePaymentDto: {
+            id: string;
+            /** Format: date */
+            paid_at: string;
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "CASH" | "OFFSET";
+            /** @description Decimal string */
+            amount: string;
+            receipt_number: string | null;
+            invoice_number: string | null;
+            note: string | null;
+            cancelled: boolean;
+            cancel_reason: string | null;
+        };
+        VehiclePayableOffsetInvoiceDto: {
+            id: string;
+            invoice_number: string | null;
+            /** @description Decimal string */
+            outstanding: string;
+        };
+        VehiclePayableContractDto: {
+            filename: string;
+            contentType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        VehiclePayableDetailDto: {
+            id: string;
+            purchase_number: string;
+            seller_name: string;
+            /** @enum {string} */
+            seller_type: "VENDOR" | "CUSTOMER";
+            /** @description Decimal string */
+            amount: string;
+            /** @description Decimal string */
+            paid_amount: string;
+            /** @description Decimal string */
+            open_amount: string;
+            /** @description Decimal string: paid on a cancelled purchase, to get back */
+            refund_amount: string;
+            /** Format: date */
+            due_date: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "SETTLED_BY_SALE" | "BOOKED_AS_BILL" | "CANCELLED" | "REFUND_DUE";
+            is_overdue: boolean;
+            /** @description Sale that settles a trade-in */
+            sale_number: string | null;
+            has_contract: boolean;
+            payments: components["schemas"]["VehiclePayablePaymentDto"][];
+            offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
+            methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
+            contract: components["schemas"]["VehiclePayableContractDto"] | null;
+        };
+        RecordVehiclePayablePaymentDto: {
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "CASH" | "OFFSET";
+            amount: number;
+            /** @description Calendar day YYYY-MM-DD */
+            paidAt: string;
+            /** @description Cash only: number of the receipt */
+            receiptNumber?: string;
+            /** @description Offset only: the open sales invoice */
+            invoiceId?: string;
+            note?: string;
+        };
+        CancelVehiclePayablePaymentDto: {
+            reason: string;
+        };
         CreateVehicleSaleDto: {
             vehicle_id: string;
             customer_id: string;
@@ -21866,6 +22476,13 @@ export interface components {
             reserved_until?: Record<string, never> | null;
             reservation_note?: Record<string, never> | null;
             reservation_deposit?: Record<string, never> | null;
+            /** @enum {string|null} */
+            reservation_deposit_method?: "CASH" | "CARD" | "BANK_TRANSFER" | null;
+            /** Format: date */
+            reservation_deposit_received_on?: Record<string, never> | null;
+            reservation_deposit_receipt_number?: Record<string, never> | null;
+            /** @enum {string} */
+            reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
             mileage?: number;
             color?: string;
             key_number?: string;
@@ -23025,7 +23642,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -23597,6 +24214,11 @@ export interface components {
             taxableEventDate?: string;
             /** Format: date */
             firstRegistrationDate?: string | null;
+            /**
+             * Format: date
+             * @description Date of the binding written contract. Before 1 December with delivery before 1 April, the previous year tariff is also calculated (not for importMode).
+             */
+            contractDate?: string;
             /** @enum {string} */
             vehicleClass?: "passenger_z3" | "n1_legacy_z6" | "motorcycle_z1_z2";
             ratedPowerKw?: number;
@@ -23619,6 +24241,18 @@ export interface components {
             /** @enum {string} */
             valueBasis: "known_new_net" | "achtelung";
         };
+        NovaTariffOptionDto: {
+            tariffVersionId: string;
+            tariffYear: number;
+            novaAmountEuro: number;
+            ratePercentApplied: number;
+            appliedRuleIds: string[];
+        };
+        NovaTransitionRuleDto: {
+            ruleId: string;
+            /** @description Both results; the first one is the proposed (lower) one. */
+            options: components["schemas"]["NovaTariffOptionDto"][];
+        };
         NovaCalculateResponseDto: {
             novaAmountEuro: number;
             appliedRuleIds: string[];
@@ -23633,6 +24267,7 @@ export interface components {
             /** Format: date */
             tariffSelectionDate?: string;
             intermediates?: components["schemas"]["NovaCalculationIntermediatesDto"];
+            transitionRule?: components["schemas"]["NovaTransitionRuleDto"];
         };
         NovaCalculationErrorResponseDto: {
             /** @enum {string} */
@@ -25463,6 +26098,62 @@ export interface components {
             /** @example true */
             deleted: boolean;
         };
+        AvailableStandardFeeDto: {
+            id: string;
+            name: string;
+            /** @description Net price at the active site. */
+            netPrice: number;
+            taxRate: number;
+        };
+        StandardFeeTriggerResponseDto: {
+            /** @enum {string} */
+            kind: "LABOR_OPERATION" | "LABOR_CATEGORY" | "PART" | "PART_REVENUE_GROUP";
+            /** @description Labor operation, labor category, part or revenue group id of the trigger. */
+            refId: string;
+            label: string;
+        };
+        StandardFeeSiteSettingDto: {
+            /** Format: uuid */
+            siteId: string;
+            /** @description Own net price of the site; null keeps the company price. */
+            netPrice?: number | null;
+            /** @description The fee is switched off at this site. */
+            disabled: boolean;
+        };
+        StandardFeeResponseDto: {
+            id: string;
+            legalEntityId: string;
+            name: string;
+            netPrice: number;
+            taxRate: number;
+            revenueGroupId: number | null;
+            /** @enum {string} */
+            chargeBasis: "PER_ORDER" | "PER_PIECE" | "PER_UNIT";
+            triggers: components["schemas"]["StandardFeeTriggerResponseDto"][];
+            siteSettings: components["schemas"]["StandardFeeSiteSettingDto"][];
+            isActive: boolean;
+        };
+        StandardFeeTriggerDto: {
+            /** @enum {string} */
+            kind: "LABOR_OPERATION" | "LABOR_CATEGORY" | "PART" | "PART_REVENUE_GROUP";
+            /** @description Labor operation, labor category, part or revenue group id of the trigger. */
+            refId: string;
+        };
+        CreateStandardFeeDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            name: string;
+            netPrice: number;
+            /** @description VAT rate in percent of the company country. */
+            taxRate: number;
+            revenueGroupId?: number | null;
+            /** @enum {string} */
+            chargeBasis: "PER_ORDER" | "PER_PIECE" | "PER_UNIT";
+            triggers?: components["schemas"]["StandardFeeTriggerDto"][];
+            siteSettings?: components["schemas"]["StandardFeeSiteSettingDto"][];
+            /** @description False hides the fee. */
+            isActive?: boolean;
+        };
         /**
          * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
          * @enum {string}
@@ -26416,6 +27107,10 @@ export interface components {
             control: string | null;
             difference: string | null;
         };
+        ImportOpeningOtherDateDto: {
+            rows: number;
+            cutover_dates: string[];
+        };
         ImportDocumentTotalsAmountsDto: {
             row_count: number;
             /** @description Net total (two decimals; signed for a difference). */
@@ -26511,6 +27206,8 @@ export interface components {
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
             supplier_offer_only?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
+            /** @description Stock opening dry run: rows refused because an opening of another cutover date is still in stock. */
+            opening_other_date?: components["schemas"]["ImportOpeningOtherDateDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */
             open_orders?: components["schemas"]["ImportOpenOrderCheckDto"];
@@ -28043,6 +28740,8 @@ export interface components {
             bankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED" | null;
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
+            /** @description True for a reservation deposit credited at invoice issue. */
+            deposit?: boolean;
             reversalReason: string | null;
             /** @description Rest written off with this allocation (AUT-2915). */
             writeOff?: components["schemas"]["PaymentWriteOffDto"];
@@ -28053,7 +28752,7 @@ export interface components {
             invoiceId: string;
             invoiceStatus: string;
             /** @enum {string} */
-            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
+            rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV" | "REQUIRED_ACP_TSE";
             /**
              * @description Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only.
              * @enum {string|null}
@@ -28146,6 +28845,27 @@ export interface components {
         CancelFiscalReceiptDto: {
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        CashRegisterDto: {
+            id: string;
+            name: string;
+            serialNumber: string | null;
+            /** @enum {string} */
+            env: "TEST" | "LIVE";
+            /** @enum {string} */
+            state: "PENDING_SETUP" | "ACTIVE" | "OUTAGE" | "DECOMMISSIONED";
+        };
+        SiteCashRegistersDto: {
+            /**
+             * @description Why no register can be created: not a German site, or another fiscal mode.
+             * @enum {string|null}
+             */
+            blocker: "COUNTRY" | "MODE" | null;
+            registers: components["schemas"]["CashRegisterDto"][];
+        };
+        CreateCashRegisterDto: {
+            /** @example Werkstatt */
+            name: string;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -33419,7 +34139,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+                "application/json": components["schemas"]["FinalizeInvoiceDto"];
             };
         };
         responses: {
@@ -35478,6 +36198,44 @@ export interface operations {
             };
         };
     };
+    ReceivablesController_deposits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenVehicleDepositsDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_payBackDeposit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ReceivablesController_exportCsv: {
         parameters: {
             query?: {
@@ -35757,12 +36515,12 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -35781,6 +36539,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
                 };
+            };
+        };
+    };
+    AccountingExportNotExportedController_summary: {
+        parameters: {
+            query: {
+                dateFrom: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotExportedRowDto"][];
+                };
+            };
+        };
+    };
+    AccountingExportNotExportedController_items: {
+        parameters: {
+            query: {
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                legalEntityId: string;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotExportedItemDto"][];
+                };
+            };
+        };
+    };
+    AccountingExportNotExportedController_mark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotExportedTargetDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingExportNotExportedController_unmark: {
+        parameters: {
+            query: {
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                legalEntityId: string;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37015,6 +37861,134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvoiceResponseDto"];
                 };
+            };
+        };
+    };
+    CounterPartsController_demand: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterDemandLineDto"][];
+                };
+            };
+        };
+    };
+    CounterPartsController_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCounterSupplierOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterSupplierOrderResultDto"];
+                };
+            };
+        };
+    };
+    CounterPartsController_pickups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPickupDto"][];
+                };
+            };
+        };
+    };
+    CounterPartsController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterOrderStatusDto"];
+                };
+            };
+        };
+    };
+    CounterPartsController_sendPickupEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterOrderStatusDto"];
+                };
+            };
+        };
+    };
+    CounterPartsController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideCounterCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -40761,6 +41735,153 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehiclePayableController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                status?: "open" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayablePageDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehiclePayablePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_cancelPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehiclePayablePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePayableController_downloadContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    VehiclePayableController_uploadContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -47223,6 +48344,94 @@ export interface operations {
             };
         };
     };
+    StandardFeeController_listAvailable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableStandardFeeDto"][];
+                };
+            };
+        };
+    };
+    StandardFeeController_list: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardFeeResponseDto"][];
+                };
+            };
+        };
+    };
+    StandardFeeController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStandardFeeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardFeeResponseDto"];
+                };
+            };
+        };
+    };
+    StandardFeeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStandardFeeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardFeeResponseDto"];
+                };
+            };
+        };
+    };
     MePermissionsController_getPermissions: {
         parameters: {
             query?: never;
@@ -50820,6 +52029,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_listCashRegisters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteCashRegistersDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_createCashRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCashRegisterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterDto"];
                 };
             };
         };

@@ -1,4 +1,4 @@
-import { ChevronRight, Plus, Search, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus, Search, Trash2, StickyNote } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
 import { useRef } from 'react'
 import type React from 'react'
@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
+import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
@@ -350,8 +351,21 @@ function TaskTitleCell({
         <span className={cn('min-w-0 break-words text-sm font-medium', task.done && 'text-muted-foreground line-through')}>
           {task.title}
         </span>
+        <TaskNoteMark notes={task.mechanicNotes} />
       </button>
     </div>
+  )
+}
+
+/** AUT-4463: the row says that the mechanic wrote a note, without opening the task. */
+function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!notes?.trim()) return null
+  return (
+    <Badge variant='outline' className='ml-1 shrink-0 gap-1'>
+      <StickyNote className='h-3 w-3' aria-hidden='true' />
+      {t('taskList.hasMechanicNote')}
+    </Badge>
   )
 }
 
@@ -632,6 +646,8 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    standardFeeId: item.standardFeeId,
+    standardFeeAuto: item.standardFeeAuto,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     partExecutionStatus: item.partExecutionStatus ?? null,

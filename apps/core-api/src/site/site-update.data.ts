@@ -23,5 +23,7 @@ export function buildSiteUpdateData(dto: UpdateSiteDto, existing: Site) {
       existing.holiday_subdivision_code,
     ),
     is_active: dto.isActive ?? existing.is_active,
+    parts_pickup_reminder_days:
+      dto.partsPickupReminderDays ?? existing.parts_pickup_reminder_days,
   };
 }

@@ -473,7 +473,12 @@
       "title": "Finalize invoice?",
       "description": "This will lock the invoice, assign an official RE number, and deduct stock for catalog lines. You cannot edit the draft after this.",
       "confirm": "Finalize",
-      "finalizing": "Finalizing…"
+      "finalizing": "Finalizing…",
+      "unbilled": {
+        "title": "Dropped, never billed:",
+        "line": "{{name}}: {{missing}} of {{ordered}} missing",
+        "confirm": "Drop rest & finalize"
+      }
     },
     "partSearch": {
       "title": "Search inventory",
@@ -509,5 +514,61 @@
       "CANCELLED_DOCUMENT": "Document was cancelled.",
       "INACTIVE_SITE_BLOCKED": "Site is inactive."
     }
+  },
+  "counterParts": {
+    "loadFailed": "Could not load customer parts",
+    "saveFailed": "Action failed",
+    "title": "Ordered parts",
+    "demandTitle": "Customer orders",
+    "pickupTitle": "Ready for pickup",
+    "order": "Order from supplier",
+    "orderSelected": "Order selection",
+    "selectLine": "Select {{part}}",
+    "selectFirst": "Select lines first",
+    "dialogTitle": "Supplier order",
+    "unitCost": "Unit cost",
+    "unitCostFor": "Unit cost: {{part}}",
+    "invalidCost": "Invalid price",
+    "chooseVendor": "Choose a supplier",
+    "create": "Create order",
+    "cancel": "Cancel",
+    "created": "Order {{number}} created",
+    "state": {
+      "ORDERED": "Ordered",
+      "READY": "Ready for pickup",
+      "COLLECTED": "Collected"
+    },
+    "readyQuantity": "Here: {{quantity}}",
+    "missingQuantity": "Missing: {{quantity}}",
+    "storagePlace": "Storage place: {{place}}",
+    "allThere": "All parts here",
+    "sendEmail": "E-mail the customer",
+    "emailSent": "E-mail sent on {{date}}",
+    "emailFailed": "The e-mail could not be sent",
+    "emailFailedShort": "E-mail failed",
+    "callCustomer": "Call {{phone}}",
+    "call": "No e-mail: call {{phone}}",
+    "noContact": "No e-mail and no phone number",
+    "emailQueued": "E-mail is being sent",
+    "cancelTitle": "Line cancelled",
+    "cancelText": "{{part}} · {{number}}",
+    "cancelSupplierOrder": "Cancel supplier order",
+    "keepStock": "Keep in stock",
+    "returnToVendor": "Return",
+    "alreadyReceived": "Part has already arrived",
+    "waiting_one": "For {{count}} day",
+    "waiting_other": "For {{count}} days",
+    "overdue": "Not collected",
+    "informed": "Informed",
+    "labelsTitle": "Pickup labels",
+    "printLabels": "Print labels",
+    "informCustomer": "All here – inform customer",
+    "forCustomer": "for {{number}} · {{customer}}",
+    "decision": {
+      "CANCEL_ORDER": "Cancelled",
+      "KEEP_STOCK": "For stock",
+      "RETURN_TO_VENDOR": "Return"
+    },
+    "lineCancelled": "Line cancelled"
   }
 }

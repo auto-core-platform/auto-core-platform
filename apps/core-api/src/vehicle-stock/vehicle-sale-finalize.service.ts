@@ -25,6 +25,11 @@ import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue, tradeInOffset } from './vehicle-trade-in.js';
 import { settleWithTradeIn } from './vehicle-sale-trade-in-settlement.js';
+import {
+  depositPaidLine,
+  loadSaleDeposit,
+  settleSalePartPayments,
+} from './vehicle-sale-deposit-settlement.js';
 import { daysInStock } from './vehicle-stock-reports.math.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -60,7 +65,6 @@ import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service
 import { vehicleSaleCandidate } from './vehicle-sale.e-invoice.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
-  assertNoTradeInOnStandardSale,
   assertTaxConfirmed,
   isStandardSale,
   loadSalePurchaseTax,
@@ -82,7 +86,7 @@ type LockedSale = {
   draftUpdatedAt: Date;
 };
 
-/** Completes a draft sale: writes the margin invoice, retires the vehicle from stock and posts the SALE ledger row. */
+/** Completes a draft sale: writes the invoice, retires the vehicle from stock and posts the SALE ledger row. */
 @Injectable()
 export class VehicleSaleFinalizeService {
   private readonly prisma: PrismaService;
@@ -173,7 +177,7 @@ export class VehicleSaleFinalizeService {
       siteId,
       confirmed,
     );
-    const written = await this.writeMarginInvoice(
+    const written = await this.writeSaleInvoice(
       tx,
       id,
       tenantId,
@@ -263,7 +267,6 @@ export class VehicleSaleFinalizeService {
     );
     assertTaxConfirmed(purchase);
     const standard = isStandardSale(sale.vehicle, sale.margin_waived);
-    assertNoTradeInOnStandardSale(standard, sale.trade_in_purchase_id);
     const figures = buildFinalizeFigures(
       sale,
       entries,
@@ -298,8 +301,8 @@ export class VehicleSaleFinalizeService {
     };
   }
 
-  /** Writes the margin invoice with its snapshot and number; an attached trade-in settles part of it. */
-  private async writeMarginInvoice(
+  /** Writes the sale invoice with its snapshot and number; an attached trade-in settles part of it. */
+  private async writeSaleInvoice(
     tx: Prisma.TransactionClient,
     id: string,
     tenantId: string,
@@ -321,6 +324,7 @@ export class VehicleSaleFinalizeService {
       persistedSiteId,
     );
     const posted = await findSaleForFinalize(tx, id, tenantId, siteId);
+    const deposit = await loadSaleDeposit(tx, tenantId, sale);
 
     const amountDue = netAmountDue(
       sale.sale_price,
@@ -350,6 +354,7 @@ export class VehicleSaleFinalizeService {
       commitmentContext,
       lockInvoiceRow: false,
       inKindOffset: tradeIn ? tradeInOffset(tradeIn) : undefined,
+      depositPaid: deposit ? depositPaidLine(deposit) : undefined,
     });
     const eInvoice = await openEInvoiceCommit(tx, {
       gate: {
@@ -378,9 +383,8 @@ export class VehicleSaleFinalizeService {
       snapshot,
     });
     await eInvoice.persist(tx, invoice.id);
-    let status = invoice.status;
     if (tradeIn) {
-      status = await settleWithTradeIn(tx, {
+      await settleWithTradeIn(tx, {
         tenantId,
         invoiceId: invoice.id,
         ownership: commitmentContext.ownership,
@@ -390,7 +394,6 @@ export class VehicleSaleFinalizeService {
           tenantId,
         ),
         allowance: tradeIn.purchase_price,
-        amountDue,
       });
       await this.recordTradeInNettedAudit(tx, tenantId, posted.id, {
         invoiceId: invoice.id,
@@ -401,6 +404,14 @@ export class VehicleSaleFinalizeService {
         amountDue,
       });
     }
+    const status = await settleSalePartPayments(tx, {
+      tenantId,
+      invoice,
+      ownership: commitmentContext.ownership,
+      deposit,
+      hasTradeIn: tradeIn !== null && tradeIn !== undefined,
+      amountDue,
+    });
 
     return {
       posted,

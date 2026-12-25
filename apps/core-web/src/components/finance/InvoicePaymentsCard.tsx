@@ -26,11 +26,13 @@ import { bankTransactionHref, useCanOpenBank } from '@/lib/bank-transaction-link
 import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
 
 function paymentSourceLabel(item: BankPaymentHistoryItem, t: TFunction<'finance'>): string {
+  if (item.deposit) return t('settlement.payments.sourceDeposit')
   if (item.method === 'CASH') return t('settlement.methodCash')
   if (item.method === 'CARD') return t('settlement.methodCard')
   if (item.method === 'CREDIT_REFUND') return t('settlement.credit.sourcePayout')
   if (item.method === 'CREDIT_OFFSET') return t('settlement.credit.sourceOffset')
   if (item.method === 'TRADE_IN_OFFSET') return t('settlement.payments.sourceTradeIn')
+  if (item.method === 'PURCHASE_OFFSET') return t('settlement.payments.sourcePurchaseOffset')
   return item.manual ? t('settlement.payments.sourceTransfer') : t('settlement.payments.sourceBank')
 }
 

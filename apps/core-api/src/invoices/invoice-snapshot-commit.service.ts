@@ -204,6 +204,8 @@ export class InvoiceSnapshotCommitService {
       invoiceNumber?: string;
       /** Trade-in taken as part payment of a vehicle sale; frozen on the snapshot, the total stays. */
       inKindOffset?: { description: string; amount: Prisma.Decimal };
+      /** Reservation deposit already received; frozen on the snapshot, the total stays. */
+      depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
       /** False for read-only callers (the preview): the brand logo row is read, not locked. */
       lockLogo?: boolean;
       /** AUT-3315: issue the draft with today's date; ignored when `commitmentContext` is passed. */
@@ -304,6 +306,7 @@ export class InvoiceSnapshotCommitService {
       lineAllocations,
       margin,
       inKindOffset,
+      depositPaid: input.depositPaid,
       branding,
       committedAt,
       documentLocale,

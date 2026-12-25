@@ -109,6 +109,48 @@
     "overdueAmount": "Überfällig"
   },
   "accountingExportReadiness": {
+    "notExported": {
+      "title": "Nicht in der Buchungsdatei",
+      "hintLabel": "Hinweis zur Liste",
+      "info": "Diese Ereignisse muss die Buchhaltung von Hand buchen. Nicht gelistet, weil ACP sie nicht erfasst: Herstellerzuschüsse ohne Lieferantengutschrift. Der Leistungszeitraum steht noch nicht in der Datei.",
+      "nothingMissing": "Nichts fehlt",
+      "loading": "Wird geladen …",
+      "loadError": "Liste konnte nicht geladen werden",
+      "entries_one": "{{count}} Eintrag",
+      "entries_other": "{{count}} Einträge",
+      "noCost": "ohne Kosten",
+      "withoutCost": "{{count}} ohne Kosten",
+      "items": "Einzelposten",
+      "mark": "Wird von Hand gebucht",
+      "unmark": "Markierung entfernen",
+      "markedBy": "Wird von Hand gebucht · {{name}}, {{date}}",
+      "csv": "CSV",
+      "more": "Mehr laden",
+      "unknownUser": "Unbekannt",
+      "columns": {
+        "date": "Datum",
+        "reference": "Beleg / Teil",
+        "party": "Partner",
+        "quantity": "Menge",
+        "amount": "Betrag",
+        "discount": "Skonto"
+      },
+      "quantity": "Menge {{value}}",
+      "discount": "Skonto {{value}}",
+      "kinds": {
+        "STOCK_CORRECTION_NO_COST": "Bestandskorrektur ohne Kosten",
+        "PARTS_ISSUE": "Teileausgang",
+        "GOODS_RECEIPT": "Wareneingang und Retouren",
+        "CUSTOMER_BANK_PAYMENT": "Kundenzahlung per Bank",
+        "CUSTOMER_CREDIT": "Guthaben ausgezahlt oder verrechnet",
+        "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
+        "INTERNAL_WORK": "Interne Arbeit",
+        "VEHICLE_PREPARATION_COST": "Aufbereitungskosten Fahrzeug",
+        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeugverkauf",
+        "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
+        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format"
+      }
+    },
     "creditorAccount": {
       "action": "Kreditorenkonto eintragen",
       "label": "Kreditorennr. *",
@@ -179,6 +221,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
       "ROUNDING_ACCOUNT_MISSING": "Rundungskonto fehlt",
       "TRADE_IN_ACCOUNT_MISSING": "Inzahlungnahme-Konto fehlt",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Fahrzeugbestandskonto fehlt",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Verkäuferkonto fehlt",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt"
     },
     "documentKind": {
@@ -188,7 +232,9 @@
       "PURCHASE_INVOICE": "Eingangsrechnung",
       "CREDIT_NOTE_REVERSAL": "Gutschrift-Storno",
       "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
-      "WRITE_OFF": "Ausbuchung"
+      "WRITE_OFF": "Ausbuchung",
+      "VEHICLE_PURCHASE": "Fahrzeugankauf",
+      "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
     },
     "missingAccount": {
       "action": "Konto nachtragen",
@@ -230,6 +276,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
       "ROUNDING_ACCOUNT_MISSING": "Rundungskonto im Exportprofil eintragen (RZL/BMD: auch Steuercode ohne USt).",
       "TRADE_IN_ACCOUNT_MISSING": "Im Exportprofil das Inzahlungnahme-Konto (marginScheme.tradeInAccount) setzen.",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Im Exportprofil das Fahrzeugbestandskonto setzen.",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Im Exportprofil das Verkäuferkonto für private Verkäufer setzen.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen."
     },
     "profileGaps": {
@@ -286,6 +334,11 @@
       "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
       "confirmButton": "Abschließen",
       "done": "{{month}} ist abgeschlossen"
+    },
+    "supplyPeriodOff": {
+      "text": "Leistungsdatum wird nicht exportiert.",
+      "note": "Mit dem Steuerbüro abstimmen.",
+      "link": "Einschalten"
     }
   },
   "creditNotes": {
@@ -552,9 +605,11 @@
       "reversed": "Storniert",
       "sourceTradeIn": "Inzahlungnahme",
       "sourceTransfer": "Überweisung (manuell)",
+      "sourcePurchaseOffset": "Verrechnung Ankauf",
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}",
-      "reversedBy": "Storniert von {{name}}"
+      "reversedBy": "Storniert von {{name}}",
+      "sourceDeposit": "Anzahlung"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
     "blocked": {
@@ -1990,7 +2045,8 @@
       "BANK_TRANSFER": "Überweisung",
       "CREDIT_REFUND": "Auszahlung Guthaben",
       "CREDIT_OFFSET": "Verrechnung Guthaben",
-      "TRADE_IN_OFFSET": "Anrechnung Inzahlungnahme"
+      "TRADE_IN_OFFSET": "Anrechnung Inzahlungnahme",
+      "PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
     },
     "totals": {
       "region": "Summen",
@@ -2076,7 +2132,29 @@
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
-    "draftNumber": "Ohne Nummer"
+    "draftNumber": "Ohne Nummer",
+    "deposits": {
+      "title": "Anzahlungen ohne Verkauf",
+      "summary": "{{count}} · {{total}}",
+      "empty": "Keine offenen Anzahlungen.",
+      "failed": "Anzahlungen konnten nicht geladen werden.",
+      "held": "Reserviert",
+      "credit": "Kundenguthaben",
+      "payBack": "Zurückzahlen",
+      "payBackPalette": "Anzahlung zurückzahlen",
+      "payBackTitle": "Anzahlung zurückzahlen?",
+      "payBackDescription": "{{amount}} an {{name}} als zurückgezahlt vermerken. Das kann nicht rückgängig gemacht werden.",
+      "cancel": "Abbrechen",
+      "paidBack": "Als zurückgezahlt vermerkt.",
+      "payBackFailed": "Rückzahlung konnte nicht gespeichert werden.",
+      "noMethod": "Zahlungsart fehlt",
+      "by": "von {{name}}",
+      "methods": {
+        "CASH": "Bar",
+        "CARD": "Karte",
+        "BANK_TRANSFER": "Überweisung"
+      }
+    }
   },
   "customerCredit": {
     "label": "Guthaben Kunde",
@@ -2216,6 +2294,76 @@
       "invoice": "Rechnung",
       "credit_note": "Gutschrift",
       "credit_note_reversal": "Storno der Gutschrift"
+    }
+  },
+  "vehiclePayables": {
+    "type": "Fahrzeugankauf",
+    "typeLabel": "Art der Verbindlichkeit",
+    "billsType": "Lieferantenrechnungen",
+    "summary": "Offen {{amount}} ({{count}}) · davon überfällig {{overdue}}",
+    "showAll": "Auch erledigte zeigen",
+    "empty": "Keine offenen Fahrzeugankäufe",
+    "loading": "Lädt …",
+    "loadFailed": "Fahrzeugankäufe konnten nicht geladen werden",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "page": "Seite {{page}} von {{pages}}",
+    "dueOn": "fällig {{date}}",
+    "payments": "Zahlungen",
+    "noPayments": "Noch keine Zahlung",
+    "cancelled": "Zahlung storniert",
+    "contractFile": "Vertragsdatei",
+    "contractSaved": "Vertrag gespeichert",
+    "status": {
+      "OPEN": "Offen",
+      "OVERDUE": "Überfällig",
+      "PAID": "Bezahlt",
+      "SETTLED_BY_SALE": "Verrechnet mit Verkauf",
+      "BOOKED_AS_BILL": "Als Lieferantenrechnung gebucht",
+      "CANCELLED": "Storniert",
+      "REFUND_DUE": "Rückforderung offen"
+    },
+    "facts": {
+      "amount": "Betrag",
+      "paid": "Bezahlt",
+      "open": "Offen",
+      "refund": "Zurückzubekommen",
+      "due": "Fällig"
+    },
+    "method": {
+      "BANK_TRANSFER": "Überweisung",
+      "CASH": "Bar mit Beleg",
+      "OFFSET": "Verrechnung"
+    },
+    "actions": {
+      "recordPayment": "Zahlung erfassen",
+      "cancelPayment": "Zahlung stornieren",
+      "uploadContract": "Vertrag hochladen",
+      "openContract": "Vertrag öffnen"
+    },
+    "form": {
+      "method": "Zahlungsart",
+      "invoice": "Offene Rechnung",
+      "chooseInvoice": "Rechnung wählen",
+      "amount": "Betrag (€)",
+      "paidAt": "Zahlungsdatum",
+      "receiptNumber": "Belegnummer",
+      "note": "Notiz",
+      "save": "Speichern",
+      "discard": "Abbrechen",
+      "saved": "Zahlung erfasst",
+      "cancelReason": "Stornogrund",
+      "confirmCancel": "Stornieren",
+      "reason": {
+        "noInvoice": "Keine offene Rechnung dieser Person",
+        "invoice": "Rechnung wählen",
+        "amount": "Betrag eingeben",
+        "tooHigh": "Betrag ist höher als offen",
+        "date": "Zahlungsdatum eingeben",
+        "receipt": "Belegnummer eingeben",
+        "cancelReason": "Stornogrund eingeben"
+      }
     }
   }
 }

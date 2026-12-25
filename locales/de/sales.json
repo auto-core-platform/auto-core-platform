@@ -473,7 +473,12 @@
       "title": "Rechnung ausstellen?",
       "description": "Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht. Danach ist der Entwurf nicht mehr bearbeitbar.",
       "confirm": "Rechnung ausstellen",
-      "finalizing": "Rechnung wird ausgestellt…"
+      "finalizing": "Rechnung wird ausgestellt…",
+      "unbilled": {
+        "title": "Wird gestrichen und nie verrechnet:",
+        "line": "{{name}}: {{missing}} von {{ordered}} fehlen",
+        "confirm": "Rest streichen & ausstellen"
+      }
     },
     "partSearch": {
       "title": "Lager durchsuchen",
@@ -509,5 +514,61 @@
       "CANCELLED_DOCUMENT": "Beleg wurde storniert.",
       "INACTIVE_SITE_BLOCKED": "Standort ist inaktiv."
     }
+  },
+  "counterParts": {
+    "loadFailed": "Kundenteile konnten nicht geladen werden",
+    "saveFailed": "Aktion fehlgeschlagen",
+    "title": "Bestellte Teile",
+    "demandTitle": "Kundenbestellungen",
+    "pickupTitle": "Abholbereit",
+    "order": "Beim Lieferanten bestellen",
+    "orderSelected": "Auswahl bestellen",
+    "selectLine": "{{part}} auswählen",
+    "selectFirst": "Zuerst Positionen wählen",
+    "dialogTitle": "Lieferantenbestellung",
+    "unitCost": "EK je Einheit",
+    "unitCostFor": "EK je Einheit: {{part}}",
+    "invalidCost": "Ungültiger Preis",
+    "chooseVendor": "Lieferant wählen",
+    "create": "Bestellung anlegen",
+    "cancel": "Abbrechen",
+    "created": "Bestellung {{number}} angelegt",
+    "state": {
+      "ORDERED": "Bestellt",
+      "READY": "Abholbereit",
+      "COLLECTED": "Abgeholt"
+    },
+    "readyQuantity": "Da: {{quantity}}",
+    "missingQuantity": "Fehlt: {{quantity}}",
+    "storagePlace": "Lagerplatz: {{place}}",
+    "allThere": "Alles da",
+    "sendEmail": "Kunde per E-Mail informieren",
+    "emailSent": "E-Mail gesendet am {{date}}",
+    "emailFailed": "E-Mail konnte nicht gesendet werden",
+    "emailFailedShort": "E-Mail fehlgeschlagen",
+    "callCustomer": "{{phone}} anrufen",
+    "call": "Keine E-Mail: {{phone}} anrufen",
+    "noContact": "Keine E-Mail und keine Telefonnummer",
+    "emailQueued": "E-Mail wird gesendet",
+    "cancelTitle": "Position storniert",
+    "cancelText": "{{part}} · {{number}}",
+    "cancelSupplierOrder": "Bestellung stornieren",
+    "keepStock": "Im Lager behalten",
+    "returnToVendor": "Zurücksenden",
+    "alreadyReceived": "Teil ist schon da",
+    "waiting_one": "Seit {{count}} Tag",
+    "waiting_other": "Seit {{count}} Tagen",
+    "overdue": "Nicht abgeholt",
+    "informed": "Informiert",
+    "labelsTitle": "Abholetiketten",
+    "printLabels": "Etiketten drucken",
+    "informCustomer": "Alles da – Kunde informieren",
+    "forCustomer": "für {{number}} · {{customer}}",
+    "decision": {
+      "CANCEL_ORDER": "Storniert",
+      "KEEP_STOCK": "Fürs Lager",
+      "RETURN_TO_VENDOR": "Zurücksenden"
+    },
+    "lineCancelled": "Position storniert"
   }
 }

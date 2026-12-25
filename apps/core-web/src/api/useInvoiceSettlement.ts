@@ -85,6 +85,8 @@ export type BankPaymentHistoryItem = {
   status: 'SETTLED' | 'REVERSED' | string
   amount: string
   currency: string
+  /** A reservation deposit credited to the invoice (AUT-4444). */
+  deposit?: boolean
   bookingDate: string | null
   reference: string | null
   /** Bank transaction of the payment and its current status, for the deep link (AUT-2931). */
@@ -102,7 +104,7 @@ export type BankPaymentHistoryItem = {
 export type SettlementResponse = {
   invoiceId: string
   invoiceStatus: string
-  rksvMode?: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV'
+  rksvMode?: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
   siteTimezone?: string
   /** Why ACP's own register cannot take cash or card for this invoice (AUT-4344). GET only. */
   fiscalisationBlocker?: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null

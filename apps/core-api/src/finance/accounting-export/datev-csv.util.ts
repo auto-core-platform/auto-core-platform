@@ -27,6 +27,10 @@ export function formatDatevDateDdMm(isoDate: string): string {
   return `${match[3]}${match[2]}`;
 }
 
+export function formatDatevDateDdMmYyyy(isoDate: string): string {
+  return `${formatDatevDateDdMm(isoDate)}${isoDate.slice(0, 4)}`;
+}
+
 export function formatDatevTimestampUtc(createdAt: Date): string {
   const year = createdAt.getUTCFullYear();
   const month = String(createdAt.getUTCMonth() + 1).padStart(2, '0');

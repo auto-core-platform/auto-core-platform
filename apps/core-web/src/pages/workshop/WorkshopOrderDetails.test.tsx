@@ -1324,6 +1324,15 @@ describe("WorkshopOrderDetails Characterization", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("marks the row of a task that has a mechanic note, without opening it (AUT-4463)", () => {
+      setupDefaultMocks(multiTaskOrder);
+      renderComponent();
+
+      const withNote = screen.getByRole("button", { name: /Brake Inspection/ });
+      expect(withNote).toHaveTextContent(taskListCopy.hasMechanicNote);
+      expect(screen.getByRole("button", { name: /Oil Change/ })).not.toHaveTextContent(taskListCopy.hasMechanicNote);
+    });
+
     it("does not render an Open button on task rows", () => {
       renderComponent();
 

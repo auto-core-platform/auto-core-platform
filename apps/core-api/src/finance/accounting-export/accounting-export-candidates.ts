@@ -28,13 +28,16 @@ import {
   marginLineIssue,
   marginSchemeAvailability,
 } from './accounting-export-margin.js';
+import { standardTradeInIssue } from './accounting-export-trade-in.js';
 import {
   buildExportDocumentDateFilter,
   buildExportInstantFilter,
 } from './accounting-export-period.js';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { loadPurchaseInvoiceCandidates } from './accounting-export-purchase-invoices.js';
+import { loadVehiclePurchaseCandidates } from './accounting-export-vehicle-purchases.js';
 import { loadVendorCreditNoteCandidates } from './accounting-export-vendor-credit-notes.js';
+import { withSupplyPeriod } from './accounting-export-supply-period.js';
 import {
   buildWriteOffRows,
   loadWriteOffExportEntries,
@@ -272,16 +275,17 @@ export function collectBlockersForInvoice(
   const snapshot = invoice.snapshot;
   const isMarginDocument = snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
   const marginAvailability = marginSchemeAvailability(rules);
-  const marginIssue = marginDocumentIssue({
-    isMarginDocument,
-    availability: marginAvailability,
-    switchable: rules.marginScheme.switchable,
-    notSupportedMessage:
-      'Margin-scheme invoices are not supported by the active export profile.',
-    margin: snapshot.margin,
-    lineGrosses: invoiceLineGrosses(snapshot),
-    tradeInAccount: rules.marginScheme.tradeInAccount,
-  });
+  const marginIssue =
+    marginDocumentIssue({
+      isMarginDocument,
+      availability: marginAvailability,
+      switchable: rules.marginScheme.switchable,
+      notSupportedMessage:
+        'Margin-scheme invoices are not supported by the active export profile.',
+      margin: snapshot.margin,
+      lineGrosses: invoiceLineGrosses(snapshot),
+      tradeInAccount: rules.marginScheme.tradeInAccount,
+    }) ?? standardTradeInIssue(snapshot, rules);
   if (marginIssue) {
     blockers.push({
       ...marginIssue,
@@ -761,6 +765,8 @@ function buildCreditCandidate(
   const blockers = collectBlockersForCreditNote(creditNote, rules);
   const rows = blockers.length > 0 ? [] : buildCreditRows(creditNote, rules);
 
+  const date = creditNote.date.toISOString().slice(0, 10);
+
   return withDocumentRounding(
     withRowAmountBlocker(
       withRowTextBlocker(
@@ -768,10 +774,10 @@ function buildCreditCandidate(
           id: creditNote.id,
           kind: 'CREDIT_NOTE' as const,
           number: creditNote.credit_number,
-          date: creditNote.date.toISOString().slice(0, 10),
+          date,
           siteId: creditNote.site_id,
           snapshotHash: computeSnapshotHash(creditNote.snapshot),
-          rows,
+          rows: withSupplyPeriod(rows, creditNote.snapshot, date),
           blockers,
           ...documentFacts(creditNote.snapshot, -1),
         },
@@ -832,6 +838,8 @@ function toReversalCandidate(
       documentKind: kind,
       documentNumber: number,
       documentDate: date,
+      // AUT-4535: the reversal is taxed in its own month, like its booking.
+      ...(row.supplyDate ? { taxPeriodDate: date } : {}),
       polarity: REVERSE_BOOKING_POLARITY[row.polarity],
       bookingText:
         `Storno ${creditNote.credit_number} zu ${row.originalInvoiceNumber}`.slice(
@@ -865,6 +873,7 @@ export async function loadAccountingExportCandidates(
     purchaseCandidates,
     vendorCreditCandidates,
     writeOffs,
+    vehicleCandidates,
   ] = await Promise.all([
     prisma.invoice.findMany({
       where: {
@@ -934,6 +943,14 @@ export async function loadAccountingExportCandidates(
       dateFrom,
       dateTo,
     ),
+    loadVehiclePurchaseCandidates(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      rules,
+    ),
   ]);
 
   const invoiceCandidates = invoices
@@ -956,7 +973,7 @@ export async function loadAccountingExportCandidates(
               date: documentDate,
               siteId: invoice.site_id ?? '',
               snapshotHash: computeSnapshotHash(invoice.snapshot),
-              rows,
+              rows: withSupplyPeriod(rows, invoice.snapshot),
               blockers,
               ...documentFacts(invoice.snapshot, 1),
             },
@@ -1039,6 +1056,9 @@ export async function loadAccountingExportCandidates(
     ...invoiceCandidates,
     ...creditCandidates,
     ...writeOffCandidates,
+    ...vehicleCandidates.map((candidate) =>
+      withRowTextBlocker(candidate, rules),
+    ),
     ...stockAdjustmentCandidates,
     ...[...purchaseCandidates, ...vendorCreditCandidates].map((candidate) =>
       withPurchaseNumberBlocker(candidate, rules),

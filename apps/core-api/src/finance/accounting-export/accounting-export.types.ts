@@ -5,7 +5,9 @@ export type AccountingExportDocumentKind =
   | 'STOCK_ADJUSTMENT'
   | 'PURCHASE_INVOICE'
   | 'VENDOR_CREDIT_NOTE'
-  | 'WRITE_OFF';
+  | 'WRITE_OFF'
+  | 'VEHICLE_PURCHASE'
+  | 'VEHICLE_PURCHASE_OFFSET';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
@@ -26,6 +28,8 @@ export type AccountingExportBlockerCode =
   | 'PURCHASE_EXPORT_TAX_KEY_MISSING'
   | 'PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING'
   | 'TRADE_IN_ACCOUNT_MISSING'
+  | 'VEHICLE_STOCK_ACCOUNT_MISSING'
+  | 'VEHICLE_SELLER_ACCOUNT_MISSING'
   | 'PURCHASE_RATED_LINE_NOT_EXPORTABLE';
 
 export type AccountingExportBlocker = {
@@ -78,6 +82,10 @@ export type AccountingExportBookingRow = {
   documentKind: Exclude<AccountingExportDocumentKind, 'WRITE_OFF'>;
   documentNumber: string;
   documentDate: string;
+  /** AUT-4535: date of supply of an invoice or credit note; absent on other kinds. */
+  supplyDate?: string;
+  /** AUT-4535: day that decides the VAT period; set together with `supplyDate`. */
+  taxPeriodDate?: string;
   lineId: string;
   polarity: 'S' | 'H';
   net: string;
@@ -95,6 +103,20 @@ export type AccountingExportBookingRow = {
   bookingText: string;
   originalInvoiceNumber?: string;
 };
+
+type PlainBookingKind =
+  'STOCK_ADJUSTMENT' | 'VEHICLE_PURCHASE' | 'VEHICLE_PURCHASE_OFFSET';
+
+/** Account and counter account without tax or open item: stock adjustments, vehicle purchases and offsets. */
+export function isPlainBookingKind(
+  kind: AccountingExportDocumentKind,
+): kind is PlainBookingKind {
+  return (
+    kind === 'STOCK_ADJUSTMENT' ||
+    kind === 'VEHICLE_PURCHASE' ||
+    kind === 'VEHICLE_PURCHASE_OFFSET'
+  );
+}
 
 export type AccountingExportProfileSnapshot = {
   version: number;
@@ -131,6 +153,8 @@ export type AccountingExportCandidate = {
   vendorId?: string;
   /** Signed gross total from the frozen snapshot; credit notes are negative. */
   grossTotal?: string | null;
+  /** AUT-4417: a vehicle booking an earlier run wrote; kept for readiness and changes, never written again. */
+  alreadyExported?: boolean;
 };
 
 export type AccountingExportTotalsBucket = {

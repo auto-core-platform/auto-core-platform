@@ -727,6 +727,14 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ADAPTER_UNKNOWN": {
       "public": true,
       "params": []
@@ -944,6 +952,10 @@
       "params": []
     },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": {
       "public": true,
       "params": []
     },
@@ -1700,6 +1712,10 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_VALIDATION_FAILED": {
       "public": true,
       "params": []
@@ -1721,6 +1737,18 @@
       "params": []
     },
     "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_TAXATION": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_TAXATION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2221,6 +2249,12 @@
     "IMPORT_OLDER_SNAPSHOT_REQUIRES_CONFIRMATION": {
       "public": true,
       "params": []
+    },
+    "IMPORT_OPENING_OTHER_CUTOVER_DATE": {
+      "public": true,
+      "params": [
+        "date"
+      ]
     },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -4365,6 +4399,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
+      "public": true,
+      "params": [
+        "purchaseNumber"
+      ]
+    },
     "PURCHASE_NUMBER_UNWRITABLE": {
       "public": false,
       "params": []
@@ -4718,6 +4758,18 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -4822,6 +4874,13 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_QUANTITY_UNBILLED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "unbilledLines"
+      ]
+    },
     "SALES_ORDER_STALE": {
       "public": true,
       "params": [
@@ -4829,6 +4888,22 @@
       ]
     },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_NOT_ORDERABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_EMAIL_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_NOT_READY": {
       "public": true,
       "params": []
     },
@@ -5983,6 +6058,38 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PAYABLE_AMOUNT_EXCEEDS_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_CASH_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_NOT_PAYABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_OFFSET_TARGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_RECEIPT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PHOTO_BUSY": {
       "public": true,
       "params": []
@@ -6184,10 +6291,6 @@
       "public": true,
       "params": []
     },
-    "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
-      "public": true,
-      "params": []
-    },
     "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
       "public": true,
       "params": [
@@ -6198,7 +6301,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SELLER_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_STALE_PROPOSAL": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_STOCK_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },

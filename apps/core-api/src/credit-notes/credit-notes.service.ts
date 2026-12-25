@@ -10,6 +10,7 @@ import {
 import {
   CreditNoteStatus,
   InvoiceStatus,
+  InvoiceTaxMode,
   Prisma,
   type CreditNote,
   type CreditNoteItem,
@@ -67,7 +68,19 @@ import { resolveDocumentLanguage } from '../common/i18n/locale-resolution.js';
 import { customerLabel } from '../search/providers/search-format.js';
 import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
-import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import {
+  type EInvoicePreflight,
+  openEInvoiceCommit,
+} from '../e-invoice/e-invoice-commit.js';
+import {
+  EInvoiceIssuanceService,
+  type EInvoicePreparedCandidate,
+  isEInvoiceActive,
+} from '../e-invoice/e-invoice-issuance.service.js';
+import {
+  creditNoteCandidate,
+  creditNoteCorrection,
+} from './credit-note-e-invoice.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
@@ -161,6 +174,7 @@ export class CreditNotesService {
     private readonly siteContext: SiteContextService,
     private readonly creditNotePdfService: CreditNotePdfService,
     private readonly domainEventStore: DomainEventStoreService,
+    private readonly eInvoiceIssuance: EInvoiceIssuanceService,
   ) {}
 
   /** The issued invoice a credit note may be written for, checked for write access. */
@@ -696,183 +710,10 @@ export class CreditNotesService {
       throw creditNoteStale();
     }
 
-    const { finalized, timeZone } = await this.prisma.$transaction(
-      async (tx) => {
-        await this.lockOriginalInvoice(
-          tx,
-          tenantId,
-          creditNote.original_invoice_id,
-        );
-
-        const invoice = await tx.invoice.findFirstOrThrow({
-          where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
-          include: { customer: true },
-        });
-        const originalSnapshot = this.requireV2Snapshot(invoice);
-        await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
-        const siteTimeZone = await resolveSiteTimeZone(
-          tx,
-          tenantId,
-          creditNote.site_id,
-        );
-        await this.assertCreditDatesAllowed(
-          tx,
-          tenantId,
-          creditNote.date,
-          originalSnapshot.date,
-          siteTimeZone,
-          creditNote.legal_entity_id,
-        );
-
-        const priorCredits = await this.loadPriorCredits(
-          tenantId,
-          invoice.id,
-          tx,
-          id,
-        );
-        const originalLines = extractOriginalLineSnapshots(originalSnapshot);
-        const draftLines = creditNote.items.map(toDraftLine);
-        this.validateDraftLinesWithinRemaining({
-          draftLines,
-          originalSnapshot,
-          priorCredits,
-          originalLines,
-        });
-
-        const priorCreditTaxBuckets = await this.loadPriorCreditTaxBuckets(
-          tenantId,
-          invoice.id,
-          tx,
-          id,
-        );
-        const isFullCredit = this.isFullCreditDraft(
-          draftLines,
-          computeRemainingLineBalances(originalLines, priorCredits),
-        );
-        const { totals, itemPayloads } = this.buildDraftItemPayloads({
-          draftLines,
-          originalSnapshot,
-          priorCredits,
-          originalLines,
-          isFullCredit,
-          priorCreditTaxBuckets,
-        });
-        await assertCreditLeavesWriteOff(tx, {
-          tenantId,
-          invoice,
-          creditGross: totals.gross,
-        });
-
-        const margin = await resolveMarginCredit(tx, {
-          tenantId,
-          invoice,
-          originalSnapshot,
-          gross: totals.gross,
-          isFullCredit,
-          excludeCreditNoteId: id,
-        });
-
-        const committedAt = new Date();
-        const snapshot = buildCreditNoteSnapshot({
-          originalSnapshot,
-          originalInvoiceId: invoice.id,
-          originalInvoiceNumber: invoice.invoice_number ?? '',
-          originalInvoiceDate: invoice.date,
-          reason: creditNote.reason,
-          creditDate: creditNote.date,
-          isFullCredit,
-          lineSnapshots: itemPayloads.map((item) => item.snapshot),
-          committedAt,
-          timeZone: siteTimeZone,
-          priorCreditTaxBuckets,
-          margin,
-        });
-
-        // A correction follows the supply of the original invoice.
-        await assertEInvoiceIssuanceAllowed(tx, {
-          tenantId,
-          legalEntityId: creditNote.legal_entity_id,
-          customer: invoice.customer,
-          supplyDate: invoice.supply_date_to ?? invoice.date,
-          taxMode: invoice.tax_mode,
-        });
-
-        const creditNumber = await generateCreditNoteNumber(
-          tx,
-          tenantId,
-          creditNote.date,
-          {
-            legalEntityId: creditNote.legal_entity_id,
-            siteId: creditNote.site_id,
-            timeZone: siteTimeZone,
-          },
-        );
-
-        await guardedStatusUpdate(bindStatusUpdateMany(tx.creditNote), {
-          id,
-          tenantId,
-          from: CreditNoteStatus.DRAFT,
-          to: CreditNoteStatus.FINALIZED,
-          extraData: {
-            credit_number: creditNumber,
-            total_net: totals.net,
-            total_tax: totals.tax,
-            total_gross: totals.gross,
-            snapshot: snapshot as Prisma.InputJsonValue,
-            idempotency_key: dto.idempotencyKey,
-            request_hash: requestHash,
-            finalized_at: committedAt,
-          },
-          conflictMessage:
-            'Credit note was already transitioned by another request',
-        });
-
-        // Each line gets its own snapshot, so replace the rows in two statements instead of one update per line. Ids and createdAt stay.
-        const draftItems = new Map(
-          creditNote.items.map((item) => [item.original_invoice_item_id, item]),
-        );
-        const removed = await tx.creditNoteItem.deleteMany({
-          where: {
-            credit_note_id: id,
-            tenant_id: tenantId,
-            id: { in: creditNote.items.map((item) => item.id) },
-          },
-        });
-        if (removed.count !== creditNote.items.length) {
-          throw creditNoteStale();
-        }
-        await tx.creditNoteItem.createMany({
-          data: itemPayloads.map((item) => {
-            const draftItem = draftItems.get(item.originalItemId)!;
-            return {
-              id: draftItem.id,
-              tenant_id: tenantId,
-              credit_note_id: id,
-              original_invoice_item_id: item.originalItemId,
-              quantity: draftItem.quantity,
-              snapshot: item.snapshot as Prisma.InputJsonValue,
-              createdAt: draftItem.createdAt,
-            };
-          }),
-        });
-
-        const row = await tx.creditNote.findFirstOrThrow({
-          where: { id, tenant_id: tenantId },
-          include: { items: true },
-        });
-        await recordCreditNoteAudit(tx, {
-          before: creditNote,
-          after: row,
-          timeZone: siteTimeZone,
-        });
-        await this.reopenWorkshopOrderIfFullyCredited(
-          tx,
-          invoice,
-          originalSnapshot,
-          committedAt,
-        );
-        return { finalized: row, timeZone: siteTimeZone };
-      },
+    const { finalized, timeZone } = await this.eInvoiceIssuance.run(
+      this.finalizeCandidate(tenantId, creditNote),
+      (preflight) =>
+        this.commitFinalize(tenantId, creditNote, dto, requestHash, preflight),
     );
 
     await this.creditNotePdfService.requestGenerationAfterFinalize(
@@ -894,6 +735,294 @@ export class CreditNotesService {
       priorCredits,
       timeZone,
     );
+  }
+
+  /** Allocates the credited amounts from the original and the prior credit notes. */
+  private async computeFinalizeFigures(
+    tx: Prisma.TransactionClient,
+    creditNote: CreditNoteWithItems,
+    originalSnapshot: InvoiceSnapshotV2,
+  ) {
+    const { id, tenant_id: tenantId } = creditNote;
+    const invoiceId = creditNote.original_invoice_id;
+    const priorCredits = await this.loadPriorCredits(
+      tenantId,
+      invoiceId,
+      tx,
+      id,
+    );
+    const originalLines = extractOriginalLineSnapshots(originalSnapshot);
+    const draftLines = creditNote.items.map(toDraftLine);
+    this.validateDraftLinesWithinRemaining({
+      draftLines,
+      originalSnapshot,
+      priorCredits,
+      originalLines,
+    });
+
+    const priorCreditTaxBuckets = await this.loadPriorCreditTaxBuckets(
+      tenantId,
+      invoiceId,
+      tx,
+      id,
+    );
+    const isFullCredit = this.isFullCreditDraft(
+      draftLines,
+      computeRemainingLineBalances(originalLines, priorCredits),
+    );
+    const { totals, itemPayloads } = this.buildDraftItemPayloads({
+      draftLines,
+      originalSnapshot,
+      priorCredits,
+      originalLines,
+      isFullCredit,
+      priorCreditTaxBuckets,
+    });
+    return {
+      draftLines,
+      priorCreditTaxBuckets,
+      isFullCredit,
+      totals,
+      itemPayloads,
+    };
+  }
+
+  /** The e-invoice preflight of a draft (ADR-0054 §4): reads without locks, writes nothing. */
+  private finalizeCandidate(
+    tenantId: string,
+    creditNote: CreditNoteWithItems,
+  ): (tx: Prisma.TransactionClient) => Promise<EInvoicePreparedCandidate> {
+    return async (tx) => {
+      const legalEntityId = creditNote.legal_entity_id;
+      if (!(await isEInvoiceActive(tx, tenantId, legalEntityId))) return null;
+      const invoice = await tx.invoice.findFirstOrThrow({
+        where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
+        include: {
+          customer: true,
+          items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
+        },
+      });
+      // The commit gate refuses a margin scheme credit note.
+      if (invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) return null;
+      const originalSnapshot = this.requireV2Snapshot(invoice);
+      const figures = await this.computeFinalizeFigures(
+        tx,
+        creditNote,
+        originalSnapshot,
+      );
+      const timeZone = await resolveSiteTimeZone(
+        tx,
+        tenantId,
+        creditNote.site_id,
+      );
+      const snapshot = buildCreditNoteSnapshot({
+        originalSnapshot,
+        originalInvoiceId: invoice.id,
+        originalInvoiceNumber: invoice.invoice_number ?? '',
+        originalInvoiceDate: invoice.date,
+        reason: creditNote.reason,
+        creditDate: creditNote.date,
+        isFullCredit: figures.isFullCredit,
+        lineSnapshots: figures.itemPayloads.map((item) => item.snapshot),
+        committedAt: new Date(),
+        timeZone,
+        priorCreditTaxBuckets: figures.priorCreditTaxBuckets,
+      });
+      return creditNoteCandidate(tx, {
+        tenantId,
+        creditNote,
+        invoice,
+        snapshot,
+        correction: creditNoteCorrection(
+          originalSnapshot,
+          snapshot,
+          figures.draftLines,
+        ),
+        timeZone,
+      });
+    };
+  }
+
+  /** Number, frozen snapshot and e-invoice staging in one transaction. */
+  private commitFinalize(
+    tenantId: string,
+    creditNote: CreditNoteWithItems,
+    dto: FinalizeCreditNoteDto,
+    requestHash: string,
+    preflight: EInvoicePreflight | null,
+  ) {
+    const { id } = creditNote;
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOriginalInvoice(
+        tx,
+        tenantId,
+        creditNote.original_invoice_id,
+      );
+
+      const invoice = await tx.invoice.findFirstOrThrow({
+        where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
+        include: {
+          customer: true,
+          items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
+        },
+      });
+      const originalSnapshot = this.requireV2Snapshot(invoice);
+      await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
+      const siteTimeZone = await resolveSiteTimeZone(
+        tx,
+        tenantId,
+        creditNote.site_id,
+      );
+      await this.assertCreditDatesAllowed(
+        tx,
+        tenantId,
+        creditNote.date,
+        originalSnapshot.date,
+        siteTimeZone,
+        creditNote.legal_entity_id,
+      );
+
+      const {
+        draftLines,
+        priorCreditTaxBuckets,
+        isFullCredit,
+        totals,
+        itemPayloads,
+      } = await this.computeFinalizeFigures(tx, creditNote, originalSnapshot);
+      await assertCreditLeavesWriteOff(tx, {
+        tenantId,
+        invoice,
+        creditGross: totals.gross,
+      });
+
+      const margin = await resolveMarginCredit(tx, {
+        tenantId,
+        invoice,
+        originalSnapshot,
+        gross: totals.gross,
+        isFullCredit,
+        excludeCreditNoteId: id,
+      });
+
+      const committedAt = new Date();
+      const snapshot = buildCreditNoteSnapshot({
+        originalSnapshot,
+        originalInvoiceId: invoice.id,
+        originalInvoiceNumber: invoice.invoice_number ?? '',
+        originalInvoiceDate: invoice.date,
+        reason: creditNote.reason,
+        creditDate: creditNote.date,
+        isFullCredit,
+        lineSnapshots: itemPayloads.map((item) => item.snapshot),
+        committedAt,
+        timeZone: siteTimeZone,
+        priorCreditTaxBuckets,
+        margin,
+      });
+
+      // A correction follows the supply of the original invoice. Refuses before numbering.
+      const eInvoice = await openEInvoiceCommit(tx, {
+        gate: {
+          tenantId,
+          legalEntityId: creditNote.legal_entity_id,
+          customer: invoice.customer,
+          invoiceId: invoice.id,
+          supplyDate: invoice.supply_date_to ?? invoice.date,
+          taxMode: invoice.tax_mode,
+        },
+        sourceId: id,
+        draftUpdatedAt: creditNote.updatedAt,
+        invoice,
+        correction: creditNoteCorrection(
+          originalSnapshot,
+          snapshot,
+          draftLines,
+        ),
+        prepared: { snapshot, ownership: { siteId: creditNote.site_id } },
+        preflight,
+      });
+
+      const creditNumber = await generateCreditNoteNumber(
+        tx,
+        tenantId,
+        creditNote.date,
+        {
+          legalEntityId: creditNote.legal_entity_id,
+          siteId: creditNote.site_id,
+          timeZone: siteTimeZone,
+        },
+      );
+
+      const sealed = eInvoice.seal(creditNumber);
+      await guardedStatusUpdate(bindStatusUpdateMany(tx.creditNote), {
+        id,
+        tenantId,
+        from: CreditNoteStatus.DRAFT,
+        to: CreditNoteStatus.FINALIZED,
+        // The preflight ran without locks: a draft edited since then must not be sealed.
+        extraWhere: { version: dto.expectedVersion },
+        extraData: {
+          credit_number: creditNumber,
+          total_net: totals.net,
+          total_tax: totals.tax,
+          total_gross: totals.gross,
+          snapshot: sealed as unknown as Prisma.InputJsonValue,
+          idempotency_key: dto.idempotencyKey,
+          request_hash: requestHash,
+          finalized_at: committedAt,
+        },
+        conflictMessage:
+          'Credit note was already transitioned by another request',
+      });
+
+      // Each line gets its own snapshot, so replace the rows in two statements instead of one update per line. Ids and createdAt stay.
+      const draftItems = new Map(
+        creditNote.items.map((item) => [item.original_invoice_item_id, item]),
+      );
+      const removed = await tx.creditNoteItem.deleteMany({
+        where: {
+          credit_note_id: id,
+          tenant_id: tenantId,
+          id: { in: creditNote.items.map((item) => item.id) },
+        },
+      });
+      if (removed.count !== creditNote.items.length) {
+        throw creditNoteStale();
+      }
+      await tx.creditNoteItem.createMany({
+        data: itemPayloads.map((item) => {
+          const draftItem = draftItems.get(item.originalItemId)!;
+          return {
+            id: draftItem.id,
+            tenant_id: tenantId,
+            credit_note_id: id,
+            original_invoice_item_id: item.originalItemId,
+            quantity: draftItem.quantity,
+            snapshot: item.snapshot as Prisma.InputJsonValue,
+            createdAt: draftItem.createdAt,
+          };
+        }),
+      });
+
+      await eInvoice.persist(tx, id);
+
+      const row = await tx.creditNote.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+        include: { items: true },
+      });
+      await recordCreditNoteAudit(tx, {
+        before: creditNote,
+        after: row,
+        timeZone: siteTimeZone,
+      });
+      await this.reopenWorkshopOrderIfFullyCredited(
+        tx,
+        invoice,
+        originalSnapshot,
+        committedAt,
+      );
+      return { finalized: row, timeZone: siteTimeZone };
+    });
   }
 
   /** AUT-4049: counts every finalized credit note, so partial ones that add up to the invoice reopen it too. */

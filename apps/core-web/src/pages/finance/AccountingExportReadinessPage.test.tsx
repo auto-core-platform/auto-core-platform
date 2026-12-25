@@ -86,7 +86,7 @@ const readinessResponse = {
       href: '/finance/credit-notes/cn-de',
     },
   ],
-  exportProfile: { configured: true, canGenerate: true, gaps: [] },
+  exportProfile: { configured: true, canGenerate: true, gaps: [], supplyPeriodOff: false },
   meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
 }
 
@@ -664,6 +664,28 @@ describe('AccountingExportReadinessPage', () => {
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2, limit: 10 }),
     )
+  })
+
+  it('AUT-4535: hints at the missing date of supply with a link to the setting, without blocking the export', () => {
+    mockReadiness({
+      data: { ...readinessResponse, exportProfile: { ...readinessResponse.exportProfile, supplyPeriodOff: true } },
+    })
+
+    renderPage()
+
+    const hint = screen.getByTestId('supply-period-hint')
+    expect(hint).toHaveTextContent(deFinance.accountingExportReadiness.supplyPeriodOff.text)
+    expect(hint).toHaveTextContent(deFinance.accountingExportReadiness.supplyPeriodOff.note)
+    expect(
+      within(hint).getByRole('link', { name: deFinance.accountingExportReadiness.supplyPeriodOff.link }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeEnabled()
+  })
+
+  it('AUT-4535: shows no hint while the date of supply is exported', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('supply-period-hint')).not.toBeInTheDocument()
   })
 
   it('warns when the legal entity has no export profile that can generate', () => {

@@ -33,6 +33,11 @@
     "de": "Differenzbesteuerte Belege gehen nicht als E-Rechnung.",
     "public": true
   },
+  "E_INVOICE_TRADE_IN_UNSUPPORTED": {
+    "en": "E-invoice required. A trade-in cannot be included yet.",
+    "de": "E-Rechnung ist Pflicht. Mit Inzahlungnahme noch nicht möglich.",
+    "public": true
+  },
   "E_INVOICE_SELLER_DATA_INCOMPLETE": {
     "en": "Seller details for the e-invoice are missing. Check the finance settings.",
     "de": "Verkäuferdaten für die E-Rechnung fehlen. Bitte in den Finanzeinstellungen prüfen.",

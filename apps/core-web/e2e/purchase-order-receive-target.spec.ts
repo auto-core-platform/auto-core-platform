@@ -23,7 +23,7 @@ function line(id: string, sku: string) {
   };
 }
 
-async function openOrder(page: Page, locations: unknown[], withoutStockAccess = false) {
+async function openOrder(page: Page, locations: unknown[], withoutStockAccess = false, items: unknown[] = [line("i1", LONG_SKU), line("i2", "SKU-2")]) {
   if (withoutStockAccess) {
     const permissions = rolePermissions.ADMIN.filter((id) => id !== "catalog.read");
     await page.addInitScript((value) => window.localStorage.setItem("e2e-permissions-override", value), JSON.stringify(permissions));
@@ -35,7 +35,7 @@ async function openOrder(page: Page, locations: unknown[], withoutStockAccess = 
     status: "PARTIAL",
     vendor_id: VENDOR_ID,
     vendor,
-    items: [line("i1", LONG_SKU), line("i2", "SKU-2")],
+    items,
   });
   const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), (route) => route.fulfill(json(po)));
@@ -126,3 +126,28 @@ for (const { width, height } of [
     });
   });
 }
+
+test.describe("AUT-4512: Etikett für bestellte Kundenteile (de-375)", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("WHEN the goods of a customer are printed THEN only the label with customer and order number is on the sheet", async ({ page }, testInfo) => {
+    const sales_link = {
+      salesOrderId: "so-1",
+      salesOrderNumber: "SO-2026-0007",
+      customerName: "Erika Musterfrau",
+      lineCancelled: false,
+      decision: null,
+    };
+    await openOrder(page, ONE_WAREHOUSE, false, [{ ...line("i1", "WB-1"), sales_link }]);
+    await expect(page.getByTestId("pickup-labels")).toBeVisible();
+
+    await page.emulateMedia({ media: "print" });
+
+    const label = page.locator(".pickup-label-sheet .pickup-label");
+    await expect(label).toBeVisible();
+    await expect(label).toContainText("Erika Musterfrau");
+    await expect(label).toContainText("SO-2026-0007");
+    await expect(page.getByTestId("pickup-labels")).toBeHidden();
+    await testInfo.attach("counter-pickup-label-print-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
+});

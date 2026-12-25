@@ -1,0 +1,65 @@
+import { VehicleSaleStatus } from '@prisma/client';
+import { summarizePayable } from './vehicle-payable.helpers.js';
+import type { PayablePurchase } from './vehicle-payable.queries.js';
+
+function sellerName(purchase: PayablePurchase): string {
+  if (purchase.vendor) return purchase.vendor.name;
+  const customer = purchase.customer;
+  if (!customer) return '';
+  return (
+    customer.company_name ||
+    [customer.first_name, customer.last_name].filter(Boolean).join(' ')
+  );
+}
+
+export function toPayableRow(
+  purchase: PayablePurchase,
+  bookedAsBill: boolean,
+  now: Date,
+) {
+  const summary = summarizePayable(purchase, bookedAsBill, now);
+  const sale = purchase.trade_in_sales.find(
+    (candidate) => candidate.status !== VehicleSaleStatus.CANCELLED,
+  );
+  return {
+    id: purchase.id,
+    purchase_number: purchase.purchase_number,
+    seller_name: sellerName(purchase),
+    seller_type: purchase.seller_type,
+    amount: purchase.purchase_price.toFixed(2),
+    paid_amount: summary.paid.toFixed(2),
+    open_amount: summary.open.toFixed(2),
+    refund_amount: summary.refundDue.toFixed(2),
+    due_date: purchase.payable_due_date.toISOString().slice(0, 10),
+    status: summary.status,
+    is_overdue: summary.isOverdue,
+    sale_number: sale?.sale_number ?? null,
+    has_contract: Boolean(purchase.contract_storage_key),
+  };
+}
+
+export function toPayablePayments(purchase: PayablePurchase) {
+  return purchase.payments.map((payment) => ({
+    id: payment.id,
+    paid_at: payment.paid_at.toISOString().slice(0, 10),
+    method: payment.method,
+    amount: payment.amount.toFixed(2),
+    receipt_number: payment.receipt_number,
+    invoice_number: payment.invoice_payment?.invoice.invoice_number ?? null,
+    note: payment.note,
+    cancelled: Boolean(payment.cancelled_at),
+    cancel_reason: payment.cancel_reason,
+  }));
+}
+
+export function toPayableContract(purchase: PayablePurchase) {
+  const {
+    contract_filename: filename,
+    contract_content_type: contentType,
+    contract_size_bytes: sizeBytes,
+    contract_uploaded_at: uploadedAt,
+  } = purchase;
+  return filename && contentType && sizeBytes != null && uploadedAt
+    ? { filename, contentType, sizeBytes, uploadedAt }
+    : null;
+}

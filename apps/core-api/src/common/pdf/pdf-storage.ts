@@ -195,6 +195,36 @@ export class PdfStorage {
     }
   }
 
+  /**
+   * What is stored at `key` right now, or in one generation of it, hashed from the downloaded
+   * bytes. Null when there is no such object; any other storage failure is thrown as it is, so a
+   * caller can tell "could not check" from "checked and different".
+   */
+  async inspectImmutableObject(params: {
+    bucket: string;
+    key: string;
+    generation?: string;
+  }): Promise<Omit<ImmutablePdfObject, 'bucket' | 'key'> | null> {
+    const bucket = this.storage.bucket(params.bucket);
+    const open = (generation?: string) =>
+      bucket.file(params.key, generation ? { generation } : undefined);
+    try {
+      const [metadata] = await open(params.generation).getMetadata();
+      if (!metadata.generation) return null;
+      const generation = String(metadata.generation);
+      const [body] = await open(generation).download();
+      return {
+        generation,
+        sha256: hashPdfBytes(body),
+        customMetadata: (metadata.metadata ??
+          {}) as ImmutablePdfObject['customMetadata'],
+      };
+    } catch (error) {
+      if (getStorageErrorCode(error) === 404) return null;
+      throw error;
+    }
+  }
+
   async readImmutablePdfGeneration(params: {
     bucket: string;
     key: string;

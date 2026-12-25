@@ -223,6 +223,8 @@ export type InvoiceSnapshotV2 = {
   margin?: InvoiceSnapshotV2Margin;
   /** AUT-3583: trade-in car taken as part payment: it lowers the amount to pay, not `total_gross`. */
   in_kind_offset?: { description: string; amount: string };
+  /** AUT-4444: deposit already received; lowers the amount to pay, not `total_gross`. */
+  deposit_paid?: { amount: string; received_on: string };
   branding?: InvoiceSnapshotV2Branding;
   /** AUT-4295: the frozen serialization inputs of a structured invoice; absent otherwise. */
   e_invoice?: {
@@ -263,6 +265,7 @@ type BuildInvoiceSnapshotV2Input = {
   lineAllocations: LineAllocationInput[];
   margin?: InvoiceSnapshotV2Margin;
   inKindOffset?: { description: string; amount: Prisma.Decimal };
+  depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
   branding?: InvoiceSnapshotV2Branding;
   orderingCustomer?: Customer | null;
   committedAt?: Date;
@@ -708,6 +711,19 @@ function buildInKindOffsetSnapshot(
     : {};
 }
 
+function buildDepositPaidSnapshot(
+  deposit: BuildInvoiceSnapshotV2Input['depositPaid'],
+): Pick<InvoiceSnapshotV2, 'deposit_paid'> {
+  return deposit
+    ? {
+        deposit_paid: {
+          amount: moneyString(deposit.amount),
+          received_on: deposit.receivedOn.toISOString().slice(0, 10),
+        },
+      }
+    : {};
+}
+
 export function buildInvoiceSnapshotV2(
   input: BuildInvoiceSnapshotV2Input,
 ): InvoiceSnapshotV2 {
@@ -810,6 +826,7 @@ export function buildInvoiceSnapshotV2(
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
     ...(margin ? { margin } : {}),
     ...buildInKindOffsetSnapshot(input.inKindOffset),
+    ...buildDepositPaidSnapshot(input.depositPaid),
     notes: invoice.notes ?? null,
     tax_mode: invoice.tax_mode,
     snapshot_created_at: committedAt.toISOString(),

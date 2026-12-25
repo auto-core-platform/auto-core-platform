@@ -109,6 +109,48 @@
     "overdueAmount": "Overdue"
   },
   "accountingExportReadiness": {
+    "notExported": {
+      "title": "Not in the booking file",
+      "hintLabel": "About this list",
+      "info": "Accounting has to book these events by hand. Not listed because ACP does not record it: manufacturer support without a supplier credit. The period of supply is not yet in the file.",
+      "nothingMissing": "Nothing missing",
+      "loading": "Loading …",
+      "loadError": "Could not load the list",
+      "entries_one": "{{count}} item",
+      "entries_other": "{{count}} items",
+      "noCost": "no cost",
+      "withoutCost": "{{count}} without cost",
+      "items": "Single items",
+      "mark": "Booked by hand",
+      "unmark": "Remove mark",
+      "markedBy": "Booked by hand · {{name}}, {{date}}",
+      "csv": "CSV",
+      "more": "Load more",
+      "unknownUser": "Unknown",
+      "columns": {
+        "date": "Date",
+        "reference": "Document / part",
+        "party": "Partner",
+        "quantity": "Quantity",
+        "amount": "Amount",
+        "discount": "Discount"
+      },
+      "quantity": "Qty {{value}}",
+      "discount": "Discount {{value}}",
+      "kinds": {
+        "STOCK_CORRECTION_NO_COST": "Stock correction without cost",
+        "PARTS_ISSUE": "Parts issued",
+        "GOODS_RECEIPT": "Goods received and returns",
+        "CUSTOMER_BANK_PAYMENT": "Customer bank payment",
+        "CUSTOMER_CREDIT": "Credit refunded or offset",
+        "SUPPLIER_PAYMENT": "Supplier payment",
+        "INTERNAL_WORK": "Internal work",
+        "VEHICLE_PREPARATION_COST": "Car preparation cost",
+        "VEHICLE_COST_OF_SALE": "Cost of sold car",
+        "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
+        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Supplier document not in format"
+      }
+    },
     "creditorAccount": {
       "action": "Enter creditor account",
       "label": "Creditor # *",
@@ -179,6 +221,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
       "ROUNDING_ACCOUNT_MISSING": "Rounding account missing",
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Vehicle stock account missing",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Seller account missing",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
     },
     "documentKind": {
@@ -188,7 +232,9 @@
       "PURCHASE_INVOICE": "Incoming bill",
       "CREDIT_NOTE_REVERSAL": "Credit note reversal",
       "VENDOR_CREDIT_NOTE": "Supplier credit note",
-      "WRITE_OFF": "Write-off"
+      "WRITE_OFF": "Write-off",
+      "VEHICLE_PURCHASE": "Vehicle purchase",
+      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset"
     },
     "missingAccount": {
       "action": "Add account",
@@ -230,6 +276,8 @@
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
       "ROUNDING_ACCOUNT_MISSING": "Enter the rounding account in the export profile (RZL/BMD: also the tax code without VAT).",
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
+      "VEHICLE_STOCK_ACCOUNT_MISSING": "Set the vehicle stock account in the export profile.",
+      "VEHICLE_SELLER_ACCOUNT_MISSING": "Set the seller account for private sellers in the export profile.",
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
     },
     "profileGaps": {
@@ -286,6 +334,11 @@
       "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
       "confirmButton": "Close month",
       "done": "{{month}} is closed"
+    },
+    "supplyPeriodOff": {
+      "text": "The date of supply is not exported.",
+      "note": "Agree this with your tax office.",
+      "link": "Turn on"
     }
   },
   "creditNotes": {
@@ -552,9 +605,11 @@
       "reversed": "Reversed",
       "sourceTradeIn": "Trade-in",
       "sourceTransfer": "Bank transfer (manual)",
+      "sourcePurchaseOffset": "Purchase offset",
       "reverse": "Reverse",
       "reversalReason": "Reason: {{reason}}",
-      "reversedBy": "Reversed by {{name}}"
+      "reversedBy": "Reversed by {{name}}",
+      "sourceDeposit": "Deposit"
     },
     "fiscalOff": "Payment via bank reconciliation",
     "blocked": {
@@ -1990,7 +2045,8 @@
       "BANK_TRANSFER": "Bank transfer",
       "CREDIT_REFUND": "Credit payout",
       "CREDIT_OFFSET": "Credit offset",
-      "TRADE_IN_OFFSET": "Trade-in credit"
+      "TRADE_IN_OFFSET": "Trade-in credit",
+      "PURCHASE_OFFSET": "Vehicle purchase offset"
     },
     "totals": {
       "region": "Totals",
@@ -2076,7 +2132,29 @@
     "creditAmount": "Credit {{amount}}",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
-    "draftNumber": "No number"
+    "draftNumber": "No number",
+    "deposits": {
+      "title": "Deposits without a sale",
+      "summary": "{{count}} · {{total}}",
+      "empty": "No open deposits.",
+      "failed": "Deposits could not be loaded.",
+      "held": "Reserved",
+      "credit": "Customer credit",
+      "payBack": "Pay back",
+      "payBackPalette": "Pay back deposit",
+      "payBackTitle": "Pay back the deposit?",
+      "payBackDescription": "Record {{amount}} as paid back to {{name}}. This cannot be undone.",
+      "cancel": "Cancel",
+      "paidBack": "Recorded as paid back.",
+      "payBackFailed": "The payback could not be saved.",
+      "noMethod": "Payment type missing",
+      "by": "by {{name}}",
+      "methods": {
+        "CASH": "Cash",
+        "CARD": "Card",
+        "BANK_TRANSFER": "Bank transfer"
+      }
+    }
   },
   "customerCredit": {
     "label": "Customer credit",
@@ -2216,6 +2294,76 @@
       "invoice": "Invoice",
       "credit_note": "Credit note",
       "credit_note_reversal": "Credit note reversal"
+    }
+  },
+  "vehiclePayables": {
+    "type": "Vehicle purchase",
+    "typeLabel": "Type of payable",
+    "billsType": "Supplier bills",
+    "summary": "Open {{amount}} ({{count}}) · overdue {{overdue}}",
+    "showAll": "Show closed too",
+    "empty": "No open vehicle purchases",
+    "loading": "Loading …",
+    "loadFailed": "Vehicle purchases could not be loaded",
+    "saveFailed": "Saving failed",
+    "prev": "Back",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}",
+    "dueOn": "due {{date}}",
+    "payments": "Payments",
+    "noPayments": "No payment yet",
+    "cancelled": "Payment cancelled",
+    "contractFile": "Contract file",
+    "contractSaved": "Contract saved",
+    "status": {
+      "OPEN": "Open",
+      "OVERDUE": "Overdue",
+      "PAID": "Paid",
+      "SETTLED_BY_SALE": "Settled with sale",
+      "BOOKED_AS_BILL": "Booked as supplier bill",
+      "CANCELLED": "Cancelled",
+      "REFUND_DUE": "Refund outstanding"
+    },
+    "facts": {
+      "amount": "Amount",
+      "paid": "Paid",
+      "open": "Open",
+      "refund": "To get back",
+      "due": "Due"
+    },
+    "method": {
+      "BANK_TRANSFER": "Bank transfer",
+      "CASH": "Cash with receipt",
+      "OFFSET": "Offset"
+    },
+    "actions": {
+      "recordPayment": "Record payment",
+      "cancelPayment": "Cancel payment",
+      "uploadContract": "Upload contract",
+      "openContract": "Open contract"
+    },
+    "form": {
+      "method": "Payment type",
+      "invoice": "Open invoice",
+      "chooseInvoice": "Choose invoice",
+      "amount": "Amount (€)",
+      "paidAt": "Payment date",
+      "receiptNumber": "Receipt number",
+      "note": "Note",
+      "save": "Save",
+      "discard": "Discard",
+      "saved": "Payment recorded",
+      "cancelReason": "Reason for cancelling",
+      "confirmCancel": "Cancel payment",
+      "reason": {
+        "noInvoice": "No open invoice of this person",
+        "invoice": "Choose an invoice",
+        "amount": "Enter an amount",
+        "tooHigh": "Amount is higher than what is open",
+        "date": "Enter the payment date",
+        "receipt": "Enter the receipt number",
+        "cancelReason": "Enter a reason"
+      }
     }
   }
 }

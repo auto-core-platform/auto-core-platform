@@ -149,6 +149,8 @@ export type ImportJobTotals = {
     control: string | null;
     difference: string | null;
   };
+  /** Stock opening: rows refused because an opening of another cutover date is still in stock. */
+  opening_other_date?: { rows: number; cutover_dates: string[] };
   /** Legacy invoice dry-run totals per year-month against the manifest control sums. */
   document_totals?: ImportDocumentTotalsBucket[];
   /** Open order lines: imported open orders that would not bill what the file announced. */

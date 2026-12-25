@@ -101,7 +101,7 @@ const NO_CANCEL_SUMMARY: HrLeaveCancelSummary = {
 /** Names and workday lengths of the bookings' owners (the cancel question names them); same queries as the page. */
 function useLeaveCancelEmployees(): LeaveCancelEmployee[] {
   const canList = canReadEmployees(useAccess())
-  const listed = useEmployees({ includeInactive: false, limit: 100, enabled: canList }).data?.data
+  const listed = useEmployees({ includeInactive: false, limit: 100, fetchAll: true, enabled: canList }).data?.data
   const me = useHrMe().data
   return useMemo(() => toLeaveEmployees(listed ?? [], me), [listed, me])
 }

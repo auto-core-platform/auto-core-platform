@@ -404,6 +404,10 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               : {}),
             ...lineTaxResponseFields(line),
             catalogItemId: line.catalog_item_id,
+            ...(line.standard_fee_auto ? { standardFeeAuto: true } : {}),
+            ...(line.standard_fee_id
+              ? { standardFeeId: line.standard_fee_id }
+              : {}),
             ...catalogItemFields(line as LineWithCatalogItem),
             partExecutionStatus: line.part_execution_status,
             laborOperationId: line.labor_operation_id,

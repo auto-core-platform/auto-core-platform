@@ -14,6 +14,7 @@ describe('CreditNotesService reason that no PDF font can show', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   const internals = service as unknown as Record<string, () => unknown>;
   const refused = {

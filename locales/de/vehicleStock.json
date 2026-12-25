@@ -311,7 +311,7 @@
     "viewStock": "Bestand anzeigen",
     "deposit": {
       "rest": "Rest {{amount}}",
-      "notOnInvoice": "Nicht auf der Rechnung: nur den Rest kassieren."
+      "creditedOnInvoice": "Wird auf der Rechnung angerechnet."
     },
     "buyerBlocked": "Kunde gesperrt",
     "buyerBlockedReason": "Kunde gesperrt: {{reason}}",
@@ -439,8 +439,7 @@
     },
     "taxUnconfirmed": "Steuerfall im Ankauf noch offen.",
     "taxUnconfirmedLink": "Ankauf öffnen",
-    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen",
-    "blockedTradeIn": "Keine Inzahlungnahme bei Regelbesteuerung"
+    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen"
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
@@ -809,6 +808,30 @@
         "question": "Fahrzeug wird frei. Wird protokolliert.",
         "action": "Aufheben"
       }
+    },
+    "method": "Zahlungsart",
+    "methods": {
+      "CASH": "Bar",
+      "CARD": "Karte",
+      "BANK_TRANSFER": "Überweisung"
+    },
+    "receivedOn": "Erhalten am",
+    "receiptNumber": "Belegnummer (Kasse)",
+    "receivedAs": "{{method}} am {{date}}",
+    "methodMissing": "Zahlungsart fehlt",
+    "resolution": "Anzahlung {{amount}}: Was passiert mit dem Geld?",
+    "resolutions": {
+      "PAID_BACK": "Zurückgezahlt",
+      "CUSTOMER_CREDIT": "Als Kundenguthaben behalten"
+    },
+    "resolved": {
+      "PAID_BACK": "zurückgezahlt",
+      "CUSTOMER_CREDIT": "als Guthaben behalten"
+    },
+    "blocked": {
+      "customer": "Bitte Kunde wählen.",
+      "method": "Zahlungsart der Anzahlung wählen.",
+      "resolution": "Wählen, was mit der Anzahlung passiert."
     }
   },
   "vehiclePhotos": {

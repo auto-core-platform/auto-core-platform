@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { proposedFindingLineItemSchema } from '../mechanic/mechanic-finding-propose.schema.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from '../mechanic/mechanic-finding.constants.js';
+import { findSentMechanicFindingMediaIdsForOrder } from '../mechanic/mechanic-latest-finding.js';
+import { mechanicFindingMediaPurposeFilter } from './workshop-media-purpose.helpers.js';
 import type {
   WorkshopMechanicFindingDto,
   WorkshopMechanicFindingLineItemDto,
@@ -108,6 +110,33 @@ export class WorkshopMechanicFindingService {
         } => entry !== null,
       );
 
+    // Every task photo of the order, also those no finding carries (AUT-4463).
+    const jobMedia = await this.prisma.workshopMedia.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        workshop_task_id: { not: null },
+        purpose: mechanicFindingMediaPurposeFilter(),
+      },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        workshop_task_id: true,
+        caption: true,
+        mime_type: true,
+      },
+    });
+    const sentIds = new Set(
+      await findSentMechanicFindingMediaIdsForOrder(
+        this.prisma,
+        tenantId,
+        orderId,
+      ),
+    );
+    for (const row of jobMedia) {
+      mediaIds.add(row.id);
+    }
+
     const readUrlByMediaId = await this.loadReadUrls(tenantId, [...mediaIds]);
 
     const data: WorkshopMechanicFindingDto[] = parsed.map(
@@ -127,7 +156,17 @@ export class WorkshopMechanicFindingService {
       }),
     );
 
-    return { data };
+    return {
+      data,
+      job_media: jobMedia.map((row) => ({
+        id: row.id,
+        workshop_task_id: row.workshop_task_id as string,
+        mime_type: row.mime_type,
+        caption: row.caption,
+        read_url: readUrlByMediaId.get(row.id) ?? '',
+        sent_as_finding: sentIds.has(row.id),
+      })),
+    };
   }
 
   private parseFindingPayload(proposal: { payload_json: unknown }): {

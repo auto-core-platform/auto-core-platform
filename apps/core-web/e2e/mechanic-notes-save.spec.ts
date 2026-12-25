@@ -74,7 +74,8 @@ const actions = [
     shows: (page: Page) => expect(page.getByRole('button', { name: texts.header.complete, exact: true })).toHaveCount(0),
     run: async (page: Page) => {
       await page.getByRole('button', { name: texts.header.complete, exact: true }).click()
-      await page.getByRole('alertdialog').getByRole('button', { name: texts.complete.confirm }).click()
+      // AUT-4463: the typed note was not sent as a finding, so the dialog says so.
+      await page.getByRole('alertdialog').getByRole('button', { name: texts.complete.unsent.finishWithout }).click()
     },
   },
   {
@@ -178,6 +179,24 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
     expect(server.notes).toBe(NOTE)
     await expect(page.getByRole('alert').filter({ hasText: texts.saveState.failed })).toHaveCount(0)
     await testInfo.attach('mechanic-notes-resent-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a typed note was not sent THEN finishing offers to send it', async ({ page }, testInfo) => {
+    await mockServer(page)
+    const field = await openTask(page)
+
+    await field.fill(NOTE)
+    await page.getByRole('button', { name: texts.header.complete, exact: true }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    const finishWithout = dialog.getByRole('button', { name: texts.complete.unsent.finishWithout })
+    await expect(dialog.getByRole('button', { name: texts.complete.unsent.sendAndFinish })).toBeInViewport()
+    await expect(finishWithout).toBeInViewport()
+    await expect.poll(async () => Math.round((await finishWithout.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('mechanic-finish-unsent-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
   })
 
   test('leaving the page saves the note at once', async ({ page }) => {
