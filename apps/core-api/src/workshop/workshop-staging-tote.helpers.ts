@@ -136,6 +136,8 @@ export async function assignFreeToteToOrder(
         tenant_id: tenantId,
         site_id: siteId,
         deletedAt: null,
+        // A deactivated tote takes no stock; releasing totes makes such ones show up as free (AUT-4436).
+        is_active: true,
       },
       data: { updatedAt: new Date() },
     });

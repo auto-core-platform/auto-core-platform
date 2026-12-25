@@ -20,9 +20,9 @@ import {
   determinePostReceiptStatus,
   determineReceivedReservationStatus,
 } from './purchase-receipt.helpers.js';
+import { releaseEmptyOrderTote } from '../workshop/workshop-order-tote.js';
 
 import Decimal = Prisma.Decimal;
-import { releaseEmptyOrderTote } from '../workshop/workshop-order-tote.js';
 
 /** Shared by the scanner reversal (ADR-0044 section 7) and the reversal of a goods receipt (AUT-3287). */
 
