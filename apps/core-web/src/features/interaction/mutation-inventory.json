@@ -1393,6 +1393,20 @@
       "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
     },
     {
+      "operationId": "settings.cashRegister.setLimits",
+      "owningHook": "useSetCashLimits",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The limits decide who needs a second person, so the dialog stays open until the server has stored them."
+    },
+    {
+      "operationId": "settings.cashRegister.setUsers",
+      "owningHook": "useSetCashRegisterUsers",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The user list controls who may use the register, so the dialog stays open until the server has checked and stored it."
+    },
+    {
       "operationId": "settings.cashRegister.create",
       "owningHook": "useCreateCashRegister",
       "sourceFile": "api/cash-registers.ts",

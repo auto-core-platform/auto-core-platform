@@ -1,6 +1,7 @@
 import {
   ADMINS,
   ADMINS_ACCOUNTING,
+  CASHIERS,
   BACK_OFFICE,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
@@ -163,6 +164,71 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'CashRegisterController.createCashRegister': op(
     'cash_register.manage',
     ADMINS,
+    'site',
+  ),
+  'CashRegisterAccessController.updateLimits': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
+  'CashRegisterAccessController.listUsers': op(
+    'cash_register.read',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CashRegisterAccessController.setUsers': op(
+    'cash_register.manage',
+    ADMINS,
+    'site',
+  ),
+  'CashRegisterActionsController.takePayment': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'CashRegisterActionsController.reprintReceipt': op(
+    'cash_register.receipt.reprint',
+    CASHIERS,
+    'site',
+  ),
+  'CashRegisterActionsController.recordExpense': op(
+    'cash_register.expense.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashRegisterActionsController.recordTransfer': op(
+    'cash_register.transfer.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashRegisterActionsController.payOutCredit': op(
+    'cash_register.credit.pay_out',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CashRegisterActionsController.correctPayment': op(
+    'cash_register.payment.correct',
+    CASHIERS,
+    'site',
+  ),
+  'CashRegisterActionsController.closeDay': op(
+    'cash_register.closing.create',
+    CASHIERS,
+    'site',
+  ),
+  'CashRegisterActionsController.recordPrivateMovement': op(
+    'cash_register.private.record',
+    ADMINS,
+    'site',
+  ),
+  'CashRegisterActionsController.listApprovals': op(
+    'cash_register.approval.confirm',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CashRegisterActionsController.confirmApproval': op(
+    'cash_register.approval.confirm',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'StandardFeeController.list': op(

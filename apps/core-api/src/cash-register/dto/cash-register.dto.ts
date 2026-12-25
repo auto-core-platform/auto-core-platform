@@ -1,8 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsNumber, Max, Min } from 'class-validator';
 import {
   MASTER_DATA_TEXT_ERROR_CODES,
   TrimmedNonEmptyString,
 } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+
+const MAX_CASH_LIMIT = 100_000;
 
 export class CreateCashRegisterDto {
   @ApiProperty({ maxLength: 60, example: 'Werkstatt' })
@@ -29,6 +32,21 @@ export class CashRegisterDto {
   state!: 'PENDING_SETUP' | 'ACTIVE' | 'OUTAGE' | 'DECOMMISSIONED';
 }
 
+/** Limits of the company (AUT-4575), in EUR; above them a second person confirms. */
+export class CashLimitsDto {
+  @ApiProperty({ example: 100 })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(MAX_CASH_LIMIT)
+  smallExpense!: number;
+
+  @ApiProperty({ example: 10 })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(MAX_CASH_LIMIT)
+  countDifference!: number;
+}
+
 export class SiteCashRegistersDto {
   @ApiProperty({
     enum: ['COUNTRY', 'MODE'],
@@ -40,4 +58,7 @@ export class SiteCashRegistersDto {
 
   @ApiProperty({ type: [CashRegisterDto] })
   registers!: CashRegisterDto[];
+
+  @ApiProperty({ type: CashLimitsDto })
+  limits!: CashLimitsDto;
 }

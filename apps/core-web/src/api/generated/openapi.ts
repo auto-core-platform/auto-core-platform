@@ -11605,6 +11605,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the cash limits of the company (OWNER/ADMIN) */
+        put: operations["CashRegisterAccessController_updateLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who may use a register (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterAccessController_listUsers"];
+        /** Set who may use a register (OWNER/ADMIN) */
+        put: operations["CashRegisterAccessController_setUsers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a payment: may I? */
+        post: operations["CashRegisterActionsController_takePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/receipt-reprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Print a receipt again: may I? */
+        post: operations["CashRegisterActionsController_reprintReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Small expense or other money in: may I? */
+        post: operations["CashRegisterActionsController_recordExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bank deposit, change money or transfer: may I? */
+        post: operations["CashRegisterActionsController_recordTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/credit-payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay out a customer credit: may I? */
+        post: operations["CashRegisterActionsController_payOutCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct a payment: may I? */
+        post: operations["CashRegisterActionsController_correctPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/closing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count and close the day: may I? */
+        post: operations["CashRegisterActionsController_closeDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/private-movement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Private movement: may I? */
+        post: operations["CashRegisterActionsController_recordPrivateMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Requests waiting for a second person */
+        get: operations["CashRegisterActionsController_listApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals/{approvalId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the action of another person */
+        post: operations["CashRegisterActionsController_confirmApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -28624,6 +28829,12 @@ export interface components {
             /** @enum {string} */
             state: "PENDING_SETUP" | "ACTIVE" | "OUTAGE" | "DECOMMISSIONED";
         };
+        CashLimitsDto: {
+            /** @example 100 */
+            smallExpense: number;
+            /** @example 10 */
+            countDifference: number;
+        };
         SiteCashRegistersDto: {
             /**
              * @description Why no register can be created: not a German site, or another fiscal mode.
@@ -28631,10 +28842,50 @@ export interface components {
              */
             blocker: "COUNTRY" | "MODE" | null;
             registers: components["schemas"]["CashRegisterDto"][];
+            limits: components["schemas"]["CashLimitsDto"];
         };
         CreateCashRegisterDto: {
             /** @example Werkstatt */
             name: string;
+        };
+        CashRegisterUserDto: {
+            id: string;
+            name: string | null;
+        };
+        CashRegisterUsersDto: {
+            /** @description Empty: every user of the site with the right role. */
+            userIds: string[];
+            /** @description Users of the site whose role may use a register. */
+            candidates: components["schemas"]["CashRegisterUserDto"][];
+        };
+        SetCashRegisterUsersDto: {
+            userIds: string[];
+        };
+        CashClearanceDto: {
+            /** @description Null: allowed now. Otherwise the request that another allowed person has to confirm. */
+            approvalId: string | null;
+        };
+        CashExpenseDto: {
+            /** @description Small expense or other money in, in EUR. */
+            amount: number;
+        };
+        CashCorrectionDto: {
+            /** @description The movement to correct. */
+            movementId: string;
+        };
+        CashClosingDifferenceDto: {
+            /** @description Counted minus expected cash, in EUR. */
+            difference: number;
+        };
+        CashApprovalDto: {
+            id: string;
+            /** @enum {string} */
+            action: "EXPENSE" | "CLOSING";
+            amount: number;
+            requestedByName: string | null;
+            confirmedByName: string | null;
+            /** Format: date-time */
+            confirmedAt: string | null;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -51712,6 +51963,312 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashRegisterDto"];
+                };
+            };
+        };
+    };
+    CashRegisterAccessController_updateLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashLimitsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashLimitsDto"];
+                };
+            };
+        };
+    };
+    CashRegisterAccessController_listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterUsersDto"];
+                };
+            };
+        };
+    };
+    CashRegisterAccessController_setUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCashRegisterUsersDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterUsersDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_takePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_reprintReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_recordExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashExpenseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_recordTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_payOutCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_correctPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashCorrectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_closeDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashClosingDifferenceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_recordPrivateMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_listApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashApprovalDto"][];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_confirmApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashApprovalDto"];
                 };
             };
         };
