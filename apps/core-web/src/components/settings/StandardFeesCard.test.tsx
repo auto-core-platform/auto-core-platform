@@ -11,7 +11,8 @@ import { StandardFeesCard } from './StandardFeesCard'
 const role = vi.hoisted(() => ({ current: 'ADMIN' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role.current as never) }))
 vi.mock('@/api/standard-fees')
-vi.mock('@/api/site-admin', () => ({ useAdminSites: () => ({ data: [] }) }))
+const sites = vi.hoisted(() => ({ current: { data: [] } as { data?: object[]; isError?: boolean } }))
+vi.mock('@/api/site-admin', () => ({ useAdminSites: () => sites.current }))
 vi.mock('@/api/useFinance', () => ({ useRevenueGroups: () => ({ data: [] }), useRevenueGroupTaxRates: () => ({ data: [19, 7] }) }))
 vi.mock('@/api/labor', () => ({ useLaborCategories: () => ({}), useLaborOperations: () => ({}) }))
 vi.mock('@/api/inventory', () => ({ useInventory: () => ({}) }))
@@ -40,6 +41,7 @@ describe('StandardFeesCard (AUT-4070)', () => {
     await changeUiLanguage('de')
     await ensureNamespaceLoaded('settings')
     role.current = 'ADMIN'
+    sites.current = { data: [] }
     save.mockReset().mockResolvedValue({})
     vi.mocked(feesApi.useSaveStandardFee).mockReturnValue({ mutateAsync: save, isPending: false } as never)
   })
@@ -89,6 +91,32 @@ describe('StandardFeesCard (AUT-4070)', () => {
     fireEvent.click(screen.getByRole('button', { name: texts.save }))
 
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: 'fee-1', isActive: true })))
+  })
+
+  it('keeps the setting of a site the form does not show', async () => {
+    const hidden = { siteId: 'site-closed', netPrice: null, disabled: true }
+    sites.current = { data: [{ id: 'site-1', name: 'Wien', legal_entity_id: 'le-1' }] }
+    list({ data: [{ ...fee, siteSettings: [hidden] }] })
+    render(<StandardFeesCard entity={entity} />)
+
+    fireEvent.click(screen.getByRole('button', { name: texts.editAria.replace('{{name}}', fee.name) }))
+    fireEvent.change(screen.getByLabelText(texts.netPrice), { target: { value: '0,90' } })
+    fireEvent.click(screen.getByRole('button', { name: texts.save }))
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ siteSettings: [hidden] })))
+  })
+
+  it.each([
+    ['loading', {}, false],
+    ['failed', { isError: true }, true],
+  ])('opens no form while the sites are %s', (_state, result, showsError) => {
+    sites.current = result
+    list({ data: [fee] })
+    render(<StandardFeesCard entity={entity} />)
+
+    expect(screen.queryByRole('button', { name: texts.add })).toBeNull()
+    expect(screen.queryByRole('button', { name: texts.editAria.replace('{{name}}', fee.name) })).toBeNull()
+    expect(screen.queryByText(texts.sitesLoadFailed) !== null).toBe(showsError)
   })
 
   it('offers no changes without the permission', () => {

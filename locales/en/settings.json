@@ -2376,6 +2376,7 @@
       "editTitle": "Edit fee",
       "empty": "No fees yet, e.g. old oil disposal.",
       "loadFailed": "Could not load fees.",
+      "sitesLoadFailed": "Sites could not be loaded. Fees cannot be changed.",
       "saved": "Fee saved",
       "saveFailed": "Could not save the fee.",
       "save": "Save",

@@ -2376,6 +2376,7 @@
       "editTitle": "Gebühr bearbeiten",
       "empty": "Noch keine Gebühren, z. B. Altölentsorgung.",
       "loadFailed": "Gebühren konnten nicht geladen werden.",
+      "sitesLoadFailed": "Standorte konnten nicht geladen werden. Gebühren lassen sich nicht ändern.",
       "saved": "Gebühr gespeichert",
       "saveFailed": "Gebühr konnte nicht gespeichert werden.",
       "save": "Speichern",

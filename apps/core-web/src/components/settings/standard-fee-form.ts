@@ -1,4 +1,10 @@
-import type { SaveStandardFeePayload, StandardFee, StandardFeeChargeBasis, StandardFeeTrigger } from '@/api/standard-fees'
+import type {
+  SaveStandardFeePayload,
+  StandardFee,
+  StandardFeeChargeBasis,
+  StandardFeeSiteSetting,
+  StandardFeeTrigger,
+} from '@/api/standard-fees'
 import { parseLocalizedAmount } from '@/lib/euro-input'
 import { formatQuantityLocalized } from '@/lib/format/display'
 
@@ -12,6 +18,8 @@ export type StandardFeeForm = {
   chargeBasis: StandardFeeChargeBasis
   triggers: StandardFeeTrigger[]
   sites: StandardFeeSiteForm[]
+  /** Stored settings of sites the form does not show (inactive ones): saved as they are. */
+  hiddenSites: StandardFeeSiteSetting[]
   isActive: boolean
 }
 
@@ -39,6 +47,7 @@ export function toStandardFeeForm(
         disabled: own?.disabled ?? false,
       }
     }),
+    hiddenSites: (fee?.siteSettings ?? []).filter((setting) => !siteIds.includes(setting.siteId)),
     isActive: fee?.isActive ?? true,
   }
 }
@@ -72,13 +81,16 @@ export function toStandardFeePayload(
     revenueGroupId: form.revenueGroupId ? Number(form.revenueGroupId) : null,
     chargeBasis: form.chargeBasis,
     triggers: form.triggers.map(({ kind, refId }) => ({ kind, refId })),
-    siteSettings: form.sites
-      .filter((site) => site.disabled || site.price.trim())
-      .map((site) => ({
-        siteId: site.siteId,
-        netPrice: site.price.trim() ? parsePrice(site.price, language) : null,
-        disabled: site.disabled,
-      })),
+    siteSettings: [
+      ...form.sites
+        .filter((site) => site.disabled || site.price.trim())
+        .map((site) => ({
+          siteId: site.siteId,
+          netPrice: site.price.trim() ? parsePrice(site.price, language) : null,
+          disabled: site.disabled,
+        })),
+      ...form.hiddenSites,
+    ],
     isActive: form.isActive,
   }
 }

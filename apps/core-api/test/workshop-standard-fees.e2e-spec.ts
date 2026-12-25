@@ -37,10 +37,7 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
     method: 'get' | 'post' | 'patch',
     url: string,
     bearer = adminBearer,
-  ) =>
-    request(app.getHttpServer())
-      [method](url)
-      .set('Authorization', bearer);
+  ) => request(app.getHttpServer())[method](url).set('Authorization', bearer);
 
   const feeBody = (extra: Record<string, unknown> = {}) => ({
     legalEntityId,
@@ -138,7 +135,8 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
     catalogItemId,
   });
 
-  const fees = (lines: ApiLine[]) => lines.filter((line) => line.type === 'FEE');
+  const fees = (lines: ApiLine[]) =>
+    lines.filter((line) => line.type === 'FEE');
 
   beforeAll(async () => {
     process.env.INVOICE_BRANDING_WRITER_ENABLED = 'true';
@@ -323,9 +321,7 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
     const after = await save(
       first.orderId,
       first.taskId,
-      before.map((line) =>
-        keep(line, line.type === 'PART' ? { qty: 2 } : {}),
-      ),
+      before.map((line) => keep(line, line.type === 'PART' ? { qty: 2 } : {})),
     );
     expect(fees(after)[0]).toMatchObject({ unitPrice: 0.8, qty: 2 });
 
@@ -405,12 +401,12 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
   });
 
   it.each([
-    ['SALES', 403, 403],
-    ['ACCOUNTING', 200, 403],
-    ['TECH', 403, 403],
+    ['SALES', 403, 403, 403, 200],
+    ['ACCOUNTING', 200, 403, 403, 403],
+    ['TECH', 403, 403, 403, 403],
   ] as const)(
-    'role %s: list %i, create %i',
-    async (role, listStatus, createStatus) => {
+    'role %s: list %i, create %i, change %i, available %i',
+    async (role, listStatus, createStatus, updateStatus, availableStatus) => {
       const bearer = await createMemberBearer(
         basePrisma,
         app.get(AuthService),
@@ -425,6 +421,12 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
       await send('post', '/api/standard-fees', bearer)
         .send(feeBody())
         .expect(createStatus);
+      await send('patch', `/api/standard-fees/${randomUUID()}`, bearer)
+        .send(feeBody())
+        .expect(updateStatus);
+      await send('get', '/api/standard-fees/available', bearer).expect(
+        availableStatus,
+      );
     },
   );
 });

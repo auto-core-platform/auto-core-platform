@@ -33,7 +33,11 @@ describe('standard fee form (AUT-4070)', () => {
     const form = toStandardFeeForm(fee, ['site-2'], 19, 'de')
     form.sites = [{ siteId: 'site-2', price: '', disabled: true }]
 
-    expect(toStandardFeePayload(form, 'le-1', 'de').siteSettings).toEqual([{ siteId: 'site-2', netPrice: null, disabled: true }])
+    expect(toStandardFeePayload(form, 'le-1', 'de').siteSettings).toEqual([
+      { siteId: 'site-2', netPrice: null, disabled: true },
+      // Site 1 is not shown: its stored price stays.
+      { siteId: 'site-1', netPrice: 1.2, disabled: false },
+    ])
   })
 
   it.each([

@@ -15,8 +15,11 @@ import { StandardFeeDialog } from './StandardFeeDialog'
 export function StandardFeesCard({ entity }: { entity: LegalEntityRecord }) {
   const { t } = useTranslation('settings')
   const fees = useStandardFees(entity.id)
-  const sites = (useAdminSites(false).data ?? []).filter((site) => site.legal_entity_id === entity.id)
-  const canEdit = can(useAccess(), 'legal_entity.update')
+  const allSites = useAdminSites(false)
+  const sites = (allSites.data ?? []).filter((site) => site.legal_entity_id === entity.id)
+  const mayEdit = can(useAccess(), 'legal_entity.update')
+  // Saving replaces the site settings, so the form opens only once the sites are known.
+  const canEdit = mayEdit && allSites.data !== undefined
 
   return (
     <section
@@ -41,6 +44,12 @@ export function StandardFeesCard({ entity }: { entity: LegalEntityRecord }) {
           />
         ) : null}
       </div>
+
+      {mayEdit && allSites.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t('legalEntities.standardFees.sitesLoadFailed')}
+        </p>
+      ) : null}
 
       {fees.isError ? (
         <p role="alert" className="text-sm text-destructive">
