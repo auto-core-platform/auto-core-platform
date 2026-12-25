@@ -1,0 +1,93 @@
+{
+  "title": "Aufgaben und Rückrufe",
+  "myTitle": "Meine Aufgaben",
+  "new": "Neu",
+  "urgent": "Dringend",
+  "kind": {
+    "label": "Art",
+    "TASK": "Aufgabe",
+    "CALLBACK": "Rückruf"
+  },
+  "buttons": {
+    "task": "Neue Aufgabe",
+    "callback": "Rückruf",
+    "take": "Übernehmen",
+    "reached": "Erreicht",
+    "notReached": "Nicht erreicht",
+    "done": "Erledigt",
+    "reassign": "Neu zuweisen",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "move": "Verschieben"
+  },
+  "dialog": {
+    "task": "Neue Aufgabe",
+    "callback": "Neuer Rückruf",
+    "notReached": "Nicht erreicht",
+    "reassign": "Neu zuweisen"
+  },
+  "fields": {
+    "text": "Was ist zu tun?",
+    "due": "Fällig am",
+    "newDue": "Neuer Termin",
+    "time": "Uhrzeit",
+    "urgent": "Dringend",
+    "assignee": "Für",
+    "linked": "Verknüpft mit: {{links}}"
+  },
+  "callbackText": "Bitte zurückrufen",
+  "assignee": {
+    "me": "Mich",
+    "person": "Person",
+    "role": "Rolle: {{role}}",
+    "unknown": "Unbekannt"
+  },
+  "roles": {
+    "OWNER": "Inhaber",
+    "ADMIN": "Administration",
+    "SALES": "Serviceberatung und Verkauf",
+    "ACCOUNTING": "Buchhaltung"
+  },
+  "reasons": {
+    "textRequired": "Bitte Aufgabe eintragen.",
+    "dueRequired": "Bitte ein Datum wählen.",
+    "duePast": "Datum ab heute wählen.",
+    "assigneeRequired": "Bitte eine Person wählen."
+  },
+  "bucket": {
+    "OVERDUE": "Überfällig",
+    "TODAY": "Heute",
+    "LATER": "Später"
+  },
+  "away": {
+    "LEFT": "Ausgeschieden",
+    "ABSENT": "Abwesend"
+  },
+  "links": {
+    "customer": "Kunde",
+    "vehicle": "Fahrzeug",
+    "workshop_order": "Auftrag",
+    "invoice": "Rechnung",
+    "sales_order": "Kundenauftrag",
+    "vehicle_sale": "Verkauf"
+  },
+  "hiddenLink": "Verknüpfung nicht sichtbar",
+  "attempts_one": "{{count}} Anrufversuch",
+  "attempts_other": "{{count}} Anrufversuche",
+  "followUp": "Wiedervorlage",
+  "forReassignment": "Neu zuweisen",
+  "noPhone": "Keine Telefonnummer",
+  "call": "{{phone}} anrufen",
+  "empty": "Keine offenen Aufgaben.",
+  "loadFailed": "Aufgaben konnten nicht geladen werden.",
+  "retry": "Erneut laden",
+  "toasts": {
+    "created": "Aufgabe gespeichert.",
+    "createFailed": "Aufgabe konnte nicht gespeichert werden.",
+    "taken": "Aufgabe übernommen.",
+    "done": "Erledigt.",
+    "moved": "Neuer Termin gespeichert.",
+    "reassigned": "Neu zugewiesen.",
+    "failed": "Änderung konnte nicht gespeichert werden."
+  }
+}

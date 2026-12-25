@@ -27255,6 +27255,299 @@
         ]
       }
     },
+    "/api/tasks/mine": {
+      "get": {
+        "operationId": "StaffTaskController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStaffTasksResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/assignees": {
+      "get": {
+        "operationId": "StaffTaskController_assignees",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskAssigneesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/notices": {
+      "get": {
+        "operationId": "StaffTaskController_notices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskNoticeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/notices/read": {
+      "post": {
+        "operationId": "StaffTaskController_markNoticesRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskNoticeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "StaffTaskController_listForRecord",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoice_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sales_order_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_sale_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshop_order_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "post": {
+        "operationId": "StaffTaskController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/take": {
+      "post": {
+        "operationId": "StaffTaskController_take",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/result": {
+      "post": {
+        "operationId": "StaffTaskController_recordResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffTaskResultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/assign": {
+      "post": {
+        "operationId": "StaffTaskController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignStaffTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
     "/api/vehicle-equipment-options": {
       "get": {
         "operationId": "VehicleEquipmentController_listOptions",
@@ -50795,6 +51088,7 @@
               "vehicle_notice",
               "loaner_booking",
               "customer_note",
+              "task",
               "audit"
             ]
           },
@@ -79137,6 +79431,434 @@
         "required": [
           "legal_hold"
         ]
+      },
+      "StaffTaskLinkDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "vehicle",
+              "workshop_order",
+              "invoice",
+              "sales_order",
+              "vehicle_sale"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ]
+      },
+      "StaffTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TASK",
+              "CALLBACK"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DONE"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "due_on": {
+            "type": "string",
+            "example": "2026-05-04"
+          },
+          "due_time": {
+            "type": "string",
+            "nullable": true
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "OVERDUE",
+              "TODAY",
+              "LATER"
+            ]
+          },
+          "assignee_member_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "TECH",
+              "SALES",
+              "DEMO",
+              "ACCOUNTING"
+            ],
+            "nullable": true
+          },
+          "can_take": {
+            "type": "boolean",
+            "description": "The caller can take this untaken task of their role."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskLinkDto"
+            }
+          },
+          "hidden_links": {
+            "type": "number",
+            "description": "Linked records the caller may not see."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "call_attempts": {
+            "type": "number"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED",
+              "DONE"
+            ],
+            "nullable": true
+          },
+          "is_new": {
+            "type": "boolean",
+            "description": "The assignment notice has not been seen by the caller."
+          },
+          "away_reason": {
+            "type": "string",
+            "enum": [
+              "LEFT",
+              "ABSENT"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "priority",
+          "status",
+          "text",
+          "due_on",
+          "due_time",
+          "bucket",
+          "assignee_member_id",
+          "assignee_name",
+          "assignee_role",
+          "can_take",
+          "links",
+          "hidden_links",
+          "phone",
+          "call_attempts",
+          "result",
+          "is_new",
+          "away_reason"
+        ]
+      },
+      "StaffTaskFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "GEWAEHRLEISTUNG_SALE",
+              "ESTIMATE_VERSION"
+            ]
+          },
+          "follow_up_on": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "OVERDUE",
+              "TODAY",
+              "LATER"
+            ]
+          },
+          "link": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffTaskLinkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "subject_type",
+          "follow_up_on",
+          "note",
+          "bucket",
+          "link"
+        ]
+      },
+      "MyStaffTasksResponseDto": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          },
+          "follow_ups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskFollowUpDto"
+            }
+          },
+          "for_reassignment": {
+            "description": "Managers only: open tasks of people who left or are absent.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          }
+        },
+        "required": [
+          "tasks",
+          "follow_ups",
+          "for_reassignment"
+        ]
+      },
+      "StaffTaskAssigneeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "TECH",
+              "SALES",
+              "DEMO",
+              "ACCOUNTING"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "StaffTaskAssigneesResponseDto": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskAssigneeDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OWNER",
+                "ADMIN",
+                "TECH",
+                "SALES",
+                "DEMO",
+                "ACCOUNTING"
+              ]
+            }
+          },
+          "me": {
+            "type": "string",
+            "nullable": true,
+            "description": "The member id of the caller."
+          }
+        },
+        "required": [
+          "members",
+          "roles",
+          "me"
+        ]
+      },
+      "StaffTaskNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unread"
+        ]
+      },
+      "StaffTaskListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateStaffTaskDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "invoice_id": {
+            "type": "string"
+          },
+          "sales_order_id": {
+            "type": "string"
+          },
+          "vehicle_sale_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TASK",
+              "CALLBACK"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "due_on": {
+            "type": "string",
+            "example": "2026-05-04"
+          },
+          "due_time": {
+            "type": "string",
+            "example": "15:00"
+          },
+          "assignee_member_id": {
+            "type": "string"
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "SALES",
+              "ACCOUNTING"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "due_on"
+        ]
+      },
+      "StaffTaskResultDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED",
+              "DONE"
+            ]
+          },
+          "due_on": {
+            "type": "string",
+            "description": "New day, required for NOT_REACHED."
+          },
+          "due_time": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "AssignStaffTaskDto": {
+        "type": "object",
+        "properties": {
+          "assignee_member_id": {
+            "type": "string",
+            "description": "Give the task to this member."
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "SALES",
+              "ACCOUNTING"
+            ],
+            "description": "Give the task to a role at the site."
+          }
+        }
       },
       "VehicleEquipmentOptionDto": {
         "type": "object",

@@ -295,6 +295,7 @@ export type CustomerActivityType =
     | 'vehicle_notice'
     | 'loaner_booking'
     | 'customer_note'
+    | 'task'
     | 'audit'
 
 export type CustomerActivityItem = {

@@ -19,6 +19,13 @@ import { requestEntityActionConfirm } from './action-confirm-host'
 export const ENTITY_ACTION_ID_PATTERN = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/
 
 export const ENTITY_ACTION_IDS = {
+  taskCreate: 'task.create',
+  taskCallback: 'task.callback',
+  taskTake: 'task.take',
+  taskReached: 'task.reached',
+  taskNotReached: 'task.notReached',
+  taskDone: 'task.done',
+  taskReassign: 'task.reassign',
   customerAddNote: 'customer.addNote',
   customerEditNote: 'customer.editNote',
   customerPinNote: 'customer.pinNote',

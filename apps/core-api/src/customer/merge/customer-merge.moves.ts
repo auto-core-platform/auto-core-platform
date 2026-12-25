@@ -25,6 +25,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'RegistrationDocumentIntake',
   'SalesOrder',
   'SignatureRequest',
+  'StaffTask',
   'TyreSet',
   'Vehicle',
   'VehicleParty',
@@ -125,6 +126,8 @@ export async function moveCustomerRecords(
     data: { payer_customer_id: targetId },
   });
   await tx.customerNote.updateMany({ where, data });
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.staffTask.updateMany({ where, data });
   await tx.signatureRequest.updateMany({ where, data });
   await tx.customerPrivacyNoticeReceipt.updateMany({ where, data });
   await tx.pickerlContactLog.updateMany({ where, data });

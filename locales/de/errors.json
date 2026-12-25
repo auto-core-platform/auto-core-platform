@@ -1188,6 +1188,7 @@
     "SOURCE_DOCUMENT_REQUIRED": "Rechnungen ohne zugrunde liegenden Auftrag sind nicht möglich. Bitte legen Sie die Rechnung aus einem Kundenauftrag an.",
     "SPLIT_INVOICING_DISABLED": "Geteilte Rechnungsstellung ist nicht aktiviert. Es ist nur der Kostenträger Kunde möglich.",
     "SPLIT_INVOICING_USE_APP": "Der Auftrag hat Positionen mit anderem Kostenträger als Kunde. Bitte erstellen Sie die Rechnungen in der App.",
+    "STAFF_TASK_ALREADY_TAKEN": "Diese Aufgabe wurde schon übernommen.",
     "STAGING_TOTE_NONE_FREE": "Kein Behälter ist frei. Bitte zuerst einen leeren.",
     "STAGING_TOTE_OCCUPIED": "Der Behälter ist bereits von einem anderen Auftrag belegt. Bitte einen anderen wählen.",
     "STALE_CATALOG": "Die Katalogversion ist veraltet und muss erneut geprüft werden.",

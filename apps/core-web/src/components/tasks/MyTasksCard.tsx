@@ -1,0 +1,105 @@
+import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import {
+  useMyStaffTasks,
+  useReadStaffTaskNotices,
+  type StaffTask,
+  type StaffTaskFollowUp,
+} from '@/api/staff-tasks'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
+import { staffTaskLinkHref } from './task-links'
+import { TaskCreateButtons } from './TaskCreateButtons'
+import { formatTaskDue, StaffTaskList } from './StaffTaskList'
+import { TaskQueryState } from './TaskQueryState'
+
+const BUCKETS = ['OVERDUE', 'TODAY', 'LATER'] as const
+
+function FollowUpRow({ entry }: { entry: StaffTaskFollowUp }) {
+  const { t } = useTranslation('tasks')
+  return (
+    <li className="py-2 text-sm" data-testid="staff-task-follow-up">
+      <span className="font-medium">{t('followUp')}</span>{' '}
+      <span className="text-muted-foreground">{formatTaskDue(entry.follow_up_on, null)}</span>
+      {entry.note ? <span className="break-words"> · {entry.note}</span> : null}
+      {entry.link ? (
+        <Link
+          to={staffTaskLinkHref(entry.link.type, entry.link.id)}
+          className="ml-2 inline-flex min-h-11 items-center underline"
+        >
+          {t(`links.${entry.link.type}`)} {entry.link.label}
+        </Link>
+      ) : null}
+    </li>
+  )
+}
+
+function Bucket({ title, tasks, followUps }: { title: string; tasks: StaffTask[]; followUps: StaffTaskFollowUp[] }) {
+  if (tasks.length === 0 && followUps.length === 0) return null
+  return (
+    <section>
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {tasks.length > 0 ? <StaffTaskList tasks={tasks} /> : null}
+      {followUps.length > 0 ? (
+        <ul className="divide-y divide-border">
+          {followUps.map((entry) => (
+            <FollowUpRow key={entry.id} entry={entry} />
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  )
+}
+
+/** Showing the card is reading the notice: the nav badge clears, the rows keep their "Neu" mark until reload. */
+function useMarkNoticesSeen(tasks: StaffTask[] | undefined) {
+  const { mutate } = useReadStaffTaskNotices()
+  const hasNew = tasks?.some((task) => task.is_new) ?? false
+  useEffect(() => {
+    if (hasNew) mutate()
+  }, [hasNew, mutate])
+}
+
+function MyTasksContent() {
+  const { t } = useTranslation('tasks')
+  const { data, isError, refetch } = useMyStaffTasks(true)
+  useMarkNoticesSeen(data?.tasks)
+  const isEmpty = data && data.tasks.length + data.follow_ups.length + data.for_reassignment.length === 0
+  return (
+    <Card data-testid="my-tasks-card">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <CardTitle className="text-base">{t('myTitle')}</CardTitle>
+        <TaskCreateButtons />
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {data ? null : <TaskQueryState isError={isError} onRetry={() => void refetch()} />}
+        {isEmpty ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : null}
+        {data
+          ? BUCKETS.map((bucket) => (
+              <Bucket
+                key={bucket}
+                title={t(`bucket.${bucket}`)}
+                tasks={data.tasks.filter((task) => task.bucket === bucket)}
+                followUps={data.follow_ups.filter((entry) => entry.bucket === bucket)}
+              />
+            ))
+          : null}
+        {data ? <Bucket title={t('forReassignment')} tasks={data.for_reassignment} followUps={[]} /> : null}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** "Meine Aufgaben" on the dashboard. */
+export function MyTasksCard() {
+  const access = useAccess()
+  if (!can(access, 'task.read')) return null
+  return (
+    <LazyNamespaceContentGate namespaces={['tasks']}>
+      <MyTasksContent />
+    </LazyNamespaceContentGate>
+  )
+}

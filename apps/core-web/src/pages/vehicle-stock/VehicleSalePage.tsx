@@ -48,6 +48,7 @@ import {
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
 import { guardDateSave, hasInvalidDateText } from '@/components/ui/date-guard'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
 function useVehicleSaleRecord() {
@@ -360,6 +361,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <RecordTasksCard type="vehicle_sale" id={existing?.id} />
       <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>
   )

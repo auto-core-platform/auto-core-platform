@@ -413,6 +413,7 @@
       "vehicleNotices": "Vehicle notices",
       "loanerBookings": "Loaners",
       "notes": "Note",
+      "tasks": "Tasks",
       "audit": "Change history"
     },
     "types": {
@@ -425,6 +426,7 @@
       "vehicle_notice": "Vehicle notice",
       "loaner_booking": "Loaner booking",
       "customer_note": "Note",
+      "task": "Task",
       "audit": "Change history"
     }
   },

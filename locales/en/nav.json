@@ -33,7 +33,9 @@
     "agentSupervisionOpenExpiring_one": "{{count}} open agent entry, expires today",
     "agentSupervisionOpenExpiring_other": "{{count}} open agent entries, some expire today",
     "leavePendingRequests_one": "{{count}} open leave request",
-    "leavePendingRequests_other": "{{count}} open leave requests"
+    "leavePendingRequests_other": "{{count}} open leave requests",
+    "newTasks_one": "{{count}} new task",
+    "newTasks_other": "{{count}} new tasks"
   },
   "phoneNav": {
     "aria": "Quick access",
@@ -329,6 +331,16 @@
       "tyreSearch": {
         "label": "Find a tyre set",
         "description": "Plate, bin or TS number"
+      },
+      "createTask": {
+        "label": "New task",
+        "description": "Create a task for yourself or a colleague.",
+        "keywords": "task todo reminder"
+      },
+      "createCallback": {
+        "label": "Note a callback",
+        "description": "Record a callback with date and person.",
+        "keywords": "callback call back phone"
       }
     }
   },

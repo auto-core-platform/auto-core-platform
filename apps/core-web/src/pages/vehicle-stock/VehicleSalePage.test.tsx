@@ -40,6 +40,7 @@ const {
 
 const buyerRecord = vi.hoisted(() => ({ value: undefined as { block_level: string; block_reason: string | null } | undefined }))
 
+vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),

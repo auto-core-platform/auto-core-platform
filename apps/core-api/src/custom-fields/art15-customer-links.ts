@@ -55,6 +55,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'LoanerBooking.customer_id': { section: 'loaner_bookings' },
   'PickerlContactLog.customer_id': { section: 'pickerl_contacts' },
   'PickerlHiddenVehicle.customer_id': { section: 'pickerl_hidden_vehicles' },
+  'StaffTask.customer_id': { section: 'tasks' },
   'RegistrationDocumentIntake.applied_customer_id': {
     section: 'registration_documents',
   },

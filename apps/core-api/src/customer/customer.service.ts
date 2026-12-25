@@ -150,6 +150,7 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'LoanerBooking',
   'SalesOrder',
   'SignatureRequest',
+  'StaffTask',
   'TyreSet',
   'VehicleParty',
   'VehicleSale',
@@ -814,6 +815,9 @@ export class CustomerService {
         where: { tenant_id: tenantId, customer_id: id },
       });
       await tx.customerDunningBlock.deleteMany({
+        where: { tenant_id: tenantId, customer_id: id },
+      });
+      await tx.staffTask.deleteMany({
         where: { tenant_id: tenantId, customer_id: id },
       });
       await tx.customerNote.deleteMany({

@@ -8350,6 +8350,134 @@ export interface paths {
         patch: operations["LegacyDocumentController_setLegalHold"];
         trace?: never;
     };
+    "/api/tasks/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_assignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_notices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_markNoticesRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_listForRecord"];
+        put?: never;
+        post: operations["StaffTaskController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_take"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_recordResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-equipment-options": {
         parameters: {
             query?: never;
@@ -16083,7 +16211,7 @@ export interface components {
             /** @description Stable item identifier within its source */
             id: string;
             /** @enum {string} */
-            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "audit";
+            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "audit";
             /** Format: date-time */
             occurred_at: string;
             title: string;
@@ -24433,6 +24561,114 @@ export interface components {
         SetLegacyDocumentHoldDto: {
             legal_hold: boolean;
             reason?: string;
+        };
+        StaffTaskLinkDto: {
+            /** @enum {string} */
+            type: "customer" | "vehicle" | "workshop_order" | "invoice" | "sales_order" | "vehicle_sale";
+            id: string;
+            label: string;
+        };
+        StaffTaskResponseDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "TASK" | "CALLBACK";
+            /** @enum {string} */
+            priority: "NORMAL" | "URGENT";
+            /** @enum {string} */
+            status: "OPEN" | "DONE";
+            text: string;
+            /** @example 2026-05-04 */
+            due_on: string;
+            due_time: string | null;
+            /** @enum {string} */
+            bucket: "OVERDUE" | "TODAY" | "LATER";
+            assignee_member_id: string | null;
+            assignee_name: string | null;
+            /** @enum {string|null} */
+            assignee_role: "OWNER" | "ADMIN" | "TECH" | "SALES" | "DEMO" | "ACCOUNTING" | null;
+            /** @description The caller can take this untaken task of their role. */
+            can_take: boolean;
+            links: components["schemas"]["StaffTaskLinkDto"][];
+            /** @description Linked records the caller may not see. */
+            hidden_links: number;
+            phone: string | null;
+            call_attempts: number;
+            /** @enum {string|null} */
+            result: "REACHED" | "NOT_REACHED" | "DONE" | null;
+            /** @description The assignment notice has not been seen by the caller. */
+            is_new: boolean;
+            /** @enum {string|null} */
+            away_reason: "LEFT" | "ABSENT" | null;
+        };
+        StaffTaskFollowUpDto: {
+            id: string;
+            /** @enum {string} */
+            subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+            follow_up_on: string;
+            note: string | null;
+            /** @enum {string} */
+            bucket: "OVERDUE" | "TODAY" | "LATER";
+            link: components["schemas"]["StaffTaskLinkDto"] | null;
+        };
+        MyStaffTasksResponseDto: {
+            tasks: components["schemas"]["StaffTaskResponseDto"][];
+            follow_ups: components["schemas"]["StaffTaskFollowUpDto"][];
+            /** @description Managers only: open tasks of people who left or are absent. */
+            for_reassignment: components["schemas"]["StaffTaskResponseDto"][];
+        };
+        StaffTaskAssigneeDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "TECH" | "SALES" | "DEMO" | "ACCOUNTING";
+        };
+        StaffTaskAssigneesResponseDto: {
+            members: components["schemas"]["StaffTaskAssigneeDto"][];
+            roles: ("OWNER" | "ADMIN" | "TECH" | "SALES" | "DEMO" | "ACCOUNTING")[];
+            /** @description The member id of the caller. */
+            me: string | null;
+        };
+        StaffTaskNoticeResponseDto: {
+            unread: number;
+        };
+        StaffTaskListResponseDto: {
+            data: components["schemas"]["StaffTaskResponseDto"][];
+        };
+        CreateStaffTaskDto: {
+            customer_id?: string;
+            vehicle_id?: string;
+            workshop_order_id?: string;
+            invoice_id?: string;
+            sales_order_id?: string;
+            vehicle_sale_id?: string;
+            /** @enum {string} */
+            kind?: "TASK" | "CALLBACK";
+            /** @enum {string} */
+            priority?: "NORMAL" | "URGENT";
+            text: string;
+            /** @example 2026-05-04 */
+            due_on: string;
+            /** @example 15:00 */
+            due_time?: string;
+            assignee_member_id?: string;
+            /** @enum {string} */
+            assignee_role?: "OWNER" | "ADMIN" | "SALES" | "ACCOUNTING";
+        };
+        StaffTaskResultDto: {
+            /** @enum {string} */
+            result: "REACHED" | "NOT_REACHED" | "DONE";
+            /** @description New day, required for NOT_REACHED. */
+            due_on?: string;
+            due_time?: string;
+        };
+        AssignStaffTaskDto: {
+            /** @description Give the task to this member. */
+            assignee_member_id?: string;
+            /**
+             * @description Give the task to a role at the site.
+             * @enum {string}
+             */
+            assignee_role?: "OWNER" | "ADMIN" | "SALES" | "ACCOUNTING";
         };
         VehicleEquipmentOptionDto: {
             /** Format: uuid */
@@ -45608,6 +45844,202 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    StaffTaskController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStaffTasksResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_assignees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskAssigneesResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_notices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskNoticeResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_markNoticesRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskNoticeResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_listForRecord: {
+        parameters: {
+            query?: {
+                customer_id?: string;
+                invoice_id?: string;
+                sales_order_id?: string;
+                vehicle_id?: string;
+                vehicle_sale_id?: string;
+                workshop_order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskListResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStaffTaskDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_take: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_recordResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffTaskResultDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignStaffTaskDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
             };
         };
     };

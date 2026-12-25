@@ -45,6 +45,7 @@ import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { invoiceDisplayTitle } from './invoice-display-title'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 const formatDate = (value: string) => formatDateShort(value)
 
@@ -262,6 +263,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           siteTimezone={settlement?.siteTimezone}
         />
       ) : null}
+
+      <RecordTasksCard type="invoice" id={invoice.id} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">

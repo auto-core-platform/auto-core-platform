@@ -53,6 +53,7 @@ import { CatalogModule } from './catalog/catalog.module.js';
 import { LegacyDocumentModule } from './legacy-document/legacy-document.module.js';
 import { VehicleModule } from './vehicle/vehicle.module.js';
 import { FollowUpModule } from './follow-up/follow-up.module.js';
+import { StaffTaskModule } from './staff-task/staff-task.module.js';
 import { VehicleStockModule } from './vehicle-stock/vehicle-stock.module.js';
 import { VehicleEquipmentModule } from './vehicle/equipment/vehicle-equipment.module.js';
 import { VehicleListingModule } from './vehicle/listing/vehicle-listing.module.js';
@@ -150,6 +151,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     LegacyDocumentModule,
     VehicleStockModule,
     FollowUpModule,
+    StaffTaskModule,
     VehicleEquipmentModule,
     VehicleListingModule,
     DashboardRealtimeModule,

@@ -244,6 +244,7 @@ export class CustomFieldsGdprService {
       workshopOrders,
       invoices,
       customerNotes,
+      tasks,
       vehicleRoles,
       changeHistory,
     ] = await Promise.all([
@@ -329,6 +330,21 @@ export class CustomFieldsGdprService {
         },
         orderBy: { created_at: 'asc' },
       }),
+      this.prisma.staffTask.findMany({
+        where: { tenant_id: tenantId, customer_id: customerId },
+        select: {
+          id: true,
+          kind: true,
+          status: true,
+          text: true,
+          due_on: true,
+          due_time: true,
+          result: true,
+          created_at: true,
+          completed_at: true,
+        },
+        orderBy: { created_at: 'asc' },
+      }),
       this.prisma.vehicleParty.findMany({
         where: { tenant_id: tenantId, customer_id: customerId },
         select: {
@@ -401,6 +417,7 @@ export class CustomFieldsGdprService {
       ),
       invoices,
       customer_notes: customerNotes,
+      tasks,
       vehicle_roles: vehicleRoles,
       change_history: changeHistory,
       ...linked.sections,
@@ -609,6 +626,11 @@ export class CustomFieldsGdprService {
           data: {
             processing_status: CustomerCommunicationProcessingStatus.TOMBSTONED,
           },
+        });
+
+        // AUT-4521: task texts about the customer are working notes without a retention duty.
+        await tx.staffTask.deleteMany({
+          where: { tenant_id: tenantId, customer_id: customerId },
         });
 
         await tx.customerNote.deleteMany({

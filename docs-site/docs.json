@@ -135,6 +135,7 @@
                 "group": "Verkauf",
                 "pages": [
                   "workflows/customers",
+                  "workflows/tasks",
                   "workflows/vehicles",
                   "workflows/sales-orders",
                   "workflows/invoices"
@@ -377,6 +378,7 @@
                 "group": "Sales",
                 "pages": [
                   "en/workflows/customers",
+                  "en/workflows/tasks",
                   "en/workflows/vehicles",
                   "en/workflows/sales-orders",
                   "en/workflows/invoices"
