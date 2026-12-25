@@ -608,7 +608,8 @@
       "sourcePurchaseOffset": "Verrechnung Ankauf",
       "reverse": "Stornieren",
       "reversalReason": "Grund: {{reason}}",
-      "reversedBy": "Storniert von {{name}}"
+      "reversedBy": "Storniert von {{name}}",
+      "sourceDeposit": "Anzahlung"
     },
     "fiscalOff": "Zahlung über Bankabgleich",
     "blocked": {
@@ -2133,7 +2134,29 @@
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
-    "draftNumber": "Ohne Nummer"
+    "draftNumber": "Ohne Nummer",
+    "deposits": {
+      "title": "Anzahlungen ohne Verkauf",
+      "summary": "{{count}} · {{total}}",
+      "empty": "Keine offenen Anzahlungen.",
+      "failed": "Anzahlungen konnten nicht geladen werden.",
+      "held": "Reserviert",
+      "credit": "Kundenguthaben",
+      "payBack": "Zurückzahlen",
+      "payBackPalette": "Anzahlung zurückzahlen",
+      "payBackTitle": "Anzahlung zurückzahlen?",
+      "payBackDescription": "{{amount}} an {{name}} als zurückgezahlt vermerken. Das kann nicht rückgängig gemacht werden.",
+      "cancel": "Abbrechen",
+      "paidBack": "Als zurückgezahlt vermerkt.",
+      "payBackFailed": "Rückzahlung konnte nicht gespeichert werden.",
+      "noMethod": "Zahlungsart fehlt",
+      "by": "von {{name}}",
+      "methods": {
+        "CASH": "Bar",
+        "CARD": "Karte",
+        "BANK_TRANSFER": "Überweisung"
+      }
+    }
   },
   "customerCredit": {
     "label": "Guthaben Kunde",

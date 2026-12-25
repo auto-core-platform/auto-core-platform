@@ -84,6 +84,7 @@ export type AdminSiteRecord = {
   timezone?: string
   holiday_country_iso?: string
   holiday_subdivision_code?: string | null
+  parts_pickup_reminder_days?: number
   is_active: boolean
   legal_entity?: {
     id: string
@@ -119,6 +120,7 @@ export type UpdateSitePayload = {
   holidayCountryIso?: 'AT' | 'DE'
   holidaySubdivisionCode?: string
   isActive?: boolean
+  partsPickupReminderDays?: number
 }
 
 export type SiteMembershipRecord = {

@@ -42,4 +42,13 @@ describe('site form', () => {
       addressStreet: '',
     })
   })
+
+  it('sends the parts pickup period only as whole days from 1 to 365 (AUT-4512)', () => {
+    const form = emptySiteForm('le-1')
+    expect(form.partsPickupReminderDays).toBe('14')
+    expect(toUpdatePayload('s', { ...form, partsPickupReminderDays: '21' }).partsPickupReminderDays).toBe(21)
+    for (const invalid of ['', '0', '2.5', '400']) {
+      expect(toUpdatePayload('s', { ...form, partsPickupReminderDays: invalid }).partsPickupReminderDays).toBeUndefined()
+    }
+  })
 })

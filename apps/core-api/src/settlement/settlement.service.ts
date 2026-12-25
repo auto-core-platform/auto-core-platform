@@ -135,6 +135,8 @@ export class SettlementService {
               PaymentMethod.PURCHASE_OFFSET,
             ],
           },
+          // AUT-4444: a deposit credited at issue is history, never the invoice's payment.
+          vehicle_deposits: { none: {} },
           ...filter,
         },
         orderBy: { createdAt: 'desc' },
@@ -192,6 +194,7 @@ export class SettlementService {
           transfer_reference: true,
           reversal_reason: true,
           createdAt: true,
+          vehicle_deposits: { select: { id: true }, take: 1 },
           write_off: {
             select: {
               id: true,

@@ -326,6 +326,7 @@ model Tenant {
   fiscal_provider_accounts FiscalProviderAccount[]
   register_receipts RegisterReceipt[]
   register_exports RegisterExport[]
+  vehicle_deposits VehicleDeposit[]
 
   @@map("tenants")
 }
@@ -503,6 +504,8 @@ model User {
   vendorCreditNotesCreated VendorCreditNote[] @relation("VendorCreditNoteCreatedBy")
   creditNoteRequests                CreditNoteRequest[]
   created_write_offs                InvoiceWriteOff[]                   @relation("InvoiceWriteOffCreatedBy")
+  vehicle_deposits_received VehicleDeposit[] @relation("VehicleDepositReceivedBy")
+  vehicle_deposits_resolved VehicleDeposit[] @relation("VehicleDepositResolvedBy")
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -785,6 +788,17 @@ enum PaymentMethod {
   PURCHASE_OFFSET
 }
 
+enum VehicleDepositStatus {
+  /// Paid on a reservation that is still open.
+  HELD
+  /// Credited to the sale invoice as a payment.
+  APPLIED
+  /// Reservation lifted, money paid back.
+  PAID_BACK
+  /// Reservation lifted, money kept as credit of the customer.
+  CUSTOMER_CREDIT
+}
+
 enum FiscalReceiptState {
   PENDING
   UNKNOWN
@@ -980,6 +994,7 @@ model Payment {
   write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, id])
@@ -989,6 +1004,43 @@ model Payment {
   @@index([tenant_id, legal_entity_id, bank_export_batch_id])
   @@index([tenant_id, cash_movement_id])
   @@map("payments")
+}
+
+/// AUT-4444: money received as deposit on a vehicle reservation. At most one HELD row per vehicle (partial unique index).
+model VehicleDeposit {
+  id          String               @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  site        Site                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle_id  String
+  vehicle     Vehicle              @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
+  customer_id String
+  customer    Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  amount      Decimal              @db.Decimal(10, 2)
+  /// CASH, CARD or BANK_TRANSFER; NULL only for reservations taken before AUT-4444.
+  method      PaymentMethod?
+  received_on DateTime             @db.Date
+  /// Receipt of an external cash register (cash and card).
+  receipt_number      String?
+  received_by_user_id String?
+  received_by         User?                @relation("VehicleDepositReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  status              VehicleDepositStatus @default(HELD)
+  resolved_at         DateTime?
+  resolved_by_user_id String?
+  resolved_by         User?                @relation("VehicleDepositResolvedBy", fields: [resolved_by_user_id], references: [id], onDelete: SetNull)
+  invoice_id          String?
+  invoice             Invoice?             @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  payment_id          String?
+  payment             Payment?             @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status])
+  @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, customer_id])
+  @@map("vehicle_deposits")
 }
 
 enum InvoiceWriteOffReason {
@@ -1736,6 +1788,8 @@ model Site {
   is_active                      Boolean                               @default(true)
   /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
   is_default                     Boolean                               @default(false)
+  /// AUT-4512: a counter part that waits this many days for pickup is listed as not collected.
+  parts_pickup_reminder_days     Int                                   @default(14)
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -1794,6 +1848,7 @@ model Site {
   invoice_write_offs             InvoiceWriteOff[]
   cash_registers CashRegister[]
   eInvoiceDocuments EInvoiceDocument[]
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -3136,6 +3191,16 @@ model PurchaseOrderItem {
   receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
 
+  /// AUT-4512: the counter order (sales order line) this supplier line was ordered for.
+  /// `sales_order_item_id` turns null when the line is removed; the order id stays, so ACP can ask what to do.
+  sales_order_id            String?
+  sales_order               SalesOrder?              @relation(fields: [tenant_id, sales_order_id], references: [tenant_id, id], onDelete: SetNull)
+  sales_order_item_id       String?
+  sales_order_item          SalesOrderItem?          @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: SetNull)
+  /// What the clerk decided for a supplier line whose sales line was cancelled.
+  sales_cancel_decision     SalesPartCancelDecision?
+  sales_cancel_decided_at   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3143,6 +3208,8 @@ model PurchaseOrderItem {
   @@index([tenant_id])
   @@index([purchase_order_id, line_no])
   @@index([tenant_id, catalog_item_id])
+  @@index([tenant_id, sales_order_id])
+  @@index([tenant_id, sales_order_item_id])
   @@map("purchase_order_items")
 }
 
@@ -3348,6 +3415,7 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   eInvoiceRequirements EInvoiceRecipientRequirement[]
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -3611,6 +3679,7 @@ model Vehicle {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5066,6 +5135,13 @@ enum SalesOrderStatus {
   CANCELLED
 }
 
+/// AUT-4512: what happens to a supplier line whose sales order line was cancelled.
+enum SalesPartCancelDecision {
+  CANCEL_ORDER
+  KEEP_STOCK
+  RETURN_TO_VENDOR
+}
+
 model SalesOrder {
   id           String   @id @default(uuid())
   tenant_id    String
@@ -5088,6 +5164,8 @@ model SalesOrder {
   items   SalesOrderItem[]
   invoice Invoice?
   loaner_fee_booking LoanerBooking? @relation("LoanerFeeSalesOrder")
+
+  purchase_order_items PurchaseOrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5122,7 +5200,8 @@ model SalesOrderItem {
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
 
-  picks SalesOrderItemPick[]
+  picks                SalesOrderItemPick[]
+  purchase_order_items PurchaseOrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5259,6 +5338,7 @@ model Invoice {
   eInvoiceOverride   InvoiceEInvoiceOverride?
   cash_movement_lines CashMovementLine[]
   eInvoiceDocument   EInvoiceDocument?
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -6602,6 +6682,8 @@ enum NotificationEventType {
   LEAVE_REQUEST_UPDATED
   /// AUT-3086: leave booking cancelled (by office to employee, or approved leave by employee to managers).
   LEAVE_REQUEST_CANCELLED
+  /// AUT-4512: the clerk tells the customer that the ordered parts are ready for pickup.
+  SALES_ORDER_PICKUP_READY
 }
 
 enum NotificationChannel {

@@ -60,6 +60,7 @@ describe('Vehicle reservation conflict (AUT-3574 e2e)', () => {
         expected_reserved_for_customer_id: null,
         expected_reserved_at: null,
         reservation_deposit: deposit,
+        reservation_deposit_method: 'BANK_TRANSFER',
       });
 
     const responses = await Promise.all([
@@ -93,6 +94,7 @@ describe('Vehicle reservation conflict (AUT-3574 e2e)', () => {
       await patch(vehicleId, {
         reserved_for_customer_id: suite.buyerId,
         reservation_deposit: 1000,
+        reservation_deposit_method: 'BANK_TRANSFER',
       }).expect(200)
     ).body;
 
@@ -116,6 +118,7 @@ describe('Vehicle reservation conflict (AUT-3574 e2e)', () => {
       reserved_for_customer_id: otherBuyerId,
       expected_reserved_for_customer_id: suite.buyerId,
       expected_reserved_at: first.reserved_at,
+      reservation_deposit_resolution: 'PAID_BACK',
     }).expect(200);
 
     const after = await read(vehicleId);

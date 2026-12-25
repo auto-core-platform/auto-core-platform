@@ -87,6 +87,8 @@ export type BankPaymentHistoryItem = {
   status: 'SETTLED' | 'REVERSED' | string
   amount: string
   currency: string
+  /** A reservation deposit credited to the invoice (AUT-4444). */
+  deposit?: boolean
   bookingDate: string | null
   reference: string | null
   /** Bank transaction of the payment and its current status, for the deep link (AUT-2931). */

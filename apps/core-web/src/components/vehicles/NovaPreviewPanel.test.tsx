@@ -7,6 +7,7 @@ const { useNovaCalculate } = vi.hoisted(() => ({
 
 vi.mock('@/api/nova', () => ({ useNovaCalculate }))
 
+import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { NovaPreviewPanel } from './NovaPreviewPanel'
 
 describe('NovaPreviewPanel', () => {
@@ -314,5 +315,96 @@ describe('NovaPreviewPanel', () => {
     // AUT-2488: plain language, no jargon labels
     expect(screen.queryByText('Vorschau-Modus')).not.toBeInTheDocument()
     expect(screen.queryByText(/EU-M1-Gebrauchtimport/)).not.toBeInTheDocument()
+  })
+
+  const transitionResult = {
+    novaAmountEuro: 1450,
+    tariffVersionId: 'at-m1-2026',
+    appliedRuleIds: ['tariff.previous_year_contract_before_december'],
+    warnings: [],
+    hasUnverifiedRules: false,
+    hasScopeLimitations: false,
+    ratePercentApplied: 6,
+    effectiveCo2GramsPerKm: 121,
+    transitionRule: {
+      ruleId: 'tariff.previous_year_contract_before_december',
+      options: [
+        {
+          tariffVersionId: 'at-m1-2026',
+          tariffYear: 2026,
+          novaAmountEuro: 1450,
+          ratePercentApplied: 6,
+          appliedRuleIds: ['tariff.previous_year_contract_before_december'],
+        },
+        {
+          tariffVersionId: 'at-m1-2027',
+          tariffYear: 2027,
+          novaAmountEuro: 1750,
+          ratePercentApplied: 7,
+          appliedRuleIds: ['tariff.co2_rate_formula'],
+        },
+      ],
+    },
+  }
+
+  function renderPanel() {
+    return render(
+      <NovaPreviewPanel
+        vehicleId="vehicle-1"
+        firstRegistrationDate={null}
+        co2Wltp={121}
+        co2Nedc={null}
+        typenscheinNo={null}
+        novaClass="STANDARD"
+        initialNetPriceEuro={30000}
+      />,
+    )
+  }
+
+  it('sends the delivery and contract date of the standard calculation', () => {
+    renderPanel()
+
+    fireEvent.change(screen.getByLabelText('Lieferdatum'), { target: { value: '31.03.2027' } })
+    fireEvent.change(screen.getByLabelText('Schriftlicher Vertrag vom'), { target: { value: '30.11.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: 'NoVA berechnen' }))
+
+    expect(calculate).toHaveBeenCalledWith({
+      vehicleId: 'vehicle-1',
+      netPriceEuro: 30000,
+      taxableEventDate: '2027-03-31',
+      contractDate: '2026-11-30',
+    })
+  })
+
+  it('does not calculate while the contract date is no date', () => {
+    renderPanel()
+
+    fireEvent.change(screen.getByLabelText('Schriftlicher Vertrag vom'), { target: { value: '31.11.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: 'NoVA berechnen' }))
+
+    expect(calculate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['de', 'Vertrag vor 1.12., Lieferung vor 1.4.: Vorjahrestarif wählbar', /Tarif 2026: .*\(Vorschlag\)/, /^Tarif 2027:/],
+    ['en', 'Contract before 1 Dec, delivery before 1 Apr: last year\'s tariff allowed', /2026 tariff: .*\(proposed\)/, /^2027 tariff:/],
+  ])('names the rule and lets the user pick the other tariff (%s)', async (language, rule, proposed, other) => {
+    await i18n.changeLanguage(language)
+    await ensureNamespaceLoaded('vehicles')
+    useNovaCalculate.mockReturnValue({ mutate: calculate, reset, data: transitionResult, error: null, isPending: false })
+    renderPanel()
+
+    fireEvent.click(screen.getByRole('button', { name: language === 'de' ? 'NoVA berechnen' : 'Calculate NoVA' }))
+
+    expect(screen.getByRole('group', { name: rule })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: proposed })).toBeChecked()
+    expect(screen.getByText(/at-m1-2026/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: other }))
+
+    expect(screen.getByRole('radio', { name: other })).toBeChecked()
+    expect(screen.getByText(/at-m1-2027/)).toBeInTheDocument()
+    expect(screen.queryByText(/at-m1-2026/)).not.toBeInTheDocument()
+    await i18n.changeLanguage('de')
   })
 })

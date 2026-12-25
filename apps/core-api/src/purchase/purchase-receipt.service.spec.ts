@@ -20,6 +20,7 @@ import { LedgerService } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { AtpService } from '../inventory/atp.service.js';
+import { SalesPickService } from '../sales/sales-order/sales-pick.service.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -106,6 +107,10 @@ describe('PurchaseReceiptService', () => {
     reserveOnHand: jest.fn(),
   };
 
+  const mockSalesPickService = {
+    reserveReceivedInTx: jest.fn(),
+  };
+
   const mockSiteContextService = {
     getSiteId: jest.fn().mockResolvedValue('site-1'),
   };
@@ -133,6 +138,7 @@ describe('PurchaseReceiptService', () => {
         { provide: SiteContextService, useValue: mockSiteContextService },
         { provide: PushNotifierService, useValue: mockPushNotifier },
         { provide: AtpService, useValue: mockAtpService },
+        { provide: SalesPickService, useValue: mockSalesPickService },
       ],
     }).compile();
 

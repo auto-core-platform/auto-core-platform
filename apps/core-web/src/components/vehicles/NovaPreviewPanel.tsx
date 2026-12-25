@@ -3,10 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { useNovaCalculate } from '@/api/nova'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
+import { guardDateSave } from '@/components/ui/date-guard'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
 import { formatNovaPreviewWarning } from './nova-preview-warnings'
+import { NovaStandardDates } from './NovaStandardDates'
+import { NovaTariffChoice } from './NovaTariffChoice'
+import { standardNovaRequest, withChosenTariff } from './nova-transition-rule'
 
 type NovaPreviewPanelProps = {
   vehicleId: string
@@ -41,8 +45,11 @@ export function NovaPreviewPanel({
     'achtelung',
   )
   const [originalNewNet, setOriginalNewNet] = useState('')
+  const [contractDate, setContractDate] = useState('')
+  const [chosenTariff, setChosenTariff] = useState('')
   const [hasCurrentCalculation, setHasCurrentCalculation] = useState(false)
   const { mutate, reset, data, error, isPending } = useNovaCalculate()
+  const shown = withChosenTariff(data, chosenTariff)
 
   useEffect(() => {
     setHasCurrentCalculation(false)
@@ -50,6 +57,7 @@ export function NovaPreviewPanel({
     setPreviewMode('v1')
     setNetPrice(initialNetPriceEuro == null ? '' : String(initialNetPriceEuro))
     setTaxableEventDate('')
+    setContractDate('')
     setValueBasis('achtelung')
     setOriginalNewNet('')
   }, [
@@ -79,6 +87,12 @@ export function NovaPreviewPanel({
   const calculationError = error as (Error & { code?: string }) | null
 
   const euSliceLegalBasis = t('novaPreview.euSliceLegalBasis')
+
+  const discardResultAfter = (setDate: (iso: string) => void, iso: string) => {
+    setDate(iso)
+    setHasCurrentCalculation(false)
+    reset()
+  }
 
   return (
     <section className="space-y-3 rounded-lg border p-4" aria-labelledby="nova-preview-title">
@@ -140,6 +154,13 @@ export function NovaPreviewPanel({
             }}
           />
         </label>
+        <NovaStandardDates
+          visible={previewMode === 'v1'}
+          deliveryDate={taxableEventDate}
+          contractDate={contractDate}
+          onDeliveryDateChange={(next) => discardResultAfter(setTaxableEventDate, next)}
+          onContractDateChange={(next) => discardResultAfter(setContractDate, next)}
+        />
         {previewMode === 'eu_used_m1_2024' ? (
           <>
             <label className="min-w-48 space-y-1 text-sm">
@@ -195,8 +216,9 @@ export function NovaPreviewPanel({
           disabled={
             !vehicleId || !canCalculate || !euSliceReady || isPending
           }
-          onClick={() => {
+          onClick={guardDateSave(() => {
             reset()
+            setChosenTariff('')
             setHasCurrentCalculation(true)
             if (previewMode === 'eu_used_m1_2024') {
               mutate({
@@ -214,9 +236,9 @@ export function NovaPreviewPanel({
                   : {}),
               })
             } else {
-              mutate({ vehicleId, netPriceEuro })
+              mutate(standardNovaRequest(vehicleId, netPriceEuro, taxableEventDate, contractDate))
             }
-          }}
+          })}
         >
           {isPending ? t('novaPreview.calculating') : t('novaPreview.calculate')}
         </Button>
@@ -233,53 +255,58 @@ export function NovaPreviewPanel({
         </p>
       ) : null}
 
-      {data && hasCurrentCalculation ? (
+      {shown && hasCurrentCalculation ? (
         <div className="space-y-2 border-t pt-3 text-sm">
           <div className="flex items-center justify-between gap-3">
             <span className="text-muted-foreground">{t('novaPreview.calculatedNova')}</span>
-            <strong>{formatCurrency(data.novaAmountEuro)}</strong>
+            <strong>{formatCurrency(shown.novaAmountEuro)}</strong>
           </div>
+          <NovaTariffChoice
+            rule={shown.transitionRule}
+            selected={shown.tariffVersionId}
+            onSelect={setChosenTariff}
+          />
           <div className="text-xs text-muted-foreground">
-            {t('novaPreview.tariffVersion', { id: data.tariffVersionId })}
+            {t('novaPreview.tariffVersion', { id: shown.tariffVersionId })}
           </div>
-          {data.tariffSelectionBasis ? (
+          {shown.tariffSelectionBasis ? (
             <div className="text-xs text-muted-foreground">
               {t('novaPreview.tariffSelection', {
-                basis: data.tariffSelectionBasis,
-                dateSuffix: data.tariffSelectionDate
-                  ? t('novaPreview.tariffSelectionDateSuffix', { date: data.tariffSelectionDate })
+                basis: shown.tariffSelectionBasis,
+                dateSuffix: shown.tariffSelectionDate
+                  ? t('novaPreview.tariffSelectionDateSuffix', { date: shown.tariffSelectionDate })
                   : '',
               })}
             </div>
           ) : null}
-          {data.intermediates ? (
+          {shown.intermediates ? (
             <div className="text-xs text-muted-foreground">
               {t('novaPreview.valueDevelopmentDetail', {
-                basis: data.intermediates.valueBasis,
-                numerator: data.intermediates.valueDevelopmentFactor.numerator,
-                denominator: data.intermediates.valueDevelopmentFactor.denominator,
-                years: data.intermediates.fullYearsElapsed,
+                basis: shown.intermediates.valueBasis,
+                numerator: shown.intermediates.valueDevelopmentFactor.numerator,
+                denominator: shown.intermediates.valueDevelopmentFactor.denominator,
+                years: shown.intermediates.fullYearsElapsed,
               })}
             </div>
           ) : null}
           <div className="text-xs text-muted-foreground">
             {t('novaPreview.appliedRules', {
-              rules: data.appliedRuleIds.length ? data.appliedRuleIds.join(', ') : emDash,
+              rules: shown.appliedRuleIds.length ? shown.appliedRuleIds.join(', ') : emDash,
             })}
           </div>
-          {data.warnings.length ? (
+          {shown.warnings.length ? (
             <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-              {data.warnings.map((warning) => (
+              {shown.warnings.map((warning) => (
                 <li key={warning}>{formatNovaPreviewWarning(warning)}</li>
               ))}
             </ul>
           ) : null}
-          {data.hasScopeLimitations ? (
+          {shown.hasScopeLimitations ? (
             <p className="text-sm font-medium text-warning" role="status">
               {t('novaPreview.scopeLimited')}
             </p>
           ) : null}
-          {data.hasUnverifiedRules ? (
+          {shown.hasUnverifiedRules ? (
             <p className="text-sm font-medium text-warning">
               {t('novaPreview.unverifiedRules')}
             </p>

@@ -74,6 +74,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'TyreSetEvent.to_customer_id': { section: 'tyre_set_owner_changes' },
   'Vehicle.customer_id': { section: 'vehicles' },
   'Vehicle.reserved_for_customer_id': { section: 'vehicle_reservations' },
+  'VehicleDeposit.customer_id': { section: 'vehicle_deposits' },
   'VehicleParty.customer_id': { section: 'vehicle_roles' },
   'VehiclePurchase.customer_id': { section: 'vehicle_purchases' },
   'VehiclePurchase.previous_owner_customer_id': {
