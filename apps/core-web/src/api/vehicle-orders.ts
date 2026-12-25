@@ -48,12 +48,10 @@ export function useVehicleOrder(id: string) {
   return useQuery({ ...vehicleOrderDetailQueryOptions(id), enabled: id !== 'new' })
 }
 
-function send(path: string, method: 'POST' | 'PATCH', body?: object) {
-  return fetchJsonWithAuth<VehicleOrder>(`${BASE}${path}`, saveFailed(), {
-    method,
-    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
-  })
-}
+const json = (body: object): RequestInit => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
 
 /** Every write returns the whole order: the page shows it at once, the lists load again. */
 function useStoreOrder() {
@@ -68,7 +66,7 @@ export function useCreateVehicleOrder() {
   const onSuccess = useStoreOrder()
   return useMutation({
     mutationKey: [...vehicleOrderKeys.all, 'create'],
-    mutationFn: (input: CreateVehicleOrderInput) => send('', 'POST', input),
+    mutationFn: (input: CreateVehicleOrderInput) => fetchJsonWithAuth<VehicleOrder>(BASE, saveFailed(), { method: 'POST', ...json(input) }),
     onSuccess,
   })
 }
@@ -77,7 +75,7 @@ export function useUpdateVehicleOrder() {
   const onSuccess = useStoreOrder()
   return useMutation({
     mutationKey: [...vehicleOrderKeys.all, 'update'],
-    mutationFn: ({ id, data }: { id: string; data: UpdateVehicleOrderInput }) => send(`/${id}`, 'PATCH', data),
+    mutationFn: ({ id, data }: { id: string; data: UpdateVehicleOrderInput }) => fetchJsonWithAuth<VehicleOrder>(`${BASE}/${id}`, saveFailed(), { method: 'PATCH', ...json(data) }),
     onSuccess,
   })
 }
@@ -86,7 +84,7 @@ export function useMarkVehicleOrderOrdered() {
   const onSuccess = useStoreOrder()
   return useMutation({
     mutationKey: [...vehicleOrderKeys.all, 'order'],
-    mutationFn: (id: string) => send(`/${id}/order`, 'POST'),
+    mutationFn: (id: string) => fetchJsonWithAuth<VehicleOrder>(`${BASE}/${id}/order`, saveFailed(), { method: 'POST' }),
     onSuccess,
   })
 }
@@ -96,7 +94,7 @@ export function useChangeVehicleOrderDate() {
   return useMutation({
     mutationKey: [...vehicleOrderKeys.all, 'date'],
     mutationFn: ({ id, data }: { id: string; data: ChangeVehicleOrderDateInput }) =>
-      send(`/${id}/dates`, 'POST', data),
+      fetchJsonWithAuth<VehicleOrder>(`${BASE}/${id}/dates`, saveFailed(), { method: 'POST', ...json(data) }),
     onSuccess,
   })
 }
@@ -105,7 +103,7 @@ export function useCancelVehicleOrder() {
   const onSuccess = useStoreOrder()
   return useMutation({
     mutationKey: [...vehicleOrderKeys.all, 'cancel'],
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => send(`/${id}/cancel`, 'POST', { reason }),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => fetchJsonWithAuth<VehicleOrder>(`${BASE}/${id}/cancel`, saveFailed(), { method: 'POST', ...json({ reason }) }),
     onSuccess,
   })
 }
@@ -114,7 +112,7 @@ export function useCopyVehicleOrder() {
   const onSuccess = useStoreOrder()
   return useMutation({
     mutationKey: [...vehicleOrderKeys.all, 'copy'],
-    mutationFn: (id: string) => send(`/${id}/copy`, 'POST'),
+    mutationFn: (id: string) => fetchJsonWithAuth<VehicleOrder>(`${BASE}/${id}/copy`, saveFailed(), { method: 'POST' }),
     onSuccess,
   })
 }

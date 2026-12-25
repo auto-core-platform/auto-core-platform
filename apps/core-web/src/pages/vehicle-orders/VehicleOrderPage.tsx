@@ -181,6 +181,28 @@ function OrderHeader({
   )
 }
 
+function OrderLoadError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <div className="space-y-3" role="alert">
+      <p>{t('orders.loadFailed')}</p>
+      <Button type="button" variant="outline" data-action-exempt="ui-state" onClick={onRetry}>
+        {t('orders.retry')}
+      </Button>
+    </div>
+  )
+}
+
+function CancelReason({ order }: { order: VehicleOrder | undefined }) {
+  const { t } = useTranslation('vehicleStock')
+  if (order?.status !== 'CANCELLED') return null
+  return (
+    <p className="rounded-md border p-3 text-sm" data-testid="vehicle-order-cancel-reason">
+      {t('orders.cancelledBecause', { reason: order.cancel_reason ?? '' })}
+    </p>
+  )
+}
+
 function OrderEditor({ orderId, editorKey }: { orderId: string; editorKey: string }) {
   const { t } = useTranslation('vehicleStock')
   const { order, isError, refetch, form, change, loaded, editable, seesExpectedPrice, autosave } = useOrderForm(
@@ -189,27 +211,14 @@ function OrderEditor({ orderId, editorKey }: { orderId: string; editorKey: strin
   )
   const state = useOrderActions(order, form, autosave.flush)
 
-  if (orderId !== 'new' && isError && !order) {
-    return (
-      <div className="space-y-3" role="alert">
-        <p>{t('orders.loadFailed')}</p>
-        <Button type="button" variant="outline" data-action-exempt="ui-state" onClick={() => void refetch()}>
-          {t('orders.retry')}
-        </Button>
-      </div>
-    )
-  }
+  if (orderId !== 'new' && isError && !order) return <OrderLoadError onRetry={() => void refetch()} />
   if (!loaded) return <PageLoader />
 
   const disabled = !editable
   return (
     <div className="space-y-4">
       <OrderHeader order={order} state={state} saveStatus={autosave.status} />
-      {order?.status === 'CANCELLED' ? (
-        <p className="rounded-md border p-3 text-sm" data-testid="vehicle-order-cancel-reason">
-          {t('orders.cancelledBecause', { reason: order.cancel_reason ?? '' })}
-        </p>
-      ) : null}
+      <CancelReason order={order} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <VehicleOrderCarFields form={form} onChange={change} disabled={disabled} />
