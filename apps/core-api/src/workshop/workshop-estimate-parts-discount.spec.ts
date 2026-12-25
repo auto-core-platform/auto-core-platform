@@ -1,10 +1,10 @@
 import { projectPublicEstimate } from './public-estimate-approval/public-estimate-approval.projection.js';
-import { netUnitPrice } from './workshop-estimate-lines.helpers.js';
+import {
+  netUnitPrice,
+  type WorkshopEstimateLine,
+} from './workshop-estimate-lines.helpers.js';
 import { estimateLineValues } from './workshop-estimate-pdf.content.js';
-import type {
-  WorkshopEstimateLine,
-  WorkshopEstimateSnapshot,
-} from './workshop-estimate-snapshot.js';
+import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 
 const line = {
   source_line_id: 'line-1',

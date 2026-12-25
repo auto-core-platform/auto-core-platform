@@ -86,6 +86,38 @@ function isInvoiceDraftValid(draft: InvoiceDraftState): boolean {
     return !dueBeforeInvoiceDate(new Date(), draft.dueDate) && !supplyRangeReversed(draft.supplyDate, draft.supplyDateTo) && linesValid(draft)
 }
 
+/** A typed price is the user's own: the server keeps it instead of pricing the line. */
+function priceEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>) {
+    if (updates.unit_price === undefined || updates.price_source !== undefined || !current.price_source) {
+        return {}
+    }
+    // The group's discount belongs to the group's price (AUT-4354).
+    const groupPrice = current.price_source !== 'MANUAL' && updates.unit_price !== current.unit_price
+    return {
+        price_source: 'MANUAL' as const,
+        price_note: undefined,
+        ...(groupPrice ? NO_DISCOUNT : {}),
+    }
+}
+
+function editedItem(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): InvoiceEditorItem {
+    // The server keeps a stored discount only while the line is matched again; a renamed free
+    // line is stored without it, so the editor stops showing it.
+    const loseDiscount =
+        !current.catalog_item_id &&
+        updates.description !== undefined &&
+        updates.description !== current.description
+    return {
+        ...current,
+        ...updates,
+        ...priceEdit(current, updates),
+        ...(loseDiscount ? NO_DISCOUNT : {}),
+        ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
+    }
+}
+
+const NO_DISCOUNT = { line_discount_type: null, line_discount_value: null }
+
 export function useInvoiceEditor() {
     const [customer, setCustomer] = useState<Customer | null>(null)
     /** Null while nobody set one: the server then counts the payment term from the issue day. */
@@ -136,26 +168,7 @@ export function useInvoiceEditor() {
     const updateItem = (index: number, updates: Partial<InvoiceEditorItem>) => {
         setItems(prev => {
             const newItems = [...prev]
-            const current = newItems[index]
-            // The server keeps a stored discount only while the line is matched again; a renamed free
-            // line is stored without it, so the editor stops showing it.
-            const loseDiscount =
-                !current.catalog_item_id &&
-                updates.description !== undefined &&
-                updates.description !== current.description
-            // A typed price is the user's own: the server keeps it instead of pricing the line.
-            const typedPrice = updates.unit_price !== undefined && updates.price_source === undefined
-            // The group's discount belongs to the group's price (AUT-4354).
-            const dropGroupDiscount =
-                typedPrice && current.price_source !== undefined && current.price_source !== 'MANUAL' &&
-                updates.unit_price !== current.unit_price
-            newItems[index] = {
-                ...current,
-                ...updates,
-                ...(typedPrice && current.price_source ? { price_source: 'MANUAL' as const, price_note: undefined } : {}),
-                ...(loseDiscount || dropGroupDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
-                ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
-            }
+            newItems[index] = editedItem(newItems[index], updates)
             return newItems
         })
     }
