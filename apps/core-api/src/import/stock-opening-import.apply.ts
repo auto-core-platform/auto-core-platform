@@ -22,7 +22,7 @@ import {
 } from './stock-opening-import.logic.js';
 import {
   findOtherOpeningDates,
-  LEDGER_POSTING_SELECT,
+  loadLedgerHistory,
 } from './stock-opening-other-date.js';
 
 import Decimal = Prisma.Decimal;
@@ -107,14 +107,10 @@ async function assertNoOtherDateOpening(
   payload: StockOpeningPayload,
   locationId: string,
 ): Promise<void> {
-  const postings = await tx.inventoryTransaction.findMany({
-    where: {
-      tenant_id: ctx.tenantId,
-      site_id: payload.site_id,
-      item_id: payload.part_id,
-      location_id: locationId,
-    },
-    select: LEDGER_POSTING_SELECT,
+  const postings = await loadLedgerHistory(tx, ctx.tenantId, {
+    site_id: payload.site_id,
+    item_id: payload.part_id,
+    location_id: locationId,
   });
   const date = findOtherOpeningDates(postings, payload.cutover_date).get(
     stateKey(payload.part_id, locationId),

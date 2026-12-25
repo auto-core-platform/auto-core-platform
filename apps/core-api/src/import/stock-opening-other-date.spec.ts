@@ -125,6 +125,95 @@ describe('findOtherOpeningDates', () => {
     ).toBe('2026-03-01');
   });
 
+  const transfer = (quantity: string) =>
+    posting(
+      quantity,
+      quantity.startsWith('-')
+        ? TransactionType.TRANSFER_OUT
+        : TransactionType.TRANSFER_IN,
+    );
+
+  it('refuses opening 10, transfer out 10, transfer in 10', () => {
+    expect(openDate([opening('10'), transfer('-10'), transfer('10')])).toBe(
+      '2026-03-01',
+    );
+  });
+
+  it('refuses when a single piece of a picked part comes back', () => {
+    expect(openDate([opening('1'), transfer('-1'), transfer('1')])).toBe(
+      '2026-03-01',
+    );
+  });
+
+  it('refuses after a reversed issue or a credit note return', () => {
+    const issued = sale('-10');
+    const back = posting('10', TransactionType.SALE_ISSUE, {
+      reversal_of_transaction_id: issued.id,
+    });
+    expect(openDate([opening('10'), issued, back])).toBe('2026-03-01');
+    expect(
+      openDate([
+        opening('10'),
+        sale('-10'),
+        { ...receipt('10'), credit_note_return: true },
+      ]),
+    ).toBe('2026-03-01');
+  });
+
+  it('accepts a replay when the return is booked after the new opening', () => {
+    expect(
+      openDate([
+        opening('10'),
+        transfer('-10'),
+        opening('10', CURRENT),
+        transfer('10'),
+      ]),
+    ).toBeNull();
+  });
+
+  it('reopens no more than left without a correction', () => {
+    const counted = [opening('10'), sale('-3'), correction('-7')];
+    expect(openDate([...counted, transfer('3'), correction('-3')])).toBeNull();
+    expect(openDate([...counted, transfer('5'), correction('-3')])).toBeNull();
+    expect(openDate([...counted, transfer('3'), correction('-2')])).toBe(
+      '2026-03-01',
+    );
+  });
+
+  it('remembers what was sold when a correction is revalued', () => {
+    const out = correction('-7');
+    const group = { movement_group_id: 'revaluation-3' };
+    expect(
+      openDate([
+        opening('10'),
+        sale('-3'),
+        out,
+        opening('10', CURRENT),
+        reversal(out, group),
+        correction('-7', group),
+      ]),
+    ).toBeNull();
+  });
+
+  it('waits for all bookings of a batch of revaluations', () => {
+    const first = correction('4');
+    const second = correction('4');
+    const one = { movement_group_id: 'revaluation-4' };
+    const two = { movement_group_id: 'revaluation-5' };
+    expect(
+      openDate([
+        first,
+        second,
+        opening('10'),
+        sale('-10'),
+        reversal(first, one),
+        reversal(second, two),
+        correction('4', one),
+        correction('4', two),
+      ]),
+    ).toBe('2026-03-01');
+  });
+
   it('ignores a correction booked before the opening', () => {
     expect(openDate([correction('10'), correction('-10'), opening('10')])).toBe(
       '2026-03-01',

@@ -18,9 +18,11 @@ export type LedgerPosting = {
   seq: bigint;
   reversal_of_transaction_id: string | null;
   movement_group_id: string | null;
+  /** Booked back by a credit note, which the ledger records as a receipt. */
+  credit_note_return?: boolean;
 };
 
-export const LEDGER_POSTING_SELECT = {
+const LEDGER_POSTING_SELECT = {
   id: true,
   item_id: true,
   location_id: true,
@@ -32,90 +34,176 @@ export const LEDGER_POSTING_SELECT = {
   movement_group_id: true,
 } as const;
 
-/** Openings of other cutover dates that are still in stock, at one point of the ledger. */
-type OpenOpenings = {
-  byDate: Map<string, Prisma.Decimal>;
-  /** Stock corrections booked since the first of these openings. */
-  corrections: Prisma.Decimal;
-  /** The postings counted in `corrections`: reversing one of them reopens the openings. */
-  correctionIds: Set<string>;
-};
+/** The ledger of some (part, location) pairs, with credit note returns marked. */
+export async function loadLedgerHistory(
+  db: Pick<Prisma.TransactionClient, 'inventoryTransaction' | 'creditNote'>,
+  tenantId: string,
+  where: Omit<Prisma.InventoryTransactionWhereInput, 'tenant_id'>,
+): Promise<LedgerPosting[]> {
+  // site-scope-exempt: the callers restrict `where` to the sites of the import
+  const postings: LedgerPosting[] = await db.inventoryTransaction.findMany({
+    where: { ...where, tenant_id: tenantId },
+    select: LEDGER_POSTING_SELECT,
+  });
+  const receipts = postings.filter(
+    (p) => p.type === TransactionType.PURCHASE_RECEIPT && p.reference_id,
+  );
+  if (receipts.length === 0) {
+    return postings;
+  }
+  const creditNotes = await db.creditNote.findMany({
+    where: {
+      tenant_id: tenantId,
+      credit_number: { in: receipts.map((p) => p.reference_id as string) },
+    },
+    select: { credit_number: true },
+  });
+  const numbers = new Set(creditNotes.map((note) => note.credit_number));
+  return postings.map((p) =>
+    p.type === TransactionType.PURCHASE_RECEIPT &&
+    numbers.has(p.reference_id ?? '')
+      ? { ...p, credit_note_return: true }
+      : p,
+  );
+}
 
+type Share = { date: string; quantity: Prisma.Decimal };
+
+/** Reads the ledger of one (part, location) in booking order. */
 type Walk = {
   onHand: Prisma.Decimal;
-  open: OpenOpenings;
-  closed: OpenOpenings[];
+  /** Quantity of each other cutover date that is still in stock. */
+  open: Map<string, Prisma.Decimal>;
+  /** What left the location without a counter entry, so it can still come back. */
+  gone: Share[];
+  /** What each counted stock correction took from the openings. */
+  corrections: Map<string, Share[]>;
+  ownDateBooked: boolean;
 };
 
-function noOpenings(): OpenOpenings {
-  return {
-    byDate: new Map(),
-    corrections: new Decimal(0),
-    correctionIds: new Set(),
-  };
+const ZERO = new Decimal(0);
+
+function add(walk: Walk, date: string, quantity: Prisma.Decimal): void {
+  walk.open.set(date, quantity.plus(walk.open.get(date) ?? 0));
 }
 
-function otherDateOf(
-  posting: LedgerPosting,
-  cutoverDate: string,
-): string | null {
+function totalOpen(walk: Walk): Prisma.Decimal {
+  return Decimal.sum(0, ...walk.open.values());
+}
+
+/** Takes a correction from the oldest open dates; a positive one adds to the oldest. */
+function correct(walk: Walk, posting: LedgerPosting): void {
+  let rest = new Decimal(posting.quantity.toString());
+  const shares: Share[] = [];
+  for (const [date, open] of walk.open) {
+    if (open.lte(0) || rest.isZero()) {
+      continue;
+    }
+    const quantity = Decimal.max(rest, open.neg());
+    shares.push({ date, quantity });
+    add(walk, date, quantity);
+    rest = rest.minus(quantity);
+  }
+  walk.corrections.set(posting.id, shares);
+}
+
+/** Reversing a counted correction gives back exactly what it took. */
+function undoCorrection(walk: Walk, shares: Share[]): void {
+  for (const { date, quantity } of shares) {
+    add(walk, date, quantity.neg());
+  }
+}
+
+/** Stock that left earlier and is back: transfers, reversed issues, credit note returns. */
+function isReturn(posting: LedgerPosting): boolean {
+  return (
+    posting.type === TransactionType.TRANSFER_IN ||
+    posting.credit_note_return === true ||
+    (posting.reversal_of_transaction_id !== null &&
+      posting.type !== TransactionType.ADJUSTMENT)
+  );
+}
+
+function takeBack(walk: Walk, returned: Prisma.Decimal): void {
+  let rest = returned;
+  while (rest.gt(0) && walk.gone.length > 0) {
+    const share = walk.gone[walk.gone.length - 1];
+    const quantity = Decimal.min(rest, share.quantity);
+    add(walk, share.date, quantity);
+    share.quantity = share.quantity.minus(quantity);
+    rest = rest.minus(quantity);
+    if (share.quantity.isZero()) {
+      walk.gone.pop();
+    }
+  }
+}
+
+function otherDateOf(posting: LedgerPosting): string | null {
   const reference = posting.reference_id ?? '';
-  const isOther =
-    posting.type === TransactionType.INITIAL_BALANCE &&
-    reference.startsWith(REFERENCE_PREFIX) &&
-    reference !== stockOpeningReference(cutoverDate);
-  return isOther ? reference.slice(REFERENCE_PREFIX.length) : null;
-}
-
-/** A reversed balancing correction brings back the openings it had settled. */
-function reopen(walk: Walk, posting: LedgerPosting): void {
-  const reversed = posting.reversal_of_transaction_id;
-  if (reversed === null || !new Decimal(posting.quantity.toString()).gt(0)) {
-    return;
-  }
-  const index = walk.closed.findIndex((c) => c.correctionIds.has(reversed));
-  if (index < 0) {
-    return;
-  }
-  const [settled] = walk.closed.splice(index, 1);
-  for (const [date, quantity] of settled.byDate) {
-    walk.open.byDate.set(date, quantity.plus(walk.open.byDate.get(date) ?? 0));
-  }
-  walk.open.corrections = walk.open.corrections.plus(settled.corrections);
-  settled.correctionIds.forEach((id) => walk.open.correctionIds.add(id));
+  return posting.type === TransactionType.INITIAL_BALANCE &&
+    reference.startsWith(REFERENCE_PREFIX)
+    ? reference.slice(REFERENCE_PREFIX.length)
+    : null;
 }
 
 function book(walk: Walk, posting: LedgerPosting, cutoverDate: string): void {
   const quantity = new Decimal(posting.quantity.toString());
   walk.onHand = walk.onHand.plus(quantity);
-  reopen(walk, posting);
-  const { open } = walk;
-  const date = otherDateOf(posting, cutoverDate);
-  if (date !== null) {
-    open.byDate.set(date, quantity.plus(open.byDate.get(date) ?? 0));
+  const date = otherDateOf(posting);
+  const reversed = walk.corrections.get(
+    posting.reversal_of_transaction_id ?? '',
+  );
+  if (date === cutoverDate) {
+    walk.ownDateBooked = true;
+  } else if (date !== null) {
+    add(walk, date, quantity);
+  } else if (reversed) {
+    undoCorrection(walk, reversed);
+  } else if (isReturn(posting)) {
+    // A return after the row's own opening belongs to the new go-live.
+    takeBack(walk, walk.ownDateBooked ? ZERO : quantity);
   } else if (
     posting.type === TransactionType.ADJUSTMENT &&
-    open.byDate.size > 0
+    totalOpen(walk).gt(0)
   ) {
-    open.corrections = open.corrections.plus(quantity);
-    open.correctionIds.add(posting.id);
+    correct(walk, posting);
   }
 }
 
 /**
- * Closes the open openings for good once nothing is left at the location, or once their own
- * counter entries and the stock corrections cancel them. Later bookings do not reopen them.
+ * Settles the open openings once nothing is left at the location, or once their counter
+ * entries and the stock corrections cancel them. A later correction does not reopen them.
  */
 function settle(walk: Walk): void {
-  const { byDate, corrections } = walk.open;
-  if (byDate.size === 0) {
+  const total = totalOpen(walk);
+  if (walk.onHand.gt(0) && total.gt(0)) {
     return;
   }
-  const remaining = Decimal.sum(0, ...byDate.values()).plus(corrections);
-  if (walk.onHand.lte(0) || remaining.lte(0)) {
-    walk.closed.push(walk.open);
-    walk.open = noOpenings();
+  if (total.gt(0)) {
+    for (const [date, quantity] of walk.open) {
+      if (quantity.gt(0)) {
+        walk.gone.push({ date, quantity });
+      }
+    }
   }
+  walk.open.clear();
+}
+
+/** For each posting: whether the revaluations of corrections started so far are complete. */
+function completeSteps(ordered: LedgerPosting[]): boolean[] {
+  const groupOf = (posting: LedgerPosting) =>
+    posting.type === TransactionType.ADJUSTMENT
+      ? posting.movement_group_id
+      : null;
+  const last = new Map(ordered.map((p, index) => [groupOf(p), index]));
+  let pendingUntil = 0;
+  return ordered.map((posting, index) => {
+    const group = groupOf(posting);
+    if (group !== null) {
+      pendingUntil = Math.max(pendingUntil, last.get(group) ?? index);
+    }
+    return index >= pendingUntil;
+  });
 }
 
 /** The date of an opening that is still in stock after all postings of one (part, location). */
@@ -124,20 +212,21 @@ function openDate(
   cutoverDate: string,
 ): string | null {
   const ordered = [...postings].sort((a, b) => Number(a.seq - b.seq));
+  const complete = completeSteps(ordered);
   const walk: Walk = {
-    onHand: new Decimal(0),
-    open: noOpenings(),
-    closed: [],
+    onHand: ZERO,
+    open: new Map(),
+    gone: [],
+    corrections: new Map(),
+    ownDateBooked: false,
   };
   ordered.forEach((posting, index) => {
     book(walk, posting, cutoverDate);
-    // Bookings of one movement group (a revaluation) only count together.
-    const group = posting.movement_group_id;
-    if (group === null || ordered[index + 1]?.movement_group_id !== group) {
+    if (complete[index]) {
       settle(walk);
     }
   });
-  const open = [...walk.open.byDate].find(([, quantity]) => quantity.gt(0));
+  const open = [...walk.open].find(([, quantity]) => quantity.gt(0));
   return open?.[0] ?? null;
 }
 
@@ -147,13 +236,23 @@ export function findOtherOpeningDates(
   cutoverDate: string,
 ): Map<string, string> {
   const byKey = new Map<string, LedgerPosting[]>();
+  const opened = new Set<string>();
   for (const posting of postings) {
     const key = stateKey(posting.item_id, posting.location_id);
-    byKey.set(key, [...(byKey.get(key) ?? []), posting]);
+    const list = byKey.get(key);
+    if (list) {
+      list.push(posting);
+    } else {
+      byKey.set(key, [posting]);
+    }
+    const date = otherDateOf(posting);
+    if (date !== null && date !== cutoverDate) {
+      opened.add(key);
+    }
   }
   const dates = new Map<string, string>();
-  for (const [key, list] of byKey) {
-    const date = openDate(list, cutoverDate);
+  for (const key of opened) {
+    const date = openDate(byKey.get(key) ?? [], cutoverDate);
     if (date !== null) {
       dates.set(key, date);
     }

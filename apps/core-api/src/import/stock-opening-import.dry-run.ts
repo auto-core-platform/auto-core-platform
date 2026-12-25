@@ -17,7 +17,7 @@ import {
 } from './stock-opening-import.logic.js';
 import {
   findOtherOpeningDates,
-  LEDGER_POSTING_SELECT,
+  loadLedgerHistory,
 } from './stock-opening-other-date.js';
 
 type OpeningPosting = {
@@ -142,9 +142,10 @@ async function loadLedgerState(
         quantity_on_hand: true,
       },
     }),
-    prisma.inventoryTransaction.findMany({
-      where: { ...scope, site_id: { in: siteIds } },
-      select: LEDGER_POSTING_SELECT,
+    loadLedgerHistory(prisma, tenantId, {
+      site_id: { in: siteIds },
+      item_id: { in: partIds },
+      location_id: { in: locationIds },
     }),
   ]);
   return {
