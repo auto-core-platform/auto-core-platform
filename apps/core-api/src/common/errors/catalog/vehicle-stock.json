@@ -292,22 +292,17 @@
     "public": true,
     "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
   },
-  "VEHICLE_SALE_REVERSAL_TRADE_IN": {
-    "en": "A sale with a trade-in cannot be taken back automatically. Please settle the trade-in first.",
-    "de": "Bei einem Verkauf mit Inzahlungnahme ist die Rücknahme nicht automatisch möglich. Bitte zuerst die Inzahlungnahme klären.",
-    "public": true,
-    "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
-  },
   "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": {
     "en": "The vehicle no longer belongs to the buyer or was sold again.",
     "de": "Das Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer oder wurde weiterverkauft.",
     "public": true,
     "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
   },
-  "VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED": {
-    "en": "Vehicle sale standard trade in unsupported.",
-    "de": "Bei Regelbesteuerung ist keine Inzahlungnahme auf der Rechnung möglich.",
-    "public": true
+  "VEHICLE_SALE_TRADE_IN_CREDIT_USED": {
+    "en": "The trade-in value was already paid out or offset. Keep the car.",
+    "de": "Der Wert der Inzahlungnahme wurde schon ausgezahlt oder verrechnet. Fahrzeug behalten.",
+    "public": true,
+    "note": "AUT-4418: why the traded-in car cannot be returned with a sale take-back."
   },
   "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
     "en": "Vehicle sale tax basis unconfirmed.",
@@ -334,5 +329,45 @@
       "lines"
     ],
     "note": "AUT-4413: stock preparation names the lines that lack a cost."
+  },
+  "VEHICLE_PAYABLE_NOT_PAYABLE": {
+    "en": "This purchase has no open amount.",
+    "de": "Bei diesem Ankauf ist nichts offen.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_AMOUNT_INVALID": {
+    "en": "Enter an amount above zero.",
+    "de": "Bitte einen Betrag über null eingeben.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_AMOUNT_EXCEEDS_OPEN": {
+    "en": "The amount is higher than the open amount.",
+    "de": "Der Betrag ist höher als der offene Betrag.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_DATE_INVALID": {
+    "en": "The date must not be in the future.",
+    "de": "Das Datum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_CASH_NOT_AVAILABLE": {
+    "en": "This payment type is not available here.",
+    "de": "Diese Zahlart ist hier nicht möglich.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_RECEIPT_REQUIRED": {
+    "en": "Enter the receipt number.",
+    "de": "Bitte die Belegnummer eingeben.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_OFFSET_TARGET_INVALID": {
+    "en": "This invoice cannot be offset.",
+    "de": "Diese Rechnung kann nicht verrechnet werden.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
+    "en": "The payment is already cancelled.",
+    "de": "Die Zahlung ist bereits storniert.",
+    "public": true
   }
 }

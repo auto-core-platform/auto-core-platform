@@ -16,7 +16,10 @@ import {
   assertInvoiceHasSourceDocument,
   type InvoiceSnapshotCommitService,
 } from './invoice-snapshot-commit.service.js';
-import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import {
+  type EInvoicePreflight,
+  openEInvoiceCommit,
+} from '../e-invoice/e-invoice-commit.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -117,6 +120,8 @@ export async function executeIssueInvoice(
     domainEventStore: DomainEventStoreService;
     /** AUT-2424: invoices of other locations are not found. */
     authorizedSiteIds: string[];
+    /** AUT-4295: the validated e-invoice candidate; null for an ordinary issue. */
+    eInvoicePreflight?: EInvoicePreflight | null;
   },
 ) {
   const {
@@ -225,13 +230,20 @@ export async function executeIssueInvoice(
     commitmentContext,
   });
 
-  await assertEInvoiceIssuanceAllowed(tx, {
-    tenantId,
-    legalEntityId: prepared.ownership.legalEntityId,
-    customer: invoice.customer,
-    invoiceId,
-    supplyDate: prepared.supplyTo,
-    taxMode: invoice.tax_mode,
+  const eInvoice = await openEInvoiceCommit(tx, {
+    gate: {
+      tenantId,
+      legalEntityId: prepared.ownership.legalEntityId,
+      customer: invoice.customer,
+      invoiceId,
+      supplyDate: prepared.supplyTo,
+      taxMode: invoice.tax_mode,
+    },
+    sourceId: invoice.workshop_order_id!,
+    draftUpdatedAt: invoice.updatedAt,
+    invoice,
+    prepared,
+    preflight: params.eInvoicePreflight ?? null,
   });
 
   const invoiceNumber =
@@ -257,7 +269,12 @@ export async function executeIssueInvoice(
     },
   });
 
-  await snapshotCommit.persistV2Snapshot(tx, tenantId, invoiceId, prepared);
+  const snapshot = eInvoice.seal(invoiceNumber);
+  await snapshotCommit.persistV2Snapshot(tx, tenantId, invoiceId, {
+    ...prepared,
+    snapshot,
+  });
+  await eInvoice.persist(tx, invoiceId);
 
   // AUT-640: the order is invoiced once every billable cost bearer has an issued invoice,
   // i.e. when no other draft invoice of the order is left (always true for a single invoice).

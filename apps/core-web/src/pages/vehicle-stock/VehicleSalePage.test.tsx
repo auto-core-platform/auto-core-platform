@@ -199,6 +199,25 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(finalizeSale).not.toHaveBeenCalled()
   })
 
+  it('points out in the confirmation that the handover is in another month than the invoice', () => {
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    // A historical day, so it never falls into the current month.
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.handoverDate), {
+      target: { value: '2020-01-15' },
+    })
+    openFinalizeConfirm()
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(deVehicleStock.sale.confirm.handoverOtherMonth)
+    // The confirm host keeps its request outside React, so close it for the next test.
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
+  })
+
   it('saves current warranty edits before finalizing the invoice', async () => {
     let resolveUpdate: (() => void) | undefined
     updateSale.mockReturnValueOnce(new Promise<void>((resolve) => {
@@ -745,6 +764,49 @@ describe('VehicleSalePage trade-in', () => {
       await vi.advanceTimersByTimeAsync(750)
     })
     expect(upsertTradeIn).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4507: invoices a standard-VAT sale with a trade-in, like a margin sale', async () => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: {
+        ...existingSale,
+        tax_scheme_preview: 'STANDARD',
+        vehicle_tax_scheme: 'STANDARD',
+        trade_in_purchase: savedTradeIn,
+        amount_due_preview: '7000.00',
+      },
+    })
+    finalizeSale.mockResolvedValue({ invoice: { id: 'invoice-1' } })
+    renderSalePage()
+
+    expect(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+
+    openFinalizeConfirm()
+    await act(async () => {
+      confirmFinalize()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(finalizeSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      confirmed: expect.objectContaining({ trade_in: { vin: 'TRDNB000000000001', allowance: 5000 } }),
+    })
+  })
+
+  it('AUT-4507: offers the margin waiver on a margin car that has a trade-in', () => {
+    asMock(vehicleStockApi.useSetVehicleSaleMarginWaiver).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: {
+        ...existingSale,
+        tax_scheme_preview: 'MARGIN',
+        vehicle_tax_scheme: 'MARGIN',
+        trade_in_purchase: savedTradeIn,
+      },
+    })
+    renderSalePage()
+
+    expect(screen.getByRole('button', { name: deVehicleStock.sale.waiver.apply })).toBeEnabled()
   })
 
   it('does not rewrite an unchanged saved trade-in when the sale is opened', async () => {

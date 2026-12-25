@@ -196,6 +196,14 @@ export class ImportOpenItemsComparisonDto {
   source_changed!: boolean;
 }
 
+export class ImportOpeningOtherDateDto {
+  @ApiProperty()
+  rows!: number;
+
+  @ApiProperty({ type: [String] })
+  cutover_dates!: string[];
+}
+
 export class ImportJobTotalsDto {
   @ApiProperty()
   rows!: number;
@@ -230,6 +238,13 @@ export class ImportJobTotalsDto {
 
   @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
   stock_value?: ImportStockValueTotalsDto;
+
+  @ApiPropertyOptional({
+    type: () => ImportOpeningOtherDateDto,
+    description:
+      'Stock opening dry run: rows refused because an opening of another cutover date is still in stock.',
+  })
+  opening_other_date?: ImportOpeningOtherDateDto;
 
   @ApiPropertyOptional({ type: () => [ImportDocumentTotalsBucketDto] })
   document_totals?: ImportDocumentTotalsBucketDto[];

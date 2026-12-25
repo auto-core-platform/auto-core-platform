@@ -27,13 +27,15 @@ export interface StagingToteOption {
 
 /**
  * The one tote rule of web and scanner: every active staging tote of the site with the open order (other than
- * `exceptOrderId`) that holds it, lowest code first.
+ * `exceptOrderId`) that holds it, lowest code first. `ownToteId` is listed even when it was deactivated while
+ * filled.
  */
 export async function loadStagingToteOptions(
   db: Db,
   tenantId: string,
   siteId: string,
   exceptOrderId?: string,
+  ownToteId?: string | null,
 ): Promise<StagingToteOption[]> {
   const [totes, holders] = await Promise.all([
     db.storageLocation.findMany({
@@ -42,6 +44,10 @@ export async function loadStagingToteOptions(
         site_id: siteId,
         type: LocationType.staging_tote,
         deletedAt: null,
+        // A deactivated tote takes no stock, so it is never offered.
+        ...(ownToteId
+          ? { OR: [{ is_active: true }, { id: ownToteId }] }
+          : { is_active: true }),
       },
       orderBy: { code: 'asc' },
       select: { id: true, code: true, name: true },
@@ -113,6 +119,7 @@ export async function assertToteNotOccupied(
 /**
  * Gives an order without a tote the next free tote of the site (AUT-2759). Each candidate's row is locked by a
  * touch first, so two receipts never take the same tote: the second waits, then sees the first one's holder.
+ * `preferredToteId` is tried first when it is free.
  * Returns the tote, or `null` when all totes are taken.
  */
 export async function assignFreeToteToOrder(
@@ -120,8 +127,13 @@ export async function assignFreeToteToOrder(
   tenantId: string,
   siteId: string,
   orderId: string,
+  preferredToteId?: string,
 ): Promise<StagingToteOption | null> {
-  const options = await loadStagingToteOptions(tx, tenantId, siteId, orderId);
+  const loaded = await loadStagingToteOptions(tx, tenantId, siteId, orderId);
+  const options = [...loaded].sort(
+    (a, b) =>
+      Number(b.id === preferredToteId) - Number(a.id === preferredToteId),
+  );
   for (const option of options) {
     if (option.occupiedByOrderNumber !== null) continue;
     const locked = await tx.storageLocation.updateMany({
@@ -130,6 +142,8 @@ export async function assignFreeToteToOrder(
         tenant_id: tenantId,
         site_id: siteId,
         deletedAt: null,
+        // Deactivated since the list was read.
+        is_active: true,
       },
       data: { updatedAt: new Date() },
     });

@@ -15,6 +15,8 @@ tags: [feature-spec, finance, workshop, fleet]
 
 A collective invoice is **one new fiscal Invoice with one number covering previously uninvoiced allocations from several workshop orders**. It is not an envelope of issued invoices. A monthly statement of existing invoices remains nonfiscal, does not consume a number and cannot rebook revenue or create another receivable. A payer must never receive both an individual and collective fiscal charge for the same allocation.
 
+Parts sales orders have their own collective invoice: [collective invoice for counter sales](counter-sales-collective-invoice.md). One invoice never mixes both kinds.
+
 ## User Stories
 
 - Fleet billing staff select a complete, reconciled monthly set of ready work for one payer without issuing each order first.

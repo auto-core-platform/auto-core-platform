@@ -155,6 +155,13 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'StandardFeeController.list': op(
+    'legal_entity.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'StandardFeeController.create': op('legal_entity.update', ADMINS, 'tenant'),
+  'StandardFeeController.update': op('legal_entity.update', ADMINS, 'tenant'),
   'LegalEntityController.listLegalEntities': op(
     'legal_entity.read',
     ADMINS_ACCOUNTING,

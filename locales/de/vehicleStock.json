@@ -195,8 +195,9 @@
       "confirm": "Stornieren",
       "confirmCorrect": "Stornieren & korrigieren",
       "hintLabel": "Folgen des Stornos",
-      "consequences": "Bucht gegen und nimmt das Auto aus dem Bestand; das Kennzeichen wird geleert. Gebuchte Fremd- und Werkstattkosten, Ausstattung und Inserat werden nicht in einen neuen Ankauf übernommen.",
+      "consequences": "Bucht gegen und nimmt das Auto aus dem Bestand. Halter und gespeichertes früheres Kennzeichen kommen zurück, sonst wird das Kennzeichen geleert. Kilometerstand, Farbe, Schlüsselnummer und andere Fahrzeugdaten behalten die Werte des Ankaufs. Gebuchte Fremd- und Werkstattkosten, Ausstattung und Inserat werden nicht in einen neuen Ankauf übernommen.",
       "done": "Ankauf storniert",
+      "plateNotRestored": "Kennzeichen {{plate}} nicht zurückgesetzt: ein anderes Auto hat es.",
       "failed": "Storno fehlgeschlagen",
       "draftFailed": "Storniert, aber kein neuer Entwurf angelegt",
       "draftIncomplete": "Angaben unvollständig, Korrektur nicht möglich",
@@ -418,7 +419,8 @@
       "warrantyWithGuarantee": "gesetzlich + {{months}} Monate Garantie",
       "warrantyConsumer": "gesetzlich (Verbraucher)",
       "warrantyStatutory": "gesetzlich",
-      "missingHandover": "Warnung: Übergabedatum fehlt.",
+      "missingHandover": "Warnung: Übergabedatum fehlt. Leistungsdatum ist der Rechnungstag.",
+      "handoverOtherMonth": "Warnung: Übergabe und Rechnung in verschiedenen Monaten.",
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
@@ -437,8 +439,7 @@
     },
     "taxUnconfirmed": "Steuerfall im Ankauf noch offen.",
     "taxUnconfirmedLink": "Ankauf öffnen",
-    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen",
-    "blockedTradeIn": "Keine Inzahlungnahme bei Regelbesteuerung"
+    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen"
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",

@@ -10,6 +10,7 @@ interface EditableLineItem {
   unitPrice: number;
   partExecutionStatus?: string | null;
   standardTimeSource?: string | null;
+  standardFeeId?: string | null;
 }
 
 /**
@@ -29,6 +30,8 @@ export function mergeLineItem<T extends EditableLineItem>(
       item.partExecutionStatus !== 'CANCELLED' &&
       (!samePriceOnly || item.unitPrice === next.unitPrice) &&
       item.type === next.type &&
+      // All standard fees share one item number, so each only adds up with itself.
+      (item.standardFeeId ?? null) === (next.standardFeeId ?? null) &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
   );
   if (!existing) return { items: [...lineItems, next], mergedId: null };

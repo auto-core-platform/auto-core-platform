@@ -107,7 +107,8 @@
       align: (left, right),
       ..b.rows.map(row => {
         let strong = row.at("strong", default: false)
-        let cell(value) = if strong { text(size: 11pt, weight: "bold", value) } else { value }
+        // From the ascender, so that the rule above the total stays clear of the figures.
+        let cell(value) = if strong { text(size: 11pt, weight: "bold", top-edge: "ascender", value) } else { value }
         if strong {
           (grid.hline(stroke: 0.5pt + rgb("#9ca3af")), cell(row.label), cell(row.value))
         } else { (cell(row.label), cell(row.value)) }

@@ -51,22 +51,40 @@ function readFindingMediaIds(payload: unknown): string[] {
   });
 }
 
-/** Media ids already carried by a finding of this task (rejected ones excluded), tenant-scoped. */
-export async function findSentMechanicFindingMediaIds(
+async function findSentMediaIds(
   prisma: PrismaService,
   tenantId: string,
-  taskId: string,
+  scopeKey: 'workshop_task_id' | 'workshop_order_id',
+  scopeId: string,
 ): Promise<string[]> {
   const rows = (await prisma.agentProposal.findMany({
     where: {
       tenant_id: tenantId,
       action_type: MECHANIC_FINDING_ACTION_TYPE,
       status: { not: 'REJECTED' },
-      payload_json: { path: ['workshop_task_id'], equals: taskId },
+      payload_json: { path: [scopeKey], equals: scopeId },
     },
     select: { payload_json: true },
   })) as { payload_json: unknown }[];
   return [
     ...new Set(rows.flatMap((row) => readFindingMediaIds(row.payload_json))),
   ];
+}
+
+/** Media ids already carried by a finding of this task (rejected ones excluded), tenant-scoped. */
+export function findSentMechanicFindingMediaIds(
+  prisma: PrismaService,
+  tenantId: string,
+  taskId: string,
+): Promise<string[]> {
+  return findSentMediaIds(prisma, tenantId, 'workshop_task_id', taskId);
+}
+
+/** The same for all tasks of one order (office view, AUT-4463). */
+export function findSentMechanicFindingMediaIdsForOrder(
+  prisma: PrismaService,
+  tenantId: string,
+  orderId: string,
+): Promise<string[]> {
+  return findSentMediaIds(prisma, tenantId, 'workshop_order_id', orderId);
 }

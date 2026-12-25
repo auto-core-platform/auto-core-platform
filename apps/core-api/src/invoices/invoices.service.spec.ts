@@ -1,3 +1,5 @@
+import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
+import { ordinaryEInvoiceIssuance } from '../e-invoice/e-invoice-issuance.spec.support.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { jest as esmJest } from '@jest/globals';
 import { ConflictException } from '@nestjs/common';
@@ -103,6 +105,10 @@ describe('InvoicesService', () => {
             getSiteId: jest.fn().mockResolvedValue('site-1'),
             listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
           },
+        },
+        {
+          provide: EInvoiceIssuanceService,
+          useValue: ordinaryEInvoiceIssuance(),
         },
         {
           provide: InvoiceSnapshotCommitService,

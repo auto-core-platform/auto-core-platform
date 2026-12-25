@@ -76,6 +76,9 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
         fiscal_year_start_month: 1,
         serializer_params: {
           marginScheme: { enabled: true, vatAccount: '1776' },
+          // AUT-4417: the received purchases are booked too.
+          vehiclePurchaseStockAccount: '3200',
+          vehiclePurchaseSellerAccount: '70000',
         },
       },
     });
@@ -209,6 +212,8 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     return response.body;
   }
 
+  const vehiclePurchaseLine = '10000,00 "S" 70001';
+
   it('names the setting while the trade-in account is missing', async () => {
     await closeFinancePeriod(basePrisma, tenantId, day);
 
@@ -254,9 +259,10 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(ready.blockers).toEqual([]);
     // Margin VAT is the figure frozen on the document. The trade-in account has one
     // posting per document, although the trade-in also has a received purchase.
+    // The bought car is booked once against its vendor (AUT-4417), the trade-in never.
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
-    ).toEqual([...tradeInSaleLines].sort());
+    ).toEqual([...tradeInSaleLines, vehiclePurchaseLine].sort());
   });
 
   it('books a sale without trade-in without a trade-in posting', async () => {
@@ -273,7 +279,67 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
     ).toEqual(
-      [...tradeInSaleLines, '18403,36 "S" 8600', '1596,64 "S" 1776'].sort(),
+      // Only the new purchase: the first one is already exported.
+      [
+        ...tradeInSaleLines,
+        vehiclePurchaseLine,
+        '18403,36 "S" 8600',
+        '1596,64 "S" 1776',
+      ].sort(),
     );
+  });
+
+  it('AUT-4507: exports a standard-VAT sale with trade-in, balanced against the open amount', async () => {
+    const before = await preview();
+    const previous = await exportedLines(
+      before.previewHash,
+      before.profileVersion,
+    );
+    await seedTenantLockDate(prisma, tenantId, null);
+    const saleId = await createDraftSale('WVWAUT45070000001');
+    await api()
+      .put(`/api/vehicle-sales/${saleId}/margin-waiver`)
+      .set('Authorization', bearer())
+      .send({ waived: true })
+      .expect(200);
+    const tradeIn = await api()
+      .put(`/api/vehicle-sales/${saleId}/trade-in`)
+      .set('Authorization', bearer())
+      .send({
+        allowance: 8000,
+        vin: 'TRDNB000000004507',
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+      })
+      .expect(200);
+    const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
+      201,
+    );
+    await post(
+      `/vehicle-purchases/${tradeIn.body.trade_in_purchase.id}/receive`,
+    ).expect(201);
+    await closeFinancePeriod(basePrisma, tenantId, day);
+
+    const ready = await preview();
+
+    expect(ready.blockers).toEqual([]);
+    const added = await exportedLines(ready.previewHash, ready.profileVersion);
+    for (const line of previous) added.splice(added.indexOf(line), 1);
+    // Sale at the full price on the revenue account, the car on the trade-in account.
+    // The sold stock car is booked against its vendor (AUT-4417), the trade-in never.
+    expect(added).toHaveLength(3);
+    expect(added).toEqual(
+      expect.arrayContaining([
+        vehiclePurchaseLine,
+        expect.stringMatching(/^20000,00 "S" \d+$/),
+        '8000,00 "H" 3980',
+      ]),
+    );
+    const settlement = await api()
+      .get(`/api/invoices/${finalized.body.invoice.id}/settlement`)
+      .set('Authorization', bearer())
+      .expect(200);
+    expect(settlement.body.outstanding).toBe('12000.00');
   });
 });

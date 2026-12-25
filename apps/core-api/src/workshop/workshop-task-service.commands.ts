@@ -1,4 +1,5 @@
 import { assertLineTaxRatesAllowed } from './workshop-line-tax-rate.helpers.js';
+import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
 import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-completion.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { Inject, Injectable } from '@nestjs/common';
@@ -164,6 +165,8 @@ export async function runWorkshopTaskUpdate(
         return outcome.applied;
       },
     });
+    // A changed cost bearer decides whether the task's work carries a fee (AUT-4070).
+    await syncStandardFees(tx, { tenantId, siteId, orderId });
     return outboxId;
   });
   if (queuedOutboxId) {
@@ -183,6 +186,7 @@ export async function runWorkshopTaskDelete(
   const queuedOutboxId = await deps.prisma.$transaction(async (tx) => {
     await releaseNoticesForDeletedTask(tx, tenantId, orderId, taskId);
     await executeTaskDeletion({ tx, tenantId, siteId, orderId, taskId });
+    await syncStandardFees(tx, { tenantId, siteId, orderId });
     let outboxId: string | null = null;
     await recalculateAndApplyOrderStatus({
       tx,
@@ -257,6 +261,7 @@ export async function runWorkshopTaskLineItemReplacement(
             client,
           ),
       });
+      await syncStandardFees(tx, { tenantId, siteId, orderId });
     });
   } catch (error) {
     handleTaskLineItemsError(error);

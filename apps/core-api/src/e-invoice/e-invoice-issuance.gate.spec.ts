@@ -61,6 +61,7 @@ function issue(
     type?: 'PRIVATE' | 'COMPANY';
     country?: string;
     documentProfile?: string;
+    hasTradeIn?: boolean;
   } = {},
 ) {
   const findFirst = jest.fn().mockResolvedValue(sellerRow);
@@ -87,12 +88,13 @@ function issue(
       },
       supplyDate: date(options.supply ?? '2027-03-01'),
       taxMode: 'STANDARD',
+      hasTradeIn: options.hasTradeIn,
       now: new Date(options.now ?? '2027-03-02T10:00:00.000Z'),
     },
   );
 }
 
-const rejects = (promise: Promise<void>, code: string) =>
+const rejects = (promise: Promise<unknown>, code: string) =>
   expect(promise).rejects.toMatchObject({ response: { code } });
 
 const active = { entitled: true, enabled: true };
@@ -361,5 +363,24 @@ describe('assertEInvoiceIssuanceAllowed', () => {
 
   it('does not find a legal entity of another tenant', async () => {
     await expect(issue(null)).rejects.toThrow('Legal entity not found');
+  });
+
+  it('AUT-4507: refuses a trade-in only where the document must be structured', async () => {
+    await expect(
+      issue(seller(), { hasTradeIn: true }),
+    ).resolves.toBeUndefined();
+
+    await rejects(
+      issue(
+        seller({
+          eInvoiceSetting: active,
+          eInvoiceRecipients: [
+            recipient({ required_profile: 'XRECHNUNG_3_0' }),
+          ],
+        }),
+        { hasTradeIn: true },
+      ),
+      'E_INVOICE_TRADE_IN_UNSUPPORTED',
+    );
   });
 });
