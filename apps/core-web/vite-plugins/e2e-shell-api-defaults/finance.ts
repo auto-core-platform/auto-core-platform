@@ -32,4 +32,9 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
     entitled: false, enabled: false, profile_codes: [], seller_contact_name: null, electronic_address: null,
     electronic_address_scheme: null, payment_means_code: null, missing_fields: [], missing_gates: [],
   },
+
+  // AUT-4579: every order detail asks for its order files; the supplier orders by e-mail.
+  '/api/purchase-orders/:id/order-files': {
+    perFile: false, orderType: null, orderTypes: [], missingBrands: [], notAtSupplier: false, files: [],
+  },
 }
