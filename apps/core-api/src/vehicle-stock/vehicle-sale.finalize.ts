@@ -238,9 +238,22 @@ function standardSaleLines(input: {
   ];
 }
 
+/**
+ * The handover day is the date of supply (§ 14 (4) no. 6 UStG), as noon UTC like the default date of supply.
+ * Without one it stays open, and the invoice day is used.
+ */
+function handoverSupplyDate(handedOverAt: Date | null): Date | null {
+  return handedOverAt
+    ? new Date(`${handedOverAt.toISOString().slice(0, 10)}T12:00:00.000Z`)
+    : null;
+}
+
 export function buildVehicleSaleInvoiceData(input: {
   tenantId: string;
-  posted: Pick<FinalizeSale, 'customer_id' | 'vehicle_id' | 'id'>;
+  posted: Pick<
+    FinalizeSale,
+    'customer_id' | 'vehicle_id' | 'id' | 'handed_over_at'
+  >;
   ownership: { siteId: string; legalEntityId: string };
   invoiceDate: Date;
   dueDate: Date;
@@ -268,6 +281,7 @@ export function buildVehicleSaleInvoiceData(input: {
         taxRate: input.figures.taxRate,
         revenueGroup: input.revenueGroup,
       });
+  const supplyDate = handoverSupplyDate(input.posted.handed_over_at);
   return {
     tenant_id: input.tenantId,
     customer_id: input.posted.customer_id,
@@ -282,6 +296,8 @@ export function buildVehicleSaleInvoiceData(input: {
     status: InvoiceStatus.FINALIZED,
     invoice_number: null,
     date: input.invoiceDate,
+    supply_date_from: supplyDate,
+    supply_date_to: supplyDate,
     due_date: input.dueDate,
     total_net: input.figures.net,
     total_tax: input.figures.vat,

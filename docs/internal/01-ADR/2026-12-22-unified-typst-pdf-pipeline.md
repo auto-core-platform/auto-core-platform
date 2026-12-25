@@ -79,7 +79,20 @@ PNG pages were rejected as the preview format. They display in every browser but
 
 Share header, footer, amounts, tables, page counters and legal blocks. Resolve `standard-v1` from frozen tokens, `acp-sans-v1`, both bands, logo alpha and bounded decorative text (80 mm/two lines and 100 mm/one line). Never truncate legal fields. Replace the HTML approximation in settings with the synthetic Typst PDF. Target warm p95 below 150 ms and 100% pixel parity for identical synthetic inputs, rasterized in tests at fixed DPI with the same rasterizer. Measure the endpoint separately from compilation.
 
-Target 1 vCPU and 512 MiB per worker, initially concurrency 1. Enable concurrency > 1 only after testing at least two simultaneous largest jobs in Linux Cloud Run with Node, buffers, packaging, scratch space, cold starts, queue wait and failure isolation included. Require measured headroom, bounded latency and no OOM or restart. Size `core-api` separately with synchronous renders under normal API load. A future synchronous counter path (autosign/immediate print) needs separate approval and a measured end-to-end budget. Invoice and credit publication remains asynchronous.
+Run the worker with 1 vCPU and 1 GiB, initially concurrency 1. The first target of 512 MiB was measured on Cloud Run on 2026-12-25 and is too small, see [the measurement](#worker-memory-on-cloud-run-2026-12-25). Enable concurrency > 1 only after testing at least two simultaneous largest jobs in Linux Cloud Run with Node, buffers, packaging, scratch space, cold starts, queue wait and failure isolation included. Require measured headroom, bounded latency and no OOM or restart. Size `core-api` separately with synchronous renders under normal API load. A future synchronous counter path (autosign/immediate print) needs separate approval and a measured end-to-end budget. Invoice and credit publication remains asynchronous.
+
+### Worker memory on Cloud Run (2026-12-25)
+
+Measured in `europe-west3` with the worker image of commit `ddbe7417`, the real worker module without a database, 1 vCPU and one instance. The job was the check-in protocol with synthetic 2048 × 1536 px photos of about 0.7 MB each. Memory is the resident size of Node plus Typst.
+
+| Memory | Result |
+|---|---|
+| 512 MiB | Node alone uses about 355 MiB after the start. A protocol without photos peaks at 466 to 483 MiB. Two of five protocols with 1 to 40 photos ended the instance (`Memory limit of 512 MiB exceeded`), one of them with 10 photos. |
+| 768 MiB, one job at a time | Up to 80 photos: no failure, peak 633 MiB. |
+| 1 GiB, one job at a time | Up to 80 photos: no failure, peak 641 MiB. |
+| 1 GiB, concurrency 4 | Overlapping protocols with 40 and 80 photos: no failure of a started job, peak 720 MiB. Extra requests got 429, because the test allowed only one instance. |
+
+The Typst sandbox works on Cloud Run: the process inside it cannot open a socket, and the image smoke test passes there with the same golden output as in CI. The photos repeat ten different pictures, so a protocol with only different photos needs slightly more. Loading from Cloud Storage and the database were not part of the measurement.
 
 ## Mandatory cutover order
 

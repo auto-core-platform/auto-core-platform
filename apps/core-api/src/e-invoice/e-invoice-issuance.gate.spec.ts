@@ -92,7 +92,7 @@ function issue(
   );
 }
 
-const rejects = (promise: Promise<void>, code: string) =>
+const rejects = (promise: Promise<unknown>, code: string) =>
   expect(promise).rejects.toMatchObject({ response: { code } });
 
 const active = { entitled: true, enabled: true };

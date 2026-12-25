@@ -308,6 +308,10 @@ model Tenant {
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   standard_fees          StandardFee[]
   standard_fee_dismissals StandardFeeDismissal[]
+  eInvoiceDocuments EInvoiceDocument[]
+  eInvoiceStages EInvoiceStage[]
+  eInvoiceValidations EInvoiceValidation[]
+  eInvoiceDispatches EInvoiceDispatch[]
 
   @@map("tenants")
 }
@@ -781,6 +785,7 @@ model LegalEntity {
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   standard_fees StandardFee[]
+  eInvoiceDocuments EInvoiceDocument[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -1427,6 +1432,7 @@ model Site {
   putawayLines                   PutawayLine[]
   creditNoteRequests             CreditNoteRequest[]
   invoice_write_offs             InvoiceWriteOff[]
+  eInvoiceDocuments EInvoiceDocument[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -3666,6 +3672,8 @@ model VehiclePurchase {
   received_at                 DateTime?
   // Vehicle.customer_id that the stock intake cleared; the cancellation gives it back (AUT-3576).
   previous_owner_customer_id  String?
+  // Vehicle.plate before the stock intake; the cancellation gives it back (AUT-4446).
+  previous_plate              String?
   ledger_entries              VehicleLedgerEntry[]
   trade_in_sales              VehicleSale[]                  @relation("VehicleSaleTradeIn")
   equipmentSelections         VehicleEquipmentSelection[]
@@ -4834,6 +4842,7 @@ model Invoice {
   creditNoteRequests CreditNoteRequest[]
   write_offs InvoiceWriteOff[]
   eInvoiceOverride   InvoiceEInvoiceOverride?
+  eInvoiceDocument   EInvoiceDocument?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -9319,4 +9328,85 @@ model StandardFeeDismissal {
   @@id([tenant_id, workshop_order_id, standard_fee_id])
   @@index([tenant_id, standard_fee_id])
   @@map("standard_fee_dismissals")
+}
+
+/// AUT-4295 (ADR-0054 §4): an issued structured e-invoice; publication and archive follow its outbox row.
+model EInvoiceDocument {
+  id              String      @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  site_id         String
+  site            Site        @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  legal_entity_id String
+  legal_entity    LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  invoice_id      String
+  invoice         Invoice     @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id])
+  profile_code    String
+  profile_version String
+  snapshot_sha256 String
+  xml_sha256      String
+  createdAt       DateTime    @default(now())
+
+  stages      EInvoiceStage[]
+  validations EInvoiceValidation[]
+  dispatches  EInvoiceDispatch[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, invoice_id])
+  @@map("e_invoice_documents")
+}
+
+/// AUT-4295: private staging of the exact validated bytes, as a secret envelope, until they are archived.
+model EInvoiceStage {
+  id              String           @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant           @relation(fields: [tenant_id], references: [id])
+  document_id     String
+  document        EInvoiceDocument @relation(fields: [tenant_id, document_id], references: [tenant_id, id])
+  kind            String
+  encrypted_bytes Bytes
+  sha256          String
+  createdAt       DateTime         @default(now())
+
+  @@unique([tenant_id, document_id, kind])
+  @@map("e_invoice_stages")
+}
+
+/// AUT-4295: append-only preflight evidence of the committed bytes.
+model EInvoiceValidation {
+  id             String           @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant           @relation(fields: [tenant_id], references: [id])
+  document_id    String
+  document       EInvoiceDocument @relation(fields: [tenant_id, document_id], references: [tenant_id, id])
+  kind           String
+  content_sha256 String
+  tool_version   String
+  bundle_version String
+  bundle_sha256  String
+  outcome        String
+  rule_ids       String[]         @default([])
+  report_sha256  String
+  checked_at     DateTime
+
+  @@index([tenant_id, document_id])
+  @@map("e_invoice_validations")
+}
+
+/// AUT-4295: transactional outbox of publication work, written with the number.
+model EInvoiceDispatch {
+  id          String           @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant           @relation(fields: [tenant_id], references: [id])
+  document_id String
+  document    EInvoiceDocument @relation(fields: [tenant_id, document_id], references: [tenant_id, id])
+  operation   String
+  request_key String
+  state       String           @default("PENDING")
+  attempt     Int              @default(0)
+  createdAt   DateTime         @default(now())
+
+  @@unique([tenant_id, document_id, operation, request_key])
+  @@index([tenant_id, state])
+  @@map("e_invoice_dispatches")
 }

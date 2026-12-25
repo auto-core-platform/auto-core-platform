@@ -21,6 +21,13 @@ vi.mock('@/api/workshop-part-lines', () => ({
   useReturnStagedWorkshopPartLine: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
+const fetchWithAuth = vi.hoisted(() => vi.fn())
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), fetchWithAuth }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('SALES') }
+})
+
 const ORDER = {
   id: 'order-1',
   order_number: 'WO-2026-0009',
@@ -62,6 +69,18 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     fetchEstimate.mockReset().mockResolvedValue(null)
     issuePart.mockReset().mockResolvedValue({})
     cancelRequest.mockReset().mockResolvedValue({})
+    fetchWithAuth.mockReset().mockResolvedValue({ ok: true, json: async () => ({ data: [] }) })
+  })
+
+  it('lists an open mechanic finding with its task and still lets the advisor finish (AUT-4464)', async () => {
+    fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [{ proposal_id: 'p1', status: 'PENDING', workshop_task_id: 'b', finding_text: 'Hitzeschild lose' }] }),
+    })
+    const onDecision = renderDialog(ORDER)
+    expect(await screen.findByTestId('open-findings-hint')).toHaveTextContent('Batterie erneuern: Hitzeschild lose')
+    fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
+    expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false })
   })
 
   it('shows Ist-Zeit per task and in total', async () => {

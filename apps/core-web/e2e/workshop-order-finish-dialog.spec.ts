@@ -87,7 +87,13 @@ function draftEstimate() {
   }
 }
 
-async function mockOrder(page: Page, options: { clocked?: boolean; withOpenPart?: boolean; estimate?: boolean; noBillable?: boolean; customer?: CustomerKind } = {}) {
+async function mockOrder(page: Page, options: { clocked?: boolean; withOpenPart?: boolean; estimate?: boolean; noBillable?: boolean; customer?: CustomerKind; findingText?: string } = {}) {
+  const findings = options.findingText
+    ? [{ proposal_id: 'p-1', status: 'PENDING', workshop_task_id: 'TASK-1', finding_text: options.findingText, media: [] }]
+    : []
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/mechanic-findings`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: findings }) }),
+  )
   // The order reads as finished once the update went out, so a refetch keeps the end state.
   let finished = false
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
@@ -357,6 +363,25 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
       const label = dialog.locator('label').filter({ hasText: 'Kunde benachrichtigen' })
       expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await testInfo.attach('aut-2624-finish-dialog-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN an open finding is very long THEN the finish dialog scrolls and both buttons stay reachable (AUT-4464)', async ({ page }, testInfo) => {
+      await mockOrder(page, { findingText: 'Hitzeschild am Auspuff lose und klappert bei Fahrt. '.repeat(40) })
+      await openOrder(page)
+      await page.getByRole('checkbox', { name: checkboxName }).click()
+
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByTestId('open-findings-hint')).toContainText('Hitzeschild am Auspuff lose')
+      await expectNoPageScroll(page)
+      const title = dialog.getByRole('heading', { name: 'Auftrag WO-2026-0009 fertigmelden?' })
+      await title.scrollIntoViewIfNeeded()
+      await expect(title).toBeInViewport()
+      for (const name of ['Abbrechen', 'Fertigmelden']) {
+        const button = dialog.getByRole('button', { name })
+        await button.scrollIntoViewIfNeeded()
+        await expect(button).toBeInViewport({ ratio: 1 })
+      }
+      await testInfo.attach('aut-4464-finish-dialog-long-finding-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 
