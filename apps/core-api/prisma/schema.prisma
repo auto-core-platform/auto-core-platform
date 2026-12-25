@@ -321,6 +321,7 @@ model Tenant {
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
   eInvoiceArtifacts EInvoiceArtifact[]
+  vehicle_deposits VehicleDeposit[]
 
   @@map("tenants")
 }
@@ -498,6 +499,8 @@ model User {
   vendorCreditNotesCreated VendorCreditNote[] @relation("VendorCreditNoteCreatedBy")
   creditNoteRequests                CreditNoteRequest[]
   created_write_offs                InvoiceWriteOff[]                   @relation("InvoiceWriteOffCreatedBy")
+  vehicle_deposits_received VehicleDeposit[] @relation("VehicleDepositReceivedBy")
+  vehicle_deposits_resolved VehicleDeposit[] @relation("VehicleDepositResolvedBy")
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -763,6 +766,17 @@ enum PaymentMethod {
   PURCHASE_OFFSET
 }
 
+enum VehicleDepositStatus {
+  /// Paid on a reservation that is still open.
+  HELD
+  /// Credited to the sale invoice as a payment.
+  APPLIED
+  /// Reservation lifted, money paid back.
+  PAID_BACK
+  /// Reservation lifted, money kept as credit of the customer.
+  CUSTOMER_CREDIT
+}
+
 enum FiscalReceiptState {
   PENDING
   UNKNOWN
@@ -957,6 +971,7 @@ model Payment {
   write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, id])
@@ -966,6 +981,43 @@ model Payment {
   @@index([tenant_id, legal_entity_id, bank_export_batch_id])
   @@index([tenant_id, cash_movement_id])
   @@map("payments")
+}
+
+/// AUT-4444: money received as deposit on a vehicle reservation. At most one HELD row per vehicle (partial unique index).
+model VehicleDeposit {
+  id          String               @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  site        Site                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle_id  String
+  vehicle     Vehicle              @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
+  customer_id String
+  customer    Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  amount      Decimal              @db.Decimal(10, 2)
+  /// CASH, CARD or BANK_TRANSFER; NULL only for reservations taken before AUT-4444.
+  method      PaymentMethod?
+  received_on DateTime             @db.Date
+  /// Receipt of an external cash register (cash and card).
+  receipt_number      String?
+  received_by_user_id String?
+  received_by         User?                @relation("VehicleDepositReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  status              VehicleDepositStatus @default(HELD)
+  resolved_at         DateTime?
+  resolved_by_user_id String?
+  resolved_by         User?                @relation("VehicleDepositResolvedBy", fields: [resolved_by_user_id], references: [id], onDelete: SetNull)
+  invoice_id          String?
+  invoice             Invoice?             @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  payment_id          String?
+  payment             Payment?             @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status])
+  @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, customer_id])
+  @@map("vehicle_deposits")
 }
 
 enum InvoiceWriteOffReason {
@@ -1705,6 +1757,7 @@ model Site {
   invoice_write_offs             InvoiceWriteOff[]
   cash_registers CashRegister[]
   eInvoiceDocuments EInvoiceDocument[]
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -3259,6 +3312,7 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   eInvoiceRequirements EInvoiceRecipientRequirement[]
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -3522,6 +3576,7 @@ model Vehicle {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5170,6 +5225,7 @@ model Invoice {
   eInvoiceOverride   InvoiceEInvoiceOverride?
   cash_movement_lines CashMovementLine[]
   eInvoiceDocument   EInvoiceDocument?
+  vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
