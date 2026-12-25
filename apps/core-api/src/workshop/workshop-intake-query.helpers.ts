@@ -186,7 +186,9 @@ export function buildOrderDetailInclude(tenantId: string) {
         line_items: {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
           include: {
-            catalog_item: { select: { unit: true, ean: true } },
+            catalog_item: {
+              select: { unit: true, ean: true, cost_price: true },
+            },
             parts_reservations: buildLineReservationsInclude(tenantId),
           },
         },

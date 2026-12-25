@@ -399,6 +399,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'VehiclePurchaseController.addOpeningPrice': op(
+    'vehicle_purchase.receive',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'VehiclePurchaseController.getReversalStatus': op(
     'vehicle_purchase.reverse',
     ADMINS,

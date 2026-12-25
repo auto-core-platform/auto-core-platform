@@ -7,7 +7,10 @@ import {
 import type { TypstBlock } from '../pdf-typst/typst-document.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { buildStockTransferDocument } from './stock-transfer-document.document.js';
-import type { StockTransferDocumentData } from './stock-transfer-document.html.js';
+import {
+  sortPickLines,
+  type StockTransferDocumentData,
+} from './stock-transfer-document.content.js';
 
 const line = (index: number, binCode: string | null) => ({
   sku: `SKU-${index}`,
@@ -63,6 +66,52 @@ describe('stock transfer documents (Typst)', () => {
     expect(table?.columns.at(-1)?.kind).toBe('checkbox');
     expect(barcode?.value).toBe('UML-2026-0007');
     expect(barcode?.bars).toEqual(code128Bars('UML-2026-0007').bars);
+  });
+
+  it('sorts pick lines by bin, bin-less last, then by part number', () => {
+    expect(
+      sortPickLines([line(2, null), line(3, 'B-01'), line(1, null)]).map(
+        (row) => row.sku,
+      ),
+    ).toEqual(['SKU-3', 'SKU-1', 'SKU-2']);
+  });
+
+  it('writes sites, part number, name, quantity and bin of every line as literal text', () => {
+    const { snapshot } = buildStockTransferDocument(
+      'tenant-a',
+      data({ lines: [{ ...line(1, 'A-07'), name: 'Wischer <b> Öl' }] }),
+      'de',
+    );
+    const blocks = JSON.stringify(snapshot.blocks);
+
+    expect(snapshot.title).toBe('Packzettel Umlagerung UML-2026-0007');
+    expect(blocks).toContain('Wien');
+    expect(blocks).toContain('Graz');
+    expect(blockOf(snapshot.blocks, 'table')?.rows[0]?.cells).toEqual([
+      '1',
+      'SKU-1',
+      'Wischer <b> Öl',
+      '2',
+      'A-07',
+      '',
+    ]);
+  });
+
+  it('keeps the requested line order on the English delivery note', () => {
+    const { snapshot } = buildStockTransferDocument(
+      'tenant-a',
+      data({ kind: 'delivery-note' }),
+      'en',
+    );
+    const table = blockOf(snapshot.blocks, 'table');
+
+    expect(snapshot.title).toBe('Transfer delivery note UML-2026-0007');
+    expect(table?.columns.map((column) => column.label)).toContain('Part no.');
+    expect(table?.rows.map((row) => row.cells[1])).toEqual([
+      'SKU-1',
+      'SKU-2',
+      'SKU-3',
+    ]);
   });
 
   it('leaves the barcode out for a number Code 128 cannot hold', () => {

@@ -20,7 +20,7 @@ import { resolveBrandingSnapshot } from '../invoices/invoice-snapshot-v2.helpers
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { toWarrantyClaimResponse } from './warranty-claim.mapper.js';
-import type { WarrantyClaimPdfContent } from './warranty-claim-pdf.layout.js';
+import type { WarrantyClaimPdfContent } from './warranty-claim-pdf.content.js';
 import {
   clearWarrantyClaimPdfArchiveData,
   isWarrantyClaimPdfArchiveStale,

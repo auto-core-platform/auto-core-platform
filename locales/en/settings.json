@@ -2643,7 +2643,9 @@
         "LABOR_OPERATION": "Labor units and hourly rate: e.g. 8 or 120,00.",
         "VENDOR": "Country: name or code, e.g. Austria or AT. Brands with commas: VW, Audi.",
         "PART": "Amounts: 12,50, 1.200 or 1.234,56. Unit: pcs, l, m, kg, set. Core part: yes/no.",
-        "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY)."
+        "TYRE_SET": "Season: summer, winter, all_season. Rim type: alloy, steel, none. Status: in_storage, returned. Tread depth: e.g. 6,5. DOT: 4 digits (WWYY).",
+        "VEHICLE_STOCK_OPENING": "Kind: USED, NEW, DEMO. Tax: PRIVATE_SELLER, VAT_SHOWN (gross price), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Price 0 = not known yet.",
+        "VEHICLE_STOCK_OPENING_COST": "Cost type: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Amount net, negative for reductions."
       },
       "templateDateFormat": "Date: DD.MM.YYYY or YYYY-MM-DD.",
       "templateFieldsInfo": "Show template fields"
@@ -2841,6 +2843,28 @@
       "rowState": {
         "created": "Created",
         "notCreated": "Not created"
+      },
+      "vehicleStock": {
+        "title": "Cars by kind and tax case",
+        "count_one": "{{count}} car",
+        "count_other": "{{count}} cars",
+        "purchase": "Price {{value}}",
+        "net": "Net value {{value}}",
+        "withoutPrice": "{{value}} without price",
+        "checkCars": "No price: check that these cars are there",
+        "car": "{{id}} · VIN {{vin}} · {{days}} days",
+        "roles": {
+          "USED": "Used car",
+          "NEW": "New car",
+          "DEMO": "Demo car"
+        },
+        "bases": {
+          "PRIVATE_SELLER": "Private seller",
+          "VAT_SHOWN": "VAT shown",
+          "DEALER_MARGIN": "Dealer margin scheme",
+          "EXEMPT_NO_VAT": "No VAT (exempt)",
+          "EU_TAX_FREE": "Tax-free EU"
+        }
       }
     },
     "openItems": {

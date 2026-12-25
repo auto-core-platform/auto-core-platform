@@ -32,6 +32,8 @@ export interface TaskLineItemInput {
   catalogItemId?: string | null
   standardFeeId?: string | null
   standardFeeAuto?: boolean
+  /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
+  packageVersionId?: string | null
   taxRate?: number
   taxReason?: string | null
   partExecutionStatus?: string | null
@@ -56,6 +58,7 @@ export function buildUiLineItems(
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    packageVersionId: item.packageVersionId,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,

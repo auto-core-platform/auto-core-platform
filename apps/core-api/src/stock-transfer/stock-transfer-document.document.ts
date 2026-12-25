@@ -11,7 +11,7 @@ import {
   sortPickLines,
   stockTransferDocumentTitle,
   type StockTransferDocumentData,
-} from './stock-transfer-document.html.js';
+} from './stock-transfer-document.content.js';
 
 export function buildStockTransferDocument(
   tenantId: string,

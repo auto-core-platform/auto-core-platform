@@ -18,7 +18,7 @@ import {
   type TyreReceiptData,
   type TyreReceiptTenantTexts,
   type Translate,
-} from './tyre-receipt.html.js';
+} from './tyre-receipt.content.js';
 
 export type TyreReceiptDocumentOptions = {
   documentLocale: DisplayLanguage;

@@ -321,6 +321,7 @@ export class VehicleSaleFinalizeService {
       legalEntityId: prepared.ownership.legalEntityId,
       customer: posted.customer,
       supplyDate: prepared.supplyTo,
+      taxMode: prepared.snapshot.tax_mode,
     });
     const invoiceNumber = await assignInvoiceNumber(
       tx,

@@ -71,6 +71,8 @@ describe('import entity type registry', () => {
       ImportEntityType.SUPPLIER_PRICE_LIST,
       ImportEntityType.TYRE_SET,
       ImportEntityType.VEHICLE,
+      ImportEntityType.VEHICLE_STOCK_OPENING,
+      ImportEntityType.VEHICLE_STOCK_OPENING_COST,
       ImportEntityType.VENDOR,
     ]);
     expect(wizardTypes.indexOf(ImportEntityType.VENDOR)).toBeLessThan(

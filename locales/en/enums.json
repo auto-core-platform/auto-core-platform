@@ -238,7 +238,9 @@
     "LEGACY_SERVICE_ORDER": "Legacy service orders",
     "OPEN_WORKSHOP_ORDER": "Open workshop orders",
     "VEHICLE_NOTICE": "Vehicle notices",
-    "STOCK_OPENING_BALANCE": "Opening stock"
+    "STOCK_OPENING_BALANCE": "Opening stock",
+    "VEHICLE_STOCK_OPENING": "Vehicle stock (opening)",
+    "VEHICLE_STOCK_OPENING_COST": "Vehicle stock costs (opening)"
   },
   "importField": {
     "legacyOpenItem": {
@@ -372,6 +374,27 @@
       "superseded_by_external_id": "Superseded by",
       "core_charge_net": "Core charge (net)",
       "is_core_part": "Core part"
+    },
+    "vehicleStockOpening": {
+      "external_id": "Stock row ID",
+      "vehicle_external_id": "Vehicle ID",
+      "site_code": "Site code",
+      "location_code": "Parking spot code",
+      "inventory_role": "Vehicle kind",
+      "tax_basis": "Tax case",
+      "received_on": "Receipt date",
+      "purchase_price": "Purchase price",
+      "seller_vendor_external_id": "Supplier ID",
+      "seller_customer_external_id": "Customer ID",
+      "seller_invoice_number": "Seller's invoice number"
+    },
+    "vehicleStockOpeningCost": {
+      "external_id": "Cost row ID",
+      "opening_external_id": "Stock row ID",
+      "posting_date": "Posting date",
+      "amount": "Net amount",
+      "cost_category": "Cost type",
+      "notes": "Note"
     }
   },
   "documentBrandAssetState": {

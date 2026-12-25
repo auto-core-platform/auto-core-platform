@@ -210,6 +210,12 @@
       "field_issues"
     ]
   },
+  "STAGING_TOTE_NONE_FREE": {
+    "en": "No staging tote is free. Empty one first.",
+    "de": "Kein Behälter ist frei. Bitte zuerst einen leeren.",
+    "public": true,
+    "params": []
+  },
   "STAGING_TOTE_OCCUPIED": {
     "en": "Staging tote occupied.",
     "de": "Der Behälter ist bereits von einem anderen Auftrag belegt. Bitte einen anderen wählen.",
@@ -550,6 +556,11 @@
     "de": "Rückrufnummer, Freigabegrenze, Kilometer und Tank bitte getrennt ändern.",
     "public": true,
     "note": "AUT-3909: intake values are changed on the order; the field shows both."
+  },
+  "WORKSHOP_ORDER_NO_BILLABLE_LINES": {
+    "en": "This order has no line to invoice. Add a line first.",
+    "de": "Der Auftrag hat keine Position zum Verrechnen. Zuerst eine Position anlegen.",
+    "public": true
   },
   "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
     "en": "Nothing new to invoice. Add a new line for extra parts or hours.",

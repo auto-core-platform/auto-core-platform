@@ -59,6 +59,7 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
       updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }),
     },
     vehicle: { updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }) },
+    $queryRaw: jest.fn<AnyFn>().mockResolvedValue([]),
     vehicleLedgerEntry: {
       findFirst: jest.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
     },
@@ -74,6 +75,11 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
   const audit = {
     recordTenantMutation: jest.fn<AnyFn>().mockResolvedValue(undefined),
   };
+  const afterCommit = jest.fn<AnyFn>().mockResolvedValue(undefined);
+  const tradeInReturn = {
+    describe: jest.fn<AnyFn>().mockResolvedValue(null),
+    returnCarTx: jest.fn<AnyFn>().mockResolvedValue(afterCommit),
+  };
   const service = new VehicleSaleReversalService(
     prisma as never,
     { getTenantId: jest.fn<AnyFn>().mockResolvedValue('tenant-1') } as never,
@@ -83,8 +89,9 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
     ledger as never,
     audit as never,
     { getSource: () => 'API' } as never,
+    tradeInReturn as never,
   );
-  return { service, tx, ledger, audit };
+  return { service, tx, ledger, audit, tradeInReturn, afterCommit };
 }
 
 describe('VehicleSaleReversalService (AUT-2946)', () => {
@@ -205,11 +212,6 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
       'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED',
     ],
     [
-      'trade-in',
-      { trade_in_purchase_id: 'purchase-1' },
-      'VEHICLE_SALE_REVERSAL_TRADE_IN',
-    ],
-    [
       'already reversed',
       { status: VehicleSaleStatus.REVERSED },
       'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
@@ -246,5 +248,39 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
     await expect(service.reverse('sale-1')).rejects.toBeInstanceOf(
       ConflictException,
     );
+  });
+
+  it('AUT-4418: keeps the trade-in by default and touches nothing of it', async () => {
+    const { service, tradeInReturn, audit } = setup(
+      buildSale({ trade_in_purchase_id: 'purchase-1' }),
+    );
+    await service.reverse('sale-1');
+    expect(tradeInReturn.returnCarTx).not.toHaveBeenCalled();
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        after: expect.objectContaining({ trade_in: 'KEEP' }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('AUT-4418: returns the trade-in car in the same transaction, then runs the follow-up', async () => {
+    const { service, tx, tradeInReturn, afterCommit } = setup(
+      buildSale({ trade_in_purchase_id: 'purchase-1' }),
+    );
+    await service.reverse('sale-1', 'RETURN');
+    expect(tradeInReturn.returnCarTx).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ trade_in_purchase_id: 'purchase-1' }),
+      'tenant-1',
+      ['site-1'],
+    );
+    expect(afterCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUT-4418: ignores RETURN on a sale without trade-in', async () => {
+    const { service, tradeInReturn } = setup(buildSale());
+    await service.reverse('sale-1', 'RETURN');
+    expect(tradeInReturn.returnCarTx).not.toHaveBeenCalled();
   });
 });

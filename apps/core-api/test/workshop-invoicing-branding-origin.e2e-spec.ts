@@ -3,8 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { RksvMode } from '@prisma/client';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { escapeHtml } from '../src/common/pdf/pdf-layout.js';
-import { buildInvoiceHtmlDocumentForSnapshot } from '../src/invoices/invoice-pdf-localized.layout.js';
+import { invoiceText } from '../src/invoices/invoice-pdf.spec.support.js';
 import { toRenderableInvoiceSnapshot } from '../src/invoices/invoice-snapshot-render.adapter.js';
 import {
   confirmDocumentBrandTheme,
@@ -186,7 +185,9 @@ describe('Workshop Invoicing (e2e)', () => {
       expect(issueRes.body.status).toBe('ISSUED');
       expect(issueRes.body.draft_number).toBe(invoiceRes.body.draft_number);
       expect(issueRes.body.invoice_number).toMatch(/^RE-\d{4}-\d{4,}$/);
-      expect(issueRes.body.invoice_number).not.toBe(invoiceRes.body.draft_number);
+      expect(issueRes.body.invoice_number).not.toBe(
+        invoiceRes.body.draft_number,
+      );
       for (const privateField of [
         'snapshot',
         'pdf_archive_bucket',
@@ -328,7 +329,9 @@ describe('Workshop Invoicing (e2e)', () => {
       .expect(200);
 
     await api
-      .patch(`/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`)
+      .patch(
+        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`,
+      )
       .set('Authorization', `Bearer ${authToken}`)
       .send({ status: 'DONE' })
       .expect(200);
@@ -373,18 +376,10 @@ describe('Workshop Invoicing (e2e)', () => {
     if (!renderable) {
       throw new Error('Expected renderable invoice snapshot');
     }
-    const formatDate = (value: string | Date) =>
-      new Date(value).toLocaleDateString('de-DE');
-    const pdfHtml = buildInvoiceHtmlDocumentForSnapshot(
-      renderable,
-      invoice.invoice_number ?? 'RE-TEST',
-      escapeHtml,
-      formatDate,
-      null,
-    );
-    expect(pdfHtml).toContain('39,55');
-    expect(pdfHtml).toContain('7,91');
-    expect(pdfHtml).toContain('47,46');
+    const printed = invoiceText(renderable);
+    expect(printed).toContain('39,55');
+    expect(printed).toContain('7,91');
+    expect(printed).toContain('47,46');
   });
 
   it('Scenario 5: settling issued multi-line decimal workshop invoice succeeds without 422 SETTLEMENT_AMOUNT_MISMATCH and payment == snapshot gross', async () => {
@@ -466,7 +461,9 @@ describe('Workshop Invoicing (e2e)', () => {
       .expect(200);
 
     await api
-      .patch(`/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`)
+      .patch(
+        `/api/workshop/orders/${orderRes.body.id}/tasks/${taskRes.body.id}`,
+      )
       .set('Authorization', `Bearer ${authToken}`)
       .send({ status: 'DONE' })
       .expect(200);
@@ -555,18 +552,10 @@ describe('Workshop Invoicing (e2e)', () => {
     if (!renderable) {
       throw new Error('Expected renderable invoice snapshot');
     }
-    const formatDate = (value: string | Date) =>
-      new Date(value).toLocaleDateString('de-DE');
-    const pdfHtml = buildInvoiceHtmlDocumentForSnapshot(
-      renderable,
-      invoice.invoice_number ?? 'RE-TEST',
-      escapeHtml,
-      formatDate,
-      null,
-    );
-    expect(pdfHtml).toContain('234,00');
-    expect(pdfHtml).toContain('46,80');
-    expect(pdfHtml).toContain('280,80');
+    const printed = invoiceText(renderable);
+    expect(printed).toContain('234,00');
+    expect(printed).toContain('46,80');
+    expect(printed).toContain('280,80');
 
     const settleRes = await api
       .post(`/api/invoices/${draftRes.body.id}/settlement`)

@@ -463,6 +463,11 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
   });
 
   it('lets accounting export, list and download, and keeps sales and tech out (AUT-2909)', async () => {
+    // Its own allocation: without one there is nothing new to export (409).
+    const invoice = await fixture.invoice('RE-ACC-1');
+    const transfer = await fixture.transfer('RE-ACC-1');
+    await confirm(transfer.id, invoice.id).expect(200);
+
     const batch = await exportBatch(accounting).expect(200);
     created.push(batch.body.id);
     const listed = await history(entity(), '', accounting).expect(200);

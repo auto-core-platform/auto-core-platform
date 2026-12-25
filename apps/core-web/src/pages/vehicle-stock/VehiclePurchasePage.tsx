@@ -45,6 +45,7 @@ import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
+import { PurchaseOpeningSection } from './PurchaseOpeningSection'
 import { PurchaseTaxSection } from './PurchaseTaxSection'
 import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
@@ -122,11 +123,22 @@ function correctionDraft(
   payload: CreateVehiclePurchaseInput | null,
   existing: ExistingVehiclePurchase | undefined,
 ): CreateVehiclePurchaseInput | null {
-  if (!payload) return null
+  // A new draft cannot replace an opening-balance car.
+  if (!payload || existing?.acquisition_kind === 'OPENING_BALANCE') return null
   return {
     ...payload,
     engine_code: existing?.engine_code ?? undefined,
     location_id: existing?.location_id ?? undefined,
+  }
+}
+
+/** An imported car can lack a VIN, and year 0 means the model year is unknown (AUT-4384). */
+function identityFromExisting(existing: ExistingVehiclePurchase) {
+  return {
+    vin: existing.vin ?? '',
+    make: existing.make,
+    model: existing.model,
+    year: existing.year > 0 ? String(existing.year) : '',
   }
 }
 
@@ -135,10 +147,7 @@ function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): Purch
     seller_type: existing.seller_type,
     vendor_id: existing.vendor_id ?? '',
     customer_id: existing.customer_id ?? '',
-    vin: existing.vin,
-    make: existing.make,
-    model: existing.model,
-    year: String(existing.year),
+    ...identityFromExisting(existing),
     plate: existing.plate ?? '',
     color: existing.color ?? '',
     mileage: existing.mileage != null ? String(existing.mileage) : '',
@@ -317,6 +326,8 @@ export default function VehiclePurchasePage() {
       />
 
       <PurchaseMissingHint hint={missingHint} />
+
+      <PurchaseOpeningSection purchase={existing} />
 
       <PurchaseReversalPanel purchaseId={purchaseId} purchase={existing} draft={correctionDraft(payload, existing)} />
 

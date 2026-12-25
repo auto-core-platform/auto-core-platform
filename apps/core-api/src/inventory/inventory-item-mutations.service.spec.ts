@@ -841,6 +841,68 @@ describe('InventoryItemMutationsService', () => {
     });
   });
 
+  describe('revision check (AUT-4435)', () => {
+    const dto = { sku: 'OLD', name: 'New', cost_price: 1, retail_price: 2 };
+    const noRow = () =>
+      new Prisma.PrismaClientKnownRequestError('No record found', {
+        code: 'P2025',
+        clientVersion: 'test',
+      });
+
+    beforeEach(() => {
+      prisma.catalogItem.findFirst.mockResolvedValueOnce({
+        id: 'item-1',
+        ...dto,
+      });
+      prisma.catalogItem.findMany.mockResolvedValueOnce([]);
+      tx.catalogItem.update.mockResolvedValue({
+        id: 'item-1',
+        ...dto,
+        revision: BigInt(8),
+        unit: 'pcs',
+      });
+    });
+
+    it('WHEN a revision is sent THEN the write itself is limited to it', async () => {
+      await service.updateItem('item-1', { ...dto, revision: 7 });
+
+      expect(tx.catalogItem.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'item-1', tenant_id: 'tenant-1', revision: BigInt(7) },
+        }),
+      );
+    });
+
+    it('WHEN no revision is sent THEN the write is not limited', async () => {
+      await service.updateItem('item-1', dto);
+
+      expect(tx.catalogItem.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'item-1', tenant_id: 'tenant-1' },
+        }),
+      );
+    });
+
+    it('WHEN the revision is outdated THEN 409 CATALOG_ITEM_CHANGED and no audit entry', async () => {
+      tx.catalogItem.update.mockRejectedValueOnce(noRow());
+
+      await expect(
+        service.updateItem('item-1', { ...dto, revision: 7 }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'CATALOG_ITEM_CHANGED' },
+      });
+      expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+    });
+
+    it('WHEN the write fails without a revision THEN the error stays as it is', async () => {
+      const error = noRow();
+      tx.catalogItem.update.mockRejectedValueOnce(error);
+
+      await expect(service.updateItem('item-1', dto)).rejects.toBe(error);
+    });
+  });
+
   it('rejects an edit to a SKU that differs only by case from another item (AUT-1461)', async () => {
     prisma.catalogItem.findFirst.mockResolvedValueOnce({
       id: 'item-1',

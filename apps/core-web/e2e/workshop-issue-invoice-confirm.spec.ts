@@ -38,6 +38,10 @@ interface CheckoutMockOptions {
   /** Receives the body of each discount PATCH; the answer takes `discountDelayMs`. */
   discountRequests?: unknown[]
   discountDelayMs?: number
+  /** The completed order has no invoice and no task yet. */
+  emptyOrder?: boolean
+  /** Lines of the draft. */
+  items?: Array<Record<string, unknown> & { id: string }>
   /** Loaner of the order, shown by the order endpoint. */
   loanerBooking?: Record<string, unknown>
 }
@@ -68,7 +72,7 @@ async function mockOrderAndInvoice(
       status: 'COMPLETED',
       ...(options.withTask ? { tasks: [checkoutTask('T1', 'Batterie testen', 'DONE')] } : {}),
     }),
-    invoice: { id: invoiceId },
+    ...(options.emptyOrder ? { tasks: [] } : { invoice: { id: invoiceId } }),
     loanerBooking: options.loanerBooking ?? null,
   }
   if (options.blockReason) {
@@ -85,9 +89,9 @@ async function mockOrderAndInvoice(
     status: 'DRAFT',
     invoice_number: null,
     draft_number: totals.draftNumber ?? 'RE-D-2024',
-    items: options.withTask
+    items: options.items ?? (options.withTask
       ? [{ id: 'inv-item-T1', workshop_task_line_item_id: 'l-T1', description: 'Batterie testen', quantity: '1', unit_price: '50', tax_rate: '20', line_total: '50' }]
-      : [],
+      : []),
     customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
     total_net: totals.net,
     total_tax: totals.tax,
@@ -387,5 +391,44 @@ test.describe('Rechnung ausstellen: erster Klick (AUT-2641)', () => {
 
     await expect(page.getByText('Kunde gesperrt: Offene Mahnung')).toBeVisible()
     await testInfo.attach('workshop-issue-customer-blocked-toast-de-1280', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+})
+
+test.describe('Rechnung über € 0,00 und Auftrag ohne Positionen (AUT-4066)', () => {
+  test('WHEN the total is € 0,00 THEN the line is listed and issuing needs its own confirmation (375px)', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    const errors = flowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOrderAndInvoice(page, issueRequests, { net: '0.00', tax: '0.00', gross: '0.00' }, {
+      items: [{ id: 'inv-item-free', description: 'Kulanzprüfung', quantity: '1', unit_price: '0.00', tax_rate: '20' }],
+    })
+    const { dialog, copy } = await openIssueDialog(page, 'de')
+    const confirm = dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true })
+
+    await expect(dialog.getByTestId('issue-confirm-unpriced-lines')).toContainText('Kulanzprüfung')
+    await expect(confirm).toBeDisabled()
+    await expect(dialog.getByText(copy.issueConfirm.zeroTotalMissing)).toBeVisible()
+    expect(await pageOverflow(page)).toBe(0)
+    await testInfo.attach('aut-4066-zero-invoice-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByText(copy.issueConfirm.zeroTotal).click()
+    await confirm.click()
+    await expect.poll(() => issueRequests).toEqual(['PATCH'])
+    expect(errors()).toEqual([])
+  })
+
+  test('WHEN a completed order has no line THEN the draft button is locked with its reason (375px)', async ({ page }, testInfo) => {
+    const errors = flowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOrderAndInvoice(page, [], defaultTotals, { emptyOrder: true })
+    await new AutoCorePage(page, deWorkshop.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
+    await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
+
+    const create = page.getByRole('button', { name: deWorkshop.checkoutSummary.createDraft, exact: true })
+    await expect(create).toBeDisabled()
+    await expect(create).toHaveAccessibleDescription(deWorkshop.checkoutSummary.draftDisabledNoLines)
+    await create.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4066-empty-order-draft-locked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors()).toEqual([])
   })
 })

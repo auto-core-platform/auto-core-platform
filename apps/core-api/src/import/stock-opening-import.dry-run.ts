@@ -1,17 +1,9 @@
 import { normalizeLocationCode } from '../inventory/location-mutation.helpers.js';
-import {
-  ImportEntityType,
-  ImportRowAction,
-  TransactionType,
-} from '@prisma/client';
+import { ImportEntityType, TransactionType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { sliceDryRunRows } from './import-dry-run-slice.util.js';
 import { cell, loadImportMappingRows } from './canonical-csv-cell.util.js';
 import type { ParsedCsv } from './csv-parse.util.js';
-import {
-  guardDryRunGroupCap,
-  oversizedRowNosFromParsedCsv,
-} from './import-dry-run-group-limit.js';
-import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
 import type { DryRunRowResult } from './import.types.js';
 import {
@@ -276,40 +268,13 @@ export async function planStockOpeningDryRun(
   input: ImportDryRunInput,
   parsed: ParsedCsv,
 ): Promise<DryRunRowResult[]> {
-  const oversized = oversizedRowNosFromParsedCsv(
-    parsed,
-    input.mapping,
-    ImportEntityType.STOCK_OPENING_BALANCE,
-    input.planBudget,
-  );
-  const slice: Array<{ rowNo: number; record: Record<string, string> }> = [];
-  planParsedCsvRowsWithBudget(parsed, input.planBudget, (rowNo, record) => {
-    slice.push({ rowNo, record });
-    return placeholder(rowNo);
-  });
-  const ctx = await loadContext(
-    prisma,
+  const rows = sliceDryRunRows(
     input,
-    slice.map((entry) => entry.record),
+    parsed,
+    ImportEntityType.STOCK_OPENING_BALANCE,
   );
-  return slice.map(({ rowNo, record }) =>
-    guardDryRunGroupCap(
-      oversized,
-      rowNo,
-      record[input.mapping.external_id ?? ''] ?? null,
-      () => planStockOpeningRow(rowNo, record, input.mapping, ctx),
-    ),
+  const ctx = await loadContext(prisma, input, rows.records);
+  return rows.plan((rowNo, record) =>
+    planStockOpeningRow(rowNo, record, input.mapping, ctx),
   );
-}
-
-function placeholder(rowNo: number): DryRunRowResult {
-  return {
-    row_no: rowNo,
-    external_id: null,
-    action: ImportRowAction.SKIP,
-    entity_id: null,
-    errors: [],
-    warnings: [],
-    normalized: null,
-  };
 }

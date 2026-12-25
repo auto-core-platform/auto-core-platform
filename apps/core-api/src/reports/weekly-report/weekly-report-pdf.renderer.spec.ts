@@ -5,6 +5,7 @@ import {
 } from '../../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
 import type { WeeklyReportData } from './weekly-report-data.service.js';
+import { buildWeeklyReportDocument } from './weekly-report-pdf.document.js';
 import { countPdfPages } from './weekly-report-format.util.js';
 import { WeeklyReportPdfRenderer } from './weekly-report-pdf.renderer.js';
 
@@ -80,6 +81,28 @@ describe('WeeklyReportPdfRenderer', () => {
     }
     expect(pages[0]?.images).toBe(1);
     expect(countPdfPages(pdf)).toBe(pages.length);
+  });
+
+  it('prints the current revenue group names and "Ohne Erlösgruppe" like the revenue report (AUT-2595)', () => {
+    const amounts = { net: '100.00', vat: '20.00', gross: '120.00' };
+    const { snapshot } = buildWeeklyReportDocument(
+      'tenant-a',
+      report({
+        revenue: {
+          ...report().revenue,
+          by_revenue_group: [
+            { revenue_group_id: 4, name: 'Arbeit 20%', ...amounts },
+            { revenue_group_id: null, name: 'Ohne Erlösgruppe', ...amounts },
+          ],
+        } as unknown as WeeklyReportData['revenue'],
+      }),
+      new Date('2026-03-09T08:00:00.000Z'),
+    );
+    const blocks = JSON.stringify(snapshot.blocks);
+
+    expect(blocks).toContain('"Arbeit 20%"');
+    expect(blocks).toContain('"Ohne Erlösgruppe"');
+    expect(blocks).not.toContain('"Other"');
   });
 
   it('says so for every empty list', async () => {

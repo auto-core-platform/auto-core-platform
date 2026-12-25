@@ -793,6 +793,23 @@ describe('invoice-creation.helpers', () => {
       ).toThrow(BadRequestException);
     });
 
+    it('names an order without lines with its own code (AUT-4066)', () => {
+      expect(() =>
+        buildDraftInvoiceLinesFromOrder(
+          { tasks: [] },
+          'tenant-1',
+          null,
+          AT_LINE_TAX,
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'WORKSHOP_ORDER_NO_BILLABLE_LINES',
+          }),
+        }),
+      );
+    });
+
     it('throws BadRequestException when all line items are CANCELLED', () => {
       expect(() =>
         buildDraftInvoiceLinesFromOrder(

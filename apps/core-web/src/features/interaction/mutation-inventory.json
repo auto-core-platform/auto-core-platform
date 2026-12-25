@@ -567,6 +567,12 @@
       "serverConfirmedReason": "Cancelling a received purchase posts a counter entry, removes the vehicle from stock and checks the lock date."
     },
     {
+      "operationId": "vehicle-stock.purchase.opening-price",
+      "owningHook": "useAddVehiclePurchasePrice",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Adding the price books the purchase into the vehicle ledger and can be done once; the server checks the cost basis."
+    },
+    {
       "operationId": "vehicle-stock.purchase.receive",
       "owningHook": "useReceiveVehiclePurchase",
       "classification": "server-confirmed",

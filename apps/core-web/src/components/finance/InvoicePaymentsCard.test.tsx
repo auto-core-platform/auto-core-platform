@@ -100,6 +100,13 @@ describe('trade-in part payment in the payments card (AUT-3583)', () => {
     expect(within(row).getByText(/7\.500,00/)).toBeInTheDocument()
     expect(screen.queryByTestId('reverse-transfer')).not.toBeInTheDocument()
   })
+
+  it('AUT-4418: shows a returned trade-in as reversed, without a reason text', () => {
+    card(withPayments([manual({ id: 't1', method: 'TRADE_IN_OFFSET', status: 'REVERSED', manual: false, reference: null, reversalReason: null })]))
+    const [row] = screen.getAllByTestId('invoice-payment-row')
+    expect(within(row).getByText(deFinance.settlement.payments.reversed)).toBeInTheDocument()
+    expect(row).not.toHaveTextContent(deFinance.settlement.payments.reversalReason.replace('{{reason}}', '').trim())
+  })
 })
 
 describe('manual transfer in the payments card (AUT-2640)', () => {

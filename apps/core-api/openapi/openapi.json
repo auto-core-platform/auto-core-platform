@@ -18981,6 +18981,39 @@
         ]
       }
     },
+    "/api/vehicle-purchases/{id}/opening-price": {
+      "post": {
+        "operationId": "VehiclePurchaseController_addOpeningPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddVehiclePurchasePriceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
     "/api/vehicle-purchases/{id}/tax-basis": {
       "post": {
         "operationId": "VehiclePurchaseController_confirmTaxBasis",
@@ -19327,6 +19360,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseVehicleSaleDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -32500,6 +32543,8 @@
                       "VENDOR",
                       "PART",
                       "STOCK_OPENING_BALANCE",
+                      "VEHICLE_STOCK_OPENING",
+                      "VEHICLE_STOCK_OPENING_COST",
                       "TYRE_SET",
                       "LEGACY_OPEN_ITEM"
                     ]
@@ -32563,6 +32608,8 @@
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
+                "VEHICLE_STOCK_OPENING",
+                "VEHICLE_STOCK_OPENING_COST",
                 "TYRE_SET",
                 "LEGACY_OPEN_ITEM"
               ],
@@ -32729,6 +32776,8 @@
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
+                "VEHICLE_STOCK_OPENING",
+                "VEHICLE_STOCK_OPENING_COST",
                 "TYRE_SET",
                 "LEGACY_OPEN_ITEM"
               ],
@@ -41101,6 +41150,10 @@
             "type": "integer",
             "nullable": true,
             "description": "Revenue group of the tenant; omitted keeps the current group, null clears it."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values."
           }
         },
         "required": [
@@ -61928,6 +61981,10 @@
           "unitPrice": {
             "type": "number"
           },
+          "belowCost": {
+            "type": "boolean",
+            "description": "Set when the unit price is above 0 but below the purchase price (AUT-4066)."
+          },
           "grossUnitPrice": {
             "type": "number",
             "nullable": true
@@ -68838,6 +68895,18 @@
           "purchase_price"
         ]
       },
+      "AddVehiclePurchasePriceDto": {
+        "type": "object",
+        "properties": {
+          "purchase_price": {
+            "type": "number",
+            "description": "Purchase price in EUR (two decimals), with the same meaning as on a normal purchase."
+          }
+        },
+        "required": [
+          "purchase_price"
+        ]
+      },
       "PatchVehiclePurchaseDto": {
         "type": "object",
         "properties": {
@@ -69003,6 +69072,8 @@
               "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
               "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
               "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST",
+              "VEHICLE_PURCHASE_REVERSAL_MOVED",
               "FISCAL_PERIOD_LOCKED"
             ],
             "nullable": true
@@ -69221,6 +69292,30 @@
           "REVERSED"
         ]
       },
+      "VehicleSaleTradeInReturnDto": {
+        "type": "object",
+        "properties": {
+          "vehicleLabel": {
+            "type": "string"
+          },
+          "returnBlockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED",
+              "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
+              "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
+              "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "FISCAL_PERIOD_LOCKED",
+              "VEHICLE_SALE_TRADE_IN_CREDIT_USED"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "vehicleLabel",
+          "returnBlockedCode"
+        ]
+      },
       "VehicleSaleReversalStatusDto": {
         "type": "object",
         "properties": {
@@ -69248,11 +69343,19 @@
             "enum": [
               "VEHICLE_SALE_REVERSAL_NOT_INVOICED",
               "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED",
-              "VEHICLE_SALE_REVERSAL_TRADE_IN",
               "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK",
               "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD"
             ],
             "nullable": true
+          },
+          "tradeIn": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleTradeInReturnDto"
+              }
+            ]
           }
         },
         "required": [
@@ -69261,8 +69364,23 @@
           "vehicleId",
           "status",
           "eligible",
-          "blockedCode"
+          "blockedCode",
+          "tradeIn"
         ]
+      },
+      "ReverseVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "trade_in": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "RETURN"
+            ],
+            "default": "KEEP",
+            "description": "What happens to the traded-in car; ignored without a trade-in (AUT-4418)."
+          }
+        }
       },
       "UpsertVehicleSaleTradeInDto": {
         "type": "object",
@@ -70326,7 +70444,7 @@
           "expectedLocationId"
         ]
       },
-      "VehicleCostCategory": {
+      "BookableVehicleCostCategory": {
         "type": "string",
         "enum": [
           "PAINT",
@@ -70346,7 +70464,7 @@
           "category": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/VehicleCostCategory"
+                "$ref": "#/components/schemas/BookableVehicleCostCategory"
               }
             ]
           },
@@ -85221,7 +85339,9 @@
           "VEHICLE_NOTICE",
           "LABOR_STANDARD_TIME",
           "LABOR_PRICE_GROUP",
-          "LABOR_PACKAGE"
+          "LABOR_PACKAGE",
+          "VEHICLE_STOCK_OPENING",
+          "VEHICLE_STOCK_OPENING_COST"
         ]
       },
       "ImportJobStatus": {
@@ -85421,6 +85541,86 @@
           "orders"
         ]
       },
+      "ImportVehicleStockGroupDto": {
+        "type": "object",
+        "properties": {
+          "site_code": {
+            "type": "string"
+          },
+          "inventory_role": {
+            "type": "string",
+            "description": "USED, NEW or DEMO."
+          },
+          "tax_basis": {
+            "type": "string",
+            "description": "Tax basis of the purchase."
+          },
+          "count": {
+            "type": "number"
+          },
+          "purchase_price": {
+            "type": "string",
+            "description": "Purchase price as in the file (two decimals)."
+          },
+          "net_value": {
+            "type": "string",
+            "description": "Price without deductible VAT plus cost rows (two decimals)."
+          },
+          "without_price": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "site_code",
+          "inventory_role",
+          "tax_basis",
+          "count",
+          "purchase_price",
+          "net_value",
+          "without_price"
+        ]
+      },
+      "ImportVehicleStockCarDto": {
+        "type": "object",
+        "properties": {
+          "external_id": {
+            "type": "string"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "days_in_stock": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "external_id",
+          "vin",
+          "days_in_stock"
+        ]
+      },
+      "ImportVehicleStockTotalsDto": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportVehicleStockGroupDto"
+            }
+          },
+          "cars_without_price": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportVehicleStockCarDto"
+            }
+          }
+        },
+        "required": [
+          "groups",
+          "cars_without_price"
+        ]
+      },
       "ImportOpenItemsComparisonDto": {
         "type": "object",
         "properties": {
@@ -85529,6 +85729,9 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "vehicle_stock": {
+            "$ref": "#/components/schemas/ImportVehicleStockTotalsDto"
           },
           "open_items_comparison": {
             "$ref": "#/components/schemas/ImportOpenItemsComparisonDto"
@@ -86034,6 +86237,8 @@
           "VENDOR",
           "PART",
           "STOCK_OPENING_BALANCE",
+          "VEHICLE_STOCK_OPENING",
+          "VEHICLE_STOCK_OPENING_COST",
           "TYRE_SET",
           "LEGACY_OPEN_ITEM"
         ]
@@ -86232,6 +86437,30 @@
                   "bin_code",
                   "quantity",
                   "unit_cost"
+                ]
+              },
+              {
+                "entity_type": "VEHICLE_STOCK_OPENING",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "vehicle_external_id",
+                  "site_code",
+                  "inventory_role",
+                  "tax_basis",
+                  "received_on",
+                  "purchase_price"
+                ]
+              },
+              {
+                "entity_type": "VEHICLE_STOCK_OPENING_COST",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "opening_external_id",
+                  "posting_date",
+                  "amount",
+                  "cost_category"
                 ]
               },
               {

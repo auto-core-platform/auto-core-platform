@@ -293,7 +293,8 @@ export type VehicleLedgerEntry = {
   vehicle_sale_id?: string | null
   workshop_order_id?: string | null
   /** Set on externally booked cost (AUT-1706). */
-  cost_category?: VehicleCostCategory | null
+  /** Depreciation and bonus come only from the opening import. */
+  cost_category?: VehicleCostCategory | 'DEPRECIATION' | 'BONUS' | null
   supplier?: string | null
   document_reference?: string | null
   /** Set on the entry that cancels another one. */
@@ -388,7 +389,9 @@ export type VehiclePurchase = {
   tax_basis?: VehiclePurchaseTaxBasis | null
   seller_invoice_number?: string | null
   inventory_role?: 'USED' | 'NEW' | 'DEMO'
-  acquisition_kind?: 'DIRECT' | 'TRADE_IN'
+  acquisition_kind?: 'DIRECT' | 'TRADE_IN' | 'OPENING_BALANCE'
+  /** Set on an opening-balance purchase that the import wrote. */
+  opening_import?: { job_id: string; file_name: string; applied_at: string | null } | null
   location_id: string | null
   vehicle_id: string | null
   customer?: {
@@ -785,6 +788,25 @@ export function useReceiveVehiclePurchase() {
   })
 }
 
+export function useAddVehiclePurchasePrice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'purchase', 'opening-price'],
+    mutationFn: async ({ id, purchasePrice }: { id: string; purchasePrice: number }) => {
+      const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/opening-price`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purchase_price: purchasePrice }),
+      })
+      if (!response.ok) await parseError(response, 'Failed to add the purchase price')
+      return response.json() as Promise<{ id: string; purchase_price: string }>
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
+    },
+  })
+}
+
 /** AUT-3579: answers the tax case of a stored purchase that has none yet (old stock, trade-in). */
 export function useConfirmVehiclePurchaseTax() {
   const queryClient = useQueryClient()
@@ -935,6 +957,9 @@ export function useUpdateVehicleSale() {
 
 export type VehicleSaleReversalStatus = components['schemas']['VehicleSaleReversalStatusDto']
 
+/** What happens to the traded-in car when a sale is taken back (AUT-4418). */
+export type VehicleSaleTradeInChoice = NonNullable<components['schemas']['ReverseVehicleSaleDto']['trade_in']>
+
 /** Whether a sale may be taken back into stock after a full credit note (AUT-2946). */
 export function useVehicleSaleReversal(saleId: string | null | undefined, enabled = true) {
   return useQuery<VehicleSaleReversalStatus>({
@@ -952,8 +977,12 @@ export function useReverseVehicleSale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'reverse'],
-    mutationFn: async (id: string) => {
-      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/reverse`, { method: 'POST' })
+    mutationFn: async ({ id, tradeIn }: { id: string; tradeIn?: VehicleSaleTradeInChoice }) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trade_in: tradeIn }),
+      })
       if (!response.ok) await throwHttpError(response)
       return response.json() as Promise<VehicleSaleReversalStatus>
     },

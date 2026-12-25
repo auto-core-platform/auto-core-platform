@@ -73,7 +73,8 @@ async function mockOrder(
         title: 'Ölwechsel',
         done: false,
         status: 'IN_PROGRESS',
-        lineItems: [],
+        // A completed order has a line, else the draft button is locked (AUT-4066).
+        lineItems: status === 'IN_PROGRESS' ? [] : [{ id: 'line-oil', type: 'PART', itemNo: 'OF-1', description: 'Ölfilter', qty: 1, unitPrice: 240 }],
         mechanicNotes: '',
       },
     ] as never,

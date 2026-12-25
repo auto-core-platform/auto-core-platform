@@ -41,6 +41,9 @@ import {
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
+import { LinePriceHint } from './LinePriceHint'
+import { QuickEntryPrice } from './QuickEntryPrice'
+import { useFreeTextPrice } from './useFreeTextPrice'
 import { StagedLaborHint } from './StagedLaborHint'
 import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
@@ -91,6 +94,10 @@ export interface TaskLineItem {
   unitPrice: number
   /** Price incl. VAT of a gross-priced line; dropped when the net price is edited. */
   grossUnitPrice?: number | null
+  /** AUT-4066: set by the server when the price is under the purchase price. */
+  belowCost?: boolean
+  /** Set on lines that came from a labor package. */
+  packageVersionId?: string | null
   laborOperationId?: string | null
   standardAw?: number | null
   standardTimeSource?: LaborStandardTimeSource | null
@@ -134,6 +141,7 @@ interface StagedLineItemDraft {
   description: string
   unitPrice: number
   label: string
+  isFreeText?: boolean
   catalogItemId?: string
   standardFeeId?: string
   taxRate?: number
@@ -541,6 +549,7 @@ function TaskLineItemRow({
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <StandardFeeAutoBadge auto={item.standardFeeAuto} />
+          <LinePriceHint line={item} />
           <LineVatField
             taxRate={item.taxRate}
             taxReason={item.taxReason}
@@ -634,6 +643,7 @@ export function TaskLineItemEditor({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
   const { setNewQty, error: newQtyError, resetQty, validateQty, inputProps: qtyInputProps } = useQuickEntryQty()
   const [stagedLineItem, setStagedLineItem] = useState<StagedLineItemDraft | null>(null)
+  const [freeTextPrice, freeTextPriceRef] = useFreeTextPrice()
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null)
   const [poppedQtyRowId, setPoppedQtyRowId] = useState<string | null>(null)
   const itemInputRef = useRef<HTMLInputElement | null>(null)
@@ -698,9 +708,9 @@ export function TaskLineItemEditor({
     }, QUANTITY_POP_DURATION_MS)
   }
 
-  function addOrMergeLineItem(next: TaskLineItem) {
+  function addOrMergeLineItem(next: TaskLineItem, samePriceOnly?: boolean) {
     if (readOnly) return
-    const { items, mergedId } = mergeLineItem(lineItems, next)
+    const { items, mergedId } = mergeLineItem(lineItems, next, { samePriceOnly })
     onLineItemsChange(items)
     if (mergedId) triggerMergeFeedback(mergedId)
 
@@ -765,14 +775,12 @@ export function TaskLineItemEditor({
   function stageFreeText(type: WorkshopLineItemType) {
     const text = searchQuery.trim()
     if (!text) return
-    setStagedLineItem(buildFreeTextDraft(type, text, laborSuggestions[0]?.hourlyRate))
+    const draft = buildFreeTextDraft(type, text, laborSuggestions[0]?.hourlyRate)
+    setStagedLineItem(draft)
     setSearchQuery(text)
     setDebouncedSearchQuery('')
     resetQty()
-    requestAnimationFrame(() => {
-      qtyInputRef.current?.focus()
-      qtyInputRef.current?.select()
-    })
+    freeTextPrice.start(draft.unitPrice)
   }
 
   function stageFromKeyboard() {
@@ -794,6 +802,8 @@ export function TaskLineItemEditor({
     if (readOnly || !stagedLineItem || addDisabledReason) return
     const safeQty = validateQty()
     if (safeQty === null) return
+    const unitPrice = freeTextPrice.resolve(stagedLineItem)
+    if (unitPrice === null) return
 
     addOrMergeLineItem({
       id: `li-${taskId}-${lineItems.length + 1}`,
@@ -801,11 +811,11 @@ export function TaskLineItemEditor({
       itemNo: stagedLineItem.itemNo,
       description: stagedLineItem.description,
       qty: safeQty,
-      unitPrice: stagedLineItem.unitPrice,
+      unitPrice,
       catalogItemId: stagedLineItem.catalogItemId ?? null,
       ...standardFeeLineFields(stagedLineItem),
       ...buildLaborMetadata(stagedLineItem, safeQty, stagedLaborInternalCostRate),
-    })
+    }, stagedLineItem.isFreeText)
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -904,6 +914,7 @@ export function TaskLineItemEditor({
               {tw('taskLineEditor.add')}
             </Button>
           </div>
+          {stagedLineItem?.isFreeText && <QuickEntryPrice price={freeTextPrice} inputRef={freeTextPriceRef} onAdd={confirmStagedItem} />}
           <QuickEntryStatus
             qtyError={newQtyError}
             addDisabledReason={addDisabledReason}

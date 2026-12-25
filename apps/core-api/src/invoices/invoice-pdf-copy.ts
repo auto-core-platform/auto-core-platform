@@ -7,7 +7,7 @@ import {
   isCreditNoteSnapshot,
   isDachRechnungSnapshot,
   resolveLegacyDocumentTitle,
-} from './invoice-pdf.layout.js';
+} from './invoice-pdf.content.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 
 /** Labels of one invoice or credit note, fixed by what the snapshot froze. */

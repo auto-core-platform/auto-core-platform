@@ -98,7 +98,12 @@
     "ledgerDate": "Date",
     "ledgerReceipt": "Document",
     "ledgerTotal": "Cost basis",
-    "ledgerTypes": {"PURCHASE": "Purchase", "WORKSHOP_COST": "Workshop cost", "ADJUSTMENT": "Adjustment", "SALE": "Sale"},
+    "ledgerTypes": {
+      "PURCHASE": "Purchase",
+      "WORKSHOP_COST": "Workshop cost",
+      "ADJUSTMENT": "Adjustment",
+      "SALE": "Sale"
+    },
     "ledgerAmount": "Amount",
     "saveFailed": "Failed to save",
     "prepFailed": "Failed to start stock prep",
@@ -132,7 +137,9 @@
         "TRANSPORT": "Transport",
         "INSPECTION": "External inspection",
         "REPAIR": "External repair",
-        "OTHER": "Other"
+        "OTHER": "Other",
+        "DEPRECIATION": "Depreciation",
+        "BONUS": "Bonus"
       },
       "supplier": "Supplier",
       "document": "Receipt number",
@@ -199,7 +206,9 @@
         "sold": "Vehicle sold or no longer in stock",
         "inPrep": "Finish the preparation first",
         "reserved": "Release the reservation first",
-        "periodLocked": "The period is locked"
+        "periodLocked": "The period is locked",
+        "workshopCost": "Workshop costs were booked",
+        "moved": "The car was moved"
       }
     },
     "leave": {
@@ -268,6 +277,18 @@
       "confirmed": "Tax case saved",
       "confirmFailed": "Tax case not saved",
       "unanswered": "Tax case open: save it before the sale."
+    },
+    "opening": {
+      "badge": "Opening stock",
+      "sellerUnknown": "Seller unknown",
+      "priceMissing": "Purchase price missing",
+      "importedFrom": "Imported from {{file}} on {{date}}",
+      "addPrice": "Add purchase price",
+      "priceLabel": "Purchase price (as on the invoice)",
+      "priceMissingReason": "Enter the purchase price",
+      "save": "Save price",
+      "priceSaved": "Purchase price saved",
+      "priceFailed": "The purchase price could not be saved"
     }
   },
   "seller": {

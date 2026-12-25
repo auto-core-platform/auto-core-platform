@@ -25,6 +25,7 @@ import {
   lockRequisitionTask,
 } from './parts-requisition-lifecycle.locking.js';
 import { toReservationResponse } from './parts-requisition-lifecycle.mappers.js';
+import { releaseEmptyOrderTote } from '../workshop/workshop-order-tote.js';
 import { ZERO } from './parts-requisition-lifecycle.types.js';
 
 type StagedReservationForConsume = {
@@ -204,7 +205,9 @@ export async function executeConsumeReservation(
       quantity: true,
       workshop_task: {
         select: {
-          workshop_order: { select: { staging_location_id: true } },
+          workshop_order: {
+            select: { id: true, staging_location_id: true },
+          },
         },
       },
     },
@@ -285,6 +288,11 @@ export async function executeConsumeReservation(
     consumeLine,
     reservations,
     allocations,
+  );
+  await releaseEmptyOrderTote(
+    tx,
+    tenantId,
+    line.workshop_task.workshop_order.id,
   );
 
   const updated = await tx.partsReservation.findFirst({
