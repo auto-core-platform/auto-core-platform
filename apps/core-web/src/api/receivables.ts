@@ -16,6 +16,7 @@ export const RECEIVABLES_PAGE_LIMIT = 50
 export type ReceivableRow = components['schemas']['ReceivableRowDto']
 export type ReceivableCustomerRow = components['schemas']['ReceivableCustomerRowDto']
 export type ReceivablesSummary = components['schemas']['ReceivablesSummaryDto']
+export type OpenVehicleDeposit = components['schemas']['OpenVehicleDepositDto']
 
 export type ReceivablesSort = { field?: string; direction?: 'asc' | 'desc' }
 
@@ -154,6 +155,24 @@ export function useCustomerOpenReceivables(customerId: string, enabled: boolean)
         cursor = page.meta.nextCursor ?? undefined
       } while (cursor)
       return rows
+    },
+  })
+}
+
+/** Deposits on cars not yet sold, and those kept as customer credit (AUT-4444). Read anew on every visit. */
+export function useOpenVehicleDeposits() {
+  const gate = useScopedListGate(true)
+  return useQuery<OpenVehicleDeposit[]>({
+    queryKey: [...receivablesKeys.all, 'deposits', gate.digest ?? 'default'],
+    enabled: gate.enabled,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(`${RECEIVABLES_API}/deposits`, { signal })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:receivables.deposits.failed'))
+      }
+      const body = (await response.json()) as components['schemas']['OpenVehicleDepositsDto']
+      return body.items
     },
   })
 }

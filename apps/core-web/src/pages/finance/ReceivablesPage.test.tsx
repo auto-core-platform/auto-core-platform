@@ -165,6 +165,7 @@ beforeEach(() => {
   vi.mocked(triggerBlobDownload).mockReset()
   vi.mocked(fetchWithAuth).mockImplementation((url) => {
     const target = String(url)
+    if (target.endsWith('/deposits')) return Promise.resolve(new Response(JSON.stringify({ items: [] })))
     if (target.includes('/export.csv')) return Promise.resolve(new Response('csv', { status: 200 }))
     return Promise.resolve(new Response(JSON.stringify(summaryOf('700.00', '700.00', 1))))
   })

@@ -554,7 +554,8 @@
       "sourceTransfer": "Bank transfer (manual)",
       "reverse": "Reverse",
       "reversalReason": "Reason: {{reason}}",
-      "reversedBy": "Reversed by {{name}}"
+      "reversedBy": "Reversed by {{name}}",
+      "sourceDeposit": "Deposit"
     },
     "fiscalOff": "Payment via bank reconciliation",
     "blocked": {
@@ -2076,7 +2077,22 @@
     "creditAmount": "Credit {{amount}}",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
-    "draftNumber": "No number"
+    "draftNumber": "No number",
+    "deposits": {
+      "title": "Deposits without a sale",
+      "summary": "{{count}} · {{total}}",
+      "empty": "No open deposits.",
+      "failed": "Deposits could not be loaded.",
+      "held": "Reserved",
+      "credit": "Customer credit",
+      "noMethod": "Payment type missing",
+      "by": "by {{name}}",
+      "methods": {
+        "CASH": "Cash",
+        "CARD": "Card",
+        "BANK_TRANSFER": "Bank transfer"
+      }
+    }
   },
   "customerCredit": {
     "label": "Customer credit",

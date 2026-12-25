@@ -202,6 +202,7 @@ Own layout for receipt paper (80 mm) and A4, created by the PDF pipeline. Conten
 ## Slice 8: Deposits
 
 - After AUT-4444. A deposit needs a customer; order and stock car are optional.
+- A stock-car deposit is recorded on the reservation (AUT-4444: received day, payment type, person) and credited to the sale invoice. It is already a payment there and must not be booked a second time; accounting lists open ones on the open items page.
 - **Until this slice is finished, the register takes no deposit**, in both countries. The customer pays it by bank transfer, accounting books it, and the order carries a note with the amount. "Other money in" must not be used for it. A site that needs deposits at the counter goes live only after this slice.
 - Business case `Anzahlungseinstellung`. The final invoice is written outside the register and deducts the deposit there. Whether the register then also needs a movement `Anzahlungsaufloesung` is decided with this slice and asked in AUT-4493.
 - VAT of a deposit: the rate of the later sale. For a margin-scheme car the assumption is 0 % on the register receipt, because the margin is not known yet. This is an open point for the tax adviser (AUT-4493).

@@ -10,12 +10,17 @@ import {
   ReceivablesSummaryDto,
 } from './receivables.dto.js';
 import { ReceivablesService } from './receivables.service.js';
+import { OpenVehicleDepositsDto } from './vehicle-deposits.dto.js';
+import { VehicleDepositsService } from './vehicle-deposits.service.js';
 
 @ApiTags('finance')
 @UseGuards(PermissionGuard)
 @Controller('finance/receivables')
 export class ReceivablesController {
-  constructor(private readonly receivables: ReceivablesService) {}
+  constructor(
+    private readonly receivables: ReceivablesService,
+    private readonly vehicleDeposits: VehicleDepositsService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: ListReceivablesResponseDto })
@@ -33,6 +38,13 @@ export class ReceivablesController {
   @ApiOkResponse({ type: ReceivablesSummaryDto })
   summary(@Query() query: ReceivablesFilterQueryDto) {
     return this.receivables.summary(query);
+  }
+
+  /** AUT-4444: deposits held that no invoice has taken yet. */
+  @Get('deposits')
+  @ApiOkResponse({ type: OpenVehicleDepositsDto })
+  deposits() {
+    return this.vehicleDeposits.listOpen();
   }
 
   @Get('export.csv')

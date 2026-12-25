@@ -25,6 +25,12 @@ import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue, tradeInOffset } from './vehicle-trade-in.js';
 import { settleWithTradeIn } from './vehicle-sale-trade-in-settlement.js';
+import {
+  creditDeposit,
+  depositPaidLine,
+  loadSaleDeposit,
+  markPaidWhenCovered,
+} from './vehicle-sale-deposit-settlement.js';
 import { daysInStock } from './vehicle-stock-reports.math.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -286,6 +292,7 @@ export class VehicleSaleFinalizeService {
       persistedSiteId,
     );
     const posted = await findSaleForFinalize(tx, id, tenantId, siteId);
+    const deposit = await loadSaleDeposit(tx, tenantId, sale);
 
     const amountDue = netAmountDue(
       sale.sale_price,
@@ -315,6 +322,7 @@ export class VehicleSaleFinalizeService {
       commitmentContext,
       lockInvoiceRow: false,
       inKindOffset: tradeIn ? tradeInOffset(tradeIn) : undefined,
+      depositPaid: deposit ? depositPaidLine(deposit) : undefined,
     });
     await assertEInvoiceIssuanceAllowed(tx, {
       tenantId,
@@ -335,9 +343,8 @@ export class VehicleSaleFinalizeService {
       invoice.id,
       prepared,
     );
-    let status = invoice.status;
     if (tradeIn) {
-      status = await settleWithTradeIn(tx, {
+      await settleWithTradeIn(tx, {
         tenantId,
         invoiceId: invoice.id,
         ownership: commitmentContext.ownership,
@@ -347,7 +354,6 @@ export class VehicleSaleFinalizeService {
           tenantId,
         ),
         allowance: tradeIn.purchase_price,
-        amountDue,
       });
       await this.recordTradeInNettedAudit(tx, tenantId, posted.id, {
         invoiceId: invoice.id,
@@ -358,6 +364,22 @@ export class VehicleSaleFinalizeService {
         amountDue,
       });
     }
+    if (deposit) {
+      await creditDeposit(tx, {
+        tenantId,
+        invoiceId: invoice.id,
+        ownership: commitmentContext.ownership,
+        deposit,
+      });
+    }
+    const status =
+      tradeIn || deposit
+        ? await markPaidWhenCovered(tx, {
+            tenantId,
+            invoiceId: invoice.id,
+            amountDue: deposit ? amountDue.sub(deposit.amount) : amountDue,
+          })
+        : invoice.status;
 
     return {
       posted,

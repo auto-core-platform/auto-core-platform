@@ -1,0 +1,72 @@
+import { Injectable } from '@nestjs/common';
+import { VehicleDepositStatus } from '@prisma/client';
+import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { loadMemberSiteIds } from './member-site-ids.js';
+import type { OpenVehicleDepositsDto } from './vehicle-deposits.dto.js';
+
+const CUSTOMER_SELECT = {
+  first_name: true,
+  last_name: true,
+  company_name: true,
+} as const;
+
+/** Deposits the dealer holds that no invoice has taken yet (AUT-4444). */
+@Injectable()
+export class VehicleDepositsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+  ) {}
+
+  async listOpen(): Promise<OpenVehicleDepositsDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await loadMemberSiteIds(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const rows = await this.prisma.vehicleDeposit.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        status: {
+          in: [
+            VehicleDepositStatus.HELD,
+            VehicleDepositStatus.CUSTOMER_CREDIT,
+          ],
+        },
+      },
+      orderBy: [{ received_on: 'asc' }, { id: 'asc' }],
+      include: {
+        customer: { select: CUSTOMER_SELECT },
+        vehicle: { select: { make: true, model: true, plate: true } },
+        received_by: {
+          select: { firstName: true, lastName: true, email: true },
+        },
+      },
+    });
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        vehicleId: row.vehicle_id,
+        vehicleLabel: [row.vehicle.make, row.vehicle.model, row.vehicle.plate]
+          .filter(Boolean)
+          .join(' '),
+        customerId: row.customer_id,
+        customerName:
+          row.customer.company_name ||
+          `${row.customer.first_name} ${row.customer.last_name}`.trim(),
+        amount: row.amount.toFixed(2),
+        method: row.method,
+        receivedOn: row.received_on.toISOString().slice(0, 10),
+        receivedByName: row.received_by
+          ? [row.received_by.firstName, row.received_by.lastName]
+              .filter(Boolean)
+              .join(' ') || row.received_by.email
+          : null,
+        status: row.status,
+      })),
+    };
+  }
+}

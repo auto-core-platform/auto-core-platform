@@ -3143,6 +3143,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_deposits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables/export.csv": {
         parameters: {
             query?: never;
@@ -16994,6 +17010,24 @@ export interface components {
              */
             customerCredit?: string;
         };
+        OpenVehicleDepositDto: {
+            id: string;
+            vehicleId: string;
+            vehicleLabel: string;
+            customerId: string;
+            customerName: string;
+            amount: string;
+            /** @enum {string|null} */
+            method: "CASH" | "CARD" | "BANK_TRANSFER" | "CREDIT_REFUND" | "CREDIT_OFFSET" | "TRADE_IN_OFFSET" | null;
+            /** Format: date */
+            receivedOn: string;
+            receivedByName: string | null;
+            /** @enum {string} */
+            status: "HELD" | "APPLIED" | "PAID_BACK" | "CUSTOMER_CREDIT";
+        };
+        OpenVehicleDepositsDto: {
+            items: components["schemas"]["OpenVehicleDepositDto"][];
+        };
         DashboardRevenuePeriodDto: {
             from: string;
             to: string;
@@ -21833,6 +21867,13 @@ export interface components {
             reserved_until?: Record<string, never> | null;
             reservation_note?: Record<string, never> | null;
             reservation_deposit?: Record<string, never> | null;
+            /** @enum {string|null} */
+            reservation_deposit_method?: "CASH" | "CARD" | "BANK_TRANSFER" | null;
+            /** Format: date */
+            reservation_deposit_received_on?: Record<string, never> | null;
+            reservation_deposit_receipt_number?: Record<string, never> | null;
+            /** @enum {string} */
+            reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
             mileage?: number;
             color?: string;
             key_number?: string;
@@ -28010,6 +28051,8 @@ export interface components {
             bankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED" | null;
             /** @description True for a transfer recorded by hand without a statement. */
             manual: boolean;
+            /** @description True for a reservation deposit credited at invoice issue. */
+            deposit?: boolean;
             reversalReason: string | null;
             /** @description Rest written off with this allocation (AUT-2915). */
             writeOff?: components["schemas"]["PaymentWriteOffDto"];
@@ -35441,6 +35484,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceivablesSummaryDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_deposits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenVehicleDepositsDto"];
                 };
             };
         };

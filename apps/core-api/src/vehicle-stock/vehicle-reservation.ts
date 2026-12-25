@@ -221,6 +221,7 @@ export function reservationAuditParams(
   after: ReservationSnapshot,
   actorUserId: string | undefined,
   noteChanged = false,
+  depositResolution: string | null = null,
 ) {
   return {
     entityType: RESERVATION_AUDIT_ENTITY,
@@ -229,7 +230,11 @@ export function reservationAuditParams(
     actorUserId,
     before: before as unknown as Prisma.InputJsonValue,
     after: after as unknown as Prisma.InputJsonValue,
-    diff: { event, note_changed: noteChanged } as Prisma.InputJsonValue,
+    diff: {
+      event,
+      note_changed: noteChanged,
+      ...(depositResolution ? { deposit_resolution: depositResolution } : {}),
+    } as Prisma.InputJsonValue,
   };
 }
 
@@ -276,7 +281,10 @@ export function mapReservationHistory(
   return rows.map((row) => {
     const before = asSnapshot(row.before);
     const after = asSnapshot(row.after);
-    const diff = row.diff as { event?: ReservationEvent } | null;
+    const diff = row.diff as {
+      event?: ReservationEvent;
+      deposit_resolution?: string;
+    } | null;
     return {
       id: row.id,
       occurred_at: row.occurred_at,
@@ -288,6 +296,7 @@ export function mapReservationHistory(
       reserved_until: after.reserved_until ?? null,
       deposit: after.deposit ?? null,
       previous_deposit: before.deposit ?? null,
+      deposit_resolution: diff?.deposit_resolution ?? null,
       note: null,
     };
   });

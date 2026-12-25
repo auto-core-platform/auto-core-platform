@@ -463,6 +463,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'ReceivablesController.deposits': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'ReceivablesController.exportCsv': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,

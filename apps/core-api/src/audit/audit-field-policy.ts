@@ -160,7 +160,13 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
   /** AUT-2656: times and pause reason; the pause note is free text. */
   LaborEntry: ['started_at', 'ended_at', 'pause_reason', ...TIMESTAMPS],
   /** Reservation journal of a stock vehicle: IDs and structured values; the note is only a marker. */
-  VehicleReservation: ['reserved_until', 'deposit', 'event', 'note_changed'],
+  VehicleReservation: [
+    'reserved_until',
+    'deposit',
+    'deposit_resolution',
+    'event',
+    'note_changed',
+  ],
 };
 
 /** Masks a string value; anything else (an object or array hiding the value) becomes the marker. */

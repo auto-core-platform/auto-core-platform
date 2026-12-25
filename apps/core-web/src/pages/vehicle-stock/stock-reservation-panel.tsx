@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
 import type {
+  DepositResolution,
   PatchVehicleStockInput,
   VehicleReservationEntry,
   VehicleReservationEvent,
@@ -18,6 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -26,6 +28,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/lib/utils'
 import {
   formatReservationDay,
+  hasDeposit,
   isReservationExpired,
   reservedByName,
   reservedCustomerName,
@@ -34,6 +37,7 @@ import {
   type ReservationConflict,
   type SeenReservation,
 } from './stock-reservation'
+import { DepositResolutionField } from './deposit-fields'
 import { ReservationDialog } from './reservation-dialog'
 import { toReservedCustomer } from './reserved-customer'
 
@@ -41,15 +45,21 @@ import { toReservedCustomer } from './reserved-customer'
 type Confirm = { kind: 'change' | 'release'; seen: SeenReservation } | null
 
 function ReservationConfirm({
-  kind,
+  confirm,
   onCancel,
   onConfirm,
 }: {
-  kind: 'change' | 'release' | null
+  confirm: Confirm
   onCancel: () => void
-  onConfirm: () => void
+  onConfirm: (resolution: DepositResolution | null) => void
 }) {
   const { t } = useTranslation('vehicleStock')
+  const [resolution, setResolution] = useState<DepositResolution | null>(null)
+  const reasonId = useId()
+  const kind = confirm?.kind ?? null
+  // Lifting takes the money off the reservation; a change asks in the form, once the customer is known.
+  const asksMoney = confirm !== null && confirm.kind === 'release' && hasDeposit(confirm.seen)
+  const reason = asksMoney && !resolution ? t('reservation.blocked.resolution') : null
   const copy = {
     change: {
       title: t('reservation.confirm.change.title'),
@@ -63,22 +73,49 @@ function ReservationConfirm({
     },
   }
   const current = kind ? copy[kind] : { title: '', description: '', action: '' }
+  const close = (run: () => void) => {
+    setResolution(null)
+    run()
+  }
   return (
-    <AlertDialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
+    <AlertDialog open={kind !== null} onOpenChange={(open) => !open && close(onCancel)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{current.title}</AlertDialogTitle>
           <AlertDialogDescription>{current.description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {asksMoney ? (
+          <DepositResolutionField amount={confirm.seen.deposit} value={resolution} onChange={setResolution} />
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel className="h-11 md:h-9">{t('reservation.cancel')}</AlertDialogCancel>
-          <AlertDialogAction className="h-11 md:h-9" onClick={onConfirm}>
-            {current.action}
-          </AlertDialogAction>
+          <div className="flex flex-col gap-1">
+            <AlertDialogAction
+              className="h-11 md:h-9"
+              disabled={reason !== null}
+              aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+              onClick={() => close(() => onConfirm(asksMoney ? resolution : null))}
+            >
+              {current.action}
+            </AlertDialogAction>
+            <DisabledReason id={reasonId} reason={reason} />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+/** "Anzahlung 500 € · Überweisung am 05.01.2026"; one taken before the type was recorded says so. */
+function depositSummary(vehicle: VehicleStockDetail, t: TFunction<'vehicleStock'>): string | null {
+  const amount = vehicle.reservation_deposit
+  if (amount == null || Number(amount) <= 0) return null
+  const line = t('reservation.depositLine', { amount: formatCurrency(amount) })
+  const method = vehicle.reservation_deposit_method
+  if (method === null) return `${line} · ${t('reservation.methodMissing')}`
+  if (!method) return line
+  const date = formatReservationDay(vehicle.reservation_deposit_received_on)
+  return `${line} · ${t('reservation.receivedAs', { method: t(`reservation.methods.${method}`), date })}`
 }
 
 function ReservationSummary({ vehicle }: { vehicle: VehicleStockDetail }) {
@@ -87,7 +124,7 @@ function ReservationSummary({ vehicle }: { vehicle: VehicleStockDetail }) {
   const by = reservedByName(vehicle.reserved_by)
   const until = formatReservationDay(vehicle.reserved_until)
   const name = reservedCustomerName(vehicle.reserved_for_customer)
-  const deposit = vehicle.reservation_deposit
+  const deposit = depositSummary(vehicle, t)
   return (
     <div className="space-y-1 text-sm" data-testid="stock-reservation-summary">
       <div className="flex flex-wrap items-center gap-2">
@@ -98,9 +135,7 @@ function ReservationSummary({ vehicle }: { vehicle: VehicleStockDetail }) {
         {expired ? <Badge variant="destructive">{t('reservation.expired')}</Badge> : null}
       </div>
       {vehicle.reservation_note ? <p className="text-muted-foreground">{vehicle.reservation_note}</p> : null}
-      {deposit != null && Number(deposit) > 0 ? (
-        <p className="text-muted-foreground">{t('reservation.depositLine', { amount: formatCurrency(deposit) })}</p>
-      ) : null}
+      {deposit ? <p className="text-muted-foreground">{deposit}</p> : null}
     </div>
   )
 }
@@ -129,6 +164,7 @@ function depositHistory(entry: VehicleReservationEntry, t: TFunction<'vehicleSto
       ? t('reservation.previousDeposit', { amount: before })
       : t('reservation.depositLine', { amount: before }))
   }
+  if (entry.deposit_resolution) parts.push(t(`reservation.resolved.${entry.deposit_resolution}`))
   return parts.length ? ` · ${parts.join(', ')}` : ''
 }
 
@@ -200,11 +236,18 @@ export function StockReservation({
     runContext,
   }
 
-  const confirmed = () => {
+  const confirmed = (resolution: DepositResolution | null) => {
     if (!confirm) return
     setConfirm(null)
-    if (confirm.kind === 'change') openForm()
-    else void reserve({ reserved_for_customer_id: null, ...expectedReservation(confirm.seen) })
+    if (confirm.kind === 'change') {
+      openForm()
+      return
+    }
+    void reserve({
+      reserved_for_customer_id: null,
+      ...expectedReservation(confirm.seen),
+      ...(resolution ? { reservation_deposit_resolution: resolution } : {}),
+    })
   }
 
   return (
@@ -222,7 +265,7 @@ export function StockReservation({
         )}
       </div>
       <ReservationHistory entries={vehicle.reservation_history ?? []} />
-      <ReservationConfirm kind={confirm?.kind ?? null} onCancel={() => setConfirm(null)} onConfirm={confirmed} />
+      <ReservationConfirm confirm={confirm} onCancel={() => setConfirm(null)} onConfirm={confirmed} />
       <ReservationDialog
         key={formKey}
         open={formOpen}
