@@ -45,13 +45,11 @@ function mergePageIdsWithoutOverlap(
 }
 
 /** Own tenant plus a second tenant, on one app, for the isolation checks (inventory and invoice suites). */
-async function startTenantPair(prefix: string) {
-  const app = await createE2eApp(undefined, { productionErrorFilter: true });
+async function createTenantPair(app: INestApplication, prefix: string) {
   const basePrisma = app.get(PrismaService);
   const ctx = await createE2eTenant(app, basePrisma, prefix);
   const otherTenant = await createTestTenant(basePrisma, `${prefix}-other`);
   return {
-    app,
     prisma: ctx.prisma,
     tenantId: ctx.tenantId,
     authToken: ctx.authToken,
@@ -60,14 +58,19 @@ async function startTenantPair(prefix: string) {
   };
 }
 
-async function stopTenantPair(
-  suite: { app: INestApplication; prisma: PrismaService },
-  tenantIds: string[],
-) {
+async function cleanupTenantPair(app: INestApplication, tenantIds: string[]) {
   for (const id of tenantIds) {
-    if (id) await cleanupTestTenantGraph(suite.prisma, id);
+    if (id) await cleanupTestTenantGraph(app.get(PrismaService), id);
   }
-  await teardownTestApp(suite.app, suite.prisma);
+}
+
+/** For a describe that boots the app once: removes the tenants after every test and closes the app at the end. */
+function cleanUpTenantsAndApp(
+  getApp: () => INestApplication,
+  takeTenantIds: () => string[],
+) {
+  afterEach(() => cleanupTenantPair(getApp(), takeTenantIds()));
+  afterAll(() => teardownTestApp(getApp(), getApp().get(PrismaService)));
 }
 
 /** A TECH member of `tenantId`: the role without stock or invoice access. */
@@ -954,17 +957,27 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     let otherAuthToken: string;
     let siteId: string;
 
+    beforeAll(async () => {
+      app = await createE2eApp(undefined, { productionErrorFilter: true });
+    });
+
     beforeEach(async () => {
-      ({ app, prisma, tenantId, authToken, otherTenantId, otherAuthToken } =
-        await startTenantPair('list-cursor-inv'));
+      ({ prisma, tenantId, authToken, otherTenantId, otherAuthToken } =
+        await createTenantPair(app, 'list-cursor-inv'));
       siteId = await resolveTestMainSiteId(app.get(PrismaService), tenantId);
       listContext = await mintListScopeContext(app, authToken);
       otherListContext = await mintListScopeContext(app, otherAuthToken);
     });
 
-    afterEach(async () => {
-      await stopTenantPair({ app, prisma }, [otherTenantId, tenantId]);
-    });
+    cleanUpTenantsAndApp(
+      () => app,
+      () => {
+        const tenantIds = [otherTenantId, tenantId];
+        otherTenantId = '';
+        tenantId = '';
+        return tenantIds;
+      },
+    );
 
     function listInventoryCursor(
       query: Record<string, string>,
@@ -1442,9 +1455,15 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
     let customerId: string;
     let siteId: string;
 
+    beforeAll(async () => {
+      app = await createE2eApp(undefined, { productionErrorFilter: true });
+    });
+
     beforeEach(async () => {
-      ({ app, prisma, tenantId, authToken, otherTenantId } =
-        await startTenantPair('list-cursor-inv-doc'));
+      ({ prisma, tenantId, authToken, otherTenantId } = await createTenantPair(
+        app,
+        'list-cursor-inv-doc',
+      ));
       // Invoices are listed per authorized site (AUT-2547): seed them on the caller's MAIN site.
       siteId = (
         await prisma.site.findFirstOrThrow({
@@ -1463,9 +1482,15 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
       listContext = await mintListScopeContext(app, authToken);
     });
 
-    afterEach(async () => {
-      await stopTenantPair({ app, prisma }, [otherTenantId, tenantId]);
-    });
+    cleanUpTenantsAndApp(
+      () => app,
+      () => {
+        const tenantIds = [otherTenantId, tenantId];
+        otherTenantId = '';
+        tenantId = '';
+        return tenantIds;
+      },
+    );
 
     function invoiceRow(
       overrides: Partial<{

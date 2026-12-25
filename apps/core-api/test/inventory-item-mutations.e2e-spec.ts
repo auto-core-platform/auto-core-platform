@@ -34,10 +34,12 @@ describe('Inventory item mutations (e2e)', () => {
   let siteId: string;
   let adminUserId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await createE2eApp(undefined, { productionErrorFilter: true });
-
     prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
     testTenant = await createTestTenant(prisma, 'inventory-mutations');
     tenantId = testTenant.tenantId;
     authTokenAdmin = createTestAuthToken(app.get(AuthService), testTenant);
@@ -84,10 +86,14 @@ describe('Inventory item mutations (e2e)', () => {
   });
 
   afterEach(async () => {
+    jest.restoreAllMocks();
     if (tenantId) {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 

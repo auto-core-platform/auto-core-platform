@@ -1,0 +1,30 @@
+import type { TFunction } from 'i18next'
+
+import {
+  createAutosignConnectionActions,
+  createAutosignFailedRequestActions,
+  createAutosignPageActions,
+} from '../autosign-connection-actions'
+import {
+  createAutosignPrivacyPageActions,
+  createAutosignPrivacyVersionActions,
+} from '../autosign-privacy-actions'
+import { createFinancePeriodUnlockAction } from '../finance-period-unlock-actions'
+import { createImportJobRowActions } from '../import-job-row-actions'
+import { createPlatformTenantMemberActions } from '../platform-tenant-member-actions'
+import { createWorkshopHolidayRowActions } from '../workshop-holiday-row-actions'
+
+const tSettings = ((key: string) => key) as TFunction<'settings'>
+const tPlatform = ((key: string) => key) as TFunction<'platform'>
+
+export const registeredSettingsActions = () => [
+  ...createAutosignConnectionActions(tSettings),
+  ...createAutosignFailedRequestActions(tSettings),
+  ...createAutosignPageActions(tSettings),
+  ...createAutosignPrivacyPageActions(tSettings),
+  ...createAutosignPrivacyVersionActions(tSettings),
+  createFinancePeriodUnlockAction(tSettings),
+  ...createImportJobRowActions(tSettings),
+  ...Object.values(createPlatformTenantMemberActions(tPlatform)),
+  ...createWorkshopHolidayRowActions(tSettings),
+]

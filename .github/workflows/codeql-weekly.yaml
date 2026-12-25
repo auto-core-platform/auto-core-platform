@@ -1,0 +1,46 @@
+name: CodeQL (weekly)
+
+# Replaces GitHub's CodeQL default setup, which ran on every pull request and every push to main and took runners from
+# the tests. The default setup must stay off: GitHub rejects the results of this workflow while it is on.
+# Findings appear under Security > Code scanning. Start it by hand after a larger security-relevant change.
+on:
+  schedule:
+    - cron: '23 1 * * 0'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: codeql-weekly
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # Same languages as the default setup had. None of them needs a build.
+        language: [javascript-typescript, actions, c-cpp, java-kotlin, python]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

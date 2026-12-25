@@ -2,11 +2,14 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { batchE2eSuitesWithIsolated } from './run-e2e-isolated-suites.mjs';
+import { batchE2eSuitesWithIsolated, isTimingSensitiveE2eSuite } from './run-e2e-isolated-suites.mjs';
+import { parseGroupOption, selectE2eGroup } from './run-e2e-groups.mjs';
 import {
   assignBalancedE2eShard,
   buildListTestsArgs,
   chunkItems,
+  defaultE2eSuiteWeight,
+  normalizeE2eSuiteKey,
   parseDbUrlsOption,
   parseJestTestList,
   parseShardOption,
@@ -14,14 +17,19 @@ import {
   runJestBatchesSequentially,
 } from './run-e2e-batches.mjs';
 
-const batchSize = 12;
+// The heap of a Jest process grows with every suite it runs: 12 suites reached 5.6 GB, and CI runs
+// four processes on a 16 GB runner.
+const batchSize = 3;
+
+// The databases per shard in CI. While a timing sensitive suite runs, the other workers stand still.
+const ciWorkers = 4;
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const apiDirectory = path.dirname(scriptDirectory);
 const timingsPath = path.join(scriptDirectory, 'e2e-suite-timings.json');
 const jestCacheDir = path.resolve(apiDirectory, '.jest-cache');
 
-function loadE2eTimings() {
+export function loadE2eTimings() {
   try {
     return JSON.parse(readFileSync(timingsPath, 'utf8'));
   } catch {
@@ -47,18 +55,24 @@ function listAllE2eSuites() {
   return parseJestTestList(listedTests.stdout);
 }
 
-async function discoverE2eBatchesWithIsolated(size = batchSize, shard = null) {
-  const testFiles = assignBalancedE2eShard(listAllE2eSuites(), shard, loadE2eTimings());
-  if (testFiles.length === 0) {
-    const scope = shard ? ` in shard ${shard.index}/${shard.count}` : '';
-    throw new Error(`Jest did not discover any backend E2E suites${scope}.`);
+export function planE2eBatches(suites, { group = null, shard = null, weights = {}, size = batchSize } = {}) {
+  const weightOf = (file) => weights[normalizeE2eSuiteKey(file)] ?? defaultE2eSuiteWeight;
+  const shardWeights = { ...weights };
+  for (const file of suites.filter(isTimingSensitiveE2eSuite)) {
+    shardWeights[normalizeE2eSuiteKey(file)] = weightOf(file) * ciWorkers;
   }
-  return batchE2eSuitesWithIsolated(testFiles, size, chunkItems);
+  const testFiles = assignBalancedE2eShard(selectE2eGroup(suites, group), shard, shardWeights);
+  if (testFiles.length === 0) {
+    const groupLabel = group ? ` in group ${group}` : '';
+    const shardLabel = shard ? ` in shard ${shard.index}/${shard.count}` : '';
+    throw new Error(`Jest did not discover any backend E2E suites${groupLabel}${shardLabel}.`);
+  }
+  return batchE2eSuitesWithIsolated(testFiles, size, chunkItems, weightOf);
 }
 
 function buildJestBatchArgs(jestPath, batch) {
   return [
-    '--max-old-space-size=6144',
+    '--max-old-space-size=3072',
     '--experimental-vm-modules',
     jestPath,
     '--config',
@@ -143,23 +157,27 @@ async function runBatchedE2eParallel(jestPath, batches, dbUrls) {
   }
 }
 
-function formatRunBanner(suiteCount, shard, dbCount) {
+function formatRunBanner(suiteCount, group, shard, dbCount) {
+  const groupLabel = group ? ` in group ${group}` : '';
   const shardLabel = shard ? ` in shard ${shard.index}/${shard.count}` : '';
   const workerNote = dbCount >= 2 ? ` across ${dbCount} DB workers` : '';
-  return `Backend E2E: ${suiteCount} suites${shardLabel}${workerNote}.`;
+  return `Backend E2E: ${suiteCount} suites${groupLabel}${shardLabel}${workerNote}.`;
 }
 
 async function runBatchedE2e() {
   const args = process.argv.slice(2);
+  const group = parseGroupOption(args);
   const shard = parseShardOption(args);
   const dbUrls = parseDbUrlsOption(args, process.env);
-  const batches = await discoverE2eBatchesWithIsolated(batchSize, shard);
+  const batches = planE2eBatches(listAllE2eSuites(), { group, shard, weights: loadE2eTimings() });
   const suiteCount = batches.reduce((total, batch) => total + batch.length, 0);
-  console.log(formatRunBanner(suiteCount, shard, dbUrls.length));
+  console.log(formatRunBanner(suiteCount, group, shard, dbUrls.length));
   const jestPath = path.resolve(apiDirectory, '../../node_modules/jest/bin/jest.js');
 
   if (dbUrls.length >= 2) {
-    await runBatchedE2eParallel(jestPath, batches, dbUrls);
+    const isTimingSensitive = (batch) => batch.some(isTimingSensitiveE2eSuite);
+    await runBatchedE2eParallel(jestPath, batches.filter((batch) => !isTimingSensitive(batch)), dbUrls);
+    await runBatchedE2eParallel(jestPath, batches.filter(isTimingSensitive), dbUrls.slice(0, 1));
     return;
   }
 

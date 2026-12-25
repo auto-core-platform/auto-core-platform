@@ -121,7 +121,7 @@ This category covers **reads only**. It is not an alternative to the cross-tenan
 
 ## CI Pipeline
 
-The ESLint check runs in the **Backend Lint, Typecheck and Build** job of `.github/workflows/build.yaml` (`npm run lint`), alongside `lint:prisma-tenant`. That job is one of the inputs to the **Backend Build and Test** required check. `npm run lint` runs ESLint **without** `--fix`, so committed violations fail the job instead of being rewritten only in CI.
+The ESLint check runs in the **Backend Lint** job of `.github/workflows/build.yaml` (`npm run lint`), and `lint:prisma-tenant` in the **Backend Typecheck, Build and Guards** job. Both are inputs to the **Backend Build and Test** required check. `npm run lint` runs ESLint **without** `--fix`, so committed violations fail the job instead of being rewritten only in CI.
 
 Any PR that introduces a banned raw query method under `apps/core-api/src` will fail that backend job. Seed, test, and script files may remain exempt from `no-restricted-syntax`; application code in `src/` must stay banned.
 

@@ -10,7 +10,7 @@ import {
   Search,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { SafeTrans } from '@/lib/i18n'
+import { SafeTrans } from '@/lib/i18n/SafeTrans'
 import { useSearchParams } from 'react-router-dom'
 import { AccountingExportPreviewCard, truncateHash } from './accounting-export-preview-card'
 import { useAccountingExportDownload } from './use-accounting-export-download'

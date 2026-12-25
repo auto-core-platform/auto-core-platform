@@ -34,11 +34,19 @@ export function normalizeE2eSuiteKey(filePath) {
   return idx >= 0 ? normalized.slice(idx + 1) : normalized;
 }
 
+/** Seconds assumed for a suite without an entry in e2e-suite-timings.json, about the average suite. */
+export const defaultE2eSuiteWeight = 11;
+
 /**
  * Assigns backend E2E suites across `shard.count` shards using deterministic LPT greedy
  * bin-packing so heavy suites land on separate shards.
  */
-export function assignBalancedE2eShard(testFiles, shard, weights = {}, defaultWeight = 4) {
+export function assignBalancedE2eShard(
+  testFiles,
+  shard,
+  weights = {},
+  defaultWeight = defaultE2eSuiteWeight,
+) {
   if (!shard) {
     return [...testFiles];
   }

@@ -10,6 +10,8 @@ import { changeUiLanguage } from '@/lib/i18n'
 import { PhonePunchSheet } from './PhonePunchSheet'
 
 vi.mock('@/api/hr')
+// Loaded lazily and tested in AttendanceRequests.test.tsx. On a slow runner it was ready during a test and failed without a QueryClient.
+vi.mock('@/components/hr/MyAttendanceRequests', () => ({ PunchSheetAttendanceRequests: () => null }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const clock = { state: 'CLOCKED_IN', timezone: 'Europe/Vienna', todayEvents: [] } as unknown as HrClockResponse

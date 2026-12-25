@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { describeTest } from './vitest-flaky-reporter.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { describeTest, flakyReporter } from './vitest-flaky-reporter.ts'
 
 const test = (state: string, { flaky = false, project = 'web', message = 'first line\nsecond line' } = {}) => ({
   fullName: 'Page > saves',
@@ -18,6 +18,19 @@ describe('vitest flaky reporter', () => {
 
   it('WHEN a test fails for good THEN it is listed as failed', () => {
     expect(describeTest(test('failed'))).toContain('"outcome":"failed"')
+  })
+
+  it.each(['web', 'web-forks'])('WHEN a test of project %s is flaky or fails THEN it is listed and the run is marked as finished', (project) => {
+    const flaky = test('passed', { flaky: true, project })
+    expect(describeTest(flaky)).toContain('"outcome":"flaky"')
+    expect(describeTest(test('failed', { project }))).toContain('"outcome":"failed"')
+
+    const log = vi.spyOn(console, 'log').mockReturnValue()
+    const modules = [{ project: { name: project }, children: { allTests: () => [flaky] } }]
+    flakyReporter.onTestRunEnd?.(modules as never, [], 'passed')
+    const lines = log.mock.calls.flat()
+    log.mockRestore()
+    expect(lines).toEqual([describeTest(flaky), 'vitest-flaky-report: {"finished":true}'])
   })
 
   it('WHEN a test passes at once or belongs to another project THEN nothing is written', () => {

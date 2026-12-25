@@ -1,0 +1,51 @@
+import type { TFunction } from 'i18next'
+
+import {
+  createAccountingAllocationBackfillAction,
+  createAccountingExportCloseMonthAction,
+  createAccountingExportCreateAction,
+  createAccountingExportReadinessEmptyActions,
+  createSetCreditorAccountAction,
+} from '../accounting-export-readiness-actions'
+import { createBankReconciliationActions } from '../bank-reconciliation-actions'
+import { createCreditNoteRequestActions } from '../credit-note-request-actions'
+import {
+  createCreditNoteReversalPdfAction,
+  createCreditNoteReverseAction,
+} from '../credit-note-reversal-actions'
+import {
+  createCreditNoteDraftActions,
+  createCreditNoteListActions,
+  createCreditNotePrintAction,
+} from '../credit-note-row-actions'
+import { createInvoiceSettlementActions } from '../invoice-settlement-actions'
+import {
+  createLegacyOpenItemsCloseAction,
+  createLegacyOpenItemsExportAction,
+} from '../legacy-open-item-actions'
+import { createPaymentJournalExportAction } from '../payment-journal-actions'
+import { createReceivablesExportAction } from '../receivables-actions'
+import { createRevenueExportAction } from '../revenue-actions'
+
+const t = ((key: string) => key) as TFunction<'finance'>
+
+export const registeredFinanceActions = () => [
+  createAccountingAllocationBackfillAction(t),
+  createAccountingExportCloseMonthAction(t),
+  createAccountingExportCreateAction(t),
+  ...Object.values(createAccountingExportReadinessEmptyActions(t)),
+  ...createBankReconciliationActions(t),
+  ...Object.values(createCreditNoteDraftActions(t)),
+  ...Object.values(createCreditNoteListActions(t)),
+  createCreditNotePrintAction(t),
+  ...Object.values(createCreditNoteRequestActions(t)),
+  createCreditNoteReversalPdfAction(t, true),
+  createCreditNoteReverseAction(t, { eligible: true, warnings: [] }),
+  ...Object.values(createInvoiceSettlementActions(t)),
+  createLegacyOpenItemsCloseAction(t),
+  createLegacyOpenItemsExportAction(t),
+  createPaymentJournalExportAction(t),
+  createReceivablesExportAction(t),
+  createRevenueExportAction(t),
+  createSetCreditorAccountAction(t),
+]
