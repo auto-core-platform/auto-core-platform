@@ -144,6 +144,8 @@ describe('applyStockOpeningRow', () => {
         reference_id: 'migration-opening:2026-11-30',
         quantity: '10',
         seq: 3n,
+        reversal_of_transaction_id: null,
+        movement_group_id: null,
       },
     ]);
     await expect(

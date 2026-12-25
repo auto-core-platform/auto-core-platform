@@ -17,8 +17,7 @@ import {
 } from './stock-opening-import.logic.js';
 import {
   findOtherOpeningDates,
-  OTHER_DATE_POSTING_SELECT,
-  otherDateLedgerFilter,
+  LEDGER_POSTING_SELECT,
 } from './stock-opening-other-date.js';
 
 type OpeningPosting = {
@@ -103,7 +102,7 @@ async function loadLedgerState(
     item_id: { in: partIds },
     location_id: { in: locationIds },
   };
-  const [openings, others, stocks, otherDates] = await Promise.all([
+  const [openings, others, stocks, history] = await Promise.all([
     prisma.inventoryTransaction.findMany({
       where: {
         ...scope,
@@ -144,12 +143,8 @@ async function loadLedgerState(
       },
     }),
     prisma.inventoryTransaction.findMany({
-      where: {
-        ...scope,
-        site_id: { in: siteIds },
-        OR: otherDateLedgerFilter(cutoverDate),
-      },
-      select: OTHER_DATE_POSTING_SELECT,
+      where: { ...scope, site_id: { in: siteIds } },
+      select: LEDGER_POSTING_SELECT,
     }),
   ]);
   return {
@@ -157,7 +152,7 @@ async function loadLedgerState(
       openings,
       keysWithLaterMovement(openings, others),
     ),
-    otherOpeningDateByKey: findOtherOpeningDates(otherDates),
+    otherOpeningDateByKey: findOtherOpeningDates(history, cutoverDate),
     onHandMillisByKey: new Map(
       stocks.map((stock) => [
         stateKey(stock.catalog_item_id, stock.location_id),

@@ -22,8 +22,7 @@ import {
 } from './stock-opening-import.logic.js';
 import {
   findOtherOpeningDates,
-  OTHER_DATE_POSTING_SELECT,
-  otherDateLedgerFilter,
+  LEDGER_POSTING_SELECT,
 } from './stock-opening-other-date.js';
 
 import Decimal = Prisma.Decimal;
@@ -114,11 +113,10 @@ async function assertNoOtherDateOpening(
       site_id: payload.site_id,
       item_id: payload.part_id,
       location_id: locationId,
-      OR: otherDateLedgerFilter(payload.cutover_date),
     },
-    select: OTHER_DATE_POSTING_SELECT,
+    select: LEDGER_POSTING_SELECT,
   });
-  const date = findOtherOpeningDates(postings).get(
+  const date = findOtherOpeningDates(postings, payload.cutover_date).get(
     stateKey(payload.part_id, locationId),
   );
   if (date !== undefined) {
