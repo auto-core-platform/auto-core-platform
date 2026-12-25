@@ -90,10 +90,11 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
         })
         .expect(200);
     }
+    // AUT-4437: a lowered quantity is only issued with the confirmation that the rest is dropped.
     const done = await http(
       'put',
       `/sales/invoices/${draft.body.id}/finalize`,
-    ).send();
+    ).send({ dropUnbilledQuantity: true });
     expect(done.status).toBe(200);
     return done.body as { invoice_number: string };
   }

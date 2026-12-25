@@ -67,8 +67,11 @@ describe('Sales invoice draft save vs. issue (AUT-3317, e2e)', () => {
       })
       .then((res) => res);
 
+  // AUT-4437: the saved draft removes the ordered line, so issuing it confirms that the line is dropped.
   const issue = (id: string) =>
-    call('put', `/sales/invoices/${id}/finalize`).then((res) => res);
+    call('put', `/sales/invoices/${id}/finalize`)
+      .send({ dropUnbilledQuantity: true })
+      .then((res) => res);
 
   /** Holds the invoice row while the requests are sent one after the other, then releases it. */
   async function queued(
