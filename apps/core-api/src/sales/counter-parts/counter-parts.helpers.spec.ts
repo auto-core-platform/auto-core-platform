@@ -7,6 +7,7 @@ import {
   type CounterLine,
   type CounterPick,
   type CounterSupplierLine,
+  toEmailState,
 } from './counter-parts.helpers.js';
 
 const amount = (value: number) => new Prisma.Decimal(value);
@@ -122,4 +123,28 @@ describe('counter part helpers (AUT-4512)', () => {
       15,
     );
   });
+});
+
+describe('toEmailState (AUT-4512)', () => {
+  const createdAt = new Date();
+
+  it.each(['PENDING', 'SENDING', 'ACCEPTED'] as const)(
+    'WHEN the e-mail is %s THEN it reads as sent',
+    (status) => {
+      expect(toEmailState({ status, createdAt })).toEqual({
+        emailSentAt: createdAt,
+        emailFailed: false,
+      });
+    },
+  );
+
+  it.each(['FAILED', 'SUPPRESSED'] as const)(
+    'WHEN the e-mail is %s THEN it reads as failed, not as sent',
+    (status) => {
+      expect(toEmailState({ status, createdAt })).toEqual({
+        emailSentAt: null,
+        emailFailed: true,
+      });
+    },
+  );
 });

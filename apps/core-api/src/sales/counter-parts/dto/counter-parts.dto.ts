@@ -59,6 +59,8 @@ export class CounterDemandLineDto {
   @ApiProperty() sku!: string;
   @ApiProperty() name!: string;
   @ApiProperty() unit!: string;
+  @ApiProperty({ type: Number, nullable: true })
+  brandId!: number | null;
   @ApiProperty() shortageQuantity!: string;
   @ApiProperty({ type: String, nullable: true })
   suggestedUnitCost!: string | null;
@@ -106,6 +108,8 @@ export class CounterOrderStatusDto {
   phone!: string | null;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   emailSentAt!: Date | null;
+  @ApiProperty({ description: 'The pickup e-mail did not go out.' })
+  emailFailed!: boolean;
 }
 
 export class CounterPickupDto {
@@ -120,4 +124,6 @@ export class CounterPickupDto {
   @ApiProperty() overdue!: boolean;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   emailSentAt!: Date | null;
+  @ApiProperty({ description: 'The pickup e-mail did not go out.' })
+  emailFailed!: boolean;
 }

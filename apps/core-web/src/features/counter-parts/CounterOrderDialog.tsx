@@ -2,15 +2,14 @@ import { useState } from 'react'
 import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
 import { useCreateCounterOrder, type CounterDemandLine } from '@/api/counter-parts'
-import { useVendors } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { ShortageVendorPicker } from '@/pages/purchase-orders/ShortageVendorPicker'
 import { parseEuroInput } from '@/lib/euro-input'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { useCounterVendor } from './use-counter-vendor'
 import { useCounterTexts } from './use-counter-texts'
 
 /** Empty keeps the price open; anything unreadable is refused. */
@@ -21,16 +20,18 @@ function readCost(raw: string): number | undefined | null {
 
 function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () => void }) {
   const { t } = useCounterTexts()
-  const vendors = useVendors({ page: 1, pageSize: 100, filters: [] })
+  const quantityWithUnit = useQuantityWithUnit()
+  const supplier = useCounterVendor(lines)
   const createOrder = useCreateCounterOrder()
-  const [vendorId, setVendorId] = useState('')
   const [costs, setCosts] = useState<Record<string, string>>(() =>
     Object.fromEntries(lines.map((line) => [line.salesOrderItemId, line.suggestedUnitCost?.replace('.', ',') ?? ''])),
   )
   const invalidCost = lines.some((line) => readCost(costs[line.salesOrderItemId] ?? '') === null)
+  const vendorId = supplier.vendor?.id
   const reason = !vendorId ? t('counterParts.chooseVendor') : invalidCost ? t('counterParts.invalidCost') : null
 
   const submit = () => {
+    if (!vendorId) return
     createOrder.mutate(
       {
         vendorId,
@@ -50,29 +51,15 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
   }
 
   return (
-    <>
-      <div className="grid gap-2">
-        <Label htmlFor="counter-vendor" className={REQUIRED_LABEL_CLASS}>{t('counterParts.vendor')}</Label>
-        <Select value={vendorId} onValueChange={setVendorId}>
-          <SelectTrigger id="counter-vendor" aria-required className="min-h-11">
-            <SelectValue placeholder={t('counterParts.vendorPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent>
-            {(vendors.data?.data ?? [])
-              .filter((vendor) => vendor.is_active !== false)
-              .map((vendor) => (
-                <SelectItem key={vendor.id} value={vendor.id}>{vendor.name}</SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <div className="space-y-4">
+      <ShortageVendorPicker supplier={supplier} id="counter-vendor" required />
       <ul className="space-y-3">
         {lines.map((line) => (
           <li key={line.salesOrderItemId} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3">
             <div className="min-w-0">
               <div className="break-words font-medium">{line.sku} · {line.name}</div>
               <div className="text-xs text-muted-foreground">
-                {t('counterParts.quantity', { quantity: line.shortageQuantity, unit: line.unit })} · {line.orderNumber} · {line.customerName}
+                {quantityWithUnit(Number(line.shortageQuantity), line.unit)} · {line.orderNumber} · {line.customerName}
               </div>
             </div>
             <Input
@@ -101,7 +88,7 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
           <DisabledReason id="counter-order-reason" reason={reason} />
         </div>
       </DialogFooter>
-    </>
+    </div>
   )
 }
 

@@ -393,7 +393,8 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       catalogItemId: 'cat-1',
       sku: 'WB-1',
       name: 'Wischerblatt',
-      unit: 'Stk',
+      unit: 'pcs',
+      brandId: null,
       shortageQuantity: '2',
       suggestedUnitCost: '8.50',
     }
@@ -408,8 +409,9 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.getByRole('checkbox', { name: 'Wischerblatt auswählen' }).check()
     await page.getByRole('button', { name: 'Auswahl bestellen' }).click()
     const dialog = page.getByRole('dialog', { name: 'Lieferantenbestellung' })
-    await dialog.getByRole('combobox', { name: 'Lieferant' }).click()
-    await page.getByRole('option', { name: 'Teile Nord' }).click()
+    // Only one vendor carries the part, so it is preselected.
+    await expect(dialog.getByRole('combobox', { name: 'Lieferant' })).toContainText('Teile Nord')
+    await expect(dialog.getByText('2 Stk.')).toBeVisible()
     await expect(dialog.getByRole('textbox', { name: 'EK je Einheit: Wischerblatt' })).toHaveValue('8,50')
     await expectNoPageScroll(page)
     await testInfo.attach('counter-order-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })

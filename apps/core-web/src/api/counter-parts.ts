@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
+import { counterPartKeys } from './counter-part-keys'
 import { purchaseOrderKeys } from './purchase-orders'
 import type { components } from './generated/openapi'
 
@@ -12,13 +13,6 @@ export type CounterCancellation = components['schemas']['CounterCancellationDto'
 export type CounterDecision = components['schemas']['DecideCounterCancellationDto']['decision']
 
 const COUNTER_API = '/api/counter-parts'
-
-export const counterPartKeys = {
-  all: ['counter-parts'] as const,
-  demand: ['counter-parts', 'demand'] as const,
-  pickups: ['counter-parts', 'pickups'] as const,
-  status: (orderId: string) => ['counter-parts', 'orders', orderId] as const,
-}
 
 async function ensureOk(response: Response, fallbackKey: 'loadFailed' | 'saveFailed') {
   if (!response.ok) throw await parseHttpError(response, i18n.t(`sales:counterParts.${fallbackKey}`))

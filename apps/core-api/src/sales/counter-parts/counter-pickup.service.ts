@@ -32,7 +32,11 @@ import {
   daysWaiting,
   isAbandonedSupplierLine,
   isEverythingThere,
+  NOT_YET_ISSUED,
   lineProgress,
+  NO_EMAIL,
+  toEmailState,
+  type EmailState,
 } from './counter-parts.helpers.js';
 import {
   articleIds,
@@ -92,7 +96,7 @@ export class CounterPickupService {
         !closed && !invoiced && isEverythingThere(order.items, free),
       canEmail: resolveCustomerEmailRecipient(order.customer).ok,
       phone: order.customer.phone,
-      emailSentAt: await this.emailSentAt(tenantId, order.id),
+      ...(await this.emailState(tenantId, order.id)),
     };
   }
 
@@ -106,7 +110,7 @@ export class CounterPickupService {
         tenant_id: tenantId,
         site_id: siteId,
         status: { in: [...COUNTER_ORDER_STATUSES] as SalesOrderStatus[] },
-        invoice: null,
+        ...NOT_YET_ISSUED,
         purchase_order_items: { some: { sales_cancel_decision: null } },
       },
       select: COUNTER_ORDER_SELECT,
@@ -122,7 +126,7 @@ export class CounterPickupService {
     const ready = orders.filter((order) =>
       isEverythingThere(order.items, free),
     );
-    const sent = await this.emailSentAtByOrder(
+    const emails = await this.emailStateByOrder(
       tenantId,
       ready.map((order) => order.id),
     );
@@ -143,7 +147,7 @@ export class CounterPickupService {
           storagePlace: progress[0].storagePlace,
           daysWaiting: days,
           overdue: days >= (site?.parts_pickup_reminder_days ?? 14),
-          emailSentAt: sent.get(order.id) ?? null,
+          ...(emails.get(order.id) ?? NO_EMAIL),
         };
       })
       .sort((a, b) => b.daysWaiting - a.daysWaiting);
@@ -297,18 +301,18 @@ export class CounterPickupService {
     }));
   }
 
-  private async emailSentAt(
+  private async emailState(
     tenantId: string,
     orderId: string,
-  ): Promise<Date | null> {
-    const sent = await this.emailSentAtByOrder(tenantId, [orderId]);
-    return sent.get(orderId) ?? null;
+  ): Promise<EmailState> {
+    const states = await this.emailStateByOrder(tenantId, [orderId]);
+    return states.get(orderId) ?? NO_EMAIL;
   }
 
-  private async emailSentAtByOrder(
+  private async emailStateByOrder(
     tenantId: string,
     orderIds: string[],
-  ): Promise<Map<string, Date>> {
+  ): Promise<Map<string, EmailState>> {
     if (orderIds.length === 0) return new Map();
     const rows = await this.prisma.notificationOutbox.findMany({
       where: {
@@ -316,9 +320,11 @@ export class CounterPickupService {
         event_type: NotificationEventType.SALES_ORDER_PICKUP_READY,
         source_entity_id: { in: orderIds },
       },
-      select: { source_entity_id: true, createdAt: true },
+      select: { source_entity_id: true, createdAt: true, status: true },
     });
-    return new Map(rows.map((row) => [row.source_entity_id!, row.createdAt]));
+    return new Map(
+      rows.map((row) => [row.source_entity_id!, toEmailState(row)]),
+    );
   }
 }
 

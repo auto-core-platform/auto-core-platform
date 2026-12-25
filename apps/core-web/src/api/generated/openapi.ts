@@ -18459,6 +18459,7 @@ export interface components {
             sku: string;
             name: string;
             unit: string;
+            brandId: number | null;
             shortageQuantity: string;
             suggestedUnitCost: string | null;
         };
@@ -18484,6 +18485,8 @@ export interface components {
             overdue: boolean;
             /** Format: date-time */
             emailSentAt: string | null;
+            /** @description The pickup e-mail did not go out. */
+            emailFailed: boolean;
         };
         CounterStatusLineDto: {
             salesOrderItemId: string;
@@ -18512,6 +18515,8 @@ export interface components {
             phone: string | null;
             /** Format: date-time */
             emailSentAt: string | null;
+            /** @description The pickup e-mail did not go out. */
+            emailFailed: boolean;
         };
         DecideCounterCancellationDto: {
             /** @enum {string} */

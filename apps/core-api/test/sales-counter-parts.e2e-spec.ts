@@ -42,13 +42,17 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
       [method](`/api${path}`)
       .set('Authorization', `Bearer ${bearer}`);
 
-  async function confirmedOrder(customerId: string, quantity: number) {
+  async function confirmedOrder(
+    customerId: string,
+    quantity: number,
+    catalogItemId = itemId,
+  ) {
     const created = await call('post', '/sales-orders')
       .send({
         customer_id: customerId,
         items: [
           {
-            catalog_item_id: itemId,
+            catalog_item_id: catalogItemId,
             description: 'Wischerblatt',
             quantity,
             unit_price: 20,
@@ -221,6 +225,25 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
       }),
     ).toBe(1);
 
+    // A mail that will not go out reads as failed, and asking again still queues no second one.
+    await tenantPrisma().notificationOutbox.updateMany({
+      where: { source_entity_id: first.orderId },
+      data: { status: 'FAILED' },
+    });
+    const failed = await call(
+      'post',
+      `/counter-parts/orders/${first.orderId}/pickup-email`,
+    ).expect(200);
+    expect(failed.body).toMatchObject({
+      emailSentAt: null,
+      emailFailed: true,
+    });
+    expect(
+      await tenantPrisma().notificationOutbox.count({
+        where: { source_entity_id: first.orderId },
+      }),
+    ).toBe(1);
+
     // Without a usable address the phone number is shown and nothing is sent.
     expect(await status(second.orderId)).toMatchObject({
       canEmail: false,
@@ -251,6 +274,63 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
     expect(done.status).toBe(200);
     expect(await status(first.orderId)).toMatchObject({
       everythingThere: false,
+      lines: [{ state: 'COLLECTED' }],
+    });
+  });
+
+  it('WHEN the order has a draft invoice THEN the arriving part is still reserved for it', async () => {
+    const part = await tenantPrisma().catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: 'WB-4512-D',
+        name: 'Wischerarm',
+        cost_price: 5,
+        retail_price: 12,
+      },
+    });
+    const order = await confirmedOrder(mailCustomerId, 2, part.id);
+    const ordered = await call('post', '/counter-parts/supplier-orders')
+      .send({ vendorId, lines: [{ salesOrderItemId: order.lineId }] })
+      .expect(201);
+    const poId = ordered.body.purchaseOrderId as string;
+    const draft = await call(
+      'post',
+      `/sales-orders/${order.orderId}/create-invoice`,
+    )
+      .send({})
+      .expect(201);
+    await call('post', `/purchase-orders/${poId}/mark-as-sent`).expect(200);
+    const po = (await call('get', `/purchase-orders/${poId}`).expect(200)).body;
+
+    await call('post', `/purchase-orders/${poId}/receive`)
+      .send({ items: [{ itemId: po.items[0].id, quantity: 2 }] })
+      .expect(201);
+
+    expect(await status(order.orderId)).toMatchObject({
+      everythingThere: true,
+      lines: [{ state: 'READY', readyQuantity: '2', missingQuantity: '0' }],
+    });
+    const stocks = await tenantPrisma().inventoryStock.findMany({
+      where: { catalog_item_id: part.id },
+    });
+    expect(
+      stocks.reduce(
+        (sum, row) =>
+          sum + Number(row.quantity_on_hand) - Number(row.quantity_reserved),
+        0,
+      ),
+    ).toBe(0);
+    const pickups = (await call('get', '/counter-parts/pickups').expect(200))
+      .body;
+    expect(pickups).toContainEqual(
+      expect.objectContaining({ salesOrderId: order.orderId }),
+    );
+
+    const done = await request(app.getHttpServer())
+      .put(`/api/sales/invoices/${draft.body.id}/finalize`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(done.status).toBe(200);
+    expect(await status(order.orderId)).toMatchObject({
       lines: [{ state: 'COLLECTED' }],
     });
   });
@@ -343,6 +423,8 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
       TenantMemberRole.TECH,
     );
     await call('get', '/counter-parts/demand', tech).expect(403);
+    await call('get', '/counter-parts/pickups', tech).expect(403);
+    await call('get', `/counter-parts/orders/${itemId}`, tech).expect(403);
     await call('post', '/counter-parts/supplier-orders', tech)
       .send({ vendorId, lines: [] })
       .expect(403);

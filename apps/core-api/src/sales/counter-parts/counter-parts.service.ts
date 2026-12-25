@@ -20,6 +20,7 @@ import { SiteContextService } from '../../site/site-context.service.js';
 import {
   COUNTER_ORDER_STATUSES,
   customerDisplayName,
+  NOT_YET_ISSUED,
   planShortages,
 } from './counter-parts.helpers.js';
 import {
@@ -40,6 +41,25 @@ interface Shortage {
   order: CounterOrder;
   item: CounterOrder['items'][number];
   quantity: Prisma.Decimal;
+}
+
+/** The part of a demand line; the sales line carries what the article no longer says. */
+function demandArticle(item: CounterOrder['items'][number]) {
+  const article = item.catalog_item ?? {
+    sku: '',
+    name: item.description,
+    unit: 'pcs',
+    brand_id: null,
+    cost_price: null,
+  };
+  return {
+    catalogItemId: item.catalog_item_id as string,
+    sku: article.sku,
+    name: article.name,
+    unit: article.unit,
+    brandId: article.brand_id,
+    suggestedUnitCost: article.cost_price?.toString() ?? null,
+  };
 }
 
 /** Counter demand of the active site: confirmed sales order lines without enough stock (AUT-4512). */
@@ -63,12 +83,8 @@ export class CounterPartsService {
         salesOrderId: order.id,
         orderNumber: order.order_number,
         customerName: customerDisplayName(order.customer),
-        catalogItemId: item.catalog_item_id as string,
-        sku: item.catalog_item?.sku ?? '',
-        name: item.catalog_item?.name ?? item.description,
-        unit: item.catalog_item?.unit ?? 'pcs',
+        ...demandArticle(item),
         shortageQuantity: quantity.toString(),
-        suggestedUnitCost: item.catalog_item?.cost_price?.toString() ?? null,
       }));
   }
 
@@ -179,7 +195,7 @@ export class CounterPartsService {
         tenant_id: scope.tenantId,
         site_id: scope.siteId,
         status: { in: [...COUNTER_ORDER_STATUSES] as SalesOrderStatus[] },
-        invoice: null,
+        ...NOT_YET_ISSUED,
         items: { some: { catalog_item_id: { not: null } } },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

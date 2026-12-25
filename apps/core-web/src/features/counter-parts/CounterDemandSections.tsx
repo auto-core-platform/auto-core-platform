@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { createCounterPartOrderAction } from '@/features/actions/counter-part-actions'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { CounterActionButton } from './CounterActionButton'
 import { CounterOrderDialog } from './CounterOrderDialog'
 import { useCounterTexts } from './use-counter-texts'
@@ -20,6 +21,7 @@ function LoadError() {
 /** Customer lines without stock, next to the workshop demand; several customers go on one supplier order. */
 export function CounterDemandSection() {
   const { t } = useCounterTexts()
+  const quantityWithUnit = useQuantityWithUnit()
   const demand = useCounterDemand()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState(false)
@@ -62,8 +64,8 @@ export function CounterDemandSection() {
               <div className="min-w-0 py-2">
                 <div className="break-words font-medium">{line.sku} · {line.name}</div>
                 <div className="text-sm text-muted-foreground">
-                  {t('counterParts.quantity', { quantity: line.shortageQuantity, unit: line.unit })} · {line.customerName} ·{' '}
-                  <Link to={`/sales-orders/${line.salesOrderId}`} className="text-primary hover:underline">{line.orderNumber}</Link>
+                  {quantityWithUnit(Number(line.shortageQuantity), line.unit)} · {line.customerName} ·{' '}
+                  <Link to={`/sales-orders/${line.salesOrderId}`} className="inline-flex min-h-11 items-center text-primary hover:underline">{line.orderNumber}</Link>
                 </div>
               </div>
             </li>
@@ -122,6 +124,7 @@ export function CounterPickupSection() {
                 <span className="min-w-0 break-words">{order.customerName}</span>
                 {order.overdue ? <Badge variant="destructive">{t('counterParts.overdue')}</Badge> : null}
                 {order.emailSentAt ? <Badge variant="outline">{t('counterParts.informed')}</Badge> : null}
+                {order.emailFailed ? <Badge variant="destructive">{t('counterParts.emailFailedShort')}</Badge> : null}
               </div>
               <div className="text-sm text-muted-foreground">
                 {t('counterParts.waiting', { count: order.daysWaiting })}
@@ -129,7 +132,7 @@ export function CounterPickupSection() {
                 {order.phone ? (
                   <>
                     {' · '}
-                    <a href={`tel:${order.phone}`} className="hover:underline">{order.phone}</a>
+                    <a href={`tel:${order.phone}`} className="inline-flex min-h-11 items-center text-primary hover:underline">{order.phone}</a>
                   </>
                 ) : null}
               </div>

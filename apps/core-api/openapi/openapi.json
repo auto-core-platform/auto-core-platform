@@ -58698,6 +58698,10 @@
           "unit": {
             "type": "string"
           },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
           "shortageQuantity": {
             "type": "string"
           },
@@ -58715,6 +58719,7 @@
           "sku",
           "name",
           "unit",
+          "brandId",
           "shortageQuantity",
           "suggestedUnitCost"
         ]
@@ -58796,6 +58801,10 @@
             "type": "string",
             "nullable": true,
             "format": "date-time"
+          },
+          "emailFailed": {
+            "type": "boolean",
+            "description": "The pickup e-mail did not go out."
           }
         },
         "required": [
@@ -58806,7 +58815,8 @@
           "storagePlace",
           "daysWaiting",
           "overdue",
-          "emailSentAt"
+          "emailSentAt",
+          "emailFailed"
         ]
       },
       "CounterStatusLineDto": {
@@ -58912,6 +58922,10 @@
             "type": "string",
             "nullable": true,
             "format": "date-time"
+          },
+          "emailFailed": {
+            "type": "boolean",
+            "description": "The pickup e-mail did not go out."
           }
         },
         "required": [
@@ -58920,7 +58934,8 @@
           "everythingThere",
           "canEmail",
           "phone",
-          "emailSentAt"
+          "emailSentAt",
+          "emailFailed"
         ]
       },
       "DecideCounterCancellationDto": {

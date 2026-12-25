@@ -34,7 +34,13 @@ export const COUNTER_ORDER_SELECT = {
       description: true,
       quantity: true,
       catalog_item: {
-        select: { sku: true, name: true, unit: true, cost_price: true },
+        select: {
+          sku: true,
+          name: true,
+          unit: true,
+          cost_price: true,
+          brand_id: true,
+        },
       },
       picks: {
         select: {

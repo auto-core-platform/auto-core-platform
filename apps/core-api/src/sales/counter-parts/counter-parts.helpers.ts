@@ -1,7 +1,21 @@
-import { Prisma, PurchaseOrderStatus, SalesOrderStatus } from '@prisma/client';
+import {
+  InvoiceStatus,
+  NotificationOutboxStatus,
+  Prisma,
+  PurchaseOrderStatus,
+  SalesOrderStatus,
+} from '@prisma/client';
 import { openPickQuantity } from '../sales-order/sales-pick.helpers.js';
 
 import Decimal = Prisma.Decimal;
+
+/**
+ * A draft invoice leaves the order open: its parts are still ordered, set aside and handed over. Only an issued
+ * invoice closes it.
+ */
+export const NOT_YET_ISSUED = {
+  OR: [{ invoice: null }, { invoice: { is: { status: InvoiceStatus.DRAFT } } }],
+} satisfies Prisma.SalesOrderWhereInput;
 
 /** Confirmed orders that still wait for their invoice: only these need parts. */
 export const COUNTER_ORDER_STATUSES = [
@@ -196,4 +210,21 @@ export function customerDisplayName(customer: {
     return customer.company_name;
   }
   return `${customer.first_name} ${customer.last_name}`.trim();
+}
+
+export type EmailState = { emailSentAt: Date | null; emailFailed: boolean };
+
+export const NO_EMAIL: EmailState = { emailSentAt: null, emailFailed: false };
+
+/** An e-mail that will not go out must not read as sent: the clerk has to call. */
+export function toEmailState(row: {
+  status: NotificationOutboxStatus;
+  createdAt: Date;
+}): EmailState {
+  const failed =
+    row.status === NotificationOutboxStatus.FAILED ||
+    row.status === NotificationOutboxStatus.SUPPRESSED;
+  return failed
+    ? { emailSentAt: null, emailFailed: true }
+    : { emailSentAt: row.createdAt, emailFailed: false };
 }

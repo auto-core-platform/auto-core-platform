@@ -21,18 +21,26 @@ export function PickupContact({ orderId, status }: { orderId: string; status: Co
     [mutate, orderId, t],
   )
 
+  const call = status.phone ? (
+    <a href={`tel:${status.phone}`} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
+      {t(status.emailFailed ? 'counterParts.callCustomer' : 'counterParts.call', { phone: status.phone })}
+    </a>
+  ) : (
+    <p className="text-sm text-muted-foreground">{t('counterParts.noContact')}</p>
+  )
+
+  if (status.emailFailed) {
+    return (
+      <div>
+        <p role="alert" className="text-sm text-destructive">{t('counterParts.emailFailed')}</p>
+        {call}
+      </div>
+    )
+  }
   if (status.emailSentAt) {
     return <p className="text-sm text-muted-foreground">{t('counterParts.emailSent', { date: formatDate(status.emailSentAt) })}</p>
   }
-  if (!status.canEmail) {
-    return status.phone ? (
-      <a href={`tel:${status.phone}`} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
-        {t('counterParts.call', { phone: status.phone })}
-      </a>
-    ) : (
-      <p className="text-sm text-muted-foreground">{t('counterParts.noContact')}</p>
-    )
-  }
+  if (!status.canEmail) return call
   return (
     <CounterActionButton
       createAction={createCounterPartPickupEmailAction}

@@ -33,9 +33,6 @@ function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }) {
   )
 }
 
-/**
- * The job of a line. A released reservation (cancelled) no longer names the job: its open quantity goes to stock.
- */
 /** "für SO-2026-0003 · Muster": the customer the line was ordered for (AUT-4512). */
 function SalesLink({ link }: { link: NonNullable<PurchaseOrderItem['sales_link']> }) {
   const { t } = useCounterTexts()
@@ -49,6 +46,9 @@ function SalesLink({ link }: { link: NonNullable<PurchaseOrderItem['sales_link']
   )
 }
 
+/**
+ * The job of a line. A released reservation (cancelled) no longer names the job: its open quantity goes to stock.
+ */
 export function LineJobTarget({ item }: { item: PurchaseOrderItem }) {
   const { t } = useTranslation('finance')
   const job = item.job_reservation

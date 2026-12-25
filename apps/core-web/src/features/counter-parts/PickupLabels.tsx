@@ -5,6 +5,7 @@ import type { PurchaseOrder } from '@/api/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createCounterPartPrintLabelsAction } from '@/features/actions/counter-part-actions'
 import { CounterActionButton } from './CounterActionButton'
+import { formatNumber } from '@/lib/format'
 import { useCounterTexts } from './use-counter-texts'
 
 const printLabels = () => window.print()
@@ -59,7 +60,7 @@ export function PickupLabels({ order }: { order: Pick<PurchaseOrder, 'items'> })
             <li key={item.id} className="rounded-md border p-3">
               <div className="break-words text-lg font-semibold">{item.sales_link!.customerName}</div>
               <div className="font-mono">{item.sales_link!.salesOrderNumber}</div>
-              <div className="break-words text-sm text-muted-foreground">{text(item)} · {item.quantity_received}×</div>
+              <div className="break-words text-sm text-muted-foreground">{text(item)} · {formatNumber(item.quantity_received)}×</div>
             </li>
           ))}
         </ul>
@@ -74,7 +75,7 @@ export function PickupLabels({ order }: { order: Pick<PurchaseOrder, 'items'> })
             <div key={item.id} className="pickup-label">
               <p className="text-2xl font-bold">{item.sales_link!.customerName}</p>
               <p className="font-mono text-xl">{item.sales_link!.salesOrderNumber}</p>
-              <p>{text(item)} · {item.quantity_received}×</p>
+              <p>{text(item)} · {formatNumber(item.quantity_received)}×</p>
             </div>
           ))}
         </div>,

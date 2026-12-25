@@ -13,13 +13,21 @@ type CounterActionButtonProps = Omit<
   createAction: (t: ReturnType<typeof useCounterTexts>['t']) => EntityActionDefinition<PageControlRecord, RunContext>
   enabled?: boolean
   onRun: () => void
+  /** For an action that repeats per part: its own Cmd+K entry, named after the part. */
+  subject?: { id: string; name: string }
 }
 
 /** A counter-part button that is also offered in Cmd+K while it is on screen. */
-export function CounterActionButton({ createAction, enabled = true, onRun, ...buttonProps }: CounterActionButtonProps) {
+export function CounterActionButton({ createAction, enabled = true, onRun, subject, ...buttonProps }: CounterActionButtonProps) {
   const { t } = useCounterTexts()
   const access = useAccess()
-  const definitions = useMemo(() => [createAction(t)], [createAction, t])
+  const subjectId = subject?.id
+  const subjectName = subject?.name
+  const definitions = useMemo(() => {
+    const action = createAction(t)
+    if (!subjectId) return [action]
+    return [{ ...action, id: `${action.id}:${subjectId}`, paletteLabel: `${action.label}: ${subjectName}` }]
+  }, [createAction, t, subjectId, subjectName])
   const record = useMemo(() => ({ id: definitions[0].id, enabled }), [definitions, enabled])
   const context = useMemo(() => ({ run: onRun }), [onRun])
   usePublishPageActions(definitions, record, context, access)

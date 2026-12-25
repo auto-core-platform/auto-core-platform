@@ -5,6 +5,7 @@ import { can } from '@/access/access'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createCounterPartOrderAction } from '@/features/actions/counter-part-actions'
+import { formatNumber } from '@/lib/format'
 import { CancellationChoice } from './CancellationChoice'
 import { CounterActionButton } from './CounterActionButton'
 import { CounterOrderDialog } from './CounterOrderDialog'
@@ -23,9 +24,9 @@ function StatusLine({ line }: { line: CounterOrderStatus['lines'][number] }) {
       </div>
       {line.state !== 'COLLECTED' && (
         <div className="text-sm text-muted-foreground">
-          {ready > 0 ? <span>{t('counterParts.readyQuantity', { quantity: line.readyQuantity })}</span> : null}
+          {ready > 0 ? <span>{t('counterParts.readyQuantity', { quantity: formatNumber(line.readyQuantity) })}</span> : null}
           {ready > 0 && missing > 0 ? ' · ' : null}
-          {missing > 0 ? <span>{t('counterParts.missingQuantity', { quantity: line.missingQuantity })}</span> : null}
+          {missing > 0 ? <span>{t('counterParts.missingQuantity', { quantity: formatNumber(line.missingQuantity) })}</span> : null}
           {ready > 0 && line.storagePlace ? (
             <div>{t('counterParts.storagePlace', { place: line.storagePlace })}</div>
           ) : null}

@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineJobTarget } from '@/pages/purchase-orders/JobReservationLink'
 import type { CounterDemandLine, CounterOrderStatus, CounterPickup } from '@/api/counter-parts'
@@ -32,7 +33,11 @@ vi.mock('@/api/counter-parts', () => ({
   useCreateCounterOrder: () => ({ mutate: state.createOrder, isPending: false }),
 }))
 vi.mock('@/api/vendors', () => ({
-  useVendors: () => ({ data: { data: [{ id: 'vendor-1', name: 'Teile Müller', is_active: true }] } }),
+  useVendors: () => ({
+    data: { data: [{ id: 'vendor-1', name: 'Teile Müller', supportedBrands: [] }], meta: { total: 1 } },
+    isError: false,
+    isPlaceholderData: false,
+  }),
 }))
 
 registerGermanUiForTests()
@@ -50,7 +55,8 @@ const demandLine: CounterDemandLine = {
   catalogItemId: 'item-1',
   sku: 'WB-1',
   name: 'Wischerblatt',
-  unit: 'Stk',
+  unit: 'pcs',
+  brandId: null,
   shortageQuantity: '2',
   suggestedUnitCost: '8.5',
 }
@@ -72,6 +78,7 @@ const readyStatus: CounterOrderStatus = {
   canEmail: true,
   phone: '+43 660 0000000',
   emailSentAt: null,
+  emailFailed: false,
 }
 
 const show = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryRouter>)
@@ -104,15 +111,25 @@ describe('SalesOrderCounterParts (AUT-4512)', () => {
     )
   })
 
+  it('WHEN the e-mail failed THEN it says so and offers the phone number instead of a second send', () => {
+    state.status = { ...readyStatus, emailFailed: true }
+    card()
+    expect(screen.getByRole('alert').textContent).toBe('E-Mail konnte nicht gesendet werden')
+    expect(screen.getByRole('link', { name: '+43 660 0000000 anrufen' }).getAttribute('href')).toBe('tel:+43 660 0000000')
+    expect(screen.queryByText(/E-Mail gesendet am/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Kunde per E-Mail informieren' })).toBeNull()
+  })
+
   it('WHEN part of the delivery is here THEN the card says what is missing', () => {
     state.status = {
       ...readyStatus,
       everythingThere: false,
-      lines: [{ ...readyStatus.lines[0], state: 'ORDERED', readyQuantity: '1', missingQuantity: '1' }],
+      lines: [{ ...readyStatus.lines[0], state: 'ORDERED', readyQuantity: '1.5', missingQuantity: '0.5' }],
     }
     card()
     expect(screen.getByText('Bestellt')).toBeTruthy()
-    expect(screen.getByText('Fehlt: 1')).toBeTruthy()
+    expect(screen.getByText('Da: 1,5')).toBeTruthy()
+    expect(screen.getByText('Fehlt: 0,5')).toBeTruthy()
     expect(screen.queryByText('Alles da')).toBeNull()
   })
 
@@ -140,6 +157,33 @@ describe('SalesOrderCounterParts (AUT-4512)', () => {
     expect(screen.getByRole('button', { name: 'Zurücksenden' })).toBeTruthy()
   })
 
+  it('WHEN two parts were cancelled THEN Cmd+K names each and runs the decision on that part', () => {
+    const cancellation = (id: string, partName: string) => ({
+      purchaseOrderItemId: id,
+      purchaseOrderId: 'po-1',
+      purchaseOrderNumber: 'PO-2026-0001',
+      partName,
+      quantity: '1',
+      receivedQuantity: '0',
+    })
+    state.status = {
+      ...readyStatus,
+      lines: [],
+      everythingThere: false,
+      cancellations: [cancellation('poi-1', 'WB-1 · Wischerblatt'), cancellation('poi-2', 'FI-1 · Filter')],
+    }
+    const palette = renderHook(() => useMountedPageActions())
+    card()
+    const keep = palette.result.current.filter((action) => action.label.startsWith('Im Lager behalten'))
+    expect(keep.map((action) => action.label)).toEqual([
+      'Im Lager behalten: WB-1 · Wischerblatt',
+      'Im Lager behalten: FI-1 · Filter',
+    ])
+    expect(new Set(keep.map((action) => action.id)).size).toBe(2)
+    act(() => keep[0].onSelect?.())
+    expect(state.decide).toHaveBeenCalledWith({ id: 'poi-1', decision: 'KEEP_STOCK' }, expect.anything())
+  })
+
   it('WHEN nothing was ordered and nothing is short THEN there is no card', () => {
     state.status = { ...readyStatus, lines: [], everythingThere: false }
     expect(card().container.textContent).toBe('')
@@ -165,8 +209,20 @@ describe('counter demand and pickups (AUT-4512)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
     const dialog = within(screen.getByRole('dialog'))
     expect((dialog.getByRole('textbox', { name: 'EK je Einheit: Filter' }) as HTMLInputElement).value).toBe('8,5')
-    expect(dialog.getByRole('button', { name: 'Bestellung anlegen' }).hasAttribute('disabled')).toBe(true)
-    expect(dialog.getByText('Lieferant wählen', { selector: 'p' })).toBeTruthy()
+    expect(dialog.getAllByText(/2 Stk\./)).toHaveLength(2)
+    // Only one vendor carries the parts, so it is preselected and nothing is missing.
+    expect(dialog.getByRole('combobox', { name: 'Lieferant' }).textContent).toContain('Teile Müller')
+    fireEvent.click(dialog.getByRole('button', { name: 'Bestellung anlegen' }))
+    expect(state.createOrder).toHaveBeenCalledWith(
+      {
+        vendorId: 'vendor-1',
+        lines: [
+          { salesOrderItemId: 'line-1', unitCost: 8.5 },
+          { salesOrderItemId: 'line-2', unitCost: 8.5 },
+        ],
+      },
+      expect.anything(),
+    )
   })
 
   it('WHEN no customer line is short THEN the section is absent', () => {
@@ -183,6 +239,7 @@ describe('counter demand and pickups (AUT-4512)', () => {
       daysWaiting: 15,
       overdue: true,
       emailSentAt: null,
+      emailFailed: false,
     }
     state.pickups = [pickup]
     show(<CounterPickupSection />)

@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { LocationType, Prisma, SalesOrderStatus } from '@prisma/client';
+import { NOT_YET_ISSUED } from '../counter-parts/counter-parts.helpers.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { AtpService } from '../../inventory/atp.service.js';
 import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
@@ -183,7 +184,7 @@ export class SalesPickService {
 
   /**
    * AUT-4512: sets freshly received goods aside for the counter order they were bought for, in the receipt's
-   * transaction. A cancelled or invoiced order takes nothing; more than the line needs stays free.
+   * transaction. A cancelled or invoiced order takes nothing (a draft invoice does not count); more than the line needs stays free.
    */
   async reserveReceivedInTx(
     tx: Prisma.TransactionClient,
@@ -204,7 +205,7 @@ export class SalesPickService {
         catalog_item_id: received.catalogItemId,
         sales_order: {
           site_id: scope.siteId,
-          invoice: null,
+          ...NOT_YET_ISSUED,
           status: {
             notIn: [SalesOrderStatus.CANCELLED, SalesOrderStatus.INVOICED],
           },

@@ -30,6 +30,7 @@ export function CancellationChoice({ cancellation }: { cancellation: CounterCanc
   if (!can(access, 'parts.requisition.purchase')) return null
 
   const arrived = Number(cancellation.receivedQuantity) > 0
+  const subject = { id, name: cancellation.partName }
   const reason = arrived ? t('counterParts.alreadyReceived') : null
   const reasonId = `counter-cancel-reason-${cancellation.purchaseOrderItemId}`
 
@@ -43,6 +44,7 @@ export function CancellationChoice({ cancellation }: { cancellation: CounterCanc
         <div className="space-y-1">
           <CounterActionButton
             createAction={createCounterPartCancelSupplierOrderAction}
+            subject={subject}
             variant="default"
             enabled={!arrived && !decide.isPending}
             aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
@@ -50,8 +52,8 @@ export function CancellationChoice({ cancellation }: { cancellation: CounterCanc
           />
           <DisabledReason id={reasonId} reason={reason} />
         </div>
-        <CounterActionButton createAction={createCounterPartKeepStockAction} enabled={!decide.isPending} onRun={keepStock} />
-        <CounterActionButton createAction={createCounterPartReturnAction} enabled={!decide.isPending} onRun={sendBack} />
+        <CounterActionButton createAction={createCounterPartKeepStockAction} subject={subject} enabled={!decide.isPending} onRun={keepStock} />
+        <CounterActionButton createAction={createCounterPartReturnAction} subject={subject} enabled={!decide.isPending} onRun={sendBack} />
       </div>
     </div>
   )
