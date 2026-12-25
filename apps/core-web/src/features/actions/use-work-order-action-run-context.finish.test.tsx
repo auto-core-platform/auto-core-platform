@@ -30,6 +30,7 @@ vi.mock('@/api/workshop', () => ({
   useUpdateWorkshopOrder: () => ({ mutateAsync: vi.fn() }),
   useUpdateWorkshopTask: () => ({ mutateAsync: updateTaskMutate }),
   useWorkshopResources: () => ({ data: undefined }),
+  workshopKeys: { detail: (id: string) => ['workshop', 'detail', id] },
   workshopOrderDetailQueryOptions: () => ({ queryFn: () => Promise.resolve(order) }),
 }))
 vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }) }))
