@@ -99,6 +99,19 @@ export function useInvoiceFinalize({
     setFinalizeOpen(open)
   }
 
+  const showFinalizeFailure = (finalizeError: unknown) => {
+    // AUT-4437: not an error to report; the dialog lists the lines and asks for the confirmation.
+    const unbilled = unbilledLinesFromError(finalizeError)
+    if (unbilled) {
+      setUnbilledLines(unbilled)
+      return
+    }
+    const message = finalizeErrorText(t, finalizeError)
+    setFinalizeErrorMessage(message)
+    setNumberTaken(invoiceNumberTakenNotice(finalizeError))
+    toast.error(message)
+  }
+
   const handleConfirm = async () => {
     if (isFinalizingRef.current) return
 
@@ -148,16 +161,7 @@ export function useInvoiceFinalize({
       setFinalizeOpen(false)
       navigate(detailPath)
     } catch (finalizeError) {
-      // AUT-4437: not an error to report; the dialog lists the lines and asks for the confirmation.
-      const unbilled = unbilledLinesFromError(finalizeError)
-      if (unbilled) {
-        setUnbilledLines(unbilled)
-        return
-      }
-      const message = finalizeErrorText(t, finalizeError)
-      setFinalizeErrorMessage(message)
-      setNumberTaken(invoiceNumberTakenNotice(finalizeError))
-      toast.error(message)
+      showFinalizeFailure(finalizeError)
     } finally {
       isFinalizingRef.current = false
       setIsFinalizing(false)
