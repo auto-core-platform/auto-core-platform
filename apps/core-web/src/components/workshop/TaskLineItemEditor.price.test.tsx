@@ -89,6 +89,8 @@ describe('TaskLineItemEditor prices (AUT-4066)', () => {
       { ...feeLine, unitPrice: 0 },
       { id: 'l2', type: 'PART', itemNo: 'OF-1', description: 'Ölfilter', qty: 1, unitPrice: 1, belowCost: true },
       { ...feeLine, id: 'l3', itemNo: 'ok' },
+      // A package text item is never priced: no hint.
+      { ...feeLine, id: 'l4', itemNo: 'TEXT', description: 'Hinweis zum Paket', unitPrice: 0, packageVersionId: 'pv-1' },
     ])
     expect(screen.getAllByText(tle.noPrice)).toHaveLength(1)
     expect(screen.getAllByText(tle.belowCost)).toHaveLength(1)

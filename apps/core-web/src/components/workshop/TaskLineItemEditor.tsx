@@ -88,6 +88,8 @@ export interface TaskLineItem {
   grossUnitPrice?: number | null
   /** AUT-4066: set by the server when the price is under the purchase price. */
   belowCost?: boolean
+  /** Set on lines that came from a labor package. */
+  packageVersionId?: string | null
   laborOperationId?: string | null
   standardAw?: number | null
   standardTimeSource?: LaborStandardTimeSource | null
@@ -527,7 +529,7 @@ function TaskLineItemRow({
           <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
-          <LinePriceHint unitPrice={item.unitPrice} belowCost={item.belowCost} />
+          <LinePriceHint line={item} />
           <LineVatField
             taxRate={item.taxRate}
             taxReason={item.taxReason}

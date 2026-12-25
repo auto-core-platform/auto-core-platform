@@ -337,6 +337,25 @@ function pickedQuantityField(line: LineWithReservations) {
   };
 }
 
+/** A copy of the row without one of its columns. */
+function omitColumn<T extends object>(row: T, column: string): T {
+  return Object.fromEntries(
+    Object.entries(row).filter(([key]) => key !== column),
+  ) as T;
+}
+
+/** AUT-4066: the raw line relation stays in the answer, without what the line cost to buy. */
+function withoutPurchasePrice<L extends object>(line: L): L {
+  const answer = omitColumn(line, 'cost_price_est') as L & {
+    catalog_item?: object | null;
+  };
+  if (!answer.catalog_item) return answer;
+  return {
+    ...answer,
+    catalog_item: omitColumn(answer.catalog_item, 'cost_price'),
+  };
+}
+
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
   const { loaner_bookings, online_booking_request, site, ...rest } = order;
   return {
@@ -362,6 +381,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     tasks:
       order.tasks?.map((task) => ({
         ...task,
+        line_items: task.line_items?.map(withoutPurchasePrice),
         lineItemsVersion: task.line_items_version,
         done: task.status === WorkshopTaskStatus.DONE,
         lineItems:

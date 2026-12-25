@@ -30,6 +30,7 @@ const cases = [
 
 for (const { lang, copy, text, option, width } of cases) {
   test(`WHEN the line search has no match THEN the typed text is added as free-text labor without stock link (${lang}, ${width}px)`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     let replaceBody: { items: Array<Record<string, unknown>> } | null = null
     let order = baseOrder
     await page.route(
@@ -87,6 +88,8 @@ for (const { lang, copy, text, option, width } of cases) {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    // Side widgets without a mocked backend answer 502; they are not part of this flow.
+    expect(errors.filter((e) => !/^502: |Failed to load resource/.test(e))).toEqual([])
   })
 }
 

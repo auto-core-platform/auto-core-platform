@@ -20,7 +20,7 @@ import { unpricedInvoiceLines } from './unpriced-lines'
 import { InvoiceNumberSettingsLink } from '@/components/sales/InvoiceNumberSettingsLink'
 import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { formatCurrency } from '@/lib/utils'
-import type { Invoice } from '@/api/types'
+import type { Invoice, WorkshopTask } from '@/api/types'
 import {
   isAddressField,
   missingCustomerFieldLabels,
@@ -45,6 +45,8 @@ interface IssueInvoiceConfirmDialogProps {
   numberTaken?: InvoiceNumberTakenNotice | null
   /** Status of the order's loaner; a car that is still out is asked about before invoicing. */
   loanerStatus?: string
+  /** The order's tasks, to tell its package text lines from lines without a price. */
+  orderTasks?: WorkshopTask[]
   onCancel: () => void
   onConfirm: () => void
 }
@@ -131,6 +133,7 @@ export function IssueInvoiceConfirmDialog({
   missingFields = [],
   numberTaken,
   loanerStatus,
+  orderTasks,
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
@@ -153,7 +156,7 @@ export function IssueInvoiceConfirmDialog({
           <SummaryRow label={t('workshop:checkoutSummary.vat')} value={formatCurrency(totals.tax)} />
           <SummaryRow label={t('workshop:estimateList.columns.total')} value={formatCurrency(totals.gross)} strong />
         </dl>
-        <UnpricedLinesNote lines={unpricedInvoiceLines(invoice)} testId='issue-confirm-unpriced-lines' />
+        <UnpricedLinesNote lines={unpricedInvoiceLines(invoice, orderTasks)} testId='issue-confirm-unpriced-lines' />
         {zero.isZero && <ZeroTotalConfirm confirmed={zero.confirmed} onChange={zero.setConfirmed} />}
         {loanerStatus === 'HANDED_OVER' && (
           <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
