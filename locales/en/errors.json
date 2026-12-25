@@ -1120,6 +1120,7 @@
     "SALES_ORDER_ITEM_QUANTITY_INVALID": "Line {{line}}: The quantity must be greater than 0.",
     "SALES_ORDER_LINE_DISCOUNT_INVALID": "Sales order line discount invalid.",
     "SALES_ORDER_NO_ITEMS": "Order has no items",
+    "SALES_ORDER_QUANTITY_UNBILLED": "Less is billed than ordered.",
     "SALES_ORDER_STALE": "The order was changed in the meantime. Check the new version.",
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": "This VAT rate is not allowed for this legal entity.",
     "SALES_PICK_EXCEEDS_LINE": "Pick quantity exceeds the ordered quantity.",
