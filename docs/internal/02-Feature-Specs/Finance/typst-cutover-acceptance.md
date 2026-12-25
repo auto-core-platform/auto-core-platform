@@ -10,7 +10,7 @@ tags: [finance, pdf, acceptance]
 
 # Typst cutover: acceptance record (AUT-4291)
 
-Evidence for [ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) Phases A to C, taken at `89ce0fed9` plus the two template fixes below. **It records no activation gate as passed.** G1 rendering needs Cloud Run runs, G3 needs named human approval.
+Evidence for [ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md) Phases A to C, taken at `89ce0fed9` plus the two template fixes below. The worker memory findings of [#3724](https://github.com/auto-core-platform/auto-core-platform/pull/3724) are included. `main` was then merged at `ba3be3bde` and the unit suites and PDF e2e specs rerun; the images and timings below are from before that merge. **It records no activation gate as passed.** G1 rendering needs Cloud Run runs, G3 needs named human approval.
 
 ## Phases
 
@@ -51,6 +51,8 @@ This is a package and file scan, not a signed SBOM.
 
 Worker image, Docker limits 1 CPU and 512 MiB, 100-line invoice and credit note with logo, 20 rounds per level. x86_64 development container, no Cloud Run, no queue, no storage.
 
+The script loads only the invoice renderer, so **peak memory leaves out the worker application** and says nothing about sizing. The [Cloud Run measurement in ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md#worker-memory-on-cloud-run-2026-12-25) found about 355 MiB for Node alone and set the worker to 1 GiB.
+
 | Concurrency | Warm p50 | Warm p95 | Max | Peak memory |
 |---|---|---|---|---|
 | 1 | 164–172 ms | 204–212 ms | 236 ms | 158 MiB |
@@ -75,8 +77,8 @@ The spot check is not the G3 approval. It did not cover job card, estimate, warr
 | Item | Needed from |
 |---|---|
 | G3: named, dated design and tax-adviser approval of the release fixtures per seller, all document types. For design: bands are 2 mm inside the margins (the HTML layout had 3 mm over the full width). | Product Owner, tax adviser |
-| Cloud Run staging: the runtime accepts the sandbox seccomp filter in the `api` image. Note that `cloudbuild.staging.yaml` deploys `api` with 512 MiB, production with 1 GiB. | Operator |
-| G1 rendering on Cloud Run: cold replacement, largest fixtures at concurrency 1 and 2, `core-api` renders under normal load, queue wait, timeouts, restarts. The worker memory change (2 GiB to 512 MiB) takes effect with the next release. | Operator |
+| Cloud Run staging: the runtime accepts the sandbox seccomp filter in the `api` image. It is shown for the `worker` image only (ADR-0055 measurement). Note that `cloudbuild.staging.yaml` deploys `api` with 512 MiB, production with 1 GiB. | Operator |
+| G1 rendering on Cloud Run: cold replacement, the 100-line invoice and credit note and the largest fixtures at concurrency 1 and 2, `core-api` renders under normal load, queue wait, timeouts, restarts. The ADR-0055 measurement covers check-in protocols with photos, without database or storage. | Operator |
 | Release SBOM with notices for both images, reviewed. | Operator |
 | Controlled queue cutover and proof that existing archives stay readable. | Operator |
 | Multipage preview on iOS Safari 16. | Manual QA |
