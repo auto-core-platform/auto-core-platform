@@ -24,6 +24,7 @@
     "test:debug": "node --inspect-brk --experimental-vm-modules ../../node_modules/jest/bin/jest.js --runInBand",
     "test:e2e": "node --max-old-space-size=6144 --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
     "test:e2e:runner": "node --test scripts/run-e2e-batches.spec.mjs scripts/run-e2e-agent.spec.mjs scripts/legacy-global-uniques.migration.spec.mjs scripts/lint-sharded.spec.mjs",
+    "test:typst:setup": "node -e \"import('./test/typst-global-setup.mjs').then((setup) => setup.default())\"",
     "test:e2e:ci": "node scripts/run-e2e-batches.aut605.mjs",
     "test:e2e:agent": "node scripts/run-e2e-agent.mjs",
     "test:e2e:benchmark": "node --max-old-space-size=6144 --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e-benchmark.json --ci --runInBand",

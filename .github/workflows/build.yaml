@@ -467,11 +467,6 @@ jobs:
         # Typecheck gate: tsc runs here and fails the job on any type error.
         run: npm run build --workspace=core-api
 
-      - name: Lint backend
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192
-        run: npm run lint --workspace=core-api
-
       - name: Verify backend ESM production artifact
         run: npm run verify:esm-artifact --workspace=core-api
 

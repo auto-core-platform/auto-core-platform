@@ -14,6 +14,7 @@ const harnessPath = fileURLToPath(new URL('./run-harness.mjs', import.meta.url))
 // that too. The test does not look for the process: in a container without an init a dead one stays visible.
 const FAKE_NPM = `#!/bin/sh
 case "$*" in
+  *typst*) exit 0 ;;
   *migrate*) step=migrate ;;
   *seed*) step=seed ;;
   *) step=build ;;

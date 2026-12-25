@@ -53,8 +53,7 @@ function run(command, args, cwd, env = {}) {
  * this run and repairs it, so a failure here does not end the harness.
  */
 async function installTypst() {
-  const script = "import setup from './test/typst-global-setup.mjs'; await setup()"
-  await run(process.execPath, ['--input-type=module', '-e', script], apiRoot).catch((error) => console.warn(error.message))
+  await run('npm', ['run', 'test:typst:setup', '--workspace=core-api'], repoRoot).catch((error) => console.warn(error.message))
 }
 
 async function migrateAndSeed() {
