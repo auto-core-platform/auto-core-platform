@@ -209,9 +209,12 @@ describe('Inventory count (e2e)', () => {
     });
   }
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await createE2eApp(undefined, { productionErrorFilter: true });
     prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
     testTenant = await createTestTenant(prisma, 'inventory-count');
     tenantId = testTenant.tenantId;
     adminToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -265,6 +268,9 @@ describe('Inventory count (e2e)', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 
