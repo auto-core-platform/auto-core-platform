@@ -53,6 +53,9 @@ test('WHEN a standard fee is created THEN it is found on an order and added with
   await dialog.getByRole('button', { name: fees.save }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByText(fees.examples.oil)).toBeVisible()
+  const section = page.getByRole('region', { name: fees.title })
+  await section.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await testInfo.attach('standard-fees-section-de-375', { body: await section.screenshot(), contentType: 'image/png' })
 
   const workshop = new WorkshopPOM(page)
   const vehicle = { make: 'Volkswagen', model: 'Golf VII' }
