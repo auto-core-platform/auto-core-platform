@@ -30,6 +30,7 @@ import {
   COUNTER_ORDER_STATUSES,
   customerDisplayName,
   daysWaiting,
+  isAbandonedSupplierLine,
   isEverythingThere,
   lineProgress,
 } from './counter-parts.helpers.js';
@@ -267,10 +268,6 @@ export class CounterPickupService {
         tenant_id: tenantId,
         sales_order_id: orderId,
         sales_cancel_decision: null,
-        OR: [
-          { sales_order_item_id: null },
-          { sales_order: { status: SalesOrderStatus.CANCELLED } },
-        ],
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
@@ -278,13 +275,19 @@ export class CounterPickupService {
         quantity: true,
         quantity_received: true,
         sales_cancel_decision: true,
+        catalog_item_id: true,
+        sales_order_item: { select: { catalog_item_id: true } },
+        sales_order: { select: { status: true } },
         catalog_item: { select: { sku: true, name: true } },
         purchase_order: {
           select: { id: true, order_number: true, status: true },
         },
       },
     });
-    return activeSupplierLines(items).map((item) => ({
+    const abandoned = activeSupplierLines(items).filter(
+      isAbandonedSupplierLine,
+    );
+    return abandoned.map((item) => ({
       purchaseOrderItemId: item.id,
       purchaseOrderId: item.purchase_order.id,
       purchaseOrderNumber: item.purchase_order.order_number,

@@ -1,4 +1,5 @@
-import { SalesOrderStatus, type Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
+import { isAbandonedSupplierLine } from '../sales/counter-parts/counter-parts.helpers.js';
 import type { PurchaseOrderSalesLinkDto } from './dto/purchase-order-response.dto.js';
 
 /** AUT-4512: the counter order a supplier line was ordered for. */
@@ -29,7 +30,8 @@ function customerName(customer: SalesLinkRow['customer']): string {
 
 function toSalesLink(item: {
   sales_order?: SalesLinkRow | null;
-  sales_order_item_id?: string | null;
+  catalog_item_id?: string;
+  sales_order_item?: { catalog_item_id: string | null } | null;
   sales_cancel_decision?: PurchaseOrderSalesLinkDto['decision'];
 }): PurchaseOrderSalesLinkDto | null {
   const order = item.sales_order;
@@ -38,8 +40,11 @@ function toSalesLink(item: {
     salesOrderId: order.id,
     salesOrderNumber: order.order_number,
     customerName: customerName(order.customer),
-    lineCancelled:
-      !item.sales_order_item_id || order.status === SalesOrderStatus.CANCELLED,
+    lineCancelled: isAbandonedSupplierLine({
+      catalog_item_id: item.catalog_item_id ?? '',
+      sales_order_item: item.sales_order_item ?? null,
+      sales_order: order,
+    }),
     decision: item.sales_cancel_decision ?? null,
   };
 }
@@ -48,16 +53,19 @@ export function withSalesLinks<
   T extends {
     items: Array<{
       sales_order?: SalesLinkRow | null;
-      sales_order_item_id?: string | null;
+      catalog_item_id?: string;
+      sales_order_item?: { catalog_item_id: string | null } | null;
       sales_cancel_decision?: PurchaseOrderSalesLinkDto['decision'];
     }>;
   },
 >(order: T) {
   return {
     ...order,
-    items: (order.items ?? []).map(({ sales_order, ...item }) => ({
-      ...item,
-      sales_link: toSalesLink({ sales_order, ...item }),
-    })),
+    items: (order.items ?? []).map(
+      ({ sales_order, sales_order_item, ...item }) => ({
+        ...item,
+        sales_link: toSalesLink({ sales_order, sales_order_item, ...item }),
+      }),
+    ),
   };
 }

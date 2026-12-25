@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import {
   PurchaseOrderStatus,
-  SalesOrderStatus,
   SalesPartCancelDecision,
   type Prisma,
 } from '@prisma/client';
@@ -18,6 +17,7 @@ import {
   executeRemovePurchaseOrder,
 } from '../../purchase/purchase-order-mutation.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { isAbandonedSupplierLine } from './counter-parts.helpers.js';
 
 const CANCEL_REASON = 'Customer order cancelled';
 
@@ -45,15 +45,14 @@ export class CounterCancellationService {
           tenant_id: tenantId,
           sales_order_id: { not: null },
           sales_cancel_decision: null,
-          OR: [
-            { sales_order_item_id: null },
-            { sales_order: { status: SalesOrderStatus.CANCELLED } },
-          ],
           purchase_order: { site_id: siteId },
         },
         select: {
           id: true,
           quantity_received: true,
+          catalog_item_id: true,
+          sales_order_item: { select: { catalog_item_id: true } },
+          sales_order: { select: { status: true } },
           purchase_order: {
             select: {
               id: true,
@@ -64,7 +63,7 @@ export class CounterCancellationService {
           },
         },
       });
-      if (!item) {
+      if (!item || !isAbandonedSupplierLine(item)) {
         throw new NotFoundException(
           'There is nothing to decide for this line.',
         );

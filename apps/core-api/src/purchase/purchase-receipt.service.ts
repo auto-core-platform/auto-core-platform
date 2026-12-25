@@ -820,6 +820,7 @@ export class PurchaseReceiptService {
       if (!row.salesOrderItemId) continue;
       await this.salesPicks.reserveReceivedInTx(tx, scope, {
         salesOrderItemId: row.salesOrderItemId,
+        catalogItemId: row.entry.itemId,
         quantity: new Decimal(row.entry.quantity),
         sourceLocationId: row.entry.locationId,
       });

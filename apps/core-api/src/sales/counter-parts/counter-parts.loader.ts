@@ -47,6 +47,7 @@ export const COUNTER_ORDER_SELECT = {
       },
       purchase_order_items: {
         select: {
+          catalog_item_id: true,
           quantity: true,
           quantity_received: true,
           sales_cancel_decision: true,

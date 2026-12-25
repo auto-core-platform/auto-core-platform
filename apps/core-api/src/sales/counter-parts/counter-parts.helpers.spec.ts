@@ -17,6 +17,7 @@ function supplier(
   overrides: Partial<CounterSupplierLine> = {},
 ): CounterSupplierLine {
   return {
+    catalog_item_id: 'item-1',
     quantity: amount(quantity),
     quantity_received: amount(received),
     sales_cancel_decision: null,
@@ -72,6 +73,13 @@ describe('counter part helpers (AUT-4512)', () => {
     const dropped = supplier(1, 0, { sales_cancel_decision: 'KEEP_STOCK' });
     expect(
       short([line('a', 1, { purchase_order_items: [cancelled, dropped] })], 0),
+    ).toEqual([['a', 1]]);
+  });
+
+  it('WHEN the line got another article THEN the supplier line of the old one no longer counts', () => {
+    const swapped = supplier(1, 0, { catalog_item_id: 'item-old' });
+    expect(
+      short([line('a', 1, { purchase_order_items: [swapped] })], 0),
     ).toEqual([['a', 1]]);
   });
 

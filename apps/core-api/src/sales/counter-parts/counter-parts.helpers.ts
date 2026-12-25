@@ -13,6 +13,7 @@ export const COUNTER_ORDER_STATUSES = [
 const DAY_IN_MS = 86_400_000;
 
 export interface CounterSupplierLine {
+  catalog_item_id: string;
   quantity: Decimal;
   quantity_received: Decimal;
   sales_cancel_decision: string | null;
@@ -52,6 +53,21 @@ export interface CounterLineProgress {
   readySince: Date | null;
 }
 
+/**
+ * The sales line this part was bought for is gone: removed, its order cancelled, or given another article.
+ * Then the clerk has to say what happens to the supplier line.
+ */
+export function isAbandonedSupplierLine(line: {
+  catalog_item_id: string;
+  sales_order_item: { catalog_item_id: string | null } | null;
+  sales_order: { status: SalesOrderStatus } | null;
+}): boolean {
+  return (
+    line.sales_order?.status === SalesOrderStatus.CANCELLED ||
+    line.sales_order_item?.catalog_item_id !== line.catalog_item_id
+  );
+}
+
 function sum(values: Decimal[]): Decimal {
   return values.reduce((total, value) => total.add(value), new Decimal(0));
 }
@@ -87,7 +103,9 @@ function stateOf(
 }
 
 export function lineProgress(line: CounterLine): CounterLineProgress {
-  const supplier = activeSupplierLines(line.purchase_order_items);
+  const supplier = activeSupplierLines(line.purchase_order_items).filter(
+    (entry) => entry.catalog_item_id === line.catalog_item_id,
+  );
   const openPicks = line.picks.filter((pick) => openPickQuantity(pick).gt(0));
   const ready = sum(openPicks.map((pick) => openPickQuantity(pick)));
   const collected = sum(line.picks.map((pick) => pick.consumed_quantity));

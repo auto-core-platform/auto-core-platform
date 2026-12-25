@@ -255,7 +255,7 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
     });
   });
 
-  it('WHEN an ordered line is removed THEN the clerk decides, and the supplier order can be cancelled', async () => {
+  it('WHEN the order of an ordered part is cancelled THEN the clerk decides, and the supplier order can be cancelled', async () => {
     const order = await confirmedOrder(mailCustomerId, 5);
     const ordered = await call('post', '/counter-parts/supplier-orders')
       .send({ vendorId, lines: [{ salesOrderItemId: order.lineId }] })
@@ -278,6 +278,60 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
       'get',
       `/purchase-orders/${ordered.body.purchaseOrderId}`,
     ).expect(404);
+  });
+
+  it('WHEN an ordered line gets another article THEN the clerk is asked and the receipt reserves nothing', async () => {
+    const other = await tenantPrisma().catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: 'WB-4512-B',
+        name: 'Wischerblatt hinten',
+        cost_price: 5,
+        retail_price: 12,
+      },
+    });
+    const order = await confirmedOrder(mailCustomerId, 4);
+    const ordered = await call('post', '/counter-parts/supplier-orders')
+      .send({ vendorId, lines: [{ salesOrderItemId: order.lineId }] })
+      .expect(201);
+    const poId = ordered.body.purchaseOrderId as string;
+    await call('patch', `/sales-orders/${order.orderId}`)
+      .send({
+        items: [
+          {
+            id: order.lineId,
+            catalog_item_id: other.id,
+            description: 'Wischerblatt hinten',
+            quantity: 4,
+            unit_price: 12,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(200);
+
+    expect((await status(order.orderId)).cancellations).toHaveLength(1);
+    const demand = (await call('get', '/counter-parts/demand').expect(200))
+      .body;
+    expect(demand).toContainEqual(
+      expect.objectContaining({
+        salesOrderId: order.orderId,
+        catalogItemId: other.id,
+        shortageQuantity: '4',
+      }),
+    );
+
+    await call('post', `/purchase-orders/${poId}/mark-as-sent`).expect(200);
+    const po = (await call('get', `/purchase-orders/${poId}`).expect(200)).body;
+    expect(po.items[0].sales_link.lineCancelled).toBe(true);
+    await call('post', `/purchase-orders/${poId}/receive`)
+      .send({ items: [{ itemId: po.items[0].id, quantity: 4 }] })
+      .expect(201);
+    expect(
+      await tenantPrisma().salesOrderItemPick.count({
+        where: { sales_order_item_id: order.lineId },
+      }),
+    ).toBe(0);
   });
 
   it('WHEN a technician opens the counter routes THEN ordering and e-mail are refused', async () => {

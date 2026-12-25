@@ -190,6 +190,7 @@ export class SalesPickService {
     scope: SiteScope,
     received: {
       salesOrderItemId: string;
+      catalogItemId: string;
       quantity: Prisma.Decimal;
       sourceLocationId: string;
     },
@@ -199,6 +200,8 @@ export class SalesPickService {
       where: {
         id: received.salesOrderItemId,
         tenant_id: scope.tenantId,
+        // A line that got another article meanwhile must not take this one.
+        catalog_item_id: received.catalogItemId,
         sales_order: {
           site_id: scope.siteId,
           invoice: null,

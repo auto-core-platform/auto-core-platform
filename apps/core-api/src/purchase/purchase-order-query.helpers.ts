@@ -114,6 +114,7 @@ export async function executeFindOnePurchaseOrder(
           catalog_item: true,
           parts_reservation: { select: JOB_RESERVATION_SELECT },
           sales_order: { select: SALES_LINK_SELECT },
+          sales_order_item: { select: { catalog_item_id: true } },
         },
       },
     },
