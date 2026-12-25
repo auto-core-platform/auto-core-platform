@@ -27,9 +27,9 @@ function namedColumns(
   planBudget?: ImportDryRunPlanBudget,
   rows = [row(1)],
 ) {
-  const templateKeys = getImportTemplate(entityType as never).fields.map(
-    (field) => field.key,
-  );
+  const templateKeys = getImportTemplate(
+    entityType as never,
+  ).fields.map((field) => field.key);
   return addColumnWarnings(
     { entityType, templateKeys },
     { mapping, planBudget },

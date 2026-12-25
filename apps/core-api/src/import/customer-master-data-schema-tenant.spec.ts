@@ -9,12 +9,7 @@ describe('customer master data schema (tenant isolation)', () => {
     const query = jest.fn().mockResolvedValue([]);
 
     await runMasterDataSchemaWithTenant(() =>
-      callTenantIsolatedQuery(
-        'LaborPriceGroup',
-        'findMany',
-        { where: {} },
-        query,
-      ),
+      callTenantIsolatedQuery('LaborPriceGroup', 'findMany', { where: {} }, query),
     );
 
     expect(query).toHaveBeenCalledWith({

@@ -101,9 +101,9 @@ describe('planBlockUpdate', () => {
 
   it('sets a block on an unblocked customer, also with fill_empty_only', () => {
     expect(planBlockUpdate(open, invoicing, {})).toEqual(invoicing);
-    expect(planBlockUpdate(open, invoicing, { fill_empty_only: true })).toEqual(
-      invoicing,
-    );
+    expect(
+      planBlockUpdate(open, invoicing, { fill_empty_only: true }),
+    ).toEqual(invoicing);
   });
 
   it.each([{}, { block_level: 'NONE' }, invoicing])(

@@ -376,16 +376,19 @@ describe('open item amounts and the column limit', () => {
     '999999999999.00',
     '100000000',
     '-100.000.000,00',
-  ])('reports %s with field and reason on both amounts', (amount) => {
-    const [row] = plan(
-      record({ original_amount: amount, remaining_amount: amount }),
-    );
-    expect(row.action).toBe(ImportRowAction.ERROR);
-    expect(row.errors.map(({ code, field }) => [code, field])).toEqual([
-      ['IMPORT_AMOUNT_OUT_OF_RANGE', 'original_amount'],
-      ['IMPORT_AMOUNT_OUT_OF_RANGE', 'remaining_amount'],
-    ]);
-  });
+  ])(
+    'reports %s with field and reason on both amounts',
+    (amount) => {
+      const [row] = plan(
+        record({ original_amount: amount, remaining_amount: amount }),
+      );
+      expect(row.action).toBe(ImportRowAction.ERROR);
+      expect(row.errors.map(({ code, field }) => [code, field])).toEqual([
+        ['IMPORT_AMOUNT_OUT_OF_RANGE', 'original_amount'],
+        ['IMPORT_AMOUNT_OUT_OF_RANGE', 'remaining_amount'],
+      ]);
+    },
+  );
 });
 
 describe('viennaIsoDay as the open items today', () => {
