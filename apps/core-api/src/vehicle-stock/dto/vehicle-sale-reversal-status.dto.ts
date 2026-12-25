@@ -4,10 +4,32 @@ import { VehicleSaleStatus } from '@prisma/client';
 export const VEHICLE_SALE_REVERSAL_BLOCKED_CODES = [
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
   'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED',
-  'VEHICLE_SALE_REVERSAL_TRADE_IN',
   'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
 ] as const;
+
+export const VEHICLE_SALE_TRADE_IN_RETURN_BLOCKED_CODES = [
+  'VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED',
+  'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
+  'VEHICLE_PURCHASE_REVERSAL_IN_PREP',
+  'VEHICLE_PURCHASE_REVERSAL_RESERVED',
+  'FISCAL_PERIOD_LOCKED',
+  'VEHICLE_SALE_TRADE_IN_CREDIT_USED',
+] as const;
+
+export type VehicleSaleTradeInReturnBlockedCode =
+  (typeof VEHICLE_SALE_TRADE_IN_RETURN_BLOCKED_CODES)[number];
+
+/** The traded-in car of the sale: it is kept, or returned while nothing blocks it (AUT-4418). */
+export class VehicleSaleTradeInReturnDto {
+  @ApiProperty() vehicleLabel!: string;
+  @ApiProperty({
+    enum: VEHICLE_SALE_TRADE_IN_RETURN_BLOCKED_CODES,
+    nullable: true,
+    type: String,
+  })
+  returnBlockedCode!: VehicleSaleTradeInReturnBlockedCode | null;
+}
 
 /** Whether a sale may be taken back into stock, and if not, why. */
 export class VehicleSaleReversalStatusDto {
@@ -23,4 +45,6 @@ export class VehicleSaleReversalStatusDto {
     type: String,
   })
   blockedCode!: (typeof VEHICLE_SALE_REVERSAL_BLOCKED_CODES)[number] | null;
+  @ApiProperty({ type: VehicleSaleTradeInReturnDto, nullable: true })
+  tradeIn!: VehicleSaleTradeInReturnDto | null;
 }

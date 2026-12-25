@@ -8,7 +8,7 @@ import {
 /**
  * AUT-3576: a received purchase is cancelled by a counter booking; nothing is deleted.
  * Rules (tested in vehicle-purchase.reversal.spec.ts):
- * - only a RECEIVED direct purchase (a trade-in belongs to its sale),
+ * - only a RECEIVED direct purchase (a trade-in belongs to its sale and is cancelled with its take-back),
  * - only while the vehicle is unsold and still in the stock cycle this purchase opened (a later
  *   intake or a sale take-back starts a new one),
  * - an opening-balance car (AUT-4384) also must have no workshop cost and must not have moved,
@@ -56,6 +56,17 @@ export function findPurchaseReversalBlock(
   if (facts.acquisition_kind === VehicleAcquisitionKind.TRADE_IN) {
     return blocked.tradeIn;
   }
+  return findStockCycleBlock(facts);
+}
+
+/**
+ * The stock rules of the cancellation: unsold, same stock cycle, no open preparation or reservation.
+ * A trade-in returned with its sale take-back uses them too (AUT-4418).
+ */
+export function findStockCycleBlock(
+  facts: Omit<VehiclePurchaseReversalFacts, 'status' | 'acquisition_kind'>,
+): VehiclePurchaseReversalRuleCode | null {
+  const blocked = VEHICLE_PURCHASE_REVERSAL_BLOCKED;
   const { vehicle } = facts;
   const inStock =
     vehicle !== null &&
