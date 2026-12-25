@@ -26278,6 +26278,8 @@ export interface components {
             flagged_jumps?: number;
             price_below_cost?: number;
             price_no_markup?: number;
+            /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
+            supplier_offer_only?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             /** @description Job of open_order_lines.csv: imported open orders compared with the order file, after the dry run and again after apply. */

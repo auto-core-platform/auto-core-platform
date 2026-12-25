@@ -215,6 +215,14 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
             }
           />
         ) : null}
+        {props.entityType === 'SUPPLIER_PRICE_LIST' ? (
+          <ImportOptionCheckbox
+            id="import-opt-use-as-part-price"
+            label={t('dataImport.mapping.options.useAsPartPrice')}
+            checked={props.options.use_as_part_price}
+            onCheckedChange={(checked) => props.onOptionsChange({ use_as_part_price: checked })}
+          />
+        ) : null}
         {props.entityType === 'TYRE_SET' ? (
           <ImportOptionCheckbox
             id="import-opt-include-returned-history"

@@ -9,6 +9,7 @@ export const DEFAULT_IMPORT_OPTIONS: ImportWizardOptions = {
   allow_missing_vin: false,
   invalid_vat_as_error: false,
   create_new_catalog_items: false,
+  use_as_part_price: false,
   include_returned_history: false,
 }
 
@@ -37,6 +38,7 @@ export function isDryRunStale(params: {
     Boolean(jobOptions.allow_missing_vin) !== params.options.allow_missing_vin ||
     Boolean(jobOptions.invalid_vat_as_error) !== params.options.invalid_vat_as_error ||
     Boolean(jobOptions.create_new_catalog_items) !== Boolean(params.options.create_new_catalog_items) ||
+    Boolean(jobOptions.use_as_part_price) !== Boolean(params.options.use_as_part_price) ||
     Boolean(jobOptions.include_returned_history) !== Boolean(params.options.include_returned_history) ||
     (jobOptions.vendor_id ?? '') !== (params.options.vendor_id ?? '')
   )

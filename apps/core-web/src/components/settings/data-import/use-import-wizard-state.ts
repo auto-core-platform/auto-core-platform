@@ -227,6 +227,7 @@ export function useImportWizardState(params: {
         allow_missing_vin: Boolean(jobOptions.allow_missing_vin),
         invalid_vat_as_error: Boolean(jobOptions.invalid_vat_as_error),
         create_new_catalog_items: Boolean(jobOptions.create_new_catalog_items),
+        use_as_part_price: Boolean(jobOptions.use_as_part_price),
         include_returned_history: Boolean(jobOptions.include_returned_history),
         ...(jobOptions.price_jump_threshold_percent != null
           ? { price_jump_threshold_percent: jobOptions.price_jump_threshold_percent }

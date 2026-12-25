@@ -176,9 +176,9 @@ function makeHistory(
     import_job_id: JOB_ID,
     catalog_item_id: catalogItemId,
     old_cost: oldCost,
-    new_cost: oldCost == null ? null : oldCost + 10,
+    new_cost: (oldCost ?? 0) + 10,
     old_retail: oldCost == null ? null : oldCost + 20,
-    new_retail: oldCost == null ? null : oldCost + 30,
+    new_retail: (oldCost ?? 0) + 30,
   };
 }
 

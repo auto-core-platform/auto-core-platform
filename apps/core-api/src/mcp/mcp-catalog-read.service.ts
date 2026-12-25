@@ -341,7 +341,12 @@ export class McpCatalogReadService {
       siteId ? this.defaultBin(tenantId, siteId, item.id) : null,
       this.defaultVendor(tenantId, item.id),
       this.prisma.catalogPriceHistory.findMany({
-        where: { tenant_id: tenantId, catalog_item_id: item.id },
+        where: {
+          tenant_id: tenantId,
+          catalog_item_id: item.id,
+          // Rows without prices only mark a supplier article change for the import undo.
+          OR: [{ new_cost: { not: null } }, { new_retail: { not: null } }],
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: MCP_PRICE_HISTORY_LIMIT,
         select: PRICE_HISTORY_SELECT,

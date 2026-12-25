@@ -2657,6 +2657,9 @@
         "allowMissingVin": "Allow missing VIN",
         "invalidVatAsError": "Invalid VAT ID as error",
         "createCatalogItems": "Create new catalog items",
+        "useAsPartPrice": "Also use as the part's price",
+        "useAsPartPriceHintLabel": "About the part price",
+        "useAsPartPriceHint": "Otherwise only the list of the make's supplier changes a part's price.",
         "includeReturnedHistory": "Returned sets (last 12 months)"
       },
       "previewTitle": "Preview (first 20 rows)",
@@ -2715,7 +2718,9 @@
         "create": "Create: {{value}}",
         "update": "Update: {{value}}",
         "skip": "Skip: {{value}}",
-        "error": "Error: {{value}}"
+        "error": "Error: {{value}}",
+        "partPrices": "Part prices change: {{value}}",
+        "offerOnly": "Supplier offer only: {{value}}"
       },
       "customFields": {
         "title": "Mapped custom fields",
@@ -2762,6 +2767,7 @@
       "nextPage": "Next page",
       "editMapping": "Edit mapping",
       "applyImport": "Apply import",
+      "offerOnlyBadge": "Offer only",
       "uploadAgain": "Upload again",
       "expired": {
         "title": "Dry run expired",

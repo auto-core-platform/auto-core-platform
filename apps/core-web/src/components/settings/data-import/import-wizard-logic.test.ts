@@ -8,6 +8,7 @@ import {
   isJobRowsPurged,
   importRowQueryFromFilter,
   isDryRunStale,
+  DEFAULT_IMPORT_OPTIONS,
 } from './import-wizard-logic'
 
 function mockJob(overrides: Partial<ImportJob> = {}): ImportJob {
@@ -226,5 +227,18 @@ describe('import wizard logic', () => {
     expect(importRowQueryFromFilter('CREATE')).toEqual({ action: 'CREATE', hasErrors: false })
     expect(importRowQueryFromFilter('UPDATE')).toEqual({ action: 'UPDATE', hasErrors: false })
     expect(importRowQueryFromFilter('SKIP')).toEqual({ action: 'SKIP', hasErrors: false })
+  })
+})
+
+describe('isDryRunStale part price option (AUT-4367)', () => {
+  it('WHEN "also use as the part\'s price" differs from the dry run THEN the dry run is stale', () => {
+    expect(
+      isDryRunStale({
+        dryRunJob: mockJob(),
+        mapping: { external_id: 'Kunden-Nr' },
+        options: { ...DEFAULT_IMPORT_OPTIONS, use_as_part_price: true },
+        fileFingerprint: 'abc',
+      }),
+    ).toBe(true)
   })
 })

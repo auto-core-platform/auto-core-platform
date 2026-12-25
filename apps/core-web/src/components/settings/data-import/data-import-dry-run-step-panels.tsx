@@ -5,6 +5,7 @@ import type { ImportJob } from '@/api/imports'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -81,6 +82,27 @@ export function DataImportDryRunTotalsBadges({ job }: { job: ImportJob }) {
   )
 }
 
+/** How many part prices the list changes, and how many rows change only the supplier's offer. */
+function SupplierPriceScopeCounts({ job }: { job: ImportJob }) {
+  const { t } = useTranslation('settings')
+  if (job.status !== 'DRY_RUN_DONE') {
+    return null
+  }
+  const offerOnly = job.totals.supplier_offer_only ?? 0
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="supplier-price-scope">
+      <Badge variant="outline">
+        {t('dataImport.dryRun.totals.partPrices', {
+          value: formatNumber(job.totals.update - offerOnly),
+        })}
+      </Badge>
+      <Badge variant="outline">
+        {t('dataImport.dryRun.totals.offerOnly', { value: formatNumber(offerOnly) })}
+      </Badge>
+    </div>
+  )
+}
+
 export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
   const { t } = useTranslation(['settings', 'common'])
   if (props.entityType !== 'SUPPLIER_PRICE_LIST') {
@@ -89,7 +111,9 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
 
   return (
     <>
-      <div className="flex items-center gap-2 p-3 bg-muted/50 border rounded-md text-sm">
+      <SupplierPriceScopeCounts job={props.job} />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 bg-muted/50 border rounded-md text-sm">
         <Label className="flex max-sm:min-h-11 cursor-pointer items-center gap-2 font-normal">
           <Checkbox
             id="step4-opt-create-catalog"
@@ -100,6 +124,19 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
           />
           {t('dataImport.mapping.options.createCatalogItems')}
         </Label>
+        <Label className="flex max-sm:min-h-11 cursor-pointer items-center gap-2 font-normal">
+          <Checkbox
+            id="step4-opt-use-as-part-price"
+            checked={props.options.use_as_part_price}
+            onCheckedChange={(checked) =>
+              props.onOptionsChange({ use_as_part_price: checked === true })
+            }
+          />
+          {t('dataImport.mapping.options.useAsPartPrice')}
+        </Label>
+        <InfoHint label={t('dataImport.mapping.options.useAsPartPriceHintLabel')}>
+          {t('dataImport.mapping.options.useAsPartPriceHint')}
+        </InfoHint>
         {props.catalogOptionChanged ? (
           <span className="text-xs text-warning ml-auto">
             {t('dataImport.dryRun.rerunRequired')}

@@ -81,6 +81,15 @@ function sameCustomerChoice(
   return { ...choice, renames: options.update_existing === true && options.fill_empty_only !== true }
 }
 
+/** The preview no longer matches these choices until the dry run is run again. */
+function hasSupplierOptionChanged(options: ImportWizardOptions, job: ImportJob): boolean {
+  const planned = (job.options ?? {}) as ImportWizardOptions
+  return (
+    options.create_new_catalog_items !== Boolean(planned.create_new_catalog_items) ||
+    Boolean(options.use_as_part_price) !== Boolean(planned.use_as_part_price)
+  )
+}
+
 /** Wizard step 4: report of the dry-run with the validated rows of the file. */
 export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
   const { t } = useTranslation(['settings', 'common'])
@@ -90,9 +99,7 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
   const isExpiredOrPurged = isExpired || isPurged
   const snapshotBlocked = isOpenItemSnapshotBlocked(job)
   const applyReason = snapshotBlocked ? t('dataImport.dryRun.snapshotBlocked.reason') : null
-  const catalogOptionChanged =
-    props.options.create_new_catalog_items !==
-    Boolean((job.options as ImportWizardOptions)?.create_new_catalog_items)
+  const catalogOptionChanged = hasSupplierOptionChanged(props.options, job)
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-dryrun">

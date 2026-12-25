@@ -84532,6 +84532,10 @@
           "price_no_markup": {
             "type": "number"
           },
+          "supplier_offer_only": {
+            "type": "number",
+            "description": "Supplier price list dry run: updated rows that change only the supplier's article, not the part's price."
+          },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },

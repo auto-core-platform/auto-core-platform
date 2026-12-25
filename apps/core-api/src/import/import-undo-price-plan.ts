@@ -15,6 +15,7 @@ import {
   readVendorArticleSnapshots,
   type VendorArticleSnapshot,
 } from './supplier-price-list-snapshot.js';
+import { isOfferOnlyHistory } from './supplier-price-list-main-supplier.js';
 
 type ImportedArticle = {
   created: boolean;
@@ -171,6 +172,12 @@ function planArticle(
     entity: check?.entity,
   };
   const block = (reason: string) => ({ ...item, action: null, reason });
+  // The part's price was never written, so a later change of the part is no conflict.
+  if (histories.every(isOfferOnlyHistory)) {
+    return check
+      ? { ...item, action: 'restore' }
+      : block(UNDO_BLOCKED_REASONS.ENTITY_NOT_FOUND);
+  }
   if (!created && history.old_cost == null && history.old_retail == null) {
     return block(UNDO_BLOCKED_REASONS.MISSING_BEFORE_SNAPSHOT);
   }
