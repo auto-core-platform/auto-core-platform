@@ -219,7 +219,10 @@ export class VehiclePurchaseReversalService {
         site_id: siteId,
         status: VehiclePurchaseStatus.RECEIVED,
       },
-      data: { status: VehiclePurchaseStatus.CANCELLED },
+      data: {
+        status: VehiclePurchaseStatus.CANCELLED,
+        payable_cancelled_at: new Date(),
+      },
     });
     if (guarded.count === 0) {
       throw blockedException(VEHICLE_PURCHASE_REVERSAL_BLOCKED.notReceived);

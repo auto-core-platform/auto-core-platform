@@ -52,6 +52,14 @@ export type JournalPeriod = {
   dateBasis: JournalDateBasis;
 };
 
+/** Offsets move no money: credit against invoices, and vehicle purchases against invoices (AUT-4417). */
+export function isOffsetMethod(method: PaymentMethod): boolean {
+  return (
+    method === PaymentMethod.CREDIT_OFFSET ||
+    method === PaymentMethod.PURCHASE_OFFSET
+  );
+}
+
 function reversalInstant(payment: JournalSource): Date {
   return (
     payment.bank_reversed_at ??
@@ -69,8 +77,7 @@ function entriesOf(
   payment: JournalSource,
   dateBasis: JournalDateBasis,
 ): JournalEntry[] {
-  const offsetIncoming =
-    payment.method === PaymentMethod.CREDIT_OFFSET && payment.amount.gt(0);
+  const offsetIncoming = isOffsetMethod(payment.method) && payment.amount.gt(0);
   const entry = (
     kind: JournalEntryKind,
     recordedAt: Date,
@@ -162,7 +169,7 @@ function emptyTotals(currency: string): JournalTotals {
 }
 
 function addEntry(totals: JournalTotals, entry: JournalEntry): void {
-  if (entry.method === PaymentMethod.CREDIT_OFFSET) {
+  if (entry.method === 'CREDIT_OFFSET' || entry.method === 'PURCHASE_OFFSET') {
     if (entry.offsetIncoming) totals.offset = totals.offset.plus(entry.amount);
     return;
   }

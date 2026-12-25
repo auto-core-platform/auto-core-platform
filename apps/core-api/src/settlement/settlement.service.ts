@@ -122,7 +122,11 @@ export class SettlementService {
           ...paymentScope,
           status: { not: PaymentStatus.REVERSED },
           method: {
-            notIn: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+            notIn: [
+              PaymentMethod.CREDIT_REFUND,
+              PaymentMethod.CREDIT_OFFSET,
+              PaymentMethod.PURCHASE_OFFSET,
+            ],
           },
           ...filter,
         },
@@ -150,7 +154,11 @@ export class SettlementService {
             { method: PaymentMethod.BANK_TRANSFER },
             {
               method: {
-                in: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+                in: [
+                  PaymentMethod.CREDIT_REFUND,
+                  PaymentMethod.CREDIT_OFFSET,
+                  PaymentMethod.PURCHASE_OFFSET,
+                ],
               },
             },
             {

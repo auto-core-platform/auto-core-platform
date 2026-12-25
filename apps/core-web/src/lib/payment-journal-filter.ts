@@ -2,7 +2,7 @@ import type { components } from '@/api/generated/openapi'
 
 export type PaymentMethod = components['schemas']['PaymentMethod']
 
-export const PAYMENT_JOURNAL_METHODS: readonly PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'CREDIT_REFUND', 'CREDIT_OFFSET']
+export const PAYMENT_JOURNAL_METHODS: readonly PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'CREDIT_REFUND', 'CREDIT_OFFSET', 'PURCHASE_OFFSET']
 
 /** Filter of list, totals and CSV. Every field mirrors one API query parameter; no period means today. */
 export type PaymentJournalFilter = {

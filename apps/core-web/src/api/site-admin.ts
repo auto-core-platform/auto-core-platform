@@ -163,6 +163,10 @@ export type AccountingProfileReadiness = {
 export type AccountingSerializerParams = {
   /** Expense account for incoming bills (DATEV and RZL), 1 to 9 digits. */
   purchaseExpenseAccount?: string | null
+  /** Vehicle stock account of purchased dealer vehicles, 1 to 9 digits (AUT-4417). */
+  vehiclePurchaseStockAccount?: string | null
+  /** Payable account of private vehicle sellers, 1 to 9 digits (AUT-4417). */
+  vehiclePurchaseSellerAccount?: string | null
   /** Inventory account (Bestandskonto) of stock bookings, 1 to 9 digits (AUT-2596). */
   stockAdjustmentStockAccount?: string | null
   /** Counter account (Bestandsveränderung/Aufwand) of stock bookings, 1 to 9 digits. */

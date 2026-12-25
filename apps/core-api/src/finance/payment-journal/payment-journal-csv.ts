@@ -31,6 +31,7 @@ const METHOD_LABELS_DE: Record<PaymentMethod, string> = {
   BANK_TRANSFER: 'Überweisung',
   CREDIT_REFUND: 'Auszahlung Guthaben',
   CREDIT_OFFSET: 'Verrechnung Guthaben',
+  PURCHASE_OFFSET: 'Verrechnung Fahrzeugankauf',
 };
 
 function csvLine(cells: readonly string[]): string {
