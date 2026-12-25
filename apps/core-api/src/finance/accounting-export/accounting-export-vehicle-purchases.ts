@@ -409,8 +409,13 @@ async function findExportPurchases(
   dateTo: Date,
 ) {
   const range = buildExportInstantFilter(dateFrom, dateTo);
+  const sites = await prisma.site.findMany({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: { id: true },
+  });
+  const siteIds = sites.map((site) => site.id);
   const base: Prisma.VehiclePurchaseWhereInput = {
-    ...entityPurchaseWhere(tenantId, legalEntityId),
+    tenant_id: tenantId,
     acquisition_kind: 'DIRECT',
     payable_due_date: { not: null },
   };
@@ -419,6 +424,7 @@ async function findExportPurchases(
     prisma.vehiclePurchase.findMany({
       where: {
         ...base,
+        site_id: { in: siteIds },
         received_at: range,
         payable_cancelled_at: null,
       },
@@ -428,6 +434,7 @@ async function findExportPurchases(
     prisma.vehiclePurchase.findMany({
       where: {
         ...base,
+        site_id: { in: siteIds },
         payable_cancelled_at: range,
         export_booked_at: { not: null },
       },
