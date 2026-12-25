@@ -2,6 +2,10 @@ import request from 'supertest';
 import { ImportEntityType } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
+  addIsoDays,
+  viennaIsoDay,
+} from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
   vin,
@@ -10,9 +14,8 @@ import {
 import { createMemberBearer } from './tenant-test-utils.js';
 import { closeFinancePeriod } from './accounting-export-test-utils.js';
 
-const DAY_MS = 86_400_000;
-const daysAgo = (days: number) =>
-  new Date(Date.now() - days * DAY_MS).toISOString().slice(0, 10);
+// The app's "today" is the Vienna day, which is already tomorrow late in the UTC day.
+const daysAgo = (days: number) => addIsoDays(viennaIsoDay(new Date()), -days);
 
 const STOCK_HEADERS = [
   'external_id',
