@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import {
+  type InventoryTransaction,
   PartsReservationStatus,
   Prisma,
   TransactionType,
@@ -17,6 +18,7 @@ import {
   sliceStatusAfterIssueChange,
 } from '../parts-requisition/parts-requisition.helpers.js';
 
+import { ensureOrderTote } from './workshop-order-tote.js';
 import { returnImportedIssue } from './workshop-part-issue-undo-imported.js';
 
 export const WORKSHOP_PART_NOT_ISSUED = 'WORKSHOP_PART_NOT_ISSUED';
@@ -36,6 +38,7 @@ export async function undoIssuedLineQuantity(
     siteId: string;
     lineItemId: string;
     taskId: string;
+    orderId: string;
     ledger: LedgerService;
     valuation: Pick<InventoryValuationService, 'resolveLastEk'>;
     /** Only for a part issued before the cutover: the bin it goes back into. */
@@ -85,17 +88,16 @@ export async function undoIssuedLineQuantity(
       row.parts_reservation_id !== null,
   );
 
+  // The tote may have been released since the issue and taken by another order (AUT-4436).
+  const toteId = await ensureOrderTote(
+    tx,
+    tenantId,
+    siteId,
+    params.orderId,
+    latest.location_id,
+  );
   await ledger.recordTransactions(
-    rows.map((row) => ({
-      itemId: row.item_id,
-      locationId: row.location_id,
-      quantity: row.quantity.negated(),
-      type: TransactionType.WORKSHOP_CONSUMPTION,
-      referenceId: `WO-UNDO-${lineItemId}-${row.id}`,
-      costBasis: row.cost_basis,
-      partsReservationId: row.parts_reservation_id,
-      reversalOfTransactionId: row.id,
-    })),
+    buildUndoBookings(rows, lineItemId, toteId),
     tx,
   );
 
@@ -118,6 +120,47 @@ export async function undoIssuedLineQuantity(
   }
   const lineStatus = await finishUndo(tx, tenantId, taskId, lineItemId);
   return { total, returnedTo: null, lineStatus };
+}
+
+/** Reverses each consumption row where it was booked; stock of a tote the order no longer holds then moves on. */
+function buildUndoBookings(
+  rows: InventoryTransaction[],
+  lineItemId: string,
+  toteId: string,
+) {
+  return rows.flatMap((row) => {
+    const back = {
+      itemId: row.item_id,
+      costBasis: row.cost_basis,
+      partsReservationId: row.parts_reservation_id,
+    };
+    const quantity = row.quantity.negated();
+    const reversal = {
+      ...back,
+      locationId: row.location_id,
+      quantity,
+      type: TransactionType.WORKSHOP_CONSUMPTION,
+      referenceId: `WO-UNDO-${lineItemId}-${row.id}`,
+      reversalOfTransactionId: row.id,
+    };
+    if (row.location_id === toteId) return [reversal];
+    const move = { ...back, referenceId: `WO-UNDO-MOVE-${row.id}` };
+    return [
+      reversal,
+      {
+        ...move,
+        locationId: row.location_id,
+        quantity: row.quantity,
+        type: TransactionType.TRANSFER_OUT,
+      },
+      {
+        ...move,
+        locationId: toteId,
+        quantity,
+        type: TransactionType.TRANSFER_IN,
+      },
+    ];
+  });
 }
 
 async function finishUndo(

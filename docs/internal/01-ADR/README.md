@@ -41,7 +41,7 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0029 | Audatex BMS 5.7.0 file is the first damage-estimate import             | Proposed | 2026-10-15                      | [2026-10-15-audatex-bms-damage-estimate-import.md](2026-10-15-audatex-bms-damage-estimate-import.md)               |
 | ADR-0030 | Wear OS standalone watch for mechanic voice capture                    | Proposed | 2026-10-16                      | [2026-10-16-wear-os-standalone-watch-voice.md](2026-10-16-wear-os-standalone-watch-voice.md)                       |
 | ADR-0031 | incadea Migration and Hard Cutover to ACP                              | Accepted | 2026-10-19                      | [2026-10-19-incadea-migration-hard-cutover.md](2026-10-19-incadea-migration-hard-cutover.md)                       |
-| ADR-0032 | Collective Workshop Invoices Have Immutable Allocation Sources         | Accepted | 2026-10-19                      | [2026-10-19-collective-workshop-invoice-sources.md](2026-10-19-collective-workshop-invoice-sources.md)             |
+| ADR-0032 | Collective Workshop Invoices Have Immutable Allocation Sources         | Accepted | 2026-10-19 (amended 2026-12-25) | [2026-10-19-collective-workshop-invoice-sources.md](2026-10-19-collective-workshop-invoice-sources.md)             |
 | ADR-0033 | Web Push for Staff Through the Notification Outbox (FCM)               | Proposed | 2026-10-28                      | [2026-10-28-web-push-for-staff.md](2026-10-28-web-push-for-staff.md)                                               |
 | ADR-0034 | Custom Tenant Roles and Permission Catalogue                          | Proposed | 2026-11-02 (amended by ADR-0042) | [2026-11-02-custom-tenant-roles.md](2026-11-02-custom-tenant-roles.md)                                           |
 | ADR-0035 | Cursor-Based Infinite Lists With Explicit Refresh                      | Accepted | 2026-11-02                      | [2026-11-02-cursor-based-infinite-lists.md](2026-11-02-cursor-based-infinite-lists.md)                             |
@@ -67,5 +67,6 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0055 | Unified Typst PDF Rendering Pipeline | Accepted | 2026-12-22 | [2026-12-22-unified-typst-pdf-pipeline.md](2026-12-22-unified-typst-pdf-pipeline.md) |
 | ADR-0056 | One Sales Price Resolver With Parts Price Groups and Optional Site Prices | Accepted | 2026-12-24 | [2026-12-24-parts-price-groups.md](2026-12-24-parts-price-groups.md) |
 | ADR-0057 | ACP Is the Cash Register for German Sites, Signed by a Cloud TSE | Accepted | 2026-12-24 | [2026-12-24-german-cash-register.md](2026-12-24-german-cash-register.md) |
+| ADR-0058 | The General Ledger Stays Outside ACP | Accepted | 2026-12-25 | [2026-12-25-bookkeeping-outside-acp.md](2026-12-25-bookkeeping-outside-acp.md) |
 
-Next free number: **ADR-0058**.
+Next free number: **ADR-0059**.

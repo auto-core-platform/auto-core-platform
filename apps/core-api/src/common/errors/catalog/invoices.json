@@ -28,6 +28,11 @@
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
+  "E_INVOICE_MARGIN_SCHEME_UNSUPPORTED": {
+    "en": "Margin scheme documents cannot be issued as e-invoices.",
+    "de": "Differenzbesteuerte Belege gehen nicht als E-Rechnung.",
+    "public": true
+  },
   "E_INVOICE_SELLER_DATA_INCOMPLETE": {
     "en": "Seller details for the e-invoice are missing. Check the finance settings.",
     "de": "Verkäuferdaten für die E-Rechnung fehlen. Bitte in den Finanzeinstellungen prüfen.",

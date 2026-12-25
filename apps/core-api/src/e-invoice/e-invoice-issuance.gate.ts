@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { CustomerType, Prisma } from '@prisma/client';
+import { type CustomerType, InvoiceTaxMode, type Prisma } from '@prisma/client';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { decideEInvoiceRoute } from './e-invoice-decision.js';
 import {
@@ -13,6 +13,8 @@ export const E_INVOICE_PROFILE_UNSUPPORTED_CODE =
 export const E_INVOICE_SELLER_DATA_INCOMPLETE_CODE =
   'E_INVOICE_SELLER_DATA_INCOMPLETE';
 export const E_INVOICE_REVIEW_REQUIRED_CODE = 'E_INVOICE_REVIEW_REQUIRED';
+export const E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE =
+  'E_INVOICE_MARGIN_SCHEME_UNSUPPORTED';
 
 export type EInvoiceIssuanceInput = {
   tenantId: string;
@@ -26,6 +28,8 @@ export type EInvoiceIssuanceInput = {
   invoiceId?: string;
   /** The last day of the supply, a date-only value. */
   supplyDate: Date;
+  /** Of the invoice, or of the original that a credit corrects. */
+  taxMode: InvoiceTaxMode;
   now?: Date;
 };
 
@@ -65,8 +69,9 @@ function assertSellerComplete(
 }
 
 /**
- * Fails closed before a number is allocated on every commit path (ADR-0054 §4). No structured writer
- * exists yet, so a document that must be structured is rejected instead of falling back to PDF.
+ * Fails closed before a number is allocated on every commit path (ADR-0054 §4). The CII writer is not
+ * wired into issuance yet, so a document that must be structured is rejected instead of falling back
+ * to PDF.
  */
 export async function assertEInvoiceIssuanceAllowed(
   tx: Prisma.TransactionClient,
@@ -110,6 +115,14 @@ export async function assertEInvoiceIssuanceAllowed(
     });
   }
   if (decision.route === 'STRUCTURED') {
+    // ADR-0054 §5: blocked for good, not only until the writer is in use.
+    if (input.taxMode === InvoiceTaxMode.MARGIN_SCHEME) {
+      throw new ConflictException({
+        code: E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE,
+        message:
+          'A margin scheme document cannot be issued as a structured e-invoice.',
+      });
+    }
     if (active) {
       const profile = await effectiveProfile(
         tx,

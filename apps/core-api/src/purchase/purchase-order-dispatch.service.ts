@@ -28,7 +28,7 @@ import {
   buildPurchaseOrderDocumentData,
   firstVendorArticleNumbers,
   type PurchaseOrderDocumentData,
-} from './purchase-order-document.layout.js';
+} from './purchase-order-document.data.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import { PurchaseService } from './purchase.service.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';

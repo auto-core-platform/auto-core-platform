@@ -6,7 +6,7 @@ import {
   buildTyreReceiptDocument,
   type TyreReceiptDocumentOptions,
 } from './tyre-receipt.document.js';
-import type { TyreReceiptData } from './tyre-receipt.html.js';
+import type { TyreReceiptData } from './tyre-receipt.content.js';
 
 @Injectable()
 export class TyreReceiptRenderer {

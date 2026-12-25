@@ -1,0 +1,213 @@
+import { Prisma } from '@prisma/client';
+import type { DisplayLanguage } from '@prisma/client';
+import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
+import type { TypstBlock } from '../pdf-typst/typst-document.js';
+import { buildWorkshopOrderDocument } from './workshop-pdf.document.js';
+import { buildWorkshopPdfFixtureOrder } from './workshop-pdf.fixture.js';
+import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
+
+const build = (
+  order: WorkshopOrderForPdf,
+  documentLocale: DisplayLanguage = 'de',
+  renderMode: PdfRenderMode = 'localized',
+) =>
+  buildWorkshopOrderDocument(order, {
+    tenantId: 'tenant-a',
+    documentLocale,
+    renderMode,
+    issuedAt: new Date('2026-04-07T10:00:00.000Z'),
+  });
+
+/** The content blocks, with those nested in boxes, columns and keeps unwrapped. */
+const flatten = (blocks: TypstBlock[]): TypstBlock[] =>
+  blocks.flatMap((block) => {
+    if (block.type === 'columns') return flatten(block.columns.flat());
+    if (block.type === 'box' || block.type === 'keep')
+      return flatten(block.blocks);
+    return [block];
+  });
+
+const blocksOf = async (...args: Parameters<typeof build>) =>
+  flatten((await build(...args)).snapshot.blocks);
+
+/** The blocks as searchable text, with non-breaking spaces written as spaces. */
+const textOf = async (...args: Parameters<typeof build>) =>
+  JSON.stringify(await blocksOf(...args)).replace(/\s|\\u00a0|\\u202f/g, ' ');
+
+const lineRows = async (...args: Parameters<typeof build>) =>
+  (await blocksOf(...args)).flatMap((block) =>
+    block.type === 'table' ? block.rows.map((row) => row.cells) : [],
+  );
+
+const withLines = (
+  lines: { type: string; quantity: Prisma.Decimal | string | number }[],
+) =>
+  buildWorkshopPdfFixtureOrder({
+    tasks: [
+      {
+        title: 'Lines',
+        mechanic_notes: null,
+        line_items: lines.map((line) => ({
+          item_no: null,
+          description: line.type,
+          ...line,
+        })),
+      },
+    ],
+  });
+
+describe('buildWorkshopOrderDocument', () => {
+  it('titles the job card and labels every page with the order number', async () => {
+    const { snapshot } = await build(buildWorkshopPdfFixtureOrder(), 'en');
+
+    expect(snapshot.title).toBe('WO-PDF-42');
+    expect(snapshot.footer).toEqual({
+      label: 'Job Card WO-PDF-42',
+      page_numbers: true,
+    });
+    expect(snapshot.blocks[0]).toEqual({
+      type: 'title',
+      text: 'Job Card',
+      aside: 'Internal Document',
+    });
+  });
+
+  it('labels the barcode with the order number without the scan prefix', async () => {
+    const blocks = await blocksOf(buildWorkshopPdfFixtureOrder());
+
+    expect(blocks.find((block) => block.type === 'barcode')).toMatchObject({
+      value: 'WO-PDF-42',
+    });
+  });
+
+  it('prints no barcode for a number Code 128 B cannot hold', async () => {
+    const blocks = await blocksOf(
+      buildWorkshopPdfFixtureOrder({ order_number: 'AUFTRAG-Ä' }),
+    );
+
+    expect(blocks.some((block) => block.type === 'barcode')).toBe(false);
+  });
+
+  it('prints the customer contact and vehicle identity', async () => {
+    const text = await textOf(buildWorkshopPdfFixtureOrder(), 'en');
+
+    for (const expected of [
+      'Test Driver',
+      '1010 Wien',
+      'Phone: +431234567',
+      'Email: driver@example.com',
+      'VW Golf (2020)',
+      'VIN-FIXTURE-001',
+      'W-4242',
+    ]) {
+      expect(text).toContain(expected);
+    }
+  });
+
+  it('prints the company name of a business customer', async () => {
+    const order = buildWorkshopPdfFixtureOrder();
+    order.customer = {
+      ...order.customer!,
+      type: 'COMPANY',
+      company_name: 'Acme Motors GmbH',
+    };
+
+    expect(await textOf(order)).toContain('Acme Motors GmbH');
+  });
+
+  it('AUT-1882: prints dashes for an unknown vehicle, odometer and fuel level', async () => {
+    const order = buildWorkshopPdfFixtureOrder({
+      odometer: null,
+      fuel_level: null,
+      vehicle: { make: '', model: '', year: 0, vin: null, plate: null },
+    });
+
+    const text = await textOf(order);
+
+    expect(text).toContain('— — (—)');
+    expect(text).not.toContain('(0)');
+    expect(text).not.toContain(' km');
+    expect(text).not.toContain('%');
+  });
+
+  it('leaves out an absent reported issue and internal note', async () => {
+    const text = await textOf(
+      buildWorkshopPdfFixtureOrder({ reported_issue: null, notes: null }),
+      'en',
+    );
+
+    expect(text).not.toContain('Reported Issue / Customer Complaint');
+    expect(text).not.toContain('Internal Notes');
+  });
+
+  it('prints mechanic notes and the internal note under their titles', async () => {
+    const text = await textOf(buildWorkshopPdfFixtureOrder(), 'en');
+
+    for (const expected of [
+      'Mechanic Notes:',
+      'Check pads',
+      'Internal Notes',
+      'Internal note',
+    ]) {
+      expect(text).toContain(expected);
+    }
+  });
+
+  it('AUT-985: formats decimal, quoted and numeric quantities without quotes', async () => {
+    const rows = await lineRows(
+      withLines([
+        { type: 'LABOR', quantity: new Prisma.Decimal('2') },
+        { type: 'LABOR', quantity: '"3"' },
+        { type: 'PART', quantity: 2 },
+        { type: 'LABOR', quantity: new Prisma.Decimal('1.5') },
+        { type: 'PART', quantity: 1.5 },
+      ]),
+    );
+
+    expect(rows.map((cells) => cells[3])).toEqual([
+      '2',
+      '3',
+      '2',
+      '1,5',
+      '1,5',
+    ]);
+  });
+
+  it.each([
+    ['de', ['Arbeit', 'Teil', 'Gebühr']],
+    ['en', ['Labor', 'Part', 'Fee']],
+  ] as const)(
+    'AUT-2502: shows the %s line item types',
+    async (locale, labels) => {
+      const order = withLines(
+        ['LABOR', 'PART', 'FEE'].map((type) => ({ type, quantity: 1 })),
+      );
+
+      const rows = await lineRows(order, locale);
+
+      expect(rows.map((cells) => cells[0])).toEqual(labels);
+    },
+  );
+
+  it('uses German labels and no check-in section without a check-in', async () => {
+    const text = await textOf(
+      buildWorkshopPdfFixtureOrder(),
+      'de',
+      'localized',
+    );
+
+    expect(text).toContain('Arbeitskarte');
+    expect(text).toContain('Gemeldetes Problem / Kundenbeanstandung');
+    expect(text).not.toContain('Job Card');
+    expect(text).not.toContain('Fahrzeugannahme');
+  });
+
+  it('adds the authoritative German notice to localized English job cards only', async () => {
+    const order = buildWorkshopPdfFixtureOrder();
+    const notice = 'The German version of the legal texts is authoritative';
+
+    expect(await textOf(order, 'en', 'localized')).toContain(notice);
+    expect(await textOf(order, 'de', 'localized')).not.toContain(notice);
+    expect(await textOf(order, 'en', 'legacy')).not.toContain(notice);
+  });
+});

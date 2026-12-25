@@ -1711,7 +1711,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       const renderSpy = jest
         .spyOn(renderer, 'render')
         .mockRejectedValue(
-          new InternalServerErrorException('Playwright browser crashed'),
+          new InternalServerErrorException('PDF renderer crashed'),
         );
 
       try {

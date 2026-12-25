@@ -41,7 +41,7 @@ import {
 import {
   StockTransferDocumentKindEnum,
   type StockTransferDocumentKind,
-} from './stock-transfer-document.html.js';
+} from './stock-transfer-document.content.js';
 import { StockTransferDocumentService } from './stock-transfer-document.service.js';
 import { StockTransferHistoryService } from './stock-transfer-history.service.js';
 import { StockTransferService } from './stock-transfer.service.js';

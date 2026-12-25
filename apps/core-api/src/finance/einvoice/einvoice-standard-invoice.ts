@@ -1,0 +1,424 @@
+/**
+ * Projects the frozen facts of a STANDARD invoice onto the public facts of an e-invoice (ADR-0054 §3
+ * and §5). Pure and allowlisted: every field is copied by name, so notes, custom fields, accounting
+ * allocations and margin data have no way into the XML. Amounts are never computed here, only
+ * compared with what core computes from the same lines.
+ */
+import { type DiscountType, InvoiceTaxMode, Prisma } from '@prisma/client';
+import {
+  E_INVOICE_ADDRESS_SCHEMES,
+  missingSellerFields,
+} from '../../e-invoice/e-invoice-seller.js';
+import {
+  computeStandardInvoiceBilledLineAmounts,
+  computeStandardInvoiceTaxBreakdown,
+  computeStandardInvoiceTotals,
+  type InvoiceBilledLineInput,
+  type InvoiceSnapshotV2,
+  type InvoiceSnapshotV2Item,
+} from '../../invoices/invoice-snapshot-v2.js';
+import { EInvoiceMappingError } from './einvoice-mapping.error.js';
+import type { EInvoiceProfile } from './einvoice-profile.registry.js';
+import {
+  type EInvoiceQuantity,
+  type EInvoiceSourceUnit,
+  resolveEInvoiceQuantity,
+} from './einvoice-units.js';
+
+/** Approved German tax cases: the two taxed rates. Every 0 % case needs its own approval. */
+const APPROVED_DE_RATES: readonly string[] = ['19.00', '7.00'];
+
+/** What an e-invoice needs beyond the invoice snapshot, resolved and frozen by the caller. */
+export type EInvoiceFrozenFacts = {
+  seller: {
+    contactName: string | null;
+    electronicAddress: string | null;
+    electronicAddressScheme: string | null;
+    paymentMeansCode: string | null;
+  };
+  buyer: {
+    electronicAddress: string | null;
+    electronicAddressScheme: string | null;
+  };
+  buyerReference: string | null;
+  purchaseOrderReference: string | null;
+  /** By snapshot line ID. */
+  lineUnits: Readonly<Record<string, EInvoiceSourceUnit>>;
+  /** Entered gross prices and the invoice discount, which core needs to recompute the totals. */
+  grossUnitPrices: Readonly<Record<string, string>>;
+  globalDiscount: { type: DiscountType; value: string } | null;
+};
+
+export type EInvoiceAddress = {
+  street: string;
+  line2: string | null;
+  zip: string;
+  city: string;
+  country: string;
+};
+
+export type EInvoiceEndpoint = { id: string; scheme: string };
+
+export type EInvoiceParty = {
+  name: string;
+  address: EInvoiceAddress;
+  vatId: string | null;
+  taxNumber: string | null;
+  endpoint: EInvoiceEndpoint | null;
+  contact: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+  } | null;
+};
+
+export type EInvoiceLine = EInvoiceQuantity & {
+  /** BT-126 */
+  id: string;
+  sourceLineId: string;
+  name: string;
+  unitPrice: string;
+  allowance: string;
+  net: string;
+  taxRate: string;
+};
+
+export type EInvoiceDocument = {
+  number: string;
+  issueDate: string;
+  supplyFrom: string;
+  supplyTo: string;
+  dueDate: string;
+  paymentTerms: string;
+  currency: 'EUR';
+  buyerReference: string | null;
+  purchaseOrderReference: string | null;
+  seller: EInvoiceParty;
+  buyer: EInvoiceParty;
+  payment: { meansCode: string; iban: string | null; bic: string | null };
+  lines: EInvoiceLine[];
+  taxes: { rate: string; net: string; tax: string }[];
+  totals: {
+    net: string;
+    tax: string;
+    grand: string;
+    rounding: string | null;
+    due: string;
+  };
+};
+
+export type EInvoiceStandardInvoiceInput = {
+  profile: EInvoiceProfile;
+  invoiceNumber: string;
+  snapshot: InvoiceSnapshotV2;
+  facts: EInvoiceFrozenFacts;
+};
+
+const text = (value: string | null | undefined) => value?.trim() || null;
+
+function assertTaxCase({ snapshot }: EInvoiceStandardInvoiceInput): void {
+  // AUT-3583: a trade-in lowers the amount due, and its e-invoice mapping is not approved.
+  if (snapshot.in_kind_offset) {
+    throw new EInvoiceMappingError(
+      'UNSUPPORTED_PAYMENT',
+      'A trade-in taken as part payment cannot be written yet.',
+    );
+  }
+  if (
+    snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME ||
+    snapshot.margin !== undefined
+  ) {
+    throw new EInvoiceMappingError(
+      'MARGIN_SCHEME',
+      'Margin scheme invoices cannot be issued as e-invoices.',
+    );
+  }
+  const unsupported =
+    snapshot.tax_mode !== InvoiceTaxMode.STANDARD ||
+    snapshot.currency !== 'EUR' ||
+    snapshot.seller.country_iso !== 'DE' ||
+    snapshot.items.some(
+      (item) =>
+        !APPROVED_DE_RATES.includes(item.tax_rate) ||
+        item.tax_reason !== undefined,
+    );
+  if (unsupported) {
+    throw new EInvoiceMappingError(
+      'UNSUPPORTED_TAX_CASE',
+      'Only German invoices taxed at 19 % or 7 % are approved.',
+    );
+  }
+}
+
+const billedLine = (
+  item: InvoiceSnapshotV2Item,
+  grossUnitPrice: string | undefined,
+): InvoiceBilledLineInput => ({
+  id: item.id,
+  quantity: new Prisma.Decimal(item.quantity),
+  unitPrice: new Prisma.Decimal(item.unit_price),
+  grossUnitPrice: grossUnitPrice ? new Prisma.Decimal(grossUnitPrice) : null,
+  taxRate: new Prisma.Decimal(item.tax_rate),
+  lineDiscountType: item.line_discount_type as DiscountType | null,
+  lineDiscountValue:
+    item.line_discount_value === null
+      ? null
+      : new Prisma.Decimal(item.line_discount_value),
+});
+
+function mismatch(what: string): never {
+  throw new EInvoiceMappingError(
+    'AMOUNT_MISMATCH',
+    `The frozen ${what} differs from the core calculation.`,
+  );
+}
+
+type CoreInput = [
+  lines: InvoiceBilledLineInput[],
+  discountType: DiscountType | null,
+  discountValue: Prisma.Decimal | null,
+];
+
+function assertLinesMatch(snapshot: InvoiceSnapshotV2, core: CoreInput): void {
+  const amounts = computeStandardInvoiceBilledLineAmounts(...core);
+  for (const item of snapshot.items) {
+    if (amounts.get(item.id)?.net.toFixed(2) !== item.net) {
+      mismatch(`net of line ${item.id}`);
+    }
+  }
+}
+
+function assertBucketsMatch(
+  { tax_breakdown }: InvoiceSnapshotV2,
+  core: CoreInput,
+): void {
+  const key = (bucket: { rate: string; net: string; tax: string }) =>
+    `${bucket.rate}/${bucket.net}/${bucket.tax}`;
+  const expected = computeStandardInvoiceTaxBreakdown(...core).map(key);
+  if (expected.join() !== tax_breakdown.map(key).join()) {
+    mismatch('VAT breakdown');
+  }
+}
+
+function assertTotalsMatch(snapshot: InvoiceSnapshotV2, core: CoreInput): void {
+  const totals = computeStandardInvoiceTotals(...core);
+  const rounding = new Prisma.Decimal(snapshot.rounding_amount ?? 0);
+  if (totals.totalNet.toFixed(2) !== snapshot.total_net) mismatch('net total');
+  if (totals.totalTax.toFixed(2) !== snapshot.total_tax) mismatch('VAT total');
+  if (!totals.roundingAmount.equals(rounding)) mismatch('rounding amount');
+  if (totals.totalGross.toFixed(2) !== snapshot.total_gross) {
+    mismatch('gross total');
+  }
+}
+
+/** Line nets, VAT buckets and totals must equal core's own result to the cent. */
+function reconcileWithCore({
+  snapshot,
+  facts,
+}: EInvoiceStandardInvoiceInput): void {
+  const discount = facts.globalDiscount;
+  const core: CoreInput = [
+    snapshot.items.map((item) =>
+      billedLine(item, facts.grossUnitPrices[item.id]),
+    ),
+    discount?.type ?? null,
+    discount ? new Prisma.Decimal(discount.value) : null,
+  ];
+  assertLinesMatch(snapshot, core);
+  assertBucketsMatch(snapshot, core);
+  assertTotalsMatch(snapshot, core);
+}
+
+const address = (party: {
+  address_street: string | null;
+  address_line2?: string | null;
+  address_zip: string | null;
+  address_city: string | null;
+  country: string | null;
+}): EInvoiceAddress => ({
+  street: text(party.address_street) ?? '',
+  line2: text(party.address_line2),
+  zip: text(party.address_zip) ?? '',
+  city: text(party.address_city) ?? '',
+  country: text(party.country) ?? '',
+});
+
+function endpoint(
+  id: string | null,
+  scheme: string | null,
+): EInvoiceEndpoint | null {
+  const address = text(id);
+  if (!address) return null;
+  const known = E_INVOICE_ADDRESS_SCHEMES as readonly string[];
+  if (!scheme || !known.includes(scheme)) {
+    throw new EInvoiceMappingError(
+      'MISSING_FACTS',
+      'An electronic address has no supported scheme.',
+    );
+  }
+  return { id: address, scheme };
+}
+
+function sellerParty({
+  snapshot: { seller },
+  facts,
+}: EInvoiceStandardInvoiceInput): EInvoiceParty {
+  const contactName = text(facts.seller.contactName);
+  return {
+    name: seller.name,
+    address: address({ ...seller, country: seller.country_iso }),
+    vatId: text(seller.vat_id),
+    taxNumber: text(seller.tax_number),
+    endpoint: endpoint(
+      facts.seller.electronicAddress,
+      facts.seller.electronicAddressScheme,
+    ),
+    contact: contactName
+      ? {
+          name: contactName,
+          phone: text(seller.phone),
+          email: text(seller.email),
+        }
+      : null,
+  };
+}
+
+function buyerParty({
+  snapshot: { customer },
+  facts,
+}: EInvoiceStandardInvoiceInput): EInvoiceParty {
+  const name =
+    customer.type === 'COMPANY'
+      ? text(customer.company_name)
+      : text(`${customer.first_name} ${customer.last_name}`);
+  return {
+    name: name ?? '',
+    address: address({ ...customer, country: customer.address_country }),
+    vatId: text(customer.vat_id),
+    taxNumber: null,
+    endpoint: endpoint(
+      facts.buyer.electronicAddress,
+      facts.buyer.electronicAddressScheme,
+    ),
+    contact: null,
+  };
+}
+
+function missingBuyerFacts(
+  buyer: EInvoiceParty,
+  buyerReference: string | null,
+  appliesBrDe: boolean,
+): string[] {
+  const { street, zip, city, country } = buyer.address;
+  const checks: [field: string, present: unknown][] = [
+    ['buyer.name', buyer.name],
+    [
+      'buyer.address',
+      [street, zip, city].every(Boolean) && /^[A-Z]{2}$/.test(country),
+    ],
+    ['buyer.electronic_address', !appliesBrDe || buyer.endpoint],
+    ['buyer_reference', !appliesBrDe || buyerReference],
+  ];
+  return checks.filter(([, present]) => !present).map(([field]) => field);
+}
+
+function assertComplete(
+  { profile, invoiceNumber, snapshot, facts }: EInvoiceStandardInvoiceInput,
+  buyer: EInvoiceParty,
+): void {
+  const { seller } = snapshot;
+  const missing = [
+    ...(text(invoiceNumber) ? [] : ['invoice_number']),
+    ...missingSellerFields(
+      {
+        ...seller,
+        seller_contact_name: facts.seller.contactName,
+        electronic_address: facts.seller.electronicAddress,
+        electronic_address_scheme: facts.seller.electronicAddressScheme,
+        payment_means_code: facts.seller.paymentMeansCode,
+      },
+      [profile.profileCode],
+    ).map((field) => `seller.${field}`),
+    ...missingBuyerFacts(
+      buyer,
+      text(facts.buyerReference),
+      profile.appliesBrDe,
+    ),
+  ];
+  if (missing.length > 0) {
+    throw new EInvoiceMappingError(
+      'MISSING_FACTS',
+      `Facts for ${profile.profileCode} are missing: ${missing.join(', ')}.`,
+    );
+  }
+}
+
+function line(
+  item: InvoiceSnapshotV2Item,
+  index: number,
+  facts: EInvoiceFrozenFacts,
+): EInvoiceLine {
+  const count = new Prisma.Decimal(item.quantity);
+  // Line and invoice discounts together are the line allowance; core has confirmed the net.
+  const allowance = count
+    .mul(item.unit_price)
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+    .sub(item.net);
+  return {
+    ...resolveEInvoiceQuantity(count, facts.lineUnits[item.id], item.id),
+    id: String(index + 1),
+    sourceLineId: item.id,
+    name: item.description,
+    unitPrice: item.unit_price,
+    allowance: allowance.toFixed(2),
+    net: item.net,
+    taxRate: item.tax_rate,
+  };
+}
+
+export function projectStandardInvoice(
+  input: EInvoiceStandardInvoiceInput,
+): EInvoiceDocument {
+  assertTaxCase(input);
+  const buyer = buyerParty(input);
+  assertComplete(input, buyer);
+  reconcileWithCore(input);
+  const { invoiceNumber, snapshot, facts } = input;
+  const meansCode = facts.seller.paymentMeansCode ?? '';
+  // 10 is cash: it pays into no account.
+  const transfer = meansCode !== '10';
+  const rounding = new Prisma.Decimal(snapshot.rounding_amount ?? 0);
+  return {
+    number: invoiceNumber,
+    issueDate: snapshot.date,
+    supplyFrom: snapshot.supply_date_from,
+    supplyTo: snapshot.supply_date_to,
+    dueDate: snapshot.due_date,
+    paymentTerms: snapshot.payment_terms.text,
+    currency: 'EUR',
+    buyerReference: text(facts.buyerReference),
+    purchaseOrderReference: text(facts.purchaseOrderReference),
+    seller: sellerParty(input),
+    buyer,
+    payment: {
+      meansCode,
+      iban: transfer
+        ? (text(snapshot.seller.iban)?.replace(/\s/g, '') ?? null)
+        : null,
+      bic: transfer ? text(snapshot.seller.bic) : null,
+    },
+    lines: snapshot.items.map((item, index) => line(item, index, facts)),
+    taxes: snapshot.tax_breakdown.map(({ rate, net, tax }) => ({
+      rate,
+      net,
+      tax,
+    })),
+    totals: {
+      net: snapshot.total_net,
+      tax: snapshot.total_tax,
+      grand: new Prisma.Decimal(snapshot.total_gross).sub(rounding).toFixed(2),
+      rounding: rounding.isZero() ? null : rounding.toFixed(2),
+      due: snapshot.total_gross,
+    },
+  };
+}

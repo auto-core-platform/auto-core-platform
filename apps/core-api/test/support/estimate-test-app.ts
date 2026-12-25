@@ -32,7 +32,7 @@ export function enableEstimateSend(): () => void {
   };
 }
 
-/** The app with the estimate render and storage stubbed; a send queues the archive, which stays off Chromium and GCS. */
+/** The app with the estimate render and storage stubbed; a send queues the archive, which stays off Typst and GCS. */
 export async function createEstimateTestApp(
   archiveName: string,
 ): Promise<INestApplication> {

@@ -231,6 +231,7 @@ export async function executeIssueInvoice(
     customer: invoice.customer,
     invoiceId,
     supplyDate: prepared.supplyTo,
+    taxMode: invoice.tax_mode,
   });
 
   const invoiceNumber =

@@ -1167,6 +1167,25 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
     expect(order.partsAffectedLineItemIds).toEqual(['r']);
   });
 
+  it('an issued order without a tote does not wait for its free-text line (AUT-4436)', async () => {
+    const order = await run(null, [
+      part('a', 'KAT-1', 'CONSUMED'),
+      part('b', 'OEL-5W30', null),
+    ]);
+    expect(order.partsStatus).toBe('READY');
+    expect(order.partsAffectedLineItemIds).toEqual([]);
+  });
+
+  it('an issued order without a tote still waits for a line left to pick (AUT-4436)', async () => {
+    const order = await run(null, [
+      part('a', 'KAT-1', 'CONSUMED'),
+      part('b', 'OEL-5W30', null),
+      part('c', 'KAT-1', 'PENDING_PICK'),
+    ]);
+    expect(order.partsStatus).toBe('WAITING');
+    expect(order.partsAffectedLineItemIds).toEqual(['c']);
+  });
+
   it('only cancelled or consumed lines leave nothing to show', async () => {
     const order = await run(null, [
       part('a', 'KAT-1', 'CANCELLED'),

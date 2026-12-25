@@ -1,10 +1,17 @@
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import {
   buildEstimateSnapshot,
   buildEstimateSnapshotInput,
 } from '../workshop/workshop-estimate.spec.support.js';
-import { buildWorkshopEstimateHtmlDocument } from '../workshop/workshop-estimate-pdf.layout.js';
+import { buildWorkshopEstimateDocument } from '../workshop/workshop-estimate-pdf.document.js';
 import { formatAddressCountry } from './format-address-country.js';
+import { documentText } from './invoice-pdf.spec.support.js';
+
+const estimateText = (
+  snapshot: ReturnType<typeof buildEstimateSnapshot>,
+): string =>
+  documentText(
+    buildWorkshopEstimateDocument({ tenantId: 'tenant-a', snapshot }),
+  );
 
 describe('formatAddressCountry', () => {
   it('prints the country name in the document language', () => {
@@ -41,9 +48,7 @@ describe('AUT-2642 estimate PDF country line', () => {
       },
     });
     const before = JSON.stringify(foreign);
-    expect(buildWorkshopEstimateHtmlDocument(foreign, '', escapeHtml)).toContain(
-      '<div>Deutschland</div>',
-    );
+    expect(estimateText(foreign)).toContain('Deutschland');
     expect(JSON.stringify(foreign)).toBe(before);
 
     const english = buildEstimateSnapshot({
@@ -53,13 +58,9 @@ describe('AUT-2642 estimate PDF country line', () => {
         address_country: 'DE',
       },
     });
-    expect(
-      buildWorkshopEstimateHtmlDocument(english, '', escapeHtml),
-    ).toContain('<div>Germany</div>');
+    expect(estimateText(english)).toContain('Germany');
 
     const domestic = buildEstimateSnapshot();
-    expect(
-      buildWorkshopEstimateHtmlDocument(domestic, '', escapeHtml),
-    ).not.toContain('<div>AT</div>');
+    expect(estimateText(domestic)).not.toMatch(/\bAT\b/);
   });
 });

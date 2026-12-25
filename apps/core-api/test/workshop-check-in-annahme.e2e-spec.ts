@@ -398,7 +398,7 @@ describe('Workshop check-in Annahme checklist (e2e)', () => {
   });
 
   it('does not attach an inspection when retrying create on a legacy completed check-in', async () => {
-    const legacyCheckInId = '52500000-0000-4000-8000-000000000564';
+    const legacyCheckInId = randomUUID();
     const anchorOrder = await prisma.workshopOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId },
       select: { site_id: true, customer_id: true, vehicle_id: true },

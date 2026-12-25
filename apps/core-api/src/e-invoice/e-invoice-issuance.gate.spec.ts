@@ -64,11 +64,13 @@ function issue(
   } = {},
 ) {
   const findFirst = jest.fn().mockResolvedValue(sellerRow);
-  const override = jest.fn().mockResolvedValue(
-    options.documentProfile
-      ? { e_invoice_profile: options.documentProfile }
-      : null,
-  );
+  const override = jest
+    .fn()
+    .mockResolvedValue(
+      options.documentProfile
+        ? { e_invoice_profile: options.documentProfile }
+        : null,
+    );
   return assertEInvoiceIssuanceAllowed(
     {
       legalEntity: { findFirst },
@@ -84,6 +86,7 @@ function issue(
         address_country: options.country ?? 'DE',
       },
       supplyDate: date(options.supply ?? '2027-03-01'),
+      taxMode: 'STANDARD',
       now: new Date(options.now ?? '2027-03-02T10:00:00.000Z'),
     },
   );

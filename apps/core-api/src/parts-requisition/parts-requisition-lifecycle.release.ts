@@ -14,6 +14,7 @@ import {
 import type { AtpService } from '../inventory/atp.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import { assertLinesNotBilled } from '../workshop/workshop-billed-line.guard.js';
+import { releaseEmptyOrderTote } from '../workshop/workshop-order-tote.js';
 import type { ReleasePartsReservationDto } from './dto/release-parts-reservation.dto.js';
 import type { PartsReservationResponseDto } from './dto/parts-reservation-response.dto.js';
 import {
@@ -142,7 +143,9 @@ export async function loadAndLockReservationForRelease(
           catalog_item_id: true,
           workshop_task: {
             select: {
-              workshop_order: { select: { staging_location_id: true } },
+              workshop_order: {
+                select: { id: true, staging_location_id: true },
+              },
             },
           },
         },
@@ -416,6 +419,13 @@ export async function executeReleaseReservation(
     tenantId,
     reservation.requisition_line?.requisition_id,
   );
+  if (staged.gt(0)) {
+    await releaseEmptyOrderTote(
+      tx,
+      tenantId,
+      line.workshop_task.workshop_order.id,
+    );
+  }
 
   const result = await tx.partsReservation.findFirst({
     where: { id: reservation.id, tenant_id: tenantId },

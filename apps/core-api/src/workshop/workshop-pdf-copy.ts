@@ -2,7 +2,6 @@ import type { DisplayLanguage } from '@prisma/client';
 import { buildWorkshopPdfCopyFromI18n } from '../common/i18n/workshop-pdf-i18n-copy.js';
 
 export type WorkshopPdfCopy = {
-  htmlLang: string;
   jobCardTitle: string;
   internalDocumentBadge: string;
   orderLabel: string;
@@ -31,7 +30,6 @@ export type WorkshopPdfCopy = {
 
 const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
   de: {
-    htmlLang: 'de',
     jobCardTitle: 'Arbeitskarte',
     internalDocumentBadge: 'Internes Dokument',
     orderLabel: 'Auftrag',
@@ -58,7 +56,6 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     footerDocumentLabel: (orderNumber) => `Arbeitskarte ${orderNumber}`,
   },
   en: {
-    htmlLang: 'en',
     jobCardTitle: 'Job Card',
     internalDocumentBadge: 'Internal Document',
     orderLabel: 'Order',

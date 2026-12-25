@@ -104,6 +104,122 @@ const english = () => ({
   legal_text_version: null,
 });
 
+/** Every printed string of the blocks in order, whitespace collapsed. */
+function blockText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(blockText).join(' ');
+  if (!value || typeof value !== 'object') return '';
+  return Object.entries(value)
+    .filter(([key]) => key !== 'type' && key !== 'style')
+    .map(([, child]) => blockText(child))
+    .join(' ');
+}
+
+describe('Kaufvertrag document blocks', () => {
+  const documentOf = (overrides: Partial<KaufvertragSnapshotInput> = {}) =>
+    buildKaufvertragDocument(
+      TENANT,
+      buildKaufvertragSnapshot({ ...BASE_INPUT, ...overrides }),
+      undefined,
+      'DRAFT',
+    ).snapshot;
+  const textOf = (overrides: Partial<KaufvertragSnapshotInput> = {}) =>
+    blockText(documentOf(overrides).blocks).replace(/\s+/g, ' ');
+  const b2b = {
+    ...BASE_INPUT.warranty,
+    regime: 'B2B_PER_CONTRACT' as const,
+    buyerIsConsumer: false,
+    basePeriodYears: null,
+    presumptionPeriodYears: null,
+    baseEndsOn: null,
+    presumptionEndsOn: null,
+  };
+  const company = {
+    ...BASE_INPUT.buyer,
+    type: 'COMPANY' as const,
+    company_name: 'Beispiel GmbH',
+  };
+
+  it('states the two-year period and its computed end date for a consumer', () => {
+    const text = textOf();
+
+    expect(text).toContain('zwei Jahre ab Übergabe');
+    expect(text).toContain(
+      'Das Ende der Gewährleistungsfrist ist der 08.10.2028.',
+    );
+  });
+
+  it('states the negotiated one-year period when it applies', () => {
+    const text = textOf({
+      warranty: {
+        ...BASE_INPUT.warranty,
+        regime: 'CONSUMER_SHORTENED',
+        basePeriodYears: 1,
+        baseEndsOn: new Date('2027-10-08T00:00:00.000Z'),
+      },
+    });
+
+    expect(text).toContain('individuell auf ein Jahr ab Übergabe verkürzt');
+    expect(text).toContain(
+      'Das Ende der Gewährleistungsfrist ist der 08.10.2027.',
+    );
+    expect(text).not.toContain('zwei Jahre ab Übergabe');
+  });
+
+  it('states per-contract wording without an end date for a B2B buyer', () => {
+    const text = textOf({ buyer: company, warranty: b2b });
+
+    expect(text).toContain('Die Gewährleistung richtet sich nach dem Vertrag.');
+    expect(text).not.toContain('Gewährleistungsfrist ist der');
+    expect(text).not.toContain('Vermutungsfrist');
+  });
+
+  it('labels the buyer by the warranty regime, so party block and warranty section agree', () => {
+    const consumerCompany = textOf({ buyer: company });
+    expect(consumerCompany).toContain('Linz Verbraucher');
+    expect(consumerCompany).not.toContain('Linz Unternehmer');
+
+    const b2bPrivate = textOf({ warranty: b2b });
+    expect(b2bPrivate).toContain('Linz Unternehmer');
+    expect(b2bPrivate).not.toContain('Linz Verbraucher');
+  });
+
+  it('prints the presumption as a research note that is not legal advice', () => {
+    const text = textOf();
+
+    expect(text).toContain('Rechercheangabe');
+    expect(text).toContain('keine Rechtsberatung');
+    expect(text).toContain('Vermutungsfrist bis 08.10.2027');
+  });
+
+  it('adds the labelled Garantie only when configured, also on an EN contract', () => {
+    const garantie = { months: 12, terms: '<script>alert("x")</script>' };
+
+    for (const documentLocale of ['de', 'en'] as const) {
+      const text = textOf({ garantie, documentLocale });
+      expect(text).toContain('Freiwillige Garantie');
+      expect(text).toContain('Dauer: 12 Monate ab Übergabe');
+      expect(text).toContain('<script>alert("x")</script>');
+    }
+    expect(textOf()).not.toContain('Freiwillige Garantie');
+  });
+
+  it.each([
+    ['a hex colour', '#1d4ed8', '#1d4ed8'],
+    ['markup in place of a colour', 'red; } body {', '#1d4ed8'],
+    ['a light accent colour', '#93c5fd', '#0f172a'],
+  ])('resolves the primary colour from %s', (_label, value, expected) => {
+    const snapshot = documentOf({
+      branding: {
+        ...BASE_INPUT.branding,
+        tokens: { ...BASE_INPUT.branding.tokens, primary_color: value },
+      },
+    });
+
+    expect(snapshot.branding.tokens.primary_color).toBe(expected);
+  });
+});
+
 describe('Kaufvertrag document', () => {
   let renderer: KaufvertragPdfRenderer;
 

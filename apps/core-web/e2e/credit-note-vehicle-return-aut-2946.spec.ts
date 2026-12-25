@@ -39,6 +39,7 @@ const reversalStatus = (over: Record<string, unknown> = {}) => ({
   status: 'INVOICED',
   eligible: true,
   blockedCode: null,
+  tradeIn: null,
   ...over,
 })
 
@@ -133,13 +134,28 @@ for (const width of [1280, 375]) {
   })
 }
 
-test('WHEN the sale had a trade-in THEN the page explains why no automatic return is offered', async ({ page }, testInfo) => {
-  await open(page, 'de', 375, { current: reversalStatus({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_TRADE_IN' }) })
-  await expect(page.getByTestId('credit-note-vehicle-return-blocked')).toHaveText(deFinance.creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_TRADE_IN)
-  await expect(page.getByRole('button', { name: deFinance.creditNotes.detail.vehicleReturn.action })).toHaveCount(0)
-  const box = page.getByTestId('credit-note-vehicle-return-hint')
-  await showMidScreen(page, box)
-  await testInfo.attach('vehicle-return-blocked-trade-in-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+test('WHEN the sale had a trade-in THEN the take-back dialog asks what happens to that car (AUT-4418)', async ({ page }, testInfo) => {
+  const tradeIn = { vehicleLabel: '2016 Skoda Octavia', returnBlockedCode: 'VEHICLE_PURCHASE_REVERSAL_RESERVED' }
+  await open(page, 'de', 375, { current: reversalStatus({ tradeIn }) })
+  let sent: unknown
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/reverse`), (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ json: reversalStatus({ status: 'REVERSED', eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_NOT_INVOICED' }) })
+  })
+  const h = deFinance.creditNotes.detail.vehicleReturn
+  await page.getByRole('button', { name: h.action }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('radio', { name: h.tradeIn.keep })).toBeChecked()
+  await expect(dialog.getByRole('radio', { name: h.tradeIn.return })).toBeDisabled()
+  await expect(dialog.getByText(h.tradeIn.blocked.reserved)).toBeVisible()
+  const confirm = dialog.getByRole('button', { name: h.confirm })
+  await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await testInfo.attach('vehicle-return-trade-in-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await confirm.click()
+  await expect(dialog).toHaveCount(0)
+  expect(sent).toEqual({ trade_in: 'KEEP' })
 })
 
 test('WHEN the vehicle was sold again THEN the action is blocked (EN)', async ({ page }, testInfo) => {

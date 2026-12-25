@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/node';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { buildWarrantyClaimDocument } from './warranty-claim-pdf.document.js';
-import type { WarrantyClaimPdfContent } from './warranty-claim-pdf.layout.js';
+import type { WarrantyClaimPdfContent } from './warranty-claim-pdf.content.js';
 
 @Injectable()
 export class WarrantyClaimPdfRenderer {

@@ -1,19 +1,17 @@
 import { CustomerType, WorkshopLineItemType } from '@prisma/client';
-import { createInvoicePdfDateFormatter } from '../../invoices/invoice-pdf-date-format.helpers.js';
-import { buildInvoiceHtmlDocument } from '../../invoices/invoice-pdf.layout.js';
+import { buildInvoiceDocument } from '../../invoices/invoice-pdf.document.js';
+import { documentText } from '../../invoices/invoice-pdf.spec.support.js';
 import type { InvoiceSnapshot } from '../../invoices/invoice-snapshot.js';
-import { buildKaufvertragHtmlDocument } from '../../vehicle-stock/kaufvertrag/kaufvertrag-pdf.layout.js';
+import { buildKaufvertragDocument } from '../../vehicle-stock/kaufvertrag/kaufvertrag-pdf.document.js';
 import {
   buildKaufvertragSnapshot,
   type KaufvertragSnapshotInput,
 } from '../../vehicle-stock/kaufvertrag/kaufvertrag-snapshot.js';
-import { buildWorkshopEstimateHtmlDocument } from '../../workshop/workshop-estimate-pdf.layout.js';
+import { buildWorkshopEstimateDocument } from '../../workshop/workshop-estimate-pdf.document.js';
 import { buildEstimateSnapshot } from '../../workshop/workshop-estimate.spec.support.js';
-import {
-  buildWarrantyClaimHtml,
-  type WarrantyClaimPdfContent,
-} from '../../warranty-claim/warranty-claim-pdf.layout.js';
-import { escapeHtml } from './pdf-layout.js';
+import { type WarrantyClaimPdfContent } from '../../warranty-claim/warranty-claim-pdf.content.js';
+import { buildWarrantyClaimDocument } from '../../warranty-claim/warranty-claim-pdf.document.js';
+import type { TypstDocument } from '../../pdf-typst/typst-document.js';
 import {
   PDF_SCRIPT_INJECTION_PAYLOAD,
   PDF_XML_INJECTION_PAYLOAD,
@@ -97,7 +95,7 @@ const KAUFVERTRAG_INJECTION_BASE: KaufvertragSnapshotInput = {
   },
 };
 
-export function buildInvoiceInjectionHtml(): string {
+export function buildInvoiceInjectionDocument(): TypstDocument {
   const snapshot: InvoiceSnapshot = {
     id: 'invoice-injection-1',
     invoice_number: 'RE-2026-0099',
@@ -136,23 +134,19 @@ export function buildInvoiceInjectionHtml(): string {
     ],
     snapshot_created_at: '2026-11-11T12:00:00.000Z',
   };
-  const invoiceNumber = snapshot.invoice_number ?? snapshot.id;
-  return buildInvoiceHtmlDocument(
-    snapshot,
-    invoiceNumber,
-    escapeHtml,
-    createInvoicePdfDateFormatter(snapshot),
-  );
+  return buildInvoiceDocument(snapshot, { tenantId: 'tenant-a' });
 }
 
-export function buildKaufvertragInjectionHtml(): string {
-  return buildKaufvertragHtmlDocument(
+export function buildKaufvertragInjectionDocument(): TypstDocument {
+  return buildKaufvertragDocument(
+    'tenant-a',
     buildKaufvertragSnapshot(KAUFVERTRAG_INJECTION_BASE),
-    { fontFaceCss: '' },
+    undefined,
+    'DRAFT',
   );
 }
 
-export function buildWorkshopEstimateInjectionHtml(): string {
+export function buildWorkshopEstimateInjectionDocument(): TypstDocument {
   const snapshot = buildEstimateSnapshot({
     customer: {
       type: CustomerType.PRIVATE,
@@ -182,10 +176,10 @@ export function buildWorkshopEstimateInjectionHtml(): string {
       },
     ],
   });
-  return buildWorkshopEstimateHtmlDocument(snapshot, '', escapeHtml);
+  return buildWorkshopEstimateDocument({ tenantId: 'tenant-a', snapshot });
 }
 
-export function buildWarrantyClaimInjectionHtml(): string {
+export function buildWarrantyClaimInjectionDocument(): TypstDocument {
   const content: WarrantyClaimPdfContent = {
     claim: {
       id: 'claim-1',
@@ -233,5 +227,5 @@ export function buildWarrantyClaimInjectionHtml(): string {
     logoDataUrl: null,
     generatedAt: new Date('2026-11-11T12:00:00.000Z'),
   };
-  return buildWarrantyClaimHtml(content, { fontFaceCss: '' });
+  return buildWarrantyClaimDocument('tenant-a', content);
 }

@@ -106,6 +106,54 @@ describe('WorkshopPickPartsService', () => {
     );
   });
 
+  describe('a deactivated tote with the lowest code (AUT-4436)', () => {
+    const totes = [
+      { id: 'tote-off', code: 'T1', name: 'Off', is_active: false },
+      { id: 'tote-on', code: 'T2', name: 'On', is_active: true },
+    ];
+    type Rule = { is_active?: boolean; id?: string };
+    type Where = Rule & { OR?: Rule[] };
+
+    beforeEach(() => {
+      // Answers like the database for the activity filter of the tote query.
+      mockPrisma.storageLocation.findMany.mockImplementation(
+        ({ where }: { where: Where }) =>
+          Promise.resolve(
+            totes.filter((tote) =>
+              (where.OR ?? [where]).some(
+                (rule) =>
+                  rule.id === tote.id || rule.is_active === tote.is_active,
+              ),
+            ),
+          ),
+      );
+    });
+
+    it('is neither listed nor suggested for the picking window or the scanner', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        id: 'wo-3',
+        staging_location_id: null,
+      });
+
+      const result = await service.getStagingTotes('wo-3');
+
+      expect(result.totes.map((tote) => tote.id)).toEqual(['tote-on']);
+      expect(result.suggestedLocationId).toBe('tote-on');
+      await expect(service.findFreeToteId()).resolves.toBe('tote-on');
+    });
+
+    it("stays listed while it is the order's own tote", async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        id: 'wo-3',
+        staging_location_id: 'tote-off',
+      });
+
+      const result = await service.getStagingTotes('wo-3');
+
+      expect(result.suggestedLocationId).toBe('tote-off');
+    });
+  });
+
   it('suggests the free tote with the lowest code and marks occupied ones', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-3',
