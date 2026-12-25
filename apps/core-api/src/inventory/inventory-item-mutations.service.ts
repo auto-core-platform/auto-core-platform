@@ -550,28 +550,24 @@ export class InventoryItemMutationsService {
           existing.unit,
           unit,
         );
-        const updated = await tx.catalogItem
-          .update({
-            where: {
-              id: itemId,
-              tenant_id: tenantId,
-              ...revisionWhere(dto.revision),
-            },
-            data: {
-              sku,
-              name: dto.name,
-              cost_price: dto.cost_price,
-              retail_price: dto.retail_price,
-              brand_id: dto.brandId ?? null,
-              ...(dto.revenue_group_id === undefined
-                ? {}
-                : { revenue_group_id: dto.revenue_group_id }),
-              ...(unit === undefined ? {} : { unit }),
-            },
-          })
-          .catch((error: unknown) => {
-            throw toRevisionError(error, dto.revision);
-          });
+        const updated = await tx.catalogItem.update({
+          where: {
+            id: itemId,
+            tenant_id: tenantId,
+            ...revisionWhere(dto.revision),
+          },
+          data: {
+            sku,
+            name: dto.name,
+            cost_price: dto.cost_price,
+            retail_price: dto.retail_price,
+            brand_id: dto.brandId ?? null,
+            ...(dto.revenue_group_id === undefined
+              ? {}
+              : { revenue_group_id: dto.revenue_group_id }),
+            ...(unit === undefined ? {} : { unit }),
+          },
+        });
 
         await this.auditService.recordTenantMutation(
           {
@@ -597,7 +593,7 @@ export class InventoryItemMutationsService {
       })
       .catch((error: unknown) => {
         if (isUniqueViolation(error)) throw skuTakenError(sku);
-        throw error;
+        throw toRevisionError(error, dto.revision);
       });
   }
 
