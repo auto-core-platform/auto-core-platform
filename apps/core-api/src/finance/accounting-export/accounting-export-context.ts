@@ -104,9 +104,13 @@ async function loadCandidateData(
       authorizedSiteIds,
     ),
   ]);
+  // AUT-4417: a vehicle booking is written exactly once, also into an overlapping period.
+  const unwritten = candidates.filter(
+    (candidate) => !candidate.alreadyExported,
+  );
   return {
-    candidates: candidates.filter((candidate) => !isLeftOutOfExport(candidate)),
-    leftOut: summarizeLeftOut(candidates),
+    candidates: unwritten.filter((candidate) => !isLeftOutOfExport(candidate)),
+    leftOut: summarizeLeftOut(unwritten),
     ownershipBlockers,
   };
 }

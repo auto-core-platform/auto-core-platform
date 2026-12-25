@@ -224,6 +224,7 @@ async function fetchVehiclePurchases({
     select: {
       id: true,
       customer_id: true,
+      previous_owner_customer_id: true,
       purchase_number: true,
       status: true,
       seller_type: true,
@@ -232,6 +233,7 @@ async function fetchVehiclePurchases({
       year: true,
       vin: true,
       plate: true,
+      previous_plate: true,
       color: true,
       mileage: true,
       registration_certificate_no: true,
@@ -242,11 +244,21 @@ async function fetchVehiclePurchases({
     },
     orderBy: { createdAt: 'asc' },
   });
+  // The plate from before the intake belongs to the previous owner, not to another seller.
   return purchases.map(
-    ({ customer_id: sellerId, purchase_price, ...purchase }) =>
-      sellerId === customerId
-        ? { ...purchase, customer_role: 'SELLER', purchase_price }
-        : { ...purchase, customer_role: 'PREVIOUS_OWNER' },
+    ({
+      customer_id: sellerId,
+      purchase_price,
+      previous_plate,
+      previous_owner_customer_id: previousOwnerId,
+      ...purchase
+    }) => ({
+      ...purchase,
+      ...(previousOwnerId === customerId ? { previous_plate } : {}),
+      ...(sellerId === customerId
+        ? { customer_role: 'SELLER', purchase_price }
+        : { customer_role: 'PREVIOUS_OWNER' }),
+    }),
   );
 }
 

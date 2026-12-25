@@ -37,6 +37,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { FiskalyAccountRef } from '../common/fiskaly/fiskaly-credentials.js';
 import type { FiskalySignAtProvider } from './fiskaly-sign-at.types.js';
 import { FISKALY_SIGN_AT_PROVIDER } from './fiskaly-sign-at.types.js';
 import { FiskalySignAtHttpAdapter } from './fiskaly-sign-at-http.adapter.js';
@@ -72,6 +73,7 @@ import {
   markFiscalReceiptSignedAndPaid,
   markFiscalReceiptUnknown,
   assertProductiveReceiptEnv,
+  fiskalyAccount,
   providerErrorCode,
 } from './settlement-provider.helpers.js';
 import {
@@ -126,6 +128,7 @@ export class SettlementService {
               PaymentMethod.CREDIT_REFUND,
               PaymentMethod.CREDIT_OFFSET,
               PaymentMethod.TRADE_IN_OFFSET,
+              PaymentMethod.PURCHASE_OFFSET,
             ],
           },
           // AUT-4444: a deposit credited at issue is history, never the invoice's payment.
@@ -157,7 +160,11 @@ export class SettlementService {
             { method: PaymentMethod.TRADE_IN_OFFSET },
             {
               method: {
-                in: [PaymentMethod.CREDIT_REFUND, PaymentMethod.CREDIT_OFFSET],
+                in: [
+                  PaymentMethod.CREDIT_REFUND,
+                  PaymentMethod.CREDIT_OFFSET,
+                  PaymentMethod.PURCHASE_OFFSET,
+                ],
               },
             },
             {
@@ -502,6 +509,7 @@ export class SettlementService {
     }
 
     this.assertAcpRksvLiveAvailable();
+    await this.assertRegisterCredentials(register);
 
     const providerReceiptId = randomUUID();
     const requestBody = buildCancellationSignRequestBody({
@@ -567,6 +575,7 @@ export class SettlementService {
       invoiceId: original.payment.invoice_id,
       paymentId: original.payment_id,
       fiscalReceiptId: allocated.id,
+      account: fiskalyAccount(register),
       cashRegisterId: register.provider_cash_register_id,
       providerReceiptId,
       requestBody,
@@ -703,6 +712,7 @@ export class SettlementService {
       });
     }
     this.assertRegisterLegalEntity(register, params.invoice);
+    await this.assertRegisterCredentials(register);
 
     const paymentId = randomUUID();
     const providerReceiptId = randomUUID();
@@ -773,6 +783,7 @@ export class SettlementService {
       invoiceId: params.invoice.id,
       paymentId: allocated.payment.id,
       fiscalReceiptId: allocated.fiscalReceipt.id,
+      account: fiskalyAccount(register),
       cashRegisterId: register.provider_cash_register_id,
       providerReceiptId,
       requestBody: allocated.requestBody,
@@ -798,6 +809,7 @@ export class SettlementService {
     invoiceId: string;
     paymentId: string;
     fiscalReceiptId: string;
+    account: FiskalyAccountRef;
     cashRegisterId: string;
     providerReceiptId: string;
     requestBody: Record<string, unknown>;
@@ -805,6 +817,7 @@ export class SettlementService {
     registerEnv: FiscalRegisterEnv;
   }) {
     const result = await this.signReceiptWithRateLimitRetry({
+      account: params.account,
       cashRegisterId: params.cashRegisterId,
       receiptId: params.providerReceiptId,
       body: params.requestBody,
@@ -886,6 +899,7 @@ export class SettlementService {
   }
 
   private async signReceiptWithRateLimitRetry(params: {
+    account: FiskalyAccountRef;
     cashRegisterId: string;
     receiptId: string;
     body: Record<string, unknown>;
@@ -927,6 +941,22 @@ export class SettlementService {
     }
   }
 
+  /** Refuse before a receipt row exists that no key could ever sign. */
+  private async assertRegisterCredentials(register: {
+    tenant_id: string;
+    credentials_secret_ref: string | null;
+  }): Promise<void> {
+    if (
+      this.fiskalyProvider instanceof FiskalySignAtHttpAdapter &&
+      !(await this.fiskalyProvider.hasCredentials(fiskalyAccount(register)))
+    ) {
+      throw new UnprocessableEntityException({
+        code: SETTLEMENT_ERROR_CODES.ACP_RKSV_UNAVAILABLE,
+        message: 'ACP RKSV credentials are not configured for this register.',
+      });
+    }
+  }
+
   private async syncOpenFiscalReceipt(
     tenantId: string,
     siteId: string,
@@ -955,6 +985,7 @@ export class SettlementService {
       fiscalReceipt.receipt_type !== FiscalReceiptType.CANCELLATION;
 
     const retrieve = await this.fiskalyProvider.retrieveReceipt({
+      account: fiskalyAccount(register),
       cashRegisterId: register.provider_cash_register_id,
       receiptId: fiscalReceipt.provider_receipt_id,
     });
@@ -993,6 +1024,7 @@ export class SettlementService {
       providerErrorCode(retrieve) === 'E_RECEIPT_NOT_FOUND'
     ) {
       const put = await this.signReceiptWithRateLimitRetry({
+        account: fiskalyAccount(register),
         cashRegisterId: register.provider_cash_register_id,
         receiptId: fiscalReceipt.provider_receipt_id,
         body: fiscalReceipt.request_body as Record<string, unknown>,

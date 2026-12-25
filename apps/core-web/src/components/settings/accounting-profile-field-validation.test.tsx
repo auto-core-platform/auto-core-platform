@@ -76,6 +76,8 @@ function values(overrides: Record<string, unknown> = {}) {
     rzlSteuercodeVat13: '',
     rzlSteuercodeVat10: '',
     purchaseExpenseAccount: '5000',
+    vehiclePurchaseStockAccount: '',
+    vehiclePurchaseSellerAccount: '',
     stockAdjustmentStockAccount: '',
     stockAdjustmentAccount: '',
     datevPurchaseTax: {

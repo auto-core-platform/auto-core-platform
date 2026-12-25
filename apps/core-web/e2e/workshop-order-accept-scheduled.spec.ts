@@ -71,9 +71,18 @@ async function openOrder(page: Page, status: string, viewport = VIEWPORTS[0], ro
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: { data: { vehicles: [], customers: [] } } }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-check-ins/${checkIn.id}/tyre-measurements`), (route) => route.fulfill({ json: { data: [] } }))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) =>
-    route.fulfill({ status: route.request().method() === 'POST' ? 201 : 200, json: checkIn }),
-  )
+  // As the server does (AUT-4465): the order stays planned until it is accepted, and there is no check-in until the
+  // page creates one. A stored SCHEDULED copy of the order would then end on the status message.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => {
+    const current = posted.length > 0 ? 'INTAKE' : status
+    return route.fulfill({ json: createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status: current, tasks: [] }) })
+  })
+  let created = false
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: created ? checkIn : null })
+    created = true
+    return route.fulfill({ status: 201, json: checkIn })
+  })
   await page.setViewportSize({ width: viewport.width, height: viewport.height })
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
   await expect(page.getByRole('heading', { name: ORDER_NUMBER })).toBeVisible()
@@ -118,6 +127,8 @@ test.describe('AUT-2626: Fahrzeug annehmen auf geplantem Auftrag', () => {
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
     // The loaded check-in (not its skeleton) is the THEN state of the screenshot.
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
+    // AUT-4465: no reload, and no message about the status the order had before.
+    await expect(page.getByText(deWorkshop.checkIn.errors.CHECK_IN_ORDER_STATUS)).toHaveCount(0)
     expect(posted).toHaveLength(1)
     expect(posted[0]).toMatchObject({ scheduledOrderId: ORDER_ID, vehicleId: vehicle.id })
     expect(posted[0]).not.toHaveProperty('createSeparate')

@@ -136,17 +136,18 @@ export type JournalTotals = {
   payout: Prisma.Decimal;
   /** Money received less payouts and reversals. Offsets and trade-ins are not money. */
   total: Prisma.Decimal;
-  /** Credit offsets and trade-ins against invoices (net of reversals); not part of `total`. */
+  /** Offsets and trade-ins against invoices (net of reversals); not part of `total`. */
   offset: Prisma.Decimal;
 };
 
-/** Credit offsets and trade-ins settle an invoice without any money moving. */
+/** Credit offsets, trade-ins and vehicle purchase offsets settle an invoice without any money moving. */
 export function isNonMoney(
   method: PaymentMethod,
-): method is 'CREDIT_OFFSET' | 'TRADE_IN_OFFSET' {
+): method is 'CREDIT_OFFSET' | 'TRADE_IN_OFFSET' | 'PURCHASE_OFFSET' {
   return (
     method === PaymentMethod.CREDIT_OFFSET ||
-    method === PaymentMethod.TRADE_IN_OFFSET
+    method === PaymentMethod.TRADE_IN_OFFSET ||
+    method === PaymentMethod.PURCHASE_OFFSET
   );
 }
 
