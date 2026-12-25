@@ -1,14 +1,10 @@
 import type { DisplayLanguage } from '@prisma/client';
-import { extractVisibleTextFromHtml } from '../common/pdf/pdf-html-text.js';
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import {
   DEFAULT_FORMAT_LOCALE,
   I18N_TRANSLATION_BUNDLE_VERSION,
 } from '../common/i18n/display-language.js';
-import { createInvoicePdfDateFormatter } from './invoice-pdf-date-format.helpers.js';
-import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
-import { buildInvoiceHtmlDocumentForSnapshot } from './invoice-pdf-localized.layout.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
+import { invoiceText } from './invoice-pdf.spec.support.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 import { toRenderableCreditNoteSnapshot } from '../credit-notes/credit-note-snapshot-render.adapter.js';
 
@@ -146,22 +142,10 @@ function invoiceSnapshot(documentLocale?: DisplayLanguage): InvoiceSnapshot {
   };
 }
 
-function renderPdfText(snapshot: InvoiceSnapshot, number: string): string {
-  return extractVisibleTextFromHtml(
-    buildInvoiceHtmlDocumentForSnapshot(
-      snapshot,
-      number,
-      escapeHtml,
-      createInvoicePdfDateFormatter(snapshot),
-      resolveInvoicePdfLayoutContext(snapshot),
-    ),
-  );
-}
-
 describe('AUT-719 invoice and credit note PDF number format', () => {
   describe('German document', () => {
     it('prints the line table with Austrian decimals and a net line total', () => {
-      const text = renderPdfText(invoiceSnapshot('de'), 'RE-2026-0007');
+      const text = invoiceText(invoiceSnapshot('de'));
 
       expect(text).toContain('Inspektion 1,5 € 120,00 € 180,00');
       expect(text).toContain('Reifensatz 1 € 1.234,56 € 1.234,56');
@@ -172,7 +156,7 @@ describe('AUT-719 invoice and credit note PDF number format', () => {
     });
 
     it('prints totals and the VAT breakdown with Austrian separators', () => {
-      const text = renderPdfText(invoiceSnapshot('de'), 'RE-2026-0007');
+      const text = invoiceText(invoiceSnapshot('de'));
 
       expect(text).toContain('Netto: € 1.414,56');
       expect(text).toContain('Umsatzsteuer: € 282,91');
@@ -181,7 +165,7 @@ describe('AUT-719 invoice and credit note PDF number format', () => {
     });
 
     it('totals the printed line column to the printed net total', () => {
-      const text = renderPdfText(invoiceSnapshot('de'), 'RE-2026-0007');
+      const text = invoiceText(invoiceSnapshot('de'));
 
       expect(text).toContain(
         'Inspektion 1,5 € 120,00 € 180,00 Reifensatz 1 € 1.234,56 € 1.234,56',
@@ -190,7 +174,7 @@ describe('AUT-719 invoice and credit note PDF number format', () => {
     });
 
     it('formats the credit note like the invoice', () => {
-      const text = renderPdfText(creditNoteSnapshot('de'), 'CN-2026-0002');
+      const text = invoiceText(creditNoteSnapshot('de'));
 
       expect(text).toContain('Inspektion 1,5 € 120,00 € 180,00');
       expect(text).toContain('Netto: € 1.414,56');
@@ -200,12 +184,12 @@ describe('AUT-719 invoice and credit note PDF number format', () => {
     });
   });
 
-  describe('German document rendered on the legacy layout', () => {
+  describe('German document frozen before localisation', () => {
     it('keeps Austrian numbers without frozen locale fields', () => {
       const snapshot = invoiceSnapshot();
       expect(snapshot.document_locale).toBeUndefined();
 
-      const text = renderPdfText(snapshot, 'RE-2026-0007');
+      const text = invoiceText(snapshot);
 
       expect(text).toContain('Rechnung');
       expect(text).toContain('Inspektion 1,5 € 120,00 € 180,00');
@@ -216,7 +200,7 @@ describe('AUT-719 invoice and credit note PDF number format', () => {
 
   describe('English document', () => {
     it('keeps Austrian numbers with English labels on the line table and totals', () => {
-      const text = renderPdfText(invoiceSnapshot('en'), 'RE-2026-0007');
+      const text = invoiceText(invoiceSnapshot('en'));
 
       expect(text).toContain('Inspektion 1,5 € 120,00 € 180,00');
       expect(text).toContain('Reifensatz 1 € 1.234,56 € 1.234,56');
@@ -228,7 +212,7 @@ describe('AUT-719 invoice and credit note PDF number format', () => {
     });
 
     it('keeps Austrian numbers with English labels on the credit note', () => {
-      const text = renderPdfText(creditNoteSnapshot('en'), 'CN-2026-0002');
+      const text = invoiceText(creditNoteSnapshot('en'));
 
       expect(text).toContain('Inspektion 1,5 € 120,00 € 180,00');
       expect(text).toContain('Gross: € 1.697,47');

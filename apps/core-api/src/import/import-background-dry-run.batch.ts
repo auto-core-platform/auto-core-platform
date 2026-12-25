@@ -1,5 +1,8 @@
 import { ImportRowAction } from '@prisma/client';
-import { countPriceCheck } from './import-totals.util.js';
+import {
+  countPriceCheck,
+  countSupplierOfferOnly,
+} from './import-totals.util.js';
 import type { DryRunRowResult, ImportJobTotals } from './import.types.js';
 import type {
   ImportJobOptionsWithWorker,
@@ -26,6 +29,7 @@ export function mergeDryRunBatchTotals(
     else if (row.action === ImportRowAction.SKIP) mergedTotals.skip += 1;
     else if (row.action === ImportRowAction.ERROR) mergedTotals.error += 1;
     countPriceCheck(mergedTotals, row.normalized?.price_check);
+    countSupplierOfferOnly(mergedTotals, row);
   }
   mergedTotals.rows = Math.max(totals.rows, processed);
   return mergedTotals;

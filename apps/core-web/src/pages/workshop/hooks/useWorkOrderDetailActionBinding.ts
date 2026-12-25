@@ -87,6 +87,7 @@ export function useWorkOrderDetailActionBinding({
     id: order.id,
     status: order.status,
     purpose: order.purpose,
+    approvalLimit: order.approvalLimitCheck,
     invoice: order.invoice,
     tasks: checkout.tasks,
     invoiceStatus: checkout.fetchedInvoice?.status ?? null,

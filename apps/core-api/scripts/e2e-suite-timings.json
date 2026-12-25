@@ -281,7 +281,6 @@
   "test/platform-tenant-history.e2e-spec.ts": 6.5,
   "test/platform-tenant-invite.e2e-spec.ts": 18.8,
   "test/platform-tenant-self-deactivation.e2e-spec.ts": 14.3,
-  "test/playwright-browser-cold-start.e2e-spec.ts": 1.1,
   "test/prisma-warmup.e2e-spec.ts": 11.1,
   "test/privacy-declaration-templates.e2e-spec.ts": 9.2,
   "test/public-api-appointments.e2e-spec.ts": 11.3,

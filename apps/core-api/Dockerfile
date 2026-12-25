@@ -3,8 +3,6 @@
 #   docker build -f apps/core-api/Dockerfile --target worker -t core-api-pdf-worker .
 FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 
-ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-
 WORKDIR /usr/src/app
 
 # Pinned Typst binary (SHA-256 verified) and its sandbox launcher (ADR-0055).
@@ -20,7 +18,7 @@ COPY package.json package-lock.json ./
 COPY apps/core-api/package.json ./apps/core-api/
 COPY apps/core-web/package.json ./apps/core-web/
 
-RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --workspace=core-api
+RUN npm ci --workspace=core-api
 
 COPY apps/core-api ./apps/core-api
 COPY locales ./locales
@@ -37,17 +35,15 @@ FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c
 WORKDIR /usr/src/app
 
 ENV NODE_ENV=production
-ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 COPY package.json package-lock.json ./
 COPY apps/core-api/package.json ./apps/core-api/
 COPY apps/core-web/package.json ./apps/core-web/
 
-RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --omit=dev --workspace=core-api --include-workspace-root=false \
+RUN npm ci --omit=dev --workspace=core-api --include-workspace-root=false \
     && npm cache clean --force
 
-# Slimmer Chromium-only worker image (AUT-1038): starts from the same pinned Node image as the API
-# instead of the multi-browser Playwright image (which bundles Firefox, WebKit, and full Chromium).
+# PDF worker: the same pinned Node image as the API plus the Typst toolchain, no browser (ADR-0055).
 FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS worker
 
 COPY .nvmrc /usr/local/etc/nvmrc
@@ -59,16 +55,10 @@ WORKDIR /usr/src/app
 
 ENV NODE_ENV=production
 ENV ACP_WORKER_MODE=pdf
-ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 ENV TYPST_HOME=/opt/typst
 
 COPY --from=builder /opt/typst /opt/typst
 COPY --from=prod-deps /usr/src/app ./
-
-RUN ./node_modules/.bin/playwright install-deps chromium \
-    && ./node_modules/.bin/playwright install chromium --only-shell \
-    && rm -rf /var/lib/apt/lists/* /tmp/*
 
 COPY --from=builder /usr/src/app/apps/core-api/dist ./apps/core-api/dist
 COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
@@ -80,7 +70,7 @@ WORKDIR /usr/src/app/apps/core-api
 
 RUN verify-pdf-worker-node.sh
 
-# AUT-2749: no root at runtime. /ms-playwright and the app tree stay root-owned and
+# AUT-2749: no root at runtime. The app tree stays root-owned and
 # world-readable; writes go to /tmp and $HOME (/home/node) only.
 USER node
 
@@ -93,7 +83,6 @@ FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c
 WORKDIR /usr/src/app
 
 ENV NODE_ENV=production
-ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENV TYPST_HOME=/opt/typst
 
 # Previews, purchase orders, stock documents and reports render in the API process (ADR-0055).

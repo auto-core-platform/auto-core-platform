@@ -45,7 +45,7 @@ import type {
 import {
   tyreReceiptAcknowledgementText,
   type TyreReceiptData,
-} from './tyre-receipt.html.js';
+} from './tyre-receipt.content.js';
 import { TyreReceiptLegalConfig } from './tyre-receipt.legal-config.js';
 import { lowestTreadMm } from './tyre-receipt.min-tread.js';
 import { TyreReceiptRenderer } from './tyre-receipt.renderer.js';

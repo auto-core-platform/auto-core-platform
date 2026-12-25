@@ -826,7 +826,6 @@ describe('InvoiceSnapshotCommitService', () => {
   function companyB2bInput(input: {
     totalGross: string;
     items?: never[];
-    inKindCredit?: Prisma.Decimal;
   }): Parameters<InvoiceSnapshotCommitService['prepareV2Snapshot']>[0] {
     return {
       tx: tx as never,
@@ -842,20 +841,21 @@ describe('InvoiceSnapshotCommitService', () => {
         items: input.items ?? [],
       }),
       invoiceNumber: '',
-      inKindCredit: input.inKindCredit,
     };
   }
 
-  it('counts a vehicle trade-in allowance toward the AT UID threshold', async () => {
-    await expect(
-      service.prepareV2Snapshot(
-        companyB2bInput({
-          totalGross: '5000.00',
-          inKindCredit: new Prisma.Decimal('5000.01'),
-        }),
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'AT_RECIPIENT_UID_REQUIRED' },
+  it('freezes a trade-in part payment on the snapshot', async () => {
+    const prepared = await service.prepareV2Snapshot({
+      ...companyB2bInput({ totalGross: '9000.00' }),
+      inKindOffset: {
+        description: '2016 Skoda Octavia',
+        amount: new Prisma.Decimal('4000'),
+      },
+    });
+
+    expect(prepared.snapshot.in_kind_offset).toEqual({
+      description: '2016 Skoda Octavia',
+      amount: '4000.00',
     });
   });
 

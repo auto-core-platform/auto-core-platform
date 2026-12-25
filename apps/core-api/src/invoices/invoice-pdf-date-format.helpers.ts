@@ -4,7 +4,7 @@ import { DEFAULT_FORMAT_LOCALE } from '../common/i18n/display-language.js';
 import {
   isDachRechnungSnapshot,
   type FormatDate,
-} from './invoice-pdf.layout.js';
+} from './invoice-pdf.content.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 
 /**
@@ -39,7 +39,7 @@ export function formatInvoicePdfDate(
   return date.toISOString().slice(0, 10);
 }
 
-/** Builds the date formatter the invoice HTML layout uses for one snapshot. */
+/** Builds the date formatter the invoice document uses for one snapshot. */
 export function createInvoicePdfDateFormatter(
   snapshot: InvoiceSnapshot,
 ): FormatDate {

@@ -2,6 +2,7 @@ import {
   fetchWorkshopOrderEstimate,
   type WorkshopEstimate,
 } from "@/api/workshop-estimates";
+import { fetchLatestWorkshopOrder } from "@/api/workshop/orders";
 import {
   getEstimateApprovalState,
   setEstimateApprovalState,
@@ -47,6 +48,16 @@ async function loadEstimate(orderId: string): Promise<WorkshopEstimate | null> {
   }
 }
 
+/** AUT-3894: the server takes the intake approval limit as approval, so there is nothing to ask. */
+async function isCoveredByLimit(orderId: string): Promise<boolean> {
+  try {
+    const order = await fetchLatestWorkshopOrder(orderId);
+    return order.approvalLimitCheck?.covers_approval === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function requestEstimate(
   input: EstimateApprovalRequest,
 ): Promise<void> {
@@ -67,7 +78,7 @@ export async function interceptEstimate(
 ): Promise<boolean> {
   if (acknowledgedOrders.has(orderId)) return false;
   const estimate = unapprovedEstimate(await loadEstimate(orderId));
-  if (!estimate) return false;
+  if (!estimate || (await isCoveredByLimit(orderId))) return false;
   setEstimateApprovalState({
     prompt: promptFor(orderId, estimate.estimate_number, estimate, resume),
   });

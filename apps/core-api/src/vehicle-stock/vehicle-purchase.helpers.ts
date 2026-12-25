@@ -1039,26 +1039,35 @@ export async function generateNextVehiclePurchaseNumber(
   tenantId: string,
   year = new Date().getFullYear(),
 ): Promise<string> {
-  const prefix = `VP-${year}-`;
-  const settings = await prisma.$transaction(
-    async (tx: Prisma.TransactionClient) => {
-      await tx.financeSettings.upsert({
-        where: { tenant_id: tenantId },
-        update: {},
-        create: {
-          tenant_id: tenantId,
-          workshop_order_prefix: 'WO-{YYYY}-',
-          vehicle_purchase_prefix: 'VP-{YYYY}-',
-        },
-      });
-      return tx.financeSettings.update({
-        where: { tenant_id: tenantId },
-        data: { next_vehicle_purchase_number: { increment: 1 } },
-        select: { next_vehicle_purchase_number: true },
-      });
-    },
+  return prisma.$transaction((tx: Prisma.TransactionClient) =>
+    nextVehiclePurchaseNumberInTx(tx, tenantId, year),
   );
-  return formatPurchaseNumber(prefix, settings.next_vehicle_purchase_number);
+}
+
+/** The same number for a caller that already holds a transaction. */
+export async function nextVehiclePurchaseNumberInTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  year = new Date().getFullYear(),
+): Promise<string> {
+  await tx.financeSettings.upsert({
+    where: { tenant_id: tenantId },
+    update: {},
+    create: {
+      tenant_id: tenantId,
+      workshop_order_prefix: 'WO-{YYYY}-',
+      vehicle_purchase_prefix: 'VP-{YYYY}-',
+    },
+  });
+  const settings = await tx.financeSettings.update({
+    where: { tenant_id: tenantId },
+    data: { next_vehicle_purchase_number: { increment: 1 } },
+    select: { next_vehicle_purchase_number: true },
+  });
+  return formatPurchaseNumber(
+    `VP-${year}-`,
+    settings.next_vehicle_purchase_number,
+  );
 }
 
 export interface ExecuteCreatePurchaseFlowParams {

@@ -61,7 +61,6 @@ jobs:
       einvoice_validator: ${{ steps.filter.outputs.einvoice_validator }}
       # Matrix lists per event, see ci-path-filter.mjs.
       backend_e2e_shards: ${{ steps.filter.outputs.backend_e2e_shards }}
-      backend_e2e_browser_shards: ${{ steps.filter.outputs.backend_e2e_browser_shards }}
       backend_unit_shards: ${{ steps.filter.outputs.backend_unit_shards }}
       backend_lint_shards: ${{ steps.filter.outputs.backend_lint_shards }}
       frontend_unit_shards: ${{ steps.filter.outputs.frontend_unit_shards }}
@@ -627,7 +626,6 @@ jobs:
           key: jest-unit-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-${{ github.run_id }}
 
   backend-e2e:
-    # Without the Playwright container, which costs each shard 20 to 30 s. The suite that starts Chromium runs in backend-e2e-browser.
     name: Backend E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [changes]
     if: needs.changes.outputs.backend == 'true'
@@ -714,7 +712,7 @@ jobs:
           npm exec --workspace=core-api -- prisma migrate deploy
           E2E_DATABASE_URLS=$(node apps/core-api/scripts/prepare-e2e-dbs.mjs --count=4)
           export E2E_DATABASE_URLS
-          npm run test:e2e:ci --workspace=core-api -- --group=api --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          npm run test:e2e:ci --workspace=core-api -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Save Jest E2E cache
         # See the unit test job.
@@ -723,131 +721,6 @@ jobs:
         with:
           path: apps/core-api/.jest-cache
           key: jest-e2e-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json', 'apps/core-api/test/jest-e2e.json') }}-${{ github.run_id }}
-
-  backend-e2e-browser:
-    # The suite that starts Chromium, listed in apps/core-api/scripts/run-e2e-groups.mjs.
-    name: Backend E2E Tests (browser suites, shard ${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [changes]
-    if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.backend_e2e_browser_shards) }}
-    # Official Playwright image (see frontend-e2e): no apt-get at job time. Inside a job container the
-    # Postgres service is reached by its service name, not localhost. The image is required, not just
-    # convenient: these suites launch Chromium through PlaywrightBrowserService, and
-    # check-playwright-docker-version.spec.ts pins this container.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-resolute
-      options: --ipc=host
-    defaults:
-      run:
-        shell: bash
-    services:
-      postgres:
-        # Docker Hub mirror: avoids the anonymous Docker Hub pull rate limit on shared runners
-        image: mirror.gcr.io/library/postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: auto_core_test
-        ports:
-          - 5432:5432
-        # Short probe interval: the runner only learns the service is ready on its own poll, and a
-        # 10s probe left every shard waiting ~15s. 30 retries still cover the initdb window.
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version-file: .nvmrc
-
-      - name: Restore workspace dependencies
-        id: node-modules
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # Deliberately no restore-keys: an exact key match is the only hit that may skip npm ci,
-          # so a tree built from a different lockfile or Node version can never be reused.
-          # Only the api-contract job saves this cache, and not when it failed.
-          path: |
-            node_modules
-            apps/core-api/node_modules
-            apps/core-web/node_modules
-          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
-
-      - name: Install workspace dependencies
-        if: steps.node-modules.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline --no-audit --no-fund
-
-      - name: Restore Prisma Client
-        id: prisma-client
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules/.prisma
-          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/core-api/prisma/schema.prisma', 'package-lock.json', '.nvmrc') }}
-
-      - name: Generate Prisma Client
-        if: steps.prisma-client.outputs.cache-hit != 'true'
-        run: npm exec --workspace=core-api -- prisma generate
-
-      - name: Restore Typst toolchain
-        # Without it, test/typst-global-setup.mjs installs a C compiler with apt-get, which took six minutes with a slow
-        # mirror. The setup checks the binary digest and rebuilds the launcher when its source has changed. The launcher
-        # is linked against the glibc of this container, so jobs that run directly on the runner must not share the key.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/core-api/.typst
-          key: typst-playwright-resolute-${{ runner.arch }}-${{ hashFiles('apps/core-api/src/pdf-typst/assets/typst-pin.json', 'apps/core-api/scripts/install-typst.mjs', 'apps/core-api/native/typst-sandbox.c') }}
-
-      - name: Restore Jest E2E cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/core-api/.jest-cache
-          key: jest-e2e-${{ runner.os }}-${{ runner.arch }}-browser${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json', 'apps/core-api/test/jest-e2e.json') }}-${{ github.run_id }}
-          restore-keys: |
-            jest-e2e-${{ runner.os }}-${{ runner.arch }}-browser${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json', 'apps/core-api/test/jest-e2e.json') }}-
-            jest-e2e-${{ runner.os }}-${{ runner.arch }}-browser1-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json', 'apps/core-api/test/jest-e2e.json') }}-
-            jest-e2e-${{ runner.os }}-${{ runner.arch }}-browser1-
-
-      - name: Run E2E tests
-        # Each shard clones 4 isolated databases inside its own Postgres service to run 4 E2E batches in parallel.
-        # The limit is only for a hang: when it was close to the normal run time, it removed a PR from the merge queue
-        # although every test had passed.
-        timeout-minutes: 25
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@postgres:5432/auto_core_test
-          INVOICE_BRANDING_WRITER_ENABLED: 'true'
-          DOCUMENT_BRANDING_VISUAL_ARTIFACT_DIR: ${{ runner.temp }}/document-branding-visual-fixtures
-        run: |
-          npm exec --workspace=core-api -- prisma migrate deploy
-          E2E_DATABASE_URLS=$(node apps/core-api/scripts/prepare-e2e-dbs.mjs --count=4)
-          export E2E_DATABASE_URLS
-          npm run test:e2e:ci --workspace=core-api -- --group=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-
-      - name: Save Jest E2E cache
-        # See the unit test job.
-        if: github.event_name == 'push' || inputs.shard_plan == 'workflow_dispatch'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/core-api/.jest-cache
-          key: jest-e2e-${{ runner.os }}-${{ runner.arch }}-browser${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json', 'apps/core-api/test/jest-e2e.json') }}-${{ github.run_id }}
-
-      - name: Upload document branding visual fixtures
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: document-branding-visual-fixtures-${{ matrix.shard }}
-          path: ${{ runner.temp }}/document-branding-visual-fixtures
-          retention-days: 14
-          if-no-files-found: warn
 
   backend-ui-audit-seed:
     # AUT-2273: runs the UI audit demo seed against a freshly migrated empty database. Product
@@ -934,7 +807,7 @@ jobs:
 
   pdf-worker-image:
     # Builds the production pdf-worker target (not host npm test only).
-    name: PDF Worker Image (Node pin + Playwright smoke, ${{ matrix.targets }})
+    name: PDF Worker Image (Node pin + Typst smoke, ${{ matrix.targets }})
     needs: [changes]
     if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
@@ -975,9 +848,22 @@ jobs:
         if: contains(matrix.targets, 'worker')
         run: docker run --rm acp-pdf-worker:ci verify-pdf-worker-node.sh
 
-      - name: PDF worker Playwright smoke (built image)
+      - name: PDF worker Typst smoke (built image)
         if: contains(matrix.targets, 'worker')
         run: docker run --rm acp-pdf-worker:ci node scripts/pdf-worker-image-smoke.mjs
+
+      - name: Check pdf-worker image for browsers and browser files
+        if: contains(matrix.targets, 'worker')
+        # The check is mounted, not shipped. The second run plants a browser file and must fail (negative control).
+        run: |
+          check() {
+            docker run --rm --user root -v "$PWD/apps/core-api/scripts:/guard:ro" "$@"
+          }
+          check acp-pdf-worker:ci node /guard/check-no-browser.mjs --image | grep -F 'check-no-browser: ok (image)'
+          if check acp-pdf-worker:ci sh -c 'mkdir -p /opt/ms-playwright && node /guard/check-no-browser.mjs --image'; then
+            echo "::error::The browser check did not fail on a planted browser directory"
+            exit 1
+          fi
 
       - name: Assert pdf-worker image content size under 1.3 GB
         if: contains(matrix.targets, 'worker')
@@ -1002,6 +888,12 @@ jobs:
             --cache-from type=gha,scope=core-api-worker \
             $CACHE_TO \
             .
+
+      - name: Check api image for browsers and browser files
+        if: contains(matrix.targets, 'api')
+        run: |
+          docker run --rm --user root -v "$PWD/apps/core-api/scripts:/guard:ro" acp-api:ci node /guard/check-no-browser.mjs --image \
+            | grep -F 'check-no-browser: ok (image)'
 
       - name: Verify Node runtime in api image matches .nvmrc
         if: contains(matrix.targets, 'api')
@@ -1075,7 +967,7 @@ jobs:
   backend-gate:
     # Aggregator: keeps the original required-check name and passes only when every required backend job passed.
     name: Backend Build and Test
-    needs: [changes, backend, backend-lint, backend-unit, backend-e2e, backend-e2e-browser, backend-ui-audit-seed, pdf-worker-image, einvoice-validator-image]
+    needs: [changes, backend, backend-lint, backend-unit, backend-e2e, backend-ui-audit-seed, pdf-worker-image, einvoice-validator-image]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1089,7 +981,6 @@ jobs:
           LINT: ${{ needs.backend-lint.result }}
           UNIT: ${{ needs.backend-unit.result }}
           E2E: ${{ needs.backend-e2e.result }}
-          E2E_BROWSER: ${{ needs.backend-e2e-browser.result }}
           UI_AUDIT_SEED: ${{ needs.backend-ui-audit-seed.result }}
           PDF_WORKER_IMAGE: ${{ needs.pdf-worker-image.result }}
           EINVOICE_VALIDATOR_IMAGE: ${{ needs.einvoice-validator-image.result }}
@@ -1099,7 +990,6 @@ jobs:
           echo "backend-lint: $LINT"
           echo "backend-unit: $UNIT"
           echo "backend-e2e: $E2E"
-          echo "backend-e2e-browser: $E2E_BROWSER"
           echo "backend-ui-audit-seed: $UI_AUDIT_SEED"
           echo "pdf-worker-image: $PDF_WORKER_IMAGE"
           echo "einvoice-validator-image: $EINVOICE_VALIDATOR_IMAGE"
@@ -1120,7 +1010,6 @@ jobs:
           require backend-lint "$LINT" "$backend_expected"
           require backend-unit "$UNIT" "$backend_expected"
           require backend-e2e "$E2E" "$backend_expected"
-          require backend-e2e-browser "$E2E_BROWSER" "$backend_expected"
           require backend-ui-audit-seed "$UI_AUDIT_SEED" "$backend_expected"
           case "$NEED_DOCKER" in
             true) docker_expected=success ;;

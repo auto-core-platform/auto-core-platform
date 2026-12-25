@@ -9,6 +9,10 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import {
+  revisionWhere,
+  toRevisionError,
+} from './catalog-item-revision-guard.js';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import { lockCreditNoteStockReturn } from '../credit-notes/credit-note-stock-return.js';
 import {
@@ -547,7 +551,11 @@ export class InventoryItemMutationsService {
           unit,
         );
         const updated = await tx.catalogItem.update({
-          where: { id: itemId, tenant_id: tenantId },
+          where: {
+            id: itemId,
+            tenant_id: tenantId,
+            ...revisionWhere(dto.revision),
+          },
           data: {
             sku,
             name: dto.name,
@@ -585,7 +593,7 @@ export class InventoryItemMutationsService {
       })
       .catch((error: unknown) => {
         if (isUniqueViolation(error)) throw skuTakenError(sku);
-        throw error;
+        throw toRevisionError(error, dto.revision);
       });
   }
 

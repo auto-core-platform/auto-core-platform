@@ -475,6 +475,8 @@ export function useUpdateInventoryItem(itemId: string) {
             brandId?: number
             /** Omitted keeps the group, null clears it. */
             revenue_group_id?: number | null
+            /** Revision the edit is based on; an outdated one is refused with 409. */
+            revision?: number
         }) => {
             const response = await fetchWithAuth(`/api/inventory/${itemId}`, {
                 method: 'PATCH',
@@ -488,6 +490,16 @@ export function useUpdateInventoryItem(itemId: string) {
         },
         onSuccess: () => syncInventoryListRow(queryClient, itemId, { reordersRows: true }),
     })
+}
+
+/** Reads the item anew, e.g. after a save was refused as outdated. */
+export function useReloadInventoryItem(itemId: string) {
+    const queryClient = useQueryClient()
+    return async () => {
+        const options = inventoryItemDetailQueryOptions(itemId)
+        await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true })
+        return queryClient.fetchQuery({ ...options, staleTime: 0 })
+    }
 }
 
 export type CreateInventoryItemInput = {

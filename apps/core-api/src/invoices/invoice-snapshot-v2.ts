@@ -201,6 +201,8 @@ export type InvoiceSnapshotV2 = {
   /** AUT-4354: printed documents show net unit prices instead of the discount. */
   hide_parts_discount?: true;
   margin?: InvoiceSnapshotV2Margin;
+  /** AUT-3583: trade-in car taken as part payment: it lowers the amount to pay, not `total_gross`. */
+  in_kind_offset?: { description: string; amount: string };
   branding?: InvoiceSnapshotV2Branding;
   total_net: string;
   total_tax: string;
@@ -230,6 +232,7 @@ type BuildInvoiceSnapshotV2Input = {
   legalEntityId: string;
   lineAllocations: LineAllocationInput[];
   margin?: InvoiceSnapshotV2Margin;
+  inKindOffset?: { description: string; amount: Prisma.Decimal };
   branding?: InvoiceSnapshotV2Branding;
   orderingCustomer?: Customer | null;
   committedAt?: Date;
@@ -662,6 +665,19 @@ function buildSnapshotAmounts(
   };
 }
 
+function buildInKindOffsetSnapshot(
+  offset: BuildInvoiceSnapshotV2Input['inKindOffset'],
+): Pick<InvoiceSnapshotV2, 'in_kind_offset'> {
+  return offset
+    ? {
+        in_kind_offset: {
+          description: offset.description,
+          amount: moneyString(offset.amount),
+        },
+      }
+    : {};
+}
+
 export function buildInvoiceSnapshotV2(
   input: BuildInvoiceSnapshotV2Input,
 ): InvoiceSnapshotV2 {
@@ -759,6 +775,7 @@ export function buildInvoiceSnapshotV2(
     items: snapshotItems,
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
     ...(margin ? { margin } : {}),
+    ...buildInKindOffsetSnapshot(input.inKindOffset),
     notes: invoice.notes ?? null,
     tax_mode: invoice.tax_mode,
     snapshot_created_at: committedAt.toISOString(),

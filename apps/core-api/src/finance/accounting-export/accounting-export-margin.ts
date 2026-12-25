@@ -149,6 +149,21 @@ export function marginDocumentIssue(input: {
 }
 
 /**
+ * AUT-3583: the amounts a margin invoice books. A trade-in taken as part payment is frozen beside the
+ * lines and books like a negative line, so the postings still sum to the amount due.
+ */
+export function invoiceLineGrosses(snapshot: {
+  items: { gross: string }[];
+  in_kind_offset?: { amount: string };
+}): string[] {
+  const offset = snapshot.in_kind_offset;
+  return [
+    ...snapshot.items.map((line) => line.gross),
+    ...(offset ? [`-${offset.amount}`] : []),
+  ];
+}
+
+/**
  * Line-level issue for one frozen allocation. A margin allocation is blocked
  * unless its document is a margin document on an enabled profile, and a margin
  * document line must carry a margin allocation. A margin allocation with a

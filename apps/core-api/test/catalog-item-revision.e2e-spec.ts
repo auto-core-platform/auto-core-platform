@@ -68,6 +68,67 @@ describe('catalog item revision (e2e)', () => {
     expect(Number(afterRow.revision)).toBeGreaterThan(before);
   });
 
+  async function createPricedItem(sku: string) {
+    const item = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku,
+        name: 'Filter',
+        cost_price: 5,
+        retail_price: 10,
+        unit: 'pcs',
+      },
+    });
+    const revision = Number(item.revision);
+    const edit = (change: { name?: string; retail_price?: number }) =>
+      request(app.getHttpServer())
+        .patch(`/api/inventory/${item.id}`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({
+          sku,
+          name: 'Filter',
+          cost_price: 5,
+          retail_price: 10,
+          revision,
+          ...change,
+        });
+    const stored = () =>
+      createTenantAwarePrisma(prisma, tenantId).catalogItem.findFirstOrThrow({
+        where: { id: item.id },
+      });
+    return { edit, stored };
+  }
+
+  it('second edit from the same revision is refused and writes nothing', async () => {
+    const { edit, stored } = await createPricedItem('REV-STALE-001');
+
+    await edit({ retail_price: 12 }).expect(200);
+    const refused = await edit({ name: 'Filter neu' }).expect(409);
+
+    expect(refused.body.code).toBe('CATALOG_ITEM_CHANGED');
+    const row = await stored();
+    expect(row.name).toBe('Filter');
+    expect(Number(row.retail_price)).toBe(12);
+  });
+
+  it('two edits at the same moment from one revision: exactly one passes', async () => {
+    const { edit, stored } = await createPricedItem('REV-RACE-001');
+
+    const results = await Promise.all([
+      edit({ retail_price: 12 }),
+      edit({ name: 'Filter neu' }),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const row = await stored();
+    const priceWon = results[0].status === 200;
+    expect(Number(row.retail_price)).toBe(priceWon ? 12 : 10);
+    expect(row.name).toBe(priceWon ? 'Filter' : 'Filter neu');
+  });
+
   it('non-Prisma writer increases revision', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const item = await tenantPrisma.catalogItem.create({

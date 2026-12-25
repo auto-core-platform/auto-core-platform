@@ -1,4 +1,5 @@
 import type { RevenueGroupRef } from '../finance/default-revenue-groups.helpers.js';
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import {
   ConflictException,
   NotFoundException,
@@ -26,10 +27,7 @@ import {
   SALE_STATE_CHANGED_MESSAGE,
   assertFinalizableTradeIn,
 } from './vehicle-sale.guards.js';
-import {
-  buildMarginSaleInvoiceLines,
-  tradeInLineDescription,
-} from './vehicle-trade-in.js';
+import { buildMarginSaleInvoiceLines } from './vehicle-trade-in.js';
 
 export const PURCHASE_PRICE_MISSING_CODE =
   'VEHICLE_SALE_PURCHASE_PRICE_MISSING';
@@ -195,8 +193,17 @@ export function buildFinalizeFigures(
     taxRate,
     vat,
     net: sale.sale_price.sub(vat),
-    description:
-      `${sale.vehicle.year} ${sale.vehicle.make} ${sale.vehicle.model} VIN ${sale.vehicle.vin ?? ''}`.trim(),
+    // An unknown model year is left out, never printed as 0 (AUT-4384).
+    description: [
+      knownVehicleYear(sale.vehicle.year),
+      sale.vehicle.make,
+      sale.vehicle.model,
+      'VIN',
+      sale.vehicle.vin ?? '',
+    ]
+      .filter((part) => part !== null)
+      .join(' ')
+      .trim(),
     margin: tax.standard
       ? undefined
       : {
@@ -245,8 +252,6 @@ export function buildVehicleSaleInvoiceData(input: {
     description: string;
   };
   salePrice: Prisma.Decimal;
-  amountDue: Prisma.Decimal;
-  tradeIn: VehiclePurchase | null;
   /** AUT-2595: default group for vehicle margin sales (finance settings); null = no group. */
   revenueGroup: RevenueGroupRef | null;
 }) {
@@ -262,12 +267,6 @@ export function buildVehicleSaleInvoiceData(input: {
         salePrice: input.salePrice,
         taxRate: input.figures.taxRate,
         revenueGroup: input.revenueGroup,
-        tradeIn: input.tradeIn
-          ? {
-              description: tradeInLineDescription(input.tradeIn),
-              allowance: input.tradeIn.purchase_price,
-            }
-          : null,
       });
   return {
     tenant_id: input.tenantId,
@@ -286,7 +285,7 @@ export function buildVehicleSaleInvoiceData(input: {
     due_date: input.dueDate,
     total_net: input.figures.net,
     total_tax: input.figures.vat,
-    total_gross: input.amountDue,
+    total_gross: input.salePrice,
     items: {
       create: invoiceLines.map((line) => ({
         tenant_id: input.tenantId,

@@ -1,4 +1,4 @@
-/** Values of the job card and check-in, shared by the document builder and the legacy layout. */
+/** Values of the job card and check-in, used by the document builder. */
 import { WorkshopMediaPurpose, type DisplayLanguage } from '@prisma/client';
 import type { DocumentNumberFormatter } from '../common/format/document-number-format.js';
 import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';

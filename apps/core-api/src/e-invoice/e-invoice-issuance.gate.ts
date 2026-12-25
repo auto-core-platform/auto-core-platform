@@ -1,12 +1,20 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { CustomerType, Prisma } from '@prisma/client';
+import { type CustomerType, InvoiceTaxMode, type Prisma } from '@prisma/client';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { decideEInvoiceRoute } from './e-invoice-decision.js';
+import {
+  E_INVOICE_SELLER_SELECT,
+  missingSellerFields,
+} from './e-invoice-seller.js';
 
 export const E_INVOICE_PROFILE_INACTIVE_CODE = 'E_INVOICE_PROFILE_INACTIVE';
 export const E_INVOICE_PROFILE_UNSUPPORTED_CODE =
   'E_INVOICE_PROFILE_UNSUPPORTED';
+export const E_INVOICE_SELLER_DATA_INCOMPLETE_CODE =
+  'E_INVOICE_SELLER_DATA_INCOMPLETE';
 export const E_INVOICE_REVIEW_REQUIRED_CODE = 'E_INVOICE_REVIEW_REQUIRED';
+export const E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE =
+  'E_INVOICE_MARGIN_SCHEME_UNSUPPORTED';
 
 export type EInvoiceIssuanceInput = {
   tenantId: string;
@@ -16,14 +24,54 @@ export type EInvoiceIssuanceInput = {
     type: CustomerType;
     address_country: string | null;
   };
+  /** The draft, so that its profile override selects the rules to check. */
+  invoiceId?: string;
   /** The last day of the supply, a date-only value. */
   supplyDate: Date;
+  /** Of the invoice, or of the original that a credit corrects. */
+  taxMode: InvoiceTaxMode;
   now?: Date;
 };
 
+/** A mandate wins over the draft, the draft over the recipient's preference. */
+async function effectiveProfile(
+  tx: Prisma.TransactionClient,
+  { tenantId, invoiceId }: EInvoiceIssuanceInput,
+  recipient: {
+    required_profile: string | null;
+    preferred_profile: string | null;
+  } | null,
+  fallback: string,
+): Promise<string> {
+  if (recipient?.required_profile) return recipient.required_profile;
+  const override = invoiceId
+    ? await tx.invoiceEInvoiceOverride.findFirst({
+        where: { tenant_id: tenantId, invoice_id: invoiceId },
+        select: { e_invoice_profile: true },
+      })
+    : null;
+  return (
+    override?.e_invoice_profile ?? recipient?.preferred_profile ?? fallback
+  );
+}
+
+/** EI07: seller data that was removed after activation stops the document before numbering. */
+function assertSellerComplete(
+  seller: Parameters<typeof missingSellerFields>[0],
+  profile: string,
+): void {
+  const fields = missingSellerFields(seller, [profile]);
+  if (fields.length === 0) return;
+  throw new ConflictException({
+    code: E_INVOICE_SELLER_DATA_INCOMPLETE_CODE,
+    message: `Seller data for ${profile} is incomplete: ${fields.join(', ')}.`,
+  });
+}
+
 /**
- * Fails closed before a number is allocated on every commit path (ADR-0054 §4). No structured writer
- * exists yet, so a document that must be structured is rejected instead of falling back to PDF.
+ * Fails closed before a number is allocated on every commit path (ADR-0054 §4). The CII writer is not
+ * wired into issuance yet, so a document that must be structured is rejected instead of falling back
+ * to PDF.
  */
 export async function assertEInvoiceIssuanceAllowed(
   tx: Prisma.TransactionClient,
@@ -33,6 +81,7 @@ export async function assertEInvoiceIssuanceAllowed(
   const seller = await tx.legalEntity.findFirst({
     where: { id: legalEntityId, tenant_id: tenantId },
     select: {
+      ...E_INVOICE_SELLER_SELECT,
       country_iso: true,
       eInvoiceSetting: { select: { entitled: true, enabled: true } },
       eInvoiceApprovals: true,
@@ -66,6 +115,23 @@ export async function assertEInvoiceIssuanceAllowed(
     });
   }
   if (decision.route === 'STRUCTURED') {
+    // ADR-0054 §5: blocked for good, not only until the writer is in use.
+    if (input.taxMode === InvoiceTaxMode.MARGIN_SCHEME) {
+      throw new ConflictException({
+        code: E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE,
+        message:
+          'A margin scheme document cannot be issued as a structured e-invoice.',
+      });
+    }
+    if (active) {
+      const profile = await effectiveProfile(
+        tx,
+        input,
+        seller.eInvoiceRecipients[0] ?? null,
+        decision.profile,
+      );
+      assertSellerComplete(seller, profile);
+    }
     throw new ConflictException(
       active
         ? {

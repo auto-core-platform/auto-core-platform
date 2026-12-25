@@ -1,5 +1,5 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { assertOrderExtraWorkConfirmed } from '../workshop/workshop-estimate-approval-gate.js';
+import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import {
   BadRequestException,
@@ -195,8 +195,11 @@ export async function executeIssueInvoice(
   invoice.items.forEach((item, index) =>
     assertInvoiceLineTaxRateAllowed(item.tax_rate, index, allowedRates),
   );
-  // AUT-3871: a version declined after the draft was made leaves the lines unchanged, so issuing asks as well.
-  await assertOrderExtraWorkConfirmed(tx, tenantId, lockedOrder.id);
+  // AUT-3871, AUT-3894: a decline, a send or a new limit leaves the lines unchanged, so issuing asks as well.
+  await assertEstimateApprovedOrAcknowledged(tx, {
+    tenantId,
+    orderId: lockedOrder.id,
+  });
   await assertNoLineMissingOnIssuedInvoices(tx, tenantId, lockedOrder);
 
   if (invoice.customer) {
@@ -226,7 +229,9 @@ export async function executeIssueInvoice(
     tenantId,
     legalEntityId: prepared.ownership.legalEntityId,
     customer: invoice.customer,
+    invoiceId,
     supplyDate: prepared.supplyTo,
+    taxMode: invoice.tax_mode,
   });
 
   const invoiceNumber =

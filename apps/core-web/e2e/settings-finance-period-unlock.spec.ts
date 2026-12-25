@@ -4,6 +4,7 @@ import { DE_SETTINGS } from './helpers/de-settings';
 import { createMockFinanceSettings } from './utils/mock-factories';
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import { expectPaletteActions, openPalette } from './utils/palette';
+import DE_COMMON from '../../../locales/de/common.json' with { type: 'json' };
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { mockCommonSettingsApi } from './utils/settings-api-mocks';
 
@@ -11,7 +12,7 @@ import { mockCommonSettingsApi } from './utils/settings-api-mocks';
 const unlock = DE_SETTINGS.finance.unlock;
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-type Options = { lockDate: string | null; exported?: boolean; previewFails?: 'all' | 'dated'; unlockFails?: boolean };
+type Options = { legalEntityId?: string; lockDate: string | null; exported?: boolean; previewFails?: 'all' | 'dated'; unlockFails?: boolean };
 
 async function openFinanceSettings(page: Page, options: Options, path = '/settings/finance') {
   const state = { lockDate: options.lockDate, posted: [] as unknown[], patched: [] as unknown[] };
@@ -41,7 +42,10 @@ async function openFinanceSettings(page: Page, options: Options, path = '/settin
       state.lockDate = body.lock_date ?? state.lockDate;
     }
     return route.fulfill(
-      json(createMockFinanceSettings({ lock_date: state.lockDate && `${state.lockDate}T00:00:00.000Z` })),
+      json(createMockFinanceSettings({
+        legal_entity_id: options.legalEntityId ?? null,
+        lock_date: state.lockDate && `${state.lockDate}T00:00:00.000Z`,
+      })),
     );
   });
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/period-unlock'), (route) => {
@@ -227,4 +231,34 @@ test('ACCOUNTING gets no unlock action, neither in settings nor at the export lo
     body: await page.screenshot(),
     contentType: 'image/png',
   });
+});
+
+test('WHEN an entitled seller with missing details opens the activation at 375px THEN the dialog says why it is blocked', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route(/\/api\/legal-entities\/[^/]+\/e-invoicing/, (route) =>
+    route.fulfill(
+      json({
+        entitled: true,
+        enabled: false,
+        profile_codes: ['XRECHNUNG_CII_3_0'],
+        seller_contact_name: null,
+        electronic_address: null,
+        electronic_address_scheme: null,
+        payment_means_code: '58',
+        missing_fields: ['iban', 'seller_contact_name'],
+        missing_gates: ['G3_ACCEPTANCE'],
+      }),
+    ),
+  );
+  await openFinanceSettings(page, { lockDate: null, legalEntityId: 'le-1' }, '/settings/finance?action=finance.eInvoiceActivation');
+
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('button', { name: DE_COMMON.eInvoice.activation.on })).toBeDisabled();
+  await expect(dialog.getByTestId('disabled-reason')).toHaveText(DE_COMMON.eInvoice.activation.incomplete);
+  await expect(async () => {
+    const box = (await dialog.boundingBox())!;
+    expect(Math.round(box.x)).toBeGreaterThanOrEqual(0);
+    expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(375);
+  }).toPass();
+  await testInfo.attach('e-invoice-activation-blocked-de-375', { body: await page.screenshot(), contentType: 'image/png' });
 });

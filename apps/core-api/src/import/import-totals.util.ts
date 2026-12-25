@@ -2,6 +2,7 @@ import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { extractCustomFieldMappings } from './import-custom-fields.util.js';
 import type { ImportJobTotals } from './import.types.js';
+import { SUPPLIER_ONLY_SCOPE } from './supplier-price-list-main-supplier.js';
 
 type DryRunTotalsRow = {
   action: ImportRowAction;
@@ -25,6 +26,18 @@ export function countPriceCheck(totals: ImportJobTotals, check: unknown): void {
     totals.price_below_cost = (totals.price_below_cost ?? 0) + 1;
   } else if (check === 'NO_MARKUP') {
     totals.price_no_markup = (totals.price_no_markup ?? 0) + 1;
+  }
+}
+
+export function countSupplierOfferOnly(
+  totals: ImportJobTotals,
+  row: DryRunTotalsRow,
+): void {
+  if (
+    row.action === ImportRowAction.UPDATE &&
+    row.normalized?.price_scope === SUPPLIER_ONLY_SCOPE
+  ) {
+    totals.supplier_offer_only = (totals.supplier_offer_only ?? 0) + 1;
   }
 }
 
@@ -113,6 +126,7 @@ export function computeDryRunTotals(
     totals.rows += 1;
     countAction(totals, row.action);
     countPriceCheck(totals, row.normalized?.price_check);
+    countSupplierOfferOnly(totals, row);
     if (isPriceJumpFlagged(row)) {
       totals.flagged_jumps = (totals.flagged_jumps ?? 0) + 1;
     }

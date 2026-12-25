@@ -1,12 +1,8 @@
 {
-  "layout": {
-    "pageOfTotal": "Seite {{page}} von {{total}}"
-  },
   "legal": {
     "authoritativeGermanNotice": "Die deutsche Fassung der Rechtstexte ist maßgeblich. Die englische Übersetzung dient der Information. Zwingende gesetzliche Rechte bleiben unberührt."
   },
   "workshop": {
-    "htmlLang": "de",
     "jobCardTitle": "Arbeitskarte",
     "internalDocumentBadge": "Internes Dokument",
     "orderLabel": "Auftrag",
@@ -43,7 +39,6 @@
     }
   },
   "invoice": {
-    "htmlLang": "de",
     "title": "Rechnung",
     "creditTitle": "Rechnungskorrektur",
     "creditReversalTitle": "Storno der Gutschrift",
@@ -72,6 +67,8 @@
     "taxLabel": "Umsatzsteuer",
     "roundingLabel": "Rundung",
     "grossLabel": "Brutto",
+    "tradeInCreditLabel": "Anrechnung Inzahlungnahme",
+    "amountDueLabel": "Zahlbetrag",
     "taxBreakdownTitle": "Umsatzsteuer-Aufschlüsselung",
     "taxRateRow": "{{rate}} % USt (Netto {{net}})",
     "notesTitle": "Anmerkungen",
@@ -86,7 +83,6 @@
     "taxNumberLabel": "Steuernummer"
   },
   "estimate": {
-    "htmlLang": "de",
     "title": "Kostenvoranschlag",
     "estimateNumberLabel": "KVA-Nr.",
     "versionLabel": "Version {{version}}",
@@ -130,7 +126,6 @@
     "validUntilTimeSuffix": " Uhr"
   },
   "kaufvertrag": {
-    "htmlLang": "de",
     "title": "Kaufvertrag",
     "titleFull": "Kaufvertrag über ein gebrauchtes Kraftfahrzeug",
     "contractNumberLabel": "Vertragsnummer",
@@ -157,7 +152,6 @@
     "representedByLine": "Vertreten durch: {{value}}"
   },
   "tyreReceipt": {
-    "htmlLang": "de",
     "title": "Einlagerungsschein",
     "subtitle": "Übernahmebestätigung Reifeneinlagerung",
     "receiptNo": "Schein-Nr.",
@@ -211,7 +205,6 @@
     "l6NoPrices": "Dieser Schein enthält keine Preise und ist keine Rechnung."
   },
   "stockTransfer": {
-    "htmlLang": "de",
     "packingSlipTitle": "Packzettel Umlagerung",
     "deliveryNoteTitle": "Lieferschein Umlagerung",
     "number": "Umlagerung",

@@ -20,6 +20,14 @@ export function UndoPriceLine({ row }: { row: ImportUndoRowPreview }) {
     );
   }
 
+  if (change.offerOnly) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {t("dataImport.dryRun.offerOnlyBadge")}
+      </span>
+    );
+  }
+
   return (
     <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
       <span>

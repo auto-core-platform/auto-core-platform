@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { serializeCsv } from '../../src/import/csv-parse.util.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
-import { runWithTenantContext } from '../tenant-test-utils.js';
+import {
+  cleanupTestTenantGraph,
+  runWithTenantContext,
+} from '../tenant-test-utils.js';
 
 /**
  * Fictitious supplier name strictly for tests and benchmarks.
@@ -306,4 +309,18 @@ export function uploadSupplierDryRun(
     .field('options', JSON.stringify({ vendor_id: vendorId }))
     .attach('file', buffer, filename)
     .expect(201);
+}
+
+/** Price history rows have a restricting foreign key, so they go before the tenant graph. */
+export async function removeSupplierImportTenant(
+  prisma: PrismaService,
+  tenantPrisma: PrismaService,
+  tenantId: string,
+): Promise<void> {
+  await runWithTenantContext(tenantId, () =>
+    tenantPrisma.catalogPriceHistory.deleteMany({
+      where: { tenant_id: tenantId },
+    }),
+  );
+  await cleanupTestTenantGraph(prisma, tenantId);
 }

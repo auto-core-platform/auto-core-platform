@@ -1,8 +1,5 @@
-import { escapeHtml } from '../common/pdf/pdf-layout.js';
-import {
-  buildInvoiceTotalsSection,
-  MARGIN_SCHEME_LEGAL_NOTES,
-} from '../invoices/invoice-pdf.layout.js';
+import { invoiceText } from '../invoices/invoice-pdf.spec.support.js';
+import { MARGIN_SCHEME_LEGAL_NOTES } from '../invoices/margin-scheme-legal-notes.js';
 import {
   createFullMarginCreditNote,
   createMarginSchemeSnapshotV2,
@@ -48,14 +45,14 @@ describe('margin-scheme Stornorechnung wording', () => {
       );
       expect(renderable).not.toBeNull();
 
-      const html = buildInvoiceTotalsSection(renderable!, escapeHtml);
-      expect(html).toContain(note);
-      expect(html).toContain(statute);
-      expect(html).not.toContain(otherNote);
-      expect(html).not.toContain(otherStatute);
-      expect(html).not.toContain('Umsatzsteuer');
-      expect(html).not.toContain('500.00');
-      expect(html).not.toContain('12000.00');
+      const text = invoiceText(renderable!);
+      expect(text).toContain(note);
+      expect(text).toContain(statute);
+      expect(text).not.toContain(otherNote);
+      expect(text).not.toContain(otherStatute);
+      expect(text).not.toContain('Umsatzsteuer');
+      expect(text).not.toContain('500,00');
+      expect(text).not.toContain('12.000,00');
     },
   );
 });

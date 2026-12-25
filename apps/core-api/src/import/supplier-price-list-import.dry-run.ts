@@ -9,6 +9,10 @@ import {
   type SupplierPriceListCatalogItem,
   type SupplierPriceListMatchContext,
 } from './supplier-price-list-import.logic.js';
+import {
+  brandsOfOtherSuppliers,
+  indexSupplierOffers,
+} from './supplier-price-list-main-supplier.js';
 import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import type { ImportDryRunPlanBudget } from './import-type-handler.js';
@@ -58,7 +62,16 @@ async function loadSupplierDryRunData(
     }),
     prisma.brand.findMany({
       where: { tenant_id: tenantId },
-      select: { id: true, name: true, normalized_name: true },
+      select: {
+        id: true,
+        name: true,
+        normalized_name: true,
+        // The suppliers of the make: they decide whose list may set a part's price.
+        vendors: {
+          where: { OR: [{ is_active: true }, { id: vendorId }] },
+          select: { id: true },
+        },
+      },
     }),
     prisma.financeSettings.findFirst({
       where: { tenant_id: tenantId },
@@ -162,6 +175,7 @@ function resolvePriceJumpThreshold(
 
 function buildSupplierMatchContext(
   data: SupplierDryRunData,
+  vendorId: string,
   options: ImportJobOptions,
 ): SupplierPriceListMatchContext {
   const [marginRules, brands, financeSettings, catalogItems, vendorArticles] =
@@ -182,6 +196,8 @@ function buildSupplierMatchContext(
       options,
     ),
     articleNoSeenInFile: new Map<string, number>(),
+    otherSupplierBrandIds: brandsOfOtherSuppliers(brands, vendorId),
+    offerByVendorArticleNo: indexSupplierOffers(vendorArticles),
   };
 }
 
@@ -225,7 +241,11 @@ export async function planSupplierPriceListRows(
     input.tenantId,
     input.vendorId,
   );
-  const context = buildSupplierMatchContext(data, input.options);
+  const context = buildSupplierMatchContext(
+    data,
+    input.vendorId,
+    input.options,
+  );
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,
     input.mapping,

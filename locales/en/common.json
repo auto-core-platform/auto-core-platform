@@ -837,5 +837,81 @@
     "group": "Price group {{code}}",
     "belowCost": "Below cost",
     "noPrice": "No price stored"
+  },
+  "eInvoice": {
+    "title": "E-invoice",
+    "none": "–",
+    "save": "Save e-invoice details",
+    "saved": "Saved",
+    "saveFailed": "Could not save",
+    "profiles": {
+      "ZUGFERD_EN16931": "ZUGFeRD (EN 16931)",
+      "XRECHNUNG_CII_3_0": "XRechnung"
+    },
+    "schemes": {
+      "EM": "Email",
+      "0204": "Leitweg ID",
+      "0088": "GLN",
+      "0060": "DUNS",
+      "9930": "VAT ID DE",
+      "9914": "VAT ID AT"
+    },
+    "paymentMeans": {
+      "58": "SEPA credit transfer",
+      "30": "Credit transfer",
+      "10": "Cash"
+    },
+    "customerTypes": {
+      "B2C": "Consumer (B2C)",
+      "B2B": "Business (B2B)",
+      "B2G": "Public body (B2G)"
+    },
+    "fields": {
+      "name": "Company name",
+      "address": "Address",
+      "tax_id": "Tax number or VAT ID",
+      "payment_means_code": "Payment method",
+      "iban": "IBAN",
+      "seller_contact_name": "Contact person",
+      "phone": "Phone",
+      "email": "Email",
+      "electronic_address": "Electronic address",
+      "electronic_address_scheme": "Address scheme",
+      "customer_type": "Recipient type",
+      "required_profile": "Required format",
+      "preferred_profile": "Preferred format",
+      "e_invoice_profile": "Format",
+      "buyer_reference": "Buyer reference",
+      "purchase_order_reference": "Purchase order no."
+    },
+    "seller": {
+      "active": "Activated",
+      "inactive": "Not activated",
+      "missing": "Missing seller details",
+      "openMasterData": "Open master data",
+      "profiles": "Formats"
+    },
+    "activation": {
+      "action": "Switch e-invoicing on/off",
+      "on": "Activate",
+      "off": "Deactivate",
+      "onTitle": "Activate e-invoicing?",
+      "offTitle": "Deactivate e-invoicing?",
+      "onText": "Applies to newly issued invoices of this company.",
+      "offText": "Mandatory e-invoices then cannot be issued.",
+      "notEntitled": "Not enabled for this company.",
+      "noProfile": "Choose and save a format first.",
+      "incomplete": "Seller details are incomplete.",
+      "noEvidence": "Release checks are missing or outdated."
+    },
+    "recipient": {
+      "seller": "Own company",
+      "typeMissing": "Choose the recipient type first."
+    },
+    "invoice": {
+      "recipient": "Recipient: {{type}}",
+      "unclassified": "Recipient type not recorded",
+      "inherited": "From customer: {{value}}"
+    }
   }
 }

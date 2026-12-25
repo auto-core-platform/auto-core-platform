@@ -56,6 +56,9 @@ export type InvoiceSnapshot = {
 
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
 
+  /** AUT-3583: trade-in car taken as part payment, printed below the total. */
+  in_kind_offset?: { description: string; amount: string };
+
   items: Array<{
     description: string;
     quantity: string;
@@ -118,6 +121,10 @@ const optionalDecimalToString = (
   }
   return decimalToString(value);
 };
+
+/** What is left to pay after a part payment printed on the invoice. */
+export const amountDueAfterOffset = (total: string, offset: string): string =>
+  new Prisma.Decimal(total).sub(offset).toFixed(2);
 
 export const buildInvoiceSnapshot = (
   invoice: InvoiceForSnapshot,

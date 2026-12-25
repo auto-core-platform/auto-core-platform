@@ -70,6 +70,9 @@ vi.mock("@/api/useFinance", () => ({
 }));
 
 // Needs a session and a query client; covered by e2e/settings-finance-period-unlock.spec.ts.
+vi.mock("@/components/e-invoice/EInvoiceSellerCard", () => ({
+  EInvoiceSellerCard: () => null,
+}))
 vi.mock("./settings-finance-period-unlock", () => ({
   FinancePeriodUnlock: () => null,
 }));
@@ -149,6 +152,33 @@ function ExportTabHarness({
     />
   );
 }
+
+function ActionHarness({ requestedAction }: { requestedAction: string }) {
+  const form = useFinanceSettingsForm();
+  return (
+    <FinanceSettingsTab
+      form={form}
+      canManageExports={true}
+      openExportProfile={true}
+      requestedAction={requestedAction}
+    />
+  );
+}
+
+describe("FinanceSettingsTab Strg+K dialogs on the fiscal sub tab (AUT-4292)", () => {
+  afterEach(() => cleanup());
+
+  it.each(["finance.periodUnlock", "finance.eInvoiceActivation"])(
+    "leaves the export sub tab for %s",
+    (requestedAction) => {
+      render(<ActionHarness requestedAction={requestedAction} />);
+
+      expect(
+        screen.getByRole("tab", { name: deSettings.finance.subTabs.fiscal }),
+      ).toHaveAttribute("aria-selected", "true");
+    },
+  );
+});
 
 describe("FinanceSettingsTab export tab visibility (AUT-2297)", () => {
   afterEach(() => cleanup());

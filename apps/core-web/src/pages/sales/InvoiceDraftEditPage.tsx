@@ -22,6 +22,7 @@ import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use
 import { useAuthSession } from "@/api/auth-session"
 import { InvoiceDraftConflictGuard } from "./InvoiceDraftConflictGuard"
 import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
+import { InvoiceEInvoiceCard } from "@/components/e-invoice/InvoiceEInvoiceCard"
 import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
 import { InvoiceInternalNote, invoiceCustomerNote, invoiceInternalNote } from "./InvoiceInternalNote"
@@ -209,6 +210,8 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
 
       <DraftEditorFrame readOnly={readOnly}>
         <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
+
+        <InvoiceEInvoiceCard invoiceId={draft.invoice.id} customerId={editor.customer?.id} />
 
         <InvoiceLineItemsTable
           items={editor.items}

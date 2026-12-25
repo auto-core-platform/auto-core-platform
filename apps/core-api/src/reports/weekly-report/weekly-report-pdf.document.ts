@@ -13,7 +13,6 @@ import {
   formatNumberString,
   formatPercent,
 } from './weekly-report-format.util.js';
-import { sourceLabel } from './weekly-report-pdf.layout.js';
 import {
   formatSiteLocalDateTime,
   periodLabelForPdf,
@@ -23,6 +22,19 @@ const text = (label: string, width_mm: number | null = null) =>
   ({ label, width_mm, align: 'left' }) satisfies TypstTableColumn;
 const amount = (label: string, width_mm = 32) =>
   ({ label, width_mm, align: 'right' }) satisfies TypstTableColumn;
+
+function sourceLabel(source: string): string {
+  switch (source) {
+    case 'workshop':
+      return 'Werkstatt';
+    case 'vehicle_sales':
+      return 'Fahrzeugverkauf';
+    case 'other':
+      return 'Sonstiges';
+    default:
+      return source;
+  }
+}
 
 /** A table, or the sentence that says why there is nothing to list. */
 function tableOrEmpty(

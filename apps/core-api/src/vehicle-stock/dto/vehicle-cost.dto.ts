@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsEnum,
+  IsIn,
   IsISO8601,
   IsNumber,
   IsOptional,
@@ -12,6 +12,15 @@ import {
 } from 'class-validator';
 import { VehicleCostCategory } from '@prisma/client';
 
+/** Categories a person can book; depreciation and bonus come only from the opening import. */
+const BOOKABLE_COST_CATEGORIES = [
+  VehicleCostCategory.PAINT,
+  VehicleCostCategory.TRANSPORT,
+  VehicleCostCategory.INSPECTION,
+  VehicleCostCategory.REPAIR,
+  VehicleCostCategory.OTHER,
+] as const;
+
 export class CreateVehicleCostDto {
   @ApiProperty({ description: 'Net amount in EUR, at most two decimals' })
   @Type(() => Number)
@@ -20,9 +29,12 @@ export class CreateVehicleCostDto {
   @Max(9999999.99)
   amount!: number;
 
-  @ApiProperty({ enum: VehicleCostCategory, enumName: 'VehicleCostCategory' })
-  @IsEnum(VehicleCostCategory)
-  category!: VehicleCostCategory;
+  @ApiProperty({
+    enum: BOOKABLE_COST_CATEGORIES,
+    enumName: 'BookableVehicleCostCategory',
+  })
+  @IsIn(BOOKABLE_COST_CATEGORIES)
+  category!: (typeof BOOKABLE_COST_CATEGORIES)[number];
 
   @ApiPropertyOptional()
   @IsOptional()

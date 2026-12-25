@@ -40,6 +40,7 @@ import { assertDocumentTotalsWithinCap } from '../workshop/workshop-document-tot
 import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
 import {
   workshopOrderAlreadyInvoiced,
+  workshopOrderNoBillableLines,
   workshopOrderNothingNewToBill,
 } from '../common/errors/invoice-state-errors.js';
 import {
@@ -569,9 +570,7 @@ export function draftLineInputsFromOrder(
     throw workshopOrderNothingNewToBill();
   }
   if (taskLines.length === 0) {
-    throw new BadRequestException(
-      'Cannot create invoice because no billable workshop lines exist on tasks',
-    );
+    throw workshopOrderNoBillableLines();
   }
   return withShopSupplies(taskLines, shopSupplies);
 }

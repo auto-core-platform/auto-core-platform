@@ -21,6 +21,11 @@ function mergedEstablishment(
   return source === false && target === false ? false : null;
 }
 
+const addressOf = (row: EInvoiceRecipientRequirement) => ({
+  electronic_address: row.electronic_address,
+  electronic_address_scheme: row.electronic_address_scheme,
+});
+
 /** Two requirements of one seller become one without loosening either of them. */
 function mergedRequirement(
   source: EInvoiceRecipientRequirement,
@@ -36,6 +41,10 @@ function mergedRequirement(
       target.established_in_germany,
     ),
     required_profile: target.required_profile ?? source.required_profile,
+    preferred_profile: target.preferred_profile ?? source.preferred_profile,
+    // Address and scheme stay a pair: both come from the same record.
+    ...addressOf(target.electronic_address ? target : source),
+    buyer_reference: target.buyer_reference ?? source.buyer_reference,
     pdf_consent_at: target.pdf_consent_at ?? source.pdf_consent_at,
   };
 }

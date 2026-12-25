@@ -837,5 +837,81 @@
     "group": "Preisgruppe {{code}}",
     "belowCost": "Unter dem Einkaufspreis",
     "noPrice": "Kein Preis hinterlegt"
+  },
+  "eInvoice": {
+    "title": "E-Rechnung",
+    "none": "–",
+    "save": "E-Rechnungsdaten speichern",
+    "saved": "Gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "profiles": {
+      "ZUGFERD_EN16931": "ZUGFeRD (EN 16931)",
+      "XRECHNUNG_CII_3_0": "XRechnung"
+    },
+    "schemes": {
+      "EM": "E-Mail",
+      "0204": "Leitweg-ID",
+      "0088": "GLN",
+      "0060": "DUNS",
+      "9930": "USt-IdNr. DE",
+      "9914": "UID AT"
+    },
+    "paymentMeans": {
+      "58": "SEPA-Überweisung",
+      "30": "Überweisung",
+      "10": "Bar"
+    },
+    "customerTypes": {
+      "B2C": "Privat (B2C)",
+      "B2B": "Unternehmen (B2B)",
+      "B2G": "Behörde (B2G)"
+    },
+    "fields": {
+      "name": "Firmenname",
+      "address": "Anschrift",
+      "tax_id": "Steuernummer oder UID",
+      "payment_means_code": "Zahlungsart",
+      "iban": "IBAN",
+      "seller_contact_name": "Ansprechperson",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "electronic_address": "Elektronische Adresse",
+      "electronic_address_scheme": "Adressschema",
+      "customer_type": "Rechnungsempfänger-Art",
+      "required_profile": "Verlangtes Format",
+      "preferred_profile": "Bevorzugtes Format",
+      "e_invoice_profile": "Format",
+      "buyer_reference": "Käuferreferenz",
+      "purchase_order_reference": "Bestellnummer"
+    },
+    "seller": {
+      "active": "Aktiviert",
+      "inactive": "Nicht aktiviert",
+      "missing": "Fehlende Verkäuferdaten",
+      "openMasterData": "Stammdaten öffnen",
+      "profiles": "Formate"
+    },
+    "activation": {
+      "action": "E-Rechnung ein-/ausschalten",
+      "on": "Aktivieren",
+      "off": "Deaktivieren",
+      "onTitle": "E-Rechnung aktivieren?",
+      "offTitle": "E-Rechnung deaktivieren?",
+      "onText": "Gilt für neu ausgestellte Rechnungen dieser Gesellschaft.",
+      "offText": "Pflichtrechnungen lassen sich dann nicht ausstellen.",
+      "notEntitled": "Für diese Gesellschaft nicht freigeschaltet.",
+      "noProfile": "Zuerst ein Format wählen und speichern.",
+      "incomplete": "Verkäuferdaten sind unvollständig.",
+      "noEvidence": "Freigabenachweise fehlen oder sind veraltet."
+    },
+    "recipient": {
+      "seller": "Eigene Gesellschaft",
+      "typeMissing": "Zuerst die Empfänger-Art wählen."
+    },
+    "invoice": {
+      "recipient": "Empfänger: {{type}}",
+      "unclassified": "Empfänger-Art nicht hinterlegt",
+      "inherited": "Vom Kunden: {{value}}"
+    }
   }
 }

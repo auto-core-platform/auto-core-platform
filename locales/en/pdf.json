@@ -1,12 +1,8 @@
 {
-  "layout": {
-    "pageOfTotal": "Page {{page}} of {{total}}"
-  },
   "legal": {
     "authoritativeGermanNotice": "The German version of the legal texts is authoritative. The English translation is provided for information. Mandatory statutory rights remain unaffected."
   },
   "workshop": {
-    "htmlLang": "en",
     "jobCardTitle": "Job Card",
     "internalDocumentBadge": "Internal Document",
     "orderLabel": "Order",
@@ -43,7 +39,6 @@
     }
   },
   "invoice": {
-    "htmlLang": "en",
     "title": "Invoice",
     "creditTitle": "Credit note",
     "creditReversalTitle": "Credit note reversal",
@@ -72,6 +67,8 @@
     "taxLabel": "VAT",
     "roundingLabel": "Rounding",
     "grossLabel": "Gross",
+    "tradeInCreditLabel": "Trade-in credit",
+    "amountDueLabel": "Amount due",
     "taxBreakdownTitle": "VAT breakdown",
     "taxRateRow": "{{rate}}% VAT (net {{net}})",
     "notesTitle": "Notes",
@@ -86,7 +83,6 @@
     "taxNumberLabel": "Tax number"
   },
   "estimate": {
-    "htmlLang": "en",
     "title": "Cost estimate",
     "estimateNumberLabel": "Estimate no.",
     "versionLabel": "Version {{version}}",
@@ -130,7 +126,6 @@
     "validUntilTimeSuffix": " (local time)"
   },
   "kaufvertrag": {
-    "htmlLang": "en",
     "title": "Purchase contract",
     "titleFull": "Purchase contract for a used motor vehicle",
     "contractNumberLabel": "Contract no.",
@@ -157,7 +152,6 @@
     "representedByLine": "Represented by: {{value}}"
   },
   "tyreReceipt": {
-    "htmlLang": "en",
     "title": "Storage receipt",
     "subtitle": "Confirmation of tyre handover for storage",
     "receiptNo": "Receipt no.",
@@ -211,7 +205,6 @@
     "l6NoPrices": "This receipt contains no prices and is not an invoice."
   },
   "stockTransfer": {
-    "htmlLang": "en",
     "packingSlipTitle": "Transfer packing slip",
     "deliveryNoteTitle": "Transfer delivery note",
     "number": "Transfer",

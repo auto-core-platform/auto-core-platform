@@ -159,7 +159,9 @@ export class InvoiceFinalizationService {
             tenantId,
             legalEntityId: prepared.ownership.legalEntityId,
             customer: fullInvoice.customer,
+            invoiceId: fullInvoice.id,
             supplyDate: prepared.supplyTo,
+            taxMode: fullInvoice.tax_mode,
           });
 
           span.setAttribute('step', 'allocate_number');
