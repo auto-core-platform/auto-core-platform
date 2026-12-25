@@ -85,14 +85,17 @@ const FRONTEND_EXACT_OR_PREFIX = [
   '.firebaserc',
 ]
 
+/** API files that the error code list and the texts of the web bundle are generated from. */
+const ERROR_CODE_SOURCES = [
+  'apps/core-api/src/common/errors/catalog/',
+  'apps/core-api/src/common/errors/public-error-code-registry.generated.json',
+]
+
 const SHARED_CODE_PREFIXES = [
   'tools/error-code',
-  'tools/error-canonical-en.mjs',
   'tools/error-de-',
-  'tools/error-message-',
   'tools/generate-public-error-registry',
   'tools/public-error-registry',
-  'tools/sync-error-de-translations',
   'tools/ci-shard-lib',
   '.github/workflows/e2e-fullstack.yaml',
 ]
@@ -141,6 +144,7 @@ const ALL_KEYS = Object.keys(ALL_TRUE_OUTPUTS)
 const PATH_RULES = [
   { match: (p) => p.startsWith('infra/'), enable: ['infra'] },
   { match: (p) => p === '.dockerignore', enable: ['docker'] },
+  { match: (p) => matchesAny(p, ERROR_CODE_SOURCES), enable: ['backend', 'frontend', 'docker', 'api_contract_code'] },
   { match: (p) => matchesAny(p, BACKEND_EXACT_OR_PREFIX), enable: ['backend', 'docker', 'api_contract_code'] },
   { match: (p) => matchesAny(p, FRONTEND_EXACT_OR_PREFIX), enable: ['frontend', 'api_contract_code'] },
   { match: (p) => matchesAny(p, SHARED_CODE_PREFIXES), enable: ['backend', 'frontend', 'api_contract_code'] },

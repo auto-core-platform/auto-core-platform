@@ -1,0 +1,128 @@
+import { InfoHint } from '@/components/ui/info-hint'
+import { useTranslation } from 'react-i18next'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { ProfileFieldErrors } from '../accounting-profile-field-validation'
+import { ProfileInput } from '../accounting-profile-input'
+import { ACCOUNTING_SYSTEMS, findAccountingSystem } from './accounting-profile-state'
+
+export function AccountingSystemFields({
+  profileCode,
+  onSelect,
+}: {
+  profileCode: string
+  onSelect: (profileCode: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  const known = findAccountingSystem(profileCode)
+  return (
+    <div className="grid gap-2 md:col-span-2">
+      <Label htmlFor="profile-system">{t('legalEntities.profile.fields.system')}</Label>
+      <Select value={profileCode === '' ? undefined : profileCode} onValueChange={onSelect}>
+        <SelectTrigger id="profile-system" className="min-h-11">
+          <SelectValue placeholder={t('legalEntities.profile.system.placeholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {ACCOUNTING_SYSTEMS.map((system) => (
+            <SelectItem key={system.key} value={system.profileCode}>
+              {t(`legalEntities.profile.system.options.${system.key}`)}
+            </SelectItem>
+          ))}
+          {profileCode !== '' && !known ? (
+            <SelectItem value={profileCode} disabled>
+              {t('legalEntities.profile.system.other')}
+            </SelectItem>
+          ) : null}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+export function PurchaseExpenseAccountField({
+  value,
+  errors: fieldErrors,
+  onChange,
+}: {
+  value: string
+  errors: ProfileFieldErrors
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="grid max-w-sm gap-2">
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor="profile-purchase-expense-account">
+          {t('legalEntities.profile.purchaseExpenseAccount.label')}
+        </Label>
+        <InfoHint label={t('legalEntities.profile.purchaseExpenseAccount.infoAria')}>
+          {t('legalEntities.profile.purchaseExpenseAccount.info')}
+        </InfoHint>
+      </div>
+      <ProfileInput
+        errors={fieldErrors}
+        id="profile-purchase-expense-account"
+        inputMode="numeric"
+        pattern="[0-9]{1,9}"
+        maxLength={9}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  )
+}
+
+export function StockAdjustmentAccountFields({
+  profileCode,
+  stockAccount,
+  counterAccount,
+  errors: fieldErrors,
+  onChange,
+}: {
+  profileCode: string
+  stockAccount: string
+  counterAccount: string
+  errors: ProfileFieldErrors
+  onChange: (patch: { stockAdjustmentStockAccount?: string; stockAdjustmentAccount?: string }) => void
+}) {
+  const { t } = useTranslation('settings')
+  if (!findAccountingSystem(profileCode)) return null
+  return (
+    <div className="grid max-w-sm gap-3">
+      <div className="flex items-center gap-1.5">
+        <h3 className="font-medium">{t('legalEntities.profile.stockAccounts.title')}</h3>
+        <InfoHint label={t('legalEntities.profile.stockAccounts.infoAria')}>
+          {t('legalEntities.profile.stockAccounts.info')}
+        </InfoHint>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="profile-stock-adjustment-stock-account">
+          {t('legalEntities.profile.stockAccounts.stockLabel')}
+        </Label>
+        <ProfileInput
+          errors={fieldErrors}
+          id="profile-stock-adjustment-stock-account"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={stockAccount}
+          onChange={(event) => onChange({ stockAdjustmentStockAccount: event.target.value })}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="profile-stock-adjustment-account">
+          {t('legalEntities.profile.stockAccounts.counterLabel')}
+        </Label>
+        <ProfileInput
+          errors={fieldErrors}
+          id="profile-stock-adjustment-account"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={counterAccount}
+          onChange={(event) => onChange({ stockAdjustmentAccount: event.target.value })}
+        />
+      </div>
+    </div>
+  )
+}

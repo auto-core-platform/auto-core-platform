@@ -1,0 +1,254 @@
+{
+  "STOCK_TRANSFER_ACCEPT_BIN_REQUIRED": {
+    "en": "{{sku}}: choose a bin for the returned goods.",
+    "de": "{{sku}}: Lagerplatz für die Rückware wählen.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_ACCEPT_EXCEEDS_RETURNING": {
+    "en": "{{sku}}: only {{outstanding}} pcs are on the way back.",
+    "de": "{{sku}}: Nur {{outstanding}} Stk. sind auf dem Rückweg.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "outstanding"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_APPROVED_QTY_INVALID": {
+    "en": "{{sku}}: approve between 0 and {{requested}} pcs.",
+    "de": "{{sku}}: Freigabe nur von 0 bis {{requested}} Stk.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "requested"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_BIN_WRONG_SITE": {
+    "en": "The source bin belongs to a different site than the sending site.",
+    "de": "Der Quellplatz gehört zu einem anderen Standort als dem Sendestandort.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_CLARIFICATION_EXCEEDS_MISSING": {
+    "en": "{{sku}}: only {{missing}} pcs are under clarification.",
+    "de": "{{sku}}: Es sind nur {{missing}} Stk. in Klärung.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "missing"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_CROSS_LEGAL_ENTITY": {
+    "en": "Transfers only work within one legal entity.",
+    "de": "Umlagerungen gehen nur innerhalb einer Gesellschaft.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_DAMAGED_MUST_BLOCK": {
+    "en": "{{sku}}: damaged goods can only be blocked.",
+    "de": "{{sku}}: Beschädigte Ware kann nur gesperrt werden.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_DEST_BIN_FROZEN": {
+    "en": "{{sku}}: the rest must go to {{locationCode}}.",
+    "de": "{{sku}}: Der Rest muss auf {{locationCode}} gebucht werden.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "locationCode"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_DEST_BIN_INVALID": {
+    "en": "The destination bin is not an active bin at the receiving site.",
+    "de": "Der Zielplatz ist am Empfangsstandort kein aktiver Lagerplatz.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_DUPLICATE_LINE": {
+    "en": "A position appears twice in the request.",
+    "de": "Eine Position kommt doppelt in der Anfrage vor.",
+    "public": true,
+    "params": [
+      "lineId"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_INSUFFICIENT_STOCK": {
+    "en": "{{sku}}: at {{locationCode}} only {{available}} pcs available ({{requested}} needed).",
+    "de": "{{sku}}: auf {{locationCode}} nur {{available}} Stk. verfügbar ({{requested}} benötigt).",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "locationCode",
+      "available",
+      "requested"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_LINE_NOT_IN_TRANSFER": {
+    "en": "This position does not belong to the transfer.",
+    "de": "Diese Position gehört nicht zur Umlagerung.",
+    "public": true,
+    "params": [
+      "lineId"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_LOSS_VALUE_MISSING": {
+    "en": "{{sku}}: set a purchase price on the part first.",
+    "de": "{{sku}}: Bitte zuerst einen Einkaufspreis beim Artikel hinterlegen.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_NEEDED_BY_IN_PAST": {
+    "en": "The needed-by date must not be before today.",
+    "de": "Der Bedarfstermin darf nicht vor heute liegen.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_NOTHING_SHIPPED": {
+    "en": "{{sku}}: nothing has been shipped yet.",
+    "de": "{{sku}}: Es wurde noch nichts versendet.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_NO_TRANSIT_LOCATION": {
+    "en": "The sending site has no transit location.",
+    "de": "Der Sendestandort hat keinen Transitplatz.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_QTY_TOO_LARGE": {
+    "en": "Quantity too large (max. {{max}}).",
+    "de": "Menge zu groß (max. {{max}}).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-1686: stock transfer quantity cap (Decimal(10,3)). The create dialog shows the message at the field."
+  },
+  "STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING": {
+    "en": "{{sku}}: only {{outstanding}} pcs still outstanding.",
+    "de": "{{sku}}: Es sind nur noch {{outstanding}} Stk. offen.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "outstanding"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_REJECT_REASON_REQUIRED": {
+    "en": "Please enter a reason for rejecting.",
+    "de": "Bitte einen Ablehnungsgrund angeben.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
+    "en": "{{sku}}: only {{outstanding}} pcs can still be returned.",
+    "de": "{{sku}}: Es können nur noch {{outstanding}} Stk. zurückgebucht werden.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "outstanding"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_SHIP_LINE_MISSING": {
+    "en": "{{sku}}: position is missing from the shipment.",
+    "de": "{{sku}}: Position fehlt im Versand.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_SHIP_NO_APPROVED_LINES": {
+    "en": "No position has an approved quantity.",
+    "de": "Keine Position hat eine freigegebene Menge.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED": {
+    "en": "{{sku}}: no approved quantity, so no source bin.",
+    "de": "{{sku}}: Keine freigegebene Menge, daher kein Quellplatz.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_SHIP_SOURCE_REQUIRED": {
+    "en": "{{sku}}: choose a source bin.",
+    "de": "{{sku}}: Quellplatz wählen.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_SITE_INACTIVE": {
+    "en": "Both sites of the transfer must be active.",
+    "de": "Beide Standorte der Umlagerung müssen aktiv sein.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_SOURCE_BIN_FROZEN": {
+    "en": "{{sku}}: the source bin is already set.",
+    "de": "{{sku}}: Der Quellplatz steht bereits fest.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  },
+  "STOCK_TRANSFER_SOURCE_BIN_INVALID": {
+    "en": "The source bin is not an active bin at the sending site.",
+    "de": "Der Quellplatz ist am Sendestandort kein aktiver Lagerplatz.",
+    "public": true,
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code."
+  },
+  "STOCK_TRANSFER_SOURCE_SPLIT_MISMATCH": {
+    "en": "{{sku}}: {{assigned}} of {{requested}} assigned to bins.",
+    "de": "{{sku}}: {{assigned}} von {{requested}} auf Fächer verteilt.",
+    "public": true,
+    "params": [
+      "lineId",
+      "sku",
+      "assigned",
+      "requested"
+    ],
+    "note": "AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code. AUT-1674: lineId marks the affected position in the transfer detail."
+  }
+}

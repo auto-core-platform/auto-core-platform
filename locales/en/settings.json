@@ -3048,9 +3048,7 @@
       "previewFailed": "Preview could not be generated",
       "tryAgain": "Please try again.",
       "logoUploaded": "Logo uploaded; validation is in progress",
-      "sourceUploaded": "Source file uploaded; validation is in progress",
-      "logoUploadFailed": "Logo could not be uploaded",
-      "sourceUploadFailed": "Source file could not be uploaded"
+      "logoUploadFailed": "Logo could not be uploaded"
     },
     "letterheadSource": {
       "label": "Letterhead source (PDF or PNG, up to 10 MiB)",

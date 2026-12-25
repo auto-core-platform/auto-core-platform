@@ -2,7 +2,12 @@ import registryJson from './public-error-code-registry.generated.json' with { ty
 
 export type PublicErrorCodeRegistryEntry = {
   public: boolean;
+  /** Scalar body fields the global filter forwards. */
   params: string[];
+  /** Subset of `params` that may be forwarded as an explicit null. */
+  nullableParams?: string[];
+  /** Body fields forwarded as validated objects or lists. */
+  structuredParams?: string[];
 };
 
 export type PublicErrorCodeRegistry = {

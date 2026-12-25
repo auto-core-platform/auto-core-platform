@@ -1062,6 +1062,9 @@
       "params": [
         "count",
         "numbers"
+      ],
+      "structuredParams": [
+        "tyreSets"
       ]
     },
     "CUSTOMER_ERASURE_BLOCKED": {
@@ -1099,7 +1102,10 @@
     },
     "CUSTOMER_IDENTITY_INCOMPLETE": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "missingFields"
+      ]
     },
     "CUSTOMER_IS_BILL_TO": {
       "public": true,
@@ -1171,7 +1177,10 @@
     },
     "CUSTOMER_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "CUSTOMER_VAT_ID_INVALID": {
       "public": true,
@@ -1399,6 +1408,9 @@
       "public": true,
       "params": [
         "customerId"
+      ],
+      "structuredParams": [
+        "missingFields"
       ]
     },
     "ESTIMATE_CUSTOMER_PROOF_CHANNEL": {
@@ -1883,6 +1895,9 @@
     "IMPORT_APPLY_IN_PROGRESS": {
       "public": true,
       "params": [
+        "leaseExpiresAt"
+      ],
+      "nullableParams": [
         "leaseExpiresAt"
       ]
     },
@@ -2768,6 +2783,9 @@
       "params": [
         "sku",
         "itemId"
+      ],
+      "nullableParams": [
+        "itemId"
       ]
     },
     "INVENTORY_MUTATION_FORBIDDEN": {
@@ -3125,7 +3143,10 @@
     },
     "LEGAL_ENTITY_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "LEGAL_ENTITY_VAT_ID_INVALID": {
       "public": true,
@@ -3476,7 +3497,10 @@
     },
     "LOCATION_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "MANUAL_EXPIRY_AMBIGUITY": {
       "public": false,
@@ -3502,11 +3526,17 @@
       "public": true,
       "params": [
         "max"
+      ],
+      "structuredParams": [
+        "field_issues"
       ]
     },
     "MASTER_DATA_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "MAX_ATTEMPTS_EXCEEDED": {
       "public": false,
@@ -3692,7 +3722,10 @@
     },
     "ONLINE_BOOKING_CUSTOMER_CANDIDATES": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "candidates"
+      ]
     },
     "ONLINE_BOOKING_DAY_FULL": {
       "public": true,
@@ -3767,7 +3800,10 @@
     },
     "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "vehicle"
+      ]
     },
     "ONLINE_BOOKING_WINDOW_EMPTY": {
       "public": true,
@@ -3845,7 +3881,10 @@
     },
     "PART_REQUEST_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
@@ -3900,7 +3939,10 @@
     },
     "PLANNER_RANGE_INVALID": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "PLANNER_RANGE_TOO_LARGE": {
       "public": true,
@@ -4155,7 +4197,10 @@
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
@@ -4572,7 +4617,10 @@
     },
     "REVENUE_GROUP_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "REVIEW_REQUIRED": {
       "public": true,
@@ -4608,18 +4656,27 @@
       "public": true,
       "params": [
         "line"
+      ],
+      "structuredParams": [
+        "field_issues"
       ]
     },
     "SALES_ORDER_ITEM_PRICE_NEGATIVE": {
       "public": true,
       "params": [
         "line"
+      ],
+      "structuredParams": [
+        "field_issues"
       ]
     },
     "SALES_ORDER_ITEM_QUANTITY_INVALID": {
       "public": true,
       "params": [
         "line"
+      ],
+      "structuredParams": [
+        "field_issues"
       ]
     },
     "SALES_ORDER_LINE_DISCOUNT_INVALID": {
@@ -4770,7 +4827,10 @@
     },
     "SENT_RANGE_INVALID": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "SESSION_NOT_FOUND": {
       "public": true,
@@ -4806,6 +4866,9 @@
         "itemNo",
         "workshopOrderNumber",
         "orderNumber"
+      ],
+      "structuredParams": [
+        "alreadyOrdered"
       ]
     },
     "SIGNATURE_CLIENT_REQUIRED": {
@@ -5548,7 +5611,10 @@
     },
     "VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "VALIDATION_RETRIES_EXHAUSTED": {
       "public": false,
@@ -5673,7 +5739,10 @@
     },
     "VEHICLE_LISTING_NOT_READY": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "VEHICLE_LISTING_PHOTO_INVALID": {
       "public": true,
@@ -5801,7 +5870,10 @@
     },
     "VEHICLE_PRICE_TOO_LARGE": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "VEHICLE_PURCHASE_MAKE_REQUIRED": {
       "public": true,
@@ -5850,8 +5922,7 @@
         "newPlate",
         "currentMileage",
         "newMileage",
-        "// JSON list of { id",
-        "number } of the vehicles open workshop orders (AUT-3577).\n    openOrders"
+        "openOrders"
       ]
     },
     "VEHICLE_PURCHASE_TAX_ALREADY_SET": {
@@ -5916,11 +5987,17 @@
     },
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "VEHICLE_SALE_PRICE_REQUIRED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "VEHICLE_SALE_PURCHASE_PRICE_MISSING": {
       "public": true,
@@ -5972,7 +6049,10 @@
     },
     "VEHICLE_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "VEHICLE_VIN_DUPLICATE": {
       "public": true,
@@ -6093,7 +6173,10 @@
     },
     "VENDOR_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "VENDOR_VAT_ID_INVALID": {
       "public": true,
@@ -6250,7 +6333,10 @@
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
       "public": true,
@@ -6258,7 +6344,10 @@
     },
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "WORKSHOP_COST_BEARER_BILLED": {
       "public": true,
@@ -6317,7 +6406,10 @@
     },
     "WORKSHOP_HOLIDAY_VALIDATION_FAILED": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": {
       "public": true,
@@ -6384,7 +6476,10 @@
     },
     "WORKSHOP_OPENING_HOURS_INCOMPLETE": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "WORKSHOP_ORDER_ALREADY_INVOICED": {
       "public": true,
@@ -6610,7 +6705,10 @@
     },
     "WORKSHOP_SLOT_MINUTES_INVALID": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
       "public": true,
@@ -6658,7 +6756,10 @@
     },
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "WORKSHOP_ZERO_RATE_REASON_REQUIRED": {
       "public": true,

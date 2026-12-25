@@ -1,0 +1,317 @@
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { getErrorCode } from '@/lib/error-utils'
+import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
+import { fetchWithAuth } from '../client'
+import type { CreateWorkshopOrderPayload, WorkshopOrder } from '../types'
+import { VEHICLE_NOTICES_QUERY_ROOT } from '../vehicle-notice-query-root'
+import { vehicleKeys } from '../vehicles'
+import { workshopKeys } from './keys'
+import { normalizeOrder } from './normalize-order'
+import { WORKSHOP_API, parseErrorResponse } from './request'
+
+/**
+ * A booked or cancelled order changes the stand of a warranty-due case (AUT-3663). The infinite list never refetches by
+ * itself (ADR-0035), so its cached pages are dropped and the next visit loads them anew. A list on screen is only
+ * marked outdated. The key is the root of `vehicleGewaehrleistungKeys`, spelled out: importing `../vehicle-stock` here
+ * would pull it into the startup bundle.
+ */
+export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
+  const queryKey = ['vehicle-gewaehrleistung']
+  queryClient.removeQueries({ queryKey, type: 'inactive' })
+  void queryClient.invalidateQueries({ queryKey })
+}
+
+export const useCreateWorkshopOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CreateWorkshopOrderPayload) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to create workshop order')
+      const json = await response.json()
+      return normalizeOrder(json)
+    },
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      // The infinite list never refetches by itself: invalidation offers "Liste aktualisieren" (ADR-0035 §7).
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // AUT-3662: the due list shows the open §57a order of a vehicle.
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      dropGewaehrleistungDueLists(queryClient)
+      // The new reading is now the last known one for this vehicle.
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
+    },
+  })
+}
+
+/** Someone else changed the appointment: show the current one at once (AUT-4121). */
+function refreshAfterScheduleConflict(queryClient: QueryClient, error: unknown) {
+  if (getErrorCode(error) !== 'WORKSHOP_SCHEDULE_CHANGED') return
+  queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+  return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+}
+
+export const useUpdateWorkshopOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'update'],
+    mutationFn: async ({
+      id,
+      notes,
+      reportedIssue,
+      bayId,
+      mechanicId,
+      scheduledStartAt,
+      scheduledEndAt,
+      billToCustomerId,
+      pickupPromisedAt,
+      expectedBayId,
+      expectedScheduledStartAt,
+      expectedScheduledEndAt,
+      expectedPickupPromisedAt,
+      ...intakeValues
+    }: {
+      id: string
+      /** The appointment the caller saw (AUT-4121); the move answers 409 when it changed. */
+      expectedBayId?: string
+      expectedScheduledStartAt?: string | null
+      expectedScheduledEndAt?: string | null
+      notes?: string
+      reportedIssue?: string
+      /** Pickup promised to the customer (ISO); null clears it. */
+      pickupPromisedAt?: string | null
+      /** AUT-4018: the promise the editor started from; a different stored one is refused with 409. */
+      expectedPickupPromisedAt?: string | null
+      bayId?: string
+      mechanicId?: string | null
+      scheduledStartAt?: string
+      scheduledEndAt?: string
+      /** The payer; null clears it. Refused once the order is invoiced. */
+      billToCustomerId?: string | null
+      /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
+      callbackPhone?: string | null
+      approvalLimitCents?: number | null
+      odometer?: number
+      fuelLevel?: number
+      confirmLowerOdometer?: boolean
+    }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          notes,
+          reportedIssue,
+          bayId,
+          mechanicId,
+          scheduledStartAt,
+          scheduledEndAt,
+          billToCustomerId,
+          pickupPromisedAt,
+          expectedBayId,
+          expectedScheduledStartAt,
+          expectedScheduledEndAt,
+          expectedPickupPromisedAt,
+          ...intakeValues,
+        }),
+      })
+      if (!response.ok) {
+        throw await parseErrorResponse(response, 'Failed to update workshop order')
+      }
+      const json = await response.json()
+      return normalizeOrder(json)
+    },
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      queryClient.setQueryData(workshopKeys.order(order.id), order)
+      // The intake history lives under the detail key, and a corrected odometer is the new last known one.
+      queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
+      // A moved appointment changes the stand of a warranty-due case.
+      dropGewaehrleistungDueLists(queryClient)
+      // Awaited: the planner sends the appointment it shows with the next move (AUT-4121).
+      return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+    },
+    // A refused save means the page shows an outdated order.
+    onError: (error, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) })
+      return refreshAfterScheduleConflict(queryClient, error)
+    },
+  })
+}
+
+type UpdateWorkshopOrderNotesVariables = {
+  id: string
+  notes?: string
+  reportedIssue?: string
+  /** AUT-1938: null clears the priority. */
+  priority?: WorkshopOrder['priority']
+  /** AUT-4018: the value the edit started from, per sent field. */
+  expectedNotes?: string
+  expectedReportedIssue?: string
+  expectedPriority?: WorkshopOrder['priority']
+  /** A pickup time chosen in the conflict dialog. */
+  pickupPromisedAt?: string | null
+  expectedPickupPromisedAt?: string | null
+}
+
+// Internal notes and the reported issue are stored verbatim (no shared resource, numbering or price), so unlike the
+// bay / mechanic / schedule patches of useUpdateWorkshopOrder they are optimistic (ADR-0036 R1). A separate hook,
+// because the helper serialises one mutationKey and planner reschedules of different orders must stay parallel.
+const updateWorkshopOrderNotesOptimistic = optimisticMutationOptions<WorkshopOrder, UpdateWorkshopOrderNotesVariables>({
+  queryKey: (variables) => workshopKeys.detail(variables.id),
+  mutationKey: [...workshopKeys.all, 'order-notes'],
+  entityId: (variables) => variables.id,
+  apply: (order, { notes, reportedIssue, priority }) => ({
+    ...order,
+    ...(notes !== undefined && { notes }),
+    ...(reportedIssue !== undefined && { reportedIssue }),
+    ...(priority !== undefined && { priority }),
+  }),
+  revert: (order, { notes, reportedIssue, priority }, snapshot) => ({
+    ...order,
+    ...(notes !== undefined && { notes: snapshot.notes }),
+    ...(reportedIssue !== undefined && { reportedIssue: snapshot.reportedIssue }),
+    ...(priority !== undefined && { priority: snapshot.priority }),
+  }),
+})
+
+export const useUpdateWorkshopOrderNotes = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    ...updateWorkshopOrderNotesOptimistic,
+    mutationFn: async ({ id, ...patch }: UpdateWorkshopOrderNotesVariables) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      if (!response.ok) {
+        throw await parseErrorResponse(response, 'Failed to update workshop order')
+      }
+      return normalizeOrder(await response.json())
+    },
+    // The helper reconciles the text on settle; only the committed version is merged here, which the notes Undo compares.
+    onSuccess: (order) => {
+      queryClient.setQueryData(workshopKeys.order(order.id), (cached: WorkshopOrder | undefined) =>
+        cached && { ...cached, updatedAt: order.updatedAt },
+      )
+    },
+  })
+}
+
+export interface CancelWorkshopOrderReturnLocation {
+  id: string
+  code: string
+  name: string
+}
+
+export interface CancelWorkshopOrderPreviewItem {
+  reservationId: string
+  lineItemId: string
+  itemNo: string | null
+  description: string
+  quantity: number
+  unit: string | null
+  originLocation: CancelWorkshopOrderReturnLocation | null
+  defaultLocation: CancelWorkshopOrderReturnLocation | null
+  resolvedLocation: CancelWorkshopOrderReturnLocation | null
+  resolutionSource: 'origin' | 'default' | 'none'
+}
+
+export interface CancelWorkshopOrderPreviewResponse {
+  stagedParts: CancelWorkshopOrderPreviewItem[]
+  customerNotice?: { email: string } | null
+}
+
+export type CancelWorkshopOrderInput =
+  | string
+  | {
+      id: string
+      returnLocationId?: string
+      returnLocations?: Array<{ reservationId: string; locationId: string }>
+      notifyCustomer?: boolean
+      customerMessage?: string
+    }
+
+export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
+  useQuery<CancelWorkshopOrderPreviewResponse>({
+    queryKey: workshopKeys.cancelPreview(orderId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/cancel-preview`)
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to load staged parts for cancellation')
+      return response.json()
+    },
+    enabled: Boolean(orderId) && enabled,
+    // Who gets the cancellation email depends on the clock and the order: never reuse an earlier answer.
+    gcTime: 0,
+  })
+
+/** Cancels an order before work starts (SCHEDULED/INTAKE). The server enforces the same rules and permissions. */
+export const useCancelWorkshopOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'cancel'],
+    mutationFn: async (input: CancelWorkshopOrderInput) => {
+      const id = typeof input === 'string' ? input : input.id
+      const body =
+        typeof input === 'string'
+          ? undefined
+          : JSON.stringify({
+              ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
+              ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+              ...(input.notifyCustomer
+                ? { notifyCustomer: true, customerMessage: input.customerMessage }
+                : {}),
+            })
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
+        method: 'POST',
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),
+      })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to cancel workshop order')
+      return normalizeOrder(await response.json())
+    },
+    onSuccess: (order) => {
+      // Cancelling releases the planned campaign and recall notices of the order.
+      queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.setQueryData(workshopKeys.order(order.id), order)
+      dropGewaehrleistungDueLists(queryClient)
+    },
+  })
+}
+
+export const useUndoWorkshopOrderNotes = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'notes', 'undo'],
+    mutationFn: async ({
+      id,
+      previousNotes,
+      expectedUpdatedAt,
+    }: {
+      id: string
+      previousNotes: string | null
+      expectedUpdatedAt: string
+    }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/notes/undo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ previousNotes, expectedUpdatedAt }),
+      })
+      if (!response.ok) {
+        throw await parseErrorResponse(response, 'Failed to undo workshop order notes')
+      }
+      const json = await response.json()
+      return normalizeOrder(json)
+    },
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      queryClient.setQueryData(workshopKeys.order(order.id), order)
+    },
+  })
+}
