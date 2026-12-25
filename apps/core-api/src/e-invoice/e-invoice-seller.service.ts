@@ -62,7 +62,10 @@ export class EInvoiceSellerService {
     };
   }
 
-  /** Saves the seller facts; `enabled: true` only passes with complete facts and current evidence. */
+  /**
+   * Saves the seller facts. Switching on or adding a profile needs complete facts and current
+   * evidence; an active seller can always correct its facts, the issuance gate re-checks them.
+   */
   async update(
     legalEntityId: string,
     dto: UpdateEInvoiceSellerDto,
@@ -78,7 +81,7 @@ export class EInvoiceSellerService {
 
       const next = { ...current, ...facts };
       assertAddressPair(next);
-      if (enabled) {
+      if (enabled && needsActivationCheck(current, profile_codes)) {
         assertActivationAllowed(next, profile_codes);
       }
 
@@ -117,6 +120,17 @@ export class EInvoiceSellerService {
     });
     return this.get(legalEntityId);
   }
+}
+
+function needsActivationCheck(
+  current: {
+    eInvoiceSetting: { enabled: boolean; profile_codes: string[] } | null;
+  },
+  profileCodes: string[],
+): boolean {
+  const setting = current.eInvoiceSetting;
+  if (!setting?.enabled || profileCodes.length === 0) return true;
+  return profileCodes.some((code) => !setting.profile_codes.includes(code));
 }
 
 export function assertAddressPair(values: {

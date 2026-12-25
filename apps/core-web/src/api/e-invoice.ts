@@ -10,7 +10,7 @@ export type EInvoiceRecipientUpdate = components['schemas']['UpsertEInvoiceRecip
 export type InvoiceEInvoice = components['schemas']['InvoiceEInvoiceResponseDto']
 export type InvoiceEInvoiceUpdate = components['schemas']['UpdateInvoiceEInvoiceDto']
 
-const keys = {
+export const eInvoiceKeys = {
   all: ['e-invoice'] as const,
   seller: (legalEntityId: string) => ['e-invoice', 'seller', legalEntityId] as const,
   recipients: (customerId: string) => ['e-invoice', 'recipients', customerId] as const,
@@ -21,7 +21,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 export function useEInvoiceSeller(legalEntityId: string) {
   return useQuery<EInvoiceSeller>({
-    queryKey: keys.seller(legalEntityId),
+    queryKey: eInvoiceKeys.seller(legalEntityId),
     queryFn: () =>
       fetchJsonWithAuth(`/api/legal-entities/${legalEntityId}/e-invoicing`, 'Failed to load e-invoicing'),
     enabled: Boolean(legalEntityId),
@@ -38,13 +38,13 @@ export function useUpdateEInvoiceSeller(legalEntityId: string) {
         'Failed to save e-invoicing',
         { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(payload) },
       ),
-    onSuccess: (data) => queryClient.setQueryData(keys.seller(legalEntityId), data),
+    onSuccess: (data) => queryClient.setQueryData(eInvoiceKeys.seller(legalEntityId), data),
   })
 }
 
 export function useEInvoiceRecipients(customerId: string) {
   return useQuery<EInvoiceRecipients>({
-    queryKey: keys.recipients(customerId),
+    queryKey: eInvoiceKeys.recipients(customerId),
     queryFn: () =>
       fetchJsonWithAuth(`/api/customers/${customerId}/e-invoice-recipient`, 'Failed to load e-invoicing'),
   })
@@ -60,14 +60,14 @@ export function useSaveEInvoiceRecipient(customerId: string) {
         'Failed to save e-invoicing',
         { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(payload) },
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.all }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eInvoiceKeys.all }),
   })
 }
 
 /** The bill-to customer is part of the key, so a change of recipient reloads the preview at once. */
 export function useInvoiceEInvoice(invoiceId: string, customerId: string | undefined) {
   return useQuery<InvoiceEInvoice>({
-    queryKey: [...keys.invoice(invoiceId), customerId ?? null],
+    queryKey: [...eInvoiceKeys.invoice(invoiceId), customerId ?? null],
     queryFn: () => {
       const query = customerId ? `?customerId=${encodeURIComponent(customerId)}` : ''
       return fetchJsonWithAuth(`/api/invoices/${invoiceId}/e-invoice-recipient${query}`, 'Failed to load e-invoicing')
@@ -86,6 +86,6 @@ export function useUpdateInvoiceEInvoice(invoiceId: string) {
         'Failed to save e-invoicing',
         { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(payload) },
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.invoice(invoiceId) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eInvoiceKeys.invoice(invoiceId) }),
   })
 }

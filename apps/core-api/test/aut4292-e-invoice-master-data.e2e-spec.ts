@@ -228,6 +228,13 @@ describe('E-invoice master data (AUT-4292)', () => {
         data: removed,
       });
 
+      // Only switching on is checked, so start from a switched-off seller.
+      const setEnabled = (enabled: boolean) =>
+        prisma.legalEntityEInvoiceSetting.updateMany({
+          where: { legal_entity_id: legalEntityId },
+          data: { enabled },
+        });
+      await setEnabled(false);
       // The stored IBAN is gone; the contact name has to be left out of the request.
       const activation = await send('patch', sellerUrl()).send({
         ...SELLER_FACTS,
@@ -237,6 +244,8 @@ describe('E-invoice master data (AUT-4292)', () => {
         422,
         'E_INVOICE_SELLER_DATA_INCOMPLETE',
       ]);
+
+      await setEnabled(true);
 
       const res = await send(
         'put',
