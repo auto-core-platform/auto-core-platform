@@ -1,5 +1,5 @@
 import { expectNoCriticalA11yViolations } from "./utils/a11y";
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
@@ -294,31 +294,19 @@ test.describe('Credit notes UI', () => {
     await expect(row).toContainText(/20\s%/);
     await expect(row).toContainText('222,50');
     await expect(page.getByRole('link', { name: 'Jane Doe' })).toHaveAttribute('href', '/customers/customer-1');
-    expect(problems).toEqual([]);
+    // The reversal card opens above the lines as soon as its state is loaded. Scrolling before that is lost: the card
+    // pushes the line out of view again.
+    await expect(page.getByTestId('credit-note-reversal')).toBeVisible();
     await testInfo.attach('credit-note-detail-lines-amounts-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
 
-    // The six-column table scrolls inside its wrapper at 375px: capture the credited line scrolled to both ends.
     await row.scrollIntoViewIfNeeded();
-    const scrollWrapper = (end: boolean) =>
-      row.evaluate((el, toEnd) => {
-        for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) {
-          if (node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX !== 'visible') {
-            node.scrollLeft = toEnd ? node.scrollWidth : 0;
-            return;
-          }
-        }
-      }, end);
-    await scrollWrapper(false);
-    await testInfo.attach('credit-note-detail-lines-table-start-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-    await scrollWrapper(true);
-    await expect(row.getByText('222,50')).toBeInViewport();
-    await testInfo.attach('credit-note-detail-lines-table-amount-de-375', {
+    await expect(row.getByText('222,50')).toBeInViewport({ ratio: 1 });
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-detail-line-net-amount-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
