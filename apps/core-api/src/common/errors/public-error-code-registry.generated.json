@@ -1691,6 +1691,10 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_VALIDATION_FAILED": {
       "public": true,
       "params": []

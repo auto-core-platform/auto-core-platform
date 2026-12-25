@@ -406,6 +406,7 @@
     "E_INVOICE_RELEASE_EVIDENCE_MISSING": "Die Freigabenachweise für die E-Rechnung fehlen oder sind veraltet.",
     "E_INVOICE_REVIEW_REQUIRED": "Bitte zuerst die E-Rechnungspflicht prüfen.",
     "E_INVOICE_SELLER_DATA_INCOMPLETE": "Verkäuferdaten für die E-Rechnung fehlen. Bitte in den Finanzeinstellungen prüfen.",
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": "E-Rechnung ist Pflicht. Mit Inzahlungnahme noch nicht möglich.",
     "E_INVOICE_VALIDATION_FAILED": "E-Rechnung hat die Prüfung nicht bestanden. Nichts wurde ausgestellt.",
     "E_INVOICE_VALIDATOR_UNAVAILABLE": "E-Rechnungsprüfung nicht erreichbar. Bitte später erneut versuchen.",
     "E_RECEIPT_NOT_FOUND": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",

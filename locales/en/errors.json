@@ -406,6 +406,7 @@
     "E_INVOICE_RELEASE_EVIDENCE_MISSING": "The release checks for e-invoicing are missing or outdated.",
     "E_INVOICE_REVIEW_REQUIRED": "Please check the e-invoicing obligation first.",
     "E_INVOICE_SELLER_DATA_INCOMPLETE": "Seller details for the e-invoice are missing. Check the finance settings.",
+    "E_INVOICE_TRADE_IN_UNSUPPORTED": "E-invoice required. A trade-in cannot be included yet.",
     "E_INVOICE_VALIDATION_FAILED": "The e-invoice did not pass the check. Nothing was issued.",
     "E_INVOICE_VALIDATOR_UNAVAILABLE": "The e-invoice check is not available. Please try again later.",
     "E_RECEIPT_NOT_FOUND": "Synthetic illustration. No receipt was stored for this receipt id.",

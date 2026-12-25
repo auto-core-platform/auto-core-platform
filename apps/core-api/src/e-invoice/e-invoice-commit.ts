@@ -131,6 +131,7 @@ export async function openEInvoiceCommit(
   const structured = await assertEInvoiceIssuanceAllowed(tx, {
     ...gate,
     structuredInvoice: true,
+    hasTradeIn: Boolean(prepared.snapshot.in_kind_offset),
   });
   if (!structured && !preflight) {
     return { seal: () => prepared.snapshot, persist: () => Promise.resolve() };
