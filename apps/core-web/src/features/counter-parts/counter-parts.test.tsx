@@ -232,10 +232,11 @@ describe('counter demand and pickups (AUT-4512)', () => {
     i18n.removeResourceBundle('de', 'finance')
     state.demand = [demandLine]
     show(<CounterDemandSection />)
-    expect(await screen.findByText(/2 Stk\./)).toBeTruthy()
+    expect((await screen.findByText(/2 Stk\./)).textContent).toBe('2 Stk. · Erika Musterfrau · SO-2026-0001')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Wischerblatt auswählen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
-    expect(await within(screen.getByRole('dialog')).findByRole('combobox', { name: 'Lieferant' })).toBeTruthy()
+    const vendor = await within(screen.getByRole('dialog')).findByRole('combobox', { name: 'Lieferant' })
+    expect(vendor.textContent).toBe('Teile Müller')
   })
 
   it('WHEN no customer line is short THEN the section is absent', () => {
