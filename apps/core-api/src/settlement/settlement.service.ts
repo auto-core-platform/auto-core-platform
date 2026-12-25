@@ -131,6 +131,8 @@ export class SettlementService {
               PaymentMethod.PURCHASE_OFFSET,
             ],
           },
+          // AUT-4444: a deposit credited at issue is history, never the invoice's payment.
+          vehicle_deposits: { none: {} },
           ...filter,
         },
         orderBy: { createdAt: 'desc' },
@@ -188,6 +190,7 @@ export class SettlementService {
           transfer_reference: true,
           reversal_reason: true,
           createdAt: true,
+          vehicle_deposits: { select: { id: true }, take: 1 },
           write_off: {
             select: {
               id: true,
@@ -315,9 +318,11 @@ export class SettlementService {
 
     assertSettlementInvoiceSlice(invoice, legalEntity);
 
+    // AUT-4488: the TSE register takes no payment until it can sign one (AUT-4489).
     if (
       legalEntity.rksv_mode === RksvMode.OFF ||
-      legalEntity.rksv_mode === RksvMode.UNKNOWN
+      legalEntity.rksv_mode === RksvMode.UNKNOWN ||
+      legalEntity.rksv_mode === RksvMode.REQUIRED_ACP_TSE
     ) {
       throw new UnprocessableEntityException({
         code: SETTLEMENT_ERROR_CODES.FISCAL_PATH_DISABLED,

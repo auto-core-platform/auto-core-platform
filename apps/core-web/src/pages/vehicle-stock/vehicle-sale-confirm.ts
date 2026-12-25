@@ -21,7 +21,7 @@ export type VehicleSaleConfirmInput = {
   buyerIsConsumer: boolean
   garantieMonths: number | null
   tradeIn: TradeInSummary | null
-  /** Deposit paid on the reservation: listed with the rest, and warned about as the invoice does not show it. */
+  /** Deposit paid on the reservation: listed with the rest; the invoice credits it. */
   deposit?: SaleDeposit | null
   /** An open recall or campaign: the confirmation warns, it does not block. */
   openNotices?: readonly Pick<VehicleNotice, 'type' | 'title' | 'external_ref'>[]
@@ -51,8 +51,8 @@ function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null 
   return deposit.rest === null ? [amount] : [amount, t('sale.deposit.rest', { amount: formatCurrency(deposit.rest) })]
 }
 
-function depositWarnings(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
-  return deposit ? [t('sale.deposit.notOnInvoice')] : []
+function depositNotes(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
+  return deposit ? [t('sale.deposit.creditedOnInvoice')] : []
 }
 
 /** The price, positions, buyer and trade-in of that summary, sent with the invoice request so the server can compare. */
@@ -98,7 +98,7 @@ export function buildVehicleSaleConfirmSummary(
     }`,
     `${t('sale.handoverDate')}: ${input.handoverDate ? formatIsoDateOnly(input.handoverDate) : none}`,
   ]
-  lines.push(...depositWarnings(t, input.deposit))
+  lines.push(...depositNotes(t, input.deposit))
   lines.push(...supplyDateWarnings(t, input.handoverDate, input.invoiceDay))
   if (vehicle && !vehicle.first_registration_date) lines.push(t('sale.confirm.missingFirstRegistration'))
   for (const notice of input.openNotices ?? []) {

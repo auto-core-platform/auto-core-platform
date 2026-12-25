@@ -5,6 +5,7 @@ import {
   createAccountingExportCloseMonthAction,
   createAccountingExportCreateAction,
   createAccountingExportReadinessEmptyActions,
+  createNotExportedActions,
   createSetCreditorAccountAction,
 } from '../accounting-export-readiness-actions'
 import { createBankReconciliationActions } from '../bank-reconciliation-actions'
@@ -24,6 +25,7 @@ import {
   createLegacyOpenItemsExportAction,
 } from '../legacy-open-item-actions'
 import { createPaymentJournalExportAction } from '../payment-journal-actions'
+import { createVehicleDepositPayBackAction } from '../vehicle-deposit-actions'
 import { createReceivablesExportAction } from '../receivables-actions'
 import { createRevenueExportAction } from '../revenue-actions'
 
@@ -34,6 +36,7 @@ export const registeredFinanceActions = () => [
   createAccountingExportCloseMonthAction(t),
   createAccountingExportCreateAction(t),
   ...Object.values(createAccountingExportReadinessEmptyActions(t)),
+  ...Object.values(createNotExportedActions(t)),
   ...createBankReconciliationActions(t),
   ...Object.values(createCreditNoteDraftActions(t)),
   ...Object.values(createCreditNoteListActions(t)),
@@ -45,6 +48,7 @@ export const registeredFinanceActions = () => [
   createLegacyOpenItemsCloseAction(t),
   createLegacyOpenItemsExportAction(t),
   createPaymentJournalExportAction(t),
+  createVehicleDepositPayBackAction(t),
   createReceivablesExportAction(t),
   createRevenueExportAction(t),
   createSetCreditorAccountAction(t),

@@ -692,6 +692,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(screen.getByText('„Ölwechsel“ als Gebühr hinzufügen')).toBeInTheDocument()
 
     fireEvent.click(screen.getByText('„Ölwechsel“ als Arbeit hinzufügen'))
+    fireEvent.change(screen.getByLabelText(tle.newRateAria), { target: { value: '96' } })
     fireEvent.click(screen.getByRole('button', { name: tle.add }))
 
     expect(onLineItemsChange).toHaveBeenCalledTimes(1)

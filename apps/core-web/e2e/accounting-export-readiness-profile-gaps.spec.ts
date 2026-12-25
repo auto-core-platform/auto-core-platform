@@ -40,7 +40,7 @@ const GAPS = [
 async function installMocks(page: Page) {
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await ensureDefaultScopeContextHandshake(page);
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/finance/accounting-export-not-exported']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>

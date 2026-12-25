@@ -24,6 +24,10 @@
       "body": "the work on your vehicle {{vehicleLabel}} is complete. You may pick up your vehicle from us.",
       "footer": "This email relates to your order no. {{orderNumber}}."
     },
+    "salesPickup": {
+      "subject": "Your parts are ready for pickup ({{orderNumber}})",
+      "body": "the parts of your order no. {{orderNumber}} have arrived. You can collect them from us."
+    },
     "tyreDisposalConfirmation": {
       "subject": "Disposal of your wheels: {{setLabel}}",
       "body": "On {{consentDate}} you told us that we may dispose of your wheels {{setLabel}}. We will do so from {{disposalDate}}.",

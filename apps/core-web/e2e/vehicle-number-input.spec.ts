@@ -296,6 +296,7 @@ test.describe('Vehicle reservation deposit (AUT-3570)', () => {
     await shot(page, testInfo, 'aut3570-reservation-unclear-deposit-de-375');
 
     await type(deposit, '1.500');
+    await dialog.getByRole('radio', { name: reservation.methods.CASH }).check();
     await expectWheelAndArrowsIgnored(page, deposit, '1.500,00');
     await shot(page, testInfo, 'aut3570-reservation-deposit-formatted-de-375');
     await dialog.getByRole('button', { name: reservation.save }).click();

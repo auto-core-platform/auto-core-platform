@@ -303,6 +303,27 @@
       "serverConfirmedReason": "Reserving books stock for the job and shrinks the free quantity of the bin. The server checks the free stock again, so the line only leaves the queue after it answers."
     },
     {
+      "operationId": "counter-parts.order",
+      "owningHook": "useCreateCounterOrder",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server recomputes the shortage under a lock and creates the supplier order with its number; the client cannot predict either."
+    },
+    {
+      "operationId": "counter-parts.pickup-email",
+      "owningHook": "useSendPickupEmail",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The e-mail to the customer is queued once by the server; the screen must not claim it before the server accepted it."
+    },
+    {
+      "operationId": "counter-parts.decide-cancellation",
+      "owningHook": "useDecideCancellation",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The decision can cancel or delete a supplier order and the server refuses it for goods that arrived."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",
@@ -1399,6 +1420,13 @@
       "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
     },
     {
+      "operationId": "settings.cashRegister.create",
+      "owningHook": "useCreateCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server assigns the serial number and refuses taken names and sites without ACP with TSE; the dialog stays open until the response."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",
@@ -1588,6 +1616,13 @@
       "serverConfirmedReason": "The server chains pending audit entries and returns the verified chain result; the page shows it only after the response."
     },
     {
+      "operationId": "finance.receivables.deposit.payBack",
+      "owningHook": "usePayBackVehicleDeposit",
+      "sourceFile": "api/receivables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Paying back is money leaving the dealer. The server checks role, site and that the deposit is still kept as credit; the list changes only after the server confirmed it."
+    },
+    {
       "operationId": "invoice.transfer.record",
       "owningHook": "useRecordTransferPayment",
       "sourceFile": "api/useTransferPayments.ts",
@@ -1726,6 +1761,13 @@
       "sourceFile": "api/import-snapshot-restore.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
+    },
+    {
+      "operationId": "accountingExport.notExported.setMark",
+      "owningHook": "useSetNotExportedMark",
+      "sourceFile": "api/useAccountingExportNotExported.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
     }
   ]
 }

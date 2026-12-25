@@ -10,6 +10,7 @@ function createMockClient(
   overrides: Partial<{
     invoices: unknown[];
     legacyDocuments: unknown[];
+    keptDeposits: unknown[];
     vehicles: unknown[];
     workshopOrders: unknown[];
     salesOrders: unknown[];
@@ -27,6 +28,10 @@ function createMockClient(
     },
     legacyDocument: {
       findMany: jest.fn().mockResolvedValue(overrides.legacyDocuments ?? []),
+    },
+    vehicleDeposit: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue(overrides.keptDeposits ?? []),
     },
     vehicle: {
       findMany: jest.fn().mockResolvedValue(overrides.vehicles ?? []),
@@ -172,6 +177,29 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
       OPEN_SALES_ORDER: 2,
       OPEN_WARRANTY_CLAIM: 1,
     });
+  });
+
+  it('blocks on a deposit kept as customer credit (AUT-4444)', async () => {
+    const client = createMockClient({
+      keptDeposits: [{ id: 'd1', amount: new Prisma.Decimal(300) }],
+    });
+
+    const summary = await collectCustomerErasureBlockers(
+      client,
+      tenantId,
+      customerId,
+    );
+
+    expect(summary).toMatchObject({ blocked: true, totalCredit: '300.00' });
+    expect(client.vehicleDeposit.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          status: 'CUSTOMER_CREDIT',
+        },
+      }),
+    );
   });
 
   it('scopes every blocker query to tenant_id', async () => {

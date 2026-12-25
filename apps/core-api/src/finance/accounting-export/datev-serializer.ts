@@ -19,6 +19,7 @@ import {
   assertDatevEncodable,
   encodeDatevCsv,
   formatDatevDateDdMm,
+  formatDatevDateDdMmYyyy,
   formatDatevMoney,
   formatDatevTimestampUtc,
   formatDatevYmd,
@@ -26,6 +27,7 @@ import {
   quoteDatevField,
 } from './datev-csv.util.js';
 import { toDatevBelegfeld1 } from './datev-belegfeld.js';
+import { isDatevSupplyPeriodEnabled } from '../accounting-profile/accounting-profile.serializer-params.js';
 import type {
   AccountingExportBookingRow,
   AccountingExportProfileSnapshot,
@@ -87,7 +89,25 @@ function buildColumnHeaderRow(): string[] {
   return [...DATEV_BUCHUNGSSTAPEL_COLUMN_HEADERS];
 }
 
-function buildDataRow(row: AccountingExportBookingRow): string[] {
+/** AUT-4535: DATEV needs field 116 whenever field 115 is set, so both are written or neither. */
+function writeSupplyPeriod(
+  fields: string[],
+  row: AccountingExportBookingRow,
+): void {
+  if (!row.supplyDate || !row.taxPeriodDate) {
+    return;
+  }
+  fields[DATEV_DATA_COLUMN_INDEX.LEISTUNGSDATUM] = formatDatevDateDdMmYyyy(
+    row.supplyDate,
+  );
+  fields[DATEV_DATA_COLUMN_INDEX.DATUM_ZUORD_STEUERPERIODE] =
+    formatDatevDateDdMmYyyy(row.taxPeriodDate);
+}
+
+function buildDataRow(
+  row: AccountingExportBookingRow,
+  withSupplyPeriod: boolean,
+): string[] {
   const fields = Array.from(
     { length: DATEV_BUCHUNGSSTAPEL_COLUMN_COUNT },
     () => '',
@@ -114,6 +134,9 @@ function buildDataRow(row: AccountingExportBookingRow): string[] {
   fields[DATEV_DATA_COLUMN_INDEX.BUCHUNGSTEXT] = quoteDatevField(
     row.bookingText,
   );
+  if (withSupplyPeriod) {
+    writeSupplyPeriod(fields, row);
+  }
 
   return fields;
 }
@@ -121,10 +144,15 @@ function buildDataRow(row: AccountingExportBookingRow): string[] {
 export function serializeDatevBuchungsstapel(
   input: DatevSerializerInput,
 ): DatevSerializerResult {
+  const withSupplyPeriod = isDatevSupplyPeriodEnabled(
+    input.profile.serializerParams,
+  );
   const lines = [
     joinDatevRow(buildAdminHeader(input)),
     joinDatevRow(buildColumnHeaderRow()),
-    ...input.rows.map((row) => joinDatevRow(buildDataRow(row))),
+    ...input.rows.map((row) =>
+      joinDatevRow(buildDataRow(row, withSupplyPeriod)),
+    ),
   ];
 
   const csvText = `${lines.join('\r\n')}\r\n`;

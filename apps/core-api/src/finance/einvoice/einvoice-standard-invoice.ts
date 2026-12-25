@@ -135,6 +135,13 @@ export function assertTaxCase({
       'A trade-in taken as part payment cannot be written yet.',
     );
   }
+  // AUT-4444: the same holds for a deposit already received.
+  if (snapshot.deposit_paid) {
+    throw new EInvoiceMappingError(
+      'UNSUPPORTED_PAYMENT',
+      'A deposit already received cannot be written yet.',
+    );
+  }
   if (
     snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME ||
     snapshot.margin !== undefined

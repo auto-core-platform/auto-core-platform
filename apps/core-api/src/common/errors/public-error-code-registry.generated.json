@@ -727,6 +727,14 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ADAPTER_UNKNOWN": {
       "public": true,
       "params": []
@@ -1720,6 +1728,18 @@
       "params": []
     },
     "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_NOT_AVAILABLE_FOR_TAXATION": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_MODE_TAXATION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4725,6 +4745,18 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -4843,6 +4875,22 @@
       ]
     },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_NOT_ORDERABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_EMAIL_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_NOT_READY": {
       "public": true,
       "params": []
     },

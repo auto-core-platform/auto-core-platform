@@ -293,6 +293,12 @@ export class AccountingExportReadinessProfileDto {
       'Every reason the profile cannot produce an export; the same gaps the settings panel shows.',
   })
   gaps!: AccountingExportReadinessProfileGapDto[];
+
+  @ApiProperty({
+    description:
+      'German legal entity whose export writes no date of supply or tax period (AUT-4535). A hint; it blocks nothing.',
+  })
+  supplyPeriodOff!: boolean;
 }
 
 export class AccountingExportReadinessResponseDto {
