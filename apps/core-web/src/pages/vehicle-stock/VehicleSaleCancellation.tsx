@@ -26,13 +26,16 @@ type Props = {
   onOpenChange: (open: boolean) => void
   draft: VehicleSaleDraft
   tradeInRef: RefObject<VehicleSaleTradeInHandle | null>
-  /** Shows the page afresh from the stored sale. */
+  /** Fetches the stored sale again. */
+  reloadSale: () => Promise<boolean>
+  /** Remounts the page, so that every field shows the sale as it is now. */
   onReload: () => void
 }
 
 /**
- * Waits for saves still running, so that none arrives after the cancellation. Edits still inside the
- * autosave window are dropped with the draft; a refused save does not block cancelling.
+ * Waits for saves still running, so that none arrives after the cancellation. Sale facts still inside
+ * the autosave window are dropped with the draft, a complete trade-in is saved first and removed with
+ * it; a refused save does not block cancelling.
  */
 async function settleSaves({ draft, tradeInRef }: Pick<Props, 'draft' | 'tradeInRef'>) {
   await draft.settlePendingSave().catch(() => undefined)
@@ -40,7 +43,7 @@ async function settleSaves({ draft, tradeInRef }: Pick<Props, 'draft' | 'tradeIn
 }
 
 /** Mounted only while the dialog is open, so the reason starts empty each time. */
-function CancelContent({ sale, onOpenChange, onReload, ...saves }: Props & { sale: VehicleSale }) {
+function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: Props & { sale: VehicleSale }) {
   const { t } = useTranslation('vehicleStock')
   const reasonId = useId()
   const reasonHintId = useId()
@@ -64,8 +67,11 @@ function CancelContent({ sale, onOpenChange, onReload, ...saves }: Props & { sal
       finish()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('sale.cancel.failed')))
-      // Invoiced or cancelled meanwhile: the reloaded page shows which.
-      if (getErrorCode(error) === 'VEHICLE_SALE_NOT_DRAFT') finish()
+      // Invoiced or cancelled meanwhile: fetch the sale first, the cached one still says draft.
+      if (getErrorCode(error) === 'VEHICLE_SALE_NOT_DRAFT') {
+        await reloadSale()
+        finish()
+      }
       setSubmitting(false)
     }
   }

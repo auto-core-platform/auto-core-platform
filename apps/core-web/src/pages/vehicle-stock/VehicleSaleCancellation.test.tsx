@@ -30,6 +30,8 @@ const draftSale = {
   reservation_deposit: '1000.00',
 } as unknown as VehicleSale
 
+const reloadSale = vi.fn()
+
 function renderCancellation(sale: VehicleSale | undefined, open = true) {
   return render(
     <VehicleSaleCancellation
@@ -38,6 +40,7 @@ function renderCancellation(sale: VehicleSale | undefined, open = true) {
       onOpenChange={onOpenChange}
       draft={{ settlePendingSave } as unknown as VehicleSaleDraft}
       tradeInRef={{ current: { flush: flushTradeIn, unsaved: vi.fn() } }}
+      reloadSale={reloadSale}
       onReload={onReload}
     />,
   )
@@ -54,6 +57,7 @@ async function submit() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  reloadSale.mockResolvedValue(true)
   cancelSale.mockResolvedValue({})
   settlePendingSave.mockResolvedValue(undefined)
   flushTradeIn.mockResolvedValue(undefined)
@@ -117,7 +121,7 @@ describe('VehicleSaleCancellation', () => {
 
     await submit()
 
-    expect(toast.error).toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith(de.failed)
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(screen.getByLabelText(de.reasonLabel)).toHaveValue('Storno')
   })
@@ -130,6 +134,7 @@ describe('VehicleSaleCancellation', () => {
 
     await submit()
 
+    expect(reloadSale).toHaveBeenCalledBefore(onReload)
     expect(onReload).toHaveBeenCalledTimes(1)
   })
 

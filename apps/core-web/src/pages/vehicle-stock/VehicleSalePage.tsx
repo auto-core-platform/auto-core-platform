@@ -312,6 +312,7 @@ function VehicleSaleView({
         onOpenChange={cancelDialog.setOpen}
         draft={draft}
         tradeInRef={tradeInRef}
+        reloadSale={reloadSale}
         onReload={onRefresh}
       />
 
