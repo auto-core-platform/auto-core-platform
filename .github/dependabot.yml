@@ -25,6 +25,8 @@ updates:
       ui-libraries:
         patterns:
           - "@radix-ui/*"
+          # The umbrella package pins exact @radix-ui versions: apart, npm installs every shared primitive twice.
+          - "radix-ui"
           - "lucide-react"
           - "clsx"
         update-types:
