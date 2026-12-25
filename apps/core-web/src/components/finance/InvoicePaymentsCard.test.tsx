@@ -89,6 +89,19 @@ describe('InvoicePaymentsCard (AUT-2633)', () => {
   })
 })
 
+describe('trade-in part payment in the payments card (AUT-3583)', () => {
+  it('lists the trade-in with its amount and no reversal, next to the open rest', () => {
+    card(
+      withPayments([manual({ id: 't1', method: 'TRADE_IN_OFFSET', amount: '7500.00', manual: false, reference: null })], '12500.00'),
+      'FINALIZED',
+    )
+    const [row] = screen.getAllByTestId('invoice-payment-row')
+    expect(within(row).getByText(deFinance.settlement.payments.sourceTradeIn)).toBeInTheDocument()
+    expect(within(row).getByText(/7\.500,00/)).toBeInTheDocument()
+    expect(screen.queryByTestId('reverse-transfer')).not.toBeInTheDocument()
+  })
+})
+
 describe('manual transfer in the payments card (AUT-2640)', () => {
   it('shows the source "Überweisung (manuell)" and the reversal reason of a reversed transfer', () => {
     card(withPayments([manual({ status: 'REVERSED', reversalReason: 'Falscher Betrag' })]), 'PAID')

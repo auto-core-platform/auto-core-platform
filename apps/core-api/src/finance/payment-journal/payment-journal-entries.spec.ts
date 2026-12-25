@@ -89,6 +89,20 @@ describe('payment journal entries', () => {
   });
 });
 
+describe('payment journal and trade-ins (AUT-3583)', () => {
+  it('counts a trade-in as an offset, never as money received', () => {
+    const tradeIn = source({
+      id: 'p2',
+      method: PaymentMethod.TRADE_IN_OFFSET,
+      amount: new Prisma.Decimal('7500.00'),
+    });
+    const [totals] = journalTotals(journalEntries([source(), tradeIn], march));
+
+    expect(totals.total.toFixed(2)).toBe('10.00');
+    expect(totals.offset.toFixed(2)).toBe('7500.00');
+  });
+});
+
 describe('payment journal CSV', () => {
   it('writes German dates, decimal commas and neutralizes formulas', () => {
     const csv = paymentJournalCsv([

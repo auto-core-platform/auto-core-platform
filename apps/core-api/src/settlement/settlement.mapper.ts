@@ -207,6 +207,9 @@ function historyDate(row: PaymentHistoryRow): string | null {
     row.transfer_date ??
     row.external_receipt_date;
   if (date) return date.toISOString().slice(0, 10);
+  if (row.method === PaymentMethod.TRADE_IN_OFFSET) {
+    return viennaToday(row.createdAt);
+  }
   return row.fiscal_receipts.length ? viennaToday(row.createdAt) : null;
 }
 

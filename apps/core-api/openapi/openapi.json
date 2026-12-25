@@ -54001,7 +54001,8 @@
           "CARD",
           "BANK_TRANSFER",
           "CREDIT_REFUND",
-          "CREDIT_OFFSET"
+          "CREDIT_OFFSET",
+          "TRADE_IN_OFFSET"
         ]
       },
       "PaymentJournalRowDto": {

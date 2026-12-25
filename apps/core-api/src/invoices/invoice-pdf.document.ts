@@ -31,7 +31,10 @@ import {
   resolveMarginSchemeLegalNote,
   type FormatDate,
 } from './invoice-pdf.layout.js';
-import type { InvoiceSnapshot } from './invoice-snapshot.js';
+import {
+  amountDueAfterOffset,
+  type InvoiceSnapshot,
+} from './invoice-snapshot.js';
 import { INVOICE_BRANDED_TEMPLATE_VERSION } from './invoice-snapshot-v2.js';
 
 export type InvoiceDocumentOptions = {
@@ -327,6 +330,27 @@ function taxBreakdownBlocks({ snapshot, copy, numbers }: Parts): TypstBlock[] {
   ];
 }
 
+/** AUT-3583: the trade-in taken as part payment and what is left to pay. */
+function tradeInRows({ snapshot, copy, numbers }: Parts) {
+  const offset = snapshot.in_kind_offset;
+  if (!offset) return [];
+  return [
+    field(
+      `${copy.t('invoice.tradeInCreditLabel')}: ${offset.description}`,
+      numbers.formatAmount(`-${offset.amount}`),
+    ),
+    {
+      ...field(
+        copy.t('invoice.amountDueLabel'),
+        numbers.formatAmount(
+          amountDueAfterOffset(snapshot.total_gross, offset.amount),
+        ),
+      ),
+      strong: true,
+    },
+  ];
+}
+
 /** Margin scheme shows the gross amount and the legal note only, never net or tax. */
 function totalsBlocks(parts: Parts): TypstBlock[] {
   const { snapshot, copy, numbers } = parts;
@@ -342,7 +366,7 @@ function totalsBlocks(parts: Parts): TypstBlock[] {
       {
         type: 'keep',
         blocks: [
-          { type: 'totals', rows: [gross] },
+          { type: 'totals', rows: [gross, ...tradeInRows(parts)] },
           { type: 'gap', mm: 3 },
           {
             type: 'text',

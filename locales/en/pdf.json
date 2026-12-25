@@ -72,6 +72,8 @@
     "taxLabel": "VAT",
     "roundingLabel": "Rounding",
     "grossLabel": "Gross",
+    "tradeInCreditLabel": "Trade-in credit",
+    "amountDueLabel": "Amount due",
     "taxBreakdownTitle": "VAT breakdown",
     "taxRateRow": "{{rate}}% VAT (net {{net}})",
     "notesTitle": "Notes",

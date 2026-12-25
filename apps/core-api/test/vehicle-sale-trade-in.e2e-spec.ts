@@ -159,7 +159,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
       });
   }
 
-  it('nets the trade-in allowance onto a finalized margin invoice and audits it', async () => {
+  it('AUT-3583: bills the full price and books the trade-in as part payment', async () => {
     const vehicleId = await receiveStockVehicle(soldVin('0001'), 10000);
     const saleId = await createDraftSale(vehicleId, 20000);
 
@@ -181,44 +181,65 @@ describe('Vehicle sale trade-in (e2e)', () => {
       .expect(201);
     const invoiceId = finalized.body.invoice.id as string;
 
-    // Cash billed after the allowance; margin VAT stays on the full sale price (20000 - 10000 cost).
-    expect(Number(finalized.body.invoice.total_gross)).toBe(5000);
+    // Full price on the invoice, net + VAT = gross; margin VAT on 20000 - 10000 cost.
+    expect(Number(finalized.body.invoice.total_gross)).toBe(20000);
     expect(Number(finalized.body.invoice.total_tax)).toBeCloseTo(1666.67, 2);
     expect(Number(finalized.body.invoice.total_net)).toBeCloseTo(18333.33, 2);
+    expect(finalized.body.invoice.status).toBe('FINALIZED');
 
     const items = await prisma.invoiceItem.findMany({
       where: { invoice_id: invoiceId },
     });
-    expect(items).toHaveLength(2);
-    const vehicleLine = items.find((item) => item.line_total?.gt(0));
-    const tradeInLine = items.find((item) => item.line_total?.lt(0));
-    expect(vehicleLine?.line_total?.toFixed(2)).toBe('20000.00');
-    expect(tradeInLine?.line_total?.toFixed(2)).toBe('-15000.00');
-    expect(tradeInLine?.description).toBe(
-      `Trade-in 2016 Skoda Octavia VIN ${TRADE_IN_VIN}`,
-    );
-    // AUT-2595: without a configured default group the lines carry no fixed English group name.
-    expect(
-      items.every(
-        (item) =>
-          item.revenue_group_name === null && item.revenue_group_id === null,
-      ),
-    ).toBe(true);
+    expect(items).toHaveLength(1);
+    expect(items[0].line_total?.toFixed(2)).toBe('20000.00');
+    // AUT-2595: without a configured default group the line carries no fixed English group name.
+    expect(items[0].revenue_group_name).toBeNull();
 
     const invoice = await prisma.invoice.findFirstOrThrow({
       where: { id: invoiceId },
-      select: { snapshot: true, tax_mode: true, total_gross: true },
+      select: { snapshot: true, tax_mode: true },
     });
-    const snapshot = invoice.snapshot as {
-      total_gross: string;
-      items: Array<{ net: string; gross: string }>;
-    };
     expect(invoice.tax_mode).toBe('MARGIN_SCHEME');
-    expect(snapshot.total_gross).toBe('5000.00');
-    expect(snapshot.items.map((item) => item.net).sort()).toEqual([
-      '-15000.00',
-      '20000.00',
+    expect(invoice.snapshot).toMatchObject({
+      total_gross: '20000.00',
+      in_kind_offset: {
+        description: `2016 Skoda Octavia VIN ${TRADE_IN_VIN}`,
+        amount: '15000.00',
+      },
+    });
+
+    // Only the rest is open; the trade-in is listed as a settled, non-money row.
+    const settlement = await request(app.getHttpServer())
+      .get(`/api/invoices/${invoiceId}/settlement`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(settlement.body.outstanding).toBe('5000.00');
+    expect(settlement.body.bankPayments).toEqual([
+      expect.objectContaining({
+        method: 'TRADE_IN_OFFSET',
+        amount: '15000.00',
+        manual: false,
+      }),
     ]);
+
+    // Revenue report and margin report show the same net turnover, the full price less margin VAT.
+    const { date } = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+      select: { date: true },
+    });
+    const day = date.toISOString().slice(0, 10);
+    const report = async (path: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(path)
+          .query({ from: day, to: day })
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200)
+      ).body;
+    const revenue = await report('/api/finance/revenue-report');
+    const margin = await report('/api/vehicle-stock/reports/margin');
+    expect(revenue.totals.net).toBe('18333.33');
+    expect(margin.totals.sale_price_total).toBe('18333.33');
 
     const audits = await prisma.auditLog.findMany({
       where: { entity_type: 'VehicleSale', entity_id: saleId },
@@ -240,6 +261,33 @@ describe('Vehicle sale trade-in (e2e)', () => {
             ?.trade_in_purchase_id === set.body.trade_in_purchase.id,
       ),
     ).toBe(true);
+  });
+
+  it('AUT-3583: marks the invoice paid when the trade-in covers the whole price', async () => {
+    const vehicleId = await receiveStockVehicle(soldVin('0011'), 10000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+    await putTradeIn(saleId, {
+      allowance: 20000,
+      vin: 'TRDNB000000003583',
+    }).expect(200);
+
+    const finalized = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${saleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+
+    expect(Number(finalized.body.invoice.total_gross)).toBe(20000);
+    expect(finalized.body.invoice.status).toBe('PAID');
+    const stored = await prisma.invoice.findFirstOrThrow({
+      where: { id: finalized.body.invoice.id },
+      select: { status: true },
+    });
+    expect(stored.status).toBe('PAID');
+    const offset = await prisma.payment.findFirstOrThrow({
+      where: { invoice_id: finalized.body.invoice.id },
+      select: { bank_reopen_status: true },
+    });
+    expect(offset.bank_reopen_status).toBe('FINALIZED');
   });
 
   it('rejects a zero, negative, over-price or malformed trade-in', async () => {
@@ -341,7 +389,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(lowered.body.code).toBe('TRADE_IN_ALLOWANCE_INVALID');
   });
 
-  it('AUT-2943: a full credit note on a trade-in invoice reverses the trade-in line too', async () => {
+  it('AUT-3583: a full credit note on a trade-in invoice takes back the full price', async () => {
     const vehicleId = await receiveStockVehicle(soldVin('0006'), 10000);
     const saleId = await createDraftSale(vehicleId, 20000);
     await putTradeIn(saleId, { allowance: 15000 }).expect(200);
@@ -363,13 +411,10 @@ describe('Vehicle sale trade-in (e2e)', () => {
         mode: 'FULL',
       })
       .expect(201);
-    // Amount due of the sale: price 20000 minus allowance 15000.
-    expect(credit.body.totalGross).toBe('5000.00');
-    const tradeInLine = credit.body.items.find(
-      (item: { snapshot: { net: string } }) => Number(item.snapshot.net) < 0,
-    );
-    expect(tradeInLine).toBeDefined();
-    expect(Number(tradeInLine.snapshot.gross)).toBe(-15000);
+    // The sale is undone at its price; the trade-in part payment stays booked (the car was received).
+    expect(credit.body.totalGross).toBe('20000.00');
+    expect(credit.body.items).toHaveLength(1);
+    expect(Number(credit.body.items[0].snapshot.gross)).toBe(20000);
   });
 
   it("hides another tenant's sale from the trade-in endpoints", async () => {

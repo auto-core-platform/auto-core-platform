@@ -6,7 +6,7 @@ import {
   assertValidTradeInAllowance,
   buildMarginSaleInvoiceLines,
   netAmountDue,
-  tradeInLineDescription,
+  tradeInOffset,
 } from './vehicle-trade-in.js';
 
 const d = (value: string) => new Prisma.Decimal(value);
@@ -103,62 +103,31 @@ describe('vehicle-trade-in', () => {
       revenueGroup: { id: 7, name: 'Fahrzeug Differenz' },
     };
 
-    it('emits only the vehicle line without a trade-in', () => {
-      const lines = buildMarginSaleInvoiceLines({ ...base, tradeIn: null });
+    it('bills one line at the full sale price, trade-in or not', () => {
+      const lines = buildMarginSaleInvoiceLines(base);
 
       expect(lines).toHaveLength(1);
       expect(lines[0].line_total.toFixed(2)).toBe('20000.00');
       expect(lines[0].unit_price.toFixed(2)).toBe('20000.00');
-    });
-
-    it('adds a negative trade-in credit line so the lines sum to the amount due', () => {
-      const lines = buildMarginSaleInvoiceLines({
-        ...base,
-        tradeIn: {
-          description: 'Trade-in 2016 Skoda Octavia VIN TRADEIN00000000001',
-          allowance: d('15000.00'),
-        },
-      });
-
-      expect(lines).toHaveLength(2);
-      expect(lines[1].description).toBe(
-        'Trade-in 2016 Skoda Octavia VIN TRADEIN00000000001',
-      );
-      expect(lines[1].unit_price.toFixed(2)).toBe('-15000.00');
-      expect(lines[1].line_total.toFixed(2)).toBe('-15000.00');
-      expect(lines[1].quantity.toFixed(3)).toBe('1.000');
-
-      const total = lines.reduce(
-        (sum, line) => sum.add(line.line_total),
-        new Prisma.Decimal(0),
-      );
-      expect(total.toFixed(2)).toBe('5000.00');
-    });
-
-    it('keeps every line in the same margin revenue group and tax rate', () => {
-      const lines = buildMarginSaleInvoiceLines({
-        ...base,
-        tradeIn: { description: 'Trade-in', allowance: d('1000') },
-      });
-
-      for (const line of lines) {
-        expect(line.revenue_group_name).toBe('Fahrzeug Differenz');
-        expect(line.revenue_group_id).toBe(7);
-        expect(line.tax_rate.toFixed(2)).toBe('20.00');
-      }
+      expect(lines[0].revenue_group_id).toBe(7);
+      expect(lines[0].tax_rate.toFixed(2)).toBe('20.00');
     });
   });
 
-  describe('tradeInLineDescription', () => {
-    it('describes the trade-in vehicle identity on the invoice line', () => {
+  describe('tradeInOffset', () => {
+    it('AUT-3583: freezes the car only, without an English prefix', () => {
       expect(
-        tradeInLineDescription({
+        tradeInOffset({
           year: 2016,
           make: 'Skoda',
           model: 'Octavia',
-          vin: 'TRADEIN00000000001',
+          vin: 'TRDNB000000000001',
+          purchase_price: d('15000'),
         }),
-      ).toBe('Trade-in 2016 Skoda Octavia VIN TRADEIN00000000001');
+      ).toEqual({
+        description: '2016 Skoda Octavia VIN TRDNB000000000001',
+        amount: d('15000'),
+      });
     });
   });
 });
