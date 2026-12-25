@@ -84,7 +84,11 @@ describe('planPriceImport', () => {
     );
 
     expect(plan.issues).toEqual([
-      expect.objectContaining({ file: 'parts_price_rules', row: 2, reason: code }),
+      expect.objectContaining({
+        file: 'parts_price_rules',
+        row: 2,
+        reason: code,
+      }),
     ]);
     expect([...plan.rules.values()].flat()).toEqual([]);
   });
@@ -133,4 +137,58 @@ describe('planPriceImport', () => {
       'UNKNOWN_PART',
     ]);
   });
+
+  it('leaves the default group alone when the cell is empty (AUT-4354)', () => {
+    const plan = planPriceImport(
+      tables({
+        parts_price_groups: csv('external_id;code;name', 'g1;B;Trade'),
+      }),
+      refs(),
+      TODAY,
+    );
+
+    expect(plan.groups).toEqual([
+      expect.objectContaining({ code: 'B', isDefault: null }),
+    ]);
+  });
+
+  it('reports a second default group as a row error', () => {
+    const plan = planPriceImport(
+      tables({
+        parts_price_groups: csv(
+          'external_id;code;name;is_default',
+          'g1;A;Retail;ja',
+          'g2;B;Trade;ja',
+        ),
+      }),
+      refs(),
+      TODAY,
+    );
+
+    expect(plan.issues).toEqual([
+      expect.objectContaining({ row: 3, reason: 'DUPLICATE' }),
+    ]);
+  });
+
+  it.each(['0', '0,001', '100000000'])(
+    'reports the list price %s as an invalid number',
+    (price) => {
+      const plan = planPriceImport(
+        tables({
+          parts_price_lists: csv('code;name', 'L;List'),
+          parts_price_list_items: csv(
+            'price_list_external_id;part_external_id;price;valid_from',
+            `L;p-1;${price};01.01.2030`,
+          ),
+        }),
+        refs(),
+        TODAY,
+      );
+
+      expect(plan.listPrices).toEqual([]);
+      expect(plan.issues).toEqual([
+        expect.objectContaining({ reason: 'INVALID_NUMBER' }),
+      ]);
+    },
+  );
 });

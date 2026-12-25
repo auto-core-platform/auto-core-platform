@@ -40,6 +40,13 @@ describe('price rule form', () => {
     ])
   })
 
+  it.each(['SALES_PRICE', 'COST'] as const)('sends and keeps a price range on %s', (rangeBasis) => {
+    const payload = rulesToPayload([named('x', { rangeBasis, rangeMin: '10', rangeMax: '99,5' })])
+
+    expect(payload?.[0]).toMatchObject({ range_basis: rangeBasis, range_min: 10, range_max: 99.5 })
+    expect(ruleToForm(payload![0])).toMatchObject({ rangeBasis, rangeMin: '10', rangeMax: '99.5' })
+  })
+
   it('moves a rule and leaves the ends where they are', () => {
     const rules = [named('a'), named('b')]
 

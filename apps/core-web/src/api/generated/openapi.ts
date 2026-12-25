@@ -15507,6 +15507,9 @@ export interface components {
             tax_rate: number;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             line_discount_value?: string | null;
+            price_source?: components["schemas"]["PriceSource"] | null;
+            price_group_code?: string | null;
+            price_rule_name?: string | null;
             line_total?: string | null;
             /**
              * @description Line net after line and global discount, rounded half-up. The lines add up to total_net.
@@ -18264,6 +18267,7 @@ export interface components {
             line_discount_value?: string | null;
             price_source?: components["schemas"]["PriceSource"] | null;
             price_group_code?: string | null;
+            price_rule_name?: string | null;
             /**
              * @description Picked quantity still reserved on the pick location.
              * @example 0.000
@@ -19579,6 +19583,8 @@ export interface components {
             priceSource?: components["schemas"]["PriceSource"];
             /** @description Code of the parts price group that set the price. */
             priceGroupCode?: string | null;
+            /** @description Name of the rule that set the price; absent without one. */
+            priceRuleName?: string;
             /** @description Set when the unit price is above 0 but below the purchase price (AUT-4066). */
             belowCost?: boolean;
             grossUnitPrice?: number | null;

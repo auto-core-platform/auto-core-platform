@@ -78,6 +78,9 @@ export class SalesOrderItemResponseDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   price_group_code?: string | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  price_rule_name?: string | null;
+
   @ApiProperty({
     type: String,
     required: false,

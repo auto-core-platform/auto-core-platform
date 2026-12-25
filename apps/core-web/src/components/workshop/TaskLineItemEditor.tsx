@@ -121,6 +121,7 @@ export interface TaskLineItem {
   lineDiscountPercent?: number
   priceSource?: PriceSource
   priceGroupCode?: string | null
+  priceRuleName?: string
 }
 
 export interface TaskLineItemEditorProps {
@@ -500,7 +501,10 @@ function LinePriceDetails({
   const percent = item.lineDiscountPercent ?? 0
   return (
     <>
-      <PriceNote groupCode={item.priceSource === 'MANUAL' ? null : item.priceGroupCode} />
+      <PriceNote
+        groupCode={item.priceSource === 'MANUAL' ? null : item.priceGroupCode}
+        ruleName={item.priceRuleName}
+      />
       {!readOnly && <LineDiscountField value={percent} lineName={lineName(item)} onCommit={onDiscount} />}
       {readOnly && percent > 0 && (
         <p className="text-xs text-muted-foreground">{t('taskLineEditor.discountValue', { percent })}</p>

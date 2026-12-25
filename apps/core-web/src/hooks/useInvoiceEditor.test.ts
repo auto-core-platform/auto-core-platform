@@ -104,3 +104,20 @@ describe('useInvoiceEditor price agreed incl. VAT (AUT-3985)', () => {
         expect(result.current.totals.total).toBeCloseTo(total, 2)
     })
 })
+
+describe('useInvoiceEditor typed price (AUT-4354)', () => {
+  const priced = (price_source: 'GROUP_RULE' | 'MANUAL') => {
+    const hook = validEditor()
+    act(() => hook.result.current.updateItem(0, { unit_price: 50, price_source, line_discount_type: 'PERCENTAGE', line_discount_value: 10 }))
+    act(() => hook.result.current.updateItem(0, { unit_price: 40 }))
+    return hook.result.current.items[0]
+  }
+
+  it('replaces the price group together with its discount', () => {
+    expect(priced('GROUP_RULE')).toMatchObject({ price_source: 'MANUAL', line_discount_value: null })
+  })
+
+  it('keeps a discount on a line that was manual already', () => {
+    expect(priced('MANUAL')).toMatchObject({ unit_price: 40, line_discount_value: 10 })
+  })
+})

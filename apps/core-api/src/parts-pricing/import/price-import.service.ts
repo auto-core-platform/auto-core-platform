@@ -64,6 +64,24 @@ async function upsertByCode(
   return ids;
 }
 
+const BATCH_SIZE = 1000;
+
+function batches<T>(rows: readonly T[]): T[][] {
+  return Array.from({ length: Math.ceil(rows.length / BATCH_SIZE) }, (_, i) =>
+    rows.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE),
+  );
+}
+
+function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = groups.get(keyOf(row));
+    if (group) group.push(row);
+    else groups.set(keyOf(row), [row]);
+  }
+  return [...groups.values()];
+}
+
 const byKey = <T>(rows: { name: string; id: T }[]) =>
   new Map(rows.map((row) => [key(row.name), row.id]));
 
@@ -249,7 +267,10 @@ export class PriceImportService {
       tenantId,
       plan.groups.map(({ code, name, isDefault }) => ({
         code,
-        data: { name, is_default: isDefault },
+        data: {
+          name,
+          ...(isDefault === null ? {} : { is_default: isDefault }),
+        },
       })),
     );
   }
@@ -309,45 +330,88 @@ export class PriceImportService {
       }),
     );
     if (rows.size === 0) return;
-    for (const data of rows.values()) {
-      await tx.partsPriceListItem.deleteMany({
-        where: {
-          tenant_id: tenantId,
-          price_list_id: data.price_list_id,
-          catalog_item_id: data.catalog_item_id,
-          valid_from: data.valid_from,
-        },
-      });
+    const perListAndDay = groupBy(
+      [...rows.values()],
+      (row) => `${row.price_list_id}:${row.valid_from.toISOString()}`,
+    );
+    for (const sameDay of perListAndDay) {
+      for (const batch of batches(sameDay)) {
+        await tx.partsPriceListItem.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            price_list_id: batch[0].price_list_id,
+            valid_from: batch[0].valid_from,
+            catalog_item_id: { in: batch.map((row) => row.catalog_item_id) },
+          },
+        });
+      }
     }
-    await tx.partsPriceListItem.createMany({ data: [...rows.values()] });
+    for (const batch of batches([...rows.values()])) {
+      await tx.partsPriceListItem.createMany({ data: batch });
+    }
   }
 
+  /** One update per target group, not per row. */
   private async writeAssignments(
     tx: Tx,
     tenantId: string,
     plan: PriceImportPlan,
     ids: { partGroups: CodeIds; groups: CodeIds },
   ): Promise<void> {
-    for (const { partId, partGroupCode } of plan.partAssignments) {
-      await tx.catalogItem.updateMany({
-        where: { id: partId, tenant_id: tenantId },
-        data: { parts_group_id: ids.partGroups.get(partGroupCode)! },
-      });
+    const parts = new Map(plan.partAssignments.map((row) => [row.partId, row]));
+    for (const sameGroup of groupBy(
+      [...parts.values()],
+      (r) => r.partGroupCode,
+    )) {
+      for (const batch of batches(sameGroup)) {
+        await tx.catalogItem.updateMany({
+          where: {
+            id: { in: batch.map((row) => row.partId) },
+            tenant_id: tenantId,
+          },
+          data: {
+            parts_group_id: ids.partGroups.get(batch[0].partGroupCode)!,
+          },
+        });
+      }
     }
-    for (const row of plan.customerAssignments) {
-      await tx.customer.updateMany({
-        where: { id: row.customerId, tenant_id: tenantId },
-        data: {
-          ...(row.groupCode
-            ? { parts_price_group_id: ids.groups.get(row.groupCode)! }
-            : {}),
-          ...(row.showDiscount === null
-            ? {}
-            : { show_parts_discount: row.showDiscount }),
-        },
-      });
+    for (const sameChange of groupBy(
+      mergedCustomers(plan),
+      (row) => `${row.groupCode}:${row.showDiscount}`,
+    )) {
+      const { groupCode, showDiscount } = sameChange[0];
+      for (const batch of batches(sameChange)) {
+        await tx.customer.updateMany({
+          where: {
+            id: { in: batch.map((row) => row.customerId) },
+            tenant_id: tenantId,
+          },
+          data: {
+            ...(groupCode
+              ? { parts_price_group_id: ids.groups.get(groupCode)! }
+              : {}),
+            ...(showDiscount === null
+              ? {}
+              : { show_parts_discount: showDiscount }),
+          },
+        });
+      }
     }
   }
+}
+
+/** One entry per customer; a later row changes only the cells it fills. */
+function mergedCustomers(plan: PriceImportPlan) {
+  const merged = new Map<string, PriceImportPlan['customerAssignments'][0]>();
+  for (const row of plan.customerAssignments) {
+    const before = merged.get(row.customerId);
+    merged.set(row.customerId, {
+      customerId: row.customerId,
+      groupCode: row.groupCode ?? before?.groupCode ?? null,
+      showDiscount: row.showDiscount ?? before?.showDiscount ?? null,
+    });
+  }
+  return [...merged.values()];
 }
 
 function toResult(

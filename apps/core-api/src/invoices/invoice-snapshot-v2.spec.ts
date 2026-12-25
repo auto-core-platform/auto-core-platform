@@ -191,6 +191,7 @@ describe('buildInvoiceSnapshotV2', () => {
             price_source: null,
             price_group_code: null,
             price_rule_id: null,
+            price_rule_name: null,
             priced_at: null,
             position: 0,
             description: 'Service',

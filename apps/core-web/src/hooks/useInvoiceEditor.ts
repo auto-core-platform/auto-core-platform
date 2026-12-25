@@ -145,11 +145,15 @@ export function useInvoiceEditor() {
                 updates.description !== current.description
             // A typed price is the user's own: the server keeps it instead of pricing the line.
             const typedPrice = updates.unit_price !== undefined && updates.price_source === undefined
+            // The group's discount belongs to the group's price (AUT-4354).
+            const dropGroupDiscount =
+                typedPrice && current.price_source !== undefined && current.price_source !== 'MANUAL' &&
+                updates.unit_price !== current.unit_price
             newItems[index] = {
                 ...current,
                 ...updates,
                 ...(typedPrice && current.price_source ? { price_source: 'MANUAL' as const, price_note: undefined } : {}),
-                ...(loseDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
+                ...(loseDiscount || dropGroupDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
                 ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
             }
             return newItems

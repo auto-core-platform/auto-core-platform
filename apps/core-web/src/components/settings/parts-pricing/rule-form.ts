@@ -12,7 +12,7 @@ export type RuleForm = {
   priceListId: string
   markup: string
   discount: string
-  rangeBasis: '' | 'SALES' | 'COST'
+  rangeBasis: '' | NonNullable<PartsPriceRule['range_basis']>
   rangeMin: string
   rangeMax: string
   validFrom: string
@@ -53,7 +53,7 @@ export function ruleToForm(rule: PartsPriceRule): RuleForm {
     priceListId: text(rule.price_list_id),
     markup: rule.markup_percent ? String(rule.markup_percent) : '',
     discount: rule.discount_percent ? String(rule.discount_percent) : '',
-    rangeBasis: (rule.range_basis ?? '') as RuleForm['rangeBasis'],
+    rangeBasis: rule.range_basis ?? '',
     rangeMin: text(rule.range_min),
     rangeMax: text(rule.range_max),
     validFrom: (rule.valid_from ?? '').slice(0, 10),
@@ -112,7 +112,7 @@ export function rulesToPayload(rules: readonly RuleForm[]): PartsPriceRule[] | n
       range_min: numbers.min ?? null,
       range_max: numbers.max ?? null,
     }
-  }) as PartsPriceRule[]
+  })
 }
 
 /** The list with the rule at `index` moved one place up or down. */

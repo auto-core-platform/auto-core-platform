@@ -261,6 +261,7 @@ describe('Inventory Valuation (e2e)', () => {
               price_source: null,
               price_group_code: null,
               price_rule_id: null,
+              price_rule_name: null,
               priced_at: null,
               line_total: new Decimal(300),
               revenue_group_name: null,

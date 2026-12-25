@@ -118,7 +118,9 @@ describe('resolvePartsPrice (ADR-0056 acceptance cases)', () => {
     expect(out.unitPrice.toFixed(2)).toBe('60.00');
     expect(out.basis).toBe('PRICE_LIST');
     expect(
-      price([list], { listPrices: new Map([['L', d('10.33')]]) }).unitPrice.toFixed(2),
+      price([list], {
+        listPrices: new Map([['L', d('10.33')]]),
+      }).unitPrice.toFixed(2),
     ).toBe('12.40');
   });
 
@@ -160,9 +162,9 @@ describe('resolvePartsPrice (ADR-0056 acceptance cases)', () => {
       source: 'MANUAL',
       ruleId: null,
     });
-    expect(
-      resolvePartsPrice({ ...input, packagePrice: d(75) }).source,
-    ).toBe('PACKAGE');
+    expect(resolvePartsPrice({ ...input, packagePrice: d(75) }).source).toBe(
+      'PACKAGE',
+    );
   });
 
   it('ignores the group on goodwill lines (case 24)', () => {

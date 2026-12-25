@@ -95,6 +95,7 @@ export interface DraftInvoiceLineItemInput {
   price_source?: PriceSource | null;
   price_group_code?: string | null;
   price_rule_id?: string | null;
+  price_rule_name?: string | null;
   priced_at?: Date | null;
   package_group_id?: string | null;
   createdAt?: Date;
@@ -223,6 +224,7 @@ function priceReason(item: DraftInvoiceLineItemInput) {
         price_source: item.price_source,
         price_group_code: item.price_group_code ?? null,
         price_rule_id: item.price_rule_id ?? null,
+        price_rule_name: item.price_rule_name ?? null,
         priced_at: item.priced_at ?? null,
       }
     : {};

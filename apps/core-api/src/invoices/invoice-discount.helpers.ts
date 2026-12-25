@@ -1,3 +1,4 @@
+import { linePriceFields } from '../parts-pricing/parts-pricing.load.js';
 import {
   ConflictException,
   NotFoundException,
@@ -292,6 +293,10 @@ export async function executeUpdateInvoiceDiscounts(
   }
 
   const changedLines = resolvedLines.filter((line) => line.changed);
+  // AUT-4354: an edited discount makes a line a price group had priced manual.
+  const priced = new Set(
+    invoice.items.filter((item) => item.price_source).map((item) => item.id),
+  );
   if (changedLines.length > 0) {
     await chunkedPromiseAll(
       changedLines,
@@ -302,6 +307,7 @@ export async function executeUpdateInvoiceDiscounts(
             line_discount_type: line.lineDiscountType,
             line_discount_value: line.lineDiscountValue,
             line_total: line.lineTotal,
+            ...(priced.has(line.id) ? linePriceFields() : {}),
           },
         });
         if (updatedLine.count !== 1) {

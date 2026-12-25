@@ -41,8 +41,9 @@ describe('sales order part line prices', () => {
   })
 
   it('names the group of a stored line and of a new one, and nothing for a manual price', () => {
-    expect(priceNoteFor({ ...line, order_item_id: 'line-1' }, prices, new Map([['line-1', 'FLEET']]))).toEqual({
+    expect(priceNoteFor({ ...line, order_item_id: 'line-1' }, prices, new Map([['line-1', { groupCode: 'FLEET', ruleName: 'Bremsen' }]]))).toEqual({
       groupCode: 'FLEET',
+      ruleName: 'Bremsen',
     })
     expect(priceNoteFor(line, prices)).toMatchObject({ groupCode: 'WERK', ruleName: 'Alle Teile' })
     expect(priceNoteFor({ ...line, price_source: 'MANUAL' }, prices)).toEqual({})

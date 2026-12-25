@@ -40,6 +40,7 @@ export interface TaskLineItemInput {
   lineDiscountPercent?: number
   priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
   priceGroupCode?: string | null
+  priceRuleName?: string
 }
 
 export function buildUiLineItems(
@@ -67,6 +68,7 @@ export function buildUiLineItems(
     lineDiscountPercent: item.lineDiscountPercent,
     priceSource: item.priceSource,
     priceGroupCode: item.priceGroupCode,
+    priceRuleName: item.priceRuleName,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
 }

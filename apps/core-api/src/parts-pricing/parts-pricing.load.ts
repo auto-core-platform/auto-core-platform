@@ -236,18 +236,23 @@ export type LinePriceFields = {
   price_source: PriceSource;
   price_group_code: string | null;
   price_rule_id: string | null;
+  price_rule_name: string | null;
   priced_at: Date;
 };
 
 /** The reason a line keeps about its price. */
 export function linePriceFields(
-  price?: Pick<ResolvedPartsPrice, 'source' | 'groupCode' | 'ruleId'>,
+  price?: Pick<
+    ResolvedPartsPrice,
+    'source' | 'groupCode' | 'ruleId' | 'ruleName'
+  >,
   now = new Date(),
 ): LinePriceFields {
   return {
     price_source: price?.source ?? 'MANUAL',
     price_group_code: price?.groupCode ?? null,
     price_rule_id: price?.ruleId ?? null,
+    price_rule_name: price?.ruleName ?? null,
     priced_at: now,
   };
 }

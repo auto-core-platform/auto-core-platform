@@ -4726,6 +4726,7 @@ model SalesOrderItem {
   price_source     PriceSource?
   price_group_code String?
   price_rule_id    String?      @db.Uuid
+  price_rule_name  String?
   priced_at        DateTime?
 
   @@unique([tenant_id, id])
@@ -4977,6 +4978,7 @@ model InvoiceItem {
   price_source     PriceSource?
   price_group_code String?
   price_rule_id    String?      @db.Uuid
+  price_rule_name  String?
   priced_at        DateTime?
 
   @@unique([tenant_id, id])
@@ -7128,6 +7130,7 @@ model WorkshopTaskLineItem {
   price_source        PriceSource?
   price_group_code    String?
   price_rule_id       String?       @db.Uuid
+  price_rule_name     String?
   priced_at           DateTime?
 
   @@unique([tenant_id, id])

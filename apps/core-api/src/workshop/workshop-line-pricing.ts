@@ -215,6 +215,7 @@ export function linePriceResponseFields(line: {
   line_discount_value?: Prisma.Decimal | null;
   price_source?: PriceSource | null;
   price_group_code?: string | null;
+  price_rule_name?: string | null;
 }) {
   return {
     ...(line.line_discount_value != null
@@ -224,6 +225,9 @@ export function linePriceResponseFields(line: {
       ? {
           priceSource: line.price_source,
           priceGroupCode: line.price_group_code ?? null,
+          ...(line.price_rule_name
+            ? { priceRuleName: line.price_rule_name }
+            : {}),
         }
       : {}),
   };

@@ -152,7 +152,7 @@ export function RuleFields({
           value={rule.rangeBasis}
           emptyLabel={t('partsPricing.rule.noRange')}
           options={[
-            ['SALES', t('partsPricing.rule.basisSales')],
+            ['SALES_PRICE', t('partsPricing.rule.basisSales')],
             ['COST', t('partsPricing.rule.basisCost')],
           ]}
           onChange={(rangeBasis) => onChange({ rangeBasis: rangeBasis as RuleForm['rangeBasis'] })}

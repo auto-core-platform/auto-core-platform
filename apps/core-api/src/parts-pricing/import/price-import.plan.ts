@@ -42,7 +42,8 @@ export type PlannedRule = Omit<
 export type PriceImportPlan = {
   partGroups: NamedRow[];
   priceLists: NamedRow[];
-  groups: (NamedRow & { isDefault: boolean })[];
+  /** `isDefault` null = the cell was empty: the stored flag stays. */
+  groups: (NamedRow & { isDefault: boolean | null })[];
   /** Group code → its whole new rule list. */
   rules: Map<string, PlannedRule[]>;
   listPrices: {
@@ -120,6 +121,16 @@ function amount(raw: string | undefined): number | null {
   return value;
 }
 
+/** What `DECIMAL(10,2)` takes, above zero: 0 would count as "no list price". */
+function listPrice(raw: string): number {
+  const value = amount(raw)!;
+  const stored = Math.round(value * 100) / 100;
+  if (stored <= 0 || stored > 99_999_999.99) {
+    throw new RowError('INVALID_NUMBER', raw);
+  }
+  return value;
+}
+
 function isoDay(raw: string | undefined): string | null {
   if (!raw) return null;
   const value = toIsoDayText(raw);
@@ -185,10 +196,14 @@ function planNamed(ctx: Context, tables: PriceImportTables): void {
     ctx.priceListByRef.set(key(cells.external_id || row.code), key(row.code));
   });
   const groupCodes = new Set<string>();
+  const defaults = new Set<string>();
   eachRow(ctx, 'parts_price_groups', tables.parts_price_groups, (cells) => {
     const externalId = required(cells, 'external_id');
     const row = namedRow(cells, groupCodes);
-    ctx.plan.groups.push({ ...row, isDefault: yes(cells.is_default) ?? false });
+    const isDefault = yes(cells.is_default);
+    // Only one group is the default.
+    if (isDefault) unique(defaults, 'default');
+    ctx.plan.groups.push({ ...row, isDefault });
     ctx.groupByRef.set(key(externalId), key(row.code));
     ctx.groupCodes.add(key(row.code));
   });
@@ -288,7 +303,7 @@ function planLinks(ctx: Context, tables: PriceImportTables): void {
     'parts_price_list_items',
     tables.parts_price_list_items,
     (cells) => {
-      const price = amount(required(cells, 'price'))!;
+      const price = listPrice(required(cells, 'price'));
       ctx.plan.listPrices.push({
         listCode: priceListCode(ctx, required(cells, 'price_list_external_id')),
         partId: known(

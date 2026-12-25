@@ -49022,6 +49022,22 @@
             "type": "string",
             "nullable": true
           },
+          "price_source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_name": {
+            "type": "string",
+            "nullable": true
+          },
           "line_total": {
             "type": "string",
             "nullable": true
@@ -58183,6 +58199,10 @@
             "type": "string",
             "nullable": true
           },
+          "price_rule_name": {
+            "type": "string",
+            "nullable": true
+          },
           "picked_quantity": {
             "type": "string",
             "example": "0.000",
@@ -62376,6 +62396,10 @@
             "type": "string",
             "nullable": true,
             "description": "Code of the parts price group that set the price."
+          },
+          "priceRuleName": {
+            "type": "string",
+            "description": "Name of the rule that set the price; absent without one."
           },
           "belowCost": {
             "type": "boolean",

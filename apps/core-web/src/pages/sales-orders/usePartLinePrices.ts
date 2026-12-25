@@ -11,16 +11,16 @@ export function followsServerPrice(line: SalesOrderItemForm): boolean {
   return !line.order_item_id && Boolean(line.catalog_item_id) && serverPriced
 }
 
-export type StoredPriceReasons = ReadonlyMap<string, string>
+export type StoredPriceReasons = ReadonlyMap<string, { groupCode: string; ruleName?: string | null }>
 
-/** What the note under a line says: the stored group of a saved line, else the resolved price of a new one. */
+/** What the note under a line says: the stored group and rule of a saved line, else the resolved price of a new one. */
 export function priceNoteFor(
   line: SalesOrderItemForm | undefined,
   prices: ReadonlyMap<string, ResolvedPartsPrice>,
   stored?: StoredPriceReasons,
 ) {
   if (!line || line.price_source === 'MANUAL') return {}
-  if (line.order_item_id) return { groupCode: stored?.get(line.order_item_id) }
+  if (line.order_item_id) return stored?.get(line.order_item_id) ?? {}
   const price = followsServerPrice(line) ? prices.get(line.catalog_item_id!) : undefined
   if (!price) return {}
   return {

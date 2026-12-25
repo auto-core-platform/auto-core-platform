@@ -225,6 +225,13 @@ export class WorkshopTaskLineItemResponseDto {
   priceGroupCode?: string | null;
 
   @ApiProperty({
+    type: String,
+    required: false,
+    description: 'Name of the rule that set the price; absent without one.',
+  })
+  priceRuleName?: string;
+
+  @ApiProperty({
     type: Boolean,
     required: false,
     description:

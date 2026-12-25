@@ -60,7 +60,14 @@ export function SalesOrderLinesEditor({
   )
   const canRelease = canUpdateSalesOrder(access)
   const storedReasons = useMemo(
-    () => new Map(order.items.flatMap((item) => (item.price_group_code ? [[item.id, item.price_group_code]] : []))),
+    () =>
+      new Map(
+        order.items.flatMap((item) =>
+          item.price_group_code
+            ? [[item.id, { groupCode: item.price_group_code, ruleName: item.price_rule_name }] as const]
+            : [],
+        ),
+      ),
     [order.items],
   )
 
