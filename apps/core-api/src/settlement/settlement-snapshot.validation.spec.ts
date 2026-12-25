@@ -282,3 +282,39 @@ describe('assertSettlementInvoiceSlice (AUT-1600 any invoice source)', () => {
     }
   });
 });
+
+describe('margin scheme invoices (AUT-4483)', () => {
+  const margin = (snapshotGross = '120.00') =>
+    makeInvoice({
+      tax_mode: 'MARGIN_SCHEME',
+      snapshot: {
+        ...buildSettlementSnapshot(),
+        total_gross: snapshotGross,
+        tax_breakdown: [],
+      },
+    });
+
+  const refusal = (code: string) =>
+    expect.objectContaining({
+      response: expect.objectContaining({ code }),
+    });
+
+  it('external register takes the empty tax breakdown and compares the snapshot total', () => {
+    const invoice = margin();
+    expect(assertSettlementInvoiceSlice(invoice, external('AT'))).toBe(
+      invoice.snapshot,
+    );
+  });
+
+  it('refuses a snapshot total that differs from the invoice total', () => {
+    expect(() =>
+      assertSettlementInvoiceSlice(margin('119.99'), external('AT')),
+    ).toThrow(refusal(SETTLEMENT_ERROR_CODES.SETTLEMENT_AMOUNT_MISMATCH));
+  });
+
+  it('ACP signing refuses it with its own code', () => {
+    expect(() => assertSettlementInvoiceSlice(margin(), acp('AT'))).toThrow(
+      refusal(SETTLEMENT_ERROR_CODES.SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED),
+    );
+  });
+});

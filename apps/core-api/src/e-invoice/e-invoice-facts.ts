@@ -1,0 +1,117 @@
+import type { DiscountType, Prisma } from '@prisma/client';
+import type { EInvoiceFrozenFacts } from '../finance/einvoice/einvoice-standard-invoice.js';
+import type { EInvoiceSourceUnit } from '../finance/einvoice/einvoice-units.js';
+
+/** The draft invoice whose facts an e-invoice needs beyond its snapshot. */
+export type EInvoiceFactSource = {
+  /** Null while the invoice does not exist yet (vehicle sale preflight). */
+  id: string | null;
+  customer_id: string;
+  vehicle_sale_id: string | null;
+  global_discount_type: DiscountType | null;
+  global_discount_value: Prisma.Decimal | null;
+  items: { id: string; gross_unit_price: Prisma.Decimal | null }[];
+};
+
+/**
+ * BT-130 comes from the source line: workshop labour is billed in hours, parts in the unit of
+ * their catalog item, a vehicle as one piece. Every other line has no unit and blocks issuing.
+ */
+async function lineUnits(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: EInvoiceFactSource,
+): Promise<Record<string, EInvoiceSourceUnit>> {
+  if (invoice.vehicle_sale_id) {
+    return Object.fromEntries(
+      invoice.items.map((item) => [item.id, { unit: 'pcs' }]),
+    );
+  }
+  const rows = await tx.invoiceItem.findMany({
+    where: { tenant_id: tenantId, invoice_id: invoice.id ?? '' },
+    select: {
+      id: true,
+      catalog_item: { select: { unit: true } },
+      workshop_task_line_item: { select: { type: true } },
+    },
+  });
+  const units: Record<string, EInvoiceSourceUnit> = {};
+  for (const row of rows) {
+    const unit =
+      row.workshop_task_line_item?.type === 'LABOR'
+        ? 'h'
+        : row.catalog_item?.unit;
+    if (unit) units[row.id] = { unit };
+  }
+  return units;
+}
+
+type Endpoint = {
+  electronic_address: string | null;
+  electronic_address_scheme: string | null;
+};
+
+/** The address and its scheme are one pair: a draft override replaces both. */
+function buyerEndpoint(override: Endpoint | null, recipient: Endpoint | null) {
+  const source = override?.electronic_address ? override : recipient;
+  return {
+    electronicAddress: source?.electronic_address ?? null,
+    electronicAddressScheme: source?.electronic_address_scheme ?? null,
+  };
+}
+
+export async function loadEInvoiceFacts(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  invoice: EInvoiceFactSource,
+): Promise<EInvoiceFrozenFacts> {
+  const seller = await tx.legalEntity.findFirstOrThrow({
+    where: { id: legalEntityId, tenant_id: tenantId },
+    select: {
+      seller_contact_name: true,
+      electronic_address: true,
+      electronic_address_scheme: true,
+      payment_means_code: true,
+    },
+  });
+  const recipient = await tx.eInvoiceRecipientRequirement.findFirst({
+    where: {
+      tenant_id: tenantId,
+      legal_entity_id: legalEntityId,
+      customer_id: invoice.customer_id,
+    },
+  });
+  const override = invoice.id
+    ? await tx.invoiceEInvoiceOverride.findFirst({
+        where: { tenant_id: tenantId, invoice_id: invoice.id },
+      })
+    : null;
+  const grossUnitPrices: Record<string, string> = {};
+  for (const item of invoice.items) {
+    if (item.gross_unit_price) {
+      grossUnitPrices[item.id] = item.gross_unit_price.toFixed(2);
+    }
+  }
+  return {
+    seller: {
+      contactName: seller.seller_contact_name,
+      electronicAddress: seller.electronic_address,
+      electronicAddressScheme: seller.electronic_address_scheme,
+      paymentMeansCode: seller.payment_means_code,
+    },
+    buyer: buyerEndpoint(override, recipient),
+    buyerReference:
+      override?.buyer_reference ?? recipient?.buyer_reference ?? null,
+    purchaseOrderReference: override?.purchase_order_reference ?? null,
+    lineUnits: await lineUnits(tx, tenantId, invoice),
+    grossUnitPrices,
+    globalDiscount:
+      invoice.global_discount_type && invoice.global_discount_value
+        ? {
+            type: invoice.global_discount_type,
+            value: invoice.global_discount_value.toFixed(2),
+          }
+        : null,
+  };
+}

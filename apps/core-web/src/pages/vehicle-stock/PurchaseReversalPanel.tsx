@@ -65,14 +65,16 @@ function useCancelPurchase(purchaseId: string, draft: CreateVehiclePurchaseInput
   }
 
   const submit = async ({ reason, correct }: PurchaseReversalRequest) => {
+    let plateNotRestored: string | undefined
     try {
-      await reverse.mutateAsync({ id: purchaseId, reason })
+      ;({ plateNotRestored } = await reverse.mutateAsync({ id: purchaseId, reason }))
     } catch (error) {
       toast.error(getErrorMessage(error, t('purchase.reversal.failed')))
       return
     }
     close()
     toast.success(t('purchase.reversal.done'))
+    if (plateNotRestored) toast.warning(t('purchase.reversal.plateNotRestored', { plate: plateNotRestored }))
     if (correct && draft) await openCorrection(draft)
   }
 

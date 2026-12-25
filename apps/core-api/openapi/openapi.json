@@ -69094,6 +69094,10 @@
               "FISCAL_PERIOD_LOCKED"
             ],
             "nullable": true
+          },
+          "plateNotRestored": {
+            "type": "string",
+            "description": "Only on a cancellation: the plate from before the receipt that another car carries by now."
           }
         },
         "required": [

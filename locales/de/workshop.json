@@ -1672,6 +1672,10 @@
       "approveNote": "„Genehmigen“ übernimmt sie nicht."
     }
   },
+  "openFindings": {
+    "heading": "Offene Befunde",
+    "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
+  },
   "capacity": {
     "weekGrid": {
       "caption": "Geplante Arbeit pro Arbeitsplatz und Tag in der gewählten Woche",

@@ -1,0 +1,169 @@
+import {
+  CostBearer,
+  InvoiceTaxMode,
+  VehicleSaleStatus,
+  type Prisma,
+} from '@prisma/client';
+import { buildEInvoiceCandidate } from '../e-invoice/e-invoice-candidate.js';
+import { loadEInvoiceFacts } from '../e-invoice/e-invoice-facts.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import {
+  type EInvoicePreparedCandidate,
+  isEInvoiceActive,
+} from '../e-invoice/e-invoice-issuance.service.js';
+import { previewInvoiceNumber } from '../e-invoice/e-invoice-number-preview.js';
+import { resolveInvoiceOwnershipFromSource } from '../invoices/invoice-ownership.resolver.js';
+import type {
+  InvoiceSnapshotCommitService,
+  InvoiceWithRelations,
+} from '../invoices/invoice-snapshot-commit.service.js';
+import type { SiteContextService } from '../site/site-context.service.js';
+import {
+  buildFinalizeFigures,
+  buildVehicleSaleInvoiceData,
+  findFinalizeLedgerEntries,
+  findSaleForFinalize,
+} from './vehicle-sale.finalize.js';
+import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
+import { loadSiteVatRate } from './vehicle-sale-vat.js';
+
+type Draft = Awaited<ReturnType<typeof findSaleForFinalize>>;
+
+/** The invoice as finalize would create it, held in memory: nothing is written. */
+async function draftInvoice(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  sale: Draft,
+  ownership: { siteId: string; legalEntityId: string },
+  invoiceDate: Date,
+): Promise<InvoiceWithRelations> {
+  const purchase = await loadSalePurchaseTax(
+    tx,
+    tenantId,
+    sale.vehicle_id,
+    ownership.siteId,
+  );
+  const figures = buildFinalizeFigures(
+    sale,
+    await findFinalizeLedgerEntries(tx, tenantId, sale, ownership.siteId),
+    await loadSiteVatRate(tx, tenantId, ownership.siteId),
+    { standard: true, basis: purchase?.facts.tax_basis ?? null },
+  );
+  const dueDate = new Date(invoiceDate);
+  dueDate.setDate(dueDate.getDate() + 14);
+  const data = buildVehicleSaleInvoiceData({
+    tenantId,
+    posted: sale,
+    ownership,
+    invoiceDate,
+    dueDate,
+    figures,
+    salePrice: sale.sale_price,
+    revenueGroup: null,
+  });
+  return {
+    ...data,
+    id: 'preflight',
+    workshop_order_id: null,
+    sales_order_id: null,
+    cost_bearer: CostBearer.CUSTOMER,
+    supply_date_from: null,
+    supply_date_to: null,
+    due_date_manual: false,
+    global_discount_type: null,
+    global_discount_value: null,
+    notes: null,
+    items: data.items.create.map((item, position) => ({
+      id: `preflight-${position}`,
+      catalog_item_id: null,
+      workshop_task_line_item_id: null,
+      tax_reason: null,
+      line_discount_type: null,
+      line_discount_value: null,
+      accounting_snapshot: null,
+      is_shop_supplies: false,
+      position,
+      ...item,
+    })),
+    customer: sale.customer,
+    vehicle: sale.vehicle,
+  } as unknown as InvoiceWithRelations;
+}
+
+/** The preflight of a vehicle sale; margin scheme sales are refused by the commit gate. */
+export function vehicleSaleCandidate(
+  snapshotCommit: InvoiceSnapshotCommitService,
+  siteContext: SiteContextService,
+  { id, tenantId, siteId }: { id: string; tenantId: string; siteId: string },
+): (tx: Prisma.TransactionClient) => Promise<EInvoicePreparedCandidate> {
+  return async (tx) => {
+    const sale = await findSaleForFinalize(tx, id, tenantId, siteId);
+    if (
+      sale.status !== VehicleSaleStatus.DRAFT ||
+      sale.trade_in_purchase_id ||
+      !isStandardSale(sale.vehicle, sale.margin_waived)
+    ) {
+      return null;
+    }
+    const sourceIdentity = {
+      sales_order_id: null,
+      workshop_order_id: null,
+      vehicle_sale_id: sale.id,
+      site_id: sale.site_id,
+    };
+    const authorizedSiteIds = await siteContext.listAuthorizedSiteIds(tx);
+    const ownership = await resolveInvoiceOwnershipFromSource(
+      tx,
+      tenantId,
+      authorizedSiteIds,
+      sourceIdentity,
+    );
+    const { legalEntityId } = ownership;
+    if (!(await isEInvoiceActive(tx, tenantId, legalEntityId))) return null;
+    const invoice = await draftInvoice(
+      tx,
+      tenantId,
+      sale,
+      ownership,
+      new Date(),
+    );
+    const prepared = await snapshotCommit.prepareV2Snapshot({
+      tx,
+      tenantId,
+      invoice,
+      lockInvoiceRow: false,
+      lockLogo: false,
+      commitmentContext: {
+        tenantId,
+        sourceIdentity,
+        authorizedSiteIds: [...authorizedSiteIds],
+        ownership,
+      },
+    });
+    const structured = await assertEInvoiceIssuanceAllowed(tx, {
+      tenantId,
+      legalEntityId,
+      customer: sale.customer,
+      supplyDate: prepared.supplyTo,
+      taxMode: InvoiceTaxMode.STANDARD,
+      structuredInvoice: true,
+    });
+    if (!structured) return null;
+    return buildEInvoiceCandidate(
+      {
+        tenantId,
+        siteId: ownership.siteId,
+        legalEntityId,
+        sourceId: sale.id,
+        draftVersion: sale.updatedAt.toISOString(),
+        profile: structured.profile,
+        snapshot: prepared.snapshot,
+        facts: await loadEInvoiceFacts(tx, tenantId, legalEntityId, {
+          ...invoice,
+          id: null,
+        }),
+      },
+      await previewInvoiceNumber(tx, tenantId, ownership),
+    );
+  };
+}
