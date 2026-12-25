@@ -51,6 +51,7 @@ export function useNotExportedItems(target: NotExportedTarget) {
 export function useSetNotExportedMark() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...keys.all, 'mark'],
     mutationFn: async ({ target, marked }: { target: NotExportedTarget; marked: boolean }) => {
       if (marked) {
         await request(`${API}/mark`, {

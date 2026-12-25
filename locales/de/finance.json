@@ -112,7 +112,7 @@
     "notExported": {
       "title": "Nicht in der Buchungsdatei",
       "hintLabel": "Hinweis zur Liste",
-      "hint": "Diese Ereignisse muss die Buchhaltung von Hand buchen. Nicht gelistet, weil ACP sie nicht erfasst: Herstellerzuschüsse ohne Lieferantengutschrift. Der Leistungszeitraum steht noch nicht in der Datei.",
+      "info": "Diese Ereignisse muss die Buchhaltung von Hand buchen. Nicht gelistet, weil ACP sie nicht erfasst: Herstellerzuschüsse ohne Lieferantengutschrift. Der Leistungszeitraum steht noch nicht in der Datei.",
       "nothingMissing": "Nichts fehlt",
       "loading": "Wird geladen …",
       "loadError": "Liste konnte nicht geladen werden",

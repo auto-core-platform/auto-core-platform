@@ -46,7 +46,7 @@ export function AccountingExportNotExported(period: NotExportedPeriod) {
           {t('accountingExportReadiness.notExported.title')}
         </h2>
         <InfoHint label={t('accountingExportReadiness.notExported.hintLabel')}>
-          {t('accountingExportReadiness.notExported.hint')}
+          {t('accountingExportReadiness.notExported.info')}
         </InfoHint>
       </div>
       <SummaryState loading={summary.isLoading} error={summary.error} empty={summary.data?.length === 0} />

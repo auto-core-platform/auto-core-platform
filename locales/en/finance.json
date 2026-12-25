@@ -112,7 +112,7 @@
     "notExported": {
       "title": "Not in the booking file",
       "hintLabel": "About this list",
-      "hint": "Accounting has to book these events by hand. Not listed because ACP does not record it: manufacturer support without a supplier credit. The period of supply is not yet in the file.",
+      "info": "Accounting has to book these events by hand. Not listed because ACP does not record it: manufacturer support without a supplier credit. The period of supply is not yet in the file.",
       "nothingMissing": "Nothing missing",
       "loading": "Loading …",
       "loadError": "Could not load the list",

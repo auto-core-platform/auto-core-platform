@@ -1713,6 +1713,13 @@
       "sourceFile": "api/import-snapshot-restore.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
+    },
+    {
+      "operationId": "accountingExport.notExported.setMark",
+      "owningHook": "useSetNotExportedMark",
+      "sourceFile": "api/useAccountingExportNotExported.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
     }
   ]
 }
