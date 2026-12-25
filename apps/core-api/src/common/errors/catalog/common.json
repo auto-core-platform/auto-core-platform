@@ -1,0 +1,252 @@
+{
+  "DATE_INVALID": {
+    "en": "This date does not exist in the calendar.",
+    "de": "Dieses Datum gibt es im Kalender nicht.",
+    "public": true
+  },
+  "DATE_RANGE_REVERSED": {
+    "en": "The end date is before the start date.",
+    "de": "Das Enddatum liegt vor dem Startdatum.",
+    "public": true
+  },
+  "DRY_RUN_FLAG_INVALID": {
+    "en": "Dry run flag invalid.",
+    "de": "Ungültiger Testlauf-Parameter.",
+    "public": true
+  },
+  "DRY_RUN_NOT_SUPPORTED": {
+    "en": "Dry run not supported.",
+    "de": "Testlauf wird nicht unterstützt.",
+    "public": true
+  },
+  "HTTP_400": {
+    "en": "The request could not be processed.",
+    "de": "Die Anfrage konnte nicht verarbeitet werden.",
+    "public": true
+  },
+  "HTTP_401": {
+    "en": "Authentication is required.",
+    "de": "Bitte melden Sie sich an.",
+    "public": true
+  },
+  "HTTP_403": {
+    "en": "You do not have permission for this action.",
+    "de": "Sie haben keine Berechtigung für diese Aktion.",
+    "public": true
+  },
+  "HTTP_404": {
+    "en": "The requested resource was not found.",
+    "de": "Der Eintrag wurde nicht gefunden.",
+    "public": true
+  },
+  "HTTP_409": {
+    "en": "The request conflicts with the current state.",
+    "de": "Die Anfrage steht im Konflikt mit dem aktuellen Stand.",
+    "public": true
+  },
+  "HTTP_412": {
+    "en": "A prerequisite for this request was not met.",
+    "de": "Eine Voraussetzung für diese Anfrage ist nicht erfüllt.",
+    "public": true
+  },
+  "HTTP_413": {
+    "en": "The request payload is too large.",
+    "de": "Die Anfrage ist zu groß.",
+    "public": true
+  },
+  "HTTP_415": {
+    "en": "This media type is not supported.",
+    "de": "Dieser Dateityp wird nicht unterstützt.",
+    "public": true
+  },
+  "HTTP_422": {
+    "en": "The request could not be processed.",
+    "de": "Die Anfrage konnte nicht verarbeitet werden.",
+    "public": true
+  },
+  "HTTP_428": {
+    "en": "This request requires additional context before it can proceed.",
+    "de": "Für diese Anfrage fehlt noch ein erforderlicher Kontext.",
+    "public": true
+  },
+  "HTTP_429": {
+    "en": "Too many requests. Please try again later.",
+    "de": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+    "public": true
+  },
+  "HTTP_4XX": {
+    "en": "The request could not be completed.",
+    "de": "Die Anfrage konnte nicht abgeschlossen werden.",
+    "public": true
+  },
+  "HTTP_500": {
+    "en": "An unexpected server error occurred.",
+    "de": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "HTTP_502": {
+    "en": "The upstream service returned an invalid response.",
+    "de": "Ein verbundener Dienst hat nicht korrekt geantwortet. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "HTTP_503": {
+    "en": "The service is temporarily unavailable.",
+    "de": "Der Dienst ist vorübergehend nicht verfügbar.",
+    "public": true
+  },
+  "HTTP_504": {
+    "en": "The upstream service timed out.",
+    "de": "Ein verbundener Dienst antwortet nicht. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "IDEMPOTENCY_KEY_EXPIRED": {
+    "en": "Idempotency key expired.",
+    "de": "Der Vorgangsschlüssel ist abgelaufen.",
+    "public": true,
+    "note": "ADR-0037 guarded parts price (AUT-929)."
+  },
+  "IDEMPOTENCY_KEY_INVALID": {
+    "en": "The Idempotency-Key is invalid. Use 1 to 128 printable characters.",
+    "de": "Der Wiederholschlüssel ist ungültig. Erlaubt sind 1 bis 128 sichtbare Zeichen.",
+    "public": true,
+    "note": "AUT-2621: API hardening answers."
+  },
+  "IDEMPOTENCY_KEY_IN_PROGRESS": {
+    "en": "The request with this Idempotency-Key is still running. Please wait a moment.",
+    "de": "Die Anfrage mit diesem Wiederholschlüssel läuft noch. Bitte kurz warten.",
+    "public": true,
+    "note": "AUT-2621: API hardening answers."
+  },
+  "IDEMPOTENCY_KEY_REQUIRED": {
+    "en": "The Idempotency-Key header is missing or is not a valid UUID.",
+    "de": "Der Wiederholschutz-Schlüssel fehlt oder ist keine gültige UUID.",
+    "public": true,
+    "note": "AUT-1152 public appointment API (ADR-0042 section 11)."
+  },
+  "IDEMPOTENCY_KEY_REUSED": {
+    "en": "This Idempotency-Key was already used with different data.",
+    "de": "Dieser Wiederholschlüssel wurde schon mit anderen Daten verwendet.",
+    "public": true,
+    "note": "AUT-2621: API hardening answers. ADR-0037 guarded parts price (AUT-929)."
+  },
+  "INVALID_PAGINATION": {
+    "en": "Page size or page number is invalid. Use whole numbers from 1.",
+    "de": "Seitengröße oder Seitenzahl ist ungültig. Ganze Zahlen ab 1 verwenden.",
+    "public": true
+  },
+  "LIST_CURSOR_INVALID": {
+    "en": "This list cursor is invalid or does not match the current filters.",
+    "de": "Der Listen-Cursor ist ungültig oder passt nicht zu den aktuellen Filtern.",
+    "public": true
+  },
+  "LIST_CURSOR_PARAM_FORBIDDEN": {
+    "en": "Page parameters are not allowed while this list loads in blocks.",
+    "de": "Seitenparameter sind beim blockweisen Laden dieser Liste nicht erlaubt.",
+    "public": true
+  },
+  "LIST_CURSOR_SORT_UNSUPPORTED": {
+    "en": "Choose another sort or use page-based listing for this view.",
+    "de": "Diese Sortierung ist beim listenbasierten Paging nicht verfügbar.",
+    "public": true
+  },
+  "LIST_CURSOR_STOCK_FILTER_REQUIRED": {
+    "en": "Choose a stock status filter before using cursor pagination on vehicle stock.",
+    "de": "Für listenbasiertes Paging beim Fahrzeugbestand ist ein Bestandsstatus-Filter erforderlich (ohne Entwurfszeilen).",
+    "public": true
+  },
+  "LIST_PARAMS_UNSUPPORTED": {
+    "en": "These filter or sort parameters are not supported while this list loads in blocks.",
+    "de": "Diese Filter- oder Sortierparameter werden beim blockweisen Laden dieser Liste nicht unterstützt.",
+    "public": true
+  },
+  "LIST_STATUS_INVALID": {
+    "en": "The selected status filter is not valid.",
+    "de": "Der ausgewählte Statusfilter ist ungültig.",
+    "public": true
+  },
+  "MASTER_DATA_FIELD_BLANK": {
+    "en": "The field must not be blank.",
+    "de": "Das Feld darf nicht leer sein.",
+    "public": true
+  },
+  "MASTER_DATA_FIELD_TOO_LONG": {
+    "en": "The value is too long (max. {{max}} characters).",
+    "de": "Der Wert ist zu lang (max. {{max}} Zeichen).",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "MASTER_DATA_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "NUMERIC_VALUE_OUT_OF_RANGE": {
+    "en": "A number you entered is too large.",
+    "de": "Eine eingegebene Zahl ist zu groß.",
+    "public": true
+  },
+  "PRISMA_P2000": {
+    "en": "The provided value is too long for one of the columns.",
+    "de": "Ein eingegebener Wert ist zu lang.",
+    "public": true
+  },
+  "PRISMA_P2002": {
+    "en": "A record with this value already exists.",
+    "de": "Ein Eintrag mit diesem Wert existiert bereits.",
+    "public": true
+  },
+  "PRISMA_P2003": {
+    "en": "This operation cannot be completed because of a related record.",
+    "de": "Dieser Vorgang ist nicht möglich, weil noch verknüpfte Einträge bestehen.",
+    "public": true
+  },
+  "PRISMA_P2025": {
+    "en": "The requested record was not found.",
+    "de": "Der Eintrag wurde nicht gefunden.",
+    "public": true
+  },
+  "RATE_LIMITED": {
+    "en": "Too many requests. Please try again later.",
+    "de": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+    "public": true,
+    "note": "AUT-2620: global throttler answer (429) with Retry-After."
+  },
+  "RESOURCE_NOT_FOUND": {
+    "en": "The record was not found.",
+    "de": "Der Eintrag wurde nicht gefunden.",
+    "public": true,
+    "note": "AUT-2621: API hardening answers."
+  },
+  "UNSUPPORTED_MEDIA_TYPE": {
+    "en": "Only JSON is accepted. Send Content-Type application/json.",
+    "de": "Nur JSON wird angenommen. Bitte Content-Type application/json senden.",
+    "public": true,
+    "note": "AUT-2621: API hardening answers."
+  },
+  "VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-2477: generic DTO validation answer; `field_issues` name each failed field with a language-neutral code."
+  },
+  "VALUE_OUT_OF_RANGE": {
+    "en": "Value out of range ({{min}} to {{max}}).",
+    "de": "Wert außerhalb des Bereichs ({{min}} bis {{max}}).",
+    "public": true,
+    "params": [
+      "min",
+      "max"
+    ]
+  }
+}

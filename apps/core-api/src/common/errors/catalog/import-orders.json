@@ -1,0 +1,341 @@
+{
+  "IMPORT_ORDER_CANCELLED_IN_ACP": {
+    "en": "The imported order was cancelled in ACP and is not imported again. Use the import option to import cancelled orders again if you need it.",
+    "de": "Der übernommene Auftrag wurde in ACP storniert und wird nicht erneut übernommen. Dafür gibt es die Importoption „stornierte Aufträge erneut übernehmen“.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_CUSTOMER_MISSING": {
+    "en": "The file names no customer. Add the customer number.",
+    "de": "In der Datei ist kein Kunde angegeben. Bitte ergänzen Sie die Kundennummer.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_DATES_DROPPED": {
+    "en": "The planned dates are outside the planning range and are not imported.",
+    "de": "Die geplanten Zeiten liegen außerhalb des Planungszeitraums und werden nicht übernommen.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_DELETED_IN_ACP": {
+    "en": "This row was imported before and then deleted in ACP. It stays deleted.",
+    "de": "Diese Zeile wurde schon übernommen und danach in ACP gelöscht. Sie bleibt gelöscht.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_END_ESTIMATED": {
+    "en": "The planned end is missing. The appointment is imported with a duration of one hour.",
+    "de": "Das geplante Ende fehlt. Der Termin wird mit einer Stunde Dauer übernommen.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_IMPORTED_AGAIN": {
+    "en": "Order {{orderNumber}} is imported again as a new order. The cancelled order stays cancelled.",
+    "de": "Auftrag {{orderNumber}} wird als neuer Auftrag erneut übernommen. Der stornierte Auftrag bleibt storniert.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_INTAKE_VALUES_MISSING": {
+    "en": "Odometer or fuel level is missing. Check the values at the vehicle.",
+    "de": "Kilometerstand oder Tankfüllung fehlt. Bitte prüfen Sie die Werte am Fahrzeug.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_INVOICED_AFTER_IMPORT": {
+    "en": "Order {{orderNumber}} was partly invoiced in the previous system after the import. Check the order in ACP so that nothing is billed twice.",
+    "de": "Auftrag {{orderNumber}} wurde nach der Übernahme im Vorsystem teilweise verrechnet. Bitte prüfen Sie den Auftrag in ACP, damit nichts doppelt verrechnet wird.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_ALREADY_RETURNED": {
+    "en": "{{quantity}} {{unit}} of this part were already returned to stock in ACP. This quantity no longer counts as issued.",
+    "de": "{{quantity}} {{unit}} dieses Teils wurden in ACP schon ins Lager zurückgelegt. Diese Menge gilt nicht mehr als entnommen.",
+    "public": true,
+    "params": [
+      "quantity",
+      "unit"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_CORE_TAX": {
+    "en": "Tax code {{taxCode}} is for an exchange part. ACP does not add the VAT on the old part. Check the tax before you bill the line.",
+    "de": "Der Steuercode {{taxCode}} steht für ein Austauschteil. ACP rechnet die USt auf das Altteil nicht dazu. Bitte prüfen Sie die Steuer vor der Rechnung.",
+    "public": true,
+    "params": [
+      "taxCode"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_FRACTION_NOT_PICKABLE": {
+    "en": "{{quantity}} {{unit}} of this part are open. This unit can only be picked in whole numbers. Check the quantity or the unit.",
+    "de": "Von diesem Teil sind {{quantity}} {{unit}} offen. Diese Einheit lässt sich nur in ganzen Zahlen bereitstellen. Bitte prüfen Sie Menge oder Einheit.",
+    "public": true,
+    "params": [
+      "quantity",
+      "unit"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_FREE_TEXT": {
+    "en": "Number {{number}} is not known in ACP. The line is imported as a free line with quantity and price.",
+    "de": "Die Nummer {{number}} ist in ACP nicht bekannt. Die Position wird mit Menge und Preis als freie Position übernommen.",
+    "public": true,
+    "params": [
+      "number"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_ISSUE_NOT_RETURNABLE": {
+    "en": "{{quantity}} {{unit}} of this part were issued. This unit can only be returned in whole numbers, so the issue cannot be undone in ACP and the line can no longer be reduced or removed. Check quantity and unit before importing.",
+    "de": "Von diesem Teil sind {{quantity}} {{unit}} entnommen. Diese Einheit lässt sich nur in ganzen Zahlen zurücklegen, daher kann die Entnahme in ACP nicht rückgängig gemacht und die Position danach nicht mehr verringert oder entfernt werden. Bitte prüfen Sie Menge und Einheit vor dem Import.",
+    "public": true,
+    "params": [
+      "quantity",
+      "unit"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_NEGATIVE": {
+    "en": "Negative lines are not possible on an order. Enter the credit or discount in ACP.",
+    "de": "Negative Positionen sind in einem Auftrag nicht möglich. Bitte erfassen Sie die Gutschrift oder den Rabatt in ACP.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_NET_MISMATCH": {
+    "en": "The net amount {{actual}} does not match quantity, price and discounts (expected: {{expected}}).",
+    "de": "Der Nettobetrag {{actual}} passt nicht zu Menge, Preis und Rabatten (erwartet: {{expected}}).",
+    "public": true,
+    "params": [
+      "actual",
+      "expected"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_PAYER_RATE": {
+    "en": "Labor is billed at today's hourly rate of the payer: {{billed}} instead of {{imported}} net.",
+    "de": "Arbeit wird zum heutigen Stundensatz des Rechnungsempfängers verrechnet: {{billed}} statt {{imported}} netto.",
+    "public": true,
+    "params": [
+      "billed",
+      "imported"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_REFERENCES_NOT_KEPT": {
+    "en": "References and approvals of the payer are not imported. Add them on the order.",
+    "de": "Referenzen und Freigaben des Rechnungsempfängers werden nicht übernommen. Bitte ergänzen Sie sie im Auftrag.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_RESERVATION_DROPPED": {
+    "en": "The reservation of the previous system is not imported. Reserve the part in ACP.",
+    "de": "Die Reservierung aus dem Vorsystem wird nicht übernommen. Bitte reservieren Sie das Teil in ACP.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_ROUNDING": {
+    "en": "The discount is included in the unit price. Rounding changes the line by {{difference}}.",
+    "de": "Der Rabatt wird in den Einzelpreis eingerechnet. Durch die Rundung weicht die Position um {{difference}} ab.",
+    "public": true,
+    "params": [
+      "difference"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_ROUNDING_TOO_LARGE": {
+    "en": "The discount cannot be included in the unit price: the line would be {{actual}} instead of {{expected}}. Combine quantity and price in the file.",
+    "de": "Der Rabatt lässt sich nicht in den Einzelpreis einrechnen: Die Position ergäbe {{actual}} statt {{expected}}. Bitte fassen Sie Menge und Preis in der Datei zusammen.",
+    "public": true,
+    "params": [
+      "actual",
+      "expected"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_TAX_CODE_UNKNOWN": {
+    "en": "Tax code {{taxCode}} is not known. ACP chooses the VAT rate of this line itself. Check the rate before you bill the line.",
+    "de": "Der Steuercode {{taxCode}} ist nicht bekannt. ACP wählt den USt-Satz dieser Position selbst. Bitte prüfen Sie den Satz vor der Rechnung.",
+    "public": true,
+    "params": [
+      "taxCode"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_TAX_RATE_NOT_ALLOWED": {
+    "en": "Tax code {{taxCode}} means {{rate}}% VAT. This company can only bill {{allowedRates}}%. Set another rate for this code in the import options.",
+    "de": "Der Steuercode {{taxCode}} steht für {{rate}} % USt. Dieses Unternehmen kann nur {{allowedRates}} % verrechnen. Bitte legen Sie in den Importoptionen einen anderen Satz für diesen Code fest.",
+    "public": true,
+    "params": [
+      "taxCode",
+      "rate",
+      "allowedRates"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_UNIT_MISMATCH": {
+    "en": "Unit {{unit}} differs from unit {{partUnit}} of the part. Check the quantity.",
+    "de": "Die Einheit {{unit}} weicht von der Einheit {{partUnit}} des Teils ab. Bitte prüfen Sie die Menge.",
+    "public": true,
+    "params": [
+      "unit",
+      "partUnit"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_LINE_ZERO_RATE": {
+    "en": "Tax code {{taxCode}} means 0% VAT, and the file has no reason for it. Enter the reason on the line before you bill it.",
+    "de": "Der Steuercode {{taxCode}} steht für 0 % USt, die Datei nennt aber keinen Grund. Bitte tragen Sie den Grund vor der Rechnung an der Position ein.",
+    "public": true,
+    "params": [
+      "taxCode"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_NOT_OPEN": {
+    "en": "Work on this order has already begun in ACP. Add this row directly on the order.",
+    "de": "An diesem Auftrag wird in ACP schon gearbeitet. Bitte ergänzen Sie die Zeile direkt im Auftrag.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_NOT_UPDATED": {
+    "en": "The order is already imported. An import does not change open orders.",
+    "de": "Der Auftrag ist schon übernommen. Ein Import ändert offene Aufträge nicht.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_PARENT_EXCLUDED": {
+    "en": "The order of this row is left out, so this row is left out too.",
+    "de": "Der zugehörige Auftrag wird nicht übernommen, daher auch diese Zeile nicht.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_PARENT_NOT_IMPORTED": {
+    "en": "The order or task of this row was not imported. Import orders first, then tasks, then lines.",
+    "de": "Der zugehörige Auftrag oder die Arbeit wurde nicht übernommen. Bitte importieren Sie zuerst die Aufträge, dann die Arbeiten, dann die Positionen.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_PARENT_REFUSED": {
+    "en": "The order or task of this row was refused. Correct the error there first.",
+    "de": "Der zugehörige Auftrag oder die Arbeit wurde abgelehnt. Bitte beheben Sie zuerst dort den Fehler.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_PARTIALLY_INVOICED": {
+    "en": "Order {{orderNumber}} is already partly invoiced in the previous system and is not imported. Finish it there.",
+    "de": "Auftrag {{orderNumber}} ist im Vorsystem schon teilweise verrechnet und wird nicht übernommen. Bitte schließen Sie ihn dort ab.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_PAYER_MISMATCH": {
+    "en": "The payer of this row differs from the one in ACP. Check the order or the finance settings.",
+    "de": "Der Rechnungsempfänger dieser Zeile ist ein anderer als in ACP. Bitte prüfen Sie den Auftrag oder die Finanzeinstellungen.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_QUOTE_SKIPPED": {
+    "en": "Quote {{orderNumber}} is not imported with the chosen options.",
+    "de": "Kostenvoranschlag {{orderNumber}} wird mit den gewählten Einstellungen nicht übernommen.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_SECOND_FOR_VEHICLE": {
+    "en": "The file already has open order {{orderNumber}} for this vehicle. ACP allows one open order per vehicle.",
+    "de": "Die Datei enthält für dieses Fahrzeug schon den offenen Auftrag {{orderNumber}}. In ACP ist nur ein offener Auftrag pro Fahrzeug möglich.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_SIBLING_REFUSED": {
+    "en": "Row {{row}} (line {{line}}) of the same order was refused. The lines of an order are only imported together.",
+    "de": "Zeile {{row}} (Position {{line}}) desselben Auftrags wurde abgelehnt. Positionen eines Auftrags werden nur gemeinsam übernommen.",
+    "public": true,
+    "params": [
+      "row",
+      "line"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_SITE_UNKNOWN": {
+    "en": "The site was not found or is not active. Check the site code.",
+    "de": "Der Standort wurde nicht gefunden oder ist nicht aktiv. Bitte prüfen Sie den Standortcode.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_SPLIT_MERGED": {
+    "en": "This row is imported together with line {{line}}.",
+    "de": "Diese Zeile wird gemeinsam mit der Position {{line}} übernommen.",
+    "public": true,
+    "params": [
+      "line"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_SPLIT_ROUNDING": {
+    "en": "The customer share is billed at {{billed}} net, the file says {{file}}. This is due to rounding in ACP.",
+    "de": "Der Kundenanteil wird mit {{billed}} netto verrechnet, die Datei nennt {{file}}. Grund ist die Rundung in ACP.",
+    "public": true,
+    "params": [
+      "billed",
+      "file"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_SPLIT_UNSUPPORTED": {
+    "en": "ACP does not support this cost split. Only a split between customer and goodwill is possible.",
+    "de": "Diese Kostenteilung ist in ACP nicht möglich. Erlaubt ist nur eine Teilung zwischen Kunde und Kulanz.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_TOO_MANY_LINES": {
+    "en": "The order has {{lines}} lines in the file. At most {{max}} can be imported. Combine lines or finish the order in the old system.",
+    "de": "Der Auftrag hat {{lines}} Positionen in der Datei. Übernommen werden höchstens {{max}}. Bitte fassen Sie Positionen zusammen oder schließen Sie den Auftrag im alten System ab.",
+    "public": true,
+    "params": [
+      "lines",
+      "max"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER": {
+    "en": "This vehicle already has the open order {{orderNumber}}. It was imported without lines. Complete or cancel it first.",
+    "de": "Für dieses Fahrzeug ist schon der Auftrag {{orderNumber}} offen. Er wurde ohne Positionen übernommen. Bitte ergänzen oder stornieren Sie ihn zuerst.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_VEHICLE_MISSING": {
+    "en": "The file names no vehicle. Add the vehicle number.",
+    "de": "In der Datei ist kein Fahrzeug angegeben. Bitte ergänzen Sie die Fahrzeugnummer.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_VIN_MISMATCH": {
+    "en": "The VIN of the order does not match the vehicle. Check the vehicle number.",
+    "de": "Die FIN im Auftrag passt nicht zum Fahrzeug. Bitte prüfen Sie die Fahrzeugnummer.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  },
+  "IMPORT_ORDER_WRITE_TIMEOUT": {
+    "en": "The lines of the order could not be saved in time, for example because someone is editing it. Import the file again.",
+    "de": "Die Positionen des Auftrags konnten nicht rechtzeitig gespeichert werden, zum Beispiel weil ihn jemand gerade bearbeitet. Bitte importieren Sie die Datei noch einmal.",
+    "public": true,
+    "note": "AUT-631: open workshop orders."
+  }
+}

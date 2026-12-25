@@ -1,0 +1,137 @@
+{
+  "APPOINTMENT_TYPE_NO_MATCHING_BAY": {
+    "en": "There is no active bay of this kind. Add a bay or pick another kind.",
+    "de": "Für diese Bühnenart gibt es keine aktive Bühne. Legen Sie eine Bühne an oder wählen Sie eine andere Art.",
+    "public": true
+  },
+  "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": {
+    "en": "An appointment type with this name already exists.",
+    "de": "Eine Terminart mit diesem Namen existiert bereits.",
+    "public": true
+  },
+  "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": {
+    "en": "Appointment type not found.",
+    "de": "Die Terminart wurde nicht gefunden.",
+    "public": true
+  },
+  "ONLINE_BOOKING_CAPTCHA_INVALID": {
+    "en": "The security check failed. Please try again.",
+    "de": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "public": true
+  },
+  "ONLINE_BOOKING_CONTACT_WORKSHOP": {
+    "en": "This request is not possible online. Please call the workshop.",
+    "de": "Diese Anfrage ist online nicht möglich. Bitte rufen Sie die Werkstatt an.",
+    "public": true
+  },
+  "ONLINE_BOOKING_CUSTOMER_CANDIDATES": {
+    "en": "Matching customers already exist. Please select a customer.",
+    "de": "Es gibt bereits passende Kunden. Bitte einen Kunden auswählen.",
+    "public": true,
+    "structuredParams": [
+      "candidates"
+    ]
+  },
+  "ONLINE_BOOKING_DAY_FULL": {
+    "en": "This day is fully booked. Please choose another.",
+    "de": "Dieser Tag ist ausgebucht. Bitte anderen Tag wählen.",
+    "public": true
+  },
+  "ONLINE_BOOKING_DISABLED": {
+    "en": "Online booking is not enabled.",
+    "de": "Die Online-Terminbuchung ist nicht aktiviert.",
+    "public": true
+  },
+  "ONLINE_BOOKING_IDEMPOTENCY_CONFLICT": {
+    "en": "This key was already used with different details.",
+    "de": "Dieser Schlüssel wurde bereits mit anderen Angaben verwendet.",
+    "public": true
+  },
+  "ONLINE_BOOKING_NOT_FOUND": {
+    "en": "Online booking is not available here.",
+    "de": "Diese Seite ist nicht verfügbar.",
+    "public": true
+  },
+  "ONLINE_BOOKING_OTP_EXPIRED": {
+    "en": "The code has expired. Please request a new one.",
+    "de": "Der Code ist abgelaufen. Bitte fordern Sie einen neuen an.",
+    "public": true
+  },
+  "ONLINE_BOOKING_OTP_INVALID": {
+    "en": "The code is not correct.",
+    "de": "Der Code ist nicht korrekt.",
+    "public": true
+  },
+  "ONLINE_BOOKING_OTP_RESEND_LIMIT": {
+    "en": "No more codes can be sent. Please start the booking again.",
+    "de": "Es kann kein weiterer Code gesendet werden. Bitte beginnen Sie die Buchung neu.",
+    "public": true
+  },
+  "ONLINE_BOOKING_OTP_RESEND_THROTTLED": {
+    "en": "Please wait a moment before requesting a new code.",
+    "de": "Bitte warten Sie kurz, bevor Sie einen neuen Code anfordern.",
+    "public": true
+  },
+  "ONLINE_BOOKING_REJECT_NOTE_REQUIRED": {
+    "en": "Online booking reject note required.",
+    "de": "Bei „Sonstiges“ bitte eine Nachricht an den Kunden eingeben.",
+    "public": true
+  },
+  "ONLINE_BOOKING_REQUEST_ACCEPTED": {
+    "en": "Already accepted by a colleague ({{orderNumber}}).",
+    "de": "Bereits von Kollegen angenommen ({{orderNumber}}).",
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ]
+  },
+  "ONLINE_BOOKING_REQUEST_EXPIRED": {
+    "en": "The reservation for this request has expired.",
+    "de": "Die Reservierung dieser Buchungsanfrage ist abgelaufen.",
+    "public": true
+  },
+  "ONLINE_BOOKING_REQUEST_GONE": {
+    "en": "This request is no longer available.",
+    "de": "Diese Anfrage ist nicht mehr verfügbar.",
+    "public": true
+  },
+  "ONLINE_BOOKING_REQUEST_NOT_FOUND": {
+    "en": "Online booking request not found.",
+    "de": "Diese Buchungsanfrage wurde nicht gefunden.",
+    "public": true
+  },
+  "ONLINE_BOOKING_REQUEST_NOT_HELD": {
+    "en": "Online booking request not held.",
+    "de": "Diese Buchungsanfrage ist nicht mehr offen.",
+    "public": true
+  },
+  "ONLINE_BOOKING_SLOT_TAKEN": {
+    "en": "This time is no longer free. Please choose another.",
+    "de": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
+    "public": true
+  },
+  "ONLINE_BOOKING_SLUG_INVALID": {
+    "en": "The booking link may only contain a-z, 0-9 and hyphens (3-48 characters).",
+    "de": "Die Kennung darf nur a–z, 0–9 und Bindestriche enthalten (3–48 Zeichen).",
+    "public": true
+  },
+  "ONLINE_BOOKING_SLUG_TAKEN": {
+    "en": "This booking link is already in use.",
+    "de": "Dieser Buchungslink ist bereits vergeben.",
+    "public": true
+  },
+  "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": {
+    "en": "This plate belongs to another customer. Check the holder in the vehicle record.",
+    "de": "Dieses Kennzeichen gehört einem anderen Kunden. Halter im Fahrzeug prüfen.",
+    "public": true,
+    "structuredParams": [
+      "vehicle"
+    ]
+  },
+  "ONLINE_BOOKING_WINDOW_EMPTY": {
+    "en": "The lead time is longer than the booking horizon: no time could ever be booked.",
+    "de": "Der Vorlauf ist länger als der Buchungszeitraum: Es gäbe nie einen buchbaren Termin.",
+    "public": true
+  }
+}

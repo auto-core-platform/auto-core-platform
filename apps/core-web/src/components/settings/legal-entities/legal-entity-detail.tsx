@@ -1,0 +1,34 @@
+import type { LegalEntityRecord } from '@/api/site-admin'
+import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
+import { ShopSuppliesCard } from '../ShopSuppliesCard'
+import { LegalEntityAccountingSummary } from '../LegalEntityAccountingSummary'
+import { LegalEntitySectionNav } from '../LegalEntitySectionNav'
+import type { LegalEntitySection } from '../legal-entity-sections'
+import { LegalEntitySellerForm } from './seller-form'
+
+/** Form sections stay mounted while hidden so a pending autosave survives a section switch. */
+export function LegalEntityDetail({
+  entity,
+  section,
+  onSaved,
+}: {
+  entity: LegalEntityRecord
+  section: LegalEntitySection
+  onSaved: (entity: LegalEntityRecord) => void
+}) {
+  return (
+    <div className="space-y-4">
+      <LegalEntitySectionNav entityId={entity.id} section={section} />
+      <div hidden={section !== 'invoice-data'}>
+        <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
+      </div>
+      <div hidden={section !== 'shop-supplies'}>
+        <ShopSuppliesCard entity={entity} onSaved={onSaved} />
+      </div>
+      {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
+      <div hidden={section !== 'branding'}>
+        <DocumentBrandingSettings entity={entity} />
+      </div>
+    </div>
+  )
+}

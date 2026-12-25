@@ -8,7 +8,7 @@ import { workshopKeys } from './workshop'
 
 const QUERY_KEY_USAGE = /(?:queryKey\s*:\s*|setQueryData\s*\()\s*(\[[\s\S]*?\])/g
 
-const apiSources = import.meta.glob<string>('./*.ts', {
+const apiSources = import.meta.glob<string>(['./**/*.ts', '!./generated/**'], {
   query: '?raw',
   eager: true,
   import: 'default',

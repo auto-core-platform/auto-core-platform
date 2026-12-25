@@ -141,6 +141,15 @@ test('the e-invoice validator image runs only for its own directory, next to the
   assert.equal(classifyChangedPaths(['infra/einvoice-validator/main.tf']).einvoice_validator, false)
 })
 
+test('error code catalog and registry trigger both backend and frontend', () => {
+  for (const path of [
+    'apps/core-api/src/common/errors/catalog/workshop.json',
+    'apps/core-api/src/common/errors/public-error-code-registry.generated.json',
+  ]) {
+    assert.deepEqual(classifyChangedPaths([path]), BACKEND_AND_FRONTEND, path)
+  }
+})
+
 test('.cursor/Dockerfile triggers backend and docker, while .cursor rules stay docs-only', () => {
   assert.deepEqual(classifyChangedPaths(['.cursor/Dockerfile']), {
     backend: true,

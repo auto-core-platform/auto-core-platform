@@ -1,0 +1,126 @@
+{
+  "SALES_ORDER_CANCELLED": {
+    "en": "The sales order is cancelled.",
+    "de": "Der Auftrag ist storniert.",
+    "public": true
+  },
+  "SALES_ORDER_HAS_INVOICE": {
+    "en": "Order already has an invoice",
+    "de": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
+    "public": true,
+    "params": [
+      "invoiceId"
+    ],
+    "note": "Lets the client open the invoice that already belongs to the sales order."
+  },
+  "SALES_ORDER_INVOICED_LOCKED": {
+    "en": "Sales order invoiced locked.",
+    "de": "Fakturierter Kundenauftrag: Positionen, Kunde und Fahrzeug sind gesperrt.",
+    "public": true
+  },
+  "SALES_ORDER_INVOICED_MEANWHILE": {
+    "en": "An invoice was just created for this order. Your change was not saved.",
+    "de": "Für diesen Auftrag wurde gerade eine Rechnung erstellt. Ihre Änderung wurde nicht gespeichert.",
+    "public": true
+  },
+  "SALES_ORDER_ITEM_DESCRIPTION_REQUIRED": {
+    "en": "Line {{line}}: Enter a description.",
+    "de": "Position {{line}}: Bitte eine Beschreibung eingeben.",
+    "public": true,
+    "params": [
+      "line"
+    ],
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "1-based position (string) of the invalid sales order line."
+  },
+  "SALES_ORDER_ITEM_PRICE_NEGATIVE": {
+    "en": "Line {{line}}: The price must not be negative.",
+    "de": "Position {{line}}: Der Preis darf nicht negativ sein.",
+    "public": true,
+    "params": [
+      "line"
+    ],
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "1-based position (string) of the invalid sales order line."
+  },
+  "SALES_ORDER_ITEM_QUANTITY_INVALID": {
+    "en": "Line {{line}}: The quantity must be greater than 0.",
+    "de": "Position {{line}}: Die Menge muss größer als 0 sein.",
+    "public": true,
+    "params": [
+      "line"
+    ],
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "1-based position (string) of the invalid sales order line."
+  },
+  "SALES_ORDER_LINE_DISCOUNT_INVALID": {
+    "en": "Sales order line discount invalid.",
+    "de": "Der Rabatt der Position ist ungültig (0–100 % bzw. höchstens Positionswert).",
+    "public": true
+  },
+  "SALES_ORDER_NO_ITEMS": {
+    "en": "Order has no items",
+    "de": "Der Auftrag hat keine Positionen. Bitte erfassen Sie zuerst Positionen.",
+    "public": true
+  },
+  "SALES_ORDER_STALE": {
+    "en": "The order was changed in the meantime. Check the new version.",
+    "de": "Der Auftrag wurde inzwischen geändert. Bitte den neuen Stand prüfen.",
+    "public": true,
+    "params": [
+      "changedBy"
+    ],
+    "note": "Name of the person who changed the order since the client loaded it (never an e-mail address)."
+  },
+  "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
+    "en": "This VAT rate is not allowed for this legal entity.",
+    "de": "Dieser USt-Satz ist für den Rechtsträger nicht erlaubt.",
+    "public": true
+  },
+  "SALES_PICK_EXCEEDS_LINE": {
+    "en": "Pick quantity exceeds the ordered quantity.",
+    "de": "Die Menge übersteigt die bestellte Menge.",
+    "public": true,
+    "note": "AS-5c sales picks (AUT-1203). The sales order screen shows the message inline."
+  },
+  "SALES_PICK_INSUFFICIENT_AVAILABLE": {
+    "en": "Not enough free stock to pick this quantity.",
+    "de": "Nicht genug freier Bestand zum Kommissionieren.",
+    "public": true,
+    "note": "AS-5c sales picks (AUT-1203). The sales order screen shows the message inline."
+  },
+  "SALES_PICK_INVALID_QUANTITY": {
+    "en": "Pick quantity must be greater than zero.",
+    "de": "Die Menge muss größer als 0 sein.",
+    "public": true,
+    "note": "AS-5c sales picks (AUT-1203). The sales order screen shows the message inline."
+  },
+  "SALES_PICK_LINE_NOT_PICKABLE": {
+    "en": "Only lines with an article can be picked.",
+    "de": "Nur Positionen mit Artikel können kommissioniert werden.",
+    "public": true,
+    "note": "AS-5c sales picks (AUT-1203). The sales order screen shows the message inline."
+  },
+  "SALES_PICK_ORDER_CLOSED": {
+    "en": "An invoiced sales order cannot be picked.",
+    "de": "Ein fakturierter Auftrag kann nicht kommissioniert werden.",
+    "public": true,
+    "note": "AS-5c sales picks (AUT-1203). The sales order screen shows the message inline."
+  },
+  "SALES_STOCK_INSUFFICIENT": {
+    "en": "{{itemNo}}: {{requested}} needed, {{available}} available.",
+    "de": "{{itemNo}}: {{requested}} benötigt, {{available}} verfügbar.",
+    "public": true,
+    "params": [
+      "itemNo",
+      "requested",
+      "available"
+    ]
+  }
+}

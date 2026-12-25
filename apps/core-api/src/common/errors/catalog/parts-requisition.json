@@ -1,0 +1,35 @@
+{
+  "NOT_A_CATALOG_LINE": {
+    "en": "Not a catalog line.",
+    "de": "Keine Katalogzeile.",
+    "public": true
+  },
+  "PARTS_RETURN_LOCATION_UNAVAILABLE": {
+    "en": "The selected return bin is not available in the active site.",
+    "de": "Der gewählte Rückgabe-Lagerplatz ist am aktiven Standort nicht verfügbar.",
+    "public": true
+  },
+  "SHORTAGE_ALREADY_ORDERED": {
+    "en": "{{itemNo}} for {{workshopOrderNumber}} is already ordered ({{orderNumber}}). Your order was not created.",
+    "de": "{{itemNo}} für {{workshopOrderNumber}} ist schon bestellt ({{orderNumber}}). Eigene Bestellung nicht angelegt.",
+    "public": true,
+    "params": [
+      "itemNo",
+      "workshopOrderNumber",
+      "orderNumber"
+    ],
+    "structuredParams": [
+      "alreadyOrdered"
+    ],
+    "note": "AUT-2784: part, job and purchase order number of the first line someone else already ordered."
+  },
+  "TASK_HAS_OPEN_PART_REQUEST": {
+    "en": "Cannot complete: open part request ({{parts}}). Fulfil or cancel it first.",
+    "de": "Abschließen nicht möglich: offene Teileanforderung ({{parts}}). Erst erfüllen oder stornieren.",
+    "public": true,
+    "params": [
+      "parts"
+    ],
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines. Comma-joined part lines (number, description, quantity) that block completing a workshop task."
+  }
+}

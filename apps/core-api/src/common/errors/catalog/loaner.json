@@ -1,0 +1,209 @@
+{
+  "LOANER_ALREADY_RETURNED": {
+    "en": "This booking is already returned or closed.",
+    "de": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_BOOKING_OVERLAP": {
+    "en": "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
+    "de": "Der Wagen ist von {{bookedFrom}} bis {{bookedTo}} bereits gebucht.",
+    "public": true,
+    "params": [
+      "bookedFrom",
+      "bookedTo",
+      "bookedBy"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline. Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer."
+  },
+  "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
+    "en": "The odometer must be at most {{maxOdometer}} (next hand-over).",
+    "de": "Der Kilometerstand darf höchstens {{maxOdometer}} sein (nächste Übergabe).",
+    "public": true,
+    "params": [
+      "maxOdometer"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_CORRECTION_EMPTY": {
+    "en": "The correction does not change anything.",
+    "de": "Die Korrektur ändert nichts.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_CORRECTION_REASON_REQUIRED": {
+    "en": "Please enter a reason for the correction.",
+    "de": "Bitte einen Grund für die Korrektur angeben.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_DAILY_RATE_TOO_LARGE": {
+    "en": "Daily rate too high (max. €1,000.00).",
+    "de": "Tagessatz zu hoch (max. 1.000,00 €).",
+    "public": true
+  },
+  "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
+    "en": "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
+    "de": "Die Reservierung beginnt erst am {{plannedFrom}}. Bitte bestätigen, dass der Beginn auf jetzt gesetzt wird.",
+    "public": true,
+    "params": [
+      "plannedFrom"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_FEE_NOT_CUSTOMER_BORNE": {
+    "en": "Goodwill and warranty cost cannot be billed to the customer.",
+    "de": "Kulanz- und Garantiekosten können nicht dem Kunden verrechnet werden.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_FEE_NOT_OPEN": {
+    "en": "This loaner cost is no longer open.",
+    "de": "Diese Leihkosten sind nicht mehr offen.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_FEE_REASON_REQUIRED": {
+    "en": "A reason is required for changed or not customer-billed loaner cost.",
+    "de": "Für geänderte oder nicht an den Kunden verrechnete Leihkosten ist ein Grund erforderlich.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_FEE_TOO_LARGE": {
+    "en": "Amount too high (max. €100,000.00).",
+    "de": "Betrag zu hoch (max. 100.000,00 €).",
+    "public": true
+  },
+  "LOANER_FLEET_DELETE_BLOCKED": {
+    "en": "Vehicle has bookings. Deactivate instead of deleting.",
+    "de": "Wagen hat Buchungen. Bitte „Außer Dienst“ statt löschen.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_FLEET_NOT_BOOKABLE": {
+    "en": "Vehicle is inactive, in maintenance, in preparation or retired.",
+    "de": "Wagen ist inaktiv, in Wartung, in Aufbereitung oder ausgemustert.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_FORBIDDEN_WRITE": {
+    "en": "Your role cannot change loaner vehicles or bookings.",
+    "de": "Ihre Rolle darf Ersatzfahrzeuge und Buchungen nicht ändern.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_INVALID_HANDOVER_STATE": {
+    "en": "Only reserved bookings can be handed over or changed.",
+    "de": "Nur reservierte Buchungen können übergeben oder geändert werden.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_NO_SHOW_TOO_EARLY": {
+    "en": "No-show is only possible after the planned pickup time. Cancel the booking before that.",
+    "de": "Nicht erschienen ist erst nach der geplanten Abholzeit möglich. Vorher bitte stornieren.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_ODOMETER_IN_CONFIRM_REQUIRED": {
+    "en": "{{drivenKm}} km in {{days}} day(s), is that right? Please confirm.",
+    "de": "{{drivenKm}} km in {{days}} Tag(en), stimmt das? Bitte bestätigen.",
+    "public": true,
+    "params": [
+      "drivenKm",
+      "days"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_ODOMETER_IN_INVALID": {
+    "en": "Odometer must be at least {{minOdometer}} (reading at handover).",
+    "de": "Der Kilometerstand muss mindestens {{minOdometer}} sein (Stand bei Übergabe).",
+    "public": true,
+    "params": [
+      "minOdometer"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline. Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer."
+  },
+  "LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED": {
+    "en": "Odometer is more than 1,000 km above the last reading ({{lastOdometer}} km). Please confirm.",
+    "de": "Der Kilometerstand liegt über 1.000 km über dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
+    "public": true,
+    "params": [
+      "lastOdometer"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_ODOMETER_OUT_BELOW_LAST": {
+    "en": "Odometer must be at least {{minOdometer}} (last known reading).",
+    "de": "Der Kilometerstand muss mindestens {{minOdometer}} sein (letzter bekannter Stand).",
+    "public": true,
+    "params": [
+      "minOdometer"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_ODOMETER_TOO_LARGE": {
+    "en": "Odometer too high (max. 9,999,999).",
+    "de": "Kilometerstand zu hoch (max. 9.999.999).",
+    "public": true
+  },
+  "LOANER_ORDER_CUSTOMER_MISMATCH": {
+    "en": "This workshop order belongs to a different customer.",
+    "de": "Dieser Werkstattauftrag gehört zu einem anderen Kunden.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_ORDER_NOT_OPEN": {
+    "en": "This workshop order is already completed, invoiced or cancelled.",
+    "de": "Dieser Werkstattauftrag ist bereits abgeschlossen, abgerechnet oder storniert.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_PERIOD_END_IN_PAST": {
+    "en": "The booking ends in the past. Please check the period.",
+    "de": "Das Ende der Buchung liegt in der Vergangenheit. Bitte Zeitraum prüfen.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_RETURN_BEFORE_HANDOVER": {
+    "en": "Hand the vehicle over before returning it.",
+    "de": "Der Wagen muss erst übergeben werden, bevor er zurückgegeben wird.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_RETURN_NOT_CORRECTABLE": {
+    "en": "Only the last return can be corrected. Please reload.",
+    "de": "Nur die letzte Rückgabe ist korrigierbar. Bitte neu laden.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_VEHICLE_ALREADY_IN_FLEET": {
+    "en": "This vehicle is already in the loaner fleet.",
+    "de": "Dieses Fahrzeug ist bereits in der Ersatzwagen-Flotte.",
+    "public": true,
+    "params": [
+      "displayName"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline. Names the existing fleet row that already holds the vehicle."
+  },
+  "LOANER_VEHICLE_CUSTOMER_OWNED": {
+    "en": "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
+    "de": "Fahrzeug gehört {{ownerName}} – kein Ersatzwagen möglich.",
+    "public": true,
+    "params": [
+      "ownerName"
+    ],
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline. Names the customer holding the vehicle that cannot join the loaner fleet."
+  },
+  "LOANER_VEHICLE_ON_LOAN": {
+    "en": "The vehicle is still on loan on another booking.",
+    "de": "Der Wagen ist noch auf einer anderen Buchung verliehen.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_VEHICLE_OVERDUE": {
+    "en": "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
+    "de": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
+    "public": true,
+    "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  }
+}

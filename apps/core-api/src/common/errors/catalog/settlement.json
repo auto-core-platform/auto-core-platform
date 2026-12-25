@@ -1,0 +1,154 @@
+{
+  "ACP_RKSV_UNAVAILABLE": {
+    "en": "ACP RKSV (fiskaly) is not yet available in this environment.",
+    "de": "ACP RKSV (fiskaly) ist in dieser Umgebung noch nicht verfügbar.",
+    "public": true
+  },
+  "CANCELLATION_ALREADY_OPEN": {
+    "en": "Cancellation already open.",
+    "de": "Eine Stornierung ist bereits offen.",
+    "public": true
+  },
+  "CREDIT_AMOUNT_EXCEEDS_CREDIT": {
+    "en": "The amount exceeds the credit.",
+    "de": "Der Betrag ist höher als das Guthaben.",
+    "public": true
+  },
+  "CREDIT_MOVEMENT_NOT_REVERSIBLE": {
+    "en": "This booking cannot be reversed.",
+    "de": "Diese Buchung kann nicht storniert werden.",
+    "public": true
+  },
+  "CREDIT_NOT_AVAILABLE": {
+    "en": "This invoice has no credit.",
+    "de": "Für diese Rechnung gibt es kein Guthaben.",
+    "public": true
+  },
+  "CREDIT_OFFSET_TARGET_INVALID": {
+    "en": "This invoice cannot be offset.",
+    "de": "Diese Rechnung kann nicht verrechnet werden.",
+    "public": true
+  },
+  "CURRENCY_UNSUPPORTED": {
+    "en": "Currency unsupported.",
+    "de": "Währung wird nicht unterstützt.",
+    "public": true
+  },
+  "E_FAILED_SCHEMA_VALIDATION": {
+    "en": "Synthetic schema failure",
+    "de": "Der Beleg hat ein ungültiges Format.",
+    "public": false
+  },
+  "E_RECEIPT_NOT_FOUND": {
+    "en": "Synthetic illustration. No receipt was stored for this receipt id.",
+    "de": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
+    "public": false
+  },
+  "FISCAL_PATH_DISABLED": {
+    "en": "Fiscal path disabled.",
+    "de": "Fiskalpfad ist deaktiviert.",
+    "public": true
+  },
+  "FISCAL_RECEIPT_ENV_MISMATCH": {
+    "en": "Fiscal receipt env mismatch.",
+    "de": "Fiskalbeleg passt nicht zur Umgebung.",
+    "public": true
+  },
+  "FISCAL_RECEIPT_UNKNOWN": {
+    "en": "Fiscal receipt unknown.",
+    "de": "Fiskalbeleg unbekannt.",
+    "public": true
+  },
+  "FISCAL_REGISTER_LEGAL_ENTITY_MISMATCH": {
+    "en": "Fiscal register legal entity mismatch.",
+    "de": "Fiskalregister passt nicht zur Rechtseinheit.",
+    "public": true
+  },
+  "FISCAL_REGISTER_MISSING": {
+    "en": "Fiscal register missing.",
+    "de": "Fiskalregister fehlt.",
+    "public": true
+  },
+  "IDEMPOTENCY_MISMATCH": {
+    "en": "Idempotency mismatch.",
+    "de": "Diese Anfrage wurde bereits mit anderen Daten gesendet. Bitte laden Sie die Seite neu.",
+    "public": true
+  },
+  "INVOICE_ALREADY_PAID": {
+    "en": "Invoice already paid.",
+    "de": "Die Rechnung ist bereits bezahlt.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "INVOICE_NOT_ISSUED": {
+    "en": "Invoice not issued.",
+    "de": "Die Rechnung ist nicht ausgestellt.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": {
+    "en": "The amount exceeds the open amount.",
+    "de": "Der Betrag ist höher als der offene Rest.",
+    "public": true
+  },
+  "SETTLEMENT_AMOUNT_INVALID": {
+    "en": "The amount must be greater than zero.",
+    "de": "Der Betrag muss größer als 0 sein.",
+    "public": true
+  },
+  "SETTLEMENT_AMOUNT_MISMATCH": {
+    "en": "Settlement amount mismatch.",
+    "de": "Abrechnungsbetrag stimmt nicht überein.",
+    "public": true
+  },
+  "SETTLEMENT_NOTHING_OUTSTANDING": {
+    "en": "Nothing is outstanding on this invoice.",
+    "de": "Bei dieser Rechnung ist nichts offen.",
+    "public": true
+  },
+  "SETTLEMENT_NOT_IN_SLICE": {
+    "en": "Settlement not in slice.",
+    "de": "Abrechnung liegt nicht im Slice.",
+    "public": true
+  },
+  "SETTLEMENT_NOT_REVERSIBLE": {
+    "en": "Only a cash or card payment with an external receipt can be reversed here.",
+    "de": "Nur eine Bar- oder Kartenzahlung mit externem Kassenbeleg kann hier storniert werden.",
+    "public": true
+  },
+  "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": {
+    "en": "Transfer amount exceeds outstanding.",
+    "de": "Der Betrag ist höher als der offene Rest.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "TRANSFER_AMOUNT_INVALID": {
+    "en": "Transfer amount invalid.",
+    "de": "Der Betrag muss größer als 0 sein.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "TRANSFER_DATE_IN_FUTURE": {
+    "en": "Transfer date in future.",
+    "de": "Das Datum darf nicht in der Zukunft liegen.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
+    "en": "Transfer payment not reversible.",
+    "de": "Nur eine manuell erfasste Überweisung kann hier storniert werden.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "TRANSFER_PAYMENT_PENDING": {
+    "en": "Transfer payment pending.",
+    "de": "Eine Zahlung dieser Rechnung ist noch offen.",
+    "public": true,
+    "note": "AUT-2640 manual bank transfer."
+  },
+  "VAT_CONTAINER_UNSUPPORTED": {
+    "en": "This VAT rate is not supported for this payment.",
+    "de": "Dieser USt.-Satz wird für diese Zahlung nicht unterstützt.",
+    "public": true
+  }
+}

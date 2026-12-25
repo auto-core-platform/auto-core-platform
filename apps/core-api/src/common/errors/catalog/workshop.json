@@ -1,0 +1,873 @@
+{
+  "BLOCKED_SELLER_INCOMPLETE": {
+    "en": "Blocked seller incomplete.",
+    "de": "Verkäuferdaten sind unvollständig (Sperre).",
+    "public": false
+  },
+  "CLAIMED_FITMENT": {
+    "en": "Claimed fitment.",
+    "de": "Behauptete Passform.",
+    "public": false
+  },
+  "HOLIDAY_RANGE_INVALID": {
+    "en": "\"From\" must not be after \"To\".",
+    "de": "„Von“ darf nicht nach „Bis“ liegen.",
+    "public": true,
+    "note": "AUT-2631: holiday list rejects from after to."
+  },
+  "HOLIDAY_RANGE_TOO_LARGE": {
+    "en": "The range must not exceed 10 years.",
+    "de": "Der Zeitraum darf höchstens 10 Jahre umfassen.",
+    "public": true,
+    "note": "AUT-2631: holiday list rejects from after to."
+  },
+  "INSUFFICIENT_STOCK": {
+    "en": "Insufficient stock to reserve the planned part line",
+    "de": "Nicht genügend Bestand, um die geplante Teileposition zu reservieren.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "INVALID_INSPECTION_TIME": {
+    "en": "Invalid inspection time.",
+    "de": "Der Prüfzeitpunkt ist ungültig.",
+    "public": true
+  },
+  "LABOR_NOT_AVAILABLE": {
+    "en": "Labor position requires a configured labor operation",
+    "de": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",
+    "public": false
+  },
+  "LINE_ITEM_HOURS_TOO_LARGE": {
+    "en": "Hours too high (max. 99,999,999.99).",
+    "de": "Stunden zu hoch (max. 99.999.999,99).",
+    "public": true,
+    "note": "AUT-2495: workshop line item caps (Decimal(10,3)/(10,2)). The line editor shows the message at the field."
+  },
+  "LINE_ITEM_PRICE_TOO_LARGE": {
+    "en": "Price too high (max. 99,999,999.99).",
+    "de": "Preis zu hoch (max. 99.999.999,99).",
+    "public": true,
+    "note": "AUT-2495: workshop line item caps (Decimal(10,3)/(10,2)). The line editor shows the message at the field."
+  },
+  "LINE_ITEM_QUANTITY_TOO_LARGE": {
+    "en": "Quantity too high (max. 9,999,999.999).",
+    "de": "Menge zu hoch (max. 9.999.999,999).",
+    "public": true,
+    "note": "AUT-2495: workshop line item caps (Decimal(10,3)/(10,2)). The line editor shows the message at the field."
+  },
+  "MISSING_LABOR_REFERENCE": {
+    "en": "Labor position requires a configured labor operation",
+    "de": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",
+    "public": false
+  },
+  "MISSING_PART_REFERENCE": {
+    "en": "Part position requires a catalog item",
+    "de": "Teileposition erfordert einen Katalogartikel.",
+    "public": false
+  },
+  "NOT_APPLICABLE": {
+    "en": "Not applicable.",
+    "de": "Nicht zutreffend.",
+    "public": false
+  },
+  "NOT_QUEUED": {
+    "en": "Not queued.",
+    "de": "Nicht in Warteschlange.",
+    "public": false
+  },
+  "PART_NOT_AVAILABLE": {
+    "en": "Part position requires a catalog item",
+    "de": "Teileposition erfordert einen Katalogartikel.",
+    "public": false
+  },
+  "PICKERL_57A_PREP": {
+    "en": "Pickerl 57a prep.",
+    "de": "Pickerl-§57a-Vorbereitung.",
+    "public": false
+  },
+  "PICKERL_ORDER_AT_OTHER_SITE": {
+    "en": "A §57a order is already open for this vehicle ({{orderNumber}}, {{siteName}}).",
+    "de": "Für dieses Fahrzeug ist bereits ein §57a-Auftrag offen ({{orderNumber}}, {{siteName}}).",
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber",
+      "siteName"
+    ]
+  },
+  "PICK_STOCK_SHORTAGE": {
+    "en": "{{itemNo}}: {{requested}} needed, {{pickable}} available.",
+    "de": "{{itemNo}}: {{requested}} benötigt, {{pickable}} verfügbar.",
+    "public": true,
+    "params": [
+      "lineId",
+      "itemNo",
+      "requested",
+      "missing",
+      "available",
+      "pickable"
+    ],
+    "note": "Picking a part line found too little free stock at the site; the pick drawer names the missing quantity."
+  },
+  "PLANNER_RANGE_INVALID": {
+    "en": "The selected time range is invalid.",
+    "de": "Der gewählte Zeitraum ist ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "PLANNER_RANGE_TOO_LARGE": {
+    "en": "The selected time range is too long (max. 8 days).",
+    "de": "Der gewählte Zeitraum ist zu lang (max. 8 Tage).",
+    "public": true
+  },
+  "READY_EMAIL_BLOCKED": {
+    "en": "The ready notice cannot be sent until customer contact details are complete.",
+    "de": "Die Abholbenachrichtigung kann erst gesendet werden, wenn die Kundenkontaktdaten vollständig sind.",
+    "public": false
+  },
+  "READY_EMAIL_CONTACT_CONSENT_BLOCKED": {
+    "en": "The ready notice cannot be sent because customer contact permission is not granted or has been withdrawn.",
+    "de": "Die Abholbenachrichtigung kann nicht gesendet werden, weil die Kontakterlaubnis fehlt oder widerrufen wurde.",
+    "public": false
+  },
+  "READY_EMAIL_INCOMPLETE": {
+    "en": "The vehicle needs a make and a model for the ready notice.",
+    "de": "Für die Abholbenachrichtigung benötigt das Fahrzeug Marke und Modell.",
+    "public": false
+  },
+  "READY_EMAIL_INVALID": {
+    "en": "The customer email address is not a plain address.",
+    "de": "Die Kunden-E-Mail-Adresse ist keine einfache Adresse.",
+    "public": false
+  },
+  "READY_EMAIL_MISSING": {
+    "en": "The customer has no email address for the ready notice.",
+    "de": "Der Kunde hat keine E-Mail-Adresse für die Abholbenachrichtigung.",
+    "public": false
+  },
+  "READY_EMAIL_NOT_APPLICABLE": {
+    "en": "This order does not use customer ready notices.",
+    "de": "Dieser Auftrag nutzt keine Kunden-Abholbenachrichtigungen.",
+    "public": false
+  },
+  "READY_EMAIL_NOT_CONFIRMED": {
+    "en": "The customer email address must be confirmed for order communication before the ready notice is sent.",
+    "de": "Die Kunden-E-Mail muss für die Auftragskommunikation bestätigt sein, bevor die Abholbenachrichtigung gesendet wird.",
+    "public": false
+  },
+  "READY_EMAIL_NO_CUSTOMER": {
+    "en": "The workshop order has no customer for the ready notice.",
+    "de": "Dem Werkstattauftrag fehlt ein Kunde für die Abholbenachrichtigung.",
+    "public": false
+  },
+  "RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED": {
+    "en": "The customer cannot be emailed because contact permission is missing or has been withdrawn.",
+    "de": "Der Kunde kann nicht per E-Mail informiert werden, weil die Kontakterlaubnis fehlt oder widerrufen wurde.",
+    "public": true
+  },
+  "RESCHEDULE_NOTICE_EMAIL_BLOCKED": {
+    "en": "The customer cannot be emailed: contact or workshop details are incomplete.",
+    "de": "Der Kunde kann nicht per E-Mail informiert werden: Kontakt- oder Werkstattdaten sind unvollständig.",
+    "public": true
+  },
+  "RESCHEDULE_NOTICE_NOT_PENDING": {
+    "en": "The customer has already been informed about this appointment.",
+    "de": "Der Kunde wurde zu diesem Termin bereits informiert.",
+    "public": true
+  },
+  "RESCHEDULE_NOTICE_NOT_SCHEDULED": {
+    "en": "The order is no longer a scheduled appointment.",
+    "de": "Der Auftrag ist kein geplanter Termin mehr.",
+    "public": true
+  },
+  "SCHEDULED_ORDER_DECISION_REQUIRED": {
+    "en": "This vehicle has {{orderNumber}} scheduled on another day. Take the appointment or create a new order.",
+    "de": "Für dieses Fahrzeug ist {{orderNumber}} an einem anderen Tag geplant. Termin annehmen oder neuen Auftrag anlegen.",
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber",
+      "scheduledStartAt"
+    ]
+  },
+  "SCHEDULED_ORDER_TEXT_CHANGED": {
+    "en": "The appointment was changed meanwhile. Check the texts and accept again.",
+    "de": "Termin wurde inzwischen geändert. Texte prüfen und erneut annehmen.",
+    "public": true
+  },
+  "SCHEDULE_START_IN_PAST": {
+    "en": "The appointment lies in the past. Pick a time from now on.",
+    "de": "Der Termin liegt in der Vergangenheit. Wählen Sie eine Zeit ab jetzt.",
+    "public": true
+  },
+  "SENT_RANGE_INVALID": {
+    "en": "Choose a valid sent period: both days as YYYY-MM-DD, start not after end.",
+    "de": "Der Versandzeitraum ist ungültig: beide Tage als JJJJ-MM-TT, Beginn nicht nach dem Ende.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "STAGING_TOTE_OCCUPIED": {
+    "en": "Staging tote occupied.",
+    "de": "Der Behälter ist bereits von einem anderen Auftrag belegt. Bitte einen anderen wählen.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ]
+  },
+  "VEHICLE_ALREADY_EXISTS": {
+    "en": "Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.",
+    "de": "Fahrzeug existiert bereits: {{make}} {{model}}, {{plate}}, Halter {{ownerName}}.",
+    "public": true,
+    "params": [
+      "vehicleId",
+      "plate",
+      "make",
+      "model",
+      "ownerName",
+      "ownerCustomerId"
+    ],
+    "note": "Existing vehicle (same VIN) found during intake registration."
+  },
+  "VEHICLE_HAS_ACTIVE_ORDER": {
+    "en": "This vehicle already has an open workshop order ({{orderNumber}}).",
+    "de": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
+    "public": true,
+    "params": [
+      "orderId",
+      "orderNumber"
+    ],
+    "note": "A 409 the workshop intake dialog turns into an \"Open <order>\" link. The filter drops `code` without this entry."
+  },
+  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
+    "en": "This bay is held by an online request from {{customerName}}.",
+    "de": "Dieser Arbeitsplatz ist durch eine Online-Anfrage von {{customerName}} reserviert.",
+    "public": true,
+    "params": [
+      "bookingRequestId",
+      "customerName",
+      "startAt",
+      "endAt"
+    ],
+    "note": "AUT-1895: staff scheduling onto a bay that a verified online request holds. AUT-1895: names the online request that holds the bay, so the client can link it."
+  },
+  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": {
+    "en": "This bay is held by an online request.",
+    "de": "Dieser Arbeitsplatz ist durch eine Online-Anfrage reserviert.",
+    "public": true,
+    "params": [
+      "startAt",
+      "endAt"
+    ],
+    "note": "AUT-1895: staff scheduling onto a bay that a verified online request holds. AUT-1895: names the online request that holds the bay, so the client can link it."
+  },
+  "WORKSHOP_BAY_OCCUPIED": {
+    "en": "This bay is occupied by {{orderNumber}}.",
+    "de": "Dieser Arbeitsplatz ist durch {{orderNumber}} belegt.",
+    "public": true,
+    "params": [
+      "orderNumber",
+      "startAt",
+      "endAt"
+    ],
+    "note": "AUT-2065: staff scheduling onto a bay that another order occupies in that window."
+  },
+  "WORKSHOP_BOARD_ASSIGNMENT_CHANGED": {
+    "en": "{{orderNumber}} has since been assigned to {{assignee}}.",
+    "de": "{{orderNumber}} wurde inzwischen {{assignee}} zugewiesen.",
+    "public": true,
+    "params": [
+      "orderNumber",
+      "assignee"
+    ],
+    "note": "AUT-3747: names the order and who (or which bay) it was assigned to in the meantime."
+  },
+  "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
+    "en": "The assignment of {{orderNumber}} has since been removed.",
+    "de": "Die Zuweisung von {{orderNumber}} wurde inzwischen entfernt.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3747: names the order and who (or which bay) it was assigned to in the meantime."
+  },
+  "WORKSHOP_BOARD_BAY_INACTIVE": {
+    "en": "Order {{orderNumber}}: bay is inactive. Board refreshed.",
+    "de": "Auftrag {{orderNumber}}: Arbeitsplatz ist inaktiv. Board aktualisiert.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_BAY_NOT_FOUND": {
+    "en": "Order {{orderNumber}}: bay not found. Board refreshed.",
+    "de": "Auftrag {{orderNumber}}: Arbeitsplatz nicht gefunden. Board aktualisiert.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
+    "en": "The order already has started work. Please confirm the handover.",
+    "de": "Der Auftrag ist schon begonnen. Bitte die Übergabe bestätigen.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_MECHANIC_INACTIVE": {
+    "en": "Order {{orderNumber}}: mechanic is inactive. Board refreshed.",
+    "de": "Auftrag {{orderNumber}}: Mechaniker ist inaktiv. Board aktualisiert.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
+    "en": "This mechanic works at a different site.",
+    "de": "Dieser Mechaniker arbeitet an einem anderen Standort.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": {
+    "en": "Order {{orderNumber}}: mechanic not found. Board refreshed.",
+    "de": "Auftrag {{orderNumber}}: Mechaniker nicht gefunden. Board aktualisiert.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
+    "en": "Order {{orderNumber}}: employee is not a mechanic. Board refreshed.",
+    "de": "Auftrag {{orderNumber}}: Mitarbeiter ist kein Mechaniker. Board aktualisiert.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
+    "en": "Order {{orderNumber}} is already closed. Board refreshed.",
+    "de": "Auftrag {{orderNumber}} ist bereits abgeschlossen. Board aktualisiert.",
+    "public": true
+  },
+  "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
+    "en": "Order {{orderNumber}} no longer exists. Board refreshed.",
+    "de": "Auftrag {{orderNumber}} existiert nicht mehr. Board aktualisiert.",
+    "public": true
+  },
+  "WORKSHOP_BREAK_OUTSIDE_HOURS": {
+    "en": "The break must be inside the opening hours.",
+    "de": "Die Pause muss innerhalb der Öffnungszeiten liegen.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
+    "en": "The customer cannot be emailed about this cancellation. Cancel without the email and call the customer.",
+    "de": "Die Absage-Mail kann nicht erstellt werden. Ohne Mail stornieren und den Kunden anrufen.",
+    "public": true
+  },
+  "WORKSHOP_CLOSE_BEFORE_OPEN": {
+    "en": "The closing time must be after the opening time.",
+    "de": "Die Schließzeit muss nach der Öffnungszeit liegen.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "WORKSHOP_COST_BEARER_BILLED": {
+    "en": "This cost bearer is invoiced. No new lines.",
+    "de": "Kostenträger ist verrechnet. Keine neuen Positionen.",
+    "public": true
+  },
+  "WORKSHOP_DATE_OUT_OF_RANGE": {
+    "en": "The date is outside the allowed period.",
+    "de": "Das Datum liegt außerhalb des erlaubten Zeitraums.",
+    "public": true
+  },
+  "WORKSHOP_DURATION_TOO_LONG": {
+    "en": "An appointment can last 14 days at most.",
+    "de": "Ein Termin darf höchstens 14 Tage dauern.",
+    "public": true
+  },
+  "WORKSHOP_HOLIDAY_DATE_TAKEN": {
+    "en": "On {{existingDate}} \"{{existingName}}\" is already entered.",
+    "de": "Am {{existingDate}} ist bereits „{{existingName}}“ eingetragen.",
+    "public": true,
+    "params": [
+      "existingName",
+      "existingDate"
+    ],
+    "note": "Workshop holiday dialog (AUT-2158): the date field names the holiday that already sits on that day."
+  },
+  "WORKSHOP_HOLIDAY_FIELD_BLANK": {
+    "en": "The field must not be blank.",
+    "de": "Das Feld darf nicht leer sein.",
+    "public": true,
+    "note": "AUT-2601: blank or over-long workshop holiday name (field_issues of WORKSHOP_HOLIDAY_VALIDATION_FAILED)."
+  },
+  "WORKSHOP_HOLIDAY_FIELD_TOO_LONG": {
+    "en": "The value is too long.",
+    "de": "Der Wert ist zu lang.",
+    "public": true,
+    "note": "AUT-2601: blank or over-long workshop holiday name (field_issues of WORKSHOP_HOLIDAY_VALIDATION_FAILED)."
+  },
+  "WORKSHOP_HOLIDAY_REGION_INVALID": {
+    "en": "The holiday country or region is invalid. Choose a region of the selected country.",
+    "de": "Feiertagsland oder Region ist ungültig. Bitte eine Region des gewählten Landes wählen.",
+    "public": true,
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "WORKSHOP_HOLIDAY_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ],
+    "note": "AUT-2601: blank or over-long workshop holiday name (field_issues of WORKSHOP_HOLIDAY_VALIDATION_FAILED)."
+  },
+  "WORKSHOP_INSPECTION_DEFECT_NOTE_MISSING": {
+    "en": "Cannot complete: every defect needs a note.",
+    "de": "Abschließen nicht möglich: Zu jedem Mangel gehört eine Notiz.",
+    "public": true,
+    "note": "AUT-3190: the §57a checklist is incomplete; the complete dialog shows the same counts."
+  },
+  "WORKSHOP_INSPECTION_ITEMS_OPEN": {
+    "en": "Cannot complete: {{open}} checklist points are still open.",
+    "de": "Abschließen nicht möglich: {{open}} Prüfpunkte sind noch offen.",
+    "public": true,
+    "params": [
+      "open"
+    ],
+    "note": "AUT-3190: the §57a checklist is incomplete; the complete dialog shows the same counts. AUT-3190: number of checklist points without a verdict."
+  },
+  "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
+    "en": "This email already belongs to a customer with another name.",
+    "de": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
+    "public": true,
+    "params": [
+      "candidateCustomerId",
+      "candidateName",
+      "candidatePhone",
+      "candidateEmailMatch"
+    ],
+    "note": "Existing customer with the same email (AUT-1943): the client offers to use them or create a new one."
+  },
+  "WORKSHOP_INVALID_CATALOG_ITEM": {
+    "en": "The selected stock article does not exist. Search for the part again.",
+    "de": "Der gewählte Lagerartikel existiert nicht. Teil neu suchen.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_KPI_TARGET_INVALID": {
+    "en": "A target must be between 1 and 200 percent (at most 2 decimals).",
+    "de": "Ein Zielwert muss zwischen 1 und 200 Prozent liegen (höchstens 2 Nachkommastellen).",
+    "public": true
+  },
+  "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": {
+    "en": "The site for these targets was not found.",
+    "de": "Der Standort für diese Zielwerte wurde nicht gefunden.",
+    "public": true
+  },
+  "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": {
+    "en": "This line is on an issued invoice. Create a credit note first.",
+    "de": "Position steht auf einer Rechnung. Erst Gutschrift erstellen.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
+    "en": "Undo the part issue first before reducing the quantity or removing the line.",
+    "de": "Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_LINE_HAS_STAGED_PARTS": {
+    "en": "Parts are staged or on order. Return or cancel them before reducing the quantity or removing the line.",
+    "de": "Teile sind bereitgelegt oder bestellt. Erst zurückbuchen oder stornieren, dann Menge senken oder Position entfernen.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": {
+    "en": "This order was updated by another user. Data was refreshed — please review and try again.",
+    "de": "Dieser Auftrag wurde von einer anderen Person geändert. Daten wurden aktualisiert — bitte prüfen und erneut versuchen.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
+    "en": "A task is already planned for this notice.",
+    "de": "Für diesen Hinweis ist bereits eine Aufgabe geplant.",
+    "public": true,
+    "note": "AUT-2261: notice, notice-task and labor package gates."
+  },
+  "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": {
+    "en": "This notice is already closed.",
+    "de": "Der Hinweis ist bereits abgeschlossen.",
+    "public": true,
+    "note": "AUT-2261: notice, notice-task and labor package gates."
+  },
+  "WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE": {
+    "en": "Only campaigns and recalls can become a task.",
+    "de": "Nur Kampagnen und Rückrufe können zur Aufgabe werden.",
+    "public": true,
+    "note": "AUT-2261: notice, notice-task and labor package gates."
+  },
+  "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": {
+    "en": "The notice belongs to a different vehicle.",
+    "de": "Der Hinweis gehört zu einem anderen Fahrzeug.",
+    "public": true,
+    "note": "AUT-2261: notice, notice-task and labor package gates."
+  },
+  "WORKSHOP_OPENING_HOURS_INCOMPLETE": {
+    "en": "Each weekday needs exactly one entry.",
+    "de": "Für jeden Wochentag wird genau ein Eintrag benötigt.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "WORKSHOP_ORDER_ALREADY_INVOICED": {
+    "en": "The order is already invoiced.",
+    "de": "Der Auftrag ist bereits abgerechnet.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_AT_OTHER_SITE": {
+    "en": "This order belongs to {{siteName}}.",
+    "de": "Dieser Auftrag gehört zum Standort {{siteName}}.",
+    "public": true,
+    "params": [
+      "siteId",
+      "siteName"
+    ]
+  },
+  "WORKSHOP_ORDER_CLOSED": {
+    "en": "A closed job does not need another notice.",
+    "de": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_FIELD_STALE": {
+    "en": "Changed in the meantime. Check both versions.",
+    "de": "Inzwischen geändert. Beide Fassungen prüfen.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
+    "en": "The vehicle can only be handed over on a completed or invoiced order.",
+    "de": "Das Fahrzeug kann nur bei einem abgeschlossenen oder verrechneten Auftrag übergeben werden.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_HANDOVER_REVERT_INVOICED": {
+    "en": "The handover of an invoiced order cannot be undone.",
+    "de": "Die Übergabe eines verrechneten Auftrags lässt sich nicht zurücknehmen.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": {
+    "en": "Change callback number, limit, mileage and fuel separately.",
+    "de": "Rückrufnummer, Freigabegrenze, Kilometer und Tank bitte getrennt ändern.",
+    "public": true,
+    "note": "AUT-3909: intake values are changed on the order; the field shows both."
+  },
+  "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
+    "en": "Nothing new to invoice. Add a new line for extra parts or hours.",
+    "de": "Nichts Neues zu verrechnen. Für Mehrarbeit oder Teile eine neue Position anlegen.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_NOT_CANCELLABLE": {
+    "en": "This job can no longer be cancelled.",
+    "de": "Dieser Auftrag kann nicht mehr storniert werden.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_NOT_COMPLETED": {
+    "en": "The ready-for-pickup email can only be sent when the order is completed.",
+    "de": "Die Abhol-E-Mail kann nur gesendet werden, wenn der Auftrag abgeschlossen ist.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_NOT_INVOICED": {
+    "en": "Only an invoiced order can be billed additionally.",
+    "de": "Nachberechnen geht nur bei einem verrechneten Auftrag.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_NOT_OPEN": {
+    "en": "Waiting tasks can only be resumed while the order is open.",
+    "de": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_ODOMETER_LOWER": {
+    "en": "Odometer is below the last reading ({{lastOdometer}} km). Please confirm.",
+    "de": "Der Kilometerstand liegt unter dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
+    "public": true,
+    "params": [
+      "lastOdometer"
+    ],
+    "note": "AUT-3909: intake values are changed on the order; the field shows both."
+  },
+  "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
+    "en": "An invoice needs all part work to be finished.",
+    "de": "Rechnung erst möglich, wenn alle Teile-Arbeiten abgeschlossen sind.",
+    "public": true
+  },
+  "WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED": {
+    "en": "No active return bin found for staged parts. Please select a storage bin.",
+    "de": "Für bereitgelegte Teile fehlt ein aktiver Rückgabe-Lagerplatz. Bitte Lagerplatz auswählen.",
+    "public": true
+  },
+  "WORKSHOP_PART_NOT_ISSUED": {
+    "en": "No issue to undo.",
+    "de": "Keine Entnahme zum Rückgängigmachen.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_PART_NOT_STAGED": {
+    "en": "Nothing staged for this part. Pick it first.",
+    "de": "Für dieses Teil ist nichts bereitgestellt. Erst kommissionieren.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_PART_REQUEST_NOT_OPEN": {
+    "en": "This part request is no longer open.",
+    "de": "Diese Teileanforderung ist nicht mehr offen.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
+    "en": "Return quantity must be positive and at most the staged quantity.",
+    "de": "Die Rückgabemenge muss größer als 0 und höchstens die bereitgelegte Menge sein.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_PDF_NOT_GENERATED": {
+    "en": "This work order has no PDF yet.",
+    "de": "Für diesen Werkstattauftrag gibt es noch kein PDF.",
+    "public": true
+  },
+  "WORKSHOP_PICK_CHANGED_CONCURRENTLY": {
+    "en": "Data changed. Reload.",
+    "de": "Daten geändert. Neu laden.",
+    "public": true
+  },
+  "WORKSHOP_PICK_DESTINATION_NOT_TOTE": {
+    "en": "Target is not a staging tote.",
+    "de": "Ziel ist keine Bereitstellungsbox.",
+    "public": true
+  },
+  "WORKSHOP_PICK_INSUFFICIENT_STOCK": {
+    "en": "{{itemNo}}: {{available}} in stock, {{requested}} needed.",
+    "de": "{{itemNo}}: {{available}} auf Lager, {{requested}} benötigt.",
+    "public": true,
+    "params": [
+      "itemNo",
+      "requested",
+      "available"
+    ]
+  },
+  "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": {
+    "en": "Only catalog parts can be picked.",
+    "de": "Nur Katalogteile sind kommissionierbar.",
+    "public": true
+  },
+  "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": {
+    "en": "Order cannot be picked.",
+    "de": "Auftrag nicht kommissionierbar.",
+    "public": true
+  },
+  "WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE": {
+    "en": "{{itemNo}}: {{requested}} entered, max. {{open}} open.",
+    "de": "{{itemNo}}: {{requested}} eingegeben, max. {{open}} offen.",
+    "public": true,
+    "params": [
+      "lineId",
+      "itemNo",
+      "requested",
+      "open"
+    ],
+    "note": "Parts pick: more than the line still has open; `open` is the most the row may take."
+  },
+  "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": {
+    "en": "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
+    "de": "{{itemNo}}: {{available}} reserviert, {{requested}} benötigt.",
+    "public": true,
+    "params": [
+      "lineId",
+      "itemNo",
+      "requested",
+      "available"
+    ],
+    "note": "Parts pick: names the part and the requested/available quantity; lineId marks the drawer row."
+  },
+  "WORKSHOP_PICK_QUANTITY_NOT_WHOLE": {
+    "en": "{{itemNo}}: whole quantities only.",
+    "de": "{{itemNo}}: nur ganze Mengen.",
+    "public": true,
+    "params": [
+      "itemNo",
+      "unit"
+    ]
+  },
+  "WORKSHOP_PICK_SOURCE_BIN_MISSING": {
+    "en": "{{itemNo}}: no source bin.",
+    "de": "{{itemNo}}: kein Quell-Lagerplatz.",
+    "public": true,
+    "params": [
+      "itemNo"
+    ]
+  },
+  "WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE": {
+    "en": "Source bin unavailable.",
+    "de": "Quell-Lagerplatz nicht verfügbar.",
+    "public": true
+  },
+  "WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE": {
+    "en": "Source stock unavailable.",
+    "de": "Quellbestand nicht verfügbar.",
+    "public": true
+  },
+  "WORKSHOP_PICK_STAGING_INCOMPLETE": {
+    "en": "{{itemNo}}: not fully available.",
+    "de": "{{itemNo}}: nicht vollständig verfügbar.",
+    "public": true,
+    "params": [
+      "lineId",
+      "itemNo"
+    ]
+  },
+  "WORKSHOP_PICK_STOCK_MISSING": {
+    "en": "{{itemNo}}: no stock in bin.",
+    "de": "{{itemNo}}: kein Bestand im Lagerplatz.",
+    "public": true,
+    "params": [
+      "itemNo"
+    ]
+  },
+  "WORKSHOP_PICK_TOTE_MISMATCH": {
+    "en": "Order uses another tote.",
+    "de": "Auftrag nutzt andere Box.",
+    "public": true
+  },
+  "WORKSHOP_REGISTER_FIELD_BLANK": {
+    "en": "The field must not be blank.",
+    "de": "Das Feld darf nicht leer sein.",
+    "public": true,
+    "note": "AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED)."
+  },
+  "WORKSHOP_REGISTER_FIELD_TOO_LONG": {
+    "en": "The value is too long.",
+    "de": "Der Wert ist zu lang.",
+    "public": true,
+    "note": "AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED)."
+  },
+  "WORKSHOP_REGISTER_VALIDATION_FAILED": {
+    "en": "Some fields are invalid.",
+    "de": "Einige Felder sind ungültig.",
+    "public": true,
+    "note": "AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED)."
+  },
+  "WORKSHOP_ROLE_FORBIDDEN": {
+    "en": "Workshop role forbidden.",
+    "de": "Werkstattrolle nicht berechtigt.",
+    "public": true,
+    "note": "Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy."
+  },
+  "WORKSHOP_SCHEDULE_CHANGED": {
+    "en": "{{orderNumber}} has since been changed.",
+    "de": "{{orderNumber}} wurde inzwischen geändert.",
+    "public": true,
+    "params": [
+      "orderNumber",
+      "bayId",
+      "startAt",
+      "endAt"
+    ],
+    "note": "AUT-4121: a move of an appointment that someone else changed in the meantime. AUT-4121: carries the current appointment, so the planner can name it."
+  },
+  "WORKSHOP_SCHEDULE_DAY_CLOSED": {
+    "en": "Workshop closed on this day.",
+    "de": "Werkstatt an diesem Tag geschlossen.",
+    "public": true
+  },
+  "WORKSHOP_SCHEDULE_END_BEFORE_START": {
+    "en": "The end must be after the start.",
+    "de": "Das Ende muss nach dem Beginn liegen.",
+    "public": true
+  },
+  "WORKSHOP_SCHEDULE_END_REQUIRED": {
+    "en": "Please enter an end for the appointment.",
+    "de": "Bitte ein Ende für den Termin angeben.",
+    "public": true
+  },
+  "WORKSHOP_SCHEDULE_FIELDS_REQUIRED": {
+    "en": "Bay, start and end are required.",
+    "de": "Arbeitsplatz, Beginn und Ende sind erforderlich.",
+    "public": true
+  },
+  "WORKSHOP_SCHEDULE_IN_PROGRESS_LOCKED": {
+    "en": "Running order: only the end can be extended.",
+    "de": "Laufender Auftrag: nur das Ende lässt sich verlängern.",
+    "public": true
+  },
+  "WORKSHOP_SCHEDULE_START_REQUIRED": {
+    "en": "Please enter a start for the appointment.",
+    "de": "Bitte einen Beginn für den Termin angeben.",
+    "public": true
+  },
+  "WORKSHOP_SLOT_MINUTES_INVALID": {
+    "en": "The slot length must be 15, 30 or 60 minutes.",
+    "de": "Die Terminlänge muss 15, 30 oder 60 Minuten sein.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "WORKSHOP_TASK_CHANGED": {
+    "en": "The tasks changed while they were being resumed. Reload the order and try again.",
+    "de": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
+    "public": true
+  },
+  "WORKSHOP_TASK_HAS_CONSUMED_PARTS": {
+    "en": "Undo the part issue first before deleting the task.",
+    "de": "Entnahme zuerst zurücknehmen, bevor die Aufgabe gelöscht wird.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_TASK_HAS_PARTS_HISTORY": {
+    "en": "Task has parts booking history and cannot be deleted.",
+    "de": "Aufgabe hat bereits Teilebuchungen und kann nicht gelöscht werden.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_TASK_HAS_STAGED_PARTS": {
+    "en": "Return staged or reserved parts to stock first before deleting the task.",
+    "de": "Bereitgelegte oder reservierte Teile zuerst ins Lager zurückbuchen, bevor die Aufgabe gelöscht wird.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_TASK_LABOR_RUNNING": {
+    "en": "{{mechanicName}} is working on this task. End the time first.",
+    "de": "{{mechanicName}} arbeitet gerade daran. Erst die Zeit beenden.",
+    "public": true,
+    "params": [
+      "mechanicName"
+    ],
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines. Mechanics with time still running on a task the office moves off IN_PROGRESS."
+  },
+  "WORKSHOP_TASK_ORDER_INVOICED": {
+    "en": "The invoice is already issued. The task cannot be deleted.",
+    "de": "Rechnung bereits ausgestellt: Aufgabe kann nicht gelöscht werden.",
+    "public": true,
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
+  },
+  "WORKSHOP_TASK_PARTS_INCOMPLETE": {
+    "en": "Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.",
+    "de": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Erst kommissionieren und ausgeben.",
+    "public": true,
+    "params": [
+      "parts"
+    ],
+    "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines. Comma-joined part lines (number, description, quantity) that block completing a workshop task."
+  },
+  "WORKSHOP_TIMEZONE_INVALID": {
+    "en": "The time zone is invalid.",
+    "de": "Die Zeitzone ist ungültig.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "WORKSHOP_ZERO_RATE_REASON_REQUIRED": {
+    "en": "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
+    "de": "„{{description}}“ hat 0 % USt. Bitte bei der Position einen Grund angeben.",
+    "public": true,
+    "params": [
+      "description"
+    ],
+    "note": "Description of the 0 % workshop line that has no reason."
+  },
+  "ZERO_UNIT_PRICE": {
+    "en": "Zero unit price.",
+    "de": "Stückpreis null.",
+    "public": false
+  }
+}

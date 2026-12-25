@@ -1,0 +1,150 @@
+{
+  "BANK_ALLOCATION_EXCEEDS_BALANCE": {
+    "en": "The amount is higher than the open balance of the invoice.",
+    "de": "Der Betrag übersteigt den offenen Saldo der Rechnung.",
+    "public": true
+  },
+  "BANK_ALLOCATION_EXCEEDS_TRANSFER": {
+    "en": "The amounts are higher than the unallocated part of the transfer.",
+    "de": "Die Beträge übersteigen den nicht zugeordneten Rest der Überweisung.",
+    "public": true
+  },
+  "BANK_ALLOCATION_INVALID": {
+    "en": "The allocation is invalid: amounts above 0 and each invoice only once.",
+    "de": "Die Zuordnung ist ungültig: Beträge über 0 und jede Rechnung nur einmal.",
+    "public": true
+  },
+  "BANK_ALLOCATION_INVALID_AMOUNT": {
+    "en": "The amount must be greater than 0.",
+    "de": "Der Betrag muss größer als 0 sein.",
+    "public": true
+  },
+  "BANK_BOOKING_DATE_IN_FUTURE": {
+    "en": "A booking dated in the future cannot be allocated yet.",
+    "de": "Eine Buchung mit Datum in der Zukunft kann noch nicht zugeordnet werden.",
+    "public": true
+  },
+  "BANK_DUPLICATE_MANUAL_PAYMENT": {
+    "en": "A transfer of this amount is already recorded on the invoice. Link it, or deliberately book it twice.",
+    "de": "Für diese Rechnung ist schon eine gleich hohe Überweisung erfasst. Verbinden oder bewusst doppelt buchen.",
+    "public": true
+  },
+  "BANK_EXPORT_NOTHING_NEW": {
+    "en": "There are no new allocations or reversals to export for this legal entity.",
+    "de": "Es gibt keine neuen Zuordnungen oder Rücknahmen zum Export für diesen Rechtsträger.",
+    "public": true
+  },
+  "BANK_FOLLOW_UP_NOT_OPEN": {
+    "en": "This transfer is no longer in follow-up. Refresh the list to see the current state.",
+    "de": "Dieser Umsatz ist nicht mehr in der Nacharbeit. Bitte laden Sie die Liste neu.",
+    "public": true
+  },
+  "BANK_FOREIGN_CURRENCY": {
+    "en": "Foreign-currency bookings cannot be allocated.",
+    "de": "Fremdwährung nicht zuordenbar.",
+    "public": true
+  },
+  "BANK_INVOICE_NOT_FOUND": {
+    "en": "The invoice was not found.",
+    "de": "Die Rechnung wurde nicht gefunden.",
+    "public": true
+  },
+  "BANK_INVOICE_NOT_OPEN": {
+    "en": "The invoice is not open (status: $t(enums:status.{{invoiceStatus}})).",
+    "de": "Rechnung ist nicht offen (Status: $t(enums:status.{{invoiceStatus}})).",
+    "public": true,
+    "params": [
+      "invoiceStatus"
+    ],
+    "note": "AUT-2546: the invoice status that blocks the allocation (a fixed enum value, never an id or amount)."
+  },
+  "BANK_PERIOD_LOCKED": {
+    "en": "The booking day is locked. Book in an open period.",
+    "de": "Buchungstag ist gesperrt. In offener Periode buchen.",
+    "public": true,
+    "params": [
+      "lockDay"
+    ],
+    "note": "AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment."
+  },
+  "BANK_RECONCILIATION_CONFLICT": {
+    "en": "The transfer or invoice changed, or the allocation exceeds the available balance. Refresh and review the amounts.",
+    "de": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",
+    "public": true
+  },
+  "BANK_SETTLEMENT_PENDING": {
+    "en": "A settlement of this invoice is still pending.",
+    "de": "Für diese Rechnung läuft noch eine Abrechnung.",
+    "public": true
+  },
+  "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": {
+    "en": "The bank statement does not match exactly one account and legal entity. Upload one file per account.",
+    "de": "Der Kontoauszug passt nicht zu genau einem Konto und Rechtsträger. Bitte pro Konto eine eigene Datei hochladen.",
+    "public": true
+  },
+  "BANK_STATEMENT_ACCOUNT_MISSING": {
+    "en": "A statement in the file has no account IBAN. Export the statement again from online banking.",
+    "de": "Ein Kontoauszug in der Datei hat keine IBAN. Bitte den Auszug erneut im Online-Banking exportieren.",
+    "public": true
+  },
+  "BANK_STATEMENT_EMPTY": {
+    "en": "The file is empty. Export the bank statement again in camt.053 (XML) format.",
+    "de": "Die Datei ist leer. Bitte den Kontoauszug im Format camt.053 (XML) erneut exportieren.",
+    "public": true
+  },
+  "BANK_STATEMENT_INVALID_ENTRY": {
+    "en": "Entry {{entry}}: $t(enums:bankStatementField.{{field}}) is missing or invalid. Check the file with your bank.",
+    "de": "Buchung {{entry}}: $t(enums:bankStatementField.{{field}}) fehlt oder ist ungültig. Bitte die Datei bei der Bank prüfen.",
+    "public": true,
+    "params": [
+      "entry",
+      "field"
+    ],
+    "note": "Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount. AUT-2546: the entry field (REFERENCE|DATE|AMOUNT|DIRECTION) that is missing or invalid."
+  },
+  "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
+    "en": "The account of this bank statement is not assigned to a legal entity. Add the IBAN in the legal entity settings.",
+    "de": "Das Konto dieses Kontoauszugs ist keinem Rechtsträger zugeordnet. Bitte die IBAN in den Rechtsträger-Einstellungen hinterlegen.",
+    "public": true
+  },
+  "BANK_STATEMENT_UNSUPPORTED_ENCODING": {
+    "en": "The character encoding of the file is not supported. Export the bank statement again as camt.053 (XML) in UTF-8.",
+    "de": "Der Zeichensatz der Datei wird nicht unterstützt. Bitte den Kontoauszug als camt.053 (XML) in UTF-8 neu exportieren.",
+    "public": true
+  },
+  "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
+    "en": "The file is not a valid bank statement. Export it in camt.053 (XML) format, not CSV or PDF.",
+    "de": "Die Datei ist kein gültiger Kontoauszug. Bitte im Format camt.053 (XML) exportieren, nicht als CSV oder PDF.",
+    "public": true
+  },
+  "BANK_UNDO_INVOICE_CHANGED": {
+    "en": "The invoice changed after this allocation. Open it and correct it there.",
+    "de": "Rechnung wurde geändert. Rechnung öffnen und dort korrigieren.",
+    "public": true
+  },
+  "BANK_UNDO_NOT_LATEST": {
+    "en": "Undo the most recently allocated payment of this invoice first.",
+    "de": "Zuerst die zuletzt zugeordnete Zahlung dieser Rechnung rückgängig machen.",
+    "public": true
+  },
+  "BANK_UNLINK_EXPORTED": {
+    "en": "The linked transfer was already exported. Correct it on the invoice.",
+    "de": "Die verbundene Überweisung ist schon exportiert. Auf der Rechnung korrigieren.",
+    "public": true
+  },
+  "BANK_VERSION_MISMATCH": {
+    "en": "expectedVersion and transactionVersion differ. Send only expectedVersion.",
+    "de": "expectedVersion und transactionVersion weichen ab. Nur expectedVersion senden.",
+    "public": true
+  },
+  "BANK_WRITE_OFF_LIMIT_EXCEEDED": {
+    "en": "The rest is above the limit for this write-off. Use a credit note or raise the limit in the finance settings.",
+    "de": "Rest liegt über der Ausbuchungsgrenze. Gutschrift erstellen oder Grenze in den Finanzeinstellungen ändern.",
+    "public": true
+  },
+  "BANK_WRITE_OFF_NOT_POSSIBLE": {
+    "en": "The rest cannot be written off: it needs a transfer that is fully allocated and an issued invoice with VAT details.",
+    "de": "Ausbuchen nicht möglich: nur wenn die Überweisung ganz zugeordnet ist und ein Rest offen bleibt.",
+    "public": true
+  }
+}

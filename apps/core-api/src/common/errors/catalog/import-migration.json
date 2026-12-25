@@ -1,0 +1,92 @@
+{
+  "MIGRATION_CONTROL_TOTAL_MISMATCH": {
+    "en": "Migration control total mismatch.",
+    "de": "Die Kontrollsummen in der Migrations-Manifestdatei stimmen nicht mit den CSV-Dateien überein.",
+    "public": false
+  },
+  "MIGRATION_CONTROL_TOTAL_NOT_RECONCILED": {
+    "en": "Migration control total not reconciled.",
+    "de": "Die Kontrollsummen können erst abgeglichen werden, wenn alle dafür erforderlichen CSV-Dateien im Upload enthalten sind.",
+    "public": false
+  },
+  "MIGRATION_DUPLICATE_FILE_NAME": {
+    "en": "Migration duplicate file name.",
+    "de": "Die Manifestdatei listet denselben CSV-Dateinamen mehrfach.",
+    "public": false
+  },
+  "MIGRATION_EXTRA_BUNDLE_FILE": {
+    "en": "Migration extra bundle file.",
+    "de": "Das Paket enthält eine CSV-Datei, die nicht im Manifest aufgeführt ist.",
+    "public": false
+  },
+  "MIGRATION_FILE_HASH_MISMATCH": {
+    "en": "Migration file hash mismatch.",
+    "de": "Die Prüfsumme einer CSV-Datei stimmt nicht mit dem Manifest überein.",
+    "public": false
+  },
+  "MIGRATION_HEADER_ORDER_MISMATCH": {
+    "en": "Migration header order mismatch.",
+    "de": "Die Spaltenreihenfolge in einer CSV-Datei entspricht nicht dem kanonischen Format.",
+    "public": false
+  },
+  "MIGRATION_INVALID_SCALAR_VALUE": {
+    "en": "Migration invalid scalar value.",
+    "de": "Ein Feld in einer Migrations-CSV-Datei hat ein ungültiges Format.",
+    "public": false
+  },
+  "MIGRATION_MANIFEST_SCHEMA_INVALID": {
+    "en": "Migration manifest schema invalid.",
+    "de": "Die Manifestdatei ist ungültig oder unvollständig.",
+    "public": false
+  },
+  "MIGRATION_MISSING_BUNDLE_FILE": {
+    "en": "Migration missing bundle file.",
+    "de": "Im Paket fehlt eine im Manifest aufgeführte CSV-Datei.",
+    "public": false
+  },
+  "MIGRATION_MISSING_REQUIRED_COLUMN": {
+    "en": "Migration missing required column.",
+    "de": "In einer CSV-Datei fehlt eine erforderliche Spalte.",
+    "public": false
+  },
+  "MIGRATION_REQUIRED_VALUE_MISSING": {
+    "en": "Migration required value missing.",
+    "de": "In einer CSV-Zeile fehlt ein erforderlicher Wert.",
+    "public": false
+  },
+  "MIGRATION_RESERVED_FILE_REJECTED": {
+    "en": "Migration reserved file rejected.",
+    "de": "Diese CSV-Datei ist in Formatversion 1.0 nicht zulässig.",
+    "public": false
+  },
+  "MIGRATION_ROW_COUNT_MISMATCH": {
+    "en": "Migration row count mismatch.",
+    "de": "Die Zeilenanzahl in einer CSV-Datei stimmt nicht mit dem Manifest überein.",
+    "public": false
+  },
+  "MIGRATION_SOURCE_SYSTEM_MISMATCH": {
+    "en": "Migration source system mismatch.",
+    "de": "Der Quellsystem-Namespace im Manifest ist inkonsistent.",
+    "public": false
+  },
+  "MIGRATION_UNKNOWN_COLUMN": {
+    "en": "Migration unknown column.",
+    "de": "Eine CSV-Datei enthält unbekannte Spalten.",
+    "public": false
+  },
+  "MIGRATION_UNKNOWN_ENUM_VALUE": {
+    "en": "Migration unknown enum value.",
+    "de": "Ein Feld in einer CSV-Zeile enthält einen nicht zulässigen Wert.",
+    "public": false
+  },
+  "MIGRATION_UNSUPPORTED_CAPABILITY": {
+    "en": "Migration unsupported capability.",
+    "de": "Für diese CSV-Datei ist noch kein Import verfügbar.",
+    "public": false
+  },
+  "MIGRATION_UNSUPPORTED_FORMAT_VERSION": {
+    "en": "Migration unsupported format version.",
+    "de": "Diese Manifest-Formatversion wird nicht unterstützt.",
+    "public": false
+  }
+}
