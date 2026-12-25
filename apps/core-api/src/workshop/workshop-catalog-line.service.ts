@@ -181,6 +181,7 @@ export class WorkshopCatalogLineService {
                 ? await this.buildPartLine({
                     tx,
                     tenantId,
+                    siteId,
                     orderId,
                     taskId,
                     claims,
@@ -332,11 +333,12 @@ export class WorkshopCatalogLineService {
   private async buildPartLine(params: {
     tx: Prisma.TransactionClient;
     tenantId: string;
+    siteId: string;
     orderId: string;
     taskId: string;
     claims: ReturnType<typeof verifyCatalogHitPayload>;
   }): Promise<Prisma.WorkshopTaskLineItemUncheckedCreateInput> {
-    const { tx, tenantId, orderId, taskId, claims } = params;
+    const { tx, tenantId, siteId, orderId, taskId, claims } = params;
     const unitPrice = claims.unitPrice;
     const articleNumber = claims.articleNumber?.trim();
     if (unitPrice === undefined || unitPrice === null || !articleNumber) {
@@ -368,7 +370,7 @@ export class WorkshopCatalogLineService {
       // AUT-4354: the hit price is the sales price; the customer's price group applies on top.
       ...(await orderPartPriceColumns(
         tx,
-        { tenantId, orderId, taskId },
+        { tenantId, siteId, orderId, taskId },
         catalogItem.id,
       )),
       source_system: claims.sourceSystem,

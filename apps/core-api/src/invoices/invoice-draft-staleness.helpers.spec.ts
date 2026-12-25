@@ -43,6 +43,32 @@ describe('diffDraftLines', () => {
   });
 });
 
+describe('diffDraftLines line discount (AUT-4354)', () => {
+  const discount = (value: number) => ({
+    line_discount_type: 'PERCENTAGE' as const,
+    line_discount_value: value,
+  });
+  const changed = (draft: object, order: object) =>
+    diffDraftLines(
+      [{ ...item('a', 'Part'), ...draft }],
+      [{ ...line('a', 'Part'), ...order }],
+    ).changed;
+
+  it('keeps a discount set on the draft when the order line has none (AUT-4046)', () => {
+    expect(changed(discount(10), {})).toEqual([]);
+  });
+
+  it('is stale when the order line has another discount', () => {
+    expect(changed({}, discount(10))).toEqual(['Part']);
+    expect(changed(discount(5), discount(10))).toEqual(['Part']);
+  });
+
+  it('is stale when the discount was removed on the order line', () => {
+    expect(changed(discount(10), discount(0))).toEqual(['Part']);
+    expect(changed({}, discount(0))).toEqual([]);
+  });
+});
+
 describe('executeRegenerateDraftInvoice estimate gate (AUT-3894)', () => {
   it('refuses a never approved estimate without limit cover or a recorded reason', async () => {
     const find = (value: unknown) =>

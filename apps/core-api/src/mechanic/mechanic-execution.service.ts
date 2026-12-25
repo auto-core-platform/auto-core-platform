@@ -1072,7 +1072,12 @@ export class MechanicExecutionService {
           ...(catalogItem
             ? await orderPartPriceColumns(
                 tx,
-                { tenantId, orderId: task.workshop_order_id, taskId },
+                {
+                  tenantId,
+                  siteId: task.workshop_order.site_id,
+                  orderId: task.workshop_order_id,
+                  taskId,
+                },
                 catalogItem.id,
               )
             : { unit_price: new Prisma.Decimal(0), ...linePriceFields() }),

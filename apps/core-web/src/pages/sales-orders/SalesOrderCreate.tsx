@@ -306,6 +306,25 @@ function LineRow({
   )
 }
 
+/** Subtotal and discount above the totals, only while a line has a discount. */
+function DiscountSummary({ items }: { items: SalesOrderForm['items'] }) {
+  const { t } = useTranslation('sales')
+  const discountTotal = calculateOrderDiscount(items)
+  if (discountTotal <= 0) return null
+  return (
+    <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50">
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.create.subtotal')}</dt>
+        <dd>{formatCurrency(calculateOrderSubtotal(items))}</dd>
+      </div>
+      <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
+        <dt>{t('orders.create.discountTotal')}</dt>
+        <dd>−{formatCurrency(discountTotal)}</dd>
+      </div>
+    </dl>
+  )
+}
+
 /** Line items of the new sales order: part search, editable rows and the running total. */
 export function SalesOrderLinesCard({
   form,
@@ -345,7 +364,6 @@ export function SalesOrderLinesCard({
   const allowedRates = inferred.length > 0 ? inferred : kept
   // Net of every line after its discount, so the footer matches the totals the API stores.
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
-  const discountTotal = calculateOrderDiscount(items)
 
   const [addedSkus, setSkus] = useState<Record<string, string>>({})
   // Stored part numbers follow the order: another person's new line brings its own.
@@ -414,18 +432,7 @@ export function SalesOrderLinesCard({
             ))
           )}
         </div>
-        {discountTotal > 0 && (
-          <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50">
-            <div className="flex justify-end gap-4">
-              <dt>{t('orders.create.subtotal')}</dt>
-              <dd>{formatCurrency(calculateOrderSubtotal(items))}</dd>
-            </div>
-            <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
-              <dt>{t('orders.create.discountTotal')}</dt>
-              <dd>−{formatCurrency(discountTotal)}</dd>
-            </div>
-          </dl>
-        )}
+        <DiscountSummary items={items} />
         <OrderTotalsFooter summary={summary} />
       </CardContent>
     </Card>

@@ -325,7 +325,7 @@ export class WorkshopPositionPlanService {
           ...(!isLabor && line.catalogItemId
             ? await orderPartPriceColumns(
                 tx,
-                { tenantId, orderId },
+                { tenantId, siteId, orderId },
                 line.catalogItemId,
               )
             : {}),

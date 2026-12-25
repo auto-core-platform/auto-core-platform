@@ -703,15 +703,16 @@ function lineTaxFields(item: SubmittedLineItem) {
   };
 }
 
-/** Workshop lines take a percentage only; 0 or null removes it, undefined keeps what is stored. */
+/**
+ * Workshop lines take a percentage only; undefined keeps what is stored. 0 or null on a saved line stores 0 %,
+ * so an invoice draft sees that the order's discount was removed.
+ */
 function lineDiscountColumns(percent: number | null | undefined) {
   if (percent === undefined) return {};
-  return percent
-    ? {
-        line_discount_type: DiscountType.PERCENTAGE,
-        line_discount_value: new Prisma.Decimal(percent),
-      }
-    : { line_discount_type: null, line_discount_value: null };
+  return {
+    line_discount_type: DiscountType.PERCENTAGE,
+    line_discount_value: new Prisma.Decimal(percent ?? 0),
+  };
 }
 
 export function buildNewTaskLineItemRecord(

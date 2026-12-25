@@ -203,6 +203,19 @@ function zeroRateReason(
   return reason;
 }
 
+/** A 0 % discount (a removed one on an order line) does not go onto the invoice. */
+function lineDiscount(item: DraftInvoiceLineItemInput) {
+  const value = isPresent(item.line_discount_value)
+    ? new Prisma.Decimal(item.line_discount_value)
+    : null;
+  return value?.isZero()
+    ? { line_discount_type: null, line_discount_value: null }
+    : {
+        line_discount_type: item.line_discount_type ?? null,
+        line_discount_value: value,
+      };
+}
+
 /** AUT-4354: the invoice line keeps why it got its price. */
 function priceReason(item: DraftInvoiceLineItemInput) {
   return item.price_source
@@ -227,16 +240,13 @@ export function buildDraftInvoiceLineItem(
   const net = quantity.mul(unitPrice);
   const taxReason = zeroRateReason(item, taxRate, discountedLineNet(item));
 
-  const discountType = item.line_discount_type ?? null;
-  const discountValue = isPresent(item.line_discount_value)
-    ? new Prisma.Decimal(item.line_discount_value)
-    : null;
+  const discount = lineDiscount(item);
 
   if (lineIndex !== undefined) {
     assertDiscountPair(
       `Line item ${lineIndex + 1}`,
-      discountType,
-      discountValue,
+      discount.line_discount_type,
+      discount.line_discount_value,
     );
   }
 
@@ -255,8 +265,7 @@ export function buildDraftInvoiceLineItem(
       : {}),
     tax_rate: taxRate,
     ...(taxReason ? { tax_reason: taxReason } : {}),
-    line_discount_type: discountType,
-    line_discount_value: discountValue,
+    ...discount,
     ...priceReason(item),
     line_total: net,
     ...(explicitName

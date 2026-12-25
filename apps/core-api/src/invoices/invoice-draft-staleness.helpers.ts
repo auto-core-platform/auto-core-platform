@@ -67,15 +67,18 @@ interface DraftLineChanges {
   changed: string[];
 }
 
-function fingerprint(row: {
-  description: string;
-  quantity: Prisma.Decimal | number | string;
-  unit_price?: Prisma.Decimal | number | string;
-  tax_rate?: Prisma.Decimal | number | string;
-  tax_reason?: string | null;
-  line_discount_type?: DraftItemRow['line_discount_type'];
-  line_discount_value?: Prisma.Decimal | number | string | null;
-}): string {
+/** `withDiscount`: AUT-4354, only for an order line that sets one; else a discount is the draft's own (AUT-4046). */
+function fingerprint(
+  row: {
+    description: string;
+    quantity: Prisma.Decimal | number | string;
+    unit_price?: Prisma.Decimal | number | string;
+    tax_rate?: Prisma.Decimal | number | string;
+    tax_reason?: string | null;
+    line_discount_value?: Prisma.Decimal | number | string | null;
+  },
+  withDiscount: boolean,
+): string {
   return [
     row.description,
     new Prisma.Decimal(row.quantity).toFixed(3),
@@ -85,8 +88,9 @@ function fingerprint(row: {
     new Prisma.Decimal(row.tax_rate ?? 0).isZero()
       ? (row.tax_reason ?? '')
       : '',
-    row.line_discount_type ?? '',
-    new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2),
+    withDiscount
+      ? new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2)
+      : '',
   ].join('|');
 }
 
@@ -125,7 +129,10 @@ export function diffDraftLines(
     const existing = have.get(key);
     if (!existing) {
       changes.added.push(line.description);
-    } else if (fingerprint(existing) !== fingerprint(line)) {
+      continue;
+    }
+    const discounted = line.line_discount_type != null;
+    if (fingerprint(existing, discounted) !== fingerprint(line, discounted)) {
       changes.changed.push(line.description);
     }
   }
@@ -274,7 +281,7 @@ async function findDraft(
 
 /**
  * AUT-2422: replaces the lines of a workshop draft by the current billable lines of its order.
- * Discounts the user set on the draft stay (per line where the order line still exists).
+ * Discounts the user set on the draft stay (per line where the order line still exists and has none itself).
  */
 export async function executeRegenerateDraftInvoice(
   tx: Prisma.TransactionClient,
@@ -306,7 +313,7 @@ export async function executeRegenerateDraftInvoice(
   );
   const withDiscounts = lines.map((line) => {
     const previous = line.id ? kept.get(line.id) : undefined;
-    return previous?.line_discount_type
+    return previous?.line_discount_type && !line.line_discount_type
       ? {
           ...line,
           line_discount_type: previous.line_discount_type,

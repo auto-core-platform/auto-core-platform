@@ -157,7 +157,8 @@ function optionalLinePrices(line: EstimateSourceLine) {
       ? { gross_unit_price: moneyString(toMoney(line.gross_unit_price)) }
       : {}),
     ...(line.line_discount_type === DiscountType.PERCENTAGE &&
-    line.line_discount_value
+    line.line_discount_value &&
+    Number(line.line_discount_value)
       ? { discount_percent: moneyString(line.line_discount_value) }
       : {}),
   };

@@ -166,11 +166,20 @@ export async function markEditedLinesManual(
  */
 export async function orderPartPriceColumns(
   tx: Prisma.TransactionClient,
-  scope: { tenantId: string; orderId: string; taskId?: string },
+  scope: {
+    tenantId: string;
+    siteId: string | null;
+    orderId: string;
+    taskId?: string;
+  },
   catalogItemId: string,
 ) {
   const order = await tx.workshopOrder.findFirst({
-    where: { id: scope.orderId, tenant_id: scope.tenantId },
+    where: {
+      id: scope.orderId,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+    },
     select: {
       customer_id: true,
       bill_to_customer_id: true,

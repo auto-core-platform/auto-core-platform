@@ -221,6 +221,7 @@ export class WorkshopPartRequestsService {
             tx,
             {
               tenantId,
+              siteId,
               orderId: line.workshop_task.workshop_order_id,
               taskId: line.workshop_task_id,
             },

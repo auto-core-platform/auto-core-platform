@@ -38,7 +38,12 @@ const MAX_ATTEMPTS = 2;
 /** A package part without its own price takes the customer's price (AUT-4354). */
 async function packagePartPrice(
   tx: Prisma.TransactionClient,
-  scope: { tenantId: string; orderId: string; taskId: string },
+  scope: {
+    tenantId: string;
+    siteId: string;
+    orderId: string;
+    taskId: string;
+  },
   line: PackageLineData,
 ) {
   return line.type === WorkshopLineItemType.PART &&
@@ -189,7 +194,7 @@ export class WorkshopPackageLineService {
     for (const [index, line] of lines.entries()) {
       const groupPrice = await packagePartPrice(
         tx,
-        { tenantId, orderId, taskId },
+        { tenantId, siteId, orderId, taskId },
         line,
       );
       created.push(
