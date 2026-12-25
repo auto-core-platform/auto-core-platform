@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { LegacyDocumentType } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { countImportedInvoices } from '../../legacy-document/imported-invoice-count.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -45,12 +45,21 @@ export class GrossProfitService {
     const month = query.month ?? today.slice(0, 7);
     const range = query.range ?? 'month';
     const periods = grossProfitPeriods(month, range, today);
+    // Imported invoices are not revenue of this system; the page says how many there are.
+    const imported = {
+      tenantId,
+      siteIds: sites.map((site) => site.id),
+      withoutSite: query.site_id === GROSS_PROFIT_ALL_SITES,
+    };
     const [current, previous, importedCurrent, importedPrevious] =
       await Promise.all([
         this.periodReport(tenantId, sites, periods.current),
         this.periodReport(tenantId, sites, periods.previous),
-        this.importedCount(tenantId, sites, query.site_id, periods.current),
-        this.importedCount(tenantId, sites, query.site_id, periods.previous),
+        countImportedInvoices(this.prisma, { ...imported, ...periods.current }),
+        countImportedInvoices(this.prisma, {
+          ...imported,
+          ...periods.previous,
+        }),
       ]);
     return {
       month,
@@ -144,31 +153,5 @@ export class GrossProfitService {
       headers: data.headers,
       timezones,
     };
-  }
-
-  /** Imported invoices are not revenue of this system; the page says how many there are. */
-  private importedCount(
-    tenantId: string,
-    sites: ReportSite[],
-    requested: string | undefined,
-    period: GrossProfitPeriod,
-  ): Promise<number> {
-    const siteIds = { in: sites.map((site) => site.id) };
-    return this.prisma.legacyDocument.count({
-      where: {
-        tenant_id: tenantId,
-        ...(requested === GROSS_PROFIT_ALL_SITES
-          ? { OR: [{ site_id: siteIds }, { site_id: null }] }
-          : { site_id: siteIds }),
-        doc_type: {
-          in: [LegacyDocumentType.INVOICE, LegacyDocumentType.CREDIT_MEMO],
-        },
-        doc_date: {
-          gte: new Date(`${period.from}T00:00:00.000Z`),
-          lte: new Date(`${period.to}T00:00:00.000Z`),
-        },
-        superseded_by_run_id: null,
-      },
-    });
   }
 }

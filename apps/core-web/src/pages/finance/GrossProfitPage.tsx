@@ -26,7 +26,7 @@ function PeriodLine({ report }: { report: GrossProfitReport }) {
             previousTo: formatIsoDateOnly(previous.to),
           })}
         </span>
-        <InfoHint label={t('grossProfit.hintLabel')}>{t('grossProfit.hint')}</InfoHint>
+        <InfoHint label={t('grossProfit.hintLabel')}>{t('grossProfit.calculationHint')}</InfoHint>
       </div>
       {imported.current + imported.previous === 0 ? null : (
         <p>{t('grossProfit.imported', { current: imported.current, previous: imported.previous })}</p>

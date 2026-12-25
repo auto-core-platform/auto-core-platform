@@ -2238,7 +2238,7 @@
     "fileName": "gross-profit",
     "loadFailed": "Could not load gross profit.",
     "hintLabel": "How it is calculated",
-    "hint": "Net revenue as in the revenue report. Parts at their value when issued, cars as in the margin report. Percent only of revenue with a known cost. No wage cost and no overheads. External work is not recorded separately yet and is under Other.",
+    "calculationHint": "Net revenue as in the revenue report. Parts at their value when issued, cars as in the margin report. Percent only of revenue with a known cost. No wage cost and no overheads. External work is not recorded separately yet and is under Other.",
     "periods": "{{from}}–{{to}} vs. {{previousFrom}}–{{previousTo}}",
     "imported": "Imported documents without cost, not included: {{current}} (last year: {{previous}})",
     "rows": {

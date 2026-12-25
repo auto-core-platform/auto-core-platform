@@ -2238,7 +2238,7 @@
     "fileName": "rohertrag",
     "loadFailed": "Rohertrag konnte nicht geladen werden.",
     "hintLabel": "So wird gerechnet",
-    "hint": "Umsatz netto wie im Umsatzbericht. Teile zum Wert bei der Entnahme, Autos wie im Margenbericht. Prozent nur auf Umsatz mit bekannten Kosten. Ohne Lohnkosten und Gemeinkosten. Fremdleistungen werden noch nicht getrennt erfasst und stehen unter Sonstiges.",
+    "calculationHint": "Umsatz netto wie im Umsatzbericht. Teile zum Wert bei der Entnahme, Autos wie im Margenbericht. Prozent nur auf Umsatz mit bekannten Kosten. Ohne Lohnkosten und Gemeinkosten. Fremdleistungen werden noch nicht getrennt erfasst und stehen unter Sonstiges.",
     "periods": "{{from}}–{{to}} ggü. {{previousFrom}}–{{previousTo}}",
     "imported": "Importierte Belege ohne Kosten, nicht enthalten: {{current}} (Vorjahr: {{previous}})",
     "rows": {
