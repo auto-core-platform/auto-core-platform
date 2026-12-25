@@ -6,7 +6,7 @@ import { ChevronDown } from 'lucide-react'
 
 import { MonthHints } from '@/components/hr/AttendanceHints'
 import { HomeSiteFilter } from '@/components/hr/HomeSiteFilter'
-import { useHomeSiteFilter } from '@/components/hr/useHomeSiteFilter'
+import { useHomeSiteRows } from '@/components/hr/useHomeSiteFilter'
 import { useAttendanceHints } from '@/api/hr-attendance-rules'
 import { useHrAttendance, useHrAttendanceCalendar, useHrAttendanceDayTotals } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -209,7 +209,6 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
   const unknownName = t('clock.month.unknownEmployee')
-  const site = useHomeSiteFilter(to < today ? to : today)
 
   const { data: hints } = useAttendanceHints({ from, to })
   const rows = useMemo(
@@ -220,7 +219,8 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
     ),
     [events, employeeNames, timezone, totals, calendar, from, to, knownNames, unknownName, hints, queryParams.sortField, queryParams.sortDirection],
   )
-  const siteRows = rows.filter((row) => site.includes(row.employeeId)).map((row) => ({ ...row, siteName: site.siteName(row.employeeId) }))
+  // The home site counts on the last day of the month, in the running month today.
+  const { filter: site, siteRows, loading } = useHomeSiteRows(rows, [to, today].sort()[0], isLoading)
   const [expandedId] = useExpandedEmployee()
   const columns = useMonthColumns({ t, labels, today, linked: Boolean(onOpenDay), multiSite: site.multiSite })
   const rowBehaviour = {
@@ -258,7 +258,7 @@ export function MonthAttendanceSection({ today, timezone, employeeNames, knownNa
           data={pagedRows}
           rowBehaviour={rowBehaviour}
           pageCount={pageCount}
-          isLoading={isLoading || site.isLoading}
+          isLoading={loading}
           hideSearch
           enableCsvExport={false}
           setPagination={setPagination}

@@ -24,7 +24,7 @@ import { formatMinutes } from './format-minutes'
 import { HomeSiteFilter } from './HomeSiteFilter'
 import { NameSearchField } from './NameSearchField'
 import { shiftReviewLabel } from './shift-review'
-import { useHomeSiteFilter } from './useHomeSiteFilter'
+import { useHomeSiteRows } from './useHomeSiteFilter'
 
 const FILTERS: readonly TeamAttendanceFilter[] = ['all', 'present', 'absent']
 
@@ -74,10 +74,10 @@ function AbsenceBadges({ absences, t }: { absences: readonly TeamAbsence[]; t: T
   })
 }
 
-function TeamRow({ row, site, timezone, selected, onSelect, t }: {
-  row: TeamAttendanceRow
-  /** Home site; left out for companies with one site. */
-  site?: string
+function TeamRow({ row, showSite, timezone, selected, onSelect, t }: {
+  row: TeamAttendanceRow & { siteName: string }
+  /** Companies with one site do not name it. */
+  showSite: boolean
   timezone: string
   selected: boolean
   onSelect: (employeeId: string) => void
@@ -102,7 +102,7 @@ function TeamRow({ row, site, timezone, selected, onSelect, t }: {
       >
         <span className='flex flex-wrap items-center gap-2'>
           <span className='font-medium'>{row.name}</span>
-          {site ? <span className='text-sm text-muted-foreground'>{site}</span> : null}
+          {showSite ? <span className='text-sm text-muted-foreground'>{row.siteName || t('clock.site.none')}</span> : null}
           <span id={statusId} className='flex flex-wrap items-center gap-2'>
             {row.status === 'ON_LEAVE' ? null : (
               <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
@@ -160,18 +160,18 @@ function TeamUnavailable({ t }: { t: TFunction<'hr'> }) {
 }
 
 type TeamRowListProps = {
-  rows: readonly TeamAttendanceRow[]
+  rows: readonly (TeamAttendanceRow & { siteName: string })[]
   loading: boolean
   /** A name search explains an empty list itself. */
   searching: boolean
   timezone: string
   selectedEmployeeId: string
   onSelect: TeamAttendanceOverviewProps['onSelectEmployee']
-  siteOf?: (employeeId: string) => string
+  showSite: boolean
   t: TFunction<'hr'>
 }
 
-function TeamRowList({ rows, loading, searching, timezone, selectedEmployeeId, onSelect, siteOf, t }: TeamRowListProps) {
+function TeamRowList({ rows, loading, searching, timezone, selectedEmployeeId, onSelect, showSite, t }: TeamRowListProps) {
   if (loading) return <Skeleton className='h-24 w-full' />
   if (rows.length === 0 && !searching) {
     return (
@@ -183,7 +183,7 @@ function TeamRowList({ rows, loading, searching, timezone, selectedEmployeeId, o
   return (
     <ul className='space-y-2'>
       {rows.map((row) => (
-        <TeamRow key={row.employeeId} row={row} site={siteOf?.(row.employeeId)} timezone={timezone} selected={row.employeeId === selectedEmployeeId} onSelect={onSelect} t={t} />
+        <TeamRow key={row.employeeId} row={row} showSite={showSite} timezone={timezone} selected={row.employeeId === selectedEmployeeId} onSelect={onSelect} t={t} />
       ))}
     </ul>
   )
@@ -215,9 +215,8 @@ export function TeamAttendanceOverview({
     [day, employees, events, leave, totals],
   )
   const [term, setTerm] = useState('')
-  const site = useHomeSiteFilter(day)
-  const visibleRows = rows.filter((row) => site.includes(row.employeeId) && matchesFilter(row, filter) && matchesSearchWords(row.name, term))
-  const siteOf = site.multiSite ? (employeeId: string) => site.siteName(employeeId) || t('clock.site.none') : undefined
+  const { filter: site, siteRows, loading } = useHomeSiteRows(rows, day, isLoading || totalsLoading)
+  const visibleRows = siteRows.filter((row) => matchesFilter(row, filter) && matchesSearchWords(row.name, term))
 
   // The alert above explains the failure; rows built from no data would invent "not clocked in".
   if (hasError) return null
@@ -230,8 +229,8 @@ export function TeamAttendanceOverview({
       <NameSearchField label={t('nameSearch.team')} value={term} onChange={setTerm} matchCount={visibleRows.length} />
       <TeamRowList
         rows={visibleRows}
-        loading={isLoading || totalsLoading || site.isLoading}
-        siteOf={siteOf}
+        loading={loading}
+        showSite={site.multiSite}
         searching={Boolean(term.trim())}
         timezone={timezone}
         selectedEmployeeId={selectedEmployeeId}

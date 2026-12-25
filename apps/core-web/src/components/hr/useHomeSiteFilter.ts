@@ -14,3 +14,12 @@ export function useHomeSiteFilter(day: string) {
   const filter = useMemo(() => buildHomeSiteFilter(data, param, activeSiteId), [data, param, activeSiteId])
   return { ...filter, onChange, isLoading, ready: Boolean(data) }
 }
+
+/** The rows of the chosen site, each with its home site name; `loading` also covers the caller's own data. */
+export function useHomeSiteRows<T extends { employeeId: string }>(rows: readonly T[], day: string, dataLoading: boolean) {
+  const filter = useHomeSiteFilter(day)
+  const siteRows = rows
+    .filter((row) => filter.includes(row.employeeId))
+    .map((row) => ({ ...row, siteName: filter.siteName(row.employeeId) }))
+  return { filter, siteRows, loading: dataLoading || filter.isLoading }
+}
