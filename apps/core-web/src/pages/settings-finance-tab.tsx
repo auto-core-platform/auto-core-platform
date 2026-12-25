@@ -45,6 +45,7 @@ import {
 import { CreditNotePrefixField } from './settings-finance-credit-note-field'
 import { useCreditNotePrefix } from './settings-finance-credit-note-prefix'
 import { InvoiceNumberJumpDialog } from './settings-finance-jump-dialog'
+import { EInvoiceSellerCard } from '@/components/e-invoice/EInvoiceSellerCard'
 import { FinancePeriodUnlock } from './settings-finance-period-unlock'
 import { formatLockDate, isLockDateNotPast, latestLockDate, newlyLockedRange, previousMonthEnd } from './settings-finance-lock-date'
 import { AccountingExportDraftNotice } from '@/components/finance/accounting-export-draft-notice'
@@ -377,6 +378,7 @@ export function FinanceSettingsTab({
                     onChange={form.selectLegalEntity}
                 />
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
+                {canEdit ? <EInvoiceSellerCard legalEntityId={form.selectedLegalEntityId} /> : null}
                 {canEdit ? <SplitInvoicingSettings /> : null}
                 {canEdit ? <EstimateOverrunSettings /> : null}
                 {canEdit ? <WriteOffLimitSettings /> : null}

@@ -195,7 +195,8 @@ export class InvoiceEInvoiceResponseDto {
   overrides!: InvoiceEInvoiceValuesDto;
   @ApiProperty({
     type: InvoiceEInvoiceValuesDto,
-    description: 'What the recipient record contributes where no override is set.',
+    description:
+      'What the recipient record contributes where no override is set.',
   })
   defaults!: InvoiceEInvoiceValuesDto;
 }

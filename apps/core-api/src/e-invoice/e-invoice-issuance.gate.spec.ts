@@ -303,7 +303,7 @@ describe('assertEInvoiceIssuanceAllowed', () => {
     ['BT-41', xrechnungOnly],
     ['BT-84', { iban: null }],
   ])(
-    'EI07: stops an activated XRechnung seller without %s',
+    'stops an activated XRechnung seller without %s',
     async (_field, removed) => {
       await rejects(
         issue(

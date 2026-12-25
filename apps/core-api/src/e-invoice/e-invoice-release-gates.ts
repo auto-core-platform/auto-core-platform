@@ -19,7 +19,11 @@ export function currentEInvoiceReleaseId(): string | null {
  * every activated profile, so a changed bundle makes the old proof stale.
  */
 export function missingReleaseGates(
-  evidence: { gate: EInvoiceReleaseGate; release_id: string; bundle_sha256: string }[],
+  evidence: {
+    gate: EInvoiceReleaseGate;
+    release_id: string;
+    bundle_sha256: string;
+  }[],
   releaseId: string | null,
   profileCodes: readonly string[],
 ): EInvoiceReleaseGate[] {

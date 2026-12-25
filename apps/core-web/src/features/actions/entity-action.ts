@@ -239,6 +239,7 @@ export const ENTITY_ACTION_IDS = {
   workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',
   autosignConnectionCreate: 'autosign.connectionCreate',
   financePeriodUnlock: 'finance.periodUnlock',
+  financeEInvoiceActivation: 'finance.eInvoiceActivation',
   autosignConnectionTest: 'autosign.connectionTest',
   autosignConnectionConfirmAvv: 'autosign.connectionConfirmAvv',
   autosignConnectionEnable: 'autosign.connectionEnable',

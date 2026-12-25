@@ -70,6 +70,9 @@ vi.mock("@/api/useFinance", () => ({
 }));
 
 // Needs a session and a query client; covered by e2e/settings-finance-period-unlock.spec.ts.
+vi.mock("@/components/e-invoice/EInvoiceSellerCard", () => ({
+  EInvoiceSellerCard: () => null,
+}))
 vi.mock("./settings-finance-period-unlock", () => ({
   FinancePeriodUnlock: () => null,
 }));

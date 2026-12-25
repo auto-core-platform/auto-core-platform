@@ -154,29 +154,6 @@ describe('E-invoice master data (AUT-4292)', () => {
     expect(read.body).toMatchObject({ enabled: false, entitled: true });
   });
 
-  it.each([
-    ['BT-41', { seller_contact_name: null }],
-    ['BT-84', {}],
-  ])(
-    'EI07: blocks activation of an XRechnung seller without %s',
-    async (field, patch) => {
-      if (field === 'BT-84') {
-        await prisma.legalEntity.update({
-          where: { id: legalEntityId },
-          data: { iban: null },
-        });
-      }
-      const res = await send('patch', sellerUrl())
-        .send({ ...SELLER_FACTS, ...patch })
-        .expect(422);
-      expect(res.body.code).toBe('E_INVOICE_SELLER_DATA_INCOMPLETE');
-      await prisma.legalEntity.update({
-        where: { id: legalEntityId },
-        data: { iban: 'AT611904300234573201' },
-      });
-    },
-  );
-
   it('activates a complete seller and saves the recipient facts', async () => {
     await recordEvidence(RELEASE_ID);
     const seller = await send('patch', sellerUrl())
@@ -240,7 +217,7 @@ describe('E-invoice master data (AUT-4292)', () => {
     ['BT-41', { seller_contact_name: null }],
     ['BT-84', { iban: null }],
   ])(
-    'EI07: stops before numbering when %s was removed after activation',
+    'EI07: refuses activation and stops before numbering when %s is missing',
     async (_field, removed) => {
       const invoiceId = await createDraftInvoice();
       const before = await prisma.legalEntity.findFirstOrThrow({
@@ -250,6 +227,16 @@ describe('E-invoice master data (AUT-4292)', () => {
         where: { id: legalEntityId },
         data: removed,
       });
+
+      // The stored IBAN is gone; the contact name has to be left out of the request.
+      const activation = await send('patch', sellerUrl()).send({
+        ...SELLER_FACTS,
+        ...('seller_contact_name' in removed ? removed : {}),
+      });
+      expect([activation.status, activation.body.code]).toEqual([
+        422,
+        'E_INVOICE_SELLER_DATA_INCOMPLETE',
+      ]);
 
       const res = await send(
         'put',

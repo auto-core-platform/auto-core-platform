@@ -1,5 +1,8 @@
 import { einvoiceProfiles } from '../finance/einvoice/einvoice-profile.registry.js';
-import { isValidEmail, isValidIban } from '../site/legal-entity-seller.validation.js';
+import {
+  isValidEmail,
+  isValidIban,
+} from '../site/legal-entity-seller.validation.js';
 
 /** UNTDID 4461 codes ACP can fill completely: SEPA credit transfer, credit transfer, cash. */
 export const E_INVOICE_PAYMENT_MEANS = ['58', '30', '10'] as const;
@@ -84,8 +87,7 @@ const XRECHNUNG_CHECKS: Check[] = [
   ['email', (s) => s.email !== null && isValidEmail(s.email)],
   [
     'electronic_address',
-    (s) =>
-      filled(s.electronic_address) && filled(s.electronic_address_scheme),
+    (s) => filled(s.electronic_address) && filled(s.electronic_address_scheme),
   ],
 ];
 
