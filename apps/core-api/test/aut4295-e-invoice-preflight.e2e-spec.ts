@@ -520,6 +520,26 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
 
   it.each(gaps)('EI01: $path without $missing', assertGapBlocks);
 
+  it('AUT-4507: refuses a trade-in on a sale that must be an e-invoice, for good', async () => {
+    const draft = await vehicleDraft();
+    await send('put', `/api/vehicle-sales/${draft.id}/trade-in`)
+      .send({
+        allowance: 5000,
+        vin: vin(randomUUID()),
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+      })
+      .expect(200);
+    const before = await ledger();
+
+    const res = await draft.issue().expect(409);
+
+    expect(res.body.code).toBe('E_INVOICE_TRADE_IN_UNSUPPORTED');
+    expect(await ledger()).toEqual(before);
+    await assertDraftUntouched('vehicle', draft.id);
+  });
+
   /** A locked row would fail NOWAIT: nothing is held while the validator works. */
   const assertNothingLocked = (invoiceId: string) =>
     suite.basePrisma.$transaction(async (tx) => {

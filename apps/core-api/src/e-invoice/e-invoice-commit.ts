@@ -1,9 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import {
-  encryptSecretEnvelope,
-  resolveSecretKek,
-  secretEnvelopeContext,
-} from '../common/crypto/secret-envelope.js';
+import { resolveSecretKek } from '../common/crypto/secret-envelope.js';
 import type { EInvoiceValidationEvidence } from '../finance/einvoice/einvoice-validator.client.js';
 import type { EInvoiceCorrection } from '../finance/einvoice/einvoice-credit-note.js';
 import type { EInvoiceSnapshot } from '../finance/einvoice/einvoice-standard-invoice.js';
@@ -28,6 +24,7 @@ import {
   assertEInvoiceIssuanceAllowed,
   type EInvoiceIssuanceInput,
 } from './e-invoice-issuance.gate.js';
+import { sealEInvoiceStage } from './e-invoice-stage.js';
 
 /** What the lock-free preflight proved about one candidate. Built on the server only. */
 export type EInvoicePreflight = {
@@ -70,14 +67,13 @@ export type EInvoiceStaging<S extends EInvoiceSnapshot> = {
 function stagedXml(tenantId: string, documentId: string, xml: Buffer) {
   const kek = resolveSecretKek();
   if (!kek) throw eInvoiceValidatorUnavailable();
-  return Buffer.from(
-    encryptSecretEnvelope(
-      xml.toString('utf8'),
-      secretEnvelopeContext('e-invoice-stage', tenantId, documentId),
-      kek,
-    ),
-    'utf8',
-  );
+  return sealEInvoiceStage({
+    tenantId,
+    documentId,
+    kind: 'XML',
+    bytes: xml,
+    kek,
+  });
 }
 
 async function persistStaging(
@@ -141,7 +137,13 @@ export async function openEInvoiceCommit<S extends EInvoiceSnapshot>(
   input: EInvoiceCommitInput<S>,
 ): Promise<EInvoiceStaging<S>> {
   const { preflight, prepared, gate, correction } = input;
-  const structured = await assertEInvoiceIssuanceAllowed(tx, gate);
+  const structured = await assertEInvoiceIssuanceAllowed(tx, {
+    ...gate,
+    // A credit note has no trade-in; only the invoice snapshot carries the offset.
+    hasTradeIn:
+      'in_kind_offset' in prepared.snapshot &&
+      Boolean(prepared.snapshot.in_kind_offset),
+  });
   if (!structured && !preflight) {
     return { seal: () => prepared.snapshot, persist: () => Promise.resolve() };
   }

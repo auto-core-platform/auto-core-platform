@@ -160,6 +160,7 @@ model Tenant {
   workshopEstimateOverruns         WorkshopEstimateOverrun[]
   purchaseInvoices                 PurchaseInvoice[]
   purchaseInvoicePayments          PurchaseInvoicePayment[]
+  vehiclePurchasePayments VehiclePurchasePayment[]
   purchaseInvoiceLines             PurchaseInvoiceLine[]
   inspectionTemplates              InspectionTemplate[]
   inspectionTemplateItems          InspectionTemplateItem[]
@@ -306,10 +307,13 @@ model Tenant {
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
+  standard_fees          StandardFee[]
+  standard_fee_dismissals StandardFeeDismissal[]
   eInvoiceDocuments EInvoiceDocument[]
   eInvoiceStages EInvoiceStage[]
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
+  eInvoiceArtifacts EInvoiceArtifact[]
 
   @@map("tenants")
 }
@@ -464,6 +468,8 @@ model User {
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
+  vehiclePurchasePaymentsRecorded  VehiclePurchasePayment[] @relation("VehiclePurchasePaymentRecordedBy")
+  vehiclePurchasePaymentsCancelled VehiclePurchasePayment[] @relation("VehiclePurchasePaymentCancelledBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
   purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
@@ -691,6 +697,8 @@ enum PaymentMethod {
   CREDIT_OFFSET
   /// AUT-3583: the trade-in car taken as part payment of a vehicle sale. Settles the invoice, is not money.
   TRADE_IN_OFFSET
+  /// AUT-4417: offset of a vehicle purchase payable against an open invoice of the seller.
+  PURCHASE_OFFSET
 }
 
 enum FiscalReceiptState {
@@ -782,6 +790,7 @@ model LegalEntity {
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
+  standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
 
   @@unique([tenant_id, id])
@@ -876,6 +885,7 @@ model Payment {
   bank_reversal_batch_id  String?
   bank_reversal_batch     BankExportBatch? @relation("BankExportReversal", fields: [tenant_id, bank_reversal_batch_id], references: [tenant_id, id], onDelete: Restrict)
   fiscal_receipts         FiscalReceipt[]
+  vehicle_purchase_offsets VehiclePurchasePayment[]
   /// AUT-2915: rest of the invoice written off together with this bank allocation.
   write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
@@ -1479,6 +1489,7 @@ model RevenueGroup {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  standardFees StandardFee[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, id])
@@ -3586,6 +3597,13 @@ enum VehiclePurchaseStatus {
   CANCELLED
 }
 
+/// AUT-4417: how a seller was paid. OFFSET = set against an open invoice of the same person.
+enum VehiclePurchasePaymentMethod {
+  BANK_TRANSFER
+  CASH
+  OFFSET
+}
+
 enum VehicleSaleStatus {
   DRAFT
   INVOICED
@@ -3675,6 +3693,21 @@ model VehiclePurchase {
   equipmentSelections         VehicleEquipmentSelection[]
   equipmentFreeTextItems      VehicleEquipmentFreeTextItem[]
   listings                    VehicleListing[]
+  /// AUT-4417: set on receipt; a purchase with this date is a payable. Null = draft, or received before payables existed.
+  payable_due_date            DateTime?                      @db.Date
+  /// AUT-4417: when the received purchase was cancelled (its payable closed).
+  payable_cancelled_at        DateTime?
+  /// AUT-4417: a purchase is exported exactly once, and its cancellation once as a counter booking.
+  export_booked_at            DateTime?
+  export_reversed_at          DateTime?
+  /// AUT-4417: signed purchase contract of the payable.
+  contract_storage_bucket     String?
+  contract_storage_key        String?
+  contract_filename           String?
+  contract_content_type       String?
+  contract_size_bytes         Int?
+  contract_uploaded_at        DateTime?
+  payments                    VehiclePurchasePayment[]
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
 
@@ -3683,6 +3716,38 @@ model VehiclePurchase {
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("vehicle_purchases")
+}
+
+/// AUT-4417: payment on a vehicle purchase payable. Cancelled rows stay as history and no longer count.
+model VehiclePurchasePayment {
+  id                   String                       @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                       @relation(fields: [tenant_id], references: [id])
+  vehicle_purchase_id  String
+  vehicle_purchase     VehiclePurchase              @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  paid_at              DateTime                     @db.Date
+  method               VehiclePurchasePaymentMethod
+  amount               Decimal                      @db.Decimal(12, 2)
+  receipt_number       String?
+  note                 String?
+  /// The settlement row on the invoice this offset was set against.
+  invoice_payment_id   String?
+  invoice_payment      Payment?                     @relation(fields: [tenant_id, invoice_payment_id], references: [tenant_id, id], onDelete: Restrict)
+  recorded_by_user_id  String?
+  recorded_by_user     User?                        @relation("VehiclePurchasePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  cancelled_at         DateTime?
+  cancelled_by_user_id String?
+  cancelled_by_user    User?                        @relation("VehiclePurchasePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason        String?
+  export_booked_at     DateTime?
+  export_reversed_at   DateTime?
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+
+  @@index([tenant_id])
+  @@index([tenant_id, vehicle_purchase_id])
+  @@index([tenant_id, invoice_payment_id])
+  @@map("vehicle_purchase_payments")
 }
 
 model VehicleSale {
@@ -5844,6 +5909,7 @@ model WorkshopOrder {
   pdf_render_input     Json?
 
   signatureRequests SignatureRequest[]
+  standard_fee_dismissals StandardFeeDismissal[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -7086,6 +7152,13 @@ model WorkshopTaskLineItem {
   cost_bearer               CostBearer?
   /// AUT-640: share of a GOODWILL line the customer pays (0-100).
   customer_share_pct        Decimal?                         @db.Decimal(5, 2)
+  /// AUT-4070: the standard fee this line was made from.
+  standard_fee_id           String?
+  standard_fee              StandardFee?                     @relation(fields: [tenant_id, standard_fee_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4070: true while ACP added the line and nobody changed it by hand; its quantity follows the trigger.
+  standard_fee_auto         Boolean                          @default(false)
+  /// AUT-4070: revenue group snapshot of a standard fee line, for the invoice.
+  revenue_group_name        String?
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -7103,6 +7176,7 @@ model WorkshopTaskLineItem {
   @@index([labor_category_id])
   @@index([tenant_id, package_version_id])
   @@index([tenant_id, type, part_execution_status], map: "idx_workshop_task_line_items_part_status")
+  @@index([tenant_id, standard_fee_id])
   @@map("workshop_task_line_items")
 }
 
@@ -9266,6 +9340,58 @@ model InvoiceEInvoiceOverride {
   @@map("invoice_e_invoice_overrides")
 }
 
+// =====================================================================
+// Standard fees (AUT-4070)
+// =====================================================================
+enum StandardFeeChargeBasis {
+  PER_ORDER
+  PER_PIECE
+  PER_UNIT
+}
+
+/// Disposal and similar fees of one company; sites may override the price or switch a fee off.
+model StandardFee {
+  id               String                 @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant                 @relation(fields: [tenant_id], references: [id])
+  legal_entity_id  String
+  legal_entity     LegalEntity            @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  name             String
+  net_price        Decimal                @db.Decimal(10, 2)
+  tax_rate         Decimal                @db.Decimal(5, 2)
+  revenue_group_id Int?
+  revenue_group    RevenueGroup?          @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  charge_basis     StandardFeeChargeBasis @default(PER_ORDER)
+  /// [{ kind, refId, label }]
+  triggers         Json                   @default("[]")
+  /// [{ siteId, netPrice | null, disabled }]
+  site_settings    Json                   @default("[]")
+  is_active        Boolean                @default(true)
+  line_items       WorkshopTaskLineItem[]
+  dismissals       StandardFeeDismissal[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, legal_entity_id])
+  @@map("standard_fees")
+}
+
+/// A fee somebody removed from an order; it is never added to that order by itself again.
+model StandardFeeDismissal {
+  tenant_id         String
+  tenant            Tenant        @relation(fields: [tenant_id], references: [id])
+  workshop_order_id String
+  workshop_order    WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade)
+  standard_fee_id   String
+  standard_fee      StandardFee   @relation(fields: [tenant_id, standard_fee_id], references: [tenant_id, id], onDelete: Cascade)
+  createdAt         DateTime      @default(now())
+
+  @@id([tenant_id, workshop_order_id, standard_fee_id])
+  @@index([tenant_id, standard_fee_id])
+  @@map("standard_fee_dismissals")
+}
+
 /// AUT-4295 (ADR-0054 §4): an issued structured e-invoice; publication and archive follow its outbox row.
 model EInvoiceDocument {
   id              String      @id @default(uuid())
@@ -9289,6 +9415,7 @@ model EInvoiceDocument {
   stages      EInvoiceStage[]
   validations EInvoiceValidation[]
   dispatches  EInvoiceDispatch[]
+  artifacts   EInvoiceArtifact[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_id])
@@ -9329,6 +9456,9 @@ model EInvoiceValidation {
   report_sha256  String
   checked_at     DateTime
 
+  artifacts EInvoiceArtifact[]
+
+  @@unique([tenant_id, id])
   @@index([tenant_id, document_id])
   @@map("e_invoice_validations")
 }
@@ -9344,9 +9474,42 @@ model EInvoiceDispatch {
   request_key String
   state       String           @default("PENDING")
   attempt     Int              @default(0)
+  /// AUT-4299: an expired publication claim is taken over, never repeated in parallel.
+  lease_until DateTime?
+  retry_at    DateTime?
+  /// Rule ID of the last failed or quarantined attempt, never a storage message.
+  error_code  String?
   createdAt   DateTime         @default(now())
 
   @@unique([tenant_id, document_id, operation, request_key])
   @@index([tenant_id, state])
   @@map("e_invoice_dispatches")
+}
+
+/// AUT-4299 (ADR-0054 §7): one verified, create-only archive object. Never updated or deleted.
+model EInvoiceArtifact {
+  id                 String             @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant             @relation(fields: [tenant_id], references: [id])
+  document_id        String
+  document           EInvoiceDocument   @relation(fields: [tenant_id, document_id], references: [tenant_id, id])
+  /// XML or HYBRID.
+  kind               String
+  bucket             String
+  object_key         String
+  object_generation  String
+  sha256             String
+  size_bytes         BigInt
+  media_type         String
+  profile_code       String
+  profile_version    String
+  /// The accepted XML validation; for a hybrid it proves the embedded XML.
+  validation_id      String
+  validation         EInvoiceValidation @relation(fields: [tenant_id, validation_id], references: [tenant_id, id])
+  validation_outcome String
+  verified_at        DateTime
+
+  @@unique([tenant_id, document_id, kind])
+  @@unique([tenant_id, bucket, object_key, object_generation])
+  @@map("e_invoice_artifacts")
 }

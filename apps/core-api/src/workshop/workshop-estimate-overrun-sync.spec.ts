@@ -57,6 +57,7 @@ function prismaStub() {
     auditLog: { create: jest.fn().mockResolvedValue({}) },
   };
   const client = {
+    standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopEstimateOverrun: {
       findFirst: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),

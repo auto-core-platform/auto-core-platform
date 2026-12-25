@@ -90,3 +90,38 @@ describe('MechanicFindingAdvisorPanel', () => {
     expect(screen.queryByTestId('mechanic-finding-advisor-panel')).not.toBeInTheDocument()
   })
 })
+
+describe('MechanicFindingAdvisorPanel job photos (AUT-4463)', () => {
+  const media = (id: string, sent: boolean) => ({
+    id,
+    workshop_task_id: 'task-1',
+    mime_type: 'image/jpeg',
+    caption: null,
+    read_url: `https://storage.test/${id}.jpg`,
+    sent_as_finding: sent,
+  })
+
+  it('shows all photos without any finding and marks only the unsent one', async () => {
+    fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [], job_media: [media('m1', true), media('m2', false)] }),
+    })
+    renderPanel()
+    expect(await screen.findByRole('link', { name: 'Datei 1' })).toHaveAttribute('href', 'https://storage.test/m1.jpg')
+    expect(screen.getByRole('link', { name: 'Datei 2' })).toBeInTheDocument()
+    expect(screen.getAllByText('Nicht gesendet')).toHaveLength(1)
+  })
+
+  it('stays hidden with neither findings nor photos', async () => {
+    fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [], job_media: [] }) })
+    const { container } = renderPanel()
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('says that loading failed instead of looking like there are no photos', async () => {
+    fetchWithAuth.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    renderPanel()
+    expect(await screen.findByRole('status')).toHaveTextContent('nicht geladen')
+  })
+})

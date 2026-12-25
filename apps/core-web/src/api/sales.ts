@@ -155,6 +155,8 @@ export type FinalizeInvoiceInput =
           invoiceId: string
           overrideCustomerBlock?: boolean
           blockOverrideReason?: string
+          /** AUT-4437: the user confirmed that the unbilled order quantity is dropped. */
+          dropUnbilledQuantity?: boolean
       }
 
 export function useFinalizeInvoice() {
@@ -163,13 +165,19 @@ export function useFinalizeInvoice() {
         mutationKey: [...invoiceKeys.all, 'finalize'],
         mutationFn: async (input: FinalizeInvoiceInput) => {
             const invoiceId = typeof input === 'string' ? input : input.invoiceId
-            const body =
-                typeof input === 'string' || !input.overrideCustomerBlock
-                    ? undefined
-                    : JSON.stringify({
-                          overrideCustomerBlock: input.overrideCustomerBlock,
-                          blockOverrideReason: input.blockOverrideReason,
-                      })
+            const options =
+                typeof input === 'string'
+                    ? null
+                    : {
+                          ...(input.overrideCustomerBlock
+                              ? {
+                                    overrideCustomerBlock: input.overrideCustomerBlock,
+                                    blockOverrideReason: input.blockOverrideReason,
+                                }
+                              : {}),
+                          ...(input.dropUnbilledQuantity ? { dropUnbilledQuantity: true } : {}),
+                      }
+            const body = options && Object.keys(options).length > 0 ? JSON.stringify(options) : undefined
             const response = await fetchWithAuth(`/api/sales/invoices/${invoiceId}/finalize`, {
                 method: 'PUT',
                 ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),

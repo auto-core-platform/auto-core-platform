@@ -15,8 +15,6 @@ import {
 
 export const VEHICLE_SALE_TAX_UNCONFIRMED =
   'VEHICLE_SALE_TAX_BASIS_UNCONFIRMED';
-export const VEHICLE_SALE_STANDARD_TRADE_IN =
-  'VEHICLE_SALE_STANDARD_TRADE_IN_UNSUPPORTED';
 export const VEHICLE_SALE_WAIVER_NOT_APPLICABLE =
   'VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE';
 
@@ -98,19 +96,6 @@ export function assertWaiverApplicable(
     throw new ConflictException({
       code: VEHICLE_SALE_WAIVER_NOT_APPLICABLE,
       message: 'The vehicle is already sold with standard VAT.',
-    });
-  }
-}
-
-/** The invoice cannot yet net a trade-in against a sale with shown VAT. */
-export function assertNoTradeInOnStandardSale(
-  standard: boolean,
-  tradeInPurchaseId: string | null,
-): void {
-  if (standard && tradeInPurchaseId) {
-    throw new UnprocessableEntityException({
-      code: VEHICLE_SALE_STANDARD_TRADE_IN,
-      message: 'A trade-in cannot be netted on a sale with standard VAT.',
     });
   }
 }

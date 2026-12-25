@@ -15,6 +15,7 @@ import {
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
 import { resolveLegalEntityId } from '../finance/legal-entity-finance-settings.helpers.js';
+import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
   NOT_CANCELLABLE: 'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -165,6 +166,8 @@ export class PurchaseInvoiceLifecycleService {
       }
 
       await assertBillPeriodOpen(tx, tenantId, id, invoice.invoice_date);
+      // After the finance settings lock, which the accounting export takes too.
+      await assertNotSettledVehiclePurchase(tx, tenantId, invoice);
 
       // 2. Count lines atomically
       const lineCount = await tx.purchaseInvoiceLine.count({

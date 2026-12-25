@@ -32,6 +32,7 @@ export const STOCK_OPENING_ISSUE_CODES = {
   MOVEMENT_AFTER_OPENING: 'IMPORT_MOVEMENT_AFTER_OPENING',
   STOCK_OUT_OF_BOUNDS: 'IMPORT_STOCK_OUT_OF_BOUNDS',
   CUTOVER_DATE_REQUIRED: 'IMPORT_CUTOVER_DATE_REQUIRED',
+  OTHER_CUTOVER_DATE: 'IMPORT_OPENING_OTHER_CUTOVER_DATE',
   QUANTITY_NOT_WHOLE: 'IMPORT_QUANTITY_NOT_WHOLE',
 } as const;
 
@@ -79,6 +80,8 @@ export type StockOpeningPlanContext = {
   locationsBySite: Map<string, Map<string, StockLocationInfo>>;
   openingByKey: Map<string, StockOpeningState>;
   onHandMillisByKey: Map<string, bigint>;
+  /** Other cutover date whose opening of this (part, location) is not balanced. */
+  otherOpeningDateByKey: Map<string, string>;
   externalIdSeenInFile: Map<string, number>;
   tupleSeenInFile: Map<string, number>;
 };
@@ -408,6 +411,20 @@ function wholeUnitIssue(
   };
 }
 
+export function otherDateIssue(date: string): ImportRowIssue {
+  return {
+    code: STOCK_OPENING_ISSUE_CODES.OTHER_CUTOVER_DATE,
+    message: `An opening stock of ${date} exists for this part and location; book it out first`,
+    params: { date },
+  };
+}
+
+function earlierOpeningIssue(scope: PlanScope): ImportRowIssue | null {
+  const key = stateKey(scope.partId, scope.location.location?.id ?? '');
+  const date = scope.ctx.otherOpeningDateByKey.get(key);
+  return date === undefined ? null : otherDateIssue(date);
+}
+
 /** The first reason the target cannot be posted against the current ledger, if any. */
 function ledgerIssue(
   scope: PlanScope,
@@ -415,6 +432,7 @@ function ledgerIssue(
   delta: bigint,
 ): ImportRowIssue | null {
   return (
+    earlierOpeningIssue(scope) ??
     wholeUnitIssue(scope, delta) ??
     costIssue(scope.row, state) ??
     movementIssue(state, delta) ??

@@ -19,6 +19,8 @@ export const E_INVOICE_SELLER_DATA_INCOMPLETE_CODE =
 export const E_INVOICE_REVIEW_REQUIRED_CODE = 'E_INVOICE_REVIEW_REQUIRED';
 export const E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE =
   'E_INVOICE_MARGIN_SCHEME_UNSUPPORTED';
+export const E_INVOICE_TRADE_IN_UNSUPPORTED_CODE =
+  'E_INVOICE_TRADE_IN_UNSUPPORTED';
 
 export type EInvoiceIssuanceInput = {
   tenantId: string;
@@ -34,6 +36,8 @@ export type EInvoiceIssuanceInput = {
   supplyDate: Date;
   /** Of the invoice, or of the original that a credit corrects. */
   taxMode: InvoiceTaxMode;
+  /** A trade-in is taken as part payment; the CII writer cannot write it yet. */
+  hasTradeIn?: boolean;
   now?: Date;
 };
 
@@ -108,6 +112,12 @@ async function structuredProfile(
       code: E_INVOICE_MARGIN_SCHEME_UNSUPPORTED_CODE,
       message:
         'A margin scheme document cannot be issued as a structured e-invoice.',
+    });
+  }
+  if (input.hasTradeIn) {
+    throw new ConflictException({
+      code: E_INVOICE_TRADE_IN_UNSUPPORTED_CODE,
+      message: 'A sale with a trade-in cannot be issued as an e-invoice yet.',
     });
   }
   if (!active) {

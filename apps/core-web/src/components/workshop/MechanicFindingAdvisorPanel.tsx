@@ -7,6 +7,7 @@ import { workshopKeys } from '@/api/workshop'
 import { throwHttpError } from '@/lib/error-utils'
 import type { WorkshopTask } from '@/api/types'
 import { MechanicFindingLines } from '@/components/workshop/MechanicFindingLines'
+import { JobMediaList, type WorkshopJobMedia } from '@/components/workshop/JobMediaList'
 import { useAdoptFindingLines, type AdoptableFinding } from '@/components/workshop/useAdoptFindingLines'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -25,26 +26,31 @@ export type WorkshopMechanicFinding = {
   created_at: string
 }
 
-async function fetchMechanicFindings(orderId: string): Promise<WorkshopMechanicFinding[]> {
+type OrderMechanicFindings = { data: WorkshopMechanicFinding[]; job_media?: WorkshopJobMedia[] }
+
+async function fetchMechanicFindings(orderId: string): Promise<OrderMechanicFindings> {
   const response = await fetchWithAuth(
     `/api/workshop/orders/${encodeURIComponent(orderId)}/mechanic-findings`,
   )
   if (!response.ok) {
     await throwHttpError(response, 'Failed to load mechanic findings')
   }
-  const body = (await response.json()) as { data: WorkshopMechanicFinding[] }
-  return body.data
+  return (await response.json()) as OrderMechanicFindings
 }
 
-/** Findings of one order incl. signed photo URLs (tenant and site scoped by the API). */
+/** Findings and all job photos of one order incl. signed photo URLs (tenant and site scoped by the API). */
 export function useOrderMechanicFindings(orderId: string | null | undefined) {
-  return useQuery({
+  return useQuery({ ...orderFindingsQuery(orderId), select: (body) => body.data })
+}
+
+function orderFindingsQuery(orderId: string | null | undefined) {
+  return {
     queryKey: [...workshopKeys.detail(orderId ?? ''), 'mechanic-findings'],
     queryFn: () => fetchMechanicFindings(orderId as string),
     enabled: Boolean(orderId),
     // Someone else may have answered in the meantime, and no realtime event says so (AUT-4464).
-    refetchOnMount: 'always',
-  })
+    refetchOnMount: 'always' as const,
+  }
 }
 
 type MechanicFindingAdvisorPanelProps = {
@@ -56,9 +62,10 @@ type MechanicFindingAdvisorPanelProps = {
 export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingAdvisorPanelProps) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  const query = useOrderMechanicFindings(orderId)
+  const query = useQuery(orderFindingsQuery(orderId))
 
-  const findings = query.data ?? []
+  const findings = query.data?.data ?? []
+  const jobMedia = query.data?.job_media ?? []
   const adoptable: AdoptableFinding[] = findings.flatMap((finding) => {
     const lines = parseFindingLines(finding.proposed_line_items)
     return lines.length > 0 && tasks?.some((task) => task.id === finding.workshop_task_id)
@@ -66,7 +73,10 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
       : []
   })
   const adopt = useAdoptFindingLines(orderId, tasks, adoptable)
-  if (findings.length === 0) {
+  if (query.isError) {
+    return <p role='status' className='text-sm text-destructive'>{t('mechanicFinding.loadFailed')}</p>
+  }
+  if (findings.length === 0 && jobMedia.length === 0) {
     return null
   }
 
@@ -77,6 +87,7 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
         <p className='text-sm text-muted-foreground'>{t('mechanicFinding.description')}</p>
       </CardHeader>
       <CardContent className='space-y-4'>
+        <JobMediaList media={jobMedia} />
         {findings.map((finding) => (
           <article
             key={finding.proposal_id}
