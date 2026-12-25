@@ -511,7 +511,7 @@ export async function updateExistingStockVehicleHelper(
   );
 }
 
-/** Keeps the main contact the intake is about to clear, for a later cancellation (AUT-3576). */
+/** Keeps what the intake is about to clear or replace, for a later cancellation (AUT-3576, AUT-4446). */
 async function recordPreviousOwnerHelper({
   tx,
   tenantId,
@@ -524,7 +524,10 @@ async function recordPreviousOwnerHelper({
   });
   await tx.vehiclePurchase.updateMany({
     where: { id: purchase.id, tenant_id: tenantId, site_id: purchase.site_id },
-    data: { previous_owner_customer_id: vehicle?.customer_id ?? null },
+    data: {
+      previous_owner_customer_id: vehicle?.customer_id ?? null,
+      previous_plate: existing.plate,
+    },
   });
 }
 

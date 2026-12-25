@@ -73,7 +73,9 @@ export interface ValidateOrderStagingParams {
   destinationLocationId: string;
 }
 
-export type SetOrderStagingLocationParams = ValidateOrderStagingParams;
+export type SetOrderStagingLocationParams = ValidateOrderStagingParams & {
+  heldToteId?: string | null;
+};
 
 export interface PersistStageStateContext {
   tx: Prisma.TransactionClient;
@@ -82,6 +84,8 @@ export interface PersistStageStateContext {
   order?: { id: string };
   orderId?: string;
   destinationLocationId: string;
+  /** The tote the order held when the pick was validated. */
+  heldToteId?: string | null;
   plans: StagePlan[];
   reservationsByLine: Map<string, ReservationSlice[]>;
   transferGroupId: string;
@@ -314,6 +318,7 @@ export class WorkshopPickPartsService {
       tenantId,
       siteId,
       orderId,
+      order.staging_location_id,
     );
     // The order's own tote stays usable even when another order also holds it (legacy shared totes).
     const options = totes.map((tote) =>
@@ -474,6 +479,7 @@ export class WorkshopPickPartsService {
         order,
         orderId: order.id,
         destinationLocationId: destinationLocation.id,
+        heldToteId: order.staging_location_id,
         plans,
         reservationsByLine,
         transferGroupId,
@@ -590,6 +596,15 @@ export class WorkshopPickPartsService {
   ): Promise<void> {
     const { tx, tenantId, siteId, orderId, destinationLocationId } = params;
     const db = tx ?? this.prisma;
+    // A tote the order held at validation must still be its own: released meanwhile, another order may have it.
+    const toteCondition: Prisma.WorkshopOrderWhereInput = params.heldToteId
+      ? { staging_location_id: destinationLocationId }
+      : {
+          OR: [
+            { staging_location_id: null },
+            { staging_location_id: destinationLocationId },
+          ],
+        };
     const orderUpdateResult = await db.workshopOrder.updateMany({
       where: {
         tenant_id: tenantId,
@@ -597,10 +612,7 @@ export class WorkshopPickPartsService {
         site_id: siteId,
         // The day window was checked before the pick; a reschedule in between only turns the row into "Zurück ins Lager".
         status: { in: PICK_WRITE_ORDER_STATUSES },
-        OR: [
-          { staging_location_id: null },
-          { staging_location_id: destinationLocationId },
-        ],
+        ...toteCondition,
       },
       data: { staging_location_id: destinationLocationId },
     });
@@ -656,6 +668,7 @@ export class WorkshopPickPartsService {
       siteId,
       orderId,
       destinationLocationId,
+      heldToteId: ctx.heldToteId,
     });
 
     // After the tote is set, so the notice of an order's first pick names it.

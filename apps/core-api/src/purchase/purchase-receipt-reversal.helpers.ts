@@ -20,6 +20,7 @@ import {
   determinePostReceiptStatus,
   determineReceivedReservationStatus,
 } from './purchase-receipt.helpers.js';
+import { releaseEmptyOrderTote } from '../workshop/workshop-order-tote.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -117,6 +118,14 @@ export async function undoReceiptStaging(
     tenantId,
     reservation.workshop_task_line_item.workshop_task_id,
   );
+  const task = await tx.workshopTask.findFirstOrThrow({
+    where: {
+      tenant_id: tenantId,
+      id: reservation.workshop_task_line_item.workshop_task_id,
+    },
+    select: { workshop_order_id: true },
+  });
+  await releaseEmptyOrderTote(tx, tenantId, task.workshop_order_id);
 }
 
 export async function bumpTaskVersion(

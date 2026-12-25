@@ -1672,6 +1672,10 @@
       "approveNote": "“Approve” does not add them."
     }
   },
+  "openFindings": {
+    "heading": "Open findings",
+    "loadFailed": "Findings not checked. Please reload."
+  },
   "capacity": {
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",

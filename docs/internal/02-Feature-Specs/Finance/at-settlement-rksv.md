@@ -412,6 +412,36 @@ These are not CI and not this spec:
 
 ---
 
+## Live connection (AUT-4497)
+
+Sign and retrieve are real HTTP calls in `apps/core-api/src/settlement/fiskaly-sign-at-http.adapter.ts`. Token handling and the secret resolver are in `apps/core-api/src/common/fiskaly/`, so the German adapter (AUT-4492) can use them with its own auth URL. They are tested against the fixture file; no call to fiskaly has been made.
+
+| Setting | Meaning |
+|---|---|
+| `FISKALY_SIGN_AT_LIVE_ENABLED` | Off unless exactly `true`. Off: ACP sends nothing and `REQUIRED_ACP_RKSV` cannot be switched on |
+| `FISKALY_CREDENTIALS_JSON` | Secret, mounted from the secret manager: `{"<ref>": {"tenantId": "...", "apiKey": "...", "apiSecret": "..."}}` |
+| `fiscal_registers.credentials_secret_ref` | The `<ref>` of the register. It resolves only when the entry names the register's tenant |
+
+- The base URL is fixed to `https://rksv.fiskaly.com`. TEST or LIVE follows from the API key. A receipt whose `_env` differs from the register's environment is refused and settles nothing.
+- No key for the register: `422 ACP_RKSV_UNAVAILABLE` before a payment is stored.
+- Authentication fails: `503 ACP_RKSV_UNAVAILABLE`, and a stored attempt stays as it was.
+- Time limit per request: 10 seconds. No answer to the sign call: `UNKNOWN`, then reconcile.
+
+### Still missing for a real start
+
+| Missing | Issue |
+|---|---|
+| Register and signature unit setup in ACP, FinanzOnline user, checked start receipt | AUT-4498 |
+| Payment with all VAT rates, receipt, signing later after an outage | AUT-4499 |
+| Monthly and annual receipts | AUT-4500 |
+| Data export (DEP) | AUT-4500 |
+| Provider account and first call to the test environment | AUT-4494 |
+| Tax adviser review | AUT-4493 |
+
+The full list before the first real site is in the [Austrian cash register spec](austrian-cash-register.md#before-the-first-real-site).
+
+---
+
 ## Dependent implementation
 
 AUT-532. Order of work:
@@ -437,7 +467,7 @@ These were checked. They are not guessed.
 4. **VAT percents.** Containers have names and no percents in OpenAPI `1.2.6`. The March 2026 fiskaly article maps 4.9% to Special and mentions 19% in that same container, subject to legislation at the time of writing. This slice only sends 20.00% gross as `STANDARD`.
 5. **`signReceipt` `400`.** Schema failure `E_FAILED_SCHEMA_VALIDATION` is in the general `400` section. It is not a dedicated `signReceipt` response entry. The rejection fixture uses that general object. A TEST call can confirm the status.
 6. **GET `404` after timeout** is specified above and is not the timeout fixture. The fixture is the branch where the GET returns the receipt, which is the “possible acceptance” case.
-7. **Secret resolver.** Catalog code already reads `*_credentials_secret_ref` and exposes a boolean. It does not resolve secret material. Live signing waits for a resolver injected into the adapter. That is a live-test prerequisite, not a second product.
+7. **Secret resolver.** Closed by AUT-4497, see [Live connection](#live-connection-aut-4497).
 
 ---
 

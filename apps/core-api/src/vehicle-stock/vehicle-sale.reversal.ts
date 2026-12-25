@@ -11,13 +11,12 @@ import { isDealerStockRole } from './vehicle-sale.guards.js';
  * Rules (decided here, tested in vehicle-sale.reversal.spec.ts):
  * - only an INVOICED sale whose invoice is fully credited by FINALIZED credit notes (net amounts),
  * - only dealer stock (USED, NEW or DEMO snapshot) with a known cost basis: the vehicle returns at that basis,
- * - a sale with a trade-in is blocked: the traded-in vehicle and its allowance need a manual clean-up first,
+ * - a trade-in does not block (AUT-4418): the traded-in car is kept, or returned by its own rules,
  * - blocked once the vehicle is no longer the plain customer vehicle of the buyer (resold or reassigned).
  */
 export const VEHICLE_SALE_REVERSAL_BLOCKED = {
   notInvoiced: 'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
   notFullyCredited: 'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED',
-  tradeIn: 'VEHICLE_SALE_REVERSAL_TRADE_IN',
   notMarginStock: 'VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK',
   vehicleResold: 'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD',
 } as const;
@@ -28,7 +27,6 @@ export type VehicleSaleReversalBlockedCode =
 export type VehicleSaleReversalFacts = {
   status: VehicleSaleStatus;
   customer_id: string;
-  trade_in_purchase_id: string | null;
   inventory_role_snapshot: VehicleInventoryRole | null;
   cost_basis_snapshot: Prisma.Decimal | null;
   invoiceTotalNet: Prisma.Decimal | null;
@@ -54,9 +52,6 @@ export function findReversalBlock(
   );
   if (!facts.invoiceTotalNet || credited.lt(facts.invoiceTotalNet)) {
     return VEHICLE_SALE_REVERSAL_BLOCKED.notFullyCredited;
-  }
-  if (facts.trade_in_purchase_id) {
-    return VEHICLE_SALE_REVERSAL_BLOCKED.tradeIn;
   }
   if (
     !isDealerStockRole(facts.inventory_role_snapshot) ||

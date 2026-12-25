@@ -298,6 +298,22 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.invoiceDunningState.deleteMany(),
   },
   {
+    table: 'e_invoice_dispatches',
+    clean: (p) => p.eInvoiceDispatch.deleteMany(),
+  },
+  {
+    table: 'e_invoice_validations',
+    clean: (p) => p.eInvoiceValidation.deleteMany(),
+  },
+  {
+    table: 'e_invoice_stages',
+    clean: (p) => p.eInvoiceStage.deleteMany(),
+  },
+  {
+    table: 'e_invoice_documents',
+    clean: (p) => p.eInvoiceDocument.deleteMany(),
+  },
+  {
     table: 'invoice_e_invoice_overrides',
     clean: (p) => p.invoiceEInvoiceOverride.deleteMany(),
   },

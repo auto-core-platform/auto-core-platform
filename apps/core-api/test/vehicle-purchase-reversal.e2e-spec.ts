@@ -220,6 +220,98 @@ describe('Vehicle purchase reversal (e2e)', () => {
     },
   );
 
+  /** A customer's car with plate and mileage, then bought from that customer. */
+  const buyCustomerCar = async (
+    tag: string,
+    plate: string,
+    extra: Record<string, unknown>,
+  ) => {
+    const created = await request(http())
+      .post('/api/vehicles')
+      .set('Authorization', owner())
+      .send({
+        vin: vin(tag),
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        plate,
+        customer_id: suite.sellerCustomerId,
+      })
+      .expect(201);
+    await suite.prisma.vehicle.update({
+      where: { id: created.body.id as string },
+      data: { mileage: 40000 },
+    });
+    const { received } = await suite.createAndReceive({
+      vin: vin(tag),
+      sellerType: 'CUSTOMER',
+      extra,
+      confirmOverwrite: true,
+    });
+    return { id: received.id as string, vehicleId: created.body.id as string };
+  };
+  const plateHits = async (plate: string) => {
+    const found = await request(http())
+      .get('/api/vehicles')
+      .query({ search: plate })
+      .set('Authorization', owner())
+      .expect(200);
+    return (found.body.data as { id: string }[]).map((row) => row.id);
+  };
+
+  it.each([
+    ['the purchase changed the plate', 'REV4446A', 'W 4446 AA', 'W 9999 ZZ'],
+    ['the purchase left the plate empty', 'REV4446B', 'W 4446 BB', undefined],
+  ])(
+    'gives the car back owner and plate when %s',
+    async (_label, tag, plate, purchasePlate) => {
+      const { id, vehicleId } = await buyCustomerCar(tag, plate, {
+        plate: purchasePlate,
+        mileage: 41000,
+      });
+
+      const done = await reverse(id).expect(201);
+
+      expect(done.body.plateNotRestored).toBeUndefined();
+      expect(await vehicleOf(vehicleId)).toMatchObject({
+        customer_id: suite.sellerCustomerId,
+        plate,
+        plate_normalized: plate.replace(/ /g, ''),
+        // Not restored; the dialog says that these keep the purchase values.
+        mileage: 41000,
+      });
+      expect(await plateHits(plate)).toContain(vehicleId);
+    },
+  );
+
+  it('leaves the plate with the car that has it by now and reports it', async () => {
+    const { id, vehicleId } = await buyCustomerCar('REV4446C', 'W 4446 CC', {
+      plate: 'W 8888 ZZ',
+    });
+    const other = await request(http())
+      .post('/api/vehicles')
+      .set('Authorization', owner())
+      .send({
+        vin: vin('REV4446D'),
+        make: 'Volkswagen',
+        model: 'Polo',
+        year: 2020,
+        plate: 'W-4446 CC',
+        customer_id: suite.buyerId,
+      })
+      .expect(201);
+
+    const done = await reverse(id).expect(201);
+
+    expect(done.body.plateNotRestored).toBe('W 4446 CC');
+    expect(await vehicleOf(vehicleId)).toMatchObject({
+      customer_id: suite.sellerCustomerId,
+      plate: null,
+      plate_normalized: null,
+    });
+    expect((await vehicleOf(other.body.id as string)).plate).toBe('W-4446 CC');
+  });
+
   it('requires a reason', async () => {
     const { id, vehicleId } = await receive('REV3576C', 'VENDOR');
     await reverse(id, owner(), {}).expect(400);
