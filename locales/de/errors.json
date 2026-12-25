@@ -1157,6 +1157,7 @@
     "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": "Der Betrag ist höher als der offene Rest.",
     "SETTLEMENT_AMOUNT_INVALID": "Der Betrag muss größer als 0 sein.",
     "SETTLEMENT_AMOUNT_MISMATCH": "Abrechnungsbetrag stimmt nicht überein.",
+    "SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED": "ACP kann differenzbesteuerte Rechnungen nicht signieren.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Bei dieser Rechnung ist nichts offen.",
     "SETTLEMENT_NOT_IN_SLICE": "Abrechnung liegt nicht im Slice.",
     "SETTLEMENT_NOT_REVERSIBLE": "Nur eine Bar- oder Kartenzahlung mit externem Kassenbeleg kann hier storniert werden.",

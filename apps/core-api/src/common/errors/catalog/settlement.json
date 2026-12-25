@@ -101,6 +101,11 @@
     "de": "Abrechnungsbetrag stimmt nicht überein.",
     "public": true
   },
+  "SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED": {
+    "en": "ACP cannot sign margin scheme invoices.",
+    "de": "ACP kann differenzbesteuerte Rechnungen nicht signieren.",
+    "public": true
+  },
   "SETTLEMENT_NOTHING_OUTSTANDING": {
     "en": "Nothing is outstanding on this invoice.",
     "de": "Bei dieser Rechnung ist nichts offen.",
