@@ -42,16 +42,11 @@ export const OTHER_DATE_POSTING_SELECT = {
   seq: true,
 } as const;
 
-/**
- * The date of an opening that is still in stock, or null when the openings are balanced:
- * by their own counter entries, or by stock corrections booked after them.
- */
-function unbalancedDate(postings: OtherDatePosting[]): string | null {
+/** Opening quantity per cutover date, and the stock corrections booked after the first opening. */
+function sumByDate(postings: OtherDatePosting[]) {
   const byDate = new Map<string, Prisma.Decimal>();
   let corrections = new Decimal(0);
-  for (const posting of [...postings].sort((a, b) =>
-    a.seq < b.seq ? -1 : 1,
-  )) {
+  for (const posting of [...postings].sort((a, b) => Number(a.seq - b.seq))) {
     const quantity = new Decimal(posting.quantity.toString());
     if (posting.type === TransactionType.INITIAL_BALANCE) {
       const date = (posting.reference_id ?? '').slice(REFERENCE_PREFIX.length);
@@ -60,10 +55,16 @@ function unbalancedDate(postings: OtherDatePosting[]): string | null {
       corrections = corrections.plus(quantity);
     }
   }
-  const openings = [...byDate.values()].reduce(
-    (sum, quantity) => sum.plus(quantity),
-    new Decimal(0),
-  );
+  return { byDate, corrections };
+}
+
+/**
+ * The date of an opening that is still in stock, or null when the openings are balanced:
+ * by their own counter entries, or by stock corrections booked after them.
+ */
+function unbalancedDate(postings: OtherDatePosting[]): string | null {
+  const { byDate, corrections } = sumByDate(postings);
+  const openings = Decimal.sum(0, ...byDate.values());
   if (openings.lte(0) || openings.plus(corrections).lte(0)) {
     return null;
   }
