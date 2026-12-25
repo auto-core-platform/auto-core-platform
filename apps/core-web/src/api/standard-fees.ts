@@ -64,6 +64,7 @@ function sendStandardFee(url: string, method: 'POST' | 'PATCH', body: Omit<SaveS
 export function useSaveStandardFee() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...standardFeeKeys.all, 'save'],
     mutationFn: ({ id, ...body }: SaveStandardFeePayload) =>
       id ? sendStandardFee(`/api/standard-fees/${id}`, 'PATCH', body) : sendStandardFee('/api/standard-fees', 'POST', body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: standardFeeKeys.all }),

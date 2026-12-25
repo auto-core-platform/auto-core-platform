@@ -125,10 +125,6 @@ export class StandardFeeService {
     if (!allowedInvoiceTaxRates(entity.country_iso).includes(dto.taxRate)) {
       throw new BadRequestException('taxRate is not a VAT rate of the country');
     }
-    const name = dto.name.trim();
-    if (!name) {
-      throw new BadRequestException('name should not be empty');
-    }
     await this.assertRevenueGroup(tenantId, dto.revenueGroupId);
     const siteSettings = knownSiteSettings(dto, entity.sites);
     const triggers = await Promise.all(
@@ -137,7 +133,7 @@ export class StandardFeeService {
       ),
     );
     return {
-      name,
+      name: dto.name,
       net_price: new Prisma.Decimal(dto.netPrice),
       tax_rate: new Prisma.Decimal(dto.taxRate),
       revenue_group_id: dto.revenueGroupId ?? null,

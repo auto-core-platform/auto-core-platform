@@ -17,6 +17,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import {
   STANDARD_FEE_TRIGGER_KINDS,
   type StandardFeeTriggerKind,
@@ -64,9 +65,7 @@ export class CreateStandardFeeDto {
   legalEntityId!: string;
 
   @ApiProperty({ maxLength: 120 })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
+  @TrimmedNonEmptyString(120)
   name!: string;
 
   @ApiProperty({ minimum: 0 })
@@ -84,6 +83,7 @@ export class CreateStandardFeeDto {
   @ApiPropertyOptional({ type: Number, nullable: true })
   @IsOptional()
   @IsInt()
+  @Max(2147483647)
   revenueGroupId?: number | null;
 
   @ApiProperty({ enum: StandardFeeChargeBasis })

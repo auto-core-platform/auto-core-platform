@@ -3,7 +3,6 @@ import {
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -15,6 +14,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   AvailableStandardFeeDto,
@@ -41,7 +41,7 @@ export class StandardFeeController {
     summary: 'Standard fees of a company (OWNER/ADMIN/ACCOUNTING)',
   })
   @ApiOkResponse({ type: [StandardFeeResponseDto] })
-  list(@Query('legalEntityId', ParseUUIDPipe) legalEntityId: string) {
+  list(@Query('legalEntityId', ResourceIdPipe) legalEntityId: string) {
     return this.fees.list(legalEntityId);
   }
 
@@ -55,7 +55,10 @@ export class StandardFeeController {
   @Patch(':id')
   @ApiOperation({ summary: 'Change or hide a standard fee (OWNER/ADMIN)' })
   @ApiOkResponse({ type: StandardFeeResponseDto })
-  update(@Param('id') id: string, @Body() dto: CreateStandardFeeDto) {
+  update(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: CreateStandardFeeDto,
+  ) {
     return this.fees.update(id, dto);
   }
 }
