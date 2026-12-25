@@ -43,7 +43,6 @@ describe('Settlement of margin scheme vehicle sales (e2e)', () => {
         model: 'Octavia',
         year: 2016,
         mileage: 98000,
-        first_registration_date: '2016-03-01',
         allowance: tradeInAllowance,
       }).expect(200);
     }
