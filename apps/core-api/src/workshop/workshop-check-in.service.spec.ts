@@ -1071,6 +1071,34 @@ describe('WorkshopCheckInService', () => {
       });
     });
 
+    it('returns the existing check-in when the same request commits between the two reads', async () => {
+      mockPrisma.workshopCheckIn.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(draftRow({ inspection_id: 'insp-1' }));
+
+      const result = await service.create(ORDER_ID, { id: CHECK_IN_ID });
+
+      expect(result.created).toBe(false);
+      expect(result.body.id).toBe(CHECK_IN_ID);
+      expect(mockPrisma.workshopCheckIn.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a check-in id that belongs to another order', async () => {
+      mockPrisma.workshopCheckIn.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(draftRow({ workshop_order_id: 'other-order' }));
+
+      await expect(
+        service.create(ORDER_ID, { id: CHECK_IN_ID }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'CHECK_IN_EXISTS',
+          message: 'Check-in id is already used for another workshop order.',
+        },
+      });
+      expect(mockPrisma.workshopCheckIn.create).not.toHaveBeenCalled();
+    });
+
     it('returns the existing check-in on a unique violation with the requested id', async () => {
       mockPrisma.workshopCheckIn.findFirst
         .mockResolvedValueOnce(null)
