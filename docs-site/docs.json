@@ -225,6 +225,7 @@
                 "pages": [
                   "settings/finance",
                   "settings/legal-entities",
+                  "settings/cash-registers",
                   "settings/document-branding",
                   "settings/revenue-groups"
                 ]
@@ -468,6 +469,7 @@
                 "pages": [
                   "en/settings/finance",
                   "en/settings/legal-entities",
+                  "en/settings/cash-registers",
                   "en/settings/document-branding",
                   "en/settings/revenue-groups"
                 ]

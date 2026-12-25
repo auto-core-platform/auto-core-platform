@@ -146,7 +146,7 @@ export function validateSiteUpdateInput(
 
 export function assertSiteDeletable(
   site: {
-    _count: { memberships: number; bays: number };
+    _count: { memberships: number; bays: number; cash_registers?: number };
     storageLocations: { is_system: boolean; type: string }[];
   },
   parkedVehiclesCount: number,
@@ -158,6 +158,11 @@ export function assertSiteDeletable(
   }
   if (site._count.bays > 0) {
     throw new ConflictException('Cannot hard-delete a site that has bays.');
+  }
+  if (site._count.cash_registers) {
+    throw new ConflictException(
+      'Cannot hard-delete a site that has cash registers.',
+    );
   }
   const hasOnlySystemTransit =
     site.storageLocations.length === 1 &&

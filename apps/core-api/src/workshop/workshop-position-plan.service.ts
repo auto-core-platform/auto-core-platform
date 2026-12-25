@@ -1,3 +1,4 @@
+import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
 import {
   BadRequestException,
   ConflictException,
@@ -346,6 +347,7 @@ export class WorkshopPositionPlanService {
         );
       }
     }
+    await syncStandardFees(tx, { tenantId, siteId, orderId });
   }
 
   async fulfillDeferredReservationsOnIntake(

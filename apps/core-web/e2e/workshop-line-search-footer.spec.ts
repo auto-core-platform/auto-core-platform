@@ -55,7 +55,7 @@ for (const { width, height } of viewports) {
 
     // Scenario 4 and anti-criterion: picking a suggestion stages the line; quantity and Add are not under the footer.
     await option.click()
-    const qty = page.getByLabel(copy.newQtyAria)
+    const qty = page.getByLabel(copy.newHoursAria)
     const add = page.getByRole('button', { name: copy.add })
     await expect(qty).toBeEnabled()
     await qty.scrollIntoViewIfNeeded()

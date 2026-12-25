@@ -767,6 +767,49 @@ describe('VehicleSalePage trade-in', () => {
     expect(upsertTradeIn).not.toHaveBeenCalled()
   })
 
+  it('AUT-4507: invoices a standard-VAT sale with a trade-in, like a margin sale', async () => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: {
+        ...existingSale,
+        tax_scheme_preview: 'STANDARD',
+        vehicle_tax_scheme: 'STANDARD',
+        trade_in_purchase: savedTradeIn,
+        amount_due_preview: '7000.00',
+      },
+    })
+    finalizeSale.mockResolvedValue({ invoice: { id: 'invoice-1' } })
+    renderSalePage()
+
+    expect(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })).toBeEnabled()
+    expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+
+    openFinalizeConfirm()
+    await act(async () => {
+      confirmFinalize()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(finalizeSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      confirmed: expect.objectContaining({ trade_in: { vin: 'TRDNB000000000001', allowance: 5000 } }),
+    })
+  })
+
+  it('AUT-4507: offers the margin waiver on a margin car that has a trade-in', () => {
+    asMock(vehicleStockApi.useSetVehicleSaleMarginWaiver).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: {
+        ...existingSale,
+        tax_scheme_preview: 'MARGIN',
+        vehicle_tax_scheme: 'MARGIN',
+        trade_in_purchase: savedTradeIn,
+      },
+    })
+    renderSalePage()
+
+    expect(screen.getByRole('button', { name: deVehicleStock.sale.waiver.apply })).toBeEnabled()
+  })
+
   it('does not rewrite an unchanged saved trade-in when the sale is opened', async () => {
     asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
       data: { ...existingSale, trade_in_purchase: savedTradeIn, amount_due_preview: '7000.00' },

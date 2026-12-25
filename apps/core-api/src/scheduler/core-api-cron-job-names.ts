@@ -9,6 +9,7 @@ export const CORE_API_CRON_JOB_NAMES = [
   'document-branding-extraction-recovery',
   'document-branding-upload-recovery',
   'domain-event-consumer-recovery',
+  'e-invoice-publication',
   'hr-shift-close',
   'import-job-row-purge',
   'import-job-upload-purge',

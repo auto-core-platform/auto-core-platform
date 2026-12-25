@@ -64,7 +64,8 @@
     "scanner": "Set up the autoscan scanner integration.",
     "webhooks": "Manage webhook endpoints for events.",
     "autosign": "Set up e-signatures with autosign.",
-    "assistant": "Choose which actions the assistant may take."
+    "assistant": "Choose which actions the assistant may take.",
+    "cashRegisters": "Create cash registers for each site."
   },
   "keywords": {
     "finance": "Invoice number, Invoice numbers, Numbering, Lock date, Accounting, Export, DATEV, Payment terms, Discount, Dunning",
@@ -91,7 +92,8 @@
     "scanner": "autoscan, Barcode, Scan, Duplicates",
     "webhooks": "Webhook, Event, Callback, URL, Interface",
     "autosign": "autosign, signature, tablet, AVV, estimate",
-    "assistant": "assistant, agent, AI, rules, approval"
+    "assistant": "assistant, agent, AI, rules, approval",
+    "cashRegisters": "cash register till tse cash book"
   },
   "tabs": {
     "finance": "Finance",
@@ -118,7 +120,8 @@
     "scanner": "Scanner (autoscan)",
     "webhooks": "Webhooks",
     "autosign": "autosign",
-    "assistant": "What may the assistant do?"
+    "assistant": "What may the assistant do?",
+    "cashRegisters": "Cash registers"
   },
   "employees": {
     "movedHint": "Manage employees under HR.",
@@ -2138,7 +2141,18 @@
         "off": "Off",
         "unknown": "Unknown",
         "externalKasse": "External Kasse",
-        "acpRksv": "ACP RKSV (fiskaly) – unavailable"
+        "acpRksv": "ACP RKSV (fiskaly) – unavailable",
+        "acpTse": "ACP with TSE"
+      },
+      "taxation": {
+        "label": "VAT taxation",
+        "placeholder": "Please choose",
+        "agreed": "Agreed payments (accrual)",
+        "received": "Payments received (cash basis)",
+        "required": "The fiscal mode is saved once you answer this.",
+        "refused": "Not possible with cash-basis taxation. Mode not saved.",
+        "hintLabel": "About VAT taxation",
+        "info": "A payment at the ACP register is recorded without VAT. This only fits a company taxed on agreed payments. A company taxed on payments received (§ 20 UStG) cannot use ACP as its register yet. In the mode “ACP with TSE”, ACP does not take cash or card payments yet."
       }
     },
     "profile": {
@@ -2211,6 +2225,12 @@
           "label": "Third-country expense account",
           "infoAria": "Note on third-country expense account",
           "info": "No tax key; dedicated expense account for third-country bills. Post import VAT separately."
+        },
+        "supplyPeriod": {
+          "label": "Export date of supply",
+          "note": "Agree this with your tax office.",
+          "infoAria": "Note on the date of supply",
+          "info": "Writes date of supply and tax period of invoices and credit notes into the DATEV file. Invoices count in the month of supply, credit notes in their own month. Run a test import first."
         }
       },
       "rzl": {
@@ -2337,7 +2357,8 @@
         "invoice-data": "Invoice data",
         "shop-supplies": "Shop supplies",
         "accounting": "Accounting",
-        "branding": "Letterhead"
+        "branding": "Letterhead",
+        "standard-fees": "Standard fees"
       },
       "accounting": {
         "open": "Edit in accounting export",
@@ -2370,6 +2391,60 @@
       "accountsInfo": "Statements of these accounts can be imported in bank reconciliation. Invoices still show the IBAN above. An IBAN belongs to exactly one legal entity.",
       "ibanLabel": "New account",
       "ibanPlaceholder": "AT00 0000 0000 0000 0000"
+    },
+    "standardFees": {
+      "title": "Standard fees",
+      "infoLabel": "About standard fees",
+      "info": "When a trigger is on an order, ACP adds the fee as its own line. One click removes it. Price changes apply to new lines only.",
+      "add": "New fee",
+      "edit": "Edit",
+      "editAria": "Edit fee {{name}}",
+      "newTitle": "New fee",
+      "editTitle": "Edit fee",
+      "empty": "No fees yet, e.g. old oil disposal.",
+      "loadFailed": "Could not load fees.",
+      "sitesLoadFailed": "Sites could not be loaded. Fees cannot be changed.",
+      "saved": "Fee saved",
+      "saveFailed": "Could not save the fee.",
+      "save": "Save",
+      "hidden": "Hidden",
+      "name": "Name",
+      "netPrice": "Net price",
+      "vat": "VAT",
+      "revenueGroup": "Revenue group",
+      "defaultGroup": "Default",
+      "basis": "Charged",
+      "bases": {
+        "PER_ORDER": "Once per order",
+        "PER_PIECE": "Per piece",
+        "PER_UNIT": "Per unit of the part"
+      },
+      "triggers": "Triggers",
+      "triggerKind": "Trigger type",
+      "searchTrigger": "Search",
+      "removeTrigger": "Remove trigger {{name}}",
+      "kinds": {
+        "LABOR_OPERATION": "Labor operation",
+        "LABOR_CATEGORY": "Labor category",
+        "PART": "Part",
+        "PART_REVENUE_GROUP": "Parts of revenue group"
+      },
+      "sites": "Sites",
+      "sitePrice": "Own price for {{site}}",
+      "siteOff": "Off",
+      "active": "Active",
+      "examplesLabel": "Examples:",
+      "examples": {
+        "oil": "Old oil disposal",
+        "tyres": "Tyre disposal",
+        "battery": "Battery disposal",
+        "brakeFluid": "Brake fluid disposal"
+      },
+      "issues": {
+        "name": "Name is missing",
+        "price": "Price is missing or invalid",
+        "sitePrice": "A site price is invalid"
+      }
     }
   },
   "accountingExport": {
@@ -2731,7 +2806,8 @@
         "skip": "Skip: {{value}}",
         "error": "Error: {{value}}",
         "partPrices": "Part prices change: {{value}}",
-        "offerOnly": "Supplier offer only: {{value}}"
+        "offerOnly": "Supplier offer only: {{value}}",
+        "openingOtherDate": "Opening stock of {{dates}} exists. Rows: {{value}}"
       },
       "customFields": {
         "title": "Mapped custom fields",
@@ -3728,5 +3804,35 @@
     "saved": "Rule saved",
     "saveFailed": "Rule could not be saved",
     "loadFailed": "Rules could not be loaded"
+  },
+  "cashRegisters": {
+    "title": "Cash registers",
+    "site": "Site",
+    "createButton": "Add register",
+    "create": "Create",
+    "name": "Name",
+    "namePlaceholder": "e.g. Workshop",
+    "nameRequired": "Enter a name.",
+    "created": "Register created",
+    "createFailed": "Could not create the register",
+    "loadFailed": "Could not load the registers",
+    "empty": "No register yet.",
+    "noSites": "No site yet.",
+    "serial": "Serial number",
+    "blockedCountry": "Setup for Austrian sites comes later.",
+    "blockedMode": "The legal entity's fiscal mode is not “ACP with TSE”.",
+    "openLegalEntities": "Open legal entities",
+    "hintLabel": "About cash registers",
+    "info": "A new register is not yet set up at the TSE and takes no payments. Test registers do not create valid receipts.",
+    "state": {
+      "PENDING_SETUP": "Not set up",
+      "ACTIVE": "Active",
+      "OUTAGE": "Outage",
+      "DECOMMISSIONED": "Out of use"
+    },
+    "env": {
+      "TEST": "Test environment",
+      "LIVE": "Live"
+    }
   }
 }

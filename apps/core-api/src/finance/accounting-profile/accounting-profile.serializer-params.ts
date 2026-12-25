@@ -45,6 +45,8 @@ export type DatevPurchaseTaxKeys = {
 export type DatevSerializerParams = {
   purchaseTaxKeys?: DatevPurchaseTaxKeys;
   thirdCountryExpenseAccount?: string | null;
+  /** AUT-4535: write date of supply and tax period into the file. Off by default, stored only when on. */
+  writeSupplyPeriod?: boolean;
 };
 
 export const DEFAULT_DATEV_PURCHASE_TAX_KEYS: Readonly<
@@ -349,7 +351,28 @@ function parseDatevSerializerParams(value: unknown): DatevSerializerParams {
   return {
     ...(purchaseTaxKeys !== undefined ? { purchaseTaxKeys } : {}),
     thirdCountryExpenseAccount: thirdCountryExpenseAccount ?? null,
+    ...parseDatevSupplyPeriodSwitch(value.writeSupplyPeriod),
   };
+}
+
+function parseDatevSupplyPeriodSwitch(
+  raw: unknown,
+): Pick<DatevSerializerParams, 'writeSupplyPeriod'> {
+  if (raw !== undefined && raw !== null && typeof raw !== 'boolean') {
+    throw new BadRequestException(
+      'serializerParams.datev.writeSupplyPeriod must be a boolean',
+    );
+  }
+  return raw === true ? { writeSupplyPeriod: true } : {};
+}
+
+/** Reads only the switch, so a broken RZL or BMD block never affects the DATEV file. */
+export function isDatevSupplyPeriodEnabled(value: unknown): boolean {
+  return (
+    isPlainObject(value) &&
+    isPlainObject(value.datev) &&
+    value.datev.writeSupplyPeriod === true
+  );
 }
 
 /**
@@ -474,6 +497,7 @@ export function serializeAccountingProfileSerializerParams(
       ...(keys !== undefined ? { purchaseTaxKeys: keys } : {}),
       thirdCountryExpenseAccount:
         value.datev.thirdCountryExpenseAccount ?? null,
+      ...parseDatevSupplyPeriodSwitch(value.datev.writeSupplyPeriod),
     };
   }
   // Default-off margin settings are not written, so default profiles keep their stored JSON.
@@ -488,6 +512,16 @@ export function serializeAccountingProfileSerializerParams(
     };
   }
   return serialized;
+}
+
+/** An unsent switch keeps the stored value; `false` switches off. */
+function mergeSupplyPeriodSwitch(
+  current: DatevSerializerParams | undefined,
+  patch: DatevSerializerParams,
+): Pick<DatevSerializerParams, 'writeSupplyPeriod'> {
+  return {
+    writeSupplyPeriod: patch.writeSupplyPeriod ?? current?.writeSupplyPeriod,
+  };
 }
 
 /**
@@ -522,6 +556,7 @@ function mergeDatevSerializerParams(
       patch.thirdCountryExpenseAccount === undefined
         ? current?.thirdCountryExpenseAccount
         : patch.thirdCountryExpenseAccount,
+    ...mergeSupplyPeriodSwitch(current, patch),
   };
 }
 

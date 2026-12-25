@@ -240,7 +240,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     price: form.priceNumber,
     tradeInAllowance: currentTradeIn?.purchase_price,
   })
-  const { taxScheme, taxBlock } = saleTax(existing, vehicle, currentTradeIn, tradeInPurchase)
+  const { taxScheme, taxBlock } = saleTax(existing, vehicle)
   const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, tradeIn: currentTradeIn, deposit, openNotices, taxScheme })
 
   useVehicleSaleRegistryActions({

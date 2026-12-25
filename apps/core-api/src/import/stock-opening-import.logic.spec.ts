@@ -47,6 +47,7 @@ function context(
     ]),
     openingByKey: new Map(),
     onHandMillisByKey: new Map(),
+    otherOpeningDateByKey: new Map(),
     externalIdSeenInFile: new Map(),
     tupleSeenInFile: new Map(),
     ...overrides,
@@ -144,6 +145,23 @@ describe('planStockOpeningRow', () => {
     const row = plan(record(), ctx);
     expect(row.action).toBe(ImportRowAction.ERROR);
     expect(row.errors[0].code).toBe('IMPORT_MOVEMENT_AFTER_OPENING');
+  });
+
+  it('refuses a row while an opening of another date is in stock (AUT-4482)', () => {
+    const ctx = context({
+      otherOpeningDateByKey: new Map([
+        [stateKey('part-1', 'loc-1'), '2026-03-01'],
+      ]),
+    });
+    const row = plan(record(), ctx);
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_OPENING_OTHER_CUTOVER_DATE',
+        message: expect.stringContaining('2026-03-01'),
+        params: { date: '2026-03-01' },
+      }),
+    ]);
   });
 
   it('blocks a cost-only difference', () => {

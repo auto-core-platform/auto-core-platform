@@ -444,6 +444,31 @@ function ReadinessProfileNotice({ response }: { response: AccountingExportReadin
   )
 }
 
+/** AUT-4535: a hint only; the export works without the date of supply. */
+function SupplyPeriodNotice({ legalEntityId }: { legalEntityId: string }) {
+  const { t } = useTranslation('finance')
+  const canOpenProfile = useCanOpenExportProfile()
+  return (
+    <Alert className="mb-6" data-testid="supply-period-hint">
+      <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>
+          {t('accountingExportReadiness.supplyPeriodOff.text')} {t('accountingExportReadiness.supplyPeriodOff.note')}
+        </span>
+        {canOpenProfile ? (
+          <Link
+            className="inline-flex min-h-11 items-center font-medium underline"
+            to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${legalEntityId}`}
+          >
+            {t('accountingExportReadiness.supplyPeriodOff.link')}
+          </Link>
+        ) : (
+          <span className="text-muted-foreground">{t('accountingExportReadiness.profileOwnerHint')}</span>
+        )}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function ProfileCountryMismatchNotice() {
   const { t } = useTranslation('finance')
   const canOpenProfile = useCanOpenExportProfile()
@@ -476,6 +501,9 @@ export function ReadinessNotices({ response }: { response: AccountingExportReadi
     <>
       {hasProfileMismatch ? <ProfileCountryMismatchNotice /> : null}
       {response && !hasProfileMismatch ? <ReadinessProfileNotice response={response} /> : null}
+      {response?.exportProfile.supplyPeriodOff && !hasProfileMismatch ? (
+        <SupplyPeriodNotice legalEntityId={response.legalEntityId} />
+      ) : null}
 
       {blockers.length > 0 ? (
         <Alert className="mb-6">

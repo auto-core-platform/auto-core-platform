@@ -11,10 +11,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
-import {
-  assertNoTradeInOnStandardSale,
-  assertWaiverApplicable,
-} from './vehicle-sale-tax.js';
+import { assertWaiverApplicable } from './vehicle-sale-tax.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 
 /** AUT-3579: waiving the margin scheme for one draft sale, so the whole price is taxed; audited. */
@@ -61,14 +58,12 @@ export class VehicleSaleTaxService {
       }
       if (waived) {
         assertWaiverApplicable(sale.vehicle);
-        assertNoTradeInOnStandardSale(true, sale.trade_in_purchase_id);
       }
       const updated = await tx.vehicleSale.updateMany({
         where: {
           id,
           tenant_id: tenantId,
           status: VehicleSaleStatus.DRAFT,
-          trade_in_purchase_id: sale.trade_in_purchase_id,
         },
         data: { margin_waived: waived },
       });

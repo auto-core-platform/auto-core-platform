@@ -109,7 +109,11 @@ describe('Vehicle sale trade-in (e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
-  async function receiveStockVehicle(vin: string, price: number) {
+  async function receiveStockVehicle(
+    vin: string,
+    price: number,
+    purchase: Record<string, unknown> = {},
+  ) {
     const created = await request(app.getHttpServer())
       .post('/api/vehicle-purchases')
       .set('Authorization', `Bearer ${authToken}`)
@@ -122,6 +126,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
         model: 'Golf',
         year: 2018,
         purchase_price: price,
+        ...purchase,
       })
       .expect(201);
     const received = await request(app.getHttpServer())
@@ -131,13 +136,17 @@ describe('Vehicle sale trade-in (e2e)', () => {
     return received.body.vehicle_id as string;
   }
 
-  async function createDraftSale(vehicleId: string, salePrice: number) {
+  async function createDraftSale(
+    vehicleId: string,
+    salePrice: number,
+    customerId = buyerId,
+  ) {
     const res = await request(app.getHttpServer())
       .post('/api/vehicle-sales')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
         vehicle_id: vehicleId,
-        customer_id: buyerId,
+        customer_id: customerId,
         sale_price: salePrice,
       })
       .expect(201);
@@ -288,6 +297,109 @@ describe('Vehicle sale trade-in (e2e)', () => {
       select: { bank_reopen_status: true },
     });
     expect(offset.bank_reopen_status).toBe('FINALIZED');
+  });
+
+  it.each([
+    ['new car', 'NEW', 'VAT_SHOWN', false],
+    ['demo car', 'DEMO', 'VAT_SHOWN', false],
+    ['used car with VAT shown', 'USED', 'VAT_SHOWN', false],
+    ['waived margin sale', 'USED', 'DEALER_MARGIN', true],
+  ])(
+    'AUT-4507: %s shows full price and VAT, and the trade-in only lowers the open amount',
+    async (label, role, taxBasis, waive) => {
+      // VINs have no I, O or Q.
+      const tag = `45${role}${waive ? 'W' : ''}`.replace(/[IOQ]/g, 'X');
+      const vehicleId = await receiveStockVehicle(soldVin(tag), 20000, {
+        inventory_role: role,
+        tax_basis: taxBasis,
+      });
+      const saleId = await createDraftSale(vehicleId, 30000);
+      if (waive) {
+        await request(app.getHttpServer())
+          .put(`/api/vehicle-sales/${saleId}/margin-waiver`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ waived: true })
+          .expect(200);
+      }
+      const tradeInVin = `TRDAUT4507${tag.padStart(7, '0')}`;
+      const set = await putTradeIn(saleId, {
+        allowance: 8000,
+        vin: tradeInVin,
+      }).expect(200);
+
+      const finalized = await request(app.getHttpServer())
+        .post(`/api/vehicle-sales/${saleId}/finalize`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(201);
+
+      const { invoice } = finalized.body;
+      expect(invoice.tax_mode).toBe('STANDARD');
+      expect(Number(invoice.total_gross)).toBe(30000);
+      expect(Number(invoice.total_net)).toBeCloseTo(25000, 2);
+      expect(Number(invoice.total_tax)).toBeCloseTo(5000, 2);
+      const settlement = await request(app.getHttpServer())
+        .get(`/api/invoices/${invoice.id}/settlement`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(settlement.body.outstanding).toBe('22000.00');
+
+      // The private buyer's car enters stock under the margin scheme.
+      const received = await request(app.getHttpServer())
+        .post(
+          `/api/vehicle-purchases/${set.body.trade_in_purchase.id}/receive`,
+        )
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(201);
+      expect(received.body.tax_basis).toBe('PRIVATE_SELLER');
+      expect(
+        await prisma.vehicle.findFirstOrThrow({
+          where: { id: received.body.vehicle_id },
+        }),
+      ).toMatchObject({ stock_status: 'IN_STOCK', tax_scheme: 'MARGIN' });
+    },
+  );
+
+  it('AUT-4507: a business seller has to choose the tax type before the trade-in enters stock', async () => {
+    const business = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        company_name: 'Demo Fleet GmbH',
+        first_name: 'Fleet',
+        last_name: 'Contact',
+        email: 'fleet-4507@test.invalid',
+        type: 'COMPANY',
+      },
+    });
+    const vehicleId = await receiveStockVehicle(soldVin('4507B'), 20000, {
+      tax_basis: 'VAT_SHOWN',
+    });
+    const saleId = await createDraftSale(vehicleId, 30000, business.id);
+    const set = await putTradeIn(saleId, {
+      allowance: 8000,
+      vin: 'TRDAUT4507B000001',
+    }).expect(200);
+    const purchaseUrl = `/api/vehicle-purchases/${set.body.trade_in_purchase.id}`;
+
+    const refused = await request(app.getHttpServer())
+      .post(`${purchaseUrl}/receive`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(422);
+    expect(refused.body.code).toBe('VEHICLE_PURCHASE_TAX_BASIS_MISSING');
+
+    await request(app.getHttpServer())
+      .post(`${purchaseUrl}/tax-basis`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ tax_basis: 'VAT_SHOWN' })
+      .expect(201);
+    const received = await request(app.getHttpServer())
+      .post(`${purchaseUrl}/receive`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    expect(
+      await prisma.vehicle.findFirstOrThrow({
+        where: { id: received.body.vehicle_id },
+      }),
+    ).toMatchObject({ tax_scheme: 'STANDARD' });
   });
 
   it('rejects a zero, negative, over-price or malformed trade-in', async () => {

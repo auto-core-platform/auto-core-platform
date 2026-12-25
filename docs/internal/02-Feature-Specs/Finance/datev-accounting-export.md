@@ -117,7 +117,7 @@ One row per frozen line allocation (margin lines book two rows; see the margin r
 
 Example acceptance fixture: an invoice with two allocated lines `(net 100.00, tax 19.00, gross 119.00)` and `(net 50.00, tax 3.50, gross 53.50)` produces two positive gross rows with `S`, each using its approved rate-specific mapping. A credit of the first full line produces `119,00` with `H`, its CN number and original RE reference. Signed gross totals are `172.50 − 119.00 = 53.50`; tax reconciliation is `22.50 − 19.00 = 3.50`. The specific account/BU values must come from the approved profile fixture, not sample production defaults.
 
-MARGIN_SCHEME requires a separately reviewed multi-posting recipe using the frozen cost/margin facts; a gross sale booked as ordinary VAT revenue is forbidden. Its presence in the first DE ordinary-VAT profile returns `UNSUPPORTED_EXPORT_TAX_MODE` while the entity's margin switch is off, with no partial CSV. With the switch on (AUT-369, best-effort), each margin line books two rows: the net sale to the mapped revenue account and the frozen margin VAT to the entity's margin VAT account. A margin document holds one vehicle line, optionally with one negative trade-in line (AUT-4361). The trade-in line books one row against the debtor on `serializerParams.marginScheme.tradeInAccount`, on the opposite side of the vehicle rows, so the postings sum to the amount due. It is the only export posting of the trade-in value: `VehiclePurchase` records are not exported. Without the account the document blocks with `TRADE_IN_ACCOUNT_MISSING`. AT likewise requires an approved target-import profile, not just changing the currency/country label.
+MARGIN_SCHEME requires a separately reviewed multi-posting recipe using the frozen cost/margin facts; a gross sale booked as ordinary VAT revenue is forbidden. Its presence in the first DE ordinary-VAT profile returns `UNSUPPORTED_EXPORT_TAX_MODE` while the entity's margin switch is off, with no partial CSV. With the switch on (AUT-369, best-effort), each margin line books two rows: the net sale to the mapped revenue account and the frozen margin VAT to the entity's margin VAT account. A margin document holds one vehicle line, optionally with one negative trade-in line (AUT-4361). The trade-in line books one row against the debtor on `serializerParams.marginScheme.tradeInAccount`, on the opposite side of the vehicle rows, so the postings sum to the amount due. It is the only export posting of the trade-in value: `VehiclePurchase` records are not exported. Without the account the document blocks with `TRADE_IN_ACCOUNT_MISSING`. A standard-VAT invoice with a trade-in (AUT-4507) books its lines as usual plus the same single untaxed trade-in row, with or without the margin switch; RZL and BMD block it. AT likewise requires an approved target-import profile, not just changing the currency/country label.
 
 ### Replay, duplicates and empty periods
 
@@ -231,6 +231,28 @@ Accountant release evidence must identify the reviewer/date, official schema rev
 - [x] Documents merged and status changed to accepted/approved with decision date ([PR #559](https://github.com/vandean25/auto-core-platform/pull/559)).
 - [x] Linear project Next section updated to the AUT-296 approved handoff with repository link (2026-09-20).
 - [x] AUT-296 verified complete in Linear; Milestone 0 — Spec & ADR closed after acceptance/merge.
+
+## Date of Supply and Tax Period (AUT-4535)
+
+Germany taxes a supply in its month, not in the month of the invoice. The switch `serializerParams.datev.writeSupplyPeriod` of the legal entity's export profile is **off by default**; while it is off the file does not change. The settings screen says "Mit dem Steuerbüro abstimmen", and the readiness check of a German legal entity shows a hint while the switch is off. The hint blocks nothing.
+
+When it is on, every row of an invoice, credit note and credit-note reversal that has a frozen date of supply carries both fields, also when supply and invoice are the same day. No other kind carries them.
+
+| Document | Field 115 `Leistungsdatum` | Field 116 `Datum Zuord. Steuerperiode` |
+|---|---|---|
+| Invoice | `supply_date_to` of the snapshot (a range counts with its last day) | the same day |
+| Credit note | the frozen date of supply of the original invoice | date of the credit note |
+| Credit-note reversal | the frozen date of supply of the original invoice | date of the reversal |
+
+Both use `TTMMJJJJ`. A later reduction is taxed in the period in which it happens ([§ 17 (1) UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)), so a credit note is not moved back into the month of supply.
+
+**Format evidence, read 2026-12-25.** The official [DATEV format description](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch) could not be opened directly from the build environment. Web search extracts of that page state: field 115 and 116 use `TTMMJJJJ`, field 116 must be filled when field 115 is imported, and the use of the date of supply must be agreed with the tax adviser. A DATEV community post reports that field 115 alone is accepted. ACP writes both or neither, which satisfies either reading.
+
+**Open for a person** (test import, AUT-4493):
+
+- Read the field table of the official description and import one file with a December supply and a January invoice.
+- Check whether DATEV accepts a date of supply outside the period of the booking batch, and a date of supply after the invoice date (DATEV help document 1027399 assumes that the invoice is not dated before the supply).
+- Confirm the tax period of credit notes, above all of a cancellation that only corrects a wrong invoice.
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 

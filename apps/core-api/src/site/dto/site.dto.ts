@@ -35,6 +35,15 @@ export const SUPPORTED_LEGAL_ENTITY_COUNTRIES = ['AT', 'DE'] as const;
 export type SupportedLegalEntityCountry =
   (typeof SUPPORTED_LEGAL_ENTITY_COUNTRIES)[number];
 
+const RKSV_MODES = [
+  'OFF',
+  'UNKNOWN',
+  'REQUIRED_EXTERNAL_KASSE',
+  'REQUIRED_ACP_RKSV',
+  'REQUIRED_ACP_TSE',
+] as const;
+const VAT_TAXATIONS = ['AGREED', 'RECEIVED'] as const;
+
 export class CreateLegalEntityDto {
   @ApiProperty({ maxLength: 120 })
   @TrimmedNonEmptyString(120, MASTER_DATA_TEXT_ERROR_CODES)
@@ -208,12 +217,20 @@ export class UpdateLegalEntityDto {
   shopSuppliesRevenueGroup?: string | null;
 
   @ApiPropertyOptional({
-    enum: ['OFF', 'UNKNOWN', 'REQUIRED_EXTERNAL_KASSE', 'REQUIRED_ACP_RKSV'],
+    enum: RKSV_MODES,
   })
   @IsOptional()
-  @IsIn(['OFF', 'UNKNOWN', 'REQUIRED_EXTERNAL_KASSE', 'REQUIRED_ACP_RKSV'])
-  rksvMode?:
-    'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV';
+  @IsIn(RKSV_MODES)
+  rksvMode?: (typeof RKSV_MODES)[number];
+
+  @ApiPropertyOptional({
+    enum: VAT_TAXATIONS,
+    nullable: true,
+    description: 'AGREED (Soll) or RECEIVED (Ist, § 20 UStG)',
+  })
+  @IsOptional()
+  @IsIn(VAT_TAXATIONS)
+  vatTaxation?: (typeof VAT_TAXATIONS)[number] | null;
 }
 
 export class LegalEntitySellerReadinessDto {
@@ -306,10 +323,11 @@ export class LegalEntityResponseDto {
   @ApiProperty({ type: LegalEntitySellerReadinessDto })
   seller_readiness!: LegalEntitySellerReadinessDto;
 
-  @ApiProperty({
-    enum: ['OFF', 'UNKNOWN', 'REQUIRED_EXTERNAL_KASSE', 'REQUIRED_ACP_RKSV'],
-  })
+  @ApiProperty({ enum: RKSV_MODES })
   rksv_mode!: string;
+
+  @ApiProperty({ enum: VAT_TAXATIONS, nullable: true })
+  vat_taxation!: string | null;
 }
 
 export class CreateSiteOpeningHourDto {
