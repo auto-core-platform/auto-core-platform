@@ -814,7 +814,11 @@ const DEFINITIONS = [
     'Fahrzeugbestellung stornieren',
     'Cancel vehicle order',
   ],
-  ['vehicle_order.create', 'Fahrzeugbestellung anlegen', 'Create vehicle order'],
+  [
+    'vehicle_order.create',
+    'Fahrzeugbestellung anlegen',
+    'Create vehicle order',
+  ],
   ['vehicle_order.read', 'Fahrzeugbestellungen ansehen', 'View vehicle orders'],
   ['vehicle_order.update', 'Fahrzeugbestellung ändern', 'Edit vehicle order'],
   [
