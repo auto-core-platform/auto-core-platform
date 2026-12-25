@@ -10,6 +10,7 @@ import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { parseAllocation } from './accounting-export-booking-rows.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
+import { TRADE_IN_ACCOUNT_MISSING_MESSAGE } from './accounting-export-margin.js';
 import {
   buildExportDocumentDateFilter,
   buildExportInstantFilter,
@@ -28,7 +29,8 @@ import type {
 /**
  * AUT-4417: a received car is posted to the vehicle stock account against the seller, an offset clears the seller
  * against the customer's debtor account. Each is exported exactly once; a cancellation after the export gets one
- * counter booking. Trade-ins are not loaded: the sale invoice already books them.
+ * counter booking. A trade-in (AUT-4528) is posted to the stock account against the trade-in account, where the
+ * sale invoice booked its value.
  */
 
 const STANDARD_VAT_PERCENT = { DE: 19, AT: 20 } as const;
@@ -36,6 +38,7 @@ const STANDARD_VAT_PERCENT = { DE: 19, AT: 20 } as const;
 const PURCHASE_SELECT = {
   id: true,
   purchase_number: true,
+  acquisition_kind: true,
   purchase_price: true,
   tax_basis: true,
   received_at: true,
@@ -88,11 +91,18 @@ function sellerName(purchase: ExportVehiclePurchase): string {
   );
 }
 
-/** Companies keep their own creditor number; private sellers share the configured account. */
+const isTradeIn = (purchase: ExportVehiclePurchase) =>
+  purchase.acquisition_kind === 'TRADE_IN';
+
+/**
+ * Companies keep their own creditor number; private sellers share the configured account. A trade-in
+ * is paid by the sale it offsets, so its counter account is the trade-in account.
+ */
 function sellerAccount(
   purchase: ExportVehiclePurchase,
   rules: AccountingExportAllocationRules,
 ): string {
+  if (isTradeIn(purchase)) return rules.marginScheme.tradeInAccount ?? '';
   return (
     (purchase.vendor
       ? purchase.vendor.account_number
@@ -116,19 +126,50 @@ function accountBlockers(
   if (ACCOUNT_NUMBER_PATTERN.test(sellerAccount(purchase, rules))) {
     return issues;
   }
-  issues.push(
-    purchase.vendor
-      ? {
-          code: 'MISSING_CREDITOR_ACCOUNT',
-          message: `Vendor ${purchase.vendor.name} has no numeric creditor account.`,
-        }
-      : {
-          code: 'VEHICLE_SELLER_ACCOUNT_MISSING',
-          message:
-            'Creditor account for private vehicle sellers is missing in the export profile.',
-        },
-  );
+  issues.push(sellerAccountIssue(purchase));
   return issues;
+}
+
+function sellerAccountIssue(purchase: ExportVehiclePurchase): {
+  code: AccountingExportBlockerCode;
+  message: string;
+} {
+  if (isTradeIn(purchase)) {
+    return {
+      code: 'TRADE_IN_ACCOUNT_MISSING',
+      message: TRADE_IN_ACCOUNT_MISSING_MESSAGE,
+    };
+  }
+  if (purchase.vendor) {
+    return {
+      code: 'MISSING_CREDITOR_ACCOUNT',
+      message: `Vendor ${purchase.vendor.name} has no numeric creditor account.`,
+    };
+  }
+  return {
+    code: 'VEHICLE_SELLER_ACCOUNT_MISSING',
+    message:
+      'Creditor account for private vehicle sellers is missing in the export profile.',
+  };
+}
+
+/**
+ * RZL and BMD book no trade-in sale, so its car is entered by hand with it. With one account for both,
+ * the sale invoice has already debited the stock account.
+ */
+function booksPurchase(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): boolean {
+  if (!isTradeIn(purchase)) return true;
+  if (!rules.marginScheme.switchable) return false;
+  const taxed =
+    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
+  return (
+    taxed ||
+    !rules.vehiclePurchaseStockAccount ||
+    rules.marginScheme.tradeInAccount !== rules.vehiclePurchaseStockAccount
+  );
 }
 
 const POLARITY_REVERSED = { S: 'H', H: 'S' } as const;
@@ -375,7 +416,7 @@ async function findExportPurchases(
   const siteIds = sites.map((site) => site.id);
   const base: Prisma.VehiclePurchaseWhereInput = {
     tenant_id: tenantId,
-    acquisition_kind: 'DIRECT',
+    acquisition_kind: { in: ['DIRECT', 'TRADE_IN'] },
     payable_due_date: { not: null },
   };
   const [booked, reversed] = await Promise.all([
@@ -457,19 +498,24 @@ export async function loadVehiclePurchaseCandidates(
   ]);
   const written = (candidate: AccountingExportCandidate, at: Date | null) =>
     at ? { ...candidate, alreadyExported: true } : candidate;
+  const books = (row: ExportVehiclePurchase) => booksPurchase(row, rules);
   return [
-    ...purchases.booked.map((row) =>
-      written(
-        buildVehiclePurchaseCandidate(row, false, rules),
-        row.export_booked_at,
+    ...purchases.booked
+      .filter(books)
+      .map((row) =>
+        written(
+          buildVehiclePurchaseCandidate(row, false, rules),
+          row.export_booked_at,
+        ),
       ),
-    ),
-    ...purchases.reversed.map((row) =>
-      written(
-        buildVehiclePurchaseCandidate(row, true, rules),
-        row.export_reversed_at,
+    ...purchases.reversed
+      .filter(books)
+      .map((row) =>
+        written(
+          buildVehiclePurchaseCandidate(row, true, rules),
+          row.export_reversed_at,
+        ),
       ),
-    ),
     ...offsets.booked.map((row) =>
       written(
         buildVehicleOffsetCandidate(row, false, rules),

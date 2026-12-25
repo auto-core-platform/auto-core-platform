@@ -5,6 +5,7 @@ import {
   closeFinancePeriod,
   downloadAccountingExport,
 } from './accounting-export-test-utils.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import {
   createVehicleStockSuite,
   creditInvoiceInFull,
@@ -18,6 +19,7 @@ const STOCK = '3200';
 const WORK = '4980';
 const EXTERNAL = '4960';
 const COST_OF_SALE = '5200';
+const TRADE_IN = '3980';
 const VEHICLE_ACCOUNTS = {
   marginScheme: { enabled: true, vatAccount: '1776' },
   vehiclePurchaseStockAccount: STOCK,
@@ -42,10 +44,15 @@ describe('Accounting export of vehicle preparation cost and cost of sale (e2e)',
   >;
   const today = viennaIsoDay(new Date());
 
-  const api = (method: 'get' | 'post' | 'patch', url: string) =>
+  const api = (method: 'get' | 'post' | 'patch' | 'put', url: string) =>
     request(suite.app.getHttpServer())
       [method](`/api${url}`)
       .set('Authorization', `Bearer ${suite.authToken}`);
+
+  const bookPaint = (vehicleId: string) =>
+    api('post', `/vehicle-stock/${vehicleId}/costs`)
+      .send({ category: 'PAINT', amount: 200, supplier: 'Lackiererei' })
+      .expect(201);
 
   /** A car bought for 10,000.00 with 300.00 own work and 200.00 external cost. */
   async function prepareCar(tag: string) {
@@ -84,9 +91,7 @@ describe('Accounting export of vehicle preparation cost and cost of sale (e2e)',
     await api('patch', `${tasks}/${task.body.id}`)
       .send({ status: 'DONE' })
       .expect(200);
-    await api('post', `/vehicle-stock/${vehicleId}/costs`)
-      .send({ category: 'PAINT', amount: 200, supplier: 'Lackiererei' })
-      .expect(201);
+    await bookPaint(vehicleId);
     const purchase = await suite.prisma.vehiclePurchase.findFirstOrThrow({
       where: { id: received.id as string },
     });
@@ -169,6 +174,13 @@ describe('Accounting export of vehicle preparation cost and cost of sale (e2e)',
         if (line.account === account) return sum + side;
         return line.contra === account ? sum - side : sum;
       }, 0);
+
+  /** Debit minus credit of `account` over all lines, whatever document they belong to. */
+  const accountBalance = (all: Line[], account: string) =>
+    [...new Set(all.map((line) => line.number))].reduce(
+      (sum, number) => sum + balance(all, account, number),
+      0,
+    );
 
   let lines: Line[];
 
@@ -269,5 +281,74 @@ describe('Accounting export of vehicle preparation cost and cost of sale (e2e)',
         },
       }),
     ).toBe(9);
+  });
+
+  it('WHEN a traded-in car is prepared and sold THEN its stock and trade-in account are 0.00', async () => {
+    await seedTenantLockDate(suite.prisma, suite.tenantId, null);
+    await setAccounts({
+      ...VEHICLE_ACCOUNTS,
+      marginScheme: {
+        ...VEHICLE_ACCOUNTS.marginScheme,
+        tradeInAccount: TRADE_IN,
+      },
+      vehicleWorkAccount: WORK,
+      vehicleExternalCostAccount: EXTERNAL,
+      vehicleCostOfSaleAccount: COST_OF_SALE,
+    });
+    const { received } = await suite.createAndReceive({
+      vin: vin('NEW4528'),
+      sellerType: 'CUSTOMER',
+      price: 10000,
+    });
+    const sale = await api('post', '/vehicle-sales')
+      .send({
+        vehicle_id: received.vehicle_id,
+        customer_id: suite.buyerId,
+        sale_price: 15000,
+      })
+      .expect(201);
+    const tradeIn = await api('put', `/vehicle-sales/${sale.body.id}/trade-in`)
+      .send({
+        allowance: 8000,
+        vin: vin('TRADE4528'),
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+        mileage: 98000,
+      })
+      .expect(200);
+    await api('post', `/vehicle-sales/${sale.body.id}/finalize`).expect(201);
+    const taken = await api(
+      'post',
+      `/vehicle-purchases/${tradeIn.body.trade_in_purchase.id}/receive`,
+    ).expect(201);
+    await bookPaint(taken.body.vehicle_id as string);
+    await sell(taken.body.vehicle_id as string);
+    await closeFinancePeriod(suite.basePrisma, suite.tenantId, today);
+
+    const added = await exportLines('aut4528-trade-in');
+
+    const number = taken.body.purchase_number as string;
+    expect(balance(added, STOCK, number)).toBe(0);
+    expect(balance(added, COST_OF_SALE, number)).toBe(8200);
+    expect(accountBalance(added, TRADE_IN)).toBe(0);
+  });
+
+  it('WHEN a purchase with booked cost is cancelled THEN its stock account is 0.00', async () => {
+    await seedTenantLockDate(suite.prisma, suite.tenantId, null);
+    const car = await prepareCar('VOID4528');
+    const purchase = await suite.prisma.vehiclePurchase.findFirstOrThrow({
+      where: { tenant_id: suite.tenantId, purchase_number: car.number },
+    });
+    await api('post', `/vehicle-purchases/${purchase.id}/reverse`)
+      .send({ reason: 'Wrong price' })
+      .expect(201);
+    await closeFinancePeriod(suite.basePrisma, suite.tenantId, today);
+
+    const added = await exportLines('aut4528-cancelled');
+
+    expect(balance(added, STOCK, car.number)).toBe(0);
+    expect(balance(added, WORK, car.number)).toBe(0);
+    expect(balance(added, EXTERNAL, car.number)).toBe(0);
   });
 });
