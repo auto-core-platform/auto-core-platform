@@ -26,6 +26,7 @@ import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalcul
 import { approvalLimitAmounts } from './approval-limit'
 import { unapprovedEstimate } from './estimate-approval-logic'
 import { PartBlockerList } from './components/PartBlockerList'
+import { OpenFindingsHint } from './OpenFindingsHint'
 import { blockingPartLines, type PartBlockerLine } from './part-blockers'
 
 export interface FinishOrderDecision {
@@ -228,7 +229,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && decide(null)}>
-      <AlertDialogContent>
+      <AlertDialogContent className='max-h-[90dvh] overflow-y-auto'>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orderDetail.finishOrder.title', { number: order.order_number })}</AlertDialogTitle>
           <AlertDialogDescription>{t('orderDetail.finishOrder.lastTask', { title: lastTask?.title ?? '' })}</AlertDialogDescription>
@@ -237,6 +238,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
           <FinishTimeSection tasks={order.tasks} />
           <FinishBlockersSection orderId={order.id} taskId={taskId} blockers={blockers} onNavigate={() => decide(null)} />
           <FinishOpenItems items={items} />
+          <OpenFindingsHint order={order} />
           {estimateOpen ? <FinishReasonField value={reason} onChange={setReason} /> : null}
           <NotifyCustomerRow order={order} checked={notifyCustomer} onChange={setNotifyCustomer} />
         </div>

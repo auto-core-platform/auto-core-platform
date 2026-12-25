@@ -52,7 +52,12 @@ import {
   loadFinalizableTradeIn,
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
-import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
+import {
+  type EInvoicePreflight,
+  openEInvoiceCommit,
+} from '../e-invoice/e-invoice-commit.js';
+import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
+import { vehicleSaleCandidate } from './vehicle-sale.e-invoice.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
   assertTaxConfirmed,
@@ -72,6 +77,8 @@ type LockedSale = {
   >;
   invoiceDate: Date;
   figures: ReturnType<typeof buildFinalizeFigures>;
+  /** Read before the row lock, whose no-op write bumps the sale's version. */
+  draftUpdatedAt: Date;
 };
 
 /** Completes a draft sale: writes the invoice, retires the vehicle from stock and posts the SALE ledger row. */
@@ -86,6 +93,7 @@ export class VehicleSaleFinalizeService {
   private readonly auditService: AuditService;
   private readonly requestContext: RequestContextService;
   private readonly autoscout24DmsPush: Autoscout24DmsListingPushService;
+  private readonly eInvoiceIssuance: EInvoiceIssuanceService;
 
   // Fields are assigned in the body rather than declared as parameter properties: cohesion analysis
   // otherwise counts the constructor as a separate component and flags the whole class as low-cohesion.
@@ -99,6 +107,7 @@ export class VehicleSaleFinalizeService {
     auditService: AuditService,
     requestContext: RequestContextService,
     autoscout24DmsPush: Autoscout24DmsListingPushService,
+    eInvoiceIssuance: EInvoiceIssuanceService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -109,13 +118,29 @@ export class VehicleSaleFinalizeService {
     this.auditService = auditService;
     this.requestContext = requestContext;
     this.autoscout24DmsPush = autoscout24DmsPush;
+    this.eInvoiceIssuance = eInvoiceIssuance;
   }
 
   async finalize(id: string, confirmed?: ConfirmedVehicleSaleDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    const { response, dmsSaleContext } = await this.prisma.$transaction((tx) =>
-      this.finalizeInTransaction(tx, id, tenantId, siteId, confirmed),
+    const { response, dmsSaleContext } = await this.eInvoiceIssuance.run(
+      vehicleSaleCandidate(this.snapshotCommit, this.siteContext, {
+        id,
+        tenantId,
+        siteId,
+      }),
+      (preflight) =>
+        this.prisma.$transaction((tx) =>
+          this.finalizeInTransaction(
+            tx,
+            id,
+            tenantId,
+            siteId,
+            confirmed,
+            preflight,
+          ),
+        ),
     );
 
     if (dmsSaleContext) {
@@ -138,6 +163,7 @@ export class VehicleSaleFinalizeService {
     tenantId: string,
     siteId: string,
     confirmed: ConfirmedVehicleSaleDto | undefined,
+    preflight: EInvoicePreflight | null,
   ) {
     const locked = await this.lockAndMarkInvoiced(
       tx,
@@ -152,6 +178,7 @@ export class VehicleSaleFinalizeService {
       tenantId,
       siteId,
       locked,
+      preflight,
     );
     const dmsSaleContext = await this.closeOutVehicle(
       tx,
@@ -259,7 +286,14 @@ export class VehicleSaleFinalizeService {
       conflictMessage: SALE_STATE_CHANGED_MESSAGE,
     });
 
-    return { sale, persistedSiteId, commitmentContext, invoiceDate, figures };
+    return {
+      sale,
+      persistedSiteId,
+      commitmentContext,
+      invoiceDate,
+      figures,
+      draftUpdatedAt: draft.updatedAt,
+    };
   }
 
   /** Writes the sale invoice with its snapshot and number; an attached trade-in settles part of it. */
@@ -269,6 +303,7 @@ export class VehicleSaleFinalizeService {
     tenantId: string,
     siteId: string,
     locked: LockedSale,
+    preflight: EInvoicePreflight | null,
   ) {
     const { sale, persistedSiteId, commitmentContext, invoiceDate, figures } =
       locked;
@@ -314,12 +349,20 @@ export class VehicleSaleFinalizeService {
       lockInvoiceRow: false,
       inKindOffset: tradeIn ? tradeInOffset(tradeIn) : undefined,
     });
-    await assertEInvoiceIssuanceAllowed(tx, {
-      tenantId,
-      legalEntityId: prepared.ownership.legalEntityId,
-      customer: posted.customer,
-      supplyDate: prepared.supplyTo,
-      taxMode: prepared.snapshot.tax_mode,
+    const eInvoice = await openEInvoiceCommit(tx, {
+      gate: {
+        tenantId,
+        legalEntityId: prepared.ownership.legalEntityId,
+        customer: posted.customer,
+        supplyDate: prepared.supplyTo,
+        taxMode: prepared.snapshot.tax_mode,
+      },
+      sourceId: sale.id,
+      draftUpdatedAt: locked.draftUpdatedAt,
+      // The invoice row is new in this transaction, so it has no draft overrides.
+      invoice: { ...invoice, id: null },
+      prepared,
+      preflight,
     });
     const invoiceNumber = await assignInvoiceNumber(
       tx,
@@ -327,12 +370,12 @@ export class VehicleSaleFinalizeService {
       invoice.id,
       persistedSiteId,
     );
-    await this.snapshotCommit.persistV2Snapshot(
-      tx,
-      tenantId,
-      invoice.id,
-      prepared,
-    );
+    const snapshot = eInvoice.seal(invoiceNumber);
+    await this.snapshotCommit.persistV2Snapshot(tx, tenantId, invoice.id, {
+      ...prepared,
+      snapshot,
+    });
+    await eInvoice.persist(tx, invoice.id);
     let status = invoice.status;
     if (tradeIn) {
       status = await settleWithTradeIn(tx, {

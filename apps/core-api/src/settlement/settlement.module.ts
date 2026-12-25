@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { createEnvFiskalyCredentialResolver } from '../common/fiskaly/fiskaly-credentials.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SiteModule } from '../site/site.module.js';
 import { CommonModule } from '../common/index.js';
@@ -36,7 +37,8 @@ export function selectFiskalySignAtProvider(
     FiskalySignAtFixtureProvider,
     {
       provide: FiskalySignAtHttpAdapter,
-      useFactory: () => new FiskalySignAtHttpAdapter(null, false),
+      useFactory: () =>
+        new FiskalySignAtHttpAdapter(createEnvFiskalyCredentialResolver()),
     },
     {
       provide: FISKALY_SIGN_AT_PROVIDER,

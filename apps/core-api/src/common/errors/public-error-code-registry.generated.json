@@ -1655,11 +1655,19 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_FACTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_MARGIN_SCHEME_UNSUPPORTED": {
       "public": true,
       "params": []
     },
     "E_INVOICE_NOT_ENTITLED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_PREVIEW_STALE": {
       "public": true,
       "params": []
     },
@@ -1680,6 +1688,14 @@
       "params": []
     },
     "E_INVOICE_SELLER_DATA_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_VALIDATOR_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -4951,6 +4967,10 @@
       "params": []
     },
     "SETTLEMENT_AMOUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED": {
       "public": true,
       "params": []
     },

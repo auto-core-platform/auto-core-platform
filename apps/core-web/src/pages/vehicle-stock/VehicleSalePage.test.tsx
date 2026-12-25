@@ -199,6 +199,25 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(finalizeSale).not.toHaveBeenCalled()
   })
 
+  it('points out in the confirmation that the handover is in another month than the invoice', () => {
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    // A historical day, so it never falls into the current month.
+    fireEvent.change(screen.getByLabelText(deVehicleStock.sale.handoverDate), {
+      target: { value: '2020-01-15' },
+    })
+    openFinalizeConfirm()
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(deVehicleStock.sale.confirm.handoverOtherMonth)
+    // The confirm host keeps its request outside React, so close it for the next test.
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
+  })
+
   it('saves current warranty edits before finalizing the invoice', async () => {
     let resolveUpdate: (() => void) | undefined
     updateSale.mockReturnValueOnce(new Promise<void>((resolve) => {
