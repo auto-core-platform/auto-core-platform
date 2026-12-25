@@ -12,4 +12,5 @@ export const EMPTY_PURCHASE_CONTRACT = {
   },
   versions: [],
   up_to_date: false,
+  signed_copy: null,
 };

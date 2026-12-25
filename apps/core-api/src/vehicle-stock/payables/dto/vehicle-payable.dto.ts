@@ -146,6 +146,11 @@ export class VehiclePayableContractDto {
   @ApiProperty({ type: String, format: 'date-time' }) uploadedAt!: string;
 }
 
+export class VehiclePayableLoanDto {
+  @ApiProperty() bank!: string;
+  @ApiProperty({ description: 'Decimal string' }) amount!: string;
+}
+
 export class VehiclePayableDetailDto extends VehiclePayableRowDto {
   @ApiProperty({ type: [VehiclePayablePaymentDto] })
   payments!: VehiclePayablePaymentDto[];
@@ -158,4 +163,11 @@ export class VehiclePayableDetailDto extends VehiclePayableRowDto {
 
   @ApiProperty({ type: VehiclePayableContractDto, nullable: true })
   contract!: VehiclePayableContractDto | null;
+
+  @ApiProperty({
+    type: VehiclePayableLoanDto,
+    nullable: true,
+    description: 'Loan on the car that the seller declared as open',
+  })
+  open_loan!: VehiclePayableLoanDto | null;
 }

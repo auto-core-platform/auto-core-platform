@@ -79,6 +79,25 @@ describe('AnkaufvertragService', () => {
     const state = await context.service.getState(PURCHASE_ID);
     expect(state.versions).toEqual([]);
     expect(state.up_to_date).toBe(false);
+    expect(state.signed_copy).toBeNull();
+  });
+
+  it('shows the stored signed copy of the purchase', async () => {
+    const uploadedAt = new Date();
+    context.change({
+      contract_filename: 'unterschrieben.pdf',
+      contract_content_type: 'application/pdf',
+      contract_size_bytes: 12,
+      contract_uploaded_at: uploadedAt,
+    });
+
+    const state = await context.service.getState(PURCHASE_ID);
+    expect(state.signed_copy).toEqual({
+      filename: 'unterschrieben.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 12,
+      uploadedAt: uploadedAt.toISOString(),
+    });
   });
 
   it('keeps the version while the purchase is unchanged', async () => {

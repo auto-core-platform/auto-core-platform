@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   query: { data: undefined as unknown, isError: false, refetch: vi.fn() },
   mutateAsync: vi.fn(),
   download: vi.fn(),
+  upload: vi.fn(),
+  downloadSigned: vi.fn(),
   permissions: new Set<string>(),
   toastError: vi.fn(),
 }))
@@ -19,6 +21,8 @@ vi.mock('@/api/vehicle-purchase-contract', () => ({
   usePurchaseContract: () => mocks.query,
   useCreatePurchaseContract: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
   downloadPurchaseContract: mocks.download,
+  useUploadSignedPurchaseContract: () => ({ mutateAsync: mocks.upload, isPending: false }),
+  downloadSignedPurchaseContract: mocks.downloadSigned,
 }))
 vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: () => ({ permissions: mocks.permissions }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }))
@@ -38,6 +42,7 @@ const state = (over: Partial<PurchaseContractState> = {}, details: Partial<Purch
     },
     versions: [],
     up_to_date: false,
+    signed_copy: null,
     ...over,
   }) satisfies PurchaseContractState
 
@@ -55,6 +60,8 @@ describe('PurchaseContractSection (AUT-4509)', () => {
     mocks.query = { data: state(), isError: false, refetch: vi.fn() }
     mocks.mutateAsync.mockReset().mockResolvedValue({})
     mocks.download.mockReset().mockResolvedValue(undefined)
+    mocks.upload.mockReset().mockResolvedValue({})
+    mocks.downloadSigned.mockReset().mockResolvedValue(undefined)
     mocks.toastError.mockReset()
     mocks.permissions = new Set(['vehicle_purchase.read', 'vehicle_purchase.update'])
     settle.mockReset().mockResolvedValue(true)
@@ -147,6 +154,45 @@ describe('PurchaseContractSection (AUT-4509)', () => {
 
     expect(screen.queryByRole('button', { name: texts.create })).toBeNull()
     expect(screen.getByRole('combobox', { name: `${texts.paymentWay} *` })).toBeDisabled()
+  })
+
+  it('uploads the signed copy of a purchase that is not received yet', async () => {
+    renderSection()
+    expect(screen.getByText(texts.signed.none)).toBeVisible()
+    expect(screen.queryByRole('button', { name: texts.signed.download })).toBeNull()
+
+    const file = new File(['%PDF'], 'unterschrieben.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByLabelText(texts.signed.file), { target: { files: [file] } })
+
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith(file))
+  })
+
+  it('reports a refused signed copy', async () => {
+    mocks.upload.mockRejectedValue(new Error('refused'))
+    renderSection()
+    fireEvent.change(screen.getByLabelText(texts.signed.file), {
+      target: { files: [new File(['x'], 'x.txt')] },
+    })
+
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1))
+  })
+
+  it('names the stored copy and downloads it, also without the right to change the purchase', async () => {
+    mocks.permissions = new Set(['vehicle_purchase.read'])
+    mocks.query.data = state({
+      signed_copy: {
+        filename: 'unterschrieben.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 4,
+        uploadedAt: new Date().toISOString(),
+      },
+    })
+    renderSection()
+
+    expect(screen.queryByRole('button', { name: texts.signed.upload })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: texts.signed.download }))
+
+    await waitFor(() => expect(mocks.downloadSigned).toHaveBeenCalledWith('p1', 'unterschrieben.pdf'))
   })
 
   it.each(['TRADE_IN', 'OPENING_BALANCE'] as const)('shows nothing for a %s purchase', (acquisition_kind) => {

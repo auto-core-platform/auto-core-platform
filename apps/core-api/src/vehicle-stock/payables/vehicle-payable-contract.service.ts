@@ -3,7 +3,9 @@ import {
   NotFoundException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { resolvePdfStorageBucket } from '../../common/pdf/pdf-bucket.js';
 import { PdfStorage } from '../../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
@@ -16,8 +18,28 @@ import {
   sanitizePurchaseDocumentFilename,
 } from '../../purchase/purchase-invoice-document.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { assertContractPurchase } from '../ankaufvertrag/ankaufvertrag-facts.js';
 
-/** Signed purchase contract of a vehicle payable (AUT-4417), stored like supplier documents. */
+/**
+ * A signed contract is reached from the payable of a received car (AUT-4417) or from the purchase
+ * itself, where it can be stored before the car is received (AUT-4509).
+ */
+export type SignedContractOwner = 'payable' | 'purchase';
+
+export async function sendSignedContract(
+  res: Response,
+  file: { stream: Readable; filename: string; contentType: string },
+): Promise<void> {
+  res.set({
+    'Content-Type': file.contentType,
+    'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  });
+  await pipeline(file.stream, res);
+}
+
+/** Signed purchase contract of a vehicle purchase (AUT-4417), stored like supplier documents. */
 @Injectable()
 export class VehiclePayableContractService {
   constructor(
@@ -27,7 +49,7 @@ export class VehiclePayableContractService {
     private readonly storage: PdfStorage,
   ) {}
 
-  private async find(id: string) {
+  private async find(id: string, owner: SignedContractOwner) {
     const [tenantId, siteIds] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.listAuthorizedSiteIds(),
@@ -37,22 +59,25 @@ export class VehiclePayableContractService {
         id,
         tenant_id: tenantId,
         site_id: { in: siteIds },
-        payable_due_date: { not: null },
+        ...(owner === 'payable' ? { payable_due_date: { not: null } } : {}),
       },
       select: {
+        acquisition_kind: true,
+        status: true,
         contract_storage_bucket: true,
         contract_storage_key: true,
         contract_filename: true,
         contract_content_type: true,
       },
     });
-    if (!purchase) throw new NotFoundException('Vehicle payable not found');
+    if (!purchase) throw new NotFoundException(`Vehicle ${owner} not found`);
     return { tenantId, purchase };
   }
 
   async upload(
     id: string,
     file: { originalname?: string; buffer?: Buffer } | undefined,
+    owner: SignedContractOwner = 'payable',
   ): Promise<void> {
     const body = file?.buffer;
     assertPurchaseDocument(body);
@@ -63,7 +88,8 @@ export class VehiclePayableContractService {
         message: 'Only PDF, JPG and PNG files are allowed',
       });
     }
-    const { tenantId } = await this.find(id);
+    const { tenantId, purchase } = await this.find(id, owner);
+    if (owner === 'purchase') assertContractPurchase(purchase);
     const sha256 = purchaseDocumentSha256(body);
     const key = `vehicle-purchase-contracts/${tenantId}/${id}/contract-${sha256}.${type.extension}`;
     try {
@@ -100,14 +126,17 @@ export class VehiclePayableContractService {
     });
   }
 
-  async download(id: string): Promise<{
+  async download(
+    id: string,
+    owner: SignedContractOwner = 'payable',
+  ): Promise<{
     stream: Readable;
     filename: string;
     contentType: string;
   }> {
-    const { purchase } = await this.find(id);
+    const { purchase } = await this.find(id, owner);
     if (!purchase.contract_storage_key) {
-      throw new NotFoundException('Vehicle payable has no contract');
+      throw new NotFoundException(`Vehicle ${owner} has no signed contract`);
     }
     const object = await this.storage.getPdfStream({
       bucket: purchase.contract_storage_bucket ?? undefined,

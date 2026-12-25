@@ -20,7 +20,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { pipeline } from 'node:stream/promises';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { PurchaseInvoiceDocumentUploadInterceptor } from '../../purchase/purchase-invoice-document-upload.interceptor.js';
@@ -32,7 +31,10 @@ import {
   VehiclePayableListQueryDto,
   VehiclePayablePageDto,
 } from './dto/vehicle-payable.dto.js';
-import { VehiclePayableContractService } from './vehicle-payable-contract.service.js';
+import {
+  sendSignedContract,
+  VehiclePayableContractService,
+} from './vehicle-payable-contract.service.js';
 import { VehiclePayableService } from './vehicle-payable.service.js';
 
 @ApiTags('vehicle-purchase-payables')
@@ -114,13 +116,6 @@ export class VehiclePayableController {
     @Param('id', ResourceIdPipe) id: string,
     @Res() res: Response,
   ) {
-    const { stream, filename, contentType } = await this.contracts.download(id);
-    res.set({
-      'Content-Type': contentType,
-      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(filename)}`,
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, no-store',
-    });
-    await pipeline(stream, res);
+    await sendSignedContract(res, await this.contracts.download(id));
   }
 }

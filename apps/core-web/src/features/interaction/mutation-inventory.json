@@ -16,6 +16,13 @@
       "serverConfirmedReason": "Records that the GDPR reply was sent; this is audit evidence and only counts once the server has stored it."
     },
     {
+      "operationId": "vehiclePurchase.contract.uploadSigned",
+      "owningHook": "useUploadSignedPurchaseContract",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
+    },
+    {
       "operationId": "vehiclePurchase.contract.create",
       "owningHook": "useCreatePurchaseContract",
       "sourceFile": "api/vehicle-purchase-contract.ts",

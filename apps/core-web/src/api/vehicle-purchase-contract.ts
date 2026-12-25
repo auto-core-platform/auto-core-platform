@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from './client'
+import { vehiclePayableKeys } from './vehicle-payables'
 import type { components } from './generated/openapi'
 
 export type PurchaseContractState = components['schemas']['PurchaseContractStateDto']
@@ -56,6 +57,33 @@ export function useCreatePurchaseContract(purchaseId: string) {
 export async function downloadPurchaseContract(purchaseId: string, version: number, filename: string) {
   const response = await fetchWithAuth(`${base(purchaseId)}/versions/${version}/pdf`)
   if (!response.ok) await throwHttpError(response, 'Failed to download purchase contract')
+  triggerBlobDownload(await response.blob(), filename)
+}
+
+/** The signed copy can be stored before the car is received; the car's payable shows the same file. */
+export function useUploadSignedPurchaseContract(purchaseId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['vehicle-purchase-contract', 'upload-signed'],
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file, file.name)
+      return readJson<PurchaseContractState>(
+        await fetchWithAuth(`${base(purchaseId)}/signed-copy`, { method: 'POST', body: form }),
+        'Failed to store the signed contract',
+      )
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.state(purchaseId) }),
+        queryClient.invalidateQueries({ queryKey: vehiclePayableKeys.all }),
+      ]),
+  })
+}
+
+export async function downloadSignedPurchaseContract(purchaseId: string, filename: string) {
+  const response = await fetchWithAuth(`${base(purchaseId)}/signed-copy`, { cache: 'no-store' })
+  if (!response.ok) await throwHttpError(response, 'Failed to download the signed contract')
   triggerBlobDownload(await response.blob(), filename)
 }
 

@@ -21,6 +21,7 @@ import {
 } from '@/features/actions/vehicle-purchase-contract-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PurchaseContractFields } from './PurchaseContractFields'
+import { PurchaseContractSignedCopy } from './PurchaseContractSignedCopy'
 import { PurchaseContractVersions } from './PurchaseContractVersions'
 import {
   contractFormFrom,
@@ -70,6 +71,9 @@ function useContractRunContext({
           toast.error(getErrorMessage(error, t('purchaseContract.downloadFailed')))
         }
       },
+      // The signed copy has its own controls and run context.
+      pickSigned: () => undefined,
+      openSigned: () => undefined,
     }),
     [create, form, id, number, onCreated, settle, t],
   )
@@ -115,6 +119,7 @@ function ContractCard({ purchase, state, settle }: { purchase: VehiclePurchase; 
         </div>
       ) : null}
       <PurchaseContractVersions purchaseId={purchase.id} state={state} actions={actions} runContext={runContext} />
+      <PurchaseContractSignedCopy purchaseId={purchase.id} signed={state.signed_copy} canUpload={writable} actions={actions} />
     </div>
   )
 }

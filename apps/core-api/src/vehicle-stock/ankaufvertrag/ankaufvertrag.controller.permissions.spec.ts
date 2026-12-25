@@ -15,6 +15,8 @@ const HANDLERS = {
   getVersionPdf: { method: 'GET', path: `${BASE}/versions/1/pdf` },
   saveDetails: { method: 'PUT', path: `${BASE}/details` },
   createVersion: { method: 'POST', path: `${BASE}/versions` },
+  uploadSignedCopy: { method: 'POST', path: `${BASE}/signed-copy` },
+  downloadSignedCopy: { method: 'GET', path: `${BASE}/signed-copy` },
 } as const;
 
 type HandlerName = keyof typeof HANDLERS;

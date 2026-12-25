@@ -6009,6 +6009,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-purchases/{id}/purchase-contract/signed-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_downloadSignedCopy"];
+        put?: never;
+        post: operations["AnkaufvertragController_uploadSignedCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchase-payables": {
         parameters: {
             query?: never;
@@ -21681,12 +21697,20 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        VehiclePayableContractDto: {
+            filename: string;
+            contentType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
         PurchaseContractStateDto: {
             details: components["schemas"]["PurchaseContractDetailsDto"];
             /** @description Newest first. */
             versions: components["schemas"]["PurchaseContractVersionDto"][];
             /** @description The newest version shows the purchase as it is now. */
             up_to_date: boolean;
+            signed_copy: components["schemas"]["VehiclePayableContractDto"] | null;
         };
         SavePurchaseContractDetailsDto: {
             /** @enum {string} */
@@ -21754,12 +21778,10 @@ export interface components {
             /** @description Decimal string */
             outstanding: string;
         };
-        VehiclePayableContractDto: {
-            filename: string;
-            contentType: string;
-            sizeBytes: number;
-            /** Format: date-time */
-            uploadedAt: string;
+        VehiclePayableLoanDto: {
+            bank: string;
+            /** @description Decimal string */
+            amount: string;
         };
         VehiclePayableDetailDto: {
             id: string;
@@ -21787,6 +21809,8 @@ export interface components {
             offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
             methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
             contract: components["schemas"]["VehiclePayableContractDto"] | null;
+            /** @description Loan on the car that the seller declared as open */
+            open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };
         RecordVehiclePayablePaymentDto: {
             /** @enum {string} */
@@ -41166,6 +41190,60 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    AnkaufvertragController_downloadSignedCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    AnkaufvertragController_uploadSignedCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
                 };
             };
         };

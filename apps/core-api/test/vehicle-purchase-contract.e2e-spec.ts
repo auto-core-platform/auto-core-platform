@@ -55,12 +55,13 @@ describe('Vehicle purchase contract (e2e)', () => {
       [method](`/api${path}`)
       .set('Authorization', `Bearer ${token}`);
 
-  it('keeps every printed version of a changed purchase readable, per tenant', async () => {
+  /** A draft purchase from the private seller with an open loan declared. */
+  async function purchaseWithLoan(tag: string, loanAmount: number) {
     const purchase = await call('post', '/vehicle-purchases')
       .send({
         seller_type: 'CUSTOMER',
         customer_id: sellerId,
-        vin: vin('CONTRACT1'),
+        vin: vin(tag),
         make: 'Volkswagen',
         model: 'Golf',
         year: 2018,
@@ -68,33 +69,44 @@ describe('Vehicle purchase contract (e2e)', () => {
         purchase_price: 10000,
       })
       .expect(201);
-    const base = `/vehicle-purchases/${purchase.body.id}/purchase-contract`;
-
+    const id = purchase.body.id as string;
+    const base = `/vehicle-purchases/${id}/purchase-contract`;
     await call('put', `${base}/details`)
       .send({
         payment_way: 'BANK_TRANSFER',
         loan_open: true,
         loan_bank: 'Testbank',
-        loan_amount: 2500.5,
+        loan_amount: loanAmount,
         key_count: 2,
       })
       .expect(200);
+    return { id, base };
+  }
+
+  const versionsOf = (body: { versions: { version: number }[] }) =>
+    body.versions.map((row) => row.version);
+
+  const upload = (base: string) =>
+    call('post', `${base}/signed-copy`).attach(
+      'file',
+      Buffer.from('%PDF-1.7 signed'),
+      'unterschrieben.pdf',
+    );
+
+  it('keeps every printed version of a changed purchase readable', async () => {
+    const { id, base } = await purchaseWithLoan('CONTRACT1', 2500.5);
     const first = await call('post', `${base}/versions`).expect(201);
-    expect(
-      first.body.versions.map((v: { version: number }) => v.version),
-    ).toEqual([1]);
+    expect(versionsOf(first.body)).toEqual([1]);
     expect(first.body.details.loan_amount).toBe('2500.50');
 
-    await call('patch', `/vehicle-purchases/${purchase.body.id}`)
+    await call('patch', `/vehicle-purchases/${id}`)
       .send({ purchase_price: 9500 })
       .expect(200);
     const changed = await call('get', base).expect(200);
     expect(changed.body.up_to_date).toBe(false);
 
     const second = await call('post', `${base}/versions`).expect(201);
-    expect(
-      second.body.versions.map((v: { version: number }) => v.version),
-    ).toEqual([2, 1]);
+    expect(versionsOf(second.body)).toEqual([2, 1]);
     expect(second.body.up_to_date).toBe(true);
 
     for (const version of [1, 2]) {
@@ -103,8 +115,44 @@ describe('Vehicle purchase contract (e2e)', () => {
         .expect('Content-Type', /application\/pdf/);
       expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
     }
+  });
+
+  it('hides contract, versions and signed copy from another tenant', async () => {
+    const { base } = await purchaseWithLoan('CONTRACT2', 1000);
+    await call('post', `${base}/versions`).expect(201);
+    await upload(base).expect(201);
 
     await call('get', base, other.authToken).expect(404);
     await call('get', `${base}/versions/1/pdf`, other.authToken).expect(404);
+    await call('get', `${base}/signed-copy`, other.authToken).expect(404);
+  });
+
+  it('stores the signed copy before the car is received', async () => {
+    const { base } = await purchaseWithLoan('CONTRACT3', 1000);
+    await call('get', `${base}/signed-copy`).expect(404);
+
+    const uploaded = await upload(base).expect(201);
+
+    expect(uploaded.body.signed_copy.filename).toBe('unterschrieben.pdf');
+    await call('get', `${base}/signed-copy`)
+      .expect(200)
+      .expect('Content-Type', /application\/pdf/);
+  });
+
+  it('shows the open loan and the signed copy on the payable of the car', async () => {
+    const { id, base } = await purchaseWithLoan('CONTRACT4', 3000);
+    await upload(base).expect(201);
+    await call('post', `/vehicle-purchases/${id}/receive`).send({}).expect(201);
+
+    const payable = await call(
+      'get',
+      `/vehicle-purchase-payables/${id}`,
+    ).expect(200);
+
+    expect(payable.body.open_loan).toEqual({
+      bank: 'Testbank',
+      amount: '3000.00',
+    });
+    expect(payable.body.contract.filename).toBe('unterschrieben.pdf');
   });
 });

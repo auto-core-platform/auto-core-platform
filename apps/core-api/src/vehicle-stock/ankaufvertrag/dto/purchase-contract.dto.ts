@@ -14,6 +14,7 @@ import {
 import { Transform } from 'class-transformer';
 import { VehiclePurchasePaymentWay } from '@prisma/client';
 import { MaxVehiclePrice } from '../../dto/vehicle-price-limit.js';
+import { VehiclePayableContractDto } from '../../payables/dto/vehicle-payable.dto.js';
 
 const trimToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
@@ -132,4 +133,7 @@ export class PurchaseContractStateDto {
     description: 'The newest version shows the purchase as it is now.',
   })
   up_to_date!: boolean;
+
+  @ApiProperty({ type: VehiclePayableContractDto, nullable: true })
+  signed_copy!: VehiclePayableContractDto | null;
 }

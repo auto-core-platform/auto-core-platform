@@ -874,6 +874,18 @@
     "version": "Version {{version}} · {{date}}",
     "download": "PDF",
     "downloadFailed": "Download failed",
+    "signed": {
+      "title": "Signed copy",
+      "none": "No copy stored yet.",
+      "stored": "{{name}} · {{date}}",
+      "upload": "Upload copy",
+      "download": "Download copy",
+      "file": "Signed contract",
+      "saved": "Copy stored",
+      "uploadFailed": "Copy not stored",
+      "missingWarning": "Signed purchase contract is missing.",
+      "receivedWithout": "Received without a signed purchase contract"
+    },
     "outdated": "Changed since version {{version}}.",
     "missing": {
       "paymentWay": "Way of payment is missing",

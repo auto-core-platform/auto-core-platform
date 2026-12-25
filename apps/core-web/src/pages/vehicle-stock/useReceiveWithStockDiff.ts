@@ -7,7 +7,11 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { readStockDataWarning, type StockDataWarning } from './stock-data-warning'
 
 /** Receives a purchase; a "known vehicle differs" refusal opens the confirmation instead of failing. */
-export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (error: unknown) => boolean) {
+export function useReceiveWithStockDiff(
+  purchaseId: string,
+  onVinInStock?: (error: unknown) => boolean,
+  signedCopyMissing = false,
+) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
   const receivePurchase = useReceiveVehiclePurchase()
@@ -20,6 +24,7 @@ export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (erro
         const received = await receivePurchase.mutateAsync({ id: targetId, confirmStockDataOverwrite })
         setStockWarning(null)
         toast.success(t('purchase.receivedSuccess'))
+        if (signedCopyMissing) toast.warning(t('purchaseContract.signed.receivedWithout'))
         if (received.vehicle_id) {
           navigate(`/vehicle-stock/${received.vehicle_id}`)
         }
@@ -33,7 +38,7 @@ export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (erro
         toast.error(getErrorMessage(error, t('purchase.receiveFailed')))
       }
     },
-    [navigate, onVinInStock, purchaseId, receivePurchase, t],
+    [navigate, onVinInStock, purchaseId, receivePurchase, signedCopyMissing, t],
   )
 
   return { receive, stockWarning, dismissStockWarning: () => setStockWarning(null) }

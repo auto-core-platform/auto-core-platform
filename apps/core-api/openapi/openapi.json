@@ -19337,6 +19337,97 @@
         ]
       }
     },
+    "/api/vehicle-purchases/{id}/purchase-contract/signed-copy": {
+      "post": {
+        "operationId": "AnkaufvertragController_uploadSignedCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseContractStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "get": {
+        "operationId": "AnkaufvertragController_downloadSignedCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
     "/api/vehicle-purchase-payables": {
       "get": {
         "operationId": "VehiclePayableController_list",
@@ -69549,6 +69640,30 @@
           "created_at"
         ]
       },
+      "VehiclePayableContractDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
       "PurchaseContractStateDto": {
         "type": "object",
         "properties": {
@@ -69565,12 +69680,22 @@
           "up_to_date": {
             "type": "boolean",
             "description": "The newest version shows the purchase as it is now."
+          },
+          "signed_copy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePayableContractDto"
+              }
+            ]
           }
         },
         "required": [
           "details",
           "versions",
-          "up_to_date"
+          "up_to_date",
+          "signed_copy"
         ]
       },
       "SavePurchaseContractDetailsDto": {
@@ -69818,28 +69943,20 @@
           "outstanding"
         ]
       },
-      "VehiclePayableContractDto": {
+      "VehiclePayableLoanDto": {
         "type": "object",
         "properties": {
-          "filename": {
+          "bank": {
             "type": "string"
           },
-          "contentType": {
-            "type": "string"
-          },
-          "sizeBytes": {
-            "type": "number"
-          },
-          "uploadedAt": {
+          "amount": {
             "type": "string",
-            "format": "date-time"
+            "description": "Decimal string"
           }
         },
         "required": [
-          "filename",
-          "contentType",
-          "sizeBytes",
-          "uploadedAt"
+          "bank",
+          "amount"
         ]
       },
       "VehiclePayableDetailDto": {
@@ -69934,6 +70051,16 @@
                 "$ref": "#/components/schemas/VehiclePayableContractDto"
               }
             ]
+          },
+          "open_loan": {
+            "nullable": true,
+            "description": "Loan on the car that the seller declared as open",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePayableLoanDto"
+              }
+            ]
           }
         },
         "required": [
@@ -69953,7 +70080,8 @@
           "payments",
           "offset_invoices",
           "methods",
-          "contract"
+          "contract",
+          "open_loan"
         ]
       },
       "RecordVehiclePayablePaymentDto": {

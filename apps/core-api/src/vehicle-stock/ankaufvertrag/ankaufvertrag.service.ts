@@ -9,6 +9,7 @@ import { toKaufvertragSnapshotBranding } from '../kaufvertrag/kaufvertrag-snapsh
 import { resolveBrandingSnapshot } from '../../invoices/invoice-snapshot-v2.helpers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { toPayableContract } from '../payables/vehicle-payable.mapper.js';
 import { assertNoAccountNumber } from './ankaufvertrag-account-number.js';
 import { AnkaufvertragArchiveService } from './ankaufvertrag-archive.service.js';
 import {
@@ -69,6 +70,7 @@ export class AnkaufvertragService {
     const { tenantId, purchase } = await this.find(id);
     const versions = await this.listVersions(tenantId, id);
     const [latest] = versions;
+    const signed = toPayableContract(purchase);
     return {
       details: {
         payment_way: purchase.payment_way,
@@ -88,6 +90,10 @@ export class AnkaufvertragService {
       up_to_date: latest
         ? await this.matchesCurrentFacts(tenantId, purchase, latest)
         : false,
+      signed_copy: signed && {
+        ...signed,
+        uploadedAt: signed.uploadedAt.toISOString(),
+      },
     };
   }
 

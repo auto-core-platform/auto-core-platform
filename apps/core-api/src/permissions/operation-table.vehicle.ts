@@ -380,6 +380,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'AnkaufvertragController.downloadSignedCopy': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'AnkaufvertragController.uploadSignedCopy': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'AnkaufvertragController.saveDetails': op(
     'vehicle_purchase.update',
     BACK_OFFICE,

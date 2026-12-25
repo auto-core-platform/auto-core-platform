@@ -874,6 +874,18 @@
     "version": "Version {{version}} · {{date}}",
     "download": "PDF",
     "downloadFailed": "Download fehlgeschlagen",
+    "signed": {
+      "title": "Unterschriebene Kopie",
+      "none": "Noch keine Kopie gespeichert.",
+      "stored": "{{name}} · {{date}}",
+      "upload": "Kopie hochladen",
+      "download": "Kopie laden",
+      "file": "Unterschriebener Vertrag",
+      "saved": "Kopie gespeichert",
+      "uploadFailed": "Kopie nicht gespeichert",
+      "missingWarning": "Unterschriebener Ankaufvertrag fehlt.",
+      "receivedWithout": "Ohne unterschriebenen Ankaufvertrag übernommen"
+    },
     "outdated": "Seit Version {{version}} geändert.",
     "missing": {
       "paymentWay": "Zahlungsart fehlt",
