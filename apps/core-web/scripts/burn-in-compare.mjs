@@ -17,8 +17,8 @@ const BASE_FILE = 'burn-in-base.json'
 const RESULTS_FILE = 'burn-in-results.json'
 const DECISION_FILE = 'burn-in-decision.json'
 const SEPARATOR = ' › '
-/** Leaves time for the setup and the summary within the 20 minutes of the job. */
-const TIME_LIMIT_MS = 12 * 60_000
+/** The pull request waits for this job. A test that did not finish its ten runs gets the answer "no complete comparison". */
+const TIME_LIMIT_MS = 4 * 60_000
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
 

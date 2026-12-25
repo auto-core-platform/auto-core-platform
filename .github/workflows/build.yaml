@@ -85,7 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yaml/runs?event=merge_group&head_sha=$GITHUB_SHA" \
+          passed=$(timeout 60 gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yaml/runs?event=merge_group&head_sha=$GITHUB_SHA" \
             --jq 'any(.workflow_runs[]; .event == "merge_group" and .head_sha == env.GITHUB_SHA and .conclusion == "success")') || passed=false
           echo "Merge queue run passed for $GITHUB_SHA: $passed"
           echo "passed=$passed" >> "$GITHUB_OUTPUT"

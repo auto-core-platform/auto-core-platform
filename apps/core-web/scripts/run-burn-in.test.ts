@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,7 @@ import BurnInReporter from '../e2e-burn-in/reporter.mjs'
 import { UNMOCKED_API_ANNOTATION, recordUnmockedApi } from '../e2e-burn-in/unmocked-api'
 import { describeUnmockedApi } from '../e2e/fixtures/unmocked-api-message'
 import { UNMOCKED_API_HEADER, e2eMarkUnmockedApiPlugin } from '../vite-plugins/e2e-mark-unmocked-api'
-import { mergeResults, planBurnIn, planParts, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
+import { mergeResults, planBurnIn, planParts, readPart, toBurnInSummary, unknownSpecs } from './run-burn-in.mjs'
 
 describe('planBurnIn', () => {
   it('takes the shortest specs first and names the ones over the budget', () => {
@@ -32,6 +32,8 @@ describe('planBurnIn', () => {
 })
 
 describe('planParts', () => {
+  const planOf = (seconds: number) => planParts(['e2e/a.spec.ts'], { 'e2e/a.spec.ts': seconds })
+
   it.each([
     [9, [10]],
     [19, [10]],
@@ -39,19 +41,25 @@ describe('planParts', () => {
     [43, [4, 3, 3]],
     [94, [2, 2, 2, 2, 2]],
     [152, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
-    // A single spec over the budget: more than ten parts would run nothing.
-    [370, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
   ])('splits the ten runs of %i s of test time into %j', (seconds, runs) => {
-    expect(planParts(['e2e/a.spec.ts'], { 'e2e/a.spec.ts': seconds })).toEqual(runs)
+    expect(planOf(seconds)).toEqual(runs.map((times) => ({ runs: times, shard: '1/1' })))
   })
 
-  it('always plans ten runs, also without a spec', () => {
-    for (let seconds = 1; seconds < 250; seconds += 1) {
-      const runs = planParts(['e2e/a.spec.ts'], { 'e2e/a.spec.ts': seconds })
-      expect(runs.reduce((sum, count) => sum + count, 0)).toBe(10)
-      expect(Math.min(...runs)).toBeGreaterThan(0)
+  it('splits the tests too when a single spec is over the budget', () => {
+    expect(planOf(358)).toEqual(Array.from({ length: 10 }, () => [{ runs: 1, shard: '1/2' }, { runs: 1, shard: '2/2' }]).flat())
+  })
+
+  it('always plans ten runs of every shard', () => {
+    for (let seconds = 1; seconds < 400; seconds += 1) {
+      const parts = planOf(seconds)
+      for (const shard of new Set(parts.map((part) => part.shard))) {
+        expect(parts.filter((part) => part.shard === shard).reduce((sum, { runs }) => sum + runs, 0)).toBe(10)
+      }
     }
-    expect(planParts([], {})).toEqual([10])
+  })
+
+  it('gives a new spec without a weight more parts than an average one', () => {
+    expect(planParts(['e2e/new.spec.ts'], {}).map(({ runs }) => runs)).toEqual([3, 3, 2, 2])
   })
 })
 
@@ -76,6 +84,16 @@ describe('mergeResults', () => {
     const merged = mergeResults([part(), null, { errors: ['Timed out'], tests: [] }])
     expect(merged.errors).toEqual(['Part 2 wrote no results, see its job log.', 'Part 3: Timed out'])
     expect(toBurnInSummary(merged, onlyA)).toContain('### UI burn-in incomplete: 5 of 5 runs (advisory)')
+  })
+})
+
+describe('readPart', () => {
+  it('treats a missing or half written file as a part without results', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'burn-in-parts-'))
+    writeFileSync(path.join(dir, 'burn-in-results-1.json'), '{"errors":[],"tests":[]}')
+    writeFileSync(path.join(dir, 'burn-in-results-2.json'), '{"errors":[],"tes')
+    expect([1, 2, 3].map((number) => readPart(dir, number))).toEqual([{ errors: [], tests: [] }, null, null])
+    rmSync(dir, { recursive: true })
   })
 })
 

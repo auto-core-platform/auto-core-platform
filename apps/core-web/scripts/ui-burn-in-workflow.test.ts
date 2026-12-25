@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-type Step = { name: string; id?: string; if?: string; run?: string; 'continue-on-error'?: boolean; 'timeout-minutes'?: number; env?: Record<string, string> }
+type Step = { name: string; id?: string; if?: string; run?: string; 'continue-on-error'?: boolean; 'timeout-minutes'?: number; env?: Record<string, string>; with?: Record<string, unknown> }
 type Job = { name: string; if?: string; needs?: string[]; outputs?: Record<string, string>; steps: Step[]; 'timeout-minutes'?: number; 'continue-on-error'?: boolean; strategy?: { matrix: Record<string, string> } }
 type Workflow = { on: Record<string, { paths?: string[] } | null>; permissions: Record<string, string>; jobs: Record<string, Job> }
 
@@ -41,15 +41,23 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
   it('gives the parts the runs of the plan, and the summary the same plan', () => {
     const envOf = (job: Job, name: string) => job.steps.map((step) => step.env?.[name]).find(Boolean)
     expect(part.strategy?.matrix).toEqual({ part: '${{ fromJSON(needs.plan.outputs.parts) }}' })
-    expect(envOf(part, 'BURN_IN_RUNS')).toBe('${{ matrix.part.runs }}')
+    expect(envOf(part, 'BURN_IN_PART')).toBe('${{ toJSON(matrix.part) }}')
     expect(envOf(burnIn, 'BURN_IN_PARTS')).toBe('${{ needs.plan.outputs.parts }}')
+  })
+
+  it('downloads the results of one part and of several into the same folder', () => {
+    const upload = part.steps.find((step) => step.name === 'Upload the results of this part')
+    const download = burnIn.steps.find((step) => step.name === 'Download the results of all parts')
+    expect(upload?.with?.path).toBe('apps/core-web/burn-in-results-${{ matrix.part.number }}.json')
+    // Without merge-multiple a single artifact lands in another folder than several do.
+    expect(download?.with).toEqual({ pattern: 'ui-burn-in-results-*', 'merge-multiple': true, path: 'apps/core-web/burn-in-parts' })
   })
 
   it('compares with the base commit only when a test reached the limit, in a job of its own that stays green', () => {
     const { compare } = workflow.jobs
     expect(compare.if).toBe("${{ !cancelled() && needs.burn-in.outputs.compare == 'true' }}")
     expect(burnIn.outputs?.compare).toBe('${{ steps.burn-in.outputs.compare }}')
-    expect(compare['timeout-minutes']).toBeLessThanOrEqual(20)
+    expect(compare['timeout-minutes']).toBeLessThanOrEqual(12)
     const commands = compare.steps.filter((step) => step.run && step.id !== 'base')
     expect(commands.filter((step) => !step['continue-on-error']).map((step) => step.run)).toEqual([
       'node ../../head/apps/core-web/scripts/burn-in-compare.mjs decide',
@@ -64,7 +72,7 @@ describe('.github/workflows/ui-burn-in.yaml', () => {
   })
 
   it('has a time limit and read-only permissions', () => {
-    expect(part['timeout-minutes']).toBeLessThanOrEqual(12)
+    expect(part['timeout-minutes']).toBeLessThanOrEqual(10)
     expect(burnIn['timeout-minutes']).toBeLessThanOrEqual(5)
     expect(workflow.permissions).toEqual({ contents: 'read' })
   })

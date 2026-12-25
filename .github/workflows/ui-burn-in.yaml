@@ -72,14 +72,14 @@ jobs:
         run: node apps/core-web/scripts/run-burn-in.mjs plan
 
   burn-in-part:
-    # Every part runs the same tests, but only some of the ten times.
+    # Every part runs the same tests, but only some of the ten times (planParts in scripts/run-burn-in.mjs).
     # The orchestrator treats a failed check as red CI unless its name ends in "(advisory)".
     name: UI Burn-in Part ${{ matrix.part.number }}/${{ matrix.part.of }} (advisory)
     needs: [plan]
     if: needs.plan.outputs.specs != ''
     runs-on: ubuntu-latest
-    # Playwright stops after 4 minutes (globalTimeout in playwright.burn-in.config.ts); the rest is setup and upload.
-    timeout-minutes: 12
+    # Playwright stops after 200 seconds (PART_TIME_LIMIT_MS in scripts/run-burn-in.mjs); the rest is setup and upload.
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -125,17 +125,24 @@ jobs:
         id: tests
         env:
           BURN_IN_SPECS: ${{ needs.plan.outputs.specs }}
-          BURN_IN_RUNS: ${{ matrix.part.runs }}
+          BURN_IN_PART: ${{ toJSON(matrix.part) }}
         run: npm run test:e2e:burn-in --workspace=core-web
 
       - name: Upload the results of this part
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: ui-burn-in-results-${{ matrix.part.number }}
+          path: apps/core-web/burn-in-results-${{ matrix.part.number }}.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload the report of this part
+        if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
           name: ui-burn-in-report-${{ matrix.part.number }}
-          path: |
-            apps/core-web/playwright-report
-            apps/core-web/burn-in-results.json
+          path: apps/core-web/playwright-report
           retention-days: 14
           if-no-files-found: warn
 
@@ -162,7 +169,8 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: ui-burn-in-report-*
+          pattern: ui-burn-in-results-*
+          merge-multiple: true
           path: apps/core-web/burn-in-parts
 
       - name: Add up the ten runs of every test
@@ -191,8 +199,8 @@ jobs:
     needs: [burn-in]
     if: ${{ !cancelled() && needs.burn-in.outputs.compare == 'true' }}
     runs-on: ubuntu-latest
-    # Playwright stops after 12 minutes (scripts/burn-in-compare.mjs).
-    timeout-minutes: 20
+    # Playwright stops after 4 minutes (scripts/burn-in-compare.mjs).
+    timeout-minutes: 12
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
       options: --ipc=host

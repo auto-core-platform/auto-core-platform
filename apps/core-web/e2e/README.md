@@ -140,7 +140,8 @@ the lint blocks a PR.
 **1. Burn-in** (`.github/workflows/ui-burn-in.yaml`, check `UI Burn-in (advisory)`). Runs every UI spec the PR adds or changes
 10 times, without retries, on a page with a 3x slower CPU. It does not start when no spec changed, and it does not see a changed
 helper or POM. The job summary lists failing tests (`3/10`) with the first error; the artifacts `ui-burn-in-report-<n>` that it names have a screenshot and page snapshot of each failure.
-Up to ten jobs (`UI Burn-in Part <n>`) share the ten runs, so that the check takes less than 5 minutes. All parts run the same tests.
+Up to ten jobs (`UI Burn-in Part <n>`) share the ten runs, twenty for a single very long spec, so that the check takes less than
+5 minutes. Only the comparison with the base commit (below) comes on top.
 Together they run about 190 s of normal test time (`BUDGET_SECONDS` in `scripts/run-burn-in.mjs`), the shortest specs first. The
 summary names every spec that was left out, did not finish or ran no test. Only default time limits are doubled, not limits a
 spec sets itself.
