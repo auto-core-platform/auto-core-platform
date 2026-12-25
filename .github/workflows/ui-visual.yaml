@@ -39,7 +39,7 @@ jobs:
     # Baselines are Linux Chromium from this image. Keep the tag equal to build.yaml and the playwright version in
     # package-lock.json (check-playwright-docker-version.spec.ts guards build.yaml only, so bump this file with it).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host
     defaults:
       run:

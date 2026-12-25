@@ -86,7 +86,7 @@ jobs:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     # Keep the tag equal to build.yaml and the playwright version in package-lock.json (check-playwright-docker-version.spec.ts).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host
     defaults:
       run:
@@ -202,7 +202,7 @@ jobs:
     # Playwright stops after 4 minutes (scripts/burn-in-compare.mjs).
     timeout-minutes: 12
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host
     env:
       # From apps/core-web. Not github.workspace: inside a container that is the path on the host.

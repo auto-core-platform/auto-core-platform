@@ -31,7 +31,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5]
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
       options: --ipc=host
     defaults:
       run:
@@ -92,7 +92,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/core-api/.typst
-          key: typst-playwright-noble-${{ runner.arch }}-${{ hashFiles('apps/core-api/src/pdf-typst/assets/typst-pin.json', 'apps/core-api/scripts/install-typst.mjs', 'apps/core-api/native/typst-sandbox.c') }}
+          key: typst-playwright-resolute-${{ runner.arch }}-${{ hashFiles('apps/core-api/src/pdf-typst/assets/typst-pin.json', 'apps/core-api/scripts/install-typst.mjs', 'apps/core-api/native/typst-sandbox.c') }}
 
       - name: Verify full-stack Vite host
         run: node --test apps/core-web/e2e-fullstack/run-vite.test.mjs

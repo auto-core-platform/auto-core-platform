@@ -164,7 +164,7 @@ describe('Production image version pins (AUT-167)', () => {
     const workflow = fs.readFileSync(BUILD_WORKFLOW_PATH, 'utf8');
     const tags = [
       ...workflow.matchAll(
-        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-noble\s*$/gm,
+        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-resolute\s*$/gm,
       ),
     ].map((match) => match[1]);
 
@@ -179,7 +179,7 @@ describe('Production image version pins (AUT-167)', () => {
     const workflow = fs.readFileSync(UI_FULL_WORKFLOW_PATH, 'utf8');
     const tags = [
       ...workflow.matchAll(
-        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-noble\s*$/gm,
+        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-resolute\s*$/gm,
       ),
     ].map((match) => match[1]);
 
@@ -191,7 +191,7 @@ describe('Production image version pins (AUT-167)', () => {
     const workflow = fs.readFileSync(UI_BURN_IN_WORKFLOW_PATH, 'utf8');
     const tags = [
       ...workflow.matchAll(
-        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-noble\s*$/gm,
+        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-resolute\s*$/gm,
       ),
     ].map((match) => match[1]);
 
@@ -203,7 +203,7 @@ describe('Production image version pins (AUT-167)', () => {
     const workflow = fs.readFileSync(FULLSTACK_WORKFLOW_PATH, 'utf8');
     const tags = [
       ...workflow.matchAll(
-        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-noble\s*$/gm,
+        /^\s*image: mcr\.microsoft\.com\/playwright:v([0-9.]+)-resolute\s*$/gm,
       ),
     ].map((match) => match[1]);
 
