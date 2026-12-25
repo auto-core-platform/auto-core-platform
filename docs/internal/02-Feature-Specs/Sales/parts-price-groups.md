@@ -2,7 +2,7 @@
 title: "Parts Price Groups and Site Prices"
 date: "2026-12-24"
 module: Sales
-status: proposed
+status: accepted
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, parts, pricing, customer, migration]
@@ -12,7 +12,7 @@ tags: [feature-spec, parts, pricing, customer, migration]
 
 ## Summary
 
-Customers can have a parts price group with ordered rules. Every document line gets its price from one function and shows where the price came from. The decision and the reasons are in [ADR-0056](../../01-ADR/2026-12-24-parts-price-groups.md). Status: proposed; nothing here is implemented.
+Customers can have a parts price group with ordered rules. Every document line gets its price from one function and shows where the price came from. The decision and the reasons are in [ADR-0056](../../01-ADR/2026-12-24-parts-price-groups.md). Status: accepted on 2026-12-25; nothing here is implemented yet.
 
 ## User Stories
 

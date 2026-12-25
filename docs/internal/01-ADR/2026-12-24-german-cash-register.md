@@ -1,8 +1,8 @@
 ---
 title: "ADR-0057: German Cash Payments Use a Connected External Register First"
 date: "2026-12-24"
-status: proposed
-deciders: "Product Owner (open); tax adviser review required"
+status: accepted
+deciders: "Product Owner; tax adviser review pending"
 linear-project: ""
 linear-milestone: ""
 tags:
@@ -17,7 +17,7 @@ tags:
 
 ## Status
 
-**Proposed** (2026-12-24). Recommendation for [AUT-4362](https://linear.app/auto-core-platform/issue/AUT-4362). The Product Owner decides the direction. The legal part is own research and **not reviewed by a tax adviser**. No schema or runtime change ships with this record. The contract is in the [feature spec](../02-Feature-Specs/Finance/german-cash-register.md).
+**Accepted** — 2026-12-25 (Product Owner); proposed on 2026-12-24. Answers [AUT-4362](https://linear.app/auto-core-platform/issue/AUT-4362). The Product Owner decided to build on the best available knowledge and to correct later if the tax adviser disagrees. The legal part is own research and **not reviewed by a tax adviser**; acceptance does not change that. No schema or runtime change ships with this record. The contract is in the [feature spec](../02-Feature-Specs/Finance/german-cash-register.md).
 
 Austria is not affected: it keeps the signing path of [at-settlement-rksv](../02-Feature-Specs/Finance/at-settlement-rksv.md).
 
@@ -50,6 +50,8 @@ A local test import from an older dealer system showed how a register is used in
 
 **Effect on ACP:** software that lets staff record a cash payment for a German site may itself be a system with a cash function. "Mark invoice as paid in cash" is therefore not a harmless feature, and today's entry of a receipt number by hand is not proven to be safe either. Whether *assigning* a finished register receipt to an invoice counts as recording a payment is not answered by the sources read. A tax adviser has to answer it.
 
+**Working assumption (2026-12-25):** assigning a finished and signed register receipt to an invoice is not a cash record, because the sale is already recorded and secured in the register. This is an assumption, not a confirmed answer. The design keeps the cost of an error small: ACP never takes cash first, and the assignment can be switched off per legal entity (`OFF`), after which only daily totals are taken over.
+
 ## Decision Drivers
 
 - No German site goes live with a legal gap.
@@ -76,7 +78,7 @@ For a German legal entity:
 - A deposit for a reserved car is taken on the register. Today the deposit field in ACP is a note. When deposits become payments (AUT-4444), the same rule applies to them. A German site needs this early, because deposits at the counter are common.
 - Bank transfers and bank reconciliation are unchanged.
 
-Assigning the receipt by hand (today's function) is allowed for the pilot and for outages **only after the tax adviser has confirmed it in writing**. If the answer is no, ACP takes over daily totals only, and invoices are cleared with data from accounting. That way needs its own issue and must exist before the first German site starts.
+Assigning the receipt by hand (today's function) is the way for the first version and later for outages, under the working assumption above. If the tax adviser says no, the assignment is switched off, ACP takes over daily totals only, and invoices are cleared with data from accounting. That way gets its own issue when it is needed.
 
 ### 3. Requirements for the external register
 
@@ -86,7 +88,7 @@ Assigning the receipt by hand (today's function) is allowed for the pilot and fo
 4. A documented interface that accepts amount, customer and invoice numbers and returns the receipt data.
 5. Handles payments on an existing invoice (customer pays a debt, no new sale), one receipt for several invoices, partial payments, deposits without an invoice, and refunds.
 6. Separate totals for takings, bank deposits and small expenses in the daily closing.
-7. **Money laundering:** a warning when the cash payments of one customer reach the legal limit, also when they are split over several receipts. If the product cannot do this, the dealership describes a manual check in writing. ACP does not do it in phase 1. Limit, period and duties are **not researched here** and must be confirmed by an expert.
+7. **Money laundering:** a warning when the cash payments of one customer reach the legal limit, also when they are split over several receipts. If the product cannot do this, the dealership describes a manual check in writing. ACP does not do it in phase 1. Read on 2026-12-25: [§ 10 (6a) GwG](https://www.gesetze-im-internet.de/gwg_2017/__10.html) names cash payments of at least EUR 10,000 for goods such as cars, made or accepted by the dealer or through third parties. How linked payments are added up, and the further duties, must be confirmed by an expert.
 8. The customer reports the register to the tax office. ACP does not do this.
 
 ### 4. Phase 2 is a separate decision
@@ -119,7 +121,7 @@ An own German register on a cloud TSE is decided after the pilot, in a new ADR. 
 
 | Option | Pros | Cons |
 |---|---|---|
-| **Connected external register** | Lower legal risk, medium effort | Two systems, tax adviser must confirm the hand-over. **Recommended for phase 1.** |
+| **Connected external register** | Lower legal risk, medium effort | Two systems, tax adviser review of the hand-over pending. **Recommended for phase 1.** |
 | Receipt number by hand only | Nothing to build | Typing errors, no closing totals. Fallback only. |
 | Own register with cloud TSE now | Best work flow | High effort, permanent legal upkeep, new rules from 2028 |
 
@@ -143,20 +145,18 @@ Read on 2026-12-24 from repositories, package registries and documentation. Noth
 
 ## Implementation Strategy
 
-0. Written answer of the tax adviser on the hand-over (gate for steps 1 to 3, except the two rules named in the spec).
+0. Tax adviser review of the hand-over. It runs next to steps 1 and 2 and no longer blocks them.
 1. Rules for German legal entities, including margin-scheme invoices, credit payouts and wording.
 2. Daily comparison of register totals and ACP payments per site, with typed totals.
 3. `ExternalRegisterPort` and the first adapter, after the product is known.
 
 ## Validation
 
-Before step 1 is built:
+Product Owner accepted this direction on 2026-12-25.
 
-- [ ] Product Owner accepted this direction.
+Before the first German site goes live (if one of the adviser points is still open, the dealership and the Product Owner record in writing that they start without it):
+
 - [ ] Tax adviser confirmed in writing: whether assigning a finished register receipt to an invoice (by hand or by interface) gives ACP a cash function; whether ACP must offer a TSE connection because of it.
-
-Before the first German site goes live:
-
 - [ ] Tax adviser confirmed in writing: card-only payments; deposits; margin-scheme vehicles; money collected for others; retention period per record type; whether publishing the source code counts as distribution.
 - [ ] An expert confirmed the money laundering duties of a car dealer: limit, linked payments, identification, records.
 - [ ] The current AEAO text was checked. The official version of 30.6.2023 and a copy of the 2026 handbook were read here; neither covers the law of 21 December 2026.
@@ -171,7 +171,7 @@ Before the first German site goes live:
 | Complexity | 3/10 | One server rule, one comparison, one port. |
 | Ratio | 0.33 | Appropriate. |
 
-Simpler option: keep typing the receipt number. It needs the same tax adviser answer and gives no daily control.
+Simpler option: keep typing the receipt number. It rests on the same assumption and gives no daily control.
 
 ## References
 
@@ -185,4 +185,4 @@ Simpler option: keep typing the receipt number. It needs the same tax adviser an
 
 | Field | Value |
 |-------|-------|
-| Issues | AUT-4362; related AUT-4344, AUT-4346 |
+| Issues | AUT-4362; slice 1: AUT-4483, AUT-4488, AUT-4489, AUT-4490; slice 2: AUT-4491; slice 3: AUT-4492; tax adviser review: AUT-4493; related AUT-4344, AUT-4346 |

@@ -2,7 +2,7 @@
 
 How a dealership moves from an old dealer system to ACP. Strategy: [ADR-0031](../01-ADR/2026-10-19-incadea-migration-hard-cutover.md) with its amendment of 2026-12-24. Valid for every old system, for Austria and Germany.
 
-**Status: draft (AUT-634).** The steps for open processes and for Germany follow proposed decisions. Not yet used for a real switch. Copy this file for each project and keep the filled copy, names and numbers **outside** this public repository.
+**Status: draft (AUT-634).** The steps for open processes follow the accepted ADR-0031 amendment. The steps for Germany follow ADR-0057, which was accepted before the review by a tax adviser. Not yet used for a real switch. Copy this file for each project and keep the filled copy, names and numbers **outside** this public repository.
 
 ## Rules
 
@@ -31,7 +31,7 @@ How a dealership moves from an old dealer system to ACP. Strategy: [ADR-0031](..
 | Sites chosen (default: all sites) and mapped | | | ☐ |
 | Data scope and age limits agreed | | | ☐ |
 | Required interfaces checked in the [interface register](../02-Feature-Specs/Platform/interface-register.md) | | | ☐ |
-| Register path decided per legal entity (section 6); Germany: written answer of the tax adviser is there | | | ☐ |
+| Register path decided per legal entity (section 6); Germany: written answer of the tax adviser is there, or the dealership and the Product Owner have recorded in writing that they start without it | | | ☐ |
 | Way back for ACP after a no-go decided with engineering and tried in a rehearsal (section 5, No-go) | | | ☐ |
 | Import of open workshop orders exists and is part of the rehearsal (AUT-631) | | | ☐ |
 | Way for old invoices after the switch agreed with accounting and tax adviser (section 8) | | | ☐ |

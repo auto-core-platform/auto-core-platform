@@ -2,7 +2,7 @@
 title: "German Cash Register: Connected External Register"
 date: "2026-12-24"
 module: Finance
-status: proposed
+status: accepted
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -12,7 +12,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-German sites take cash and card payments on an external register with a certified security device. ACP hands over invoice and amount, takes back the receipt data and compares the daily totals. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Status: proposed; only the manual receipt number exists today.
+German sites take cash and card payments on an external register with a certified security device. ACP hands over invoice and amount, takes back the receipt data and compares the daily totals. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; only the manual receipt number exists today.
 
 ## User Stories
 
@@ -26,12 +26,12 @@ German sites take cash and card payments on an external register with a certifie
 
 | Slice | Content | Needs |
 |---|---|---|
-| 0 | Written answer of the tax adviser: may ACP store a reference to a finished register receipt on an invoice? | – |
-| 1 | Rules for German legal entities | Slice 0, direction accepted |
+| 0 | Tax adviser review: may ACP store a reference to a finished register receipt on an invoice? Working assumption: yes (ADR-0057) | Runs in parallel, blocks nothing |
+| 1 | Rules for German legal entities | – |
 | 2 | Daily comparison with typed totals | Slice 1 |
 | 3 | Register connection (port and first adapter) | Slice 1, product of the first German customer |
 
-If the answer in slice 0 is no, ACP takes over daily totals only (ADR-0057 section 2). Two rules of slice 1 are built in any case: no ACP signing for Germany, and a payout states how it was paid.
+Slices 1 and 2 are enough for the first version: staff take the payment on the register and assign its receipt in ACP. If the answer in slice 0 is no, the assignment is switched off and ACP takes over daily totals only (ADR-0057 section 2).
 
 ## Slice 1: Rules for German Legal Entities
 
@@ -120,4 +120,4 @@ Own signing for Germany, cash book, till count, deposits and withdrawals, DSFinV
 
 | Field | Value |
 |---|---|
-| Issues | AUT-4362 |
+| Issues | AUT-4362; slice 1: AUT-4483, AUT-4488, AUT-4489, AUT-4490; slice 2: AUT-4491; slice 3: AUT-4492; tax adviser review: AUT-4493 |
