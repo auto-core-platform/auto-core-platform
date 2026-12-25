@@ -30,7 +30,7 @@ describe('selectFiskalySignAtProvider (AUT-1071)', () => {
       delete process.env.FISKALY_SIGN_AT_LIVE_ENABLED;
 
       const fixture = new FiskalySignAtFixtureProvider();
-      const http = new FiskalySignAtHttpAdapter(null, false);
+      const http = new FiskalySignAtHttpAdapter(null);
 
       expect(selectFiskalySignAtProvider(fixture, http)).toBe(http);
     },
@@ -41,7 +41,7 @@ describe('selectFiskalySignAtProvider (AUT-1071)', () => {
     process.env.FISKALY_SIGN_AT_LIVE_ENABLED = 'true';
 
     const fixture = new FiskalySignAtFixtureProvider();
-    const http = new FiskalySignAtHttpAdapter(null, false);
+    const http = new FiskalySignAtHttpAdapter(null);
 
     expect(selectFiskalySignAtProvider(fixture, http)).toBe(http);
   });
@@ -51,7 +51,7 @@ describe('selectFiskalySignAtProvider (AUT-1071)', () => {
     delete process.env.FISKALY_SIGN_AT_LIVE_ENABLED;
 
     const fixture = new FiskalySignAtFixtureProvider();
-    const http = new FiskalySignAtHttpAdapter(null, false);
+    const http = new FiskalySignAtHttpAdapter(null);
 
     expect(selectFiskalySignAtProvider(fixture, http)).toBe(fixture);
   });

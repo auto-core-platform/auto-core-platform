@@ -5,11 +5,8 @@ export function isFiskalySignAtLiveEnabled(): boolean {
   return process.env.FISKALY_SIGN_AT_LIVE_ENABLED === 'true';
 }
 
-/** Live HTTP adapter is not wired in this deployment slice. */
-export const FISKALY_SIGN_AT_LIVE_WIRED = false;
-
 export function isAcpRksvLiveConfigured(): boolean {
-  return isFiskalySignAtLiveEnabled() && FISKALY_SIGN_AT_LIVE_WIRED;
+  return isFiskalySignAtLiveEnabled();
 }
 
 /** Invoice statuses a settlement can start from (workshop invoices are ISSUED, sales-order invoices FINALIZED). */
