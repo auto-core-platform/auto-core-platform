@@ -71,6 +71,10 @@ export type AccountingProfileSerializerParams = {
   /** AUT-4417: vehicle stock account and creditor account of private sellers. */
   vehiclePurchaseStockAccount?: string;
   vehiclePurchaseSellerAccount?: string;
+  /** AUT-4528: contra accounts of preparation cost and the cost of sale of vehicles. */
+  vehicleWorkAccount?: string;
+  vehicleExternalCostAccount?: string;
+  vehicleCostOfSaleAccount?: string;
 };
 
 /** Request-side shape before parsing: a PATCH may send only some margin fields. */
@@ -86,6 +90,9 @@ export type AccountingProfileSerializerParamsInput = {
   purchaseExpenseAccount?: string | null;
   vehiclePurchaseStockAccount?: string | null;
   vehiclePurchaseSellerAccount?: string | null;
+  vehicleWorkAccount?: string | null;
+  vehicleExternalCostAccount?: string | null;
+  vehicleCostOfSaleAccount?: string | null;
 };
 
 const STEUERCODE_PATTERN = /^[0-9]{1,4}$/;
@@ -115,6 +122,9 @@ export function parseRoundingSerializerParams(
   | 'purchaseExpenseAccount'
   | 'vehiclePurchaseStockAccount'
   | 'vehiclePurchaseSellerAccount'
+  | 'vehicleWorkAccount'
+  | 'vehicleExternalCostAccount'
+  | 'vehicleCostOfSaleAccount'
 > {
   if (!isPlainObject(value)) return {};
   const roundingAccount = parseOptionalAccountDigitParam(
@@ -141,6 +151,18 @@ export function parseRoundingSerializerParams(
     value.vehiclePurchaseSellerAccount,
     'serializerParams.vehiclePurchaseSellerAccount',
   );
+  const vehicleWorkAccount = parseOptionalAccountDigitParam(
+    value.vehicleWorkAccount,
+    'serializerParams.vehicleWorkAccount',
+  );
+  const vehicleExternalCostAccount = parseOptionalAccountDigitParam(
+    value.vehicleExternalCostAccount,
+    'serializerParams.vehicleExternalCostAccount',
+  );
+  const vehicleCostOfSaleAccount = parseOptionalAccountDigitParam(
+    value.vehicleCostOfSaleAccount,
+    'serializerParams.vehicleCostOfSaleAccount',
+  );
   const steuercode = parseSteuercodeValue(
     value.roundingSteuercode,
     'serializerParams.roundingSteuercode',
@@ -153,6 +175,9 @@ export function parseRoundingSerializerParams(
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
     ...(vehiclePurchaseStockAccount ? { vehiclePurchaseStockAccount } : {}),
     ...(vehiclePurchaseSellerAccount ? { vehiclePurchaseSellerAccount } : {}),
+    ...(vehicleWorkAccount ? { vehicleWorkAccount } : {}),
+    ...(vehicleExternalCostAccount ? { vehicleExternalCostAccount } : {}),
+    ...(vehicleCostOfSaleAccount ? { vehicleCostOfSaleAccount } : {}),
   };
 }
 
@@ -572,6 +597,9 @@ function mergeAccountAndRoundingFields(
     'purchaseExpenseAccount',
     'vehiclePurchaseStockAccount',
     'vehiclePurchaseSellerAccount',
+    'vehicleWorkAccount',
+    'vehicleExternalCostAccount',
+    'vehicleCostOfSaleAccount',
   ] as const;
   const result: Record<string, unknown> = {};
   for (const key of keys) {

@@ -4172,6 +4172,8 @@ model VehicleLedgerEntry {
   // Set on the negative ADJUSTMENT that cancels (storno) the entry it names; one reversal per entry.
   reversal_of_id      String?
   createdAt           DateTime               @default(now())
+  /// AUT-4528: a preparation cost or sale row is written to one accounting export only.
+  export_booked_at    DateTime?
 
   @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
