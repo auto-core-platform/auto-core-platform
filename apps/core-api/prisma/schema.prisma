@@ -1368,6 +1368,8 @@ model Site {
   is_active                      Boolean                               @default(true)
   /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
   is_default                     Boolean                               @default(false)
+  /// AUT-4512: a counter part that waits this many days for pickup is listed as not collected.
+  parts_pickup_reminder_days     Int                                   @default(14)
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -2765,6 +2767,16 @@ model PurchaseOrderItem {
   receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
 
+  /// AUT-4512: the counter order (sales order line) this supplier line was ordered for.
+  /// `sales_order_item_id` turns null when the line is removed; the order id stays, so ACP can ask what to do.
+  sales_order_id            String?
+  sales_order               SalesOrder?              @relation(fields: [tenant_id, sales_order_id], references: [tenant_id, id], onDelete: SetNull)
+  sales_order_item_id       String?
+  sales_order_item          SalesOrderItem?          @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: SetNull)
+  /// What the clerk decided for a supplier line whose sales line was cancelled.
+  sales_cancel_decision     SalesPartCancelDecision?
+  sales_cancel_decided_at   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2772,6 +2784,8 @@ model PurchaseOrderItem {
   @@index([tenant_id])
   @@index([purchase_order_id, line_no])
   @@index([tenant_id, catalog_item_id])
+  @@index([tenant_id, sales_order_id])
+  @@index([tenant_id, sales_order_item_id])
   @@map("purchase_order_items")
 }
 
@@ -4639,6 +4653,13 @@ enum SalesOrderStatus {
   CANCELLED
 }
 
+/// AUT-4512: what happens to a supplier line whose sales order line was cancelled.
+enum SalesPartCancelDecision {
+  CANCEL_ORDER
+  KEEP_STOCK
+  RETURN_TO_VENDOR
+}
+
 model SalesOrder {
   id           String   @id @default(uuid())
   tenant_id    String
@@ -4661,6 +4682,8 @@ model SalesOrder {
   items   SalesOrderItem[]
   invoice Invoice?
   loaner_fee_booking LoanerBooking? @relation("LoanerFeeSalesOrder")
+
+  purchase_order_items PurchaseOrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4695,7 +4718,8 @@ model SalesOrderItem {
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
 
-  picks SalesOrderItemPick[]
+  picks                SalesOrderItemPick[]
+  purchase_order_items PurchaseOrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -6170,6 +6194,8 @@ enum NotificationEventType {
   LEAVE_REQUEST_UPDATED
   /// AUT-3086: leave booking cancelled (by office to employee, or approved leave by employee to managers).
   LEAVE_REQUEST_CANCELLED
+  /// AUT-4512: the clerk tells the customer that the ordered parts are ready for pickup.
+  SALES_ORDER_PICKUP_READY
 }
 
 enum NotificationChannel {

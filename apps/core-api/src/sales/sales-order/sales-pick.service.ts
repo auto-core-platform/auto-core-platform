@@ -181,6 +181,64 @@ export class SalesPickService {
     });
   }
 
+  /**
+   * AUT-4512: sets freshly received goods aside for the counter order they were bought for, in the receipt's
+   * transaction. A cancelled or invoiced order takes nothing; more than the line needs stays free.
+   */
+  async reserveReceivedInTx(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    received: {
+      salesOrderItemId: string;
+      quantity: Prisma.Decimal;
+      sourceLocationId: string;
+    },
+  ): Promise<void> {
+    await this.lockLines(tx, scope, [received.salesOrderItemId]);
+    const item = await tx.salesOrderItem.findFirst({
+      where: {
+        id: received.salesOrderItemId,
+        tenant_id: scope.tenantId,
+        sales_order: {
+          site_id: scope.siteId,
+          invoice: null,
+          status: {
+            notIn: [SalesOrderStatus.CANCELLED, SalesOrderStatus.INVOICED],
+          },
+        },
+      },
+      select: { id: true, catalog_item_id: true, quantity: true },
+    });
+    if (!item?.catalog_item_id) return;
+    const open = item.quantity.sub(
+      await this.pickedQuantityOfLine(tx, item.id),
+    );
+    const quantity = Decimal.min(received.quantity, open);
+    if (quantity.lte(0)) return;
+    await this.pickLocked(
+      tx,
+      scope,
+      { id: item.id, catalog_item_id: item.catalog_item_id },
+      quantity,
+      received.sourceLocationId,
+    );
+  }
+
+  /** Set aside and handed over: what the line no longer needs. */
+  private async pickedQuantityOfLine(
+    tx: Prisma.TransactionClient,
+    itemId: string,
+  ): Promise<Prisma.Decimal> {
+    const picks = await tx.salesOrderItemPick.findMany({
+      where: { sales_order_item_id: itemId },
+      select: { quantity: true, released_quantity: true },
+    });
+    return picks.reduce(
+      (sum, pick) => sum.add(pick.quantity).sub(pick.released_quantity),
+      new Decimal(0),
+    );
+  }
+
   /** Moves `quantity` of the line's article to the pick location and reserves it; the line is locked. */
   private async pickLocked(
     tx: Prisma.TransactionClient,

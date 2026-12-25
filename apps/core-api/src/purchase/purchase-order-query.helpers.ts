@@ -12,6 +12,10 @@ import {
   JOB_RESERVATION_SELECT,
   withJobReservations,
 } from './purchase-order-job-reservation.mapper.js';
+import {
+  SALES_LINK_SELECT,
+  withSalesLinks,
+} from './purchase-order-sales-link.mapper.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export function buildLegacyPurchaseOrderWhere(
@@ -109,6 +113,7 @@ export async function executeFindOnePurchaseOrder(
         include: {
           catalog_item: true,
           parts_reservation: { select: JOB_RESERVATION_SELECT },
+          sales_order: { select: SALES_LINK_SELECT },
         },
       },
     },
@@ -116,7 +121,9 @@ export async function executeFindOnePurchaseOrder(
   if (!order) {
     throw purchaseOrderNotFound();
   }
-  return withJobReservations(mapNestedCatalogItemsForHttp(order));
+  return withSalesLinks(
+    withJobReservations(mapNestedCatalogItemsForHttp(order)),
+  );
 }
 
 export async function executeFindAllPurchaseOrders(

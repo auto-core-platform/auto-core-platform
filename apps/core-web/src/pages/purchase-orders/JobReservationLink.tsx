@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
 import { formatDate } from '@/lib/format'
+import { useCounterTexts } from '@/features/counter-parts/use-counter-texts'
 import { openRemainder } from './ReceiveQuantityInput'
 
 type ReceiveTargetKind = { kind: 'tote'; code: string } | { kind: 'stock' } | { kind: 'no-tote' }
@@ -35,9 +36,23 @@ function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }) {
 /**
  * The job of a line. A released reservation (cancelled) no longer names the job: its open quantity goes to stock.
  */
+/** "für SO-2026-0003 · Muster": the customer the line was ordered for (AUT-4512). */
+function SalesLink({ link }: { link: NonNullable<PurchaseOrderItem['sales_link']> }) {
+  const { t } = useCounterTexts()
+  return (
+    <div className='text-xs text-muted-foreground' data-testid='sales-link'>
+      <Link to={`/sales-orders/${link.salesOrderId}`} className='font-medium text-foreground hover:underline'>
+        {t('counterParts.forCustomer', { number: link.salesOrderNumber, customer: link.customerName })}
+      </Link>
+      {link.decision ? ` · ${t(`counterParts.decision.${link.decision}`)}` : link.lineCancelled ? ` · ${t('counterParts.lineCancelled')}` : ''}
+    </div>
+  )
+}
+
 export function LineJobTarget({ item }: { item: PurchaseOrderItem }) {
   const { t } = useTranslation('finance')
   const job = item.job_reservation
+  if (item.sales_link) return <SalesLink link={item.sales_link} />
   if (!job) return null
   if (job.status !== 'CANCELLED') return <JobReservationLink job={job} />
   if (openRemainder(item) <= 0) return null

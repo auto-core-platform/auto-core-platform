@@ -381,6 +381,45 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     })
   }
 
+  test('WHEN a customer line is short THEN its supplier order is created from it in a dialog (de-375, AUT-4512)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const posts: unknown[] = []
+    await mockQueue(page, [], [vendor])
+    const counterLine = {
+      salesOrderItemId: 'so-line-1',
+      salesOrderId: 'so-1',
+      orderNumber: 'SO-2026-0007',
+      customerName: 'Erika Musterfrau',
+      catalogItemId: 'cat-1',
+      sku: 'WB-1',
+      name: 'Wischerblatt',
+      unit: 'Stk',
+      shortageQuantity: '2',
+      suggestedUnitCost: '8.50',
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/counter-parts/demand'), (route) => route.fulfill(json([counterLine])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/counter-parts/supplier-orders'), (route) => {
+      posts.push(route.request().postDataJSON())
+      return route.fulfill(json({ purchaseOrderId: 'po-counter', orderNumber: 'PO-2026-0050' }, 201))
+    })
+    await page.setViewportSize(PHONE)
+    await page.goto('/purchase-orders/shortages')
+
+    await page.getByRole('checkbox', { name: 'Wischerblatt auswählen' }).check()
+    await page.getByRole('button', { name: 'Auswahl bestellen' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Lieferantenbestellung' })
+    await dialog.getByRole('combobox', { name: 'Lieferant' }).click()
+    await page.getByRole('option', { name: 'Teile Nord' }).click()
+    await expect(dialog.getByRole('textbox', { name: 'EK je Einheit: Wischerblatt' })).toHaveValue('8,50')
+    await expectNoPageScroll(page)
+    await testInfo.attach('counter-order-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: 'Bestellung anlegen' }).click()
+    await expect(page.getByText('Bestellung PO-2026-0050 angelegt')).toBeVisible()
+    expect(posts).toEqual([{ vendorId: 'vendor-vw', lines: [{ salesOrderItemId: 'so-line-1', unitCost: 8.5 }] }])
+    expect(errors).toEqual([])
+  })
+
   test('is usable at 375px with 44px targets', async ({ page }, testInfo) => {
     await mockQueue(page, [shortage])
     await page.setViewportSize(PHONE)

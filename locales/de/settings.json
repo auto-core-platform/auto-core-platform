@@ -1876,6 +1876,7 @@
       "city": "Ort",
       "region": "Bundesland (Feiertage)",
       "regionNone": "Keines",
+      "pickupReminderDays": "Abholfrist Teile (Tage)",
       "more": "Weitere Angaben",
       "timezone": "Zeitzone",
       "holidayCountry": "Feiertagsland",

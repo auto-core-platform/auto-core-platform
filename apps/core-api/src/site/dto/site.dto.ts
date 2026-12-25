@@ -488,6 +488,18 @@ export class UpdateSiteDto {
   @IsBoolean()
   isActive?: boolean;
 
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 365,
+    description:
+      'Counter parts not collected after this many days are listed (AUT-4512).',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  partsPickupReminderDays?: number;
+
   @ApiPropertyOptional({ type: UpdateSiteFiscalRegisterDto })
   @IsOptional()
   @ValidateNested()
