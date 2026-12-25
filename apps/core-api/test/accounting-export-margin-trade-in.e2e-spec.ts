@@ -327,9 +327,11 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     const added = await exportedLines(ready.previewHash, ready.profileVersion);
     for (const line of previous) added.splice(added.indexOf(line), 1);
     // Sale at the full price on the revenue account, the car on the trade-in account.
-    expect(added).toHaveLength(2);
+    // The sold stock car is booked against its vendor (AUT-4417), the trade-in never.
+    expect(added).toHaveLength(3);
     expect(added).toEqual(
       expect.arrayContaining([
+        vehiclePurchaseLine,
         expect.stringMatching(/^20000,00 "S" \d+$/),
         '8000,00 "H" 3980',
       ]),
