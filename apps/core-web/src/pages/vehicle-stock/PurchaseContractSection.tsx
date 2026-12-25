@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -6,7 +6,6 @@ import { can } from '@/access/access'
 import {
   downloadPurchaseContract,
   useCreatePurchaseContract,
-  usePurchaseContract,
   type PurchaseContractState,
 } from '@/api/vehicle-purchase-contract'
 import type { VehiclePurchase } from '@/api/vehicle-stock'
@@ -23,17 +22,14 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PurchaseContractFields } from './PurchaseContractFields'
 import { PurchaseContractSignedCopy } from './PurchaseContractSignedCopy'
 import { PurchaseContractVersions } from './PurchaseContractVersions'
-import {
-  contractFormFrom,
-  contractGap,
-  contractPayload,
-  type PurchaseContractForm,
-} from './purchase-contract-form'
+import { contractGap, contractPayload, type PurchaseContractForm } from './purchase-contract-form'
+import type { ContractDeclarations } from './use-contract-declarations'
 
 type Props = {
   purchase: VehiclePurchase | undefined
   /** Stores what the purchase form shows; `false` when it could not. */
   settle: () => Promise<boolean>
+  declarations: ContractDeclarations
 }
 
 /** What "create" and "download" do on this purchase. */
@@ -42,13 +38,11 @@ function useContractRunContext({
   form,
   settle,
   create,
-  onCreated,
 }: {
   purchase: VehiclePurchase
   form: PurchaseContractForm
   settle: Props['settle']
   create: ReturnType<typeof useCreatePurchaseContract>['mutateAsync']
-  onCreated: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
   const { id, purchase_number: number } = purchase
@@ -58,7 +52,6 @@ function useContractRunContext({
         try {
           if (!(await settle())) return
           await create(contractPayload(form))
-          onCreated()
           toast.success(t('purchaseContract.created'))
         } catch (error) {
           toast.error(getErrorMessage(error, t('purchaseContract.createFailed')))
@@ -75,7 +68,7 @@ function useContractRunContext({
       pickSigned: () => undefined,
       openSigned: () => undefined,
     }),
-    [create, form, id, number, onCreated, settle, t],
+    [create, form, id, number, settle, t],
   )
 }
 
@@ -111,56 +104,68 @@ function ContractCreateButton({
   )
 }
 
-/** Typed input wins over later refetches; a saved card shows what the server stored. */
-function useContractForm(details: PurchaseContractState['details']) {
-  const [edited, setEdited] = useState<PurchaseContractForm | null>(null)
-  const form = useMemo(() => edited ?? contractFormFrom(details), [edited, details])
-  const change = useCallback((patch: Partial<PurchaseContractForm>) => setEdited({ ...form, ...patch }), [form])
-  const reset = useCallback(() => setEdited(null), [])
-  return { form, change, reset }
+/** A contract file shows the price, which a booked purchase keeps from callers without the cost permission. */
+function hidesPrice(purchase: VehiclePurchase, access: ReturnType<typeof useActionAccess>): boolean {
+  return purchase.status !== 'DRAFT' && !can(access, 'vehicle_stock.cost.read')
 }
 
-function ContractCard({ purchase, state, settle }: { purchase: VehiclePurchase; state: PurchaseContractState; settle: Props['settle'] }) {
+/** What the card offers for this purchase and this caller, and what still keeps it from printing. */
+function contractOffer(purchase: VehiclePurchase, access: ReturnType<typeof useActionAccess>, form: PurchaseContractForm) {
+  const open = purchase.status !== 'CANCELLED'
+  const writable = open && can(access, 'vehicle_purchase.update')
+  const priceHidden = hidesPrice(purchase, access)
+  const creatable = writable && !priceHidden
+  const gap = contractGap(form, purchase.mileage)
+  return { open, writable, priceHidden, creatable, gap, shownGap: creatable ? gap : null }
+}
+
+function ContractCard({ purchase, state, settle, declarations }: Props & { purchase: VehiclePurchase; state: PurchaseContractState }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
   const { mutateAsync, isPending } = useCreatePurchaseContract(purchase.id)
-  const { form, change, reset } = useContractForm(state.details)
-  const open = purchase.status !== 'CANCELLED'
-  const writable = open && can(access, 'vehicle_purchase.update')
-  const gap = contractGap(form, purchase.mileage)
-  const reason = writable && gap ? t(`purchaseContract.missing.${gap}`) : null
+  const { form, change } = declarations
+  const { open, writable, priceHidden, creatable, gap, shownGap } = contractOffer(purchase, access, form)
+  const reason = shownGap ? t(`purchaseContract.missing.${shownGap}`) : null
 
   const actions = useMemo(() => createPurchaseContractActions(t), [t])
-  const definitions = useMemo(() => [actions.create], [actions])
-  const ready = writable && !gap && !isPending
-  const createRecord = useMemo(() => ({ id: purchase.id, ready }), [purchase.id, ready])
+  const definitions = useMemo(() => (priceHidden ? [] : [actions.create, actions.download]), [actions, priceHidden])
+  const ready = creatable && !gap && !isPending
+  const latest = state.versions[0]?.version
+  // Cmd+K prints, and downloads the newest version; older ones stay on their rows.
+  const record = useMemo(() => ({ id: purchase.id, ready, version: latest }), [purchase.id, ready, latest])
 
-  const runContext = useContractRunContext({ purchase, form, settle, create: mutateAsync, onCreated: reset })
-  usePublishCurrentRecordActions('vehicle_purchase', createRecord, definitions, runContext, access, t('purchase.title'))
+  const runContext = useContractRunContext({ purchase, form, settle, create: mutateAsync })
+  usePublishCurrentRecordActions('vehicle_purchase', record, definitions, runContext, access, t('purchase.title'))
 
   return (
     <div className="space-y-4">
       {open ? <PurchaseContractFields form={form} disabled={!writable} onChange={change} /> : null}
-      {writable ? (
-        <ContractCreateButton record={createRecord} runContext={runContext} actions={actions} loading={isPending} reason={reason} />
+      {creatable ? (
+        <ContractCreateButton record={record} runContext={runContext} actions={actions} loading={isPending} reason={reason} />
       ) : null}
-      <PurchaseContractVersions purchaseId={purchase.id} state={state} actions={actions} runContext={runContext} />
-      <PurchaseContractSignedCopy purchaseId={purchase.id} signed={state.signed_copy} canUpload={writable} actions={actions} />
+      <PurchaseContractVersions purchaseId={purchase.id} state={state} actions={actions} runContext={runContext} priceHidden={priceHidden} />
+      <PurchaseContractSignedCopy
+        purchaseId={purchase.id}
+        signed={state.signed_copy}
+        canUpload={writable}
+        canDownload={!priceHidden}
+        actions={actions}
+      />
     </div>
   )
 }
 
 /** "Ankaufvertrag" on a direct vehicle purchase; a trade-in is part of its sales contract (AUT-4509). */
-export function PurchaseContractSection({ purchase, settle }: Props) {
+export function PurchaseContractSection({ purchase, settle, declarations }: Props) {
   const { t } = useTranslation('vehicleStock')
   const direct = purchase !== undefined && (purchase.acquisition_kind ?? 'DIRECT') === 'DIRECT'
-  const contract = usePurchaseContract(purchase?.id ?? '', direct)
+  const { contract } = declarations
   if (!purchase || !direct) return null
 
   return (
     <section className="space-y-4 rounded-md border p-4" aria-labelledby="purchase-contract-heading" data-testid="purchase-contract">
       <h2 id="purchase-contract-heading" className="text-base font-semibold">{t('purchaseContract.title')}</h2>
-      {contract.data ? <ContractCard key={purchase.id} purchase={purchase} state={contract.data} settle={settle} /> : null}
+      {contract.data ? <ContractCard key={purchase.id} purchase={purchase} state={contract.data} settle={settle} declarations={declarations} /> : null}
       {contract.isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           <span>{t('purchaseContract.loadFailed')}</span>

@@ -15,11 +15,13 @@ export function PurchaseContractVersions({
   state,
   actions,
   runContext,
+  priceHidden,
 }: {
   purchaseId: string
   state: PurchaseContractState
   actions: ReturnType<typeof createPurchaseContractActions>
   runContext: PurchaseContractContext
+  priceHidden: boolean
 }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
@@ -35,13 +37,15 @@ export function PurchaseContractVersions({
         {state.versions.map((row) => (
           <li key={row.version} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{t('purchaseContract.version', { version: row.version, date: formatDate(row.created_at) })}</span>
-            <RegistryActionButton
-              action={actions.download}
-              record={{ id: purchaseId, version: row.version }}
-              runContext={runContext}
-              access={access}
-              className="min-h-11"
-            />
+            {priceHidden ? null : (
+              <RegistryActionButton
+                action={actions.download}
+                record={{ id: purchaseId, version: row.version }}
+                runContext={runContext}
+                access={access}
+                className="min-h-11"
+              />
+            )}
           </li>
         ))}
       </ul>

@@ -148,6 +148,16 @@ describe('toPayableLoan (AUT-4509)', () => {
     expect(loan(true)).toEqual({ bank: 'Testbank', amount: '2500.50' });
   });
 
+  it('shows a declared loan while bank and amount are still missing', () => {
+    expect(
+      toPayableLoan({
+        loan_open: true,
+        loan_bank: null,
+        loan_amount: null,
+      } as never),
+    ).toEqual({ bank: null, amount: null });
+  });
+
   it.each([false, null])('shows nothing when loan_open is %s', (open) => {
     expect(loan(open)).toBeNull();
   });

@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -10,6 +11,7 @@ import { resolveBrandingSnapshot } from '../../invoices/invoice-snapshot-v2.help
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { vehiclePurchaseScope } from '../vehicle-purchase-scope.js';
+import { VehicleCostVisibility } from '../vehicle-cost-visibility.js';
 import { toPayableContract } from '../payables/vehicle-payable.mapper.js';
 import { assertNoAccountNumber } from './ankaufvertrag-account-number.js';
 import { AnkaufvertragArchiveService } from './ankaufvertrag-archive.service.js';
@@ -28,16 +30,21 @@ import type {
   SavePurchaseContractDetailsDto,
 } from './dto/purchase-contract.dto.js';
 
-/** The declarations of the seller; a closed loan keeps neither bank nor amount. */
+/**
+ * The declarations of the seller, which may still be incomplete; printing asks for the rest. A loan
+ * that is not open keeps neither bank nor amount.
+ */
 function detailsData(dto: SavePurchaseContractDetailsDto) {
+  // A missing answer clears the stored one.
+  const { payment_way = null, loan_open = null, key_count = null } = dto;
   return {
-    payment_way: dto.payment_way,
-    loan_open: dto.loan_open,
+    payment_way,
+    loan_open,
     loan_bank: dto.loan_open ? (dto.loan_bank ?? null) : null,
     loan_amount: dto.loan_open ? (dto.loan_amount ?? null) : null,
     known_accidents: dto.known_accidents ?? null,
     known_defects: dto.known_defects ?? null,
-    key_count: dto.key_count,
+    key_count,
     handed_over_documents: dto.handed_over_documents ?? null,
   };
 }
@@ -50,7 +57,26 @@ export class AnkaufvertragService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly archives: AnkaufvertragArchiveService,
+    private readonly costVisibility: VehicleCostVisibility,
   ) {}
+
+  /**
+   * A contract file shows the purchase price, which only `vehicle_stock.cost.read` may see once the
+   * purchase is no longer a draft (AUT-3578). A file cannot be redacted, so it is refused.
+   */
+  private async assertPriceReadable(purchase: { status: string }) {
+    if (purchase.status === 'DRAFT') return;
+    if (await this.costVisibility.canRead()) return;
+    throw new ForbiddenException(
+      'The purchase price of this purchase needs the cost permission.',
+    );
+  }
+
+  /** Guards the download of the signed copy, which shows the price as well. */
+  async assertSignedCopyReadable(id: string): Promise<void> {
+    const { purchase } = await this.find(id);
+    await this.assertPriceReadable(purchase);
+  }
 
   private async find(id: string) {
     const { tenantId, siteIds } = await vehiclePurchaseScope(
@@ -120,6 +146,7 @@ export class AnkaufvertragService {
   /** Prints the purchase as it is now; unchanged facts keep the newest version. */
   async createVersion(id: string): Promise<PurchaseContractStateDto> {
     const { tenantId, purchase } = await this.find(id);
+    await this.assertPriceReadable(purchase);
     const { snapshot, snapshotSha256 } = await this.prepare(tenantId, purchase);
     const [latest] = await this.listVersions(tenantId, id);
     if (latest?.snapshot_sha256 === snapshotSha256) return this.getState(id);
@@ -158,6 +185,7 @@ export class AnkaufvertragService {
     version: number,
   ): Promise<{ body: Buffer; filename: string }> {
     const { tenantId, purchase } = await this.find(id);
+    await this.assertPriceReadable(purchase);
     const row = await this.prisma.vehiclePurchaseContractVersion.findFirst({
       where: { tenant_id: tenantId, vehicle_purchase_id: id, version },
     });

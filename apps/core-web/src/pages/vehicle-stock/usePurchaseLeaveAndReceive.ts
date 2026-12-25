@@ -1,10 +1,15 @@
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutoSaveLeaveGuard } from '@/components/settings/useAutoSaveLeaveGuard'
+import type { VehiclePurchase } from '@/api/vehicle-stock'
+import { useContractDeclarations } from './use-contract-declarations'
 import type { usePurchaseAutosave } from './usePurchaseAutosave'
 import { useReceiveAfterSave } from './useReceiveAfterSave'
 
 type Options<Stored> = {
   autosave: ReturnType<typeof usePurchaseAutosave>
+  /** The stored purchase, whose contract card saves the seller's answers on its own. */
+  purchase: VehiclePurchase | undefined
   receive: (purchaseId: string) => Promise<void>
   /** The form can be saved as it is. */
   complete: boolean
@@ -17,21 +22,29 @@ type Options<Stored> = {
 
 /** Leaving the purchase page and "Einbuchen": both store what the form shows before they go on. */
 export function usePurchaseLeaveAndReceive<Stored>(options: Options<Stored>) {
-  const { autosave, receive, complete, form, existing, toForm, missingHint, hasUnsaved } = options
+  const { autosave, purchase, receive, complete, form, existing, toForm, missingHint, hasUnsaved } = options
   const { t } = useTranslation('vehicleStock')
+  const declarations = useContractDeclarations(purchase)
+  const { flush: flushPurchase } = autosave
+  const { flush: flushDeclarations } = declarations
+  const flush = useCallback(
+    async () => (await flushPurchase()) && (await flushDeclarations()),
+    [flushPurchase, flushDeclarations],
+  )
   const leaveGuard = useAutoSaveLeaveGuard({
-    flush: autosave.flush,
-    hasPendingSave: autosave.hasPendingSave,
-    saveFailed: autosave.saveFailed(),
+    flush,
+    hasPendingSave: () => autosave.hasPendingSave() || declarations.hasPendingSave(),
+    saveFailed: autosave.saveFailed() || declarations.saveFailed(),
     isInputInvalid: () => hasUnsaved,
   })
   const receiveSaved = useReceiveAfterSave({
-    flush: autosave.flush,
+    flush,
     receive,
     complete,
     form,
     stored: existing ? toForm(existing) : null,
     incompleteReason: missingHint || t('purchase.saveFailed'),
   })
-  return { leaveGuard, receiveSaved }
+  const failureReason = autosave.failureReason ?? declarations.failureReason
+  return { leaveGuard, receiveSaved, flush, failureReason, declarations }
 }

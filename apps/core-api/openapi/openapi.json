@@ -69706,10 +69706,12 @@
             "enum": [
               "BANK_TRANSFER",
               "CASH"
-            ]
+            ],
+            "nullable": true
           },
           "loan_open": {
-            "type": "boolean"
+            "type": "boolean",
+            "nullable": true
           },
           "loan_bank": {
             "type": "string",
@@ -69732,6 +69734,7 @@
           },
           "key_count": {
             "type": "number",
+            "nullable": true,
             "minimum": 0,
             "maximum": 20
           },
@@ -69740,12 +69743,7 @@
             "nullable": true,
             "maxLength": 500
           }
-        },
-        "required": [
-          "payment_way",
-          "loan_open",
-          "key_count"
-        ]
+        }
       },
       "VehiclePayableRowDto": {
         "type": "object",
@@ -69947,10 +69945,12 @@
         "type": "object",
         "properties": {
           "bank": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "amount": {
             "type": "string",
+            "nullable": true,
             "description": "Decimal string"
           }
         },

@@ -147,8 +147,9 @@ export class VehiclePayableContractDto {
 }
 
 export class VehiclePayableLoanDto {
-  @ApiProperty() bank!: string;
-  @ApiProperty({ description: 'Decimal string' }) amount!: string;
+  @ApiProperty({ type: String, nullable: true }) bank!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Decimal string' })
+  amount!: string | null;
 }
 
 export class VehiclePayableDetailDto extends VehiclePayableRowDto {

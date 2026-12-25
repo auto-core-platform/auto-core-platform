@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { PermissionResolver } from '../../permissions/permission-resolver.js';
+import { VehicleCostVisibility } from '../vehicle-cost-visibility.js';
 import { AnkaufvertragService } from './ankaufvertrag.service.js';
 import {
   contractPurchase,
@@ -17,7 +19,24 @@ const ARCHIVE = {
   sha256: 'file-hash',
 };
 
-function setup(overrides: Record<string, unknown> = {}) {
+function costVisibilityFor(role: string) {
+  const resolver = new PermissionResolver({
+    tenantMember: {
+      findFirst: jest
+        .fn<(args: object) => Promise<object | null>>()
+        .mockResolvedValue({ role, demo_access_expires_at: null }),
+    },
+  } as never);
+  return new VehicleCostVisibility(
+    {
+      getTenantId: async () => TENANT,
+      getAuthenticatedUser: () => ({ userId: 'uid-1', role }),
+    } as never,
+    resolver,
+  );
+}
+
+function setup(overrides: Record<string, unknown> = {}, role = 'OWNER') {
   let purchase = contractPurchase(overrides);
   const rows: Row[] = [];
   const prisma = {
@@ -57,6 +76,7 @@ function setup(overrides: Record<string, unknown> = {}) {
     { getTenantId: async () => TENANT } as never,
     { listAuthorizedSiteIds: async () => ['site-1'] } as never,
     archives as never,
+    costVisibilityFor(role),
   );
   return {
     service,
@@ -173,5 +193,44 @@ describe('AnkaufvertragService', () => {
       response: { code: 'PURCHASE_CONTRACT_ACCOUNT_NUMBER' },
     });
     expect(context.prisma.vehiclePurchase.updateMany).not.toHaveBeenCalled();
+  });
+
+  describe('purchase price on a booked purchase (AUT-3578)', () => {
+    async function printedThenReceived(role: string) {
+      const booked = setup({}, role);
+      await booked.service.createVersion(PURCHASE_ID);
+      booked.change({ status: 'RECEIVED' });
+      return booked;
+    }
+
+    it.each([
+      ['prints', (s: AnkaufvertragService) => s.createVersion(PURCHASE_ID)],
+      ['reads', (s: AnkaufvertragService) => s.getVersionPdf(PURCHASE_ID, 1)],
+      [
+        'reads the signed copy of',
+        (s: AnkaufvertragService) => s.assertSignedCopyReadable(PURCHASE_ID),
+      ],
+    ])('SALES no longer %s the contract', async (_name, run) => {
+      const { service } = await printedThenReceived('SALES');
+
+      await expect(run(service)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('SALES still prints and reads the contract of a draft', async () => {
+      const { service } = setup({}, 'SALES');
+      await service.createVersion(PURCHASE_ID);
+
+      await expect(
+        service.getVersionPdf(PURCHASE_ID, 1),
+      ).resolves.toMatchObject({ body: Buffer.from('%PDF') });
+    });
+
+    it('ADMIN reads the contract of a received car', async () => {
+      const { service } = await printedThenReceived('ADMIN');
+
+      await expect(
+        service.getVersionPdf(PURCHASE_ID, 1),
+      ).resolves.toMatchObject({ body: Buffer.from('%PDF') });
+    });
   });
 });

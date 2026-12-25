@@ -55,7 +55,8 @@ export function toPayablePayments(purchase: PayablePurchase) {
 /** The open loan the seller declared: accounting settles it before paying out (AUT-4509). */
 export function toPayableLoan(purchase: PayablePurchase) {
   const { loan_open: open, loan_bank: bank, loan_amount: amount } = purchase;
-  return open && bank && amount ? { bank, amount: amount.toFixed(2) } : null;
+  // A declared loan is shown even while bank or amount are still missing.
+  return open ? { bank, amount: amount?.toFixed(2) ?? null } : null;
 }
 
 export function toPayableContract(

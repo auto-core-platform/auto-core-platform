@@ -5,6 +5,7 @@ import type { PurchaseContractState } from '@/api/vehicle-purchase-contract'
 import type { VehiclePurchase } from '@/api/vehicle-stock'
 import { deVehicleStock } from '@/test/de-vehicleStock'
 import { PurchaseContractSection } from './PurchaseContractSection'
+import { useContractDeclarations } from './use-contract-declarations'
 
 const texts = deVehicleStock.purchaseContract
 const mocks = vi.hoisted(() => ({
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   download: vi.fn(),
   upload: vi.fn(),
+  save: vi.fn(),
   downloadSigned: vi.fn(),
   permissions: new Set<string>(),
   toastError: vi.fn(),
@@ -23,6 +25,7 @@ vi.mock('@/api/vehicle-purchase-contract', () => ({
   downloadPurchaseContract: mocks.download,
   useUploadSignedPurchaseContract: () => ({ mutateAsync: mocks.upload, isPending: false }),
   downloadSignedPurchaseContract: mocks.downloadSigned,
+  useSavePurchaseContractDetails: () => ({ mutateAsync: mocks.save }),
 }))
 vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: () => ({ permissions: mocks.permissions }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }))
@@ -52,7 +55,11 @@ const purchase = (over: Partial<VehiclePurchase> = {}) =>
   ({ id: 'p1', purchase_number: 'VP-1', status: 'DRAFT', acquisition_kind: 'DIRECT', mileage: 1000, ...over }) as VehiclePurchase
 
 const settle = vi.fn()
-const renderSection = (value = purchase()) => render(<PurchaseContractSection purchase={value} settle={settle} />)
+function Section({ value }: { value: VehiclePurchase }) {
+  const declarations = useContractDeclarations(value)
+  return <PurchaseContractSection purchase={value} settle={settle} declarations={declarations} />
+}
+const renderSection = (value = purchase()) => render(<Section value={value} />)
 const createButton = () => screen.getByRole('button', { name: texts.create })
 
 describe('PurchaseContractSection (AUT-4509)', () => {
@@ -145,7 +152,7 @@ describe('PurchaseContractSection (AUT-4509)', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(texts.loadFailed)
     fireEvent.click(screen.getByRole('button', { name: texts.retry }))
-    expect(mocks.query.refetch).toHaveBeenCalled()
+    expect(mocks.query.refetch).toHaveBeenCalledTimes(1)
   })
 
   it('is read-only without the right to change the purchase', () => {

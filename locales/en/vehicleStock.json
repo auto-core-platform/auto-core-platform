@@ -867,6 +867,7 @@
     "documents": "Papers handed over",
     "create": "Create contract",
     "created": "Contract created",
+    "saveFailed": "Answers not saved",
     "createFailed": "Contract not created",
     "loadFailed": "Contract cannot be loaded",
     "retry": "Reload",

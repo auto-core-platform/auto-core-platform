@@ -109,6 +109,7 @@ export class AnkaufvertragController {
     @Param('id', ResourceIdPipe) id: string,
     @Res() res: Response,
   ) {
+    await this.contracts.assertSignedCopyReadable(id);
     await sendSignedContract(
       res,
       await this.signedCopies.download(id, 'purchase'),

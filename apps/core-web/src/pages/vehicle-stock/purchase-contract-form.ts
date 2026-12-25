@@ -2,7 +2,7 @@ import type { PurchaseContractState, SavePurchaseContractDetails } from '@/api/v
 import { INVALID_NUMBER } from '@/lib/number-field'
 
 export type PurchaseContractForm = {
-  payment_way: '' | SavePurchaseContractDetails['payment_way']
+  payment_way: '' | NonNullable<SavePurchaseContractDetails['payment_way']>
   loan: '' | 'yes' | 'no'
   loan_bank: string
   loan_amount: string
@@ -52,17 +52,18 @@ export function contractGap(form: PurchaseContractForm, mileage: number | null):
   return gaps.find(([missing]) => missing)?.[1] ?? null
 }
 
-/** Call only without a gap. */
+/** What the card shows, as it is stored; an answer that is still missing or unreadable is `null`. */
 export function contractPayload(form: PurchaseContractForm): SavePurchaseContractDetails {
-  const loanOpen = form.loan === 'yes'
+  const loanOpen = form.loan === '' ? null : form.loan === 'yes'
+  const amount = loanOpen && isNumber(form.loan_amount) && Number(form.loan_amount) > 0 ? Number(form.loan_amount) : null
   return {
-    payment_way: form.payment_way as SavePurchaseContractDetails['payment_way'],
+    payment_way: form.payment_way || null,
     loan_open: loanOpen,
-    loan_bank: loanOpen ? form.loan_bank.trim() : null,
-    loan_amount: loanOpen ? Number(form.loan_amount) : null,
+    loan_bank: loanOpen ? form.loan_bank.trim() || null : null,
+    loan_amount: amount,
     known_accidents: form.known_accidents.trim() || null,
     known_defects: form.known_defects.trim() || null,
-    key_count: Number(form.key_count),
+    key_count: isNumber(form.key_count) ? Number(form.key_count) : null,
     handed_over_documents: form.handed_over_documents.trim() || null,
   }
 }

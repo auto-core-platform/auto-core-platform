@@ -22,11 +22,13 @@ export function PurchaseContractSignedCopy({
   purchaseId,
   signed,
   canUpload,
+  canDownload,
   actions,
 }: {
   purchaseId: string
   signed: PurchaseContractState['signed_copy']
   canUpload: boolean
+  canDownload: boolean
   actions: ReturnType<typeof createPurchaseContractActions>
 }) {
   const { t } = useTranslation('vehicleStock')
@@ -51,8 +53,8 @@ export function PurchaseContractSignedCopy({
     [filename, purchaseId, t],
   )
   const definitions = useMemo(
-    () => (canUpload ? [actions.uploadSigned, actions.openSigned] : [actions.openSigned]),
-    [actions, canUpload],
+    () => [...(canUpload ? [actions.uploadSigned] : []), ...(canDownload ? [actions.openSigned] : [])],
+    [actions, canDownload, canUpload],
   )
   usePublishCurrentRecordActions('vehicle_purchase', record, definitions, runContext, access, t('purchase.title'))
 
@@ -77,7 +79,7 @@ export function PurchaseContractSignedCopy({
         {canUpload ? (
           <RegistryActionButton action={actions.uploadSigned} record={record} runContext={runContext} access={access} loading={isPending} className="min-h-11" />
         ) : null}
-        {signed ? (
+        {signed && canDownload ? (
           <RegistryActionButton action={actions.openSigned} record={record} runContext={runContext} access={access} className="min-h-11" />
         ) : null}
       </div>

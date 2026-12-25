@@ -867,6 +867,7 @@
     "documents": "Übergebene Papiere",
     "create": "Vertrag erstellen",
     "created": "Vertrag erstellt",
+    "saveFailed": "Angaben nicht gespeichert",
     "createFailed": "Vertrag nicht erstellt",
     "loadFailed": "Vertrag nicht ladbar",
     "retry": "Erneut laden",

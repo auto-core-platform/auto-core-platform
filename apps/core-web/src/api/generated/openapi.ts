@@ -21713,14 +21713,14 @@ export interface components {
             signed_copy: components["schemas"]["VehiclePayableContractDto"] | null;
         };
         SavePurchaseContractDetailsDto: {
-            /** @enum {string} */
-            payment_way: "BANK_TRANSFER" | "CASH";
-            loan_open: boolean;
+            /** @enum {string|null} */
+            payment_way?: "BANK_TRANSFER" | "CASH" | null;
+            loan_open?: boolean | null;
             loan_bank?: string | null;
             loan_amount?: number | null;
             known_accidents?: string | null;
             known_defects?: string | null;
-            key_count: number;
+            key_count?: number | null;
             handed_over_documents?: string | null;
         };
         VehiclePayableRowDto: {
@@ -21779,9 +21779,9 @@ export interface components {
             outstanding: string;
         };
         VehiclePayableLoanDto: {
-            bank: string;
+            bank: string | null;
             /** @description Decimal string */
-            amount: string;
+            amount: string | null;
         };
         VehiclePayableDetailDto: {
             id: string;

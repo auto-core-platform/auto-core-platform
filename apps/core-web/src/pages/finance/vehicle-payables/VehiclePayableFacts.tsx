@@ -49,7 +49,10 @@ export function VehiclePayableLoanNote({ loan }: { loan: VehiclePayableDetail['o
     return (
         <Alert role="note">
             <AlertDescription>
-                {t('vehiclePayables.openLoan', { bank: loan.bank, amount: formatCurrency(Number(loan.amount)) })}
+                {t('vehiclePayables.openLoan', {
+                    bank: loan.bank ?? t('vehiclePayables.loanUnknown'),
+                    amount: loan.amount === null ? t('vehiclePayables.loanUnknown') : formatCurrency(Number(loan.amount)),
+                })}
             </AlertDescription>
         </Alert>
     )

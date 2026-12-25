@@ -2227,6 +2227,7 @@
     }
   },
   "vehiclePayables": {
+    "loanUnknown": "unknown",
     "openLoan": "Open loan: {{bank}}, {{amount}}. Settle it with the bank before paying out.",
     "type": "Vehicle purchase",
     "typeLabel": "Type of payable",

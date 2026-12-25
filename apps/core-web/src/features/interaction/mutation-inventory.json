@@ -23,6 +23,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehiclePurchase.contract.saveDetails",
+      "owningHook": "useSavePurchaseContractDetails",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The card keeps the typed answers; the server checks them for account numbers before they count as stored."
+    },
+    {
       "operationId": "vehiclePurchase.contract.create",
       "owningHook": "useCreatePurchaseContract",
       "sourceFile": "api/vehicle-purchase-contract.ts",

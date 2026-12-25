@@ -4,6 +4,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from './client'
+import { purchaseContractKey } from './vehicle-stock'
 import { vehiclePayableKeys } from './vehicle-payables'
 import type { components } from './generated/openapi'
 
@@ -12,7 +13,7 @@ export type SavePurchaseContractDetails = components['schemas']['SavePurchaseCon
 export type PurchaseContractText = components['schemas']['PurchaseContractTextDto']
 
 const keys = {
-  state: (purchaseId: string) => ['vehicle-purchase-contract', purchaseId] as const,
+  state: purchaseContractKey,
   text: () => ['vehicle-purchase-contract', 'text'] as const,
 }
 
@@ -34,18 +35,36 @@ export function usePurchaseContract(purchaseId: string, enabled = true) {
   })
 }
 
+async function putDetails(purchaseId: string, details: SavePurchaseContractDetails) {
+  const response = await fetchWithAuth(`${base(purchaseId)}/details`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(details),
+  })
+  return readJson<PurchaseContractState>(response, i18n.t('vehicleStock:purchaseContract.saveFailed'))
+}
+
+/** Stores the answers of the seller as they are filled in; a declared loan reaches the car's payable. */
+export function useSavePurchaseContractDetails() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['vehicle-purchase-contract', 'save-details'],
+    mutationFn: ({ purchaseId, details }: { purchaseId: string; details: SavePurchaseContractDetails }) =>
+      putDetails(purchaseId, details),
+    onSuccess: (state, { purchaseId }) => {
+      queryClient.setQueryData(keys.state(purchaseId), state)
+      void queryClient.invalidateQueries({ queryKey: vehiclePayableKeys.all })
+    },
+  })
+}
+
 /** Saves the declarations of the seller and prints the purchase as a new contract version. */
 export function useCreatePurchaseContract(purchaseId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['vehicle-purchase-contract', 'create'],
     mutationFn: async (details: SavePurchaseContractDetails) => {
-      const saved = await fetchWithAuth(`${base(purchaseId)}/details`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(details),
-      })
-      await readJson(saved, i18n.t('vehicleStock:purchaseContract.createFailed'))
+      await putDetails(purchaseId, details)
       return readJson<PurchaseContractState>(
         await fetchWithAuth(`${base(purchaseId)}/versions`, { method: 'POST' }),
         i18n.t('vehicleStock:purchaseContract.createFailed'),

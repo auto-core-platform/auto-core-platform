@@ -19,24 +19,29 @@ import { VehiclePayableContractDto } from '../../payables/dto/vehicle-payable.dt
 const trimToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
 
+/** Every answer may still be missing: the card saves while it is filled in. */
 export class SavePurchaseContractDetailsDto {
-  @ApiProperty({ enum: VehiclePurchasePaymentWay })
+  @ApiPropertyOptional({ enum: VehiclePurchasePaymentWay, nullable: true })
+  @IsOptional()
   @IsEnum(VehiclePurchasePaymentWay)
-  payment_way!: VehiclePurchasePaymentWay;
+  payment_way?: VehiclePurchasePaymentWay | null;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ type: Boolean, nullable: true })
+  @IsOptional()
   @IsBoolean()
-  loan_open!: boolean;
+  loan_open?: boolean | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: 100 })
-  @ValidateIf((dto: SavePurchaseContractDetailsDto) => dto.loan_open)
+  @ValidateIf((dto: SavePurchaseContractDetailsDto) => !!dto.loan_open)
+  @IsOptional()
   @Transform(trimToNull)
   @IsString()
   @MaxLength(100)
   loan_bank?: string | null;
 
   @ApiPropertyOptional({ type: Number, nullable: true })
-  @ValidateIf((dto: SavePurchaseContractDetailsDto) => dto.loan_open)
+  @ValidateIf((dto: SavePurchaseContractDetailsDto) => !!dto.loan_open)
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   @MaxVehiclePrice()
@@ -56,11 +61,17 @@ export class SavePurchaseContractDetailsDto {
   @MaxLength(2000)
   known_defects?: string | null;
 
-  @ApiProperty({ minimum: 0, maximum: 20 })
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 20,
+  })
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(20)
-  key_count!: number;
+  key_count?: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: 500 })
   @IsOptional()

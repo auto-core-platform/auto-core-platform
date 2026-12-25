@@ -253,8 +253,9 @@ export default function VehiclePurchasePage() {
     isDraft,
     !payload || Boolean(vinInStockId),
   )
-  const { leaveGuard, receiveSaved } = usePurchaseLeaveAndReceive({
+  const { leaveGuard, receiveSaved, flush, failureReason, declarations } = usePurchaseLeaveAndReceive({
     autosave,
+    purchase: existing,
     receive,
     complete: Boolean(payload),
     form,
@@ -463,10 +464,10 @@ export default function VehiclePurchasePage() {
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
       </div>
-      <PurchaseContractSection purchase={existing} settle={autosave.flush} />
+      <PurchaseContractSection purchase={existing} settle={flush} declarations={declarations} />
       <PurchaseLeaveDialog
         open={leaveGuard.dialogOpen}
-        reason={autosave.failureReason}
+        reason={failureReason}
         onCancel={leaveGuard.cancel}
         onDiscard={leaveGuard.discard}
       />
