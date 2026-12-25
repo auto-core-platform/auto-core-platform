@@ -1,0 +1,188 @@
+import { ConflictException, Injectable } from '@nestjs/common';
+import { PaymentMethod, PaymentStatus, Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  computeInvoiceBalance,
+  computeInvoiceCredit,
+  invoiceBalanceSelect,
+} from '../finance/receivables/invoice-balance.js';
+import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
+import type { VehicleSaleTradeInReturnBlockedCode } from './dto/vehicle-sale-reversal-status.dto.js';
+
+type Db = Prisma.TransactionClient | PrismaService;
+
+/** The sale facts the return of its trade-in car needs. */
+export type TradeInSale = {
+  trade_in_purchase_id: string | null;
+  invoice: { id: string } | null;
+};
+
+const RETURN_REASON = 'Trade-in returned with the sale take-back (AUT-4418)';
+
+const BLOCKED_MESSAGES: Record<VehicleSaleTradeInReturnBlockedCode, string> = {
+  VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED:
+    'The trade-in purchase is already cancelled.',
+  VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD:
+    'The trade-in vehicle was sold or has left stock.',
+  VEHICLE_PURCHASE_REVERSAL_IN_PREP:
+    'Finish the stock preparation of the trade-in vehicle first.',
+  VEHICLE_PURCHASE_REVERSAL_RESERVED:
+    'Release the reservation of the trade-in vehicle first.',
+  FISCAL_PERIOD_LOCKED: 'The period of the trade-in receipt is locked.',
+  VEHICLE_SALE_TRADE_IN_CREDIT_USED:
+    'The trade-in value was already paid out or offset.',
+};
+
+/**
+ * AUT-4418: what happens to the traded-in car when its sale is taken back. Keeping it changes nothing:
+ * the purchase stays and the full credit note leaves its value as customer credit. Returning it cancels
+ * the purchase and takes the trade-in part payment back, so the value is not owed as money as well.
+ */
+@Injectable()
+export class VehicleSaleTradeInReturnService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly purchases: VehiclePurchaseReversalService,
+  ) {}
+
+  /** The traded-in car as the take-back dialog shows it; null for a sale without trade-in. */
+  async describe(
+    db: Db,
+    sale: TradeInSale,
+    tenantId: string,
+    siteIds: string[],
+  ) {
+    if (!sale.trade_in_purchase_id) return null;
+    const purchase = await this.loadPurchase(db, sale, tenantId, siteIds);
+    const returnBlockedCode = await this.findBlock(
+      db,
+      sale,
+      purchase,
+      tenantId,
+    );
+    return {
+      vehicleLabel: `${purchase.year} ${purchase.make} ${purchase.model}`,
+      returnBlockedCode,
+    };
+  }
+
+  /**
+   * Gives the car back inside the take-back transaction. The returned work runs after the commit and
+   * takes a marketplace listing of the car down.
+   */
+  async returnCarTx(
+    tx: Prisma.TransactionClient,
+    sale: TradeInSale,
+    tenantId: string,
+    siteIds: string[],
+  ): Promise<() => Promise<void>> {
+    const purchase = await this.loadPurchase(tx, sale, tenantId, siteIds);
+    const blocked = await this.findBlock(tx, sale, purchase, tenantId);
+    if (blocked) {
+      throw new ConflictException({
+        code: blocked,
+        message: BLOCKED_MESSAGES[blocked],
+      });
+    }
+    await this.reversePartPayment(tx, sale, tenantId);
+    const stockCycle = await this.purchases.cancelTradeInTx(
+      tx,
+      purchase,
+      tenantId,
+      RETURN_REASON,
+    );
+    return async () => {
+      if (stockCycle) {
+        await this.purchases.deactivateListing(
+          tenantId,
+          purchase.id,
+          stockCycle,
+        );
+      }
+    };
+  }
+
+  private loadPurchase(
+    db: Db,
+    sale: TradeInSale,
+    tenantId: string,
+    siteIds: string[],
+  ) {
+    return db.vehiclePurchase.findFirstOrThrow({
+      where: {
+        id: sale.trade_in_purchase_id!,
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+      },
+      include: { vehicle: true },
+    });
+  }
+
+  private async findBlock(
+    db: Db,
+    sale: TradeInSale,
+    purchase: Awaited<
+      ReturnType<VehicleSaleTradeInReturnService['loadPurchase']>
+    >,
+    tenantId: string,
+  ): Promise<VehicleSaleTradeInReturnBlockedCode | null> {
+    const stockBlock = await this.purchases.findTradeInReturnBlock(
+      db,
+      purchase,
+      tenantId,
+    );
+    // The purchase rules never report `tradeIn` here: that rule belongs to the direct cancellation.
+    if (stockBlock) return stockBlock as VehicleSaleTradeInReturnBlockedCode;
+    return (await this.isCreditUsed(db, sale, tenantId))
+      ? 'VEHICLE_SALE_TRADE_IN_CREDIT_USED'
+      : null;
+  }
+
+  /** Whether part of the trade-in value already left the customer credit, so it cannot be taken back. */
+  private async isCreditUsed(
+    db: Db,
+    sale: TradeInSale,
+    tenantId: string,
+  ): Promise<boolean> {
+    if (!sale.invoice) return false;
+    const offset = await db.payment.findFirst({
+      where: {
+        tenant_id: tenantId,
+        invoice_id: sale.invoice.id,
+        method: PaymentMethod.TRADE_IN_OFFSET,
+        status: PaymentStatus.SETTLED,
+      },
+      select: { amount: true },
+    });
+    if (!offset) return false;
+    const invoice = await db.invoice.findFirstOrThrow({
+      where: { id: sale.invoice.id, tenant_id: tenantId },
+      select: invoiceBalanceSelect(tenantId),
+    });
+    return computeInvoiceCredit(computeInvoiceBalance(invoice)).lt(
+      offset.amount,
+    );
+  }
+
+  /** The payment journal shows the reversed part payment with its own counter line. */
+  private async reversePartPayment(
+    tx: Prisma.TransactionClient,
+    sale: TradeInSale,
+    tenantId: string,
+  ): Promise<void> {
+    if (!sale.invoice) return;
+    await tx.payment.updateMany({
+      where: {
+        tenant_id: tenantId,
+        invoice_id: sale.invoice.id,
+        method: PaymentMethod.TRADE_IN_OFFSET,
+        status: PaymentStatus.SETTLED,
+      },
+      data: {
+        status: PaymentStatus.REVERSED,
+        reversed_at: new Date(),
+        reversal_reason: RETURN_REASON,
+      },
+    });
+  }
+}

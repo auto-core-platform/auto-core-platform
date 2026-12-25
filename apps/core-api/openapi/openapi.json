@@ -19327,6 +19327,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseVehicleSaleDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -69078,6 +69088,30 @@
           "REVERSED"
         ]
       },
+      "VehicleSaleTradeInReturnDto": {
+        "type": "object",
+        "properties": {
+          "vehicleLabel": {
+            "type": "string"
+          },
+          "returnBlockedCode": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED",
+              "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
+              "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
+              "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "FISCAL_PERIOD_LOCKED",
+              "VEHICLE_SALE_TRADE_IN_CREDIT_USED"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "vehicleLabel",
+          "returnBlockedCode"
+        ]
+      },
       "VehicleSaleReversalStatusDto": {
         "type": "object",
         "properties": {
@@ -69105,11 +69139,19 @@
             "enum": [
               "VEHICLE_SALE_REVERSAL_NOT_INVOICED",
               "VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED",
-              "VEHICLE_SALE_REVERSAL_TRADE_IN",
               "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK",
               "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD"
             ],
             "nullable": true
+          },
+          "tradeIn": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleTradeInReturnDto"
+              }
+            ]
           }
         },
         "required": [
@@ -69118,8 +69160,23 @@
           "vehicleId",
           "status",
           "eligible",
-          "blockedCode"
+          "blockedCode",
+          "tradeIn"
         ]
+      },
+      "ReverseVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "trade_in": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "RETURN"
+            ],
+            "default": "KEEP",
+            "description": "What happens to the traded-in car; ignored without a trade-in (AUT-4418)."
+          }
+        }
       },
       "UpsertVehicleSaleTradeInDto": {
         "type": "object",

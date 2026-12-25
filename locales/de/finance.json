@@ -337,9 +337,22 @@
           "failed": "Rücknahme fehlgeschlagen."
         },
         "blocked": {
-          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Mit Inzahlungnahme nicht automatisch möglich. Inzahlungnahme zuerst klären.",
           "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Kein Händlerbestand oder Einstandswert fehlt.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer."
+        },
+        "tradeIn": {
+          "legend": "Inzahlungnahme: {{vehicle}}",
+          "keep": "Behalten",
+          "return": "Zurückgeben",
+          "hintLabel": "Folgen der Rücknahme",
+          "hint": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Behalten: Der Ankauf bleibt, sein Wert ist Guthaben des Kunden. Zurückgeben: Der Ankauf wird storniert und das Fahrzeug gehört wieder dem Kunden.",
+          "blocked": {
+            "sold": "Bereits verkauft oder nicht mehr im Bestand.",
+            "inPrep": "Zuerst die Aufbereitung abschließen.",
+            "reserved": "Zuerst die Reservierung aufheben.",
+            "periodLocked": "Die Periode des Ankaufs ist gesperrt.",
+            "creditUsed": "Guthaben schon ausgezahlt oder verrechnet."
+          }
         }
       },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",

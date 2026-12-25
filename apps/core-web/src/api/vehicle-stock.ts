@@ -935,6 +935,9 @@ export function useUpdateVehicleSale() {
 
 export type VehicleSaleReversalStatus = components['schemas']['VehicleSaleReversalStatusDto']
 
+/** What happens to the traded-in car when a sale is taken back (AUT-4418). */
+export type VehicleSaleTradeInChoice = NonNullable<components['schemas']['ReverseVehicleSaleDto']['trade_in']>
+
 /** Whether a sale may be taken back into stock after a full credit note (AUT-2946). */
 export function useVehicleSaleReversal(saleId: string | null | undefined, enabled = true) {
   return useQuery<VehicleSaleReversalStatus>({
@@ -952,8 +955,12 @@ export function useReverseVehicleSale() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'reverse'],
-    mutationFn: async (id: string) => {
-      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/reverse`, { method: 'POST' })
+    mutationFn: async ({ id, tradeIn }: { id: string; tradeIn?: VehicleSaleTradeInChoice }) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trade_in: tradeIn }),
+      })
       if (!response.ok) await throwHttpError(response)
       return response.json() as Promise<VehicleSaleReversalStatus>
     },

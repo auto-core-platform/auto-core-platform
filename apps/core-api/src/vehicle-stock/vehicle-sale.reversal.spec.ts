@@ -17,7 +17,6 @@ const eligibleFacts = (
 ): VehicleSaleReversalFacts => ({
   status: VehicleSaleStatus.INVOICED,
   customer_id: 'buyer',
-  trade_in_purchase_id: null,
   inventory_role_snapshot: VehicleInventoryRole.USED,
   cost_basis_snapshot: dec('15000.00'),
   invoiceTotalNet: dec('1000.00'),
@@ -69,12 +68,6 @@ describe('findReversalBlock (AUT-2946)', () => {
       );
     },
   );
-
-  it('blocks a sale with a trade-in (decision: clean up the trade-in first)', () => {
-    expect(
-      findReversalBlock(eligibleFacts({ trade_in_purchase_id: 'purchase-1' })),
-    ).toBe(VEHICLE_SALE_REVERSAL_BLOCKED.tradeIn);
-  });
 
   it.each([VehicleInventoryRole.NEW, VehicleInventoryRole.DEMO])(
     'AUT-3579: a sold %s car can be taken back',

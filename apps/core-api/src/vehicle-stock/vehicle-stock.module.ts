@@ -26,6 +26,7 @@ import { VehicleSaleController } from './vehicle-sale.controller.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
+import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
 import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
@@ -79,6 +80,7 @@ import {
     VehicleSaleFinalizeService,
     VehicleSaleTradeInService,
     VehicleSaleReversalService,
+    VehicleSaleTradeInReturnService,
     KaufvertragPdfRenderer,
     KaufvertragPdfSnapshotService,
     KaufvertragPdfArchiveService,

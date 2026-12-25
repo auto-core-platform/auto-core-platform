@@ -337,9 +337,22 @@
           "failed": "Taking the vehicle back failed."
         },
         "blocked": {
-          "VEHICLE_SALE_REVERSAL_TRADE_IN": "Not automatic with a trade-in. Settle the trade-in first.",
           "VEHICLE_SALE_REVERSAL_NOT_MARGIN_STOCK": "Not dealer stock, or the cost basis is missing.",
           "VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD": "The vehicle no longer belongs to the buyer."
+        },
+        "tradeIn": {
+          "legend": "Trade-in: {{vehicle}}",
+          "keep": "Keep",
+          "return": "Return",
+          "hintLabel": "What the take-back does",
+          "hint": "The sale is treated as unwound and the warranty ends. Keep: the purchase stays and its value is customer credit. Return: the purchase is cancelled and the car belongs to the customer again.",
+          "blocked": {
+            "sold": "Already sold or no longer in stock.",
+            "inPrep": "Finish the preparation first.",
+            "reserved": "Release the reservation first.",
+            "periodLocked": "The period of the purchase is locked.",
+            "creditUsed": "Credit already paid out or offset."
+          }
         }
       },
       "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
