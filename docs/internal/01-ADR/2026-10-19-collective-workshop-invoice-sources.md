@@ -34,7 +34,7 @@ Sales-order and vehicle-sale source uniqueness, legacy snapshot restrictions, fi
 
 ## Amendment 2026-12-25: Collective Invoice for Counter Sales
 
-Accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); not implemented. Contract: [collective invoice for counter sales](../02-Feature-Specs/Finance/counter-sales-collective-invoice.md).
+Accepted for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); not implemented. Contract: [collective invoice for counter sales](../02-Feature-Specs/Finance/counter-sales-collective-invoice.md).
 
 This record kept the rule "one invoice per sales order". Business customers who fetch parts daily need one invoice per month, so a second collective origin is allowed:
 
@@ -42,7 +42,7 @@ This record kept the rule "one invoice per sales order". Business customers who 
 2. **Stock leaves at handover**, with the delivery note. The collective invoice books no stock. A sales order without a delivery note keeps today's path: one order, one invoice, stock booked when the invoice is finalized.
 3. **A delivery line is billed once.** The database allows one active link between a delivery line and an invoice. A delivered order cannot use the normal invoice path.
 4. **VAT is calculated once per VAT rate** on the sum of the net amounts fixed at handover. Decision 3 above (adding approved VAT cents) stays valid for workshop allocations only.
-5. **New billing after a billing error.** A credit note over the whole remaining amount with the reason "billing error, goods stay with the customer" opens the delivery lines again in the same transaction, without quantities already credited for returned goods. It allows no stock return. Reversing it takes the lines back, and is refused once a line is billed again or goods were returned. This is an exception to decision 2 above, for counter deliveries only. A credit note for returned goods never opens a line.
+5. **New billing after a billing error.** A credit note over the whole remaining amount with the reason "billing error, goods stay with the customer" opens the delivery lines again in the same transaction, without quantities already credited for returned goods. It allows no stock return. Reversing it takes the lines back, and is refused once a line is billed again or goods were returned. This is an exception to decision 2 and to the ban on source reopening in decision 5 above, for counter deliveries only. A credit note for returned goods never opens a line.
 6. **One site, legal entity, recipient and calendar month per invoice.** Number series, credits per original invoice and commit per invoice are unchanged.
 
 The workshop origin keeps all its own rules and its own flag. Neither origin waits for the other; the one built first creates the shared base (origin field, snapshot v3, readers that know the origin).

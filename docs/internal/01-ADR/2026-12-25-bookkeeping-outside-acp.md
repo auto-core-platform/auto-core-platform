@@ -16,7 +16,7 @@ tags:
 
 ## Status
 
-**Accepted** for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); not implemented.
+**Accepted** for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); not implemented.
 
 This record sets the border between ACP and the accounting program. It extends the export contract of [ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md). No schema or runtime change ships with it.
 
@@ -134,6 +134,8 @@ A booking per stock movement was considered. It gives thousands of lines without
 
 Cars are few and expensive, so ACP exports each event with the vehicle number: purchase, preparation cost, depreciation, and the cost at the sale. The balance of the car stock account is then the sum of the cars in stock.
 
+**Parts used to prepare a stock car must not count twice.** `WORKSHOP_COST` contains the cost of these parts, and the same parts also lower the stock value in the monthly entry for parts. The contra account of the preparation cost must therefore take the part cost out of the expense again. The accounts are open for the tax adviser (point 8 [below](#open-points-for-the-tax-adviser)) and must be fixed before steps 5 and 6 are built.
+
 ### Money: a booking file instead of a list
 
 Payments are exported against the customer or supplier account and a bank or transit account, with the invoice number as reference. Cash discount from a supplier corrects expense and input VAT. **One event has one way:** if the accounting program imports the bank statement and assigns the payments itself, the bank payment export is switched off for this company.
@@ -213,17 +215,17 @@ In this order. Each step is its own issue.
 
 | Step | Ticket title | Needs | Existing issue |
 |---|---|---|---|
-| 1 | Accounting export: show every event that is not exported, also stock corrections without a cost | – | – |
-| 2 | Accounting export: period of supply per company (slice 7 of the counter sales spec) | – | – |
-| 3 | Accounting export: customer bank payments, refunds and offsets as bookings | 1 | AUT-2925 for payments without an invoice |
-| 4 | Accounting export: supplier payments with cash discount and offsets | 1, AUT-4457 | – |
-| 5 | Accounting export: monthly stock change for parts | 1, AUT-3146 | AUT-4516 for own use |
-| 6 | Accounting export: preparation cost and cost at the sale for stock cars | AUT-4417 | AUT-3589, AUT-4363 |
-| 7 | Month end: compare ACP with the ledger | 3 to 6 | AUT-370, to be extended |
-| 8 | Accounting export: internal orders | 5, AUT-4379 | – |
+| 1 | Accounting export: show every event that is not exported, also stock corrections without a cost | – | AUT-4527 |
+| 2 | Accounting export: period of supply per company (slice 7 of the counter sales spec) | – | AUT-4535 |
+| 3 | Accounting export: customer bank payments, refunds and offsets as bookings | 1 | AUT-4531; AUT-2925 for payments without an invoice |
+| 4 | Accounting export: supplier payments with cash discount and offsets | 1, AUT-4457 | AUT-4532 |
+| 5 | Accounting export: monthly stock change for parts | 1, AUT-3146 | AUT-4533; AUT-4516 for own use |
+| 6 | Accounting export: preparation cost and cost at the sale for stock cars | AUT-4417 | AUT-4528; AUT-3589, AUT-4363 |
+| 7 | Month end: compare ACP with the ledger | 3 to 6 | AUT-4539; AUT-370 |
+| 8 | Accounting export: internal orders | 5, AUT-4379 | AUT-4536 |
 | 9 | Accounting export: bad debts with VAT correction | AUT-4237 | AUT-4237, to be extended |
-| 10 | Manufacturer support as a receivable, with payment and export | 3, AUT-4487 | – |
-| 11 | Accounting export RZL and BMD: margin scheme; BMD also supplier invoices | approval by the tax office; when a dealership needs it | AUT-3330 for 0 % |
+| 10 | Manufacturer support as a receivable, with payment and export | 3, AUT-4487 | AUT-4557 |
+| 11 | Accounting export RZL and BMD: margin scheme; BMD also supplier invoices | approval by the tax office; when a dealership needs it | AUT-4529; AUT-3330 for 0 % |
 
 ## Validation
 
@@ -252,6 +254,7 @@ To be added to AUT-4493:
 5. Which account and VAT treatment does manufacturer support get?
 6. Are internal orders booked at all, and if yes at cost?
 7. On which account does own use of parts go, and is the monthly stock entry reduced by it as described?
+8. Against which account is the preparation cost of a stock car booked, so that its parts are not counted both as parts expense and as car value?
 
 ## Pragmatic Enforcer Analysis
 
@@ -273,4 +276,4 @@ To be added to AUT-4493:
 
 | Field | Value |
 |-------|-------|
-| Issues | AUT-370 (month end), AUT-4273 (test import), AUT-4493 (tax adviser); issues for the missing exports are not created yet |
+| Issues | AUT-370 (month end), AUT-4273 (test import), AUT-4493 (tax adviser); the missing exports are in the table under [Implementation Strategy](#implementation-strategy) |

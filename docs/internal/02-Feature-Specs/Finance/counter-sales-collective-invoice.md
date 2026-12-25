@@ -28,7 +28,7 @@ This covers parts sales orders only. The collective invoice for workshop orders 
 
 ## Decisions
 
-Decided by Claude for the Product Owner, 2026-12-25.
+Decided by Claude for the Product Owner, 2026-12-25. The Product Owner confirmed the monthly collective invoice per customer, site and month on the same day; the details below were not confirmed one by one.
 
 | No. | Decision |
 |---|---|
@@ -59,7 +59,7 @@ Details that follow from these decisions:
 | Finalizing an invoice also books the stock out (`SALE_ISSUE`) | `apps/core-api/src/sales/invoice-finalization.service.ts`, `sales/helpers/invoice-inventory.helpers.ts` | Handover needs its own booking. The collective invoice must not book stock again. |
 | One invoice per sales order | `Invoice` unique on `(tenant_id, sales_order_id)` in `apps/core-api/prisma/schema.prisma` | The collective invoice needs its own origin and link table. |
 | Issuing needs a direct source document | `apps/core-api/src/invoices/invoice-snapshot-commit.service.ts`, `invoice-ownership.resolver.ts` | Ownership and locks must also work from deliveries. |
-| Accounting cannot issue invoices or edit customers | `apps/core-api/src/permissions/operation-helpers.ts` | New permissions, see [Roles](#roles). |
+| Accounting cannot issue invoices. Of the customer it can change only the payment terms (`customer.payment_terms.update`), not the other fields | `apps/core-api/src/permissions/operation-helpers.ts`, `operation-table.sales.ts` | New permissions, see [Roles](#roles). |
 | "Abzurechnen" lists completed orders without an invoice | `apps/core-api/src/sales/invoice-backlog.service.ts` | Gets a part for unbilled deliveries. |
 | Cancelling, editing and picking only stop for `CANCELLED`, `INVOICED` or an existing invoice | `sales/sales-order/sales-order.service.ts`, `sales/helpers/sales-order-update.helpers.ts`, `sales/sales-order/sales-pick.service.ts` | A delivered order would be open to all three. See [Order state](#order-state). |
 | Credit notes lock the original invoice first, then the site | `credit-notes/credit-notes.service.ts`, `credit-note-reversal.service.ts` | For this origin the order must change. See [Lock order](#lock-order). |
@@ -179,7 +179,7 @@ One invoice can hold at most 500 deliveries and 5,000 lines, the limits of the f
 | See unbilled deliveries | yes | yes | yes | no |
 | Preview and issue | yes | yes | no | no |
 
-Two new operations are needed: one for this customer field and one for issuing a collective invoice. Accounting does not get the general right to edit customers or issue other invoices. Site access applies everywhere. Credit notes keep their roles (ADR-0047).
+Two new operations are needed: one for this customer field and one for issuing a collective invoice. The first follows the pattern of `customer.payment_terms.update`, which has the same roles. It stays a separate operation, because it decides how a customer is billed and not when the customer pays. Accounting does not get the general right to edit customers or issue other invoices. Site access applies everywhere. Credit notes keep their roles (ADR-0047).
 
 ## Edge Cases
 
@@ -342,9 +342,15 @@ Left out of version 1 to keep it simple:
 
 | Slice | Issue |
 |---|---|
-| 1 to 7 | not created yet |
-| 8 | AUT-4520, AUT-370 (existing, to be extended) |
-| 9 | not created yet; own issue next to AUT-4297 |
+| 1 | AUT-4526 |
+| 2 | AUT-4530 |
+| 3 | AUT-4534 |
+| 4 | AUT-4537 |
+| 5 | AUT-4540 |
+| 6 | AUT-4541 |
+| 7 | AUT-4535 |
+| 8 | AUT-4538; related: AUT-4520, AUT-370 |
+| 9 | AUT-4542, next to AUT-4297 |
 | Needed before | AUT-3371, AUT-3373, AUT-4437 |
 | Tax adviser | AUT-4493 |
 | Workshop collective invoice | AUT-652 |
