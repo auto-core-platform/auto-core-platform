@@ -196,18 +196,11 @@ export class VehicleSaleTradeInService {
         throw new ConflictException(SALE_CHANGED_MESSAGE);
       }
 
-      const deleted = await tx.vehiclePurchase.deleteMany({
-        where: {
-          id: existing.id,
-          tenant_id: tenantId,
-          site_id: siteId,
-          acquisition_kind: VehicleAcquisitionKind.TRADE_IN,
-          status: VehiclePurchaseStatus.DRAFT,
-        },
+      await deleteDraftTradeInPurchase(tx, {
+        id: existing.id,
+        tenantId,
+        siteId,
       });
-      if (deleted.count !== 1) {
-        throw new ConflictException(TRADE_IN_CHANGED_MESSAGE);
-      }
 
       await this.recordAudit(tx, tenantId, saleId, {
         before: tradeInAuditSnapshot(existing),
@@ -310,6 +303,25 @@ export class VehicleSaleTradeInService {
   }
 }
 
+/** Deletes the trade-in purchase of a draft sale; the sale must be unlinked first. */
+export async function deleteDraftTradeInPurchase(
+  tx: Prisma.TransactionClient,
+  scope: { id: string; tenantId: string; siteId: string },
+): Promise<void> {
+  const deleted = await tx.vehiclePurchase.deleteMany({
+    where: {
+      id: scope.id,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      acquisition_kind: VehicleAcquisitionKind.TRADE_IN,
+      status: VehiclePurchaseStatus.DRAFT,
+    },
+  });
+  if (deleted.count !== 1) {
+    throw new ConflictException(TRADE_IN_CHANGED_MESSAGE);
+  }
+}
+
 function buildTradeInIdentity(
   dto: UpsertVehicleSaleTradeInDto,
   allowance: Prisma.Decimal,
@@ -327,7 +339,7 @@ function buildTradeInIdentity(
   };
 }
 
-function tradeInAuditSnapshot(purchase: {
+export function tradeInAuditSnapshot(purchase: {
   id: string;
   purchase_number: string;
   status: VehiclePurchaseStatus;

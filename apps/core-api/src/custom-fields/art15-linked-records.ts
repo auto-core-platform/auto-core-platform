@@ -288,6 +288,8 @@ function fetchVehicleSales({ prisma, tenantId, customerId, siteIds }: Scope) {
       garantie_months: true,
       garantie_terms: true,
       trade_in_purchase_id: true,
+      cancel_reason: true,
+      cancelled_at: true,
       createdAt: true,
       follow_up_entries: { where: { tenant_id: tenantId }, ...FOLLOW_UPS },
     },

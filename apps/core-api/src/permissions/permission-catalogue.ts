@@ -838,6 +838,7 @@ const DEFINITIONS = [
     'Reverse received vehicle purchase',
   ],
   ['vehicle_purchase.update', 'Fahrzeugankauf ändern', 'Edit vehicle purchase'],
+  ['vehicle_sale.cancel', 'Fahrzeugverkauf stornieren', 'Cancel vehicle sale'],
   [
     'vehicle_sale.contract.generate',
     'Kaufvertrag-PDF erzeugen',

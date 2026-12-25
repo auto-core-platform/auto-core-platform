@@ -1,0 +1,225 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AuditLogAction,
+  Prisma,
+  VehicleSaleStatus,
+  VehicleStockStatus,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { RequestContextService } from '../common/services/request-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  assertPersistedSiteId,
+  lockSitesAndAssertActive,
+} from '../site/document-retarget.helpers.js';
+import { AuditService } from '../audit/audit.service.js';
+import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
+import { VehicleSaleService } from './vehicle-sale.service.js';
+import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
+import { findAuditActorId } from './vehicle-sale.audit.js';
+import {
+  deleteDraftTradeInPurchase,
+  tradeInAuditSnapshot,
+} from './vehicle-sale-trade-in.service.js';
+import {
+  reservationAuditParams,
+  reservationColumns,
+  reservationSnapshot,
+} from './vehicle-reservation.js';
+
+export const VEHICLE_SALE_NOT_DRAFT = 'VEHICLE_SALE_NOT_DRAFT';
+
+type CancelScope = {
+  tenantId: string;
+  siteId: string;
+  actorUserId: string | undefined;
+};
+
+type DraftSale = {
+  id: string;
+  vehicle_id: string;
+  customer_id: string;
+  trade_in_purchase_id: string | null;
+};
+
+/**
+ * Cancels a DRAFT vehicle sale (AUT-4543). In one transaction the buyer's reservation ends and the
+ * draft trade-in is removed. A stored contract PDF and open internal orders on the car stay.
+ */
+@Injectable()
+export class VehicleSaleCancelService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+    private readonly sales: VehicleSaleService,
+    private readonly auditService: AuditService,
+    private readonly requestContext: RequestContextService,
+  ) {}
+
+  async cancel(id: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const sale = await this.findDraftSale(tenantId, id);
+    const siteId = assertPersistedSiteId(
+      sale.site_id,
+      'Vehicle sale site ownership is required',
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+      const actorUserId = await findAuditActorId(
+        tx,
+        this.tenantContext,
+        tenantId,
+      );
+      const scope = { tenantId, siteId, actorUserId };
+      // The sale row first, as at finalize: a save or an invoice cannot slip in between.
+      await this.markCancelled(tx, scope, sale, reason);
+      const tradeIn = await this.removeTradeIn(tx, scope, sale);
+      await this.releaseReservation(tx, scope, sale);
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'VehicleSale',
+          entityId: sale.id,
+          action: AuditLogAction.UPDATE,
+          actorUserId,
+          source: this.requestContext.getSource() ?? 'API',
+          before: { status: VehicleSaleStatus.DRAFT, trade_in: tradeIn },
+          after: { status: VehicleSaleStatus.CANCELLED, trade_in: null },
+          diff: { status: VehicleSaleStatus.CANCELLED, cancel_reason: reason },
+        },
+        tx,
+      );
+    });
+
+    return this.sales.findOne(id);
+  }
+
+  private async findDraftSale(tenantId: string, id: string) {
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const sale = await this.prisma.vehicleSale.findFirst({
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: { in: authorizedSiteIds },
+        vehicle: {
+          is: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
+        },
+      },
+    });
+    if (!sale) {
+      throw new NotFoundException(`Vehicle sale ${id} not found`);
+    }
+    if (sale.status !== VehicleSaleStatus.DRAFT) {
+      throw new ConflictException({
+        code: VEHICLE_SALE_NOT_DRAFT,
+        message: 'Only a draft sale can be cancelled.',
+      });
+    }
+    return sale;
+  }
+
+  private async markCancelled(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId }: CancelScope,
+    sale: DraftSale,
+    reason: string,
+  ): Promise<void> {
+    const cancelled = await tx.vehicleSale.updateMany({
+      where: {
+        id: sale.id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: VehicleSaleStatus.DRAFT,
+        // Buyer and trade-in decide what is released, so they must still be the ones read.
+        customer_id: sale.customer_id,
+        trade_in_purchase_id: sale.trade_in_purchase_id,
+      },
+      data: {
+        status: VehicleSaleStatus.CANCELLED,
+        cancel_reason: reason,
+        cancelled_at: new Date(),
+        trade_in_purchase_id: null,
+      },
+    });
+    if (cancelled.count !== 1) {
+      throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+    }
+  }
+
+  /** Returns what the removed trade-in was, for the audit log. */
+  private async removeTradeIn(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId }: CancelScope,
+    sale: DraftSale,
+  ): Promise<Record<string, unknown> | null> {
+    const id = sale.trade_in_purchase_id;
+    if (!id) return null;
+    const purchase = await tx.vehiclePurchase.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+    });
+    await deleteDraftTradeInPurchase(tx, { id, tenantId, siteId });
+    return purchase ? tradeInAuditSnapshot(purchase) : null;
+  }
+
+  /** Ends the reservation for this buyer only; the journal keeps its deposit amount. */
+  private async releaseReservation(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId, actorUserId }: CancelScope,
+    sale: DraftSale,
+  ): Promise<void> {
+    const reserved = await tx.vehicle.findFirst({
+      where: {
+        id: sale.vehicle_id,
+        tenant_id: tenantId,
+        reserved_for_customer_id: sale.customer_id,
+      },
+    });
+    if (!reserved) return;
+    const data = {
+      ...reservationColumns(null, {}, actorUserId, new Date()),
+      reserved_for_customer_id: null,
+      // A car in preparation keeps that status; only "reserved" goes back to "in stock".
+      ...(reserved.stock_status === VehicleStockStatus.RESERVED
+        ? { stock_status: VehicleStockStatus.IN_STOCK }
+        : {}),
+    };
+    const released = await tx.vehicle.updateMany({
+      where: {
+        id: reserved.id,
+        tenant_id: tenantId,
+        reserved_for_customer_id: sale.customer_id,
+        stock_status: reserved.stock_status,
+      },
+      data,
+    });
+    if (released.count !== 1) {
+      throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+    }
+    await this.auditService.recordTenantMutation(
+      reservationAuditParams(
+        reserved.id,
+        'RESERVATION_RELEASED',
+        reservationSnapshot(reserved),
+        reservationSnapshot({
+          reserved_for_customer_id: null,
+          reserved_until: null,
+          reservation_note: null,
+        }),
+        actorUserId,
+        reserved.reservation_note !== null,
+      ),
+      tx,
+    );
+    await syncVehicleListingContentHashWhenStockCycleExists(tx, {
+      tenantId,
+      siteId,
+      vehicleId: reserved.id,
+    });
+  }
+}

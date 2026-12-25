@@ -6074,6 +6074,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/reversal": {
         parameters: {
             query?: never;
@@ -21809,6 +21825,10 @@ export interface components {
         FinalizeVehicleSaleDto: {
             /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
             confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
+        };
+        CancelVehicleSaleDto: {
+            /** @description Why the sale draft is cancelled (mandatory). */
+            reason: string;
         };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
@@ -41311,6 +41331,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FinalizeVehicleSaleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleSaleDto"];
             };
         };
         responses: {

@@ -302,6 +302,21 @@
     "totalsLine_other": "{{count}} sales · Gross margin {{margin}} · Net {{net}}"
   },
   "sale": {
+    "cancel": {
+      "action": "Cancel sale",
+      "title": "Cancel sale {{saleNumber}}",
+      "hintLabel": "Effects of cancelling",
+      "effect": "The buyer's reservation ends and the trade-in is removed. The contract and internal orders stay. This is final.",
+      "deposit": "Deposit {{amount}}: settle its return separately.",
+      "reasonLabel": "Reason",
+      "finalizeBlocked": "Sale is cancelled",
+      "reasonRequired": "Enter a reason",
+      "back": "Back",
+      "submit": "Cancel sale",
+      "done": "Sale cancelled",
+      "failed": "Cancelling failed",
+      "notice": "Cancelled on {{date}}: {{reason}}"
+    },
     "title": "Vehicle sale",
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",

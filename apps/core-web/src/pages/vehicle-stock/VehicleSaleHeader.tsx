@@ -106,9 +106,10 @@ export function VehicleSaleTitle({
 /** The one line under the disabled invoice button: the running loan, buyer block, missing purchase price, tax type. */
 function finalizeBlockReason(
   t: TFunction<'vehicleStock'>,
-  isDraft: boolean,
+  { isDraft, isCancelled }: { isDraft: boolean; isCancelled: boolean },
   { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock }: FinalizeBlockers,
 ) {
+  if (isCancelled) return t('sale.cancel.finalizeBlocked')
   if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
@@ -173,7 +174,9 @@ export function VehicleSaleActions({
   blockers,
   onDownload,
   onFinalize,
+  onCancel,
 }: {
+  onCancel: () => void
   blockers: FinalizeBlockers
   saleId: string
   saveStatus: SaveStatus
@@ -200,11 +203,11 @@ export function VehicleSaleActions({
     blockers,
   })
   const runContext = useMemo(
-    () => ({ navigate, onDownload, onFinalize }),
-    [navigate, onDownload, onFinalize],
+    () => ({ navigate, onDownload, onFinalize, onCancel }),
+    [navigate, onDownload, onFinalize, onCancel],
   )
   const reasonId = useId()
-  const reason = finalizeBlockReason(t, isDraft, blockers)
+  const reason = finalizeBlockReason(t, { isDraft, isCancelled }, blockers)
   return (
     <div className="flex flex-wrap items-start gap-3">
       <SaveStatusLabel status={saveStatus} />
@@ -219,6 +222,17 @@ export function VehicleSaleActions({
           className="max-sm:min-h-11"
         />
       </CapabilityGate>
+      {isDraft && saleId ? (
+        <RegistryActionButton
+          action={saleActions.cancel}
+          record={record}
+          runContext={runContext}
+          access={access}
+          variant="outline"
+          whenUnavailable="disable"
+          className="max-sm:min-h-11"
+        />
+      ) : null}
       {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
       <div className="flex flex-col items-start gap-1 sm:items-end">
         <RegistryActionButton

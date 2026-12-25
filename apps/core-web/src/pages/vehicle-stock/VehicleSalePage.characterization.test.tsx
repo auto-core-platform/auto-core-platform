@@ -679,6 +679,18 @@ describe('VehicleSalePage after the draft', () => {
 
     expect(screen.getByRole('button', { name: sale.downloadKaufvertrag })).toBeDisabled()
     expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toBeDisabled()
+    expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toHaveAccessibleDescription(sale.cancel.finalizeBlocked)
+    expect(screen.queryByRole('button', { name: sale.cancel.action })).not.toBeInTheDocument()
+  })
+
+  it('opens the cancel dialog from the header of a draft sale', () => {
+    asMock(vehicleStockApi.useCancelVehicleSale).mockReturnValue({ mutateAsync: vi.fn() })
+    renderSalePage()
+
+    fireEvent.click(screen.getByRole('button', { name: sale.cancel.action }))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: sale.cancel.submit })).toBeDisabled()
   })
 })
 

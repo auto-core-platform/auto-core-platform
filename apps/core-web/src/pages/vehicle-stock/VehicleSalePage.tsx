@@ -41,6 +41,7 @@ import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
+import { VehicleSaleCancellation } from './VehicleSaleCancellation'
 import {
   VehicleSaleDepositNotice,
   VehicleSaleNovaPreview,
@@ -96,7 +97,9 @@ function useVehicleSaleRegistryActions({
   vehicleOnLoan,
   onDownload,
   onFinalize,
+  onCancel,
 }: {
+  onCancel: () => void
   purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
   taxBlocked: boolean
@@ -138,15 +141,16 @@ function useVehicleSaleRegistryActions({
     }),
     [buyerBlocked, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
-  const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
+  const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize, onCancel }), [navigate, onDownload, onFinalize, onCancel])
   const publishedActions = useMemo(() => {
     if (!saleId) return []
     return [
       saleActions.back,
       ...(canDownloadKaufvertrag ? [saleActions.downloadKaufvertrag] : []),
       saleActions.finalize,
+      saleActions.cancel,
     ]
-  }, [canDownloadKaufvertrag, saleActions.back, saleActions.downloadKaufvertrag, saleActions.finalize, saleId])
+  }, [canDownloadKaufvertrag, saleActions.back, saleActions.cancel, saleActions.downloadKaufvertrag, saleActions.finalize, saleId])
   usePublishCurrentRecordActions(
     'vehicle_sale',
     saleRecord,
@@ -200,10 +204,19 @@ export default function VehicleSalePage() {
   const { id = 'new' } = useParams()
   const [reload, setReload] = useState<{ count: number; saleId: string | null }>({ count: 0, saleId: null })
   const onReloaded = useCallback((saleId: string) => setReload(({ count }) => ({ count: count + 1, saleId })), [])
-  return <VehicleSaleView key={reload.count} saleChanged={reload.saleId === id} onReloaded={onReloaded} />
+  const onRefresh = useCallback(() => setReload(({ count }) => ({ count: count + 1, saleId: null })), [])
+  return <VehicleSaleView key={reload.count} saleChanged={reload.saleId === id} onReloaded={onReloaded} onRefresh={onRefresh} />
 }
 
-function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; onReloaded: (saleId: string) => void }) {
+function VehicleSaleView({
+  saleChanged,
+  onReloaded,
+  onRefresh,
+}: {
+  saleChanged: boolean
+  onReloaded: (saleId: string) => void
+  onRefresh: () => void
+}) {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
@@ -231,6 +244,8 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
   const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const onCancel = useCallback(() => setCancelOpen(true), [])
   const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, reloadSale, onReloaded })
   const deposit = saleDeposit({
     sale: existing,
@@ -260,6 +275,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
     vehicleOnLoan: loan.onLoan !== null,
     onDownload,
     onFinalize,
+    onCancel,
   })
 
   const handleCustomerChange = (nextCustomer: Customer | null) => {
@@ -287,8 +303,18 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
           }}
           onDownload={onDownload}
           onFinalize={onFinalize}
+          onCancel={onCancel}
         />
       </div>
+
+      <VehicleSaleCancellation
+        sale={existing}
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        draft={draft}
+        tradeInRef={tradeInRef}
+        onReload={onRefresh}
+      />
 
       <SaleChangedNotice show={saleChanged} />
       <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />

@@ -19574,6 +19574,39 @@
         ]
       }
     },
+    "/api/vehicle-sales/{id}/cancel": {
+      "post": {
+        "operationId": "VehicleSaleController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleSaleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
     "/api/vehicle-sales/{id}/reversal": {
       "get": {
         "operationId": "VehicleSaleController_getReversalStatus",
@@ -70010,6 +70043,19 @@
             ]
           }
         }
+      },
+      "CancelVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the sale draft is cancelled (mandatory).",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "VehicleSaleStatus": {
         "type": "string",
