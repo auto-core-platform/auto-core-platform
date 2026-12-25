@@ -302,6 +302,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.eInvoiceDispatch.deleteMany(),
   },
   {
+    table: 'e_invoice_artifacts',
+    clean: (p) => p.eInvoiceArtifact.deleteMany(),
+  },
+  {
     table: 'e_invoice_validations',
     clean: (p) => p.eInvoiceValidation.deleteMany(),
   },
