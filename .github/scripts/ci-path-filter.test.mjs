@@ -107,7 +107,7 @@ test('golden-tag guard, flaky test guards and the full UI workflow count as fron
 })
 
 test('UI smoke runs the full suite outside pull requests, on more shards in the merge queue', () => {
-  for (const [eventName, shards] of [['merge_group', 20], ['push', 6], ['workflow_dispatch', 6]]) {
+  for (const [eventName, shards] of [['merge_group', 17], ['push', 6], ['workflow_dispatch', 6]]) {
     assert.deepEqual(planUiSmoke(eventName, ['apps/core-web/e2e/a.spec.ts']), {
       ui_smoke_mode: 'full',
       ui_smoke_shards: JSON.stringify(Array.from({ length: shards }, (_, index) => index + 1)),
