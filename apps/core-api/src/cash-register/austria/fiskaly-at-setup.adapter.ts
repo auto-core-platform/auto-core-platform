@@ -37,7 +37,18 @@ type Body = Record<string, unknown>;
 
 type ManagementAccount = AtAccountCredentials & { organizationId: string };
 
+type ManagementCall = (
+  method: string,
+  path: string,
+  body?: Body,
+) => Promise<FiskalyHttpResponse>;
+
 const PAGE_SIZE = 100;
+
+const REGISTER_STEPS = [
+  ['CREATED', 'REGISTERED'],
+  ['REGISTERED', 'INITIALIZED'],
+] as const;
 
 function managementAccount(raw: string | undefined): ManagementAccount | null {
   try {
@@ -122,7 +133,7 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
       this.env.FISKALY_MANAGEMENT_CREDENTIALS_JSON,
     );
     if (!account) throw new AtProviderError('not_configured', step);
-    const call = async (method: string, path: string, body?: Body) =>
+    const call: ManagementCall = async (method, path, body) =>
       this.ok(
         step,
         await this.call(step, this.managementTokens, account, {
@@ -133,42 +144,59 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
       );
 
     const existing = await this.findOrganization(call, account, seller);
-    const organizationId =
-      text(existing?._id) ??
-      text(
-        (
-          await call('POST', '/organizations', {
-            name: seller.name,
-            address_line1: seller.street ?? undefined,
-            zip: seller.zip ?? undefined,
-            town: seller.city ?? undefined,
-            country_code: 'AUT',
-            vat_id: compact(seller.vatId) ?? undefined,
-            managed_by_organization_id: account.organizationId,
-            metadata: { acp_legal_entity_id: seller.legalEntityId },
-          })
-        ).body?._id,
-      );
+    const organizationId = text(
+      (existing ?? (await this.createOrganization(call, account, seller)))?._id,
+    );
     if (!organizationId) throw new AtProviderError('unavailable', step);
+    const credentials = await this.issueKey(call, account, organizationId);
+    return { organizationId, credentials };
+  }
 
-    // The secret of a key is shown once, so a lost answer is followed by a new key.
-    const key = (
-      await call('POST', `/organizations/${organizationId}/api-keys`, {
+  private async createOrganization(
+    call: ManagementCall,
+    account: ManagementAccount,
+    seller: AtSellerIdentity,
+  ): Promise<Body | null> {
+    const created = await call('POST', '/organizations', {
+      name: seller.name,
+      address_line1: seller.street ?? undefined,
+      zip: seller.zip ?? undefined,
+      town: seller.city ?? undefined,
+      country_code: 'AUT',
+      vat_id: compact(seller.vatId) ?? undefined,
+      managed_by_organization_id: account.organizationId,
+      metadata: { acp_legal_entity_id: seller.legalEntityId },
+    });
+    return created.body;
+  }
+
+  /** The secret of a key is shown once, so a lost answer is followed by a new key. */
+  private async issueKey(
+    call: ManagementCall,
+    account: ManagementAccount,
+    organizationId: string,
+  ): Promise<AtAccountCredentials> {
+    const { body } = await call(
+      'POST',
+      `/organizations/${organizationId}/api-keys`,
+      {
         // At most 30 characters, and unique: an earlier key may exist unseen.
         name: `acp-${randomUUID().replaceAll('-', '').slice(0, 24)}`,
         status: 'enabled',
         managed_by_organization_id: account.organizationId,
-      })
-    ).body;
-    const apiKey = text(key?.key);
-    const apiSecret = text(key?.secret);
-    if (!apiKey || !apiSecret) throw new AtProviderError('unavailable', step);
-    return { organizationId, credentials: { apiKey, apiSecret } };
+      },
+    );
+    const apiKey = text(body?.key);
+    const apiSecret = text(body?.secret);
+    if (!apiKey || !apiSecret) {
+      throw new AtProviderError('unavailable', 'ensureOrganization');
+    }
+    return { apiKey, apiSecret };
   }
 
   /** All legal entities share one managing account, so the list is read in pages. */
   private async findOrganization(
-    call: (method: string, path: string) => Promise<FiskalyHttpResponse>,
+    call: ManagementCall,
     account: ManagementAccount,
     seller: AtSellerIdentity,
   ): Promise<Body | undefined> {
@@ -239,24 +267,38 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
   ): Promise<AtRegisterInfo> {
     const step: Step = 'ensureRegister';
     const path = `/cash-register/${encodeURIComponent(registerId)}`;
-    let register =
+    const found =
       (await this.read(step, credentials, path)) ??
       this.ok(
         step,
         await this.signAt(step, credentials, 'PUT', path, { description }),
       ).body;
-    if (register?.state === 'CREATED') {
-      register = await this.changeState(step, credentials, path, 'REGISTERED');
-    }
-    if (register?.state === 'REGISTERED') {
-      register = await this.changeState(step, credentials, path, 'INITIALIZED');
-    }
+    const register = await this.initialize(credentials, path, found);
     const serialNumber = text(register?.serial_number);
     const env = register?._env;
     if (!serialNumber || (env !== 'TEST' && env !== 'LIVE')) {
       throw new AtProviderError('unavailable', step);
     }
     return { serialNumber, env };
+  }
+
+  /** CREATED goes to REGISTERED, then to INITIALIZED, which signs the start receipt. */
+  private async initialize(
+    credentials: AtAccountCredentials,
+    path: string,
+    found: Body | null,
+  ): Promise<Body | null> {
+    let register = found;
+    for (const [from, to] of REGISTER_STEPS) {
+      if (register?.state !== from) continue;
+      register = await this.changeState(
+        'ensureRegister',
+        credentials,
+        path,
+        to,
+      );
+    }
+    return register;
   }
 
   async listProviderReceipts(

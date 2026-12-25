@@ -80,32 +80,51 @@ export function createFakeFiskalyAt() {
     return [200, signatureUnits.get(id)!];
   }
 
+  function organizationRoute(
+    method: string,
+    url: URL,
+    body?: Body,
+  ): [number, Body] {
+    if (method === 'GET') {
+      const offset = Number(url.searchParams.get('offset'));
+      const limit = Number(url.searchParams.get('limit'));
+      return [200, { data: organizations.slice(offset, offset + limit) }];
+    }
+    const organization = { _id: `org-${organizations.length + 1}`, ...body };
+    organizations.push(organization);
+    return [200, organization];
+  }
+
+  function keyRoute(body?: Body): [number, Body] {
+    // The provider's rule for key names.
+    if (!/^[a-z0-9-]{3,30}$/.test(body!.name as string)) {
+      return [400, { message: 'invalid name' }];
+    }
+    state.keys += 1;
+    return [
+      200,
+      { key: `fake-key-${state.keys}`, secret: `fake-secret-${state.keys}` },
+    ];
+  }
+
+  function receiptList(registerId: string, url: URL): [number, Body] {
+    const type = url.searchParams.get('receipt_types');
+    const list = (receipts.get(registerId) ?? []).filter(
+      (receipt) => receipt.receipt_type === type,
+    );
+    return [200, { data: list.map(withCheck) }];
+  }
+
   function route(method: string, url: URL, body?: Body): [number, Body] {
     const path = url.pathname.replace(/^\/api\/v[01]/, '');
     const [, root, id, child] = path.split('/');
     if (root === 'auth') {
       return [200, { access_token: 'fake-access-token' }];
     }
-    if (root === 'organizations' && !id) {
-      if (method === 'GET') {
-        const offset = Number(url.searchParams.get('offset'));
-        const limit = Number(url.searchParams.get('limit'));
-        return [200, { data: organizations.slice(offset, offset + limit) }];
-      }
-      const organization = { _id: `org-${organizations.length + 1}`, ...body };
-      organizations.push(organization);
-      return [200, organization];
-    }
-    if (root === 'organizations' && child === 'api-keys') {
-      // The provider's rule for key names.
-      if (!/^[a-z0-9-]{3,30}$/.test(body!.name as string)) {
-        return [400, { message: 'invalid name' }];
-      }
-      state.keys += 1;
-      return [
-        200,
-        { key: `fake-key-${state.keys}`, secret: `fake-secret-${state.keys}` },
-      ];
+    if (root === 'organizations') {
+      return child === 'api-keys'
+        ? keyRoute(body)
+        : organizationRoute(method, url, body);
     }
     if (root === 'fon') {
       return state.rejectFinanzOnline
@@ -115,14 +134,8 @@ export function createFakeFiskalyAt() {
     if (root === 'signature-creation-unit') {
       return unitRoute(method, id, body) as [number, Body];
     }
-    if (root === 'cash-register' && child === 'receipt') {
-      const type = url.searchParams.get('receipt_types');
-      const list = (receipts.get(id) ?? []).filter(
-        (receipt) => receipt.receipt_type === type,
-      );
-      return [200, { data: list.map(withCheck) }];
-    }
-    if (root === 'cash-register' && child === 'export') {
+    if (child === 'receipt') return receiptList(id, url);
+    if (child === 'export') {
       return [200, { 'Belege-Gruppe': [{ register: id }] }];
     }
     return registerRoute(method, id, body) as [number, Body];

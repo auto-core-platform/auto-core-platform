@@ -50,6 +50,21 @@ function FinanzOnlineStatus({ siteId, verifiedAt }: { siteId: string; verifiedAt
   )
 }
 
+/** Why no register can be added for this site. */
+function BlockerHint({ blocker, austrian }: { blocker: 'COUNTRY' | 'MODE' | null; austrian: boolean }) {
+  const { t } = useTranslation('settings')
+  if (blocker === null) return null
+  if (blocker === 'COUNTRY') return <p className="text-sm text-muted-foreground">{t('cashRegisters.blockedCountry')}</p>
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t(austrian ? 'cashRegisters.blockedModeAustria' : 'cashRegisters.blockedMode')}{' '}
+      <Link to="/settings/legal-entities" className="inline-flex min-h-11 items-center underline">
+        {t('cashRegisters.openLegalEntities')}
+      </Link>
+    </p>
+  )
+}
+
 function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string }) {
   const { t } = useTranslation('settings')
   const { data, isLoading, error } = useSiteCashRegisters(siteId)
@@ -70,17 +85,7 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
         </div>
         {data.blocker === null ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
       </div>
-      {data.blocker === 'COUNTRY' ? (
-        <p className="text-sm text-muted-foreground">{t('cashRegisters.blockedCountry')}</p>
-      ) : null}
-      {data.blocker === 'MODE' ? (
-        <p className="text-sm text-muted-foreground">
-          {t(austrian ? 'cashRegisters.blockedModeAustria' : 'cashRegisters.blockedMode')}{' '}
-          <Link to="/settings/legal-entities" className="inline-flex min-h-11 items-center underline">
-            {t('cashRegisters.openLegalEntities')}
-          </Link>
-        </p>
-      ) : null}
+      <BlockerHint blocker={data.blocker} austrian={austrian} />
       {austrian && data.blocker === null ? (
         <FinanzOnlineStatus siteId={siteId} verifiedAt={data.finanzOnlineVerifiedAt} />
       ) : null}
