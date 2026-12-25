@@ -291,15 +291,28 @@ async function findDraft(
   return invoice;
 }
 
-/** AUT-4354: the order line still has the discount that was replaced on the draft. */
-function orderDiscountUnchanged(
-  line: DraftInvoiceLineItemInput,
+/**
+ * AUT-4354: the order line's discount; a removed one (0 % on the workshop line) is none, as the draft stores it.
+ */
+function orderDiscount(line: DraftInvoiceLineItemInput) {
+  const none = new Prisma.Decimal(line.line_discount_value ?? 0).isZero();
+  return none
+    ? { type: null, value: null }
+    : {
+        type: line.line_discount_type ?? null,
+        value: line.line_discount_value,
+      };
+}
+
+/** A change on the draft stays while the order's discount is the one it replaced, or is gone. */
+function keepsDraftChange(
+  order: ReturnType<typeof orderDiscount>,
   previous: DraftItemRow,
 ): boolean {
+  if (!order.type) return true;
   return (
-    (line.line_discount_type ?? null) ===
-      (previous.order_discount_type ?? null) &&
-    new Prisma.Decimal(line.line_discount_value ?? 0).equals(
+    order.type === (previous.order_discount_type ?? null) &&
+    new Prisma.Decimal(order.value ?? 0).equals(
       previous.order_discount_value ?? 0,
     )
   );
@@ -315,13 +328,14 @@ export function withDraftDiscount(
     line_discount_type: previous.line_discount_type,
     line_discount_value: previous.line_discount_value,
   };
-  if (previous.discount_overridden && orderDiscountUnchanged(line, previous)) {
+  const order = orderDiscount(line);
+  if (previous.discount_overridden && keepsDraftChange(order, previous)) {
     return {
       ...line,
       ...own,
       discount_overridden: true,
-      order_discount_type: previous.order_discount_type,
-      order_discount_value: previous.order_discount_value,
+      order_discount_type: order.type,
+      order_discount_value: order.value,
       ...(line.price_source ? linePriceFields() : {}),
     };
   }

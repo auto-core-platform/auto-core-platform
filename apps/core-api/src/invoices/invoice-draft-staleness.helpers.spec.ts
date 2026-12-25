@@ -114,6 +114,46 @@ describe('withDraftDiscount (AUT-4354)', () => {
     });
   });
 
+  // A removed discount is 0 % on the workshop line and none on the draft.
+  it.each([
+    ['was removed before the draft was made', null],
+    ['was removed after the draft was edited', 10],
+  ])(
+    'keeps the checkout entry when the order discount %s',
+    (_case, recorded) => {
+      const removed = { ...orderLine, line_discount_value: 0 };
+      const draft = {
+        ...previous(5),
+        order_discount_type: recorded ? ('PERCENTAGE' as const) : null,
+        order_discount_value: recorded,
+      };
+
+      const regenerated = withDraftDiscount(removed, draft);
+
+      expect(regenerated).toMatchObject({
+        line_discount_value: 5,
+        discount_overridden: true,
+        order_discount_type: null,
+      });
+      // The regenerated draft can be issued: it no longer counts as changed.
+      const stored = {
+        ...item('a', 'Part'),
+        line_discount_type: 'PERCENTAGE' as const,
+        line_discount_value: 5,
+        discount_overridden: true,
+        order_discount_type: regenerated.order_discount_type,
+        order_discount_value: regenerated.order_discount_value,
+      };
+      expect(diffDraftLines([stored], [removed]).changed).toEqual([]);
+    },
+  );
+
+  it('takes the removal over a discount nobody changed on the draft', () => {
+    const removed = { ...orderLine, line_discount_value: 0 };
+    const untouched = { ...previous(10), discount_overridden: false };
+    expect(withDraftDiscount(removed, untouched)).toBe(removed);
+  });
+
   it('takes the order discount once it changed on the order', () => {
     const changed = { ...orderLine, line_discount_value: 20 };
     expect(withDraftDiscount(changed, previous(15))).toBe(changed);
