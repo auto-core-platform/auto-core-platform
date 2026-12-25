@@ -289,10 +289,7 @@ export class VehiclePurchaseReversalService {
       vehicleId: vehicle.id,
       stockPurchaseId: purchase.id,
     });
-    // The opening import did not write the plate; the car keeps the one of vehicles.csv.
-    const plate = isOpeningBalance(purchase)
-      ? null
-      : await planPlateRestore(tx, tenantId, vehicle, purchase.previous_plate);
+    const plate = await planPlateRestore(tx, tenantId, purchase);
     const removed = await tx.vehicle.updateMany({
       where: {
         id: vehicle.id,
@@ -338,7 +335,7 @@ export class VehiclePurchaseReversalService {
         after: {
           status: VehiclePurchaseStatus.CANCELLED,
           reason,
-          ...(plate ? { plate: plate.data.plate } : {}),
+          plate: plate?.data.plate,
         },
         diff: { status: VehiclePurchaseStatus.CANCELLED },
       },
@@ -437,9 +434,12 @@ export class VehiclePurchaseReversalService {
 async function planPlateRestore(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  vehicle: { id: string; plate: string | null },
-  previousPlate: string | null,
+  purchase: LoadedPurchase,
 ) {
+  // The opening import did not write the plate; the car keeps the one of vehicles.csv.
+  if (isOpeningBalance(purchase)) return null;
+  const vehicle = purchase.vehicle!;
+  const previousPlate = purchase.previous_plate;
   const normalized = normalizePlate(previousPlate);
   const holder = normalized
     ? await tx.vehicle.findFirst({
