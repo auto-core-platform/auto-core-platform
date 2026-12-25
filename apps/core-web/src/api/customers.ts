@@ -1,3 +1,4 @@
+import type { CustomerPaymentMode } from './types'
 import { keepPreviousData, useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
     Customer,
@@ -245,12 +246,17 @@ export function useUpdateCustomer() {
 }
 
 /** AUT-2827: the payment terms have their own permission and route; accounting holds no other customer write. */
+export type PaymentTermsWrite = Pick<Customer, 'payment_terms_days' | 'payment_terms_text'> & {
+    payment_mode?: CustomerPaymentMode
+    credit_limit?: number | null
+}
+
 export function useUpdateCustomerPaymentTerms() {
     const queryClient = useQueryClient()
 
     return useMutation({
         mutationKey: [...customerKeys.all, 'payment-terms'],
-        mutationFn: async ({ id, data }: { id: string; data: Pick<Customer, 'payment_terms_days' | 'payment_terms_text'> }) => {
+        mutationFn: async ({ id, data }: { id: string; data: PaymentTermsWrite }) => {
             const response = await fetchWithAuth(`/api/customers/${id}/payment-terms`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },

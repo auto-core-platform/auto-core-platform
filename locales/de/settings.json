@@ -258,6 +258,11 @@
       "failed": "Entsperren fehlgeschlagen",
       "needReason": "Bitte Begründung eingeben.",
       "needDate": "Neues Datum vor dem Sperrdatum wählen."
+    },
+    "customerPayment": {
+      "title": "Zahlung neuer Kunden",
+      "label": "Neue Kunden zahlen",
+      "info": "Bestehende Kunden bleiben unverändert."
     }
   },
   "revenueGroups": {

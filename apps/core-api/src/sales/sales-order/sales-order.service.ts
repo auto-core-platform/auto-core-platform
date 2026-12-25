@@ -65,6 +65,8 @@ import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
 import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
+import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
+import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
 import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 
 @Injectable()
@@ -442,6 +444,14 @@ export class SalesOrderService {
     const lockOrderSites =
       isRetargeting || statusChanging ? lockSitesAndAssertActive : lockSites;
 
+    const actorUserId = updateDto.creditLimitReason
+      ? await findActorUserId({
+          prisma: this.prisma,
+          tenantContext: this.tenantContext,
+          tenantId,
+        })
+      : null;
+
     return this.prisma.$transaction(async (tx) => {
       // Sites before the order row, the order invoice finalization takes them in. Every edit takes
       // the site lock: it writes the order row more than once, and each later write re-checks the
@@ -502,6 +512,18 @@ export class SalesOrderService {
 
       if (!refreshed) {
         throw new NotFoundException('Sales order not found');
+      }
+
+      if (statusChanging) {
+        await assertSalesOrderCreditAcknowledged({
+          tx,
+          tenantId,
+          salesOrderId: id,
+          nextStatus,
+          reason: updateDto.creditLimitReason,
+          actorUserId,
+          auditService: this.auditService,
+        });
       }
 
       return sortItemsByRequest(refreshed, replacement?.items);

@@ -5,6 +5,7 @@ import {
   InvoiceStatus,
   SalesOrderStatus,
   WorkshopOrderStatus,
+  CustomerPaymentMode,
 } from '@prisma/client';
 import { ApiProperty } from '@nestjs/swagger';
 import { CustomerVehiclePartyDto } from '../../vehicle/dto/vehicle-party.dto.js';
@@ -180,6 +181,17 @@ export class CustomerDetailResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   payment_terms_text?: string | null;
+
+  @ApiProperty({
+    enum: CustomerPaymentMode,
+    enumName: 'CustomerPaymentMode',
+    required: false,
+    nullable: true,
+  })
+  payment_mode?: CustomerPaymentMode | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  credit_limit?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   default_bill_to_customer_id?: string | null;

@@ -69,6 +69,8 @@ function foundSalesOrder(
       letter_salutation: null,
       payment_terms_days: null,
       payment_terms_text: null,
+      payment_mode: null,
+      credit_limit: null,
       default_bill_to_customer_id: null,
       labor_price_group_id: null,
       erasure_requested_at: null,
@@ -143,6 +145,10 @@ describe('SalesOrderService', () => {
       create: jest.fn(),
       updateMany: jest.fn(),
       findFirst: jest.fn(),
+      // AUT-4520: the credit limit check reads the order with the limit of its payer.
+      findFirstOrThrow: jest
+        .fn()
+        .mockResolvedValue({ customer: { credit_limit: null } }),
       deleteMany: jest.fn(),
     },
     salesOrderItem: {

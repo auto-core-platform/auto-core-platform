@@ -334,6 +334,8 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             customerId={customer.id}
             days={customer.payment_terms_days}
             text={customer.payment_terms_text}
+            mode={customer.payment_mode}
+            creditLimit={customer.credit_limit}
           />
         </ContactCardMoreSection>
         <ContactCardMoreToggle controls={moreIds} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />

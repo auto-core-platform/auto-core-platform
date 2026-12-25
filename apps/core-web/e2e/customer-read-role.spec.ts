@@ -58,7 +58,7 @@ const attach = async (page: Page, name: string, fullPage = false) => {
 
 async function openPalette(page: Page, query: string) {
   await page.keyboard.press('ControlOrMeta+k')
-  const input = page.getByRole('combobox').last()
+  const input = page.getByRole('dialog').getByRole('combobox')
   await expect(input).toBeVisible()
   await input.fill(query)
 }

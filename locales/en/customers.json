@@ -299,6 +299,8 @@
       "salutation": "Salutation",
       "payment_terms_days": "Payment term",
       "payment_terms_text": "Payment terms",
+      "payment_mode": "Payment",
+      "credit_limit": "Credit limit",
       "default_bill_to_customer_id": "Default bill-to",
       "labor_price_group_id": "Labor price group",
       "custom_fields": "Custom fields",
@@ -382,11 +384,20 @@
       "text": "Payment text",
       "errors": {
         "integer": "Enter a whole number.",
-        "range": "Enter 0 to {{max}} days."
+        "range": "Enter 0 to {{max}} days.",
+        "amount": "Enter an amount like 2000.00."
       },
       "save": "Save",
       "readOnlyHint": "Changed by accounting, admins or owners.",
-      "readOnlyHintLabel": "Who changes payment terms?"
+      "readOnlyHintLabel": "Who changes payment?",
+      "mode": {
+        "label": "Payment",
+        "default": "Company setting",
+        "IMMEDIATE": "Immediately",
+        "ON_ACCOUNT": "On account"
+      },
+      "creditLimit": "Credit limit (€, gross)",
+      "noLimit": "No limit"
     },
     "priceGroup": {
       "label": "Price group",

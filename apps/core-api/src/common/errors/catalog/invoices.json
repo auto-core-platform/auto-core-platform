@@ -289,5 +289,10 @@
     "en": "The e-invoice check is not available. Please try again later.",
     "de": "E-Rechnungsprüfung nicht erreichbar. Bitte später erneut versuchen.",
     "public": true
+  },
+  "INVOICE_DUE_DATE_PAYS_IMMEDIATELY": {
+    "en": "This customer pays immediately.",
+    "de": "Dieser Kunde zahlt sofort.",
+    "public": true
   }
 }

@@ -119,6 +119,8 @@ export async function seedInvoiceReadyCustomer(
       address_city: 'Wien',
       address_country: 'AT',
       type: 'PRIVATE',
+      // AUT-4520: a new company's customers pay "sofort"; these specs test payment terms in days.
+      payment_mode: 'ON_ACCOUNT',
     },
   });
 }

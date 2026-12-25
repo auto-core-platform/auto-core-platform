@@ -15037,6 +15037,8 @@ export interface components {
         /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
         /** @enum {string} */
+        CustomerPaymentMode: "IMMEDIATE" | "ON_ACCOUNT";
+        /** @enum {string} */
         CustomerSalutation: "MR" | "MS" | "NEUTRAL" | "COMPANY";
         CustomerResponseDto: {
             /**
@@ -15068,6 +15070,8 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;
@@ -15963,6 +15967,10 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            /** @description Pays immediately or on account. */
+            payment_mode?: components["schemas"]["CustomerPaymentMode"];
+            /** @description Credit limit, gross; null removes it. */
+            credit_limit?: number | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -16124,6 +16132,8 @@ export interface components {
             letter_salutation?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit?: string | null;
             default_bill_to_customer_id?: string | null;
             default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
@@ -16153,6 +16163,10 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            /** @description Pays immediately or on account. */
+            payment_mode?: components["schemas"]["CustomerPaymentMode"];
+            /** @description Credit limit, gross; null removes it. */
+            credit_limit?: number | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -16172,6 +16186,10 @@ export interface components {
         UpdateCustomerPaymentTermsDto: {
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            /** @description Pays immediately or on account. */
+            payment_mode?: components["schemas"]["CustomerPaymentMode"];
+            /** @description Credit limit, gross; null removes it. */
+            credit_limit?: number | null;
         };
         ErasureBlockerPageDto: {
             id: string;
@@ -16243,6 +16261,8 @@ export interface components {
             vat_id: string | null;
             payment_terms_days: number | null;
             payment_terms_text: string | null;
+            payment_mode: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit: string | null;
             preferred_language: components["schemas"]["DisplayLanguage"] | null;
         };
         CustomerMergeRecordCountsDto: {
@@ -16633,6 +16653,7 @@ export interface components {
             write_off_skonto_percent_limit: string;
             dunning_enabled: boolean;
             inventory_count_four_eyes: boolean;
+            default_customer_payment_mode: components["schemas"]["CustomerPaymentMode"];
             default_revenue_group_labor_id: number | null;
             default_revenue_group_fee_id: number | null;
             default_revenue_group_vehicle_margin_id: number | null;
@@ -16657,6 +16678,8 @@ export interface components {
             dunning_enabled?: boolean;
             /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
             inventory_count_four_eyes?: boolean;
+            /** @description AUT-4520: payment mode of new customers. */
+            default_customer_payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Default revenue group (AUT-2595) for labor lines; null clears it. */
             default_revenue_group_labor_id?: number | null;
             /** @description Default revenue group (AUT-2595) for ancillary service lines; null clears it. */
@@ -18171,6 +18194,8 @@ export interface components {
             vehicle_id?: string;
             notes?: string;
             items?: components["schemas"]["UpdateSalesOrderItemDto"][];
+            /** @description AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged. */
+            creditLimitReason?: string;
             status?: components["schemas"]["SalesOrderStatus"];
             /** Format: uuid */
             siteId?: string;
@@ -19053,6 +19078,8 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;

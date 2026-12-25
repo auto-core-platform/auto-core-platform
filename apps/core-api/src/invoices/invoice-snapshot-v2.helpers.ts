@@ -665,7 +665,8 @@ export async function loadAndValidateSeller(
   tx: Prisma.TransactionClient,
   tenantId: string,
   legalEntityId: string,
-  customer?: Pick<Customer, 'payment_terms_days'>,
+  customer?: Pick<Customer, 'payment_terms_days'> &
+    Partial<Pick<Customer, 'payment_mode'>>,
 ): Promise<LegalEntity> {
   const seller = await tx.legalEntity.findFirst({
     where: {

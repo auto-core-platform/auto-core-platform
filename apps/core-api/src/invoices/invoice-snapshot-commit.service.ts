@@ -55,6 +55,7 @@ import {
   type InvoiceCommitmentContext,
   type InvoiceSourceIdentity,
 } from './invoice-snapshot-v2.helpers.js';
+import { paysImmediately } from './invoice-snapshot-v2.js';
 
 export type { InvoiceCommitmentContext, InvoiceSourceIdentity };
 
@@ -266,7 +267,10 @@ export class InvoiceSnapshotCommitService {
       seller,
     );
     const { supplyFrom, supplyTo, dueDate } = computeInvoiceDates(
-      invoice,
+      // AUT-4520: for "sofort" a due date typed on the draft does not count.
+      paysImmediately(invoice.customer)
+        ? { ...invoice, due_date_manual: false }
+        : invoice,
       paymentDays,
       timeZone,
     );

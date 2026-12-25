@@ -65,6 +65,8 @@ model Tenant {
   leave_requires_approval   Boolean                      @default(false)
   /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
   attendance_rules          Json?
+  /// AUT-4520: payment mode of new customers. "sofort" for new companies; companies from before got ON_ACCOUNT.
+  default_customer_payment_mode CustomerPaymentMode    @default(IMMEDIATE)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -2901,6 +2903,12 @@ enum CustomerSalutation {
   COMPANY
 }
 
+/// AUT-4520: pays immediately or on account.
+enum CustomerPaymentMode {
+  IMMEDIATE
+  ON_ACCOUNT
+}
+
 model Customer {
   id           String       @id @default(uuid())
   tenant_id    String
@@ -2941,6 +2949,11 @@ model Customer {
   letter_salutation              String?
   payment_terms_days             Int?
   payment_terms_text             String?
+  /// AUT-4520: "sofort" or "auf Rechnung". NULL (customers from before) behaves as ON_ACCOUNT; a DB trigger
+  /// fills it on insert from the tenant setting (ON_ACCOUNT when the row brings own payment days).
+  payment_mode                   CustomerPaymentMode?
+  /// AUT-4520: optional credit limit, gross; NULL = no limit.
+  credit_limit                   Decimal?            @db.Decimal(12, 2)
   default_bill_to_customer_id    String?
   // Composite FK ON DELETE SET NULL uses column list in migration SQL (Prisma onDelete: SetNull).
   default_bill_to_customer       Customer?           @relation("CustomerDefaultBillTo", fields: [tenant_id, default_bill_to_customer_id], references: [tenant_id, id], onDelete: SetNull)

@@ -82,6 +82,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'preferred_language',
     'legacy_restricted_at',
     'payment_terms_days',
+    'payment_mode',
+    'credit_limit',
     'erasure_requested_at',
     'erasure_response_due_at',
     'erasure_response_completed_at',

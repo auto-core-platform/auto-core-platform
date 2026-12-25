@@ -204,11 +204,11 @@ export function useAdvanceSalesOrderStatus() {
 
     return useMutation({
         mutationKey: ADVANCE_STATUS_MUTATION_KEY,
-        mutationFn: async ({ orderId, status }: { orderId: string; status: SalesOrder['status'] }) => {
+        mutationFn: async ({ orderId, status, creditLimitReason }: { orderId: string; status: SalesOrder['status']; creditLimitReason?: string }) => {
             const response = await fetchWithAuth(`/api/sales-orders/${orderId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status }),
+                body: JSON.stringify({ status, creditLimitReason }),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to change sales order status')
             return orderId

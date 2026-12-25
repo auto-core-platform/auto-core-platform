@@ -138,7 +138,8 @@
       },
       "vehicle": "Fahrzeug",
       "salesOrder": "Kundenauftrag",
-      "requestCreditNote": "Gutschrift anfordern"
+      "requestCreditNote": "Gutschrift anfordern",
+      "payNow": "Sofort fällig – Zahlung erfassen."
     },
     "draft": {
       "discard": "Entwurf verwerfen",
@@ -433,6 +434,16 @@
       "noNewOrder": "Vollsperre: kein neuer Auftrag",
       "invoiceRefused": "Rechnung kann nicht ausgestellt werden",
       "overrideNeeded": "Erst Sperre übersteuern und Grund angeben"
+    },
+    "creditLimit": {
+      "title": "Kreditlimit überschritten",
+      "limit": "Limit",
+      "used": "Bereits genutzt",
+      "document": "Dieser Beleg",
+      "reasonLabel": "Begründung",
+      "reasonRequired": "Bitte eine Begründung eingeben.",
+      "back": "Zurück",
+      "submit": "Trotzdem fortfahren"
     }
   },
   "invoiceEditor": {

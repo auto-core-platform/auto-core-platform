@@ -41,7 +41,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({
         id: 'cust-1',
-        data: { payment_terms_days: 14, payment_terms_text: 'Netto 14' },
+        data: { payment_terms_days: 14, payment_terms_text: 'Netto 14', payment_mode: 'ON_ACCOUNT', credit_limit: null },
       }),
     )
   })
@@ -55,7 +55,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({
         id: 'cust-1',
-        data: { payment_terms_days: null, payment_terms_text: null },
+        data: { payment_terms_days: null, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null },
       }),
     )
   })
@@ -79,7 +79,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     fireEvent.click(screen.getByRole('button', { name: T.save }))
 
     await waitFor(() =>
-      expect(update).toHaveBeenCalledWith({ id: 'cust-1', data: { payment_terms_days: 30, payment_terms_text: null } }),
+      expect(update).toHaveBeenCalledWith({ id: 'cust-1', data: { payment_terms_days: 30, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null } }),
     )
   })
 
@@ -91,6 +91,16 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(errorsDe.codes.CUSTOMER_PAYMENT_TERMS_FORBIDDEN))
     expect((screen.getByLabelText(T.days) as HTMLInputElement).value).toBe('90')
+  })
+
+  it('shows SALES how the customer pays and the limit, without any control (AUT-4520)', () => {
+    session.role = 'SALES'
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} mode="IMMEDIATE" creditLimit="1500.00" />)
+
+    expect(screen.getByText(T.mode.IMMEDIATE)).toBeTruthy()
+    expect(screen.getByText(/1\.500,00|1,500\.00/)).toBeTruthy()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it.each(['SALES', 'DEMO'] as const)('shows %s the values without any way to change them', (role) => {
@@ -109,6 +119,6 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     session.role = 'SALES'
     render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} />)
 
-    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual([T.daysPlaceholder, '—'])
+    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual([T.mode.ON_ACCOUNT, T.daysPlaceholder, T.noLimit, '—'])
   })
 })

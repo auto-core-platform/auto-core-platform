@@ -21,7 +21,10 @@ import {
 } from './helpers/sales-tenant-validation.helpers.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
-import { resolveDueDateUpdate } from './helpers/invoice-due-date.helpers.js';
+import {
+  draftCustomerPaysImmediately,
+  resolveDueDateUpdate,
+} from './helpers/invoice-due-date.helpers.js';
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
 import {
   lockDraftInvoice,
@@ -128,7 +131,17 @@ export class SalesService {
           notes: invoiceData.notes,
           internal_notes: invoiceData.internalNotes,
           ...resolveSupplyDatesUpdate(invoiceData, draft),
-          ...resolveDueDateUpdate(invoiceData.dueDate, draft.date),
+          ...resolveDueDateUpdate(
+            invoiceData.dueDate,
+            draft.date,
+            undefined,
+            await draftCustomerPaysImmediately(
+              tx,
+              tenantId,
+              invoiceData.customerId ?? draft.customer_id,
+              invoiceData.dueDate,
+            ),
+          ),
           total_net: totalNet,
           total_tax: totalTax,
           total_gross: totalGross,

@@ -59,6 +59,8 @@ const customerFields = {
   block_reason: nullableString.optional(),
   payment_terms_days: z.number().int().nullable().optional(),
   payment_terms_text: nullableString.optional(),
+  payment_mode: z.enum(['IMMEDIATE', 'ON_ACCOUNT']).nullable().optional(),
+  credit_limit: nullableDecimalString.optional(),
   default_bill_to_customer_id: nullableIdString.optional(),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,

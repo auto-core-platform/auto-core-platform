@@ -1,5 +1,6 @@
 import {
   CustomerBlockLevel,
+  CustomerPaymentMode,
   CustomerSalutation,
   type Prisma,
 } from '@prisma/client';
@@ -17,6 +18,8 @@ export type CustomerTermsFields = {
   block_reason?: string;
   payment_terms_days?: number;
   payment_terms_text?: string;
+  payment_mode?: CustomerPaymentMode;
+  credit_limit?: number;
 };
 
 // The same bounds as the customer form, so an imported record can be saved again.
@@ -98,6 +101,42 @@ function readPaymentDays(
   return Number(raw);
 }
 
+/** Gross amount with up to two decimals, comma or point. */
+function readCreditLimit(
+  raw: string,
+  issues: ImportRowIssue[],
+): number | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  if (!/^\d{1,10}([.,]\d{1,2})?$/.test(raw)) {
+    issues.push(
+      invalid('credit_limit', 'credit_limit must be an amount such as 2000,00'),
+    );
+    return undefined;
+  }
+  return Number(raw.replace(',', '.'));
+}
+
+/** AUT-4520: without the columns a new customer takes the company setting. */
+function readPaymentFields(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  issues: ImportRowIssue[],
+): Pick<CustomerTermsFields, 'payment_mode' | 'credit_limit'> {
+  const mode = readEnum(
+    cell(record, mapping, 'payment_mode'),
+    CustomerPaymentMode,
+    'payment_mode',
+    issues,
+  );
+  const limit = readCreditLimit(cell(record, mapping, 'credit_limit'), issues);
+  return {
+    ...(mode ? { payment_mode: mode } : {}),
+    ...(limit === undefined ? {} : { credit_limit: limit }),
+  };
+}
+
 /** A block needs a reason; a reason without a block is named as not imported. */
 function readBlockFields(
   record: Record<string, string>,
@@ -143,6 +182,7 @@ export function readCustomerTermsFields(
 ): CustomerTermsFields {
   const fields: CustomerTermsFields = {
     ...readBlockFields(record, mapping, issues, warnings),
+    ...readPaymentFields(record, mapping, issues),
   };
   const salutation = readEnum(
     cell(record, mapping, 'salutation'),

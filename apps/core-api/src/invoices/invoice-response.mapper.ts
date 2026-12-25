@@ -1,4 +1,5 @@
 import {
+  CustomerPaymentMode,
   DiscountType,
   InvoiceStatus,
   InvoiceTaxMode,
@@ -20,6 +21,8 @@ import {
   computeStandardInvoiceTaxBreakdown,
   type InvoiceBilledLineInput,
   type InvoiceSnapshotV2TaxBucket,
+  paysImmediately,
+  resolveInvoicePaymentTermsText,
 } from './invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 
@@ -48,6 +51,7 @@ type InvoiceResponseWithPrivateFields = {
   items?: DraftLineInput[];
   customer?: {
     payment_terms_days?: number | null;
+    payment_mode?: CustomerPaymentMode | null;
     payment_terms_text?: string | null;
   } | null;
   legal_entity?: {
@@ -166,15 +170,31 @@ function resolveDraftTaxBreakdown(
   return computed.length > 0 ? computed : undefined;
 }
 
+/** AUT-4520: a "sofort" draft is due on its invoice day; issuing sets the same day. */
+function immediateDraftDueDate(
+  invoice: InvoiceResponseWithPrivateFields & { date?: unknown },
+): { due_date?: unknown } {
+  return invoice.status === InvoiceStatus.DRAFT &&
+    paysImmediately(invoice.customer)
+    ? { due_date: invoice.date }
+    : {};
+}
+
 function resolveDraftPaymentTerms(
   invoice: InvoiceResponseWithPrivateFields,
 ): PaymentTermsSummary | undefined {
-  const text =
-    invoice.customer?.payment_terms_text?.trim() ||
-    invoice.legal_entity?.payment_terms_text?.trim();
-  const days =
-    invoice.customer?.payment_terms_days ??
-    invoice.legal_entity?.payment_terms_days;
+  const immediate = paysImmediately(invoice.customer);
+  const text = resolveInvoicePaymentTermsText(
+    {
+      payment_mode: invoice.customer?.payment_mode ?? null,
+      payment_terms_text: invoice.customer?.payment_terms_text ?? null,
+    },
+    invoice.legal_entity ?? {},
+  ).trim();
+  const days = immediate
+    ? 0
+    : (invoice.customer?.payment_terms_days ??
+      invoice.legal_entity?.payment_terms_days);
   if (!text || days === null || days === undefined) {
     return undefined;
   }
@@ -286,6 +306,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
 
   const result = {
     ...response,
+    ...immediateDraftDueDate(invoice),
     ...itemsWithNet,
     ...(marginSchemeLegalNote
       ? { margin_scheme_legal_note: marginSchemeLegalNote }

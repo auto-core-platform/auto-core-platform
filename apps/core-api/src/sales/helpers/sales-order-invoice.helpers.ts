@@ -4,7 +4,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
+import {
+  InvoiceStatus,
+  Prisma,
+  SalesOrderStatus,
+  type SalesOrderItem,
+} from '@prisma/client';
 import {
   loadCatalogRevenueGroups,
   loadDefaultRevenueGroups,
@@ -43,6 +48,35 @@ export function orderHasNoItems() {
  * previous holder committed. It leaves `updatedAt`, the order version, as is.
  * Callers that need the site lock take it first (finalization's lock order).
  */
+type TotalledItem = Parameters<typeof loanerFeeGrossUnitPrices>[0][number] &
+  Pick<
+    SalesOrderItem,
+    | 'id'
+    | 'quantity'
+    | 'tax_rate'
+    | 'line_discount_type'
+    | 'line_discount_value'
+  >;
+
+/** The totals the invoice of the order gets (shared snapshot-parity calculation). */
+export function salesOrderTotals(
+  items: TotalledItem[],
+  loanerFeeCents: number | null | undefined,
+) {
+  const grossPrices = loanerFeeGrossUnitPrices(items, loanerFeeCents);
+  return computeStandardInvoiceTotals(
+    items.map((item, index) => ({
+      id: item.id,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      grossUnitPrice: grossPrices[index],
+      taxRate: item.tax_rate,
+      lineDiscountType: item.line_discount_type,
+      lineDiscountValue: item.line_discount_value,
+    })),
+  );
+}
+
 export async function lockSalesOrderRow(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -150,17 +184,9 @@ export async function createDraftInvoiceFromOrder(
     position: index, // display order; legacy rows all carry position 0
   }));
 
-  // Totals use the shared snapshot-parity calculation.
-  const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(
-    order.items.map((item, index) => ({
-      id: item.id,
-      quantity: item.quantity,
-      unitPrice: item.unit_price,
-      grossUnitPrice: grossPrices[index],
-      taxRate: item.tax_rate,
-      lineDiscountType: item.line_discount_type,
-      lineDiscountValue: item.line_discount_value,
-    })),
+  const { totalNet, totalTax, totalGross } = salesOrderTotals(
+    order.items,
+    order.loaner_fee_booking?.fee_unit_price_cents,
   );
 
   return tx.invoice.create({

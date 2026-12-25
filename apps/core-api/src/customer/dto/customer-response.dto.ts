@@ -4,6 +4,7 @@ import {
   CustomerSalutation,
   CustomerType,
   DisplayLanguage,
+  CustomerPaymentMode,
 } from '@prisma/client';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
@@ -80,6 +81,17 @@ export class CustomerResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   payment_terms_text?: string | null;
+
+  @ApiProperty({
+    enum: CustomerPaymentMode,
+    enumName: 'CustomerPaymentMode',
+    required: false,
+    nullable: true,
+  })
+  payment_mode?: CustomerPaymentMode | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  credit_limit?: string | null;
 
   @ApiProperty({
     enum: CustomerSalutation,
