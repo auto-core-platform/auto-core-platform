@@ -3855,6 +3855,7 @@
     "finanzOnline": {
       "enter": "Benutzer eingeben",
       "title": "FinanzOnline-Benutzer",
+      "hintLabel": "Info zum FinanzOnline-Benutzer",
       "notStored": "Registrierkassen-Webservice-Benutzer, nicht der normale Login. ACP sendet ihn an den Signaturanbieter und speichert ihn nicht.",
       "participantId": "Teilnehmer-ID",
       "userId": "Benutzer-ID",

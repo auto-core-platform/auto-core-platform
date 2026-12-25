@@ -4,8 +4,9 @@ import { toast } from 'sonner'
 
 import { useSaveFinanzOnlineUser, type FinanzOnlineUser } from '@/api/cash-registers'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { DisabledReason } from '@/components/ui/disabled-reason'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -94,10 +95,14 @@ export function FinanzOnlineUserDialog({ siteId }: { siteId: string }) {
           {t('cashRegisters.finanzOnline.enter')}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{t('cashRegisters.finanzOnline.title')}</DialogTitle>
-          <DialogDescription>{t('cashRegisters.finanzOnline.notStored')}</DialogDescription>
+          <div className="flex items-center justify-center gap-1 sm:justify-start">
+            <DialogTitle>{t('cashRegisters.finanzOnline.title')}</DialogTitle>
+            <InfoHint label={t('cashRegisters.finanzOnline.hintLabel')}>
+              {t('cashRegisters.finanzOnline.notStored')}
+            </InfoHint>
+          </div>
         </DialogHeader>
         <UserForm siteId={siteId} onDone={() => setOpen(false)} />
       </DialogContent>

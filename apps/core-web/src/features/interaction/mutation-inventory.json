@@ -1421,6 +1421,34 @@
       "serverConfirmedReason": "The server assigns the serial number and refuses taken names and sites without ACP with TSE; the dialog stays open until the response."
     },
     {
+      "operationId": "settings.cashRegister.finanzOnlineUser",
+      "owningHook": "useSaveFinanzOnlineUser",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "FinanzOnline decides at the signing provider whether the user is valid; the dialog stays open until the response."
+    },
+    {
+      "operationId": "settings.cashRegister.setUp",
+      "owningHook": "useSetUpCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The provider creates the register and FinanzOnline checks its start receipt; only the server knows the result."
+    },
+    {
+      "operationId": "settings.cashRegister.decommission",
+      "owningHook": "useDecommissionCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Irreversible: the provider creates the final receipt and the data export first."
+    },
+    {
+      "operationId": "settings.cashRegister.receiptPrinted",
+      "owningHook": "useMarkReceiptPrinted",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records when a receipt was printed."
+    },
+    {
       "operationId": "settings.site.create",
       "owningHook": "useCreateSite",
       "sourceFile": "api/site-admin.ts",

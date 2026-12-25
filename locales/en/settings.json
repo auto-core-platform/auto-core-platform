@@ -3855,6 +3855,7 @@
     "finanzOnline": {
       "enter": "Enter user",
       "title": "FinanzOnline user",
+      "hintLabel": "About the FinanzOnline user",
       "notStored": "The register web service user, not the normal login. ACP sends it to the signing provider and does not store it.",
       "participantId": "Participant ID",
       "userId": "User ID",
