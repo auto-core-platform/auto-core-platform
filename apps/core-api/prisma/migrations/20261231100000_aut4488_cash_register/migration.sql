@@ -276,6 +276,13 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  -- The tenant purge clears the self-reference of corrections before it deletes (as in AUT-1048).
+  IF current_setting('acp.allow_purge', true) = 'on'
+    AND NEW."corrects_movement_id" IS NULL
+    AND (to_jsonb(NEW) - 'corrects_movement_id') = (to_jsonb(OLD) - 'corrects_movement_id') THEN
+    RETURN NEW;
+  END IF;
+
   IF ROW(NEW."id", NEW."tenant_id", NEW."site_id", NEW."register_id", NEW."country", NEW."number",
          NEW."idempotency_key", NEW."user_id", NEW."started_at", NEW."createdAt")
      IS DISTINCT FROM

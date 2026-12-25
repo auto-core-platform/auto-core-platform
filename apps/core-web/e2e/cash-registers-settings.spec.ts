@@ -46,6 +46,10 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     await page.getByRole('button', { name: t.createButton }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel(t.name).fill('Kassa Werkstatt')
+    await testInfo.attach('cash-register-create-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await dialog.getByRole('button', { name: t.create, exact: true }).click()
 
     await expect(page.getByRole('heading', { name: 'Kassa Werkstatt' })).toBeVisible()

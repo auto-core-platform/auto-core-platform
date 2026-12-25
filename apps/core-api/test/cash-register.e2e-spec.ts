@@ -345,14 +345,18 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         id: string,
         data: Prisma.CashMovementUncheckedUpdateInput,
       ) => db.cashMovement.update({ where: { id }, data });
-      const pending = async () => {
-        const movement = await draft();
+      const pending = async (
+        over: Partial<Prisma.CashMovementUncheckedCreateInput> = {},
+      ) => {
+        const movement = await draft(over);
         await line(movement.id, '119.00');
         await tender(movement.id, '119.00');
         return update(movement.id, { signing_state: 'PENDING' });
       };
-      const signed = async () => {
-        const movement = await pending();
+      const signed = async (
+        over: Partial<Prisma.CashMovementUncheckedCreateInput> = {},
+      ) => {
+        const movement = await pending(over);
         return update(movement.id, {
           signing_state: 'SIGNED',
           tse_data: { counter: 1 },
@@ -399,6 +403,46 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
           where: { movement_id: movement.id },
         }),
       ).rejects.toThrow(/frozen/);
+    });
+
+    it('purges a signed movement and its signed correction as the tenant purge does', async () => {
+      const { db, signed } = await fixture();
+      const original = await signed();
+      const correction = await signed({ corrects_movement_id: original.id });
+      // The statement of tools/tenant-restore/purge-tenant-data.sql.
+      const clearCorrections = (tx: Prisma.TransactionClient) =>
+        tx.$executeRaw`UPDATE "cash_movements" SET "corrects_movement_id" = NULL WHERE "tenant_id" = ${tenantA.tenantId}`;
+
+      await expect(
+        runWithTenantContext(tenantA.tenantId, () =>
+          prisma.$transaction(clearCorrections),
+        ),
+      ).rejects.toThrow(/frozen in state SIGNED/);
+      // The purge flag opens nothing but the self-reference.
+      await expect(
+        runWithTenantContext(tenantA.tenantId, () =>
+          prisma.$transaction(async (tx) => {
+            await enableLegacyMigrationPurgeFlag(tx);
+            await tx.cashMovement.update({
+              where: { id: correction.id, tenant_id: tenantA.tenantId },
+              data: { corrects_movement_id: null, reason: 'x' },
+            });
+          }),
+        ),
+      ).rejects.toThrow(/frozen in state SIGNED/);
+
+      await runWithTenantContext(tenantA.tenantId, () =>
+        prisma.$transaction(async (tx) => {
+          await enableLegacyMigrationPurgeFlag(tx);
+          await clearCorrections(tx);
+          const where = { tenant_id: tenantA.tenantId };
+          await tx.cashMovementLine.deleteMany({ where });
+          await tx.cashMovementTender.deleteMany({ where });
+          await tx.cashMovement.deleteMany({ where });
+        }),
+      );
+
+      expect(await db.cashMovement.count()).toBe(0);
     });
 
     it.each(['PENDING', 'CANCELLED'] as const)(
