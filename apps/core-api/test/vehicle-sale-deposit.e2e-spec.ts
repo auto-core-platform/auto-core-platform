@@ -153,19 +153,21 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
     }).expect(200);
   }
 
-  /** Releases the current reservation as the dialog does: against what it has just read. */
-  async function release(vehicleId: string, extra: Record<string, unknown>) {
+  /** Writes over the current reservation as the dialog does: against what it has just read. */
+  async function patchAsSeen(vehicleId: string, body: Record<string, unknown>) {
     const seen = await http()
       .get(`/api/vehicle-stock/${vehicleId}`)
       .set('Authorization', owner)
       .expect(200);
     return patch(vehicleId, {
-      reserved_for_customer_id: null,
       expected_reserved_for_customer_id: seen.body.reserved_for_customer_id,
       expected_reserved_at: seen.body.reserved_at,
-      ...extra,
+      ...body,
     });
   }
+
+  const release = (vehicleId: string, extra: Record<string, unknown>) =>
+    patchAsSeen(vehicleId, { reserved_for_customer_id: null, ...extra });
 
   async function sell(
     vehicleId: string,
@@ -190,7 +192,7 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
           model: 'Octavia',
           year: 2016,
           mileage: 98000,
-          first_registration_date: '2016-03-01',
+          first_registration_date: addDays(viennaToday(), -3650),
           ...tradeIn,
         })
         .expect(200);
@@ -379,7 +381,12 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
     await lock(new Date(`${addDays(viennaToday(), -5)}T23:59:59.999Z`));
 
     try {
-      await reserve(vehicleId);
+      const completed = await patchAsSeen(vehicleId, {
+        reserved_for_customer_id: buyerId,
+        reservation_deposit: 300,
+        reservation_deposit_method: 'BANK_TRANSFER',
+      });
+      expect(completed.status).toBe(200);
       const finalized = await sell(vehicleId);
       expect(finalized.status).toBe(201);
       const invoiceId = finalized.body.invoice.id as string;
