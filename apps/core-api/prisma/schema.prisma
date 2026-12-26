@@ -1923,6 +1923,10 @@ model AccountingExport {
   // AUT-2596: readable file name and per-legal-entity running number; null on runs created before.
   file_name          String?
   file_sequence      Int?
+  // AUT-4672: a run taken back (not imported, or deleted at the tax adviser); its content counts as not delivered.
+  withdrawn_at         DateTime?
+  withdrawn_by_user_id String?
+  withdrawn_reason     String?
   createdAt          DateTime    @default(now())
 
   @@unique([tenant_id, idempotency_key])

@@ -16,7 +16,7 @@ tags:
 
 ## Status
 
-**Accepted** for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); not implemented.
+**Accepted** for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); implemented in part (rule 4 “delivered once” and taking a run back: AUT-4672).
 
 This record sets the border between ACP and the accounting program. It extends the export contract of [ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md). No schema or runtime change ships with it.
 

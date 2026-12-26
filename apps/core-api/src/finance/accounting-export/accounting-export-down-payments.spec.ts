@@ -106,10 +106,23 @@ function snapshot(kind: 'INVOICE' | 'CREDIT_NOTE', date: string) {
   };
 }
 
-type Receipt = { amount: string; on: string; reversedOn?: string };
+type Receipt = {
+  amount: string;
+  on: string;
+  reversedOn?: string;
+  /** The day it was recorded, when that is later than its value day. */
+  recordedOn?: string;
+};
+
+/** An earlier export run of one month. */
+type Run = { month: Month; createdOn: string; withdrawnOn?: string };
 
 /** A down payment invoice of 1,500 dated 31 January, with these receipts and optionally a credit of this amount. */
-function world(receipts: Receipt[], credit?: { gross: string; on: string }) {
+function world(
+  receipts: Receipt[],
+  credit?: { gross: string; on: string },
+  runs: Run[] = [],
+) {
   const invoice = {
     id: 'inv-1',
     invoice_number: 'RE-1',
@@ -131,7 +144,7 @@ function world(receipts: Receipt[], credit?: { gross: string; on: string }) {
     method: PaymentMethod.BANK_TRANSFER,
     amount: money(receipt.amount),
     currency: 'EUR',
-    createdAt: at(receipt.on),
+    createdAt: at(receipt.recordedOn ?? receipt.on),
     updatedAt: at(receipt.reversedOn ?? receipt.on),
     transfer_date: at(receipt.on),
     external_receipt_date: null,
@@ -165,6 +178,18 @@ function world(receipts: Receipt[], credit?: { gross: string; on: string }) {
     original_invoice: { down_payment: { id: 'dp-1' } },
   };
   const tables: Record<string, (args: any) => unknown[]> = {
+    // Answers like the database: asked for runs that still count, it leaves out the taken back ones.
+    accountingExport: (args) =>
+      runs
+        .filter((run) => args.where.withdrawn_at !== null || !run.withdrawnOn)
+        .map((run) => ({
+          date_from: new Date(Date.UTC(2027, run.month - 1, 1)),
+          date_to: new Date(Date.UTC(2027, run.month, 0)),
+          createdAt: at(run.createdOn),
+          withdrawn_at: run.withdrawnOn ? at(run.withdrawnOn) : null,
+          profile_snapshot: null,
+          document_manifest: [],
+        })),
     site: () => [{ id: 'site-1' }],
     payment: () => payments,
     invoiceDownPayment: () => [
@@ -247,6 +272,41 @@ describe('export of down payments (AUT-3338)', () => {
     expect((await exported(prisma, 3))[0].rows).toEqual([
       ['S', '1000.00', '166.67', '2027-03-05'],
     ]);
+  });
+
+  it.each([
+    ['still counts', undefined],
+    ['was taken back after the recording', '2027-03-25'],
+  ])(
+    'AUT-4672: keeps the booking day of a late receipt when the run before it %s',
+    async (_name, withdrawnOn) => {
+      const prisma = world(
+        [
+          { amount: '500.00', on: '2027-02-10' },
+          { amount: '500.00', on: '2027-02-10', recordedOn: '2027-03-20' },
+        ],
+        undefined,
+        [{ month: 2, createdOn: '2027-03-01', withdrawnOn }],
+      );
+      const money = async (month: Month) =>
+        (await exported(prisma, month)).map((c) => [c.date, c.rows[0][1]]);
+
+      expect(await money(2)).toEqual([['2027-02-10', '500.00']]);
+      expect(await money(3)).toEqual([['2027-03-20', '500.00']]);
+    },
+  );
+
+  it('AUT-4672: books a receipt recorded after the run was taken back on its value day', async () => {
+    const prisma = world(
+      [{ amount: '500.00', on: '2027-02-10', recordedOn: '2027-03-20' }],
+      undefined,
+      [{ month: 2, createdOn: '2027-03-01', withdrawnOn: '2027-03-05' }],
+    );
+
+    expect((await exported(prisma, 2)).map((c) => c.date)).toEqual([
+      '2027-02-10',
+    ]);
+    expect(await exported(prisma, 3)).toEqual([]);
   });
 
   it('takes back only the 500 that were received when the whole invoice is credited', async () => {

@@ -1191,6 +1191,13 @@
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
+      "operationId": "finance.accounting-export.withdraw",
+      "owningHook": "useWithdrawAccountingExport",
+      "sourceFile": "api/useAccountingExports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Taking a run back releases bookings for the next file; the server checks the role and whether a later run corrects one of them."
+    },
+    {
       "operationId": "finance.lock-date.advance",
       "owningHook": "useAdvanceLockDate",
       "sourceFile": "api/useFinance.ts",

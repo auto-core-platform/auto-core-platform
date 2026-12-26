@@ -10,6 +10,10 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
+import {
+  deliveredIds,
+  loadDeliveredKeys,
+} from './accounting-export-delivery.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import { billsPostedIn } from '../../purchase/purchase-posting-date.js';
 import type {
@@ -102,12 +106,15 @@ export async function loadOwnedPurchaseInvoices(
   tenantId: string,
   dateFrom: Date,
   dateTo: Date,
+  selection: Prisma.PurchaseInvoiceWhereInput = {
+    status: { in: EXPORTABLE_STATUSES },
+  },
 ): Promise<OwnedPurchaseInvoice[]> {
   const [invoices, entities] = await Promise.all([
     prisma.purchaseInvoice.findMany({
       where: {
         tenant_id: tenantId,
-        status: { in: EXPORTABLE_STATUSES },
+        ...selection,
         // AUT-4613: the posting date decides which run holds the bill.
         ...billsPostedIn(buildExportDocumentDateFilter(dateFrom, dateTo)),
       },
@@ -583,12 +590,14 @@ async function loadEntityPurchaseInvoices(
   legalEntityId: string,
   dateFrom: Date,
   dateTo: Date,
+  selection?: Prisma.PurchaseInvoiceWhereInput,
 ): Promise<OwnedPurchaseInvoice[]> {
   const owned = await loadOwnedPurchaseInvoices(
     prisma,
     tenantId,
     dateFrom,
     dateTo,
+    selection,
   );
   return owned.filter(
     (entry) =>
@@ -615,6 +624,28 @@ export async function loadPurchaseInvoiceCandidates(
   return owned.map((entry) => buildPurchaseInvoiceCandidate(entry, rules));
 }
 
+/** AUT-4672: cancelled bills that are already in a file; the caller books them back. */
+export async function loadCancelledPurchaseInvoiceCandidates(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+  rules: AccountingExportAllocationRules,
+  cancelledIds: string[],
+): Promise<AccountingExportCandidate[]> {
+  if (cancelledIds.length === 0) return [];
+  const owned = await loadEntityPurchaseInvoices(
+    prisma,
+    tenantId,
+    legalEntityId,
+    dateFrom,
+    dateTo,
+    { status: PurchaseInvoiceStatus.CANCELLED, id: { in: cancelledIds } },
+  );
+  return owned.map((entry) => buildPurchaseInvoiceCandidate(entry, rules));
+}
+
 /** Site ids of the entity's incoming bills in the period (export scope check). */
 export async function listPurchaseInvoiceSiteIds(
   prisma: PrismaService,
@@ -623,12 +654,25 @@ export async function listPurchaseInvoiceSiteIds(
   dateFrom: Date,
   dateTo: Date,
 ): Promise<string[]> {
-  const owned = await loadEntityPurchaseInvoices(
-    prisma,
-    tenantId,
-    legalEntityId,
-    dateFrom,
-    dateTo,
+  // AUT-4672: a cancelled bill that is already in a file is booked back, so its site counts too.
+  const delivered = await loadDeliveredKeys(prisma, tenantId, legalEntityId);
+  const load = (selection?: Prisma.PurchaseInvoiceWhereInput) =>
+    loadEntityPurchaseInvoices(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+      selection,
+    );
+  const [open, cancelled] = await Promise.all([
+    load(),
+    load({
+      status: PurchaseInvoiceStatus.CANCELLED,
+      id: { in: deliveredIds(delivered, 'PURCHASE_INVOICE') },
+    }),
+  ]);
+  return [...open, ...cancelled].flatMap((entry) =>
+    entry.siteId ? [entry.siteId] : [],
   );
-  return owned.flatMap((entry) => (entry.siteId ? [entry.siteId] : []));
 }

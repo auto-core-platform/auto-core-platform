@@ -11934,6 +11934,46 @@
         ]
       }
     },
+    "/api/finance/accounting-exports/{id}/withdraw": {
+      "post": {
+        "operationId": "AccountingExportController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawAccountingExportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingExportDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExport"
+        ]
+      }
+    },
     "/api/finance/accounting-exports/{id}/download": {
       "get": {
         "operationId": "AccountingExportController_download",
@@ -66905,6 +66945,23 @@
                 "$ref": "#/components/schemas/AccountingExportChangesDto"
               }
             ]
+          },
+          "withdrawnAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when the run was taken back."
+          },
+          "withdrawnReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_IMPORTED",
+              "DELETED_AT_TAX_ADVISER"
+            ]
+          },
+          "withdrawnByName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -66923,7 +66980,10 @@
           "createdByUserId",
           "createdByName",
           "profileCode",
-          "changesSinceRun"
+          "changesSinceRun",
+          "withdrawnAt",
+          "withdrawnReason",
+          "withdrawnByName"
         ]
       },
       "AccountingExportRunDocumentDto": {
@@ -67037,6 +67097,23 @@
               }
             ]
           },
+          "withdrawnAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when the run was taken back."
+          },
+          "withdrawnReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_IMPORTED",
+              "DELETED_AT_TAX_ADVISER"
+            ]
+          },
+          "withdrawnByName": {
+            "type": "string",
+            "nullable": true
+          },
           "profileSnapshot": {
             "type": "object"
           },
@@ -67084,12 +67161,30 @@
           "createdByName",
           "profileCode",
           "changesSinceRun",
+          "withdrawnAt",
+          "withdrawnReason",
+          "withdrawnByName",
           "profileSnapshot",
           "documentManifest",
           "documents",
           "grossTotal",
           "leftOutDocuments",
           "siteIds"
+        ]
+      },
+      "WithdrawAccountingExportDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NOT_IMPORTED",
+              "DELETED_AT_TAX_ADVISER"
+            ]
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "AccountingExportDraftCountsDto": {

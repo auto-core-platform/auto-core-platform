@@ -52,6 +52,8 @@ export async function exportBookingFields(
     .send(period)
     .expect(200);
   expect(preview.body.blockers).toEqual([]);
+  // AUT-4672: what a file already holds is not written again, so there may be nothing to export.
+  if (preview.body.rowCount === 0) return [];
   const run = await ownerApi(suite, 'post', '/finance/accounting-exports')
     .send({
       ...period,

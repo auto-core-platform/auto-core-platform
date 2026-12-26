@@ -255,6 +255,7 @@ describe('client-safe HTTP error codes', () => {
     expect(codes).toEqual([
       'ACCOUNTING_ALLOCATION_NOT_MISSING',
       'ACCOUNTING_DEBTOR_ACCOUNT_MISSING',
+      'EXPORT_ALREADY_WITHDRAWN',
       'EXPORT_BLOCKED',
       'EXPORT_EMPTY_PERIOD',
       'EXPORT_IDEMPOTENCY_CONFLICT',
@@ -269,6 +270,7 @@ describe('client-safe HTTP error codes', () => {
       'EXPORT_RANGE_TOO_LARGE',
       'EXPORT_SCOPE_INCOMPLETE',
       'EXPORT_SERIALIZER_UNSUPPORTED',
+      'EXPORT_WITHDRAW_LATER_RUN_FIRST',
     ]);
     for (const code of codes) {
       expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
