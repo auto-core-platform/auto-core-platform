@@ -7,6 +7,8 @@ type Scope = {
   storage: Pick<PdfStorage, 'getPdfStream'>;
   tenantId: string;
   customerId: string;
+  /** Every site of the tenant: an export covers them all. */
+  siteIds: string[];
 };
 
 async function readBase64(stream: Readable): Promise<string> {
@@ -25,6 +27,7 @@ export async function fetchArt15VehicleOrders({
   storage,
   tenantId,
   customerId,
+  siteIds,
 }: Scope) {
   const own = { tenant_id: tenantId, customer_id: customerId };
   const [changes, documents] = await Promise.all([
@@ -53,6 +56,7 @@ export async function fetchArt15VehicleOrders({
   const orders = await prisma.vehicleOrder.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: { in: siteIds },
       OR: [
         { customer_id: customerId },
         { id: { in: changes.map((change) => change.vehicle_order_id) } },

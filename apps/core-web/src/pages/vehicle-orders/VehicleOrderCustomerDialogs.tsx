@@ -83,6 +83,32 @@ function missingCustomerInput(customerId: string | null, price: string) {
   return null
 }
 
+/** A customer order keeps its customer; only a stock order offers the search. */
+function CustomerField({
+  order,
+  value,
+  onChange,
+}: {
+  order: VehicleOrder
+  value: Customer | null
+  onChange: (customer: Customer | null) => void
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const labelId = useId()
+  return (
+    <div className="space-y-1">
+      <Label id={labelId} className={REQUIRED_LABEL_CLASS}>
+        {t('orders.columns.customer')}
+      </Label>
+      {order.customer_id ? (
+        <p>{order.customer_name}</p>
+      ) : (
+        <CustomerSearch value={value} onChange={onChange} labelledBy={labelId} />
+      )}
+    </div>
+  )
+}
+
 /** Gives the order to a customer, or changes what was agreed. */
 export function CustomerDialog({ order, onClose }: DialogProps) {
   const { t } = useTranslation('vehicleStock')
@@ -94,7 +120,6 @@ export function CustomerDialog({ order, onClose }: DialogProps) {
   const [depositNote, setDepositNote] = useState(order.deposit_note ?? '')
   const priceId = useId()
   const noteId = useId()
-  const customerLabelId = useId()
   // Another customer only after the withdrawal of this one.
   const customerId = order.customer_id ?? customer?.id ?? null
   const missingKey = missingCustomerInput(customerId, price)
@@ -118,16 +143,7 @@ export function CustomerDialog({ order, onClose }: DialogProps) {
         })
       }
     >
-      <div className="space-y-1">
-        <Label id={customerLabelId} className={REQUIRED_LABEL_CLASS}>
-          {t('orders.columns.customer')}
-        </Label>
-        {order.customer_id ? (
-          <p>{order.customer_name}</p>
-        ) : (
-          <CustomerSearch value={customer} onChange={setCustomer} labelledBy={customerLabelId} />
-        )}
-      </div>
+      <CustomerField order={order} value={customer} onChange={setCustomer} />
       <div className="space-y-1">
         <Label htmlFor={priceId} className={REQUIRED_LABEL_CLASS}>
           {t('orders.customer.price')}

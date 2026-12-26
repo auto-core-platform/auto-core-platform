@@ -197,7 +197,9 @@ VALUES
   ('register_outages'),
   ('register_receipts'),
   ('scanner_storage_mappings'),
+  ('vehicle_order_customer_changes'),
   ('vehicle_order_date_changes'),
+  ('vehicle_order_documents'),
   ('vehicle_order_options'),
   ('vehicles'),
   ('webhook_deliveries'),
@@ -1064,11 +1066,19 @@ VALUES
   ('vehicle_nova_entries', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('vehicle_nova_entries', 'vehicle_purchases', 'tenant_id,vehicle_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_nova_entries', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_order_customer_changes', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_order_customer_changes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_order_customer_changes', 'vehicle_orders', 'tenant_id,vehicle_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_order_date_changes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_order_date_changes', 'vehicle_orders', 'tenant_id,vehicle_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_order_documents', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_order_documents', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_order_documents', 'vehicle_orders', 'tenant_id,vehicle_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_order_options', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_order_options', 'vehicle_orders', 'tenant_id,vehicle_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_orders', 'brands', 'tenant_id,make_brand_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicle_orders', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_orders', 'employees', 'tenant_id,seller_employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_orders', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_orders', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1659,7 +1669,11 @@ DELETE FROM public."vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_order_options"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_order_documents"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_order_date_changes"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_order_customer_changes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_storage_mappings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
