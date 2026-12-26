@@ -1,3 +1,4 @@
+import { findCarrier } from './find-carrier.js';
 import {
   Injectable,
   NotFoundException,
@@ -160,7 +161,8 @@ export class VehicleArrivalService {
       });
     }
     const origin = originOf(vehicle.purchases[0]?.acquisition_kind, dto.origin);
-    const carrier = await this.findCarrier(
+    const carrier = await findCarrier(
+      this.prisma,
       tenantId,
       origin === VehicleArrivalOrigin.DELIVERY
         ? dto.carrier_vendor_id
@@ -298,21 +300,6 @@ export class VehicleArrivalService {
       include: CHECK_INCLUDE,
       omit: CHECK_OMIT,
     });
-  }
-
-  private async findCarrier(tenantId: string, vendorId: string | undefined) {
-    if (!vendorId) return null;
-    const vendor = await this.prisma.vendor.findFirst({
-      where: { id: vendorId, tenant_id: tenantId },
-      select: { id: true, claim_follow_up_days: true },
-    });
-    if (!vendor) {
-      throw new UnprocessableEntityException({
-        code: 'VEHICLE_ARRIVAL_CARRIER_NOT_FOUND',
-        message: 'Carrier not found',
-      });
-    }
-    return vendor;
   }
 
   private async openClaims(

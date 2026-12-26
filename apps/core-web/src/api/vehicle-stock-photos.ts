@@ -1,3 +1,4 @@
+import { blobToDataUrl } from '@/lib/blob-to-data-url'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
@@ -31,15 +32,6 @@ export function useVehicleStockPhotos(vehicleId: string, enabled = true) {
   })
 }
 
-function readAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
-}
-
 /** The image route needs the auth headers, so the thumbnail is fetched and shown as a data URL. */
 export function useVehiclePhotoThumbnail(vehicleId: string, photoId: string) {
   return useQuery({
@@ -49,7 +41,7 @@ export function useVehiclePhotoThumbnail(vehicleId: string, photoId: string) {
         photosUrl(vehicleId, `/${photoId}/content?variant=thumbnail`),
         'Failed to load vehicle photo',
       )
-      return readAsDataUrl(await response.blob())
+      return blobToDataUrl(await response.blob())
     },
     staleTime: Infinity,
   })

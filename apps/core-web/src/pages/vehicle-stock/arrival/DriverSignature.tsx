@@ -2,19 +2,11 @@ import { useImperativeHandle, useRef, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { blobToDataUrl } from '@/lib/blob-to-data-url'
 import type { CheckInSignaturePadHandle } from '@/features/workshop/check-in/CheckInSignaturePad'
 import { useSignatureCanvas } from '@/features/workshop/check-in/useSignatureCanvas'
 
 export type DriverSignatureHandle = { toDataUrl: () => Promise<string | undefined> }
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
-}
 
 /** Drawing pad of the driver's signature; empty when nothing was drawn. */
 export function DriverSignature({ handleRef, onEdit }: { handleRef: Ref<DriverSignatureHandle>; onEdit: () => void }) {

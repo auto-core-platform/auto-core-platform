@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
-import { createTransportClaimActions } from '@/features/actions/vehicle-arrival-actions'
+import { createTransportClaimActions, type TransportClaimContext } from '@/features/actions/vehicle-arrival-actions'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
 import { ClaimEditDialog, ClaimRefundDialog } from './TransportClaimDialogs'
@@ -77,6 +77,53 @@ function DamagePhoto({ damageId }: { damageId: string }) {
   )
 }
 
+type CardProps = {
+  claim: TransportClaim
+  actions: ReturnType<typeof createTransportClaimActions>
+  context: TransportClaimContext
+  access: ReturnType<typeof useActionAccess>
+}
+
+function ClaimCard({ claim, actions, context, access }: CardProps) {
+  const { t } = useTranslation('vehicleStock')
+  const { vehicle, damages, missing_items: missing } = claim.check
+  const photographed = damages.find((damage) => damage.has_photo)
+  const record = { id: claim.id, refunded: claim.refund_amount !== null }
+  return (
+    <li className="space-y-3 rounded-lg border border-muted p-4">
+      <div>
+        <Link className="flex min-h-11 items-center font-medium underline" to={`/vehicle-stock/${vehicle.id}`}>
+          {`${vehicle.make} ${vehicle.model} ${vehicle.plate ?? vehicle.vin ?? ''}`}
+        </Link>
+        <p className="text-sm">
+          {t(`arrival.claims.against.${claim.against}`)}
+          {claim.vendor ? ` · ${claim.vendor.name}` : ''}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {(claim.against === 'CARRIER' ? damages.map((damage) => damage.place) : missing).join(', ')}
+        </p>
+      </div>
+      {claim.against === 'CARRIER' && photographed && <DamagePhoto damageId={photographed.id} />}
+      <ClaimFacts claim={claim} />
+      <div className="flex flex-wrap gap-2">
+        <RegistryActionButton action={actions.edit} record={record} runContext={context} access={access} className="min-h-11" />
+        <RegistryActionButton action={actions.refund} record={record} runContext={context} access={access} className="min-h-11" />
+      </div>
+    </li>
+  )
+}
+
+function ClaimList({ failed, claims, ...card }: Omit<CardProps, 'claim'> & { failed: boolean; claims: TransportClaim[] | undefined }) {
+  const { t } = useTranslation('vehicleStock')
+  if (failed) return <p role="alert">{t('arrival.loadFailed')}</p>
+  if (claims?.length === 0) return <p className="text-muted-foreground">{t('arrival.claims.empty')}</p>
+  return (
+    <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {claims?.map((claim) => <ClaimCard key={claim.id} claim={claim} {...card} />)}
+    </ul>
+  )
+}
+
 export default function TransportDamagesPage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -106,41 +153,7 @@ export default function TransportDamagesPage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('arrival.claims.title')} />
-      {error ? (
-        <p role="alert">{t('arrival.loadFailed')}</p>
-      ) : data?.length === 0 ? (
-        <p className="text-muted-foreground">{t('arrival.claims.empty')}</p>
-      ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {data?.map((claim) => {
-            const { vehicle, damages, missing_items: missing } = claim.check
-            const photographed = damages.find((damage) => damage.has_photo)
-            const record = { id: claim.id, refunded: claim.refund_amount !== null }
-            return (
-              <li key={claim.id} className="space-y-3 rounded-lg border border-muted p-4">
-                <div>
-                  <Link className="flex min-h-11 items-center font-medium underline" to={`/vehicle-stock/${vehicle.id}`}>
-                    {`${vehicle.make} ${vehicle.model} ${vehicle.plate ?? vehicle.vin ?? ''}`}
-                  </Link>
-                  <p className="text-sm">
-                    {t(`arrival.claims.against.${claim.against}`)}
-                    {claim.vendor ? ` · ${claim.vendor.name}` : ''}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {(claim.against === 'CARRIER' ? damages.map((damage) => damage.place) : missing).join(', ')}
-                  </p>
-                </div>
-                {claim.against === 'CARRIER' && photographed && <DamagePhoto damageId={photographed.id} />}
-                <ClaimFacts claim={claim} />
-                <div className="flex flex-wrap gap-2">
-                  <RegistryActionButton action={actions.edit} record={record} runContext={context} access={access} className="min-h-11" />
-                  <RegistryActionButton action={actions.refund} record={record} runContext={context} access={access} className="min-h-11" />
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <ClaimList failed={Boolean(error)} claims={data} actions={actions} context={context} access={access} />
       {claims.hasNextPage && (
         <Button
           type="button"

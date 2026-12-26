@@ -1,8 +1,8 @@
+import { findCarrier } from './find-carrier.js';
 import {
   ConflictException,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   Prisma,
@@ -126,7 +126,11 @@ export class VehicleTransportClaimService {
     const claim = await this.find(claimId);
     const vendorId =
       dto.vendor_id === undefined ? claim.vendor_id : dto.vendor_id;
-    const vendor = await this.assertVendor(claim.tenant_id, dto.vendor_id);
+    const vendor = await findCarrier(
+      this.prisma,
+      claim.tenant_id,
+      dto.vendor_id,
+    );
     const changed =
       dto.vendor_id !== undefined && dto.vendor_id !== claim.vendor_id;
     const carrierDays = changed ? vendor?.claim_follow_up_days : null;
@@ -221,24 +225,6 @@ export class VehicleTransportClaimService {
   private async one(claimId: string) {
     const claim = await this.find(claimId);
     return (await this.present(claim.tenant_id, [claim]))[0];
-  }
-
-  private async assertVendor(
-    tenantId: string,
-    vendorId: string | null | undefined,
-  ) {
-    if (!vendorId) return null;
-    const vendor = await this.prisma.vendor.findFirst({
-      where: { id: vendorId, tenant_id: tenantId },
-      select: { id: true, claim_follow_up_days: true },
-    });
-    if (!vendor) {
-      throw new UnprocessableEntityException({
-        code: 'VEHICLE_ARRIVAL_CARRIER_NOT_FOUND',
-        message: 'Carrier not found',
-      });
-    }
-    return vendor;
   }
 
   /** The claim as the page reads it: cost, and which damages have a photo, without the photos. */

@@ -24,7 +24,23 @@ import {
 import { useArrivalSend } from './use-arrival-send'
 import type { ArrivalForm } from './arrival-form'
 
-function ArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDone: () => void }) {
+/** The save button that is on screen; the same definition runs from the button and from Cmd+K. */
+function useSaveButton(
+  actions: ReturnType<typeof createArrivalSaveActions>,
+  access: ReturnType<typeof useActionAccess>,
+  saving: boolean,
+  save: () => void,
+  withFindings: boolean,
+) {
+  const record = useMemo(() => ({ saving }), [saving])
+  const definitions = useMemo(() => [withFindings ? actions.save : actions.saveOk], [actions, withFindings])
+  const context = useMemo(() => ({ save }), [save])
+  usePublishPageActions(definitions, record, context, access)
+  return { record, context }
+}
+
+/** State of one car's check and how it is saved. */
+function useArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDone: () => void }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
   const [requestId] = useState(() => crypto.randomUUID())
@@ -53,15 +69,12 @@ function ArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDo
     })()
   }, [form, send, vehicle.id, requestId])
 
-  // The same definition runs from the button and from Cmd+K.
-  const record = useMemo(() => ({ saving }), [saving])
-  const definitions = useMemo(() => [withFindings ? actions.save : actions.saveOk], [actions, withFindings])
-  const context = useMemo(
-    () => ({ save: withFindings ? saveFindings : saveAllOk }),
-    [withFindings, saveFindings, saveAllOk],
-  )
-  usePublishPageActions(definitions, record, context, access)
+  const save = useSaveButton(actions, access, saving, withFindings ? saveFindings : saveAllOk, withFindings)
+  return { t, access, actions, form, edit, withFindings, setWithFindings, placeMissing, signature, discard, unsent, error, saving, ...save }
+}
 
+function ArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDone: () => void }) {
+  const { t, access, actions, form, edit, withFindings, setWithFindings, placeMissing, signature, discard, unsent, error, saving, record, context } = useArrivalCheckForm({ vehicle, onDone })
   return (
     <section>
       {/* While a send runs, an edit would be lost when the answer closes the form. */}

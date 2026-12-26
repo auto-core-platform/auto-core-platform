@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useVendors } from '@/api/vendors'
@@ -47,9 +47,60 @@ function DateRow({ id, label, value, onChange }: { id: string; label: string; va
   )
 }
 
-export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onClose: () => void }) {
+type ShellProps = {
+  title: string
+  /** Why saving is blocked; shown under the button. */
+  reason: string | undefined
+  reasonId: string
+  busy: boolean
+  onSave: () => Promise<unknown>
+  onClose: () => void
+  children: ReactNode
+}
+
+/** Both claim dialogs: the fields, cancel and save; a saved dialog closes, a refused one says why. */
+function ClaimDialogShell({ title, reason, reasonId, busy, onSave, onClose, children }: ShellProps) {
   const { t } = useTranslation('vehicleStock')
   const { t: tCommon } = useTranslation('common')
+
+  async function save() {
+    if (reason) return
+    try {
+      await onSave()
+      onClose()
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('arrival.saveFailed')))
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3">{children}</div>
+        <DialogFooter>
+          <Button variant="outline" className="max-sm:min-h-11" data-action-exempt="ui-state" onClick={onClose}>
+            {tCommon('actions.cancel')}
+          </Button>
+          <Button
+            className="max-sm:min-h-11"
+            disabled={busy || Boolean(reason)}
+            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+            onClick={guardDateSave(save)}
+          >
+            {tCommon('actions.save')}
+          </Button>
+        </DialogFooter>
+        <DisabledReason id={reasonId} reason={reason} className="sm:text-right" />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onClose: () => void }) {
+  const { t } = useTranslation('vehicleStock')
   const update = useUpdateTransportClaim()
   const { data: vendors } = useVendors()
   const [form, setForm] = useState<ClaimForm>(() => claimFormOf(claim))
@@ -64,122 +115,79 @@ export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onC
     setForm((current) => ({ ...current, vendorId, days, carrierDays: days }))
   }
 
-  async function save() {
-    if (reason) return
-    try {
-      await update.mutateAsync({ claimId: claim.id, input: buildClaimUpdate(claim, form) })
-      onClose()
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('arrival.saveFailed')))
-    }
-  }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('arrival.claims.edit')}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-3">
-          {claim.against === 'CARRIER' && (
-            <div className="grid gap-2">
-              <Label htmlFor="claim-carrier">{t('arrival.carrier')}</Label>
-              <select
-                id="claim-carrier"
-                className={cn(mobileNativeSelectClass, 'min-h-11')}
-                value={form.vendorId}
-                onChange={(event) => chooseCarrier(event.target.value)}
-              >
-                <option value="">{t('arrival.noCarrier')}</option>
-                {claim.vendor && !vendors?.data?.some((vendor) => vendor.id === claim.vendor_id) && (
-                  <option value={claim.vendor.id}>{claim.vendor.name}</option>
-                )}
-                {vendors?.data?.map((vendor) => (
-                  <option key={vendor.id} value={vendor.id}>
-                    {vendor.name}
-                  </option>
-                ))}
-              </select>
-              <TextRow id="claim-days" label={t('arrival.claims.days')} value={form.days} onChange={(value) => set('days', value)} decimal error={invalid.days ? t('arrival.claims.daysInvalid') : undefined} />
-            </div>
-          )}
-          <DateRow id="claim-reported" label={t('arrival.claims.reportedOn')} value={form.reportedOn} onChange={(value) => set('reportedOn', value)} />
-          <TextRow id="claim-number" label={t('arrival.claims.number')} value={form.number} onChange={(value) => set('number', value)} />
-          <TextRow id="claim-expected" label={t('arrival.claims.expected')} value={form.expected} onChange={(value) => set('expected', value)} decimal error={invalid.expected ? t('arrival.claims.amountInvalid') : undefined} />
-          <DateRow id="claim-follow-up" label={t('arrival.claims.followUp')} value={form.followUp} onChange={(value) => set('followUp', value)} />
-          <div className="flex min-h-11 items-center gap-3">
-            <input
-              type="checkbox"
-              className="size-5 shrink-0 accent-primary"
-              id="claim-closed"
-              checked={form.closed}
-              onChange={(event) => set('closed', event.target.checked)}
-            />
-            <Label htmlFor="claim-closed" className="flex-1 py-2">
-              {t('arrival.claims.closed')}
-            </Label>
+    <ClaimDialogShell
+      title={t('arrival.claims.edit')}
+      reason={reason}
+      reasonId="claim-reason"
+      busy={update.isPending}
+      onSave={() => update.mutateAsync({ claimId: claim.id, input: buildClaimUpdate(claim, form) })}
+      onClose={onClose}
+    >
+        {claim.against === 'CARRIER' && (
+          <div className="grid gap-2">
+            <Label htmlFor="claim-carrier">{t('arrival.carrier')}</Label>
+            <select
+              id="claim-carrier"
+              className={cn(mobileNativeSelectClass, 'min-h-11')}
+              value={form.vendorId}
+              onChange={(event) => chooseCarrier(event.target.value)}
+            >
+              <option value="">{t('arrival.noCarrier')}</option>
+              {claim.vendor && !vendors?.data?.some((vendor) => vendor.id === claim.vendor_id) && (
+                <option value={claim.vendor.id}>{claim.vendor.name}</option>
+              )}
+              {vendors?.data?.map((vendor) => (
+                <option key={vendor.id} value={vendor.id}>
+                  {vendor.name}
+                </option>
+              ))}
+            </select>
+            <TextRow id="claim-days" label={t('arrival.claims.days')} value={form.days} onChange={(value) => set('days', value)} decimal error={invalid.days ? t('arrival.claims.daysInvalid') : undefined} />
           </div>
+        )}
+        <DateRow id="claim-reported" label={t('arrival.claims.reportedOn')} value={form.reportedOn} onChange={(value) => set('reportedOn', value)} />
+        <TextRow id="claim-number" label={t('arrival.claims.number')} value={form.number} onChange={(value) => set('number', value)} />
+        <TextRow id="claim-expected" label={t('arrival.claims.expected')} value={form.expected} onChange={(value) => set('expected', value)} decimal error={invalid.expected ? t('arrival.claims.amountInvalid') : undefined} />
+        <DateRow id="claim-follow-up" label={t('arrival.claims.followUp')} value={form.followUp} onChange={(value) => set('followUp', value)} />
+        <div className="flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-primary"
+            id="claim-closed"
+            checked={form.closed}
+            onChange={(event) => set('closed', event.target.checked)}
+          />
+          <Label htmlFor="claim-closed" className="flex-1 py-2">
+            {t('arrival.claims.closed')}
+          </Label>
         </div>
-        <DialogFooter>
-          <Button variant="outline" className="max-sm:min-h-11" data-action-exempt="ui-state" onClick={onClose}>
-            {tCommon('actions.cancel')}
-          </Button>
-          <Button
-            className="max-sm:min-h-11"
-            disabled={update.isPending || Boolean(reason)}
-            aria-describedby={disabledReasonDescribedBy('claim-reason', reason)}
-            onClick={guardDateSave(save)}
-          >
-            {tCommon('actions.save')}
-          </Button>
-        </DialogFooter>
-        <DisabledReason id="claim-reason" reason={reason} className="sm:text-right" />
-      </DialogContent>
-    </Dialog>
+    </ClaimDialogShell>
   )
 }
 
 export function ClaimRefundDialog({ claim, onClose }: { claim: TransportClaim; onClose: () => void }) {
   const { t } = useTranslation('vehicleStock')
-  const { t: tCommon } = useTranslation('common')
   const record = useRecordClaimRefund()
   const [amount, setAmount] = useState('')
   const [receivedOn, setReceivedOn] = useState(() => todayInputValue())
   const parsed = parseAmount(amount)
   const valid = parsed !== null && parsed > 0 && receivedOn !== ''
-
   const reason = valid ? undefined : t('arrival.claims.refundBlocked')
 
-  async function save() {
-    if (!valid) return
-    try {
-      await record.mutateAsync({ claimId: claim.id, amount: parsed, receivedOn })
-      onClose()
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('arrival.saveFailed')))
-    }
-  }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('arrival.claims.refund')}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-3">
-          <TextRow id="refund-amount" label={t('arrival.claims.amount')} value={amount} onChange={setAmount} decimal />
-          <DateRow id="refund-date" label={t('arrival.claims.receivedOn')} value={receivedOn} onChange={setReceivedOn} />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" className="max-sm:min-h-11" data-action-exempt="ui-state" onClick={onClose}>
-            {tCommon('actions.cancel')}
-          </Button>
-          <Button className="max-sm:min-h-11" disabled={!valid || record.isPending} aria-describedby={disabledReasonDescribedBy('refund-reason', reason)} onClick={guardDateSave(save)}>
-            {tCommon('actions.save')}
-          </Button>
-        </DialogFooter>
-        <DisabledReason id="refund-reason" reason={reason} className="sm:text-right" />
-      </DialogContent>
-    </Dialog>
+    <ClaimDialogShell
+      title={t('arrival.claims.refund')}
+      reason={reason}
+      reasonId="refund-reason"
+      busy={record.isPending}
+      onSave={() => record.mutateAsync({ claimId: claim.id, amount: parsed ?? 0, receivedOn })}
+      onClose={onClose}
+    >
+        <TextRow id="refund-amount" label={t('arrival.claims.amount')} value={amount} onChange={setAmount} decimal />
+        <DateRow id="refund-date" label={t('arrival.claims.receivedOn')} value={receivedOn} onChange={setReceivedOn} />
+    </ClaimDialogShell>
   )
 }
