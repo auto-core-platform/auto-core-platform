@@ -75,6 +75,16 @@ function BlockerHint({ blocker, austrian, canManage }: { blocker: 'COUNTRY' | 'M
   )
 }
 
+/** What an owner or admin starts for the whole site. */
+function SiteActions({ siteId, siteName, country, blocked }: { siteId: string; siteName: string; country: string; blocked: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {country === 'DE' ? <TseTaxReportDialog siteId={siteId} /> : null}
+      {blocked ? null : <CreateCashRegisterDialog siteId={siteId} siteName={siteName} />}
+    </div>
+  )
+}
+
 function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string }) {
   const { t } = useTranslation('settings')
   const { data, isLoading, error } = useSiteCashRegisters(siteId)
@@ -94,10 +104,7 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
           <h2 className="font-medium">{t('cashRegisters.title')}</h2>
           <InfoHint label={t('cashRegisters.hintLabel')}>{t(austrian ? 'cashRegisters.infoAustria' : 'cashRegisters.info')}</InfoHint>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canManage && data.country === 'DE' ? <TseTaxReportDialog siteId={siteId} /> : null}
-          {canManage && data.blocker === null ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
-        </div>
+        {canManage ? <SiteActions siteId={siteId} siteName={siteName} country={data.country} blocked={data.blocker !== null} /> : null}
       </div>
       <BlockerHint blocker={data.blocker} austrian={austrian} canManage={canManage} />
       {austrian && data.blocker === null ? (

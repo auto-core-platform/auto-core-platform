@@ -29,10 +29,10 @@ describe('German register setup (e2e)', () => {
     process.env.SECRET_ENCRYPTION_KEY = randomBytes(32).toString('base64');
     for (const stream of [process.stdout, process.stderr]) {
       const write = stream.write.bind(stream);
-      stream.write = ((chunk: string, ...rest: never[]) => {
+      stream.write = (chunk: string, ...rest: never[]) => {
         logged.push(String(chunk));
         return write(chunk, ...rest);
-      }) as typeof stream.write;
+      };
     }
     suite = await setupAccountingInvoiceSuite('aut4687', 'DE', tse.configure);
     await suite.tenantPrisma.legalEntity.updateMany({
