@@ -21,6 +21,7 @@ import {
 import { scoreBankMatch } from './bank-match-score.js';
 import {
   loadBankAccess,
+  invoiceDocumentRefs,
   loadBankInvoices,
   outstanding,
   type BankInvoice,
@@ -36,6 +37,7 @@ import { payableOpen } from './bank-payable-match.js';
 import { findPaymentsWithRecordedTransfer } from './bank-recorded-transfers.js';
 import type { BankTransactionFilterQueryDto } from './bank-reconciliation.dto.js';
 import { loadCustomerNames } from './bank-suggestions.service.js';
+import { loadShortReferences } from './bank-short-reference.js';
 
 /** Upper bound of open payments rated at once; the newest come first. */
 const MAX_ASSESSED = 1000;
@@ -205,6 +207,11 @@ export class BankMatchOverviewService {
       const group = credits.filter(
         ({ transfer }) => transfer.legal_entity_id === entityId,
       );
+      const shortReference = await loadShortReferences(
+        this.prisma,
+        { transfer: group[0].transfer, access },
+        group.map(({ transfer }) => transfer),
+      );
       let afterId: string | undefined;
       do {
         const invoices = await loadBankInvoices(
@@ -212,7 +219,10 @@ export class BankMatchOverviewService {
           { transfer: group[0].transfer, access },
           { afterId, pageSize: INVOICE_PAGE_SIZE },
         );
-        await this.scorePage(access.tenantId, group, invoices, known);
+        await this.scorePage(access.tenantId, group, invoices, {
+          known,
+          shortReference,
+        });
         afterId =
           invoices.length === INVOICE_PAGE_SIZE
             ? invoices.at(-1)?.id
@@ -225,7 +235,10 @@ export class BankMatchOverviewService {
     tenantId: string,
     payments: OpenPayment[],
     invoices: BankInvoice[],
-    known: ReadonlySet<string>,
+    evidence: {
+      known: ReadonlySet<string>;
+      shortReference: Awaited<ReturnType<typeof loadShortReferences>>;
+    },
   ) {
     if (!invoices.length) return;
     const names = await loadCustomerNames(
@@ -241,12 +254,19 @@ export class BankMatchOverviewService {
         number: invoice.invoice_number ?? '',
         name: customerName,
         outstanding: balance,
+        ...invoiceDocumentRefs(invoice),
       };
       for (const { transfer, available, candidates } of payments) {
         const { score, reasons } = scoreBankMatch(
           { ...transfer, availableAmount: available },
-          candidate,
-          known.has(
+          {
+            ...candidate,
+            shortReference: evidence.shortReference(
+              transfer.reference_text,
+              candidate.number,
+            ),
+          },
+          evidence.known.has(
             `${transfer.remitter_iban_fingerprint}|${invoice.customer_id}`,
           ),
         );

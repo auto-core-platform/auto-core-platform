@@ -1798,6 +1798,9 @@
       "AMOUNT_EXACT": "Amount {{value}}",
       "CONTRACT_NO_IN_REFERENCE": "Contract {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
+      "INVOICE_NO_AMBIGUOUS": "{{value}} ambiguous",
+      "PLATE_IN_REFERENCE": "Plate {{value}}",
+      "ORDER_NO_IN_REFERENCE": "Order {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",
       "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
@@ -1858,7 +1861,7 @@
     "manual": {
       "heading": "Search another invoice",
       "searchLabel": "Search invoice",
-      "placeholder": "Number, customer or amount",
+      "placeholder": "Number, customer, plate, amount",
       "searching": "Searching…",
       "noResults": "No open invoice found.",
       "searchFailed": "Search failed.",
