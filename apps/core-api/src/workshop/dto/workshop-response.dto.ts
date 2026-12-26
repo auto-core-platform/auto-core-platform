@@ -163,6 +163,24 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     required: false,
     nullable: true,
     description:
+      'When the customer brings the car; null = start of the work (AUT-4622).',
+  })
+  bring_at?: string | Date | null;
+
+  @ApiProperty({ type: Boolean, required: false })
+  bring_at_manual?: boolean;
+
+  @ApiProperty({ type: Boolean, required: false })
+  customer_waits?: boolean;
+
+  @ApiProperty({ type: Boolean, required: false })
+  key_drop?: boolean;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
       'When the vehicle was handed to the customer; null = not handed over (AUT-2650).',
   })
   vehicle_handed_over_at?: string | Date | null;

@@ -1897,6 +1897,10 @@ model Site {
   is_default                     Boolean                               @default(false)
   /// AUT-4512: a counter part that waits this many days for pickup is listed as not collected.
   parts_pickup_reminder_days     Int                                   @default(14)
+  /// AUT-4622: HH:MM at which cars are brought for work that starts later that day; null = same as the work.
+  bring_time_default             String?
+  /// AUT-4622: cars that can be received per quarter hour; null = no limit.
+  bring_limit_per_quarter        Int?
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -6908,6 +6912,14 @@ model WorkshopOrder {
   notes                           String?
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
+  /// AUT-4622: when the customer brings the car; null = start of the work.
+  bring_at                        DateTime?
+  /// AUT-4622: the bring time was typed by hand, so a move asks before it changes.
+  bring_at_manual                 Boolean              @default(false)
+  /// AUT-4622: a waiting customer comes at the start of the work.
+  customer_waits                  Boolean              @default(false)
+  /// AUT-4622: the key is dropped, so the bring time may be outside the opening hours.
+  key_drop                        Boolean              @default(false)
   /// AUT-2078: start the customer was last told about. Set when a customer appointment moves to another time and
   /// cleared once the advisor decided how the customer is told (email, phone or not needed). Null = nothing open.
   reschedule_notice_from_start_at DateTime?
@@ -6966,6 +6978,7 @@ model WorkshopOrder {
   @@index([mechanic_id], map: "idx_workshop_orders_mechanic_id")
   @@index([bay_id], map: "idx_workshop_orders_bay_id")
   @@index([tenant_id, bay_id, scheduled_start_at], map: "idx_workshop_orders_bay_schedule")
+  @@index([tenant_id, site_id, bring_at], map: "idx_workshop_orders_bring_at")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_orders_order_number_trgm_idx")
   @@map("workshop_orders")
 }

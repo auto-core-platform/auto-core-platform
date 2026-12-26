@@ -47,6 +47,7 @@ import {
 } from '../workshop/workshop-intake-create.helpers.js';
 import { LIVE_ORDER_STATUSES } from '../workshop/workshop-intake-query.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
+import { effectiveBringAt } from '../workshop/workshop-bring-time.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
 import {
@@ -728,6 +729,8 @@ export class OnlineBookingDecisionService {
         scheduledEndAt: request.scheduled_end_at.toISOString(),
         reportedIssue: request.message ?? undefined,
         callbackPhone: undefined as string | undefined,
+        allowBringOverLimit: dto.allowBringOverLimit,
+        bringAt: dto.bringAt,
       };
       const { customer } = await validateCreatePrerequisites(
         tx,
@@ -777,6 +780,7 @@ export class OnlineBookingDecisionService {
         request.appointment_type_id,
       );
       const mail = await this.notifications.enqueueAcceptedInTx(tx, {
+        bringAt: order.bring_at ?? undefined,
         tenantId,
         siteId,
         requestId: request.id,
@@ -826,6 +830,7 @@ export class OnlineBookingDecisionService {
         order_number: true,
         notes: true,
         scheduled_start_at: true,
+        bring_at: true,
         callback_phone: true,
         customer: {
           select: {
@@ -876,7 +881,10 @@ export class OnlineBookingDecisionService {
         // An appointment that has passed is not announced; the time is then still to be agreed.
         appointmentAt:
           order.scheduled_start_at && order.scheduled_start_at > now
-            ? order.scheduled_start_at
+            ? effectiveBringAt({
+                bring_at: order.bring_at,
+                scheduled_start_at: order.scheduled_start_at,
+              })
             : null,
         wishAt,
       },

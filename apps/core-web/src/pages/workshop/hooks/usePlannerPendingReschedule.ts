@@ -59,6 +59,8 @@ function plannerMove(input: {
   return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce }
 }
 
+type SavedTimes = { bring_at?: string | Date | null; scheduled_start_at?: string | Date | null }
+
 export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: RescheduleContext) {
   const updateOrder = useUpdateWorkshopOrder()
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
@@ -108,7 +110,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       startIso: string,
       durationMs: number,
       /** Takes over the "moved" toast: the caller shows it via `move.announce()` once it is reachable. */
-      onMoved?: (move: PlannerMove) => void,
+      onMoved?: (move: PlannerMove, saved?: SavedTimes) => void,
       /** What the user saw when they started the change, if a dialog came in between (AUT-4121). */
       seen?: SeenSlot,
     ): Promise<boolean> => {
@@ -127,7 +129,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       setPendingMoves((current) => new Set(current).add(orderId))
 
       return patchSlot(orderId, next, seen ?? (before && seenSlot(before)))
-        .then(() => {
+        .then((saved) => {
           const target = slotLabel(next, context)
           const message = orderNumber
             ? t('planner.page.rescheduled', { orderNumber, target })
@@ -142,7 +144,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
               nextLabel: target,
               revert: () => undoReschedule(orderId, previous, next),
             })
-            if (onMoved) onMoved(move)
+            if (onMoved) onMoved(move, saved)
             else move.announce()
           }
           return true

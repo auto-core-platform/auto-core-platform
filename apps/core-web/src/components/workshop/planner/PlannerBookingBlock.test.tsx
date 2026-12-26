@@ -193,3 +193,17 @@ describe('PlannerBookingBlock overdue running order (AUT-2409)', () => {
     expect(screen.queryByTestId('planner-booking-overdue')).not.toBeInTheDocument()
   })
 })
+
+describe('PlannerBookingBlock bring time (AUT-4622)', () => {
+  it('keeps the work window and names the bring time', () => {
+    renderBlock(plannerBooking('0042', '11:00', '12:00', { bringAt: '2026-08-21T07:30:00.000Z' }))
+    expect(screen.getByTestId('planner-bring-0042')).toHaveTextContent(/^Bringen \d{2}:30$/)
+  })
+
+  it('marks a key drop and shows nothing without an own time', () => {
+    renderBlock(plannerBooking('0043', '11:00', '12:00', { bringAt: '2026-08-20T17:00:00.000Z', keyDrop: true }))
+    expect(screen.getByTestId('planner-bring-0043')).toHaveTextContent(/^Schlüssel 20\.08\.2026/)
+    renderBlock(plannerBooking('0044', '11:00', '12:00'))
+    expect(screen.queryByTestId('planner-bring-0044')).not.toBeInTheDocument()
+  })
+})

@@ -20,6 +20,7 @@ import { NotificationOutboxService } from '../notifications/notification-outbox.
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopAppointmentConfirmationDto } from './dto/workshop-appointment-confirmation.dto.js';
 import { buildAppointmentConfirmationEmail } from './workshop-appointment-confirmation-email.js';
+import { effectiveBringAt } from './workshop-bring-time.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import {
   assertBackOfficeRole,
@@ -32,6 +33,8 @@ const CONFIRMATION_SELECT = {
   order_number: true,
   status: true,
   scheduled_start_at: true,
+  bring_at: true,
+  key_drop: true,
   customer: {
     select: {
       id: true,
@@ -109,7 +112,8 @@ export class WorkshopAppointmentConfirmationService {
       vehicle: order.vehicle,
       sellerName: seller.name,
       orderNumber: order.order_number,
-      startAt: order.scheduled_start_at,
+      startAt: effectiveBringAt(order),
+      keyDrop: order.key_drop,
       timeZone: seller.timeZone,
       tenantDefaultLocale: seller.locale,
     });
@@ -117,7 +121,7 @@ export class WorkshopAppointmentConfirmationService {
     const enqueued = await this.outbox.enqueueInTx(tx, {
       tenantId: scope.tenantId,
       eventType: NotificationEventType.WORKSHOP_APPOINTMENT_CONFIRMATION,
-      occurrenceId: `${order.id}:${order.scheduled_start_at.toISOString()}`,
+      occurrenceId: `${order.id}:${effectiveBringAt(order).toISOString()}`,
       channel: NotificationChannel.EMAIL,
       recipientKind: NotificationRecipientKind.CUSTOMER,
       recipientKey: `customer:${order.customer!.id}`,

@@ -2,6 +2,7 @@ import * as React from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder, useWorkshopPlanner } from '@/api/workshop'
+import { changedBringPayload } from '@/features/workshop/bring-time/bring-fields'
 import {
   checkMoveDay,
   isMoveStartPast,
@@ -57,7 +58,7 @@ function blockedReason({ target, fields, window, invalidInput, check, loadFailed
 export function useMoveAppointment(input: {
   target: MoveAppointmentTarget
   timezone: string
-  onMoved: (window: MoveWindow) => void
+  onMoved: (window: MoveWindow, saved?: { bring_at?: string | Date | null; scheduled_start_at?: string | Date | null }) => void
   /** Someone else changed the appointment: what the dialog shows is outdated. */
   onConflict: () => void
 }) {
@@ -96,13 +97,15 @@ export function useMoveAppointment(input: {
     event.preventDefault()
     if (reason || !window) return
     setError(null)
+    let saved
     try {
-      await update.mutateAsync({
+      saved = await update.mutateAsync({
         id: target.orderId,
         bayId: fields.bayId,
         ...(fields.mechanicId !== target.mechanicId && { mechanicId: fields.mechanicId }),
         scheduledStartAt: window.startAt,
         scheduledEndAt: window.endAt,
+        ...changedBringPayload(moveFieldsFrom(target, timezone).bring, fields.bring),
         ...expectedSlotPayload(seen),
       })
     } catch (failure: unknown) {
@@ -123,7 +126,7 @@ export function useMoveAppointment(input: {
     }
     const when = `${formatDateLabel(fields.date, timezone)} ${formatTimeInZone(window.startAt, timezone)}`
     toast.success(t('planner.page.rescheduled', { orderNumber: target.orderNumber, target: when }))
-    onMoved(window)
+    onMoved(window, saved)
   }
 
   return {

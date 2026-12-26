@@ -37,7 +37,7 @@ function MoveWarnings({ check }: { check: MoveDayCheck | null }) {
 type FormProps = {
   target: MoveAppointmentTarget
   timezone: string
-  onMoved: (window: MoveWindow) => void
+  onMoved: (window: MoveWindow, saved?: { bring_at?: string | Date | null; scheduled_start_at?: string | Date | null }) => void
   onConflict: () => void
 }
 
@@ -55,6 +55,7 @@ function MoveAppointmentFormBody({ target, timezone, onMoved, onConflict }: Form
         // An overdue appointment keeps its own past day selectable.
         minDate={booked.date < today ? booked.date : today}
         maxDate={addLocalDays(today, FUTURE_DAYS)}
+        timezone={timezone}
       />
       <MoveWarnings check={form.check} />
       {form.error && (
@@ -92,7 +93,7 @@ export function MoveAppointmentDialog({
   timezone: string
   onClose: () => void
   /** Called after the server accepted the move; the dialog closes itself. */
-  onMoved: (target: MoveAppointmentTarget, window: MoveWindow) => void
+  onMoved: (target: MoveAppointmentTarget, window: MoveWindow, saved?: { bring_at?: string | Date | null; scheduled_start_at?: string | Date | null }) => void
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -111,9 +112,9 @@ export function MoveAppointmentDialog({
               target={target}
               timezone={timezone}
               onConflict={onClose}
-              onMoved={(window) => {
+              onMoved={(window, saved) => {
                 onClose()
-                onMoved(target, window)
+                onMoved(target, window, saved)
               }}
             />
           </>

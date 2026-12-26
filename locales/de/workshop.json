@@ -4394,5 +4394,26 @@
       "newWork": "Neue Arbeit ohne Zustimmung",
       "action": "Kunden jetzt informieren"
     }
+  },
+  "bringTime": {
+    "label": "Auto bringen um",
+    "date": "Bringdatum",
+    "time": "Bringzeit",
+    "emptyHint": "Leer = Standard der Werkstatt",
+    "waits": "Kunde wartet",
+    "keyDrop": "Schlüsselabgabe",
+    "card": "Bringen {{time}}",
+    "cardDrop": "Schlüssel {{time}}",
+    "public": "Auto bringen um {{time}}",
+    "question": {
+      "fullTitle": "Annahme voll",
+      "fullBody": "Um {{time}} ist kein Platz mehr frei.",
+      "overbook": "Trotzdem buchen",
+      "decisionTitle": "Bringzeit verschieben",
+      "decisionBody": "Die Bringzeit wurde von Hand gesetzt ({{time}}).",
+      "useTime": "{{time}} verwenden",
+      "keepTime": "{{time}} behalten",
+      "cancel": "Abbrechen"
+    }
   }
 }

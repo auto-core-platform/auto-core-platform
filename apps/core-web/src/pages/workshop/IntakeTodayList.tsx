@@ -27,6 +27,7 @@ const DEFAULT_TIME_ZONE = 'Europe/Vienna'
 const NOW_REFRESH_MS = 60_000
 /** Open appointments of the last days (within the planner's 8-day range limit) stay on the list as overdue until they are accepted or moved. */
 const OVERDUE_LOOKBACK_DAYS = 7
+const BRING_LOOKAHEAD_DAYS = 7
 
 /** Wall clock that ticks every minute so open appointments turn overdue without a reload. */
 function useMinuteClock() {
@@ -144,8 +145,10 @@ function useIntakeDay(search: string) {
   const date = pickedDate ?? today
   const isToday = date === today
   const { from, to } = computePlannerQueryRange('day', date, timeZone)
+  // AUT-4622: a car brought on this day can have its work up to a week later; the planner answers at most 8 days.
+  const workRange = localDateRangeToUtc(date, addLocalDays(date, BRING_LOOKAHEAD_DAYS), timeZone)
   const before = overdueRange(isToday, today, timeZone)
-  const { data, isLoading, isError } = useWorkshopPlanner(from, to)
+  const { data, isLoading, isError } = useWorkshopPlanner(workRange.from, workRange.to)
   const { data: earlier } = useWorkshopPlanner(before.from, before.to)
   const now = useMinuteClock()
 
@@ -153,10 +156,12 @@ function useIntakeDay(search: string) {
     () => filterIntakeTodayRows(buildIntakeTodayRows(intakeAppointments(data), now, data?.timezone ?? timeZone, { fromMs: Date.parse(from), toMs: Date.parse(to) }), search),
     [data, now, timeZone, from, to, search],
   )
-  const overdue = useMemo(
-    () => (isToday ? filterIntakeTodayRows(buildOverdueIntakeRows(intakeAppointments(earlier), now, earlier?.timezone ?? timeZone, Date.parse(from)), search) : []),
-    [isToday, earlier, now, timeZone, from, search],
-  )
+  const overdue = useMemo(() => {
+    if (!isToday) return []
+    // Brought yesterday or earlier for work from today on: only the day's range holds those.
+    const known = new Map([...intakeAppointments(earlier), ...intakeAppointments(data)].map((entry) => [entry.orderId, entry]))
+    return filterIntakeTodayRows(buildOverdueIntakeRows([...known.values()], now, earlier?.timezone ?? timeZone, Date.parse(from)), search)
+  }, [isToday, earlier, data, now, timeZone, from, search])
   const truncated = hasHiddenIntakeAppointments(data) || (isToday && hasHiddenIntakeAppointments(earlier))
   return { date, isToday, setPickedDate, rows, overdue, truncated, isLoading, isError }
 }

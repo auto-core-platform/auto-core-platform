@@ -1554,7 +1554,11 @@
     "breakRemoveAria": "Pause entfernen {{day}}",
     "breakStartAria": "Pausenbeginn {{day}}",
     "breakEndAria": "Pausenende {{day}}",
-    "copyToWeekdays": "Mo auf Mo–Fr übernehmen"
+    "copyToWeekdays": "Mo auf Mo–Fr übernehmen",
+    "bringTimeDefault": "Bringzeit",
+    "bringTimeHint": "Leer = wie Arbeitsbeginn",
+    "bringLimit": "Autos je 15 Minuten",
+    "bringLimitHint": "Leer = kein Limit"
   },
   "labor": {
     "categories": {

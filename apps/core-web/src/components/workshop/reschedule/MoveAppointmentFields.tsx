@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { useWorkshopResources } from '@/api/workshop'
+import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TimeField } from '@/components/ui/time-field'
 import { useCanAssignPlannerMechanic } from '@/components/workshop/planner/planner-mechanic-options'
-import { moveDurationOptions, type MoveAppointmentTarget } from '@/features/workshop/reschedule/move-appointment'
+import { moveDurationOptions, moveWindow, type MoveAppointmentTarget } from '@/features/workshop/reschedule/move-appointment'
 import type { MoveAppointmentForm } from './useMoveAppointment'
 
 const NONE = 'none'
@@ -105,10 +106,11 @@ type Props = {
   currentMinutes: number
   minDate: string
   maxDate: string
+  timezone: string
 }
 
 /** Date, start, duration, bay and mechanic of the new appointment. */
-export function MoveAppointmentFields({ form, target, currentMinutes, minDate, maxDate }: Props) {
+export function MoveAppointmentFields({ form, target, currentMinutes, minDate, maxDate, timezone }: Props) {
   const { t } = useTranslation('workshop')
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -140,6 +142,14 @@ export function MoveAppointmentFields({ form, target, currentMinutes, minDate, m
       <BayField form={form} />
       <div className="sm:col-span-2">
         <MechanicField form={form} target={target} />
+      </div>
+      <div className="sm:col-span-2">
+        <BringTimeFields
+          value={form.fields.bring}
+          onChange={(bring) => form.change({ bring })}
+          startAt={moveWindow(form.fields, timezone)?.startAt ?? target.startIso}
+          timezone={timezone}
+        />
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import {
   movesCustomerAppointment,
   rescheduleNoticeTarget,
+  toldTimeChanged,
   type PlannerMove,
   type RescheduleNoticeTarget,
 } from '@/components/workshop/planner/planner-reschedule-notice'
@@ -13,7 +14,7 @@ type PerformReschedule = (
   bayId: string,
   startIso: string,
   durationMs: number,
-  onMoved?: (move: PlannerMove) => void,
+  onMoved?: (move: PlannerMove, saved?: Parameters<typeof toldTimeChanged>[1]) => void,
   seen?: SeenSlot,
 ) => Promise<boolean>
 
@@ -38,7 +39,12 @@ export function usePlannerRescheduleNotice(bookings: PlannerBooking[], performRe
         bayId,
         startIso,
         durationMs,
-        offerNotice ? (move) => setTarget({ ...rescheduleNoticeTarget(booking), move }) : undefined,
+        offerNotice
+          ? (move, saved) => {
+              if (toldTimeChanged(booking, saved)) setTarget({ ...rescheduleNoticeTarget(booking), move })
+              else move.announce()
+            }
+          : undefined,
         seen,
       )
     },

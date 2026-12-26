@@ -704,6 +704,8 @@ describe('workshop-intake.helpers', () => {
         $queryRaw: jest
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+        site: { findFirst: jest.fn().mockResolvedValue(null) },
+        workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
         customer: { findFirst: jest.fn().mockResolvedValue(null) },
         workshopOrder: {
           findFirst: jest.fn().mockResolvedValue(null),
@@ -748,6 +750,8 @@ describe('workshop-intake.helpers', () => {
           $queryRaw: jest
             .fn()
             .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+          site: { findFirst: jest.fn().mockResolvedValue(null) },
+          workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
           customer: { findFirst: jest.fn().mockResolvedValue(null) },
           workshopOrder: {
             findFirst: jest.fn().mockResolvedValue(null),

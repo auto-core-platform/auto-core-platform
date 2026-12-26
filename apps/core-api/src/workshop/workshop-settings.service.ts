@@ -81,6 +81,9 @@ export class WorkshopSettingsService {
           slot_minutes: dto.slotMinutes,
           holiday_country_iso: dto.holidayCountryIso,
           holiday_subdivision_code: dto.holidaySubdivisionCode?.trim() || null,
+          // AUT-4622: undefined leaves the stored value.
+          bring_time_default: dto.bringTimeDefault,
+          bring_limit_per_quarter: dto.bringLimitPerQuarter,
         },
       });
 
@@ -256,6 +259,8 @@ export class WorkshopSettingsService {
       slotMinutes: settings.slot_minutes as (typeof SLOT_MINUTES)[number],
       holidayCountryIso: settings.holiday_country_iso,
       holidaySubdivisionCode: settings.holiday_subdivision_code,
+      bringTimeDefault: settings.bring_time_default,
+      bringLimitPerQuarter: settings.bring_limit_per_quarter,
       openingHours: settings.openingHours.map(
         (hour): WorkshopOpeningHourDto => ({
           weekday: hour.weekday,

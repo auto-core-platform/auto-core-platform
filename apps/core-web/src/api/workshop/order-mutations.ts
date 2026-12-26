@@ -8,6 +8,7 @@ import { vehicleKeys } from '../vehicles'
 import { workshopKeys } from './keys'
 import { normalizeOrder } from './normalize-order'
 import { WORKSHOP_API, parseErrorResponse } from './request'
+import { withBringQuestions } from '@/features/workshop/bring-time/bring-questions'
 
 /**
  * A booked or cancelled order changes the stand of a warranty-due case (AUT-3663). The infinite list never refetches by
@@ -36,16 +37,16 @@ function updateStoredOrderDetail(queryClient: QueryClient, order: WorkshopOrder)
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: CreateWorkshopOrderPayload) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!response.ok) throw await parseErrorResponse(response, 'Failed to create workshop order')
-      const json = await response.json()
-      return normalizeOrder(json)
-    },
+    mutationFn: (payload: CreateWorkshopOrderPayload) =>
+      withBringQuestions(async (answer) => {
+        const response = await fetchWithAuth(`${WORKSHOP_API}/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, ...answer }),
+        })
+        if (!response.ok) throw await parseErrorResponse(response, 'Failed to create workshop order')
+        return normalizeOrder(await response.json())
+      }),
     onSuccess: (order) => {
       updateStoredOrderDetail(queryClient, order)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
@@ -72,7 +73,7 @@ export const useUpdateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['workshop', 'order', 'update'],
-    mutationFn: async ({
+    mutationFn: ({
       id,
       notes,
       reportedIssue,
@@ -111,7 +112,11 @@ export const useUpdateWorkshopOrder = () => {
       odometer?: number
       fuelLevel?: number
       confirmLowerOdometer?: boolean
-    }) => {
+      bringAt?: string | null
+      customerWaits?: boolean
+      keyDrop?: boolean
+    }) =>
+      withBringQuestions(async (answer) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -129,6 +134,7 @@ export const useUpdateWorkshopOrder = () => {
           expectedScheduledEndAt,
           expectedPickupPromisedAt,
           ...intakeValues,
+          ...answer,
         }),
       })
       if (!response.ok) {
@@ -136,7 +142,7 @@ export const useUpdateWorkshopOrder = () => {
       }
       const json = await response.json()
       return normalizeOrder(json)
-    },
+      }),
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
