@@ -54,6 +54,7 @@ export class CancelPurchaseInvoicePaymentDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(35)
   cancelledOn?: string;
 }
 
