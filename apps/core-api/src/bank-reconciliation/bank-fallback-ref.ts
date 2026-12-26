@@ -106,6 +106,72 @@ function samePayee(row: PositionKeyRow, entry: ParsedCamt053Entry): boolean {
   return sameText(row.remitter_name ?? null, entry.remitterName);
 }
 
+function firstPerKey(entries: ParsedCamt053Entry[]): ParsedCamt053Entry[] {
+  const seen = new Set<string>();
+  return entries.filter((entry) => {
+    if (seen.has(entry.bankRef)) return false;
+    seen.add(entry.bankRef);
+    return true;
+  });
+}
+
+type Claim = (
+  entry: ParsedCamt053Entry,
+  matches: (row: PositionKeyRow) => boolean,
+) => boolean;
+
+/** Hands out every stored row once and collects the entries it stands for. */
+function rowClaims(rows: PositionKeyRow[]) {
+  const open = new Set(rows);
+  const found = new Set<ParsedCamt053Entry>();
+  const claim: Claim = (entry, matches) => {
+    const row = [...open].find(matches);
+    if (!row) return false;
+    open.delete(row);
+    found.add(entry);
+    return true;
+  };
+  return { found, claim };
+}
+
+/**
+ * A collective booking stored as one row before it was split (AUT-2911), first
+ * with the same payee, then with any (debits before AUT-1322).
+ */
+function claimWholeBookings(
+  candidates: ParsedCamt053Entry[],
+  found: Set<ParsedCamt053Entry>,
+  claim: Claim,
+): void {
+  const claimed = new Set<object>();
+  for (const payeeMatches of [samePayee, () => true]) {
+    for (const entry of candidates) {
+      const parent = entry.collectiveParent;
+      if (!parent || found.has(entry) || claimed.has(parent)) continue;
+      const whole = claim(
+        entry,
+        (row) =>
+          sameBooking(row, entry, parent.amount) && payeeMatches(row, entry),
+      );
+      if (whole) claimed.add(parent);
+    }
+  }
+  addSiblings(candidates, claimed, found);
+}
+
+/** Every payment of a claimed booking is stored already. */
+function addSiblings(
+  candidates: ParsedCamt053Entry[],
+  claimed: Set<object>,
+  found: Set<ParsedCamt053Entry>,
+): void {
+  for (const entry of candidates) {
+    if (entry.collectiveParent && claimed.has(entry.collectiveParent)) {
+      found.add(entry);
+    }
+  }
+}
+
 /**
  * The entries already stored under an old position key. Every stored row
  * accounts for one booking only; the same key in two statements of one file is
@@ -115,28 +181,13 @@ export function storedUnderPositionKey(
   entries: ParsedCamt053Entry[],
   existing: PositionKeyRow[],
 ): Set<ParsedCamt053Entry> {
-  const open = new Set(
+  const refs = new Set(existing.map((row) => row.bank_ref));
+  const candidates = firstPerKey(
+    entries.filter((entry) => entry.hasFallbackRef && !refs.has(entry.bankRef)),
+  );
+  const { found, claim } = rowClaims(
     existing.filter((row) => POSITION_REF.test(row.bank_ref)),
   );
-  const refs = new Set(existing.map((row) => row.bank_ref));
-  const candidates = [
-    ...new Map(
-      entries
-        .filter((entry) => entry.hasFallbackRef && !refs.has(entry.bankRef))
-        .map((entry) => [entry.bankRef, entry]),
-    ).values(),
-  ];
-  const found = new Set<ParsedCamt053Entry>();
-  const claim = (
-    entry: ParsedCamt053Entry,
-    matches: (row: PositionKeyRow) => boolean,
-  ): boolean => {
-    const row = [...open].find(matches);
-    if (!row) return false;
-    open.delete(row);
-    found.add(entry);
-    return true;
-  };
 
   for (const entry of candidates) {
     claim(
@@ -144,26 +195,7 @@ export function storedUnderPositionKey(
       (row) => sameBooking(row, entry, entry.amount) && samePayee(row, entry),
     );
   }
-  // A collective booking stored as one row before it was split (AUT-2911),
-  // first with the same payee, then with any (debits before AUT-1322).
-  const wholeBookings = new Set<object>();
-  for (const payeeMatches of [samePayee, () => true]) {
-    for (const entry of candidates) {
-      const parent = entry.collectiveParent;
-      if (!parent || found.has(entry) || wholeBookings.has(parent)) continue;
-      const whole = claim(
-        entry,
-        (row) =>
-          sameBooking(row, entry, parent.amount) && payeeMatches(row, entry),
-      );
-      if (whole) wholeBookings.add(parent);
-    }
-  }
-  for (const entry of candidates) {
-    if (entry.collectiveParent && wholeBookings.has(entry.collectiveParent)) {
-      found.add(entry);
-    }
-  }
+  claimWholeBookings(candidates, found, claim);
   // Older imports read another payee for debits (before AUT-1322).
   for (const entry of candidates) {
     if (found.has(entry)) continue;
