@@ -267,6 +267,48 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
       .expect(200);
   }
 
+  it('AUT-4423 freezes order number, mileage, units and part numbers on the invoice and its credit note', async () => {
+    const { orderId, catalogItem } = await createPickedAndFinishedOrder();
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { odometer: 45200 },
+    });
+    await prisma.catalogItem.update({
+      where: { id: catalogItem.id },
+      data: { unit: 'l' },
+    });
+    const { order_number } = await orderRow(orderId);
+    const invoice = await issueInvoiceFor(orderId);
+
+    // Later changes of the order and the part do not reach the issued documents.
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { odometer: 99999 },
+    });
+    await prisma.catalogItem.update({
+      where: { id: catalogItem.id },
+      data: { sku: `${catalogItem.sku}-NEW`, unit: 'kg' },
+    });
+    const note = await credit(invoice.id);
+
+    const frozen = {
+      order_number,
+      mileage: 45200,
+      items: expect.arrayContaining([
+        expect.objectContaining({ unit: 'l', part_number: catalogItem.sku }),
+        expect.objectContaining({ unit: 'h' }),
+      ]),
+    };
+    const storedInvoice = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id },
+    });
+    expect(storedInvoice.snapshot).toMatchObject(frozen);
+    const storedNote = await prisma.creditNote.findFirstOrThrow({
+      where: { id: note.id },
+    });
+    expect(storedNote.snapshot).toMatchObject(frozen);
+  });
+
   it('reopens the order after a full credit, takes a price change and re-issues without booking stock again', async () => {
     const { orderId, taskId } = await createPickedAndFinishedOrder();
     const first = await issueInvoiceFor(orderId);

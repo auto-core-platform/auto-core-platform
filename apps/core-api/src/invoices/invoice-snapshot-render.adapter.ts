@@ -1,6 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
+import {
+  pickDocumentReferences,
+  pickLineReferences,
+} from './invoice-document-references.helpers.js';
 import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 
@@ -76,6 +80,7 @@ export function toRenderableInvoiceSnapshot(
     ...(snapshot.payer_reference
       ? { payer_reference: snapshot.payer_reference }
       : {}),
+    ...pickDocumentReferences(snapshot),
     vehicle: snapshot.vehicle,
     items: snapshot.items.map((item) => ({
       description: descriptionWithTaxReason(item.description, item.tax_reason),
@@ -87,6 +92,7 @@ export function toRenderableInvoiceSnapshot(
       tax_rate: item.tax_rate,
       line_total: item.net,
       revenue_group_name: item.revenue_group_name,
+      ...pickLineReferences(item),
     })),
     snapshot_created_at: snapshot.snapshot_created_at,
     schema_version: 2,

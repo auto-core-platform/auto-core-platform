@@ -25,6 +25,7 @@ import {
 import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
+import { loadInvoiceDocumentReferences } from './invoice-document-references.helpers.js';
 import {
   payerReferenceOf,
   type PayerReferenceOrder,
@@ -296,8 +297,14 @@ export class InvoiceSnapshotCommitService {
       tenantDefaultLocale,
     );
     const orderingCustomer = await loadOrderingCustomer(tx, tenantId, invoice);
+    const documentReferences = await loadInvoiceDocumentReferences(
+      tx,
+      tenantId,
+      invoice,
+    );
     const snapshot = buildInvoiceSnapshotV2({
       orderingCustomer,
+      documentReferences,
       payerReference: payerReferenceOf(invoice),
       invoice: {
         ...invoice,
