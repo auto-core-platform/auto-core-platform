@@ -1,6 +1,9 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma, VehicleSaleStatus } from '@prisma/client';
-import { computeGewaehrleistung } from '../gewaehrleistung/compute-gewaehrleistung.js';
+import {
+  computeGewaehrleistung,
+  type GewaehrleistungSeller,
+} from '../gewaehrleistung/compute-gewaehrleistung.js';
 import {
   resolveGewaehrleistungRuleSet,
   type GewaehrleistungRuleSetId,
@@ -35,6 +38,7 @@ export type KaufvertragGewaehrleistungInput = {
   buyerIsConsumer: boolean;
   shortenedNegotiated: boolean;
   firstRegistrationDate: Date | null;
+  seller?: GewaehrleistungSeller;
   stored: {
     baseEndsOn: Date | null;
     presumptionEndsOn: Date | null;
@@ -65,8 +69,8 @@ function refusal(
 }
 
 /**
- * Sale-level eligibility for the Kaufvertrag PDF. The text follows Austrian
- * law (ABGB / VGG), so only Austrian sellers may use it.
+ * Sale-level eligibility for the Kaufvertrag PDF. There is contract text for
+ * Austrian and German sellers only.
  */
 export function assertKaufvertragSaleEligible<
   TSeller extends { country_iso: string },
@@ -85,10 +89,10 @@ export function assertKaufvertragSaleEligible<
       'Der Verkauf ist keinem Standort mit Verkäufer zugeordnet.',
     );
   }
-  if (input.seller.country_iso !== 'AT') {
+  if (!['AT', 'DE'].includes(input.seller.country_iso)) {
     throw refusal(
       'KAUFVERTRAG_SELLER_COUNTRY_UNSUPPORTED',
-      'Das Kaufvertrag-PDF folgt dem österreichischen Recht und kann nur für Verkäufer mit Sitz in Österreich erstellt werden.',
+      'Das Kaufvertrag-PDF kann nur für Verkäufer mit Sitz in Österreich oder Deutschland erstellt werden.',
     );
   }
   const vin = input.vin?.trim();
@@ -136,6 +140,7 @@ export function resolveKaufvertragGewaehrleistung(
     buyerIsConsumer: input.buyerIsConsumer,
     shortenedNegotiated: input.shortenedNegotiated,
     firstRegistrationDate: input.firstRegistrationDate,
+    seller: input.seller,
   });
   if (result.error) {
     throw new UnprocessableEntityException({

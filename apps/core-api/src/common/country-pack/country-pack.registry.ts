@@ -52,7 +52,8 @@ const countryPacks = {
     capabilities: Object.freeze({
       nova: false,
       pickerl57a: false,
-      kaufvertragAt: false,
+      // AUT-3587: the contract text covers German sellers too; the name predates that.
+      kaufvertragAt: true,
       willhabenExport: false,
     }),
     defaultVatRate: 19,

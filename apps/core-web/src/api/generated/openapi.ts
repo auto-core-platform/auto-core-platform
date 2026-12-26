@@ -25749,6 +25749,16 @@ export interface components {
             meta: components["schemas"]["PaginationMetaDto"];
         };
         CreateVehicleSaleDto: {
+            known_defects?: string | null;
+            shortening_reason?: string | null;
+            /** @description Only for a business buyer. */
+            warranty_excluded?: boolean;
+            eu_warranty_notice_shown?: boolean;
+            previous_owner_count?: number | null;
+            handover_items?: string | null;
+            payment_method_note?: string | null;
+            payment_terms_note?: string | null;
+            oral_promises?: string | null;
             vehicle_id: string;
             customer_id: string;
             /**
@@ -25770,6 +25780,16 @@ export interface components {
             garantie_terms?: string | null;
         };
         PatchVehicleSaleDto: {
+            known_defects?: string | null;
+            shortening_reason?: string | null;
+            /** @description Only for a business buyer. */
+            warranty_excluded?: boolean;
+            eu_warranty_notice_shown?: boolean;
+            previous_owner_count?: number | null;
+            handover_items?: string | null;
+            payment_method_note?: string | null;
+            payment_terms_note?: string | null;
+            oral_promises?: string | null;
             customer_id?: string;
             sale_price?: number;
             /** @description Target site ID to retarget vehicle sale to (DRAFT only) */

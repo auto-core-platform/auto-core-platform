@@ -141,9 +141,8 @@
     "vinLabel": "Vehicle identification number (VIN)",
     "hsnTsnLabel": "HSN / TSN",
     "firstRegistrationLabel": "First registration",
-    "mileageLabel": "Mileage",
+    "mileageLabel": "Odometer reading",
     "colorLabel": "Colour",
-    "purchasePriceGrossLabel": "Purchase price (gross)",
     "signatureSeller": "Seller",
     "signatureBuyer": "Buyer",
     "buyerBusinessCustomer": "Business customer",
@@ -152,7 +151,16 @@
     "taxNumberLine": "Tax number: {{value}}",
     "companyBookNumberLine": "Company register no.: {{value}}",
     "companyBookCourtLine": "Commercial court: {{value}}",
-    "representedByLine": "Represented by: {{value}}"
+    "vatIdLineDe": "VAT ID: {{value}}",
+    "registrationNumberLineDe": "Commercial register no.: {{value}}",
+    "registrationCourtLineDe": "Register court: {{value}}",
+    "representedByLine": "Represented by: {{value}}",
+    "plateLabel": "Registration plate",
+    "previousOwnersLabel": "Previous owners",
+    "previousOwnersUnknown": "not known",
+    "pickerlLabel": "§57a sticker valid until",
+    "inspectionLabel": "Main inspection valid until",
+    "handoverItemsLabel": "Documents and keys"
   },
   "tyreReceipt": {
     "title": "Storage receipt",

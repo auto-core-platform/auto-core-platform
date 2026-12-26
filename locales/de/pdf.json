@@ -141,9 +141,8 @@
     "vinLabel": "Fahrgestellnummer (FIN)",
     "hsnTsnLabel": "HSN / TSN",
     "firstRegistrationLabel": "Erstzulassung",
-    "mileageLabel": "Kilometerstand",
+    "mileageLabel": "Kilometerstand laut Anzeige",
     "colorLabel": "Farbe",
-    "purchasePriceGrossLabel": "Kaufpreis (brutto)",
     "signatureSeller": "Verkäufer",
     "signatureBuyer": "Käufer",
     "buyerBusinessCustomer": "Unternehmer",
@@ -152,7 +151,16 @@
     "taxNumberLine": "Steuernummer: {{value}}",
     "companyBookNumberLine": "Firmenbuchnummer: {{value}}",
     "companyBookCourtLine": "Firmenbuchgericht: {{value}}",
-    "representedByLine": "Vertreten durch: {{value}}"
+    "vatIdLineDe": "USt-IdNr.: {{value}}",
+    "registrationNumberLineDe": "Handelsregisternummer: {{value}}",
+    "registrationCourtLineDe": "Registergericht: {{value}}",
+    "representedByLine": "Vertreten durch: {{value}}",
+    "plateLabel": "Kennzeichen",
+    "previousOwnersLabel": "Anzahl Vorbesitzer",
+    "previousOwnersUnknown": "nicht bekannt",
+    "pickerlLabel": "Pickerl gültig bis",
+    "inspectionLabel": "Hauptuntersuchung gültig bis",
+    "handoverItemsLabel": "Unterlagen und Schlüssel"
   },
   "tyreReceipt": {
     "title": "Einlagerungsschein",

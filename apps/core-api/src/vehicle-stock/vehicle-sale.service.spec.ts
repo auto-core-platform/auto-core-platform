@@ -70,6 +70,7 @@ describe('VehicleSaleService', () => {
     revenueGroup: { findMany: jest.Mock };
     legalEntity: { findFirst: jest.Mock };
     legalEntityFinanceSettings: { findFirst: jest.Mock; update: jest.Mock };
+    vehicleInspectionRecord: { findFirst: jest.Mock };
     vehiclePurchase: { findFirst: jest.Mock; count: jest.Mock };
     vehiclePurchaseLoan: { findFirst: jest.Mock };
     vehicleListing: { findFirst: jest.Mock };
@@ -120,6 +121,7 @@ describe('VehicleSaleService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockImplementation(async ({ data }) => data),
       },
+      vehicleInspectionRecord: { findFirst: jest.fn().mockResolvedValue(null) },
       vehiclePurchase: {
         findFirst: jest.fn().mockResolvedValue(null),
         count: jest.fn().mockResolvedValue(0),
