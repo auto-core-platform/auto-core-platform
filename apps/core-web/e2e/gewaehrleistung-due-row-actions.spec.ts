@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { mockEmptyPayerProposal } from './utils/start-service-mocks'
 import { trackErrors } from './utils/track-errors'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 
@@ -132,6 +133,7 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, pageSize: 5, pageCount: 0 } }) }),
     )
+    await mockEmptyPayerProposal(page)
     await setup(page, 1280, true)
     await page.getByRole('menuitem', { name: deVehicles.dueRowActions.plan }).click()
     await page.waitForURL(/\/workshop\/planner\?/)
