@@ -969,7 +969,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'TyreStorageController.updateSettings': op(
     'tyre.settings.update',
-    BACK_OFFICE,
+    ADMINS,
     'site',
   ),
   'TyreStorageController.dueForSwap': op('tyre.set.read', BACK_OFFICE, 'site'),

@@ -192,22 +192,22 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   ),
   'LaborController.createOperation': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborController.bulkUpdateRate': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborController.updateOperation': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborController.removeOperation': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborPackageController.list': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
@@ -219,38 +219,38 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   'LaborPackageController.get': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
   'LaborPackageController.create': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborPackageController.update': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborPackageController.addVersion': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborPackageController.updateVersion': op(
     'labor.operation.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborController.getCategories': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
   'LaborController.createCategory': op(
     'labor.category.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborController.updateCategory': op(
     'labor.category.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborController.removeCategory': op(
     'labor.category.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'LaborController.listPriceGroups': op(
