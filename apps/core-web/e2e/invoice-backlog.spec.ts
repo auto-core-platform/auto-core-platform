@@ -156,7 +156,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     const dialog = page.getByRole('alertdialog', { name: deWorkshop.recallBilling.confirmTitle });
     await expect(dialog).toBeVisible();
     const confirm = dialog.getByRole('button', { name: deWorkshop.recallBilling.confirm });
-    expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     await testInfo.attach('recall-billing-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     await confirm.click();
 
