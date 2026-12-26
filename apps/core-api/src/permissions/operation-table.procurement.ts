@@ -27,6 +27,17 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'DirectReceiptController.create': op(
+    ['purchase.order.create', 'purchase.order.receive'],
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'DirectReceiptController.check': op(
+    ['purchase.order.create', 'purchase.order.receive'],
+    BACK_OFFICE,
+    'site',
+  ),
   'PurchaseController.receiveItems': op(
     'purchase.order.receive',
     BACK_OFFICE,

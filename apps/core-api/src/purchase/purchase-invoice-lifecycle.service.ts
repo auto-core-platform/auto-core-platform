@@ -5,6 +5,10 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  applyBilledCosts,
+  markCostsEstimatedAgain,
+} from './direct-receipt/direct-receipt.bill-cost.js';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
@@ -197,6 +201,7 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
+      await applyBilledCosts(tx, tenantId, id);
       return { success: true };
     });
   }
@@ -274,6 +279,7 @@ export class PurchaseInvoiceLifecycleService {
         where: { purchase_invoice_id: id, tenant_id: tenantId },
       });
       await releaseOrderQuantities(tx, tenantId, lines);
+      await markCostsEstimatedAgain(tx, tenantId, id);
 
       const result = await tx.purchaseInvoice.updateMany({
         where: {
@@ -419,6 +425,7 @@ export class PurchaseInvoiceLifecycleService {
       });
 
       await releaseOrderQuantities(tx, tenantId, original.lines);
+      await markCostsEstimatedAgain(tx, tenantId, original.id);
 
       return created;
     });

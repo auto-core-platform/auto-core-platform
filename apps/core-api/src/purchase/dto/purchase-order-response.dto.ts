@@ -96,6 +96,12 @@ export class PurchaseOrderItemResponseDto {
   })
   unit_cost!: string | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Received without a price: unit_cost is only an estimate until a posted bill sets it.',
+  })
+  cost_estimated?: boolean;
+
   @ApiProperty({
     type: () => PurchaseOrderJobReservationDto,
     nullable: true,
@@ -128,6 +134,11 @@ export class PurchaseOrderInvoiceRefDto {
 export class PurchaseOrderResponseDto {
   @ApiProperty()
   id!: string;
+
+  @ApiPropertyOptional({
+    description: 'Created by a goods receipt without a purchase order.',
+  })
+  without_order?: boolean;
 
   @ApiProperty()
   vendor_id!: string;

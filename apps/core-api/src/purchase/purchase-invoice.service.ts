@@ -69,6 +69,16 @@ function skontoSnapshot(data: {
   };
 }
 
+function deliveryNoteNumbers(
+  lines: Array<{ receipt: { delivery_note_number: string | null } }> = [],
+): string[] {
+  return [
+    ...new Set(
+      lines.flatMap((line) => line.receipt.delivery_note_number ?? []),
+    ),
+  ];
+}
+
 @Injectable()
 export class PurchaseInvoiceService {
   constructor(
@@ -111,6 +121,10 @@ export class PurchaseInvoiceService {
       include: {
         purchase_order: true,
         catalog_item: true,
+        receipt_lines: {
+          where: { tenant_id: tenantId, receipt: { reversed_at: null } },
+          select: { receipt: { select: { delivery_note_number: true } } },
+        },
         ...(invoiceId && {
           purchase_invoice_lines: {
             where: {
@@ -141,6 +155,8 @@ export class PurchaseInvoiceService {
         quantityPending:
           Number(item.quantity_received) - Number(item.quantity_invoiced),
         lastUnitCost: item.unit_cost === null ? null : Number(item.unit_cost),
+        priceEstimated: item.cost_estimated,
+        deliveryNoteNumbers: deliveryNoteNumbers(item.receipt_lines),
         unit: item.catalog_item.unit,
       }));
   }

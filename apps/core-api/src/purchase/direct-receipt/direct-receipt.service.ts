@@ -1,0 +1,417 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, PurchaseOrderStatus } from '@prisma/client';
+import { resolveAutomaticUnitCost } from '../../inventory/automatic-unit-cost.js';
+import { InventoryValuationService } from '../../inventory/inventory-valuation.service.js';
+import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { PushNotifierService } from '../../push/push-notifier.service.js';
+import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
+import { SiteContextService } from '../../site/site-context.service.js';
+import { resolveCurrentUser } from '../../site/site.authorization.js';
+import { syncWorkshopEstimateOverrunAfterWrite } from '../../workshop/workshop-estimate-overrun-sync.js';
+import {
+  assertVendorOrderable,
+  validateCatalogItemsForVendor,
+} from '../purchase-order-guards.helpers.js';
+import { recordPurchaseCreateAudit } from '../purchase-order-audit.helpers.js';
+import { PURCHASE_ORDER_ITEMS_ORDERED } from '../purchase-order-item-order.js';
+import { assertPurchaseOrderItemsWithinLimits } from '../purchase-order-limits.js';
+import { createPurchaseOrderWithAllocatedNumber } from '../purchase-order-number.util.js';
+import { claimReceiptKey } from '../purchase-receipt-idempotency.helpers.js';
+import { PurchaseReceiptService } from '../purchase-receipt.service.js';
+import { PURCHASE_ERROR_CODES } from '../purchase.constants.js';
+import {
+  checkDirectReceipt,
+  OPEN_ORDER_STATUSES,
+} from './direct-receipt.checks.js';
+import type {
+  CheckDirectReceiptDto,
+  CreateDirectReceiptDto,
+  DirectReceiptLineDto,
+  DirectReceiptResponseDto,
+} from './direct-receipt.dto.js';
+import { reserveForJob, type JobPart } from './direct-receipt.job.js';
+
+const IDEMPOTENCY_TARGET = 'direct-receipt';
+
+interface Scope {
+  tenantId: string;
+  siteId: string;
+}
+
+interface BookingContext extends Scope {
+  userId: string | null;
+  dto: CreateDirectReceiptDto;
+  /** New push rows of "parts ready" notices; woken after the commit. */
+  pushRowIds: string[];
+}
+
+interface ExistingReceipt {
+  orderId: string;
+  items: { itemId: string; quantity: number }[];
+}
+
+interface SplitLines {
+  existing: ExistingReceipt[];
+  fresh: DirectReceiptLineDto[];
+}
+
+function orderLineInvalid(): ConflictException {
+  return new ConflictException({
+    code: PURCHASE_ERROR_CODES.DIRECT_RECEIPT_ORDER_LINE_INVALID,
+    message: 'The chosen order line cannot take this receipt. Please reload.',
+  });
+}
+
+/**
+ * AUT-4595: goods bought without a purchase order. ACP creates an order that is sent and received in one step (marked
+ * "without order"), so bill matching, price check, history and accounting work as for any order.
+ */
+@Injectable()
+export class DirectReceiptService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+    private readonly receipts: PurchaseReceiptService,
+    private readonly valuation: InventoryValuationService,
+    private readonly pushNotifier: PushNotifierService,
+  ) {}
+
+  async check(dto: CheckDirectReceiptDto) {
+    const scope = await this.getScope();
+    return checkDirectReceipt(this.prisma, {
+      ...scope,
+      vendorId: dto.vendorId,
+      deliveryNoteNumber: dto.deliveryNoteNumber,
+      catalogItemIds: dto.catalogItemIds,
+    });
+  }
+
+  async create(
+    dto: CreateDirectReceiptDto,
+    idempotencyKey?: string,
+  ): Promise<DirectReceiptResponseDto> {
+    const scope = await this.getScope();
+    const user = await resolveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      scope.tenantId,
+    );
+    const context: BookingContext = {
+      ...scope,
+      userId: user?.id ?? null,
+      dto,
+      pushRowIds: [],
+    };
+    const result = await this.prisma.$transaction(async (tx) => {
+      const repeat = await this.findRepeat(tx, scope, dto, idempotencyKey);
+      if (repeat) return repeat;
+      const booked = await this.book(tx, context);
+      await this.rememberResult(tx, scope, idempotencyKey, booked);
+      return booked;
+    });
+    await this.pushNotifier.wakeUp(scope.tenantId, context.pushRowIds);
+    if (dto.workshopOrderId) {
+      await syncWorkshopEstimateOverrunAfterWrite(
+        this.prisma,
+        this.siteContext,
+        scope.tenantId,
+        dto.workshopOrderId,
+      );
+    }
+    return result;
+  }
+
+  /** The answer of a repeated request with the same Idempotency-Key, or null when it has to be booked. */
+  private async findRepeat(
+    tx: Prisma.TransactionClient,
+    scope: Scope,
+    dto: CreateDirectReceiptDto,
+    key: string | undefined,
+  ): Promise<DirectReceiptResponseDto | null> {
+    if (key === undefined) return null;
+    const fresh = await claimReceiptKey(
+      tx,
+      scope.tenantId,
+      IDEMPOTENCY_TARGET,
+      {
+        key,
+        content: dto,
+      },
+    );
+    if (fresh) return null;
+    const stored = await tx.httpIdempotencyKey.findFirst({
+      where: { tenant_id: scope.tenantId, key },
+      select: { resource_id: true },
+    });
+    const orders = await tx.purchaseOrder.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        id: { in: (stored?.resource_id ?? '').split(',') },
+      },
+      orderBy: [{ without_order: 'desc' }, { order_number: 'asc' }],
+      select: { id: true, order_number: true },
+    });
+    return {
+      orders: orders.map((o) => ({ id: o.id, orderNumber: o.order_number })),
+    };
+  }
+
+  private async rememberResult(
+    tx: Prisma.TransactionClient,
+    scope: Scope,
+    key: string | undefined,
+    result: DirectReceiptResponseDto,
+  ): Promise<void> {
+    if (key === undefined) return;
+    await tx.httpIdempotencyKey.updateMany({
+      where: { tenant_id: scope.tenantId, key },
+      data: { resource_id: result.orders.map((o) => o.id).join(',') },
+    });
+  }
+
+  private async book(
+    tx: Prisma.TransactionClient,
+    context: BookingContext,
+  ): Promise<DirectReceiptResponseDto> {
+    const { tenantId, siteId } = context;
+    await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+    await this.assertOrderable(tx, context);
+    const split = await this.splitLines(tx, context);
+    const orders: DirectReceiptResponseDto['orders'] = [];
+    for (const receipt of split.existing) {
+      orders.push(await this.receive(tx, context, receipt));
+    }
+    if (split.fresh.length > 0) {
+      orders.unshift(await this.createAndReceive(tx, context, split.fresh));
+    }
+    return { orders };
+  }
+
+  private async assertOrderable(
+    tx: Prisma.TransactionClient,
+    { tenantId, dto }: BookingContext,
+  ): Promise<void> {
+    assertPurchaseOrderItemsWithinLimits(dto.lines);
+    const vendor = await tx.vendor.findFirst({
+      where: { id: dto.vendorId, tenant_id: tenantId },
+      include: { supportedBrands: true },
+    });
+    assertVendorOrderable(vendor);
+    const catalogItems = await tx.catalogItem.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: dto.lines.map((line) => line.catalogItemId) },
+      },
+      include: { brand: true },
+    });
+    validateCatalogItemsForVendor(
+      dto.lines,
+      new Map(catalogItems.map((item) => [item.id, item])),
+      vendor,
+    );
+  }
+
+  /** Lines of a chosen open order are received there; what exceeds its open rest goes on the new order. */
+  private async splitLines(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId, dto }: BookingContext,
+  ): Promise<SplitLines> {
+    const chosenIds = dto.lines.flatMap((line) =>
+      line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [],
+    );
+    const chosen = chosenIds.length
+      ? await tx.purchaseOrderItem.findMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: chosenIds },
+            purchase_order: {
+              vendor_id: dto.vendorId,
+              site_id: siteId,
+              status: { in: OPEN_ORDER_STATUSES },
+            },
+          },
+          select: {
+            id: true,
+            purchase_order_id: true,
+            catalog_item_id: true,
+            quantity: true,
+            quantity_received: true,
+          },
+        })
+      : [];
+    const chosenById = new Map(chosen.map((item) => [item.id, item]));
+    const byOrder = new Map<string, ExistingReceipt['items']>();
+    const fresh: DirectReceiptLineDto[] = [];
+    for (const line of dto.lines) {
+      if (!line.purchaseOrderItemId) {
+        fresh.push(line);
+        continue;
+      }
+      const item = chosenById.get(line.purchaseOrderItemId);
+      const open = item?.quantity.sub(item.quantity_received);
+      if (
+        !item ||
+        !open?.gt(0) ||
+        item.catalog_item_id !== line.catalogItemId
+      ) {
+        throw orderLineInvalid();
+      }
+      const taken = Prisma.Decimal.min(open, line.quantity);
+      const items = byOrder.get(item.purchase_order_id) ?? [];
+      items.push({ itemId: item.id, quantity: taken.toNumber() });
+      byOrder.set(item.purchase_order_id, items);
+      const rest = new Prisma.Decimal(line.quantity).sub(taken);
+      if (rest.gt(0)) {
+        fresh.push({ ...line, quantity: rest.toNumber() });
+      }
+    }
+    // Sorted, so two receipts over the same orders lock them in one order.
+    const existing = [...byOrder]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([orderId, items]) => ({ orderId, items }));
+    return { existing, fresh };
+  }
+
+  private async receive(
+    tx: Prisma.TransactionClient,
+    context: BookingContext,
+    { orderId, items }: ExistingReceipt,
+  ): Promise<DirectReceiptResponseDto['orders'][number]> {
+    const { order, pushRowIds } = await this.receipts.receiveItemsInTransaction(
+      tx,
+      orderId,
+      items,
+      context.dto.warehouseRootId,
+      {
+        deliveryNoteNumber: context.dto.deliveryNoteNumber,
+        receivedOn: context.dto.receivedOn,
+        receivedByUserId: context.userId,
+      },
+    );
+    context.pushRowIds.push(...pushRowIds);
+    return { id: order.id, orderNumber: order.order_number };
+  }
+
+  private async createAndReceive(
+    tx: Prisma.TransactionClient,
+    context: BookingContext,
+    lines: DirectReceiptLineDto[],
+  ): Promise<DirectReceiptResponseDto['orders'][number]> {
+    const { order, parts } = await this.createOrder(tx, context, lines);
+    if (context.dto.workshopOrderId) {
+      await reserveForJob(
+        tx,
+        {
+          tenantId: context.tenantId,
+          siteId: context.siteId,
+          workshopOrderId: context.dto.workshopOrderId,
+        },
+        parts,
+      );
+    }
+    return this.receive(tx, context, {
+      orderId: order.id,
+      items: order.items.map((item) => ({
+        itemId: item.id,
+        quantity: item.quantity.toNumber(),
+      })),
+    });
+  }
+
+  private async createOrder(
+    tx: Prisma.TransactionClient,
+    context: BookingContext,
+    lines: DirectReceiptLineDto[],
+  ) {
+    const { tenantId, siteId, dto } = context;
+    const costs = await this.resolveCosts(tx, context, lines);
+    const order = await createPurchaseOrderWithAllocatedNumber(
+      tx,
+      tenantId,
+      new Date(),
+      (orderNumber) =>
+        tx.purchaseOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            vendor_id: dto.vendorId,
+            order_number: orderNumber,
+            status: PurchaseOrderStatus.SENT,
+            sent_at: new Date(),
+            without_order: true,
+            items: {
+              create: lines.map((line, index) => ({
+                tenant_id: tenantId,
+                line_no: index,
+                catalog_item_id: line.catalogItemId,
+                quantity: line.quantity,
+                quantity_received: 0,
+                unit_cost: line.unitCost ?? costs.get(line.catalogItemId),
+                price_missing_at_receipt: line.unitCost === undefined,
+                cost_estimated: line.unitCost === undefined,
+              })),
+            },
+          },
+          include: {
+            items: {
+              ...PURCHASE_ORDER_ITEMS_ORDERED,
+              include: { catalog_item: { select: { sku: true, name: true } } },
+            },
+          },
+        }),
+    );
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [order]);
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', order.items);
+    const parts: JobPart[] = order.items.map((item) => ({
+      purchaseOrderItemId: item.id,
+      catalogItemId: item.catalog_item_id,
+      sku: item.catalog_item.sku,
+      name: item.catalog_item.name,
+      quantity: item.quantity,
+      unitCost: item.unit_cost,
+    }));
+    return { order, parts };
+  }
+
+  /** Estimated cost of lines without a price: average or last purchase price, if any is known. */
+  private async resolveCosts(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId }: BookingContext,
+    lines: DirectReceiptLineDto[],
+  ): Promise<Map<string, Prisma.Decimal>> {
+    const costs = new Map<string, Prisma.Decimal>();
+    const unpriced = lines.filter((line) => line.unitCost === undefined);
+    if (unpriced.length === 0) return costs;
+    const site = await tx.site.findFirst({
+      where: { id: siteId, tenant_id: tenantId },
+      select: { legal_entity_id: true },
+    });
+    if (!site) throw new NotFoundException('Active site not found');
+    for (const line of unpriced) {
+      const { unitCost } = await resolveAutomaticUnitCost(
+        tx,
+        this.valuation,
+        tenantId,
+        site.legal_entity_id,
+        line.catalogItemId,
+      );
+      if (unitCost !== null) costs.set(line.catalogItemId, unitCost);
+    }
+    return costs;
+  }
+
+  private async getScope(): Promise<Scope> {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    return { tenantId, siteId };
+  }
+}

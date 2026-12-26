@@ -29,6 +29,8 @@ import { PushModule } from '../push/push.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 
+import { DirectReceiptController } from './direct-receipt/direct-receipt.controller.js';
+import { DirectReceiptService } from './direct-receipt/direct-receipt.service.js';
 import { OrderFileController } from './order-file/order-file.controller.js';
 import { OrderSetupController } from './order-file/order-setup.controller.js';
 import { OrderFileService } from './order-file/order-file.service.js';
@@ -49,6 +51,7 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     SalesPickModule,
   ],
   controllers: [
+    DirectReceiptController,
     PurchaseController,
     PurchaseInvoiceController,
     VendorUnbilledController,
@@ -60,6 +63,7 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     PurchaseService,
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
+    DirectReceiptService,
     PurchaseReceiptReversalService,
     PurchaseInvoiceService,
     PurchaseInvoiceListService,
