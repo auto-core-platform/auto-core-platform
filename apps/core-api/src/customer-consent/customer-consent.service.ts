@@ -59,6 +59,7 @@ import {
 } from './customer-consent-token.helpers.js';
 import type { RecordCommunicationEventDto } from './dto/customer-consent.dto.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 const PREFERENCE_CHANNELS: CustomerConsentChannel[] = ['EMAIL', 'SMS', 'PHONE'];
 
@@ -221,6 +222,7 @@ export class CustomerConsentService {
     if (!customer) {
       throw new NotFoundException('Customer not found.');
     }
+    await assertCustomerNotErased(this.prisma, tenantId, customerId);
 
     await this.ensureCommunicationStateRow(tenantId, controllerId, customerId);
 

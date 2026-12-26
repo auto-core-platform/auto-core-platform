@@ -62,6 +62,7 @@ describe('CustomerService', () => {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
   const auditLog = {
+    findMany: jest.fn().mockResolvedValue([]),
     create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
   };
   const mockGetAuthenticatedUser = jest.fn().mockReturnValue({

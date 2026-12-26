@@ -73,7 +73,7 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
   externalIdMapping: ['findMany', 'findFirst', 'create', 'upsert'],
   importJob: ['create', 'findFirst', 'findMany', 'updateMany', 'update'],
   importJobRow: ['findMany', 'update', 'count'],
-  auditLog: ['create'],
+  auditLog: ['create', 'findMany'],
 };
 
 function createMockPrisma(): MockPrisma {
@@ -174,6 +174,7 @@ function applyDefaults(harness: ImportHarness): void {
     ['catalogItem', 'findMany'],
     ['vendorArticle', 'findMany'],
     ['importJobRow', 'findMany'],
+    ['auditLog', 'findMany'],
   ] as const) {
     harness.prisma[model][method].mockResolvedValue([]);
   }

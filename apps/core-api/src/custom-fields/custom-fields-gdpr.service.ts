@@ -42,6 +42,12 @@ import { discloseOrder } from './art15-booking-requests.js';
 import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
 import { eraseCustomerLoanerData } from '../loaner-vehicles/loaner-erasure.helpers.js';
 import { asPlainRecord } from './custom-fields.validation.js';
+import {
+  ERASED_FIRST_NAME,
+  ERASED_LAST_NAME,
+  REFILLED_CUSTOMER_SELECT,
+  refilledCustomerFields,
+} from './customer-erasure-refilled.js';
 
 export interface Art15CustomFieldEntry {
   key: string;
@@ -504,8 +510,8 @@ export class CustomFieldsGdprService {
     const { tenantId, actorUserId, existing } =
       await this.requireErasureCustomer(customerId);
 
-    // A second erase is a no-op: no write and no audit row (AUT-2665).
-    if (await this.isCustomerErased(tenantId, customerId)) {
+    // A second erase is a no-op: no write and no audit row (AUT-2665). A record filled again is erased again (AUT-4698).
+    if ((await this.erasureRecordState(tenantId, customerId)) === 'ERASED') {
       return { id: customerId, erased: true, already_erased: true };
     }
 
@@ -545,12 +551,20 @@ export class CustomFieldsGdprService {
         });
         assertErasureReplySent(locked);
 
+        // The row lock makes a concurrent erase that finished first visible here; roll back this attempt instead of
+        // writing a second erasure row.
+        if (
+          (await this.erasureRecordState(tenantId, customerId, tx)) === 'ERASED'
+        ) {
+          throw new CustomerAlreadyErasedError();
+        }
+
         await tx.customer.updateMany({
           where: { id: customerId, tenant_id: tenantId },
           data: withPhoneDigits({
             company_name: null,
-            first_name: 'Anonymisiert',
-            last_name: 'Kunde',
+            first_name: ERASED_FIRST_NAME,
+            last_name: ERASED_LAST_NAME,
             email: null,
             phone: null,
             vat_id: null,
@@ -573,12 +587,6 @@ export class CustomFieldsGdprService {
             field_history: Prisma.DbNull,
           }),
         });
-
-        // The customer update above holds the row lock until commit, so a concurrent erase that finished first is
-        // visible here; roll back this attempt instead of writing a second erasure row.
-        if (await this.isCustomerErased(tenantId, customerId, tx)) {
-          throw new CustomerAlreadyErasedError();
-        }
 
         // Re-check under the row lock: an invoice, order, stored tyre set (AUT-4169) or loaner hand-over that was
         // created meanwhile rolls the anonymisation back.
@@ -735,7 +743,11 @@ export class CustomFieldsGdprService {
       // Read under the row lock: a concurrent erase must not get its data written back, and a second request
       // must not move the request date or write a second audit row.
       await lockSingleTenantTableRow(tx, 'customers', tenantId, customerId);
-      if (await this.isCustomerErased(tenantId, customerId, tx)) return;
+      if (
+        (await this.erasureRecordState(tenantId, customerId, tx)) === 'ERASED'
+      ) {
+        return;
+      }
       const current = await tx.customer.findFirst({
         where: { id: customerId, tenant_id: tenantId },
         select: {
@@ -891,7 +903,8 @@ export class CustomFieldsGdprService {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
     }
 
-    const erased = await this.isCustomerErased(tenantId, customerId);
+    const recordState = await this.erasureRecordState(tenantId, customerId);
+    const erased = recordState === 'ERASED';
     const blockers = erased
       ? emptyErasureBlockerSummary()
       : await collectCustomerErasureBlockers(this.prisma, tenantId, customerId);
@@ -916,6 +929,7 @@ export class CustomFieldsGdprService {
       customerId,
       state,
       erased,
+      dataReturned: recordState === 'REFILLED',
       erasureRequestedAt: customer.erasure_requested_at?.toISOString() ?? null,
       erasureResponseDueAt:
         customer.erasure_response_due_at?.toISOString() ?? null,
@@ -926,12 +940,15 @@ export class CustomFieldsGdprService {
     };
   }
 
-  /** True once a GDPR_ERASURE audit row exists for the customer (the customer table has no erased flag). */
-  private async isCustomerErased(
+  /**
+   * NONE without a GDPR_ERASURE audit row (the customer table has no erased flag). An erased record that holds data
+   * again is REFILLED (AUT-4698).
+   */
+  private async erasureRecordState(
     tenantId: string,
     customerId: string,
-    client: Pick<PrismaService, 'auditLog'> = this.prisma,
-  ): Promise<boolean> {
+    client: Pick<PrismaService, 'auditLog' | 'customer'> = this.prisma,
+  ): Promise<'NONE' | 'ERASED' | 'REFILLED'> {
     const row = await client.auditLog.findFirst({
       where: {
         tenant_id: tenantId,
@@ -941,7 +958,14 @@ export class CustomFieldsGdprService {
       },
       select: { id: true },
     });
-    return row !== null;
+    if (row === null) return 'NONE';
+    const stored = await client.customer.findFirst({
+      where: { id: customerId, tenant_id: tenantId },
+      select: REFILLED_CUSTOMER_SELECT,
+    });
+    return stored && refilledCustomerFields(stored).length > 0
+      ? 'REFILLED'
+      : 'ERASED';
   }
 }
 
@@ -963,6 +987,8 @@ export interface CustomerErasureStatusResult {
   customerId: string;
   state: CustomerErasureWorkflowState;
   erased: boolean;
+  /** AUT-4698: erased before, but holds data again; a new erasure really runs. */
+  dataReturned: boolean;
   erasureRequestedAt: string | null;
   erasureResponseDueAt: string | null;
   erasureResponseCompletedAt: string | null;

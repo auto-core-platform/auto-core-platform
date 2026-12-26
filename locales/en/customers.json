@@ -671,6 +671,7 @@
     "totalCredits": "credits {{amount}}",
     "blockedSummaryNoAmount": "Erasure blocked. Open items: {{count}}",
     "readyToEraseHint": "No open items. Personal data can now be anonymized.",
+    "dataReturned": "Holds data again. Erase it once more.",
     "readyBanner": "Erasure now possible – confirm to execute.",
     "pendingSummary": "Erasure scheduled on {{requestedAt}}. Response due: {{dueAt}}.",
     "marketingLocked": "Marketing locked",

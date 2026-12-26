@@ -90,6 +90,7 @@ async function replanUnit(
 }
 
 type ParityTestPrisma = {
+  auditLog: { findMany: jest.Mock };
   externalIdMapping: { findMany: jest.Mock };
   customer: { findMany: jest.Mock };
   vehicle: { findMany: jest.Mock };
@@ -111,6 +112,7 @@ type ParityTestPrisma = {
 
 function emptyParityPrisma(): ParityTestPrisma {
   return {
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
     customer: { findMany: jest.fn().mockResolvedValue([]) },
     vehicle: { findMany: jest.fn().mockResolvedValue([]) },

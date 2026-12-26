@@ -229,6 +229,7 @@ export async function createPipelineDryRunFixture(options?: {
         return { id: 'media-1' };
       }),
     },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     customer: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue(CONTRACT_CUSTOMER),

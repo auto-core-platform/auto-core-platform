@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { BookingRequestMatchResponseDto } from './dto/online-booking-requests.dto.js';
 import { pickEmailHolder } from '../customer/customer-shared-email.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
+import { withoutErasedCustomers } from '../customer/customer-erased.js';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -60,14 +61,19 @@ export async function findCustomerMatch(
   tenantId: string,
   request: MatchRequestFields,
 ): Promise<{ exact: CustomerMatchRow | null; candidates: CustomerMatchRow[] }> {
-  const holders = await client.customer.findMany({
-    where: {
-      tenant_id: tenantId,
-      email: { equals: request.email_normalized, mode: 'insensitive' },
-    },
-    select: CUSTOMER_SELECT,
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  });
+  // AUT-4698: a returning person is a new customer, so erased records never match.
+  const holders = await withoutErasedCustomers(
+    client,
+    tenantId,
+    await client.customer.findMany({
+      where: {
+        tenant_id: tenantId,
+        email: { equals: request.email_normalized, mode: 'insensitive' },
+      },
+      select: CUSTOMER_SELECT,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
+  );
   const exact = pickEmailHolder(holders, request.customer_name);
   if (exact) {
     return { exact, candidates: [] };
@@ -100,7 +106,10 @@ export async function findCustomerMatch(
     orderBy: { createdAt: 'asc' },
     take: 10,
   });
-  return { exact: null, candidates };
+  return {
+    exact: null,
+    candidates: await withoutErasedCustomers(client, tenantId, candidates),
+  };
 }
 
 const VEHICLE_SELECT = {

@@ -62600,6 +62600,10 @@
           "erased": {
             "type": "boolean"
           },
+          "dataReturned": {
+            "type": "boolean",
+            "description": "AUT-4698: erased before, but the record holds data again."
+          },
           "erasureRequestedAt": {
             "type": "string",
             "nullable": true
@@ -62626,6 +62630,7 @@
           "customerId",
           "state",
           "erased",
+          "dataReturned",
           "erasureRequestedAt",
           "erasureResponseDueAt",
           "erasureResponseCompletedAt",
