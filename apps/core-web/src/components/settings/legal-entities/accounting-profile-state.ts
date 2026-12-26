@@ -20,7 +20,14 @@ const BMD_PROFILE_CODE = 'ACP-BMD-AT-EUR-1'
 const BMD_FORMAT_VERSION = 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1'
 export const RZL_STEUERCODE_SUGGESTIONS = { vat20: '20', vat13: '13', vat10: '10' } as const
 
-export type ProfileFormState = {
+export type CustomerPaymentFormValues = {
+  /** AUT-4531: empty until accounting chose; no default. */
+  customerPaymentSource: string
+  customerPaymentAccount: string
+  customerOffsetAccount: string
+}
+
+export type ProfileFormState = CustomerPaymentFormValues & {
   advisorNumber: string
   clientNumber: string
   accountLength: string
@@ -63,6 +70,9 @@ const ACCOUNT_PARAM_KEYS = [
   'stockAdjustmentAccount',
   'roundingAccount',
   'roundingSteuercode',
+  'customerPaymentSource',
+  'customerPaymentAccount',
+  'customerOffsetAccount',
 ] as const
 
 /** Splits the account fields this form edits from the stored keys it only passes through. */
@@ -81,6 +91,9 @@ function splitAccountParams(params: AccountingSerializerParams) {
     stockAdjustmentAccount: '',
     roundingAccount: '',
     roundingSteuercode: '',
+    customerPaymentSource: '',
+    customerPaymentAccount: '',
+    customerOffsetAccount: '',
   }
   for (const key of ACCOUNT_PARAM_KEYS) {
     accounts[key] = params[key] ?? ''
@@ -162,6 +175,9 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     stockAdjustmentAccount: blankToNull(form.stockAdjustmentAccount),
     roundingAccount: blankToNull(form.roundingAccount),
     roundingSteuercode: blankToNull(form.roundingSteuercode),
+    customerPaymentSource: blankToNull(form.customerPaymentSource),
+    customerPaymentAccount: blankToNull(form.customerPaymentAccount),
+    customerOffsetAccount: blankToNull(form.customerOffsetAccount),
   }
   if (!isRzl) {
     return form.profileCode === DATEV_PROFILE_CODE

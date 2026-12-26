@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockVehicleStockRow } from './utils/mock-factories'
@@ -21,6 +22,7 @@ async function mockVehicle(page: Page, options: { failBooking?: boolean } = {}) 
   const requests: Array<{ url: string; body: unknown }> = []
   const basis = () => entries.reduce((sum, entry) => sum + Number(entry.amount), 0).toFixed(2)
 
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
     route.fulfill({
       status: 200,

@@ -12,6 +12,7 @@ import type {
   AccountingExportCandidate,
   AccountingExportDocumentKind,
 } from './accounting-export.types.js';
+import { isCustomerMoneyKind } from './accounting-export.types.js';
 
 export const ACCOUNTING_EXPORT_READINESS_SORT_FIELDS = [
   'number',
@@ -106,6 +107,10 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   VEHICLE_PURCHASE_OFFSET: '/finance/payables?type=vehicle',
   VEHICLE_PREPARATION_COST: '/vehicle-stock/:itemId',
   VEHICLE_COST_OF_SALE: '/vehicle-stock/sales/:itemId',
+  // Payments have no page of their own: the link opens the invoice they settle.
+  CUSTOMER_PAYMENT: '/sales/invoices/:id',
+  CUSTOMER_REFUND: '/sales/invoices/:id',
+  CUSTOMER_OFFSET: '/sales/invoices/:id',
 };
 
 export function accountingExportDocumentHref(
@@ -162,6 +167,9 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   VEHICLE_PURCHASE_OFFSET: 'vehicle purchase offset',
   VEHICLE_PREPARATION_COST: 'vehicle preparation cost',
   VEHICLE_COST_OF_SALE: 'vehicle cost of sale',
+  CUSTOMER_PAYMENT: 'customer payment',
+  CUSTOMER_REFUND: 'customer refund',
+  CUSTOMER_OFFSET: 'customer offset',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.
@@ -400,8 +408,12 @@ function grossCents(gross: string | null): number {
 }
 
 function sumGross(documents: AccountingExportReadinessDocument[]): string {
+  // Payments move money; adding them to the documents would count a sale twice.
   const cents = documents.reduce(
-    (total, document) => total + grossCents(document.grossTotal),
+    (total, document) =>
+      isCustomerMoneyKind(document.kind)
+        ? total
+        : total + grossCents(document.grossTotal),
     0,
   );
   return (cents / 100).toFixed(2);

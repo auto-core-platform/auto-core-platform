@@ -265,6 +265,42 @@ export class AttendanceReportContextDto {
   employees!: AttendanceReportEmployeeDto[];
 }
 
+export class QueryAttendanceHomeSitesDto {
+  @ApiProperty({ type: String, format: 'date', example: '2026-08-01' })
+  @IsCalendarDate('DATE_INVALID')
+  day!: string;
+}
+
+export class AttendanceSiteDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'Wien' })
+  name!: string;
+}
+
+export class AttendanceHomeSiteDto {
+  @ApiProperty({ format: 'uuid' })
+  employeeId!: string;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  siteId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  siteName!: string | null;
+}
+
+export class AttendanceHomeSitesDto {
+  @ApiProperty({
+    type: [AttendanceSiteDto],
+    description: 'Active sites of the tenant',
+  })
+  sites!: AttendanceSiteDto[];
+
+  @ApiProperty({ type: [AttendanceHomeSiteDto] })
+  employees!: AttendanceHomeSiteDto[];
+}
+
 export class AttendanceDayAbsenceDto {
   @ApiProperty({ enum: LeaveType, enumName: 'LeaveType' })
   type!: LeaveType;

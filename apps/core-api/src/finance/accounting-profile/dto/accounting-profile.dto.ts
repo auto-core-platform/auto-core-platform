@@ -13,6 +13,10 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  CUSTOMER_PAYMENT_SOURCES,
+  type CustomerPaymentSource,
+} from '../accounting-profile.serializer-params.js';
 
 export class RzlSteuercodesDto {
   @ApiPropertyOptional({
@@ -314,6 +318,38 @@ export class AccountingProfileSerializerParamsDto {
   @IsString()
   @Matches(/^[0-9]{1,9}$/)
   vehicleCostOfSaleAccount?: string | null;
+
+  @ApiPropertyOptional({
+    enum: CUSTOMER_PAYMENT_SOURCES,
+    nullable: true,
+    description:
+      'Where customer bank payments are booked from (AUT-4531). No default.',
+  })
+  @IsOptional()
+  @IsIn(CUSTOMER_PAYMENT_SOURCES)
+  customerPaymentSource?: CustomerPaymentSource | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Bank or transit account of customer payments and refunds (AUT-4531). 1 to 9 digits.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  customerPaymentAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  customerOffsetAccount?: string | null;
 
   @ApiPropertyOptional({ type: RzlSerializerParamsDto })
   @IsOptional()

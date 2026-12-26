@@ -219,6 +219,9 @@ export class CreditNoteResponseDto {
   @ApiProperty()
   id!: string;
 
+  @ApiProperty({ required: false, description: 'Only on the detail read.' })
+  hasEInvoice?: boolean;
+
   @ApiProperty()
   originalInvoiceId!: string;
 

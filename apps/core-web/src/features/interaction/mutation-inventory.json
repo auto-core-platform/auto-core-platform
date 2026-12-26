@@ -58,6 +58,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehicleNovaStatus.record",
+      "owningHook": "useRecordVehicleNovaStatus",
+      "sourceFile": "api/vehicle-nova-status.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Appends a tax-relevant history row with an optional uploaded file; the server validates day, source and file and sets user and time."
+    },
+    {
       "operationId": "vendorCreditNote.create",
       "owningHook": "useCreateVendorCreditNote",
       "sourceFile": "api/vendor-credit-notes.ts",
@@ -869,6 +876,13 @@
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks role, reason and period lock; the card marks it only after the server confirmed it."
     },
     {
+      "operationId": "e-invoice.document.send",
+      "owningHook": "useSendEInvoice",
+      "sourceFile": "api/e-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending a legal invoice leaves the system. The server checks site, approvals and recipient and reports the delivery state."
+    },
+    {
       "operationId": "purchase-invoice.create",
       "owningHook": "useCreatePurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -1466,6 +1480,34 @@
       "sourceFile": "api/cash-registers.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server assigns the serial number and refuses taken names and sites without ACP with TSE; the dialog stays open until the response."
+    },
+    {
+      "operationId": "settings.cashRegister.finanzOnlineUser",
+      "owningHook": "useSaveFinanzOnlineUser",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "FinanzOnline decides at the signing provider whether the user is valid; the dialog stays open until the response."
+    },
+    {
+      "operationId": "settings.cashRegister.setUp",
+      "owningHook": "useSetUpCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The provider creates the register and FinanzOnline checks its start receipt; only the server knows the result."
+    },
+    {
+      "operationId": "settings.cashRegister.decommission",
+      "owningHook": "useDecommissionCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Irreversible: the provider creates the final receipt and the data export first."
+    },
+    {
+      "operationId": "settings.cashRegister.receiptPrinted",
+      "owningHook": "useMarkReceiptPrinted",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records when a receipt was printed."
     },
     {
       "operationId": "settings.site.create",

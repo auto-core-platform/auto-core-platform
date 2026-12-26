@@ -72,7 +72,7 @@ export function dayHints(day: MonthDay, today: string, labels: MonthExportLabels
  * and night hours, hints) stand on the last row only, so a column sum never counts them twice. A running shift has no
  * final minutes: its cells stay empty, so two exports agree.
  */
-function dayRows(name: string, day: MonthDay, today: string, labels: MonthExportLabels): string[][] {
+function dayRows({ name, siteName = '' }: MonthEmployeeRow, day: MonthDay, today: string, labels: MonthExportLabels): string[][] {
   const shifts: Array<MonthShift | null> = day.shifts.length > 0 ? day.shifts : [null]
   const absence = absenceMinutes(day)
   return shifts.map((shift, index) => {
@@ -95,6 +95,7 @@ function dayRows(name: string, day: MonthDay, today: string, labels: MonthExport
       isSunday(day.day) ? labels.yes : labels.no,
       last && !day.running ? decimalHours(day.nightMinutes) : '',
       hints.join(', '),
+      siteName,
     ]
   })
 }
@@ -106,7 +107,7 @@ export function buildMonthDayCsvRows(
   today: string,
   labels: MonthExportLabels,
 ): string[][] {
-  return [[...header], ...rows.flatMap((row) => row.days.flatMap((day) => dayRows(row.name, day, today, labels)))]
+  return [[...header], ...rows.flatMap((row) => row.days.flatMap((day) => dayRows(row, day, today, labels)))]
 }
 
 const sumDays = (days: readonly MonthDay[], minutes: (day: MonthDay) => number) =>
@@ -131,6 +132,7 @@ export function buildMonthTotalCsvRows(rows: readonly MonthEmployeeRow[], header
     ...BOOKABLE_LEAVE_TYPES.map((type) => decimalHours(sumDays(row.days, (day) => absenceOfType(day, type)))),
     String(row.incompleteDays),
     String(row.shortBreakDays.length),
+    row.siteName ?? '',
   ])
   return [[...header], ...lines]
 }

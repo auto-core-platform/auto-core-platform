@@ -63,6 +63,8 @@ model Tenant {
   public_api_write_enabled  Boolean                      @default(false)
   /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
   leave_requires_approval   Boolean                      @default(false)
+  /// AUT-4498: a test tenant may take payments on a TEST cash register in a production environment.
+  is_test_tenant            Boolean                      @default(false)
   /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
   attendance_rules          Json?
   /// AUT-4520: payment mode of new customers. "sofort" for new companies; companies from before got ON_ACCOUNT.
@@ -164,6 +166,7 @@ model Tenant {
   purchaseInvoices                 PurchaseInvoice[]
   purchaseInvoicePayments          PurchaseInvoicePayment[]
   vehiclePurchasePayments VehiclePurchasePayment[]
+  vehicle_nova_entries                  VehicleNovaEntry[]
   purchaseInvoiceLines             PurchaseInvoiceLine[]
   inspectionTemplates              InspectionTemplate[]
   inspectionTemplateItems          InspectionTemplateItem[]
@@ -310,6 +313,7 @@ model Tenant {
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
+  eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
   cash_register_users              CashRegisterUser[]
@@ -330,6 +334,9 @@ model Tenant {
   vehicleOrders                    VehicleOrder[]
   vehicleOrderOptions              VehicleOrderOption[]
   vehicleOrderDateChanges          VehicleOrderDateChange[]
+  fiscal_provider_accounts FiscalProviderAccount[]
+  register_receipts RegisterReceipt[]
+  register_exports RegisterExport[]
   vehicle_sale_lines               VehicleSaleLine[]
   dunningApprovals DunningApproval[]
   dunningNotices DunningNotice[]
@@ -504,6 +511,7 @@ model User {
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   vehiclePurchasePaymentsRecorded  VehiclePurchasePayment[] @relation("VehiclePurchasePaymentRecordedBy")
   vehiclePurchasePaymentsCancelled VehiclePurchasePayment[] @relation("VehiclePurchasePaymentCancelledBy")
+  vehicle_nova_entries            VehicleNovaEntry[]            @relation("VehicleNovaEntryCreatedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
   purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
@@ -766,6 +774,23 @@ enum RegisterOutageKind {
   TSE
   ACP
   PRINTER
+  /// Austria: the signing provider is not reachable (AUT-4498).
+  PROVIDER
+}
+
+/// AUT-4498: receipts the Austrian provider creates itself.
+enum RegisterReceiptType {
+  INITIALIZATION
+  MONTHLY_CLOSE
+  YEARLY_CLOSE
+  DECOMMISSION
+  SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE
+}
+
+enum RegisterReceiptCheck {
+  PENDING
+  OK
+  FAILED
 }
 
 enum FiscalRegisterEnv {
@@ -900,8 +925,10 @@ model LegalEntity {
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
+  eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
+  fiscal_provider_accounts FiscalProviderAccount[]
   dunningNotices DunningNotice[]
 
   @@unique([tenant_id, id])
@@ -999,6 +1026,11 @@ model Payment {
   cash_movement_id        String?
   cash_movement           CashMovement?    @relation(fields: [tenant_id, cash_movement_id], references: [tenant_id, id], onDelete: Restrict)
   vehicle_purchase_offsets VehiclePurchasePayment[]
+  /// AUT-4531: run that wrote the payment into the booking file; its reversal is marked on its own.
+  export_booked_at        DateTime?
+  /// AUT-4531: account the booking was written to; a counter entry uses it again, whatever the profile says by then.
+  export_booked_account   String?
+  export_reversed_at      DateTime?
   /// AUT-2915: rest of the invoice written off together with this bank allocation.
   write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
@@ -1305,6 +1337,8 @@ model CashRegister {
   movements            CashMovement[]
   closings             CashClosing[]
   outages              RegisterOutage[]
+  receipts             RegisterReceipt[]
+  exports              RegisterExport[]
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -1505,6 +1539,70 @@ model RegisterOutage {
   @@unique([tenant_id, id])
   @@index([tenant_id, register_id, started_at])
   @@map("register_outages")
+}
+
+/// AUT-4498: the managed organization at the Austrian provider, one per legal entity, with its one signature unit.
+/// The FinanzOnline user is sent to the provider and never stored.
+model FiscalProviderAccount {
+  id                       String      @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id          String
+  legal_entity             LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  provider_organization_id String?
+  /// Envelope-encrypted API key and secret of the organization (common/crypto/secret-envelope).
+  api_credentials_envelope String?
+  finanzonline_verified_at DateTime?
+  /// Chosen by ACP before the first call, so a lost answer is repeated with the same id.
+  provider_unit_id         String?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id])
+  @@map("fiscal_provider_accounts")
+}
+
+/// AUT-4498: a receipt the provider created itself, with the result of the FinanzOnline check.
+model RegisterReceipt {
+  id                  String               @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  register_id         String
+  register            CashRegister         @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  provider_receipt_id String
+  receipt_number      String
+  receipt_type        RegisterReceiptType
+  signed_at           DateTime
+  answer              Json
+  check_result        RegisterReceiptCheck @default(PENDING)
+  checked_at          DateTime?
+  printed_at          DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, register_id, provider_receipt_id])
+  @@index([tenant_id, register_id, signed_at])
+  @@map("register_receipts")
+}
+
+/// AUT-4498: the data log (DEP) exported when a register was taken out of use.
+model RegisterExport {
+  id          String       @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant       @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  register_id String
+  register    CashRegister @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  content     String
+  sha256      String
+  createdAt   DateTime     @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, register_id])
+  @@map("register_exports")
 }
 
 enum DocumentBrandAssetPurpose {
@@ -3874,6 +3972,7 @@ model Vehicle {
   inspectionMeasurementImports    InspectionMeasurementImport[]
   inspectionMeasurements          InspectionMeasurement[]
   valuation_snapshots             VehicleValuationSnapshot[]
+  nova_entries                    VehicleNovaEntry[]
   media                           VehicleMedia[]
   equipmentSelections             VehicleEquipmentSelection[]
   equipmentFreeTextItems          VehicleEquipmentFreeTextItem[]
@@ -4366,6 +4465,9 @@ model VehiclePurchase {
   contract_size_bytes         Int?
   contract_uploaded_at        DateTime?
   payments                    VehiclePurchasePayment[]
+  /// AUT-4568: NoVA contained in the purchase price ("enthaltene NoVA"); informational, never changes price or margin VAT.
+  contained_nova_amount       Decimal?                       @db.Decimal(12, 2)
+  nova_entries                VehicleNovaEntry[]
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
 
@@ -4374,6 +4476,48 @@ model VehiclePurchase {
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("vehicle_purchases")
+}
+
+enum VehicleNovaStatus {
+  UNKNOWN
+  NOT_PAID
+  PAID
+  EXEMPT
+}
+
+enum VehicleNovaSource {
+  PURCHASE
+  OWN_SALE
+  DEALER_REGISTRATION
+  MANUAL
+}
+
+/// AUT-4568: append-only history of whether NoVA was paid for a car; the newest row is the status. Never updated.
+model VehicleNovaEntry {
+  id                      String             @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant             @relation(fields: [tenant_id], references: [id])
+  vehicle_id              String
+  vehicle                 Vehicle            @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
+  status                  VehicleNovaStatus
+  paid_on                 DateTime?          @db.Date
+  amount                  Decimal?           @db.Decimal(12, 2)
+  source                  VehicleNovaSource?
+  reason                  String?
+  /// Set when a vehicle purchase wrote (or, on its cancellation, reverted) this row.
+  vehicle_purchase_id     String?
+  vehicle_purchase        VehiclePurchase?   @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  document_storage_bucket String?
+  document_storage_key    String?
+  document_filename       String?
+  document_content_type   String?
+  created_by_user_id      String?
+  created_by_user         User?              @relation("VehicleNovaEntryCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  createdAt               DateTime           @default(now())
+
+  @@index([tenant_id])
+  @@index([tenant_id, vehicle_id, createdAt])
+  @@map("vehicle_nova_entries")
 }
 
 /// AUT-4509: one printed purchase contract; an older version stays readable.
@@ -10233,6 +10377,27 @@ model EInvoiceReleaseEvidence {
   @@map("e_invoice_release_evidence")
 }
 
+/// AUT-4300: the approval to deliver one profile over one channel, per seller and release.
+/// Written by the platform operator, like the release evidence; no API writes it.
+model EInvoiceChannelApproval {
+  id                 String      @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id    String
+  legal_entity       LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  profile_code       String
+  /// EMAIL.
+  channel            String
+  release_id         String
+  evidence_reference String
+  approved_by        String
+  approved_at        DateTime
+  createdAt          DateTime    @default(now())
+
+  @@unique([tenant_id, legal_entity_id, profile_code, channel, release_id])
+  @@map("e_invoice_channel_approvals")
+}
+
 /// AUT-4292: e-invoice facts a draft overrides; a missing value falls back to the billed party.
 model InvoiceEInvoiceOverride {
   tenant_id                 String
@@ -10389,6 +10554,13 @@ model EInvoiceDispatch {
   retry_at    DateTime?
   /// Rule ID of the last failed or quarantined attempt, never a storage message.
   error_code  String?
+  /// AUT-4300 (EMAIL only): digest of the request payload; a reused key must repeat it.
+  request_sha256 String?
+  /// AUT-4300 (EMAIL only): reference to the billed customer, never the address itself.
+  recipient_ref  String?
+  /// AUT-4300 (EMAIL only): the user whose grants are checked again at dispatch.
+  requested_by   String?
+  provider_ref   String?
   createdAt   DateTime         @default(now())
 
   @@unique([tenant_id, document_id, operation, request_key])

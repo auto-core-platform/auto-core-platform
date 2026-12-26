@@ -183,6 +183,12 @@ export type AccountingSerializerParams = {
   roundingAccount?: string | null
   /** Non-VAT Steuercode of the rounding posting (RZL, BMD), 1 to 4 digits. */
   roundingSteuercode?: string | null
+  /** 'ACP' or 'BANK_STATEMENT': where customer bank payments are booked from (AUT-4531). */
+  customerPaymentSource?: string | null
+  /** Bank or transit account of customer payments and refunds, 1 to 9 digits. */
+  customerPaymentAccount?: string | null
+  /** Clearing account of customer credit offsets, 1 to 9 digits. */
+  customerOffsetAccount?: string | null
   /** Other stored keys (margin scheme, ...) travel through a save unchanged. */
   [key: string]: unknown
   rzl?: {

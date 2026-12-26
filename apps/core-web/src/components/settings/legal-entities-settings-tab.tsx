@@ -46,6 +46,7 @@ import {
   PurchaseExpenseAccountField,
   StockAdjustmentAccountFields, VehiclePurchaseAccountFields,
 } from './legal-entities/accounting-profile-fields'
+import { CustomerPaymentFields } from './legal-entities/customer-payment-fields'
 import {
   DATEV_PROFILE_CODE,
   PROFILE_MAPPINGS_ANCHOR,
@@ -378,6 +379,13 @@ export function LegalEntityAccountingProfileForm({
         stockAccount={form.vehiclePurchaseStockAccount}
         sellerAccount={form.vehiclePurchaseSellerAccount}
         costAccounts={form}
+        errors={fieldErrors}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
+
+      <CustomerPaymentFields
+        profileCode={form.profileCode}
+        values={form}
         errors={fieldErrors}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
