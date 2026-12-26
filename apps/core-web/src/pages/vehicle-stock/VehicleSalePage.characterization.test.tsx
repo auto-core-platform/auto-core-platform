@@ -523,10 +523,10 @@ describe('VehicleSalePage finalize of a sale changed elsewhere', () => {
   const changedElsewhere = { response: { status: 409, data: { code: 'VEHICLE_SALE_DRAFT_CHANGED' } } }
   const changedSale = { ...existingSale, sale_price: 7600, customer_id: 'buyer-2', customer: privateBuyer }
 
-  function mockReload(isError = false) {
+  function mockReload(isError = false, reloadedSale: object = changedSale) {
     let current = { ...existingSale, sale_price: 7300 }
     const refetch = vi.fn(async () => {
-      if (!isError) current = changedSale
+      if (!isError) current = reloadedSale as typeof current
       return { isError }
     })
     asMock(vehicleStockApi.useVehicleSale).mockImplementation(() => ({ data: current, refetch }))
@@ -559,6 +559,24 @@ describe('VehicleSalePage finalize of a sale changed elsewhere', () => {
       confirmed: { sale_price: 7600, customer_id: 'buyer-2', trade_in: null },
     })
     expect(currentLocation()).toBe('/sales/invoices/invoice-9')
+  })
+
+  it('AUT-4543: shows the invoiced sale when cancelling it is refused as no longer a draft', async () => {
+    const refetch = mockReload(false, { ...changedSale, status: 'INVOICED' })
+    finalizeSale.mockReset() // drops the queued finalize refusal, which this test never uses
+    const notDraft = { response: { status: 409, data: { code: 'VEHICLE_SALE_NOT_DRAFT' } } }
+    asMock(vehicleStockApi.useCancelVehicleSale).mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(notDraft) })
+    renderSalePage()
+
+    fireEvent.click(screen.getByRole('button', { name: sale.cancel.action }))
+    fireEvent.change(screen.getByLabelText(sale.cancel.reasonLabel), { target: { value: 'Storno' } })
+    fireEvent.click(screen.getByRole('button', { name: sale.cancel.submit }))
+    await advance(0)
+
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('INVOICED')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: sale.cancel.action })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('vehicle-sale-cancel-dialog')).not.toBeInTheDocument()
   })
 
   it('AUT-4398: reports the refusal as a toast when the new values cannot be loaded', async () => {
@@ -680,6 +698,18 @@ describe('VehicleSalePage after the draft', () => {
 
     expect(screen.getByRole('button', { name: sale.downloadKaufvertrag })).toBeDisabled()
     expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toBeDisabled()
+    expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toHaveAccessibleDescription(sale.cancel.finalizeBlocked)
+    expect(screen.queryByRole('button', { name: sale.cancel.action })).not.toBeInTheDocument()
+  })
+
+  it('opens the cancel dialog from the header of a draft sale', () => {
+    asMock(vehicleStockApi.useCancelVehicleSale).mockReturnValue({ mutateAsync: vi.fn() })
+    renderSalePage()
+
+    fireEvent.click(screen.getByRole('button', { name: sale.cancel.action }))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: sale.cancel.submit })).toBeDisabled()
   })
 })
 

@@ -89,6 +89,7 @@ VALUES
   ('autosign_connections'),
   ('bank_export_batches'),
   ('bank_statement_imports'),
+  ('cash_limits'),
   ('catalog_items'),
   ('catalog_oem_concern_makes'),
   ('catalog_provider_settings'),
@@ -167,7 +168,9 @@ VALUES
   ('workshop_online_booking_settings'),
   ('workshop_opening_hours'),
   ('bank_legacy_filings'),
+  ('cash_approvals'),
   ('cash_closings'),
+  ('cash_register_users'),
   ('catalog_item_default_locations'),
   ('catalog_price_histories'),
   ('document_brand_profiles'),
@@ -364,8 +367,12 @@ VALUES
   ('bays', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bays', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('brands', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('cash_approvals', 'cash_registers', 'tenant_id,register_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('cash_approvals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('cash_closings', 'cash_registers', 'tenant_id,site_id,register_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_closings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('cash_limits', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('cash_limits', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('cash_movement_lines', 'cash_movements', 'tenant_id,site_id,movement_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_movement_lines', 'credit_notes', 'tenant_id,credit_note_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_movement_lines', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -376,6 +383,9 @@ VALUES
   ('cash_movements', 'cash_movements', 'tenant_id,corrects_movement_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_movements', 'cash_registers', 'tenant_id,site_id,register_id,country', 'tenant_id,site_id,id,country', 'RESTRICT', 'CASCADE'),
   ('cash_movements', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('cash_register_users', 'cash_registers', 'tenant_id,register_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('cash_register_users', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('cash_register_users', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
   ('cash_registers', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_registers', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_registers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1612,7 +1622,11 @@ DELETE FROM public."catalog_price_histories"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_item_default_locations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."cash_register_users"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_closings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."cash_approvals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_legacy_filings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1769,6 +1783,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_oem_concern_makes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_items"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."cash_limits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_statement_imports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

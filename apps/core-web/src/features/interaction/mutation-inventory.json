@@ -690,6 +690,12 @@
       "serverConfirmedReason": "Taking a vehicle back changes sale status, stock status, cost basis and the ledger; authoritative on the server."
     },
     {
+      "operationId": "vehicle-stock.sale.cancel",
+      "owningHook": "useCancelVehicleSale",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
+    },
+    {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
       "owningHook": "useUpsertVehicleSaleTradeIn",
       "classification": "server-confirmed",
@@ -1439,6 +1445,20 @@
       "sourceFile": "api/platform-tenants.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
+    },
+    {
+      "operationId": "settings.cashRegister.setLimits",
+      "owningHook": "useSetCashLimits",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The limits decide who needs a second person, so the dialog stays open until the server has stored them."
+    },
+    {
+      "operationId": "settings.cashRegister.setUsers",
+      "owningHook": "useSetCashRegisterUsers",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The user list controls who may use the register, so the dialog stays open until the server has checked and stored it."
     },
     {
       "operationId": "settings.cashRegister.create",

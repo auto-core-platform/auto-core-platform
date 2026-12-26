@@ -1,0 +1,65 @@
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { resolveActorLabel } from '../common/utils/actor-label.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { requireActiveCurrentUser } from '../site/site.authorization.js';
+import { CASH_REGISTER_ERROR_CODES } from './cash-register.errors.js';
+import { CashRegisterSiteService } from './cash-register-site.service.js';
+
+/** The person at the register: they are on its list, or the list is empty (AUT-4575). */
+@Injectable()
+export class CashActorService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly permissions: PermissionResolver,
+    private readonly sites: CashRegisterSiteService,
+  ) {}
+
+  async atRegister(siteId: string, registerId: string) {
+    const { tenantId, site, register } = await this.sites.loadRegister(
+      siteId,
+      registerId,
+    );
+    const user = await requireActiveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const listed = register.users.map((entry) => entry.user_id);
+    if (listed.length > 0 && !listed.includes(user.id)) {
+      throw new ForbiddenException({
+        code: CASH_REGISTER_ERROR_CODES.USER_NOT_LISTED,
+        message: 'You are not a user of this register.',
+      });
+    }
+    const access = await this.permissions.resolveUser(
+      this.tenantContext.getAuthenticatedUser(),
+    );
+    return {
+      tenantId,
+      site,
+      register,
+      userId: user.id,
+      /** No limits, may correct any payment and may confirm for others. */
+      unlimited:
+        access?.permissions.has('cash_register.approval.confirm') ?? false,
+    };
+  }
+
+  async nameOf(tenantId: string, userId: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        firstName: true,
+        lastName: true,
+        employees: {
+          where: { tenant_id: tenantId },
+          select: { tenant_id: true, name: true },
+        },
+      },
+    });
+    return resolveActorLabel(user, tenantId);
+  }
+}
