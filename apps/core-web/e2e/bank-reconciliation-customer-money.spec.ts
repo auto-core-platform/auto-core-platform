@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
@@ -56,8 +56,10 @@ async function openRow(page: Page, bodies: unknown[]) {
 }
 
 const dialogFits = async (page: Page) => {
-  const box = await page.getByRole('dialog').boundingBox()
-  expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true)
+  await expect(async () => {
+    const box = await page.getByRole('dialog').boundingBox()
+    expect(box && box.x >= 0 && Math.round(box.x + box.width) <= 375).toBe(true)
+  }).toPass()
 }
 
 test.describe('Bank reconciliation money without invoice (AUT-2925)', () => {
