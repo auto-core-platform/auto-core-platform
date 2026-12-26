@@ -27,10 +27,7 @@ import {
 } from './workshop-pickerl.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
 import { assertCustomerCompleteForOrder } from '../customer/customer-order-identity.js';
-import {
-  resolveOrderPayer,
-  type PayerSource,
-} from './workshop-order-payer.js';
+import { resolveOrderPayer, type PayerSource } from './workshop-order-payer.js';
 import {
   assertCustomerNotBlocked,
   isCustomerBlockedForAction,

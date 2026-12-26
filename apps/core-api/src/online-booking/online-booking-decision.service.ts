@@ -41,9 +41,7 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
-import {
-  validateCreatePrerequisites,
-} from '../workshop/workshop-intake-create.helpers.js';
+import { validateCreatePrerequisites } from '../workshop/workshop-intake-create.helpers.js';
 import { resolveOrderPayer } from '../workshop/workshop-order-payer.js';
 import { LIVE_ORDER_STATUSES } from '../workshop/workshop-intake-query.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
