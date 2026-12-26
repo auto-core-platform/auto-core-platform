@@ -42,7 +42,7 @@ export interface NextClaimFields {
 /** AUT-4583: what a save changes in the brand fields of a claim, and the values to store. */
 export async function nextClaimFields(
   tx: Prisma.TransactionClient,
-  tenantId: string,
+  { tenantId, siteId }: { tenantId: string; siteId: string },
   current: WarrantyClaimRow & { workshop_order_id: string },
   dto: UpdateWarrantyClaimDto,
   linesChanged: boolean,
@@ -53,7 +53,11 @@ export async function nextClaimFields(
   // A submitted claim is locked anyway, so its values are not checked against today's setting.
   if (dataChanged && isWarrantyClaimContentEditable(current.status)) {
     const order = await tx.workshopOrder.findFirst({
-      where: { id: current.workshop_order_id, tenant_id: tenantId },
+      where: {
+        id: current.workshop_order_id,
+        tenant_id: tenantId,
+        site_id: siteId,
+      },
       select: { vehicle: { select: { make_brand_id: true } } },
     });
     const config = await loadBrandConfig(

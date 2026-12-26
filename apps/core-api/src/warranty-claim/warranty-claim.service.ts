@@ -243,7 +243,7 @@ export class WarrantyClaimService {
 
       const fields = await nextClaimFields(
         tx,
-        tenantId,
+        { tenantId, siteId },
         current,
         dto,
         linesChanged,

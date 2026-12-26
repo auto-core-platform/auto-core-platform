@@ -388,7 +388,7 @@ export function FinanceSettingsTab({
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
                 {canEdit ? <EInvoiceSellerCard legalEntityId={form.selectedLegalEntityId} /> : null}
                 {canEdit ? <SplitInvoicingSettings /> : null}
-                {canEdit ? <WarrantyBrandSettings /> : null}
+                <WarrantyBrandSettings canEdit={canEdit} />
                 {canEdit ? <EstimateOverrunSettings /> : null}
                 {canEdit ? <WriteOffLimitSettings /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}

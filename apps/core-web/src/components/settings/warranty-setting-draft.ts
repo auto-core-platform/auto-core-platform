@@ -36,13 +36,11 @@ const amounts = (source: Partial<Record<AmountKey, number>>) =>
   Object.fromEntries(AMOUNT_KEYS.map((key) => [key, text(source[key])])) as Record<AmountKey, string>
 
 function answerDraft(answer: WarrantyBrandConfig['answer']): Record<AnswerKey, string> {
+  const texts = { numberColumn: '', statusColumn: '', amountColumn: '', reasonColumn: '', ...answer }
   return {
-    numberColumn: answer?.numberColumn ?? '',
-    statusColumn: answer?.statusColumn ?? '',
+    ...texts,
     approvedValues: (answer?.approvedValues ?? []).join(', '),
     rejectedValues: (answer?.rejectedValues ?? []).join(', '),
-    amountColumn: answer?.amountColumn ?? '',
-    reasonColumn: answer?.reasonColumn ?? '',
   }
 }
 

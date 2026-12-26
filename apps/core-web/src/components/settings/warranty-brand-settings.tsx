@@ -15,7 +15,11 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { WarrantySettingDialog } from './warranty-setting-dialog'
 
 /** AUT-4583: which claim fields each brand's manufacturer wants. A brand without a setting works as before. */
-export function WarrantyBrandSettings() {
+export function WarrantyBrandSettings({ canEdit }: { canEdit: boolean }) {
+  return canEdit ? <WarrantyBrandList /> : null
+}
+
+function WarrantyBrandList() {
   const { t } = useTranslation('settings')
   const settings = useWarrantyBrandSettings()
   const remove = useDeleteWarrantyBrandSetting()

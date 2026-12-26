@@ -33,7 +33,7 @@ function renderSettings(rows: unknown[], status = 200) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <WarrantyBrandSettings />
+      <WarrantyBrandSettings canEdit />
     </QueryClientProvider>,
   )
 }
