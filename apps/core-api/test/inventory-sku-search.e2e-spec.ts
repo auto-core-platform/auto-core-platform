@@ -18,6 +18,8 @@ const AUDIT = 'Audit Bremsscheibe größer Öl';
 const EXACT = 'Audit Grosser Halter';
 const MIXED = 'Ästhetik Ø-Ring Cœur Straße ÉCROU Łożysko Audit';
 const FILTER = 'Oil Filter Audit';
+/** Contains "ol", the folded form of "Öl", inside a word. */
+const BOLT = 'Audit Radbolzen';
 const BULK_ITEMS = 8000;
 
 interface Hit {
@@ -167,7 +169,7 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
           .expect(200);
         scopeContexts.set(bearer, handshake.body.scopeContext as string);
       }
-      await seedNames(tenantId, [AUDIT, EXACT, MIXED, FILTER], 'AUD');
+      await seedNames(tenantId, [AUDIT, EXACT, MIXED, FILTER, BOLT], 'AUD');
       await seedNames(otherTenantId, ['Fremd Bremsscheibe größer'], 'OTH');
     });
 
@@ -204,13 +206,13 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
       >(
         Prisma.sql`SELECT "name", "search_key" FROM "catalog_items" WHERE "tenant_id" = ${tenantId}`,
       );
-      expect(rows).toHaveLength(4);
+      expect(rows).toHaveLength(5);
       for (const row of rows) {
         expect(row.search_key).toBe(foldSearchText(row.name));
       }
     });
 
-    it.each(['groesser', 'grosser', 'größer', 'GRÖẞER', 'oel', 'Öl'])(
+    it.each(['groesser', 'größer', 'GRÖẞER', 'oel', 'Öl'])(
       'list and Strg+K find "größer Öl" for "%s"',
       async (search) => {
         expect(await list(search)).toContain(AUDIT);
@@ -220,11 +222,22 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
       },
     );
 
-    it('ranks the literal hit before the folded one in Strg+K and keeps both in the list', async () => {
+    it('shows only the literal hit in the list and ranks it first in Strg+K', async () => {
+      expect(await list('grosser')).toEqual([EXACT]);
       const hits = await palette('grosser');
       expect(hits.map((hit) => hit.title)).toEqual([EXACT, AUDIT]);
       expect(hits.every((hit) => !hit.fuzzy)).toBe(true);
-      expect(await list('grosser')).toEqual([AUDIT, EXACT]);
+    });
+
+    it('finds "größer" for "grosser" where no name is spelled that way', async () => {
+      expect(await list('grosser', otherToken)).toEqual([
+        'Fremd Bremsscheibe größer',
+      ]);
+    });
+
+    it.each(['Öl', 'oel'])('does not list a bolt for "%s"', async (search) => {
+      expect(await list(search)).toEqual([AUDIT]);
+      expect((await palette(search)).map((hit) => hit.title)).toEqual([AUDIT]);
     });
 
     it('stays inside the tenant', async () => {

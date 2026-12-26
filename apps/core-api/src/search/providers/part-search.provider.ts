@@ -64,8 +64,8 @@ function foldedWhere(
 ): Prisma.CatalogItemWhereInput | null {
   if (query.kind !== 'name') return null;
   const terms = query.terms.map(foldedNameWhere);
-  return terms.length > 0 && terms.every((match) => match.length > 0)
-    ? { AND: terms.flat() }
+  return terms.length > 0 && terms.every((match) => match !== null)
+    ? { AND: terms }
     : null;
 }
 

@@ -7,16 +7,31 @@ import { foldSearchText } from '../search/phonetic.js';
 const MAX_SEARCH_LENGTH = 100;
 /** One folded letter ("ae" → "a") would match nearly every name. */
 const MIN_FOLDED_LENGTH = 2;
+/** A shorter key ("oel" → "ol") only matches at a word start, not inside "Bolzen" or "Rolle". */
+const MIN_SUBSTRING_LENGTH = 3;
+const WORD_SEPARATORS = [' ', '-', '/', '(', '.', ','];
 
 /**
  * The word in the folded name (`search_key`), so "groesser" and "grosser" find "größer" (AUT-3131).
- * Empty for input too short to fold.
+ * Null for input too short to fold.
  */
-export function foldedNameWhere(term: string): Prisma.CatalogItemWhereInput[] {
+export function foldedNameWhere(
+  term: string,
+): Prisma.CatalogItemWhereInput | null {
   const folded = foldSearchText(term);
-  return folded.length >= MIN_FOLDED_LENGTH
-    ? [{ search_key: { contains: escapeLike(folded) } }]
-    : [];
+  if (folded.length < MIN_FOLDED_LENGTH) return null;
+  const key = escapeLike(folded);
+  if (folded.length >= MIN_SUBSTRING_LENGTH) {
+    return { search_key: { contains: key } };
+  }
+  return {
+    OR: [
+      { search_key: { startsWith: key } },
+      ...WORD_SEPARATORS.map((separator) => ({
+        search_key: { contains: `${separator}${key}` },
+      })),
+    ],
+  };
 }
 
 /** Parts search terms are capped (AUT-2386); longer or repeated (array) input is a 400. */
@@ -30,10 +45,14 @@ export function assertInventorySearchLength(search: unknown): void {
 }
 
 /**
- * One search word matches name (also in its folded spelling), SKU, brand or the separator-free SKU. `%`, `_` and `\` match
- * literally (AUT-2386); the SKU form is alphanumeric only, so it needs no escaping.
+ * One search word matches name, SKU, brand or the separator-free SKU, with `folded` also the folded name. `%`, `_`
+ * and `\` match literally (AUT-2386); the SKU form is alphanumeric only, so it needs no escaping.
  */
-export function inventoryTermWhere(term: string): Prisma.CatalogItemWhereInput {
+export function inventoryTermWhere(
+  term: string,
+  folded = false,
+): Prisma.CatalogItemWhereInput {
+  const foldedName = folded ? foldedNameWhere(term) : null;
   const normalized = normalizeIdentifier(term);
   const literal = {
     contains: escapeLike(term),
@@ -54,7 +73,7 @@ export function inventoryTermWhere(term: string): Prisma.CatalogItemWhereInput {
           ]
         : []),
       { brand: { name: literal } },
-      ...foldedNameWhere(term),
+      ...(foldedName ? [foldedName] : []),
     ],
   };
 }

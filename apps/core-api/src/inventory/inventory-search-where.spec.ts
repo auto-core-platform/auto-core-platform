@@ -30,19 +30,32 @@ describe('foldedNameWhere (AUT-3131)', () => {
   it.each(['groesser', 'grosser', 'größer', 'GRÖẞER'])(
     'folds %s to the same stored spelling',
     (term) => {
-      expect(foldedNameWhere(term)).toEqual([
-        { search_key: { contains: 'grosser' } },
-      ]);
+      expect(foldedNameWhere(term)).toEqual({
+        search_key: { contains: 'grosser' },
+      });
     },
   );
 
+  it('matches a two-letter key only at a word start', () => {
+    const where = foldedNameWhere('oel');
+    expect(where?.OR).toContainEqual({ search_key: { startsWith: 'ol' } });
+    expect(where?.OR).toContainEqual({ search_key: { contains: ' ol' } });
+    expect(where?.OR).not.toContainEqual({ search_key: { contains: 'ol' } });
+  });
+
   it('keeps wildcards literal and skips a single folded letter', () => {
-    expect(foldedNameWhere('50%')).toEqual([
-      { search_key: { contains: '50\\%' } },
-    ]);
-    expect(foldedNameWhere('ae')).toEqual([]);
-    expect(JSON.stringify(inventoryTermWhere('ae'))).not.toContain(
+    expect(foldedNameWhere('50%')).toEqual({
+      search_key: { contains: '50\\%' },
+    });
+    expect(foldedNameWhere('ae')).toBeNull();
+  });
+
+  it('adds the folded name to a search word only on request', () => {
+    expect(JSON.stringify(inventoryTermWhere('groesser'))).not.toContain(
       'search_key',
+    );
+    expect(JSON.stringify(inventoryTermWhere('groesser', true))).toContain(
+      '"search_key":{"contains":"grosser"}',
     );
   });
 });
