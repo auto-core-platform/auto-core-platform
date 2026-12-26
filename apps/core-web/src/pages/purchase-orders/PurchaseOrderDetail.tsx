@@ -73,6 +73,7 @@ import {
 import { useReceiveSubmit } from "./useReceiveSubmit";
 import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
+import { PartCancellationSection } from "@/features/part-cancellations/PartCancellationSection";
 import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { guardDateSave } from "@/components/ui/date-guard";
@@ -317,6 +318,7 @@ export default function PurchaseOrderDetail() {
         <div className="max-lg:order-5 lg:col-span-3">
           <PickupLabels order={po} />
           <PurchaseOrderReceipts po={po} />
+          <PartCancellationSection purchaseOrderId={po.id} />
         </div>
       </div>
 

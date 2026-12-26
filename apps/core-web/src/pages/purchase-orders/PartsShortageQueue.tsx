@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { PartsShortage } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { CounterDemandSection, CounterPickupSection } from '@/features/counter-parts/CounterDemandSections'
+import { PartCancellationSection } from '@/features/part-cancellations/PartCancellationSection'
 import type { AlreadyOrderedLine } from './already-ordered'
 import { AlreadyOrderedNotice } from './AlreadyOrderedNotice'
 import { groupShortagesByMake, groupShortagesByVendor, shortageGroupKey, suggestVendors, vendorPool, type VendorChoice } from './shortage-groups'
@@ -156,6 +157,7 @@ export default function PartsShortageQueue() {
         title={t('shortages.title')}
       />
       <AlreadyOrderedNotice lines={alreadyOrdered} />
+      <PartCancellationSection />
       <CounterPickupSection />
       <CounterDemandSection />
       <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} onOrderReady={register} onAlreadyOrdered={setAlreadyOrdered} />

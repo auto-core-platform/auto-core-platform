@@ -132,6 +132,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.purchaseInvoiceSequence.deleteMany(),
   },
   {
+    table: 'purchase_line_cancellations',
+    clean: (p) => p.purchaseLineCancellation.deleteMany(),
+  },
+  {
     table: 'purchase_order_items',
     clean: (p) => p.purchaseOrderItem.deleteMany(),
   },

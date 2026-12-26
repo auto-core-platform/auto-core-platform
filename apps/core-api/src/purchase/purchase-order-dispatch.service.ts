@@ -13,11 +13,8 @@ import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { AuditLogAction, PurchaseOrderStatus } from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import { AuditService } from '../audit/audit.service.js';
-import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import { EmailProviderResolver } from '../notifications/email/email-provider.resolver.js';
-import { decideEmailDelivery } from '../notifications/notification-decision.js';
-import { readNotificationDeliveryConfig } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -31,6 +28,7 @@ import {
 import { loadSupplierNumbers } from './purchase-order-supplier-numbers.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import { PurchaseService } from './purchase.service.js';
+import { deliverPurchaseEmail } from './purchase-email.delivery.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import { buildPurchaseOrderDocument } from './purchase-order-document.document.js';
 
@@ -96,7 +94,16 @@ export class PurchaseOrderDispatchService {
     }
 
     const { pdf, filename, data } = await this.renderData(loaded, language);
-    await this.deliver(recipient, data, language, filename, pdf);
+    const message = buildPurchaseOrderEmail(data, language);
+    await deliverPurchaseEmail(this.providers, {
+      recipient,
+      buyer: data.buyer,
+      subject: message.subject,
+      text: message.text,
+      tag: 'purchase-order',
+      idempotencyKey: `purchase-order-${data.orderNumber}-${Date.now()}`,
+      attachment: { filename, content: pdf },
+    });
 
     const updated = await this.purchaseService.markAsSent(id);
     await this.audit.recordTenantMutation({
@@ -111,53 +118,6 @@ export class PurchaseOrderDispatchService {
       },
     });
     return updated;
-  }
-
-  private async deliver(
-    recipient: string,
-    data: PurchaseOrderDocumentData,
-    language: DisplayLanguage,
-    filename: string,
-    pdf: Buffer,
-  ): Promise<void> {
-    const notDelivered = (message: string) =>
-      new UnprocessableEntityException({
-        code: CODES.PURCHASE_ORDER_EMAIL_NOT_DELIVERED,
-        message,
-      });
-    const config = readNotificationDeliveryConfig();
-    const decision = decideEmailDelivery({
-      mode: config.mode,
-      liveProvider: config.liveProvider,
-      allowlist: config.allowlist,
-      recipientEmail: recipient,
-    });
-    if (decision.action === 'suppress' || !config.fromAddress) {
-      throw notDelivered('E-mail delivery is not enabled for this recipient.');
-    }
-    SideEffectGuard.assertAllowed('EMAIL');
-    const message = buildPurchaseOrderEmail(data, language);
-    try {
-      await this.providers.resolve(decision.provider).send(
-        {
-          to: recipient,
-          from: { email: config.fromAddress, name: data.buyer.name },
-          replyTo: data.buyer.email
-            ? { email: data.buyer.email, name: data.buyer.name }
-            : null,
-          subject: message.subject,
-          text: message.text,
-          tags: ['purchase-order'],
-          attachments: [
-            { filename, contentType: 'application/pdf', content: pdf },
-          ],
-        },
-        { idempotencyKey: `purchase-order-${data.orderNumber}-${Date.now()}` },
-      );
-    } catch (error) {
-      this.logger.warn(`Purchase order e-mail failed: ${String(error)}`);
-      throw notDelivered('The e-mail could not be delivered.');
-    }
   }
 
   private async currentStatus(id: string): Promise<PurchaseOrderStatus> {
@@ -186,9 +146,7 @@ export class PurchaseOrderDispatchService {
     if (order) assertVendorActiveForOrdering(order.vendor);
   }
 
-  private async loadDocumentData(
-    id: string,
-  ): Promise<PurchaseOrderDocumentData> {
+  async loadDocumentData(id: string): Promise<PurchaseOrderDocumentData> {
     const [tenantId, siteId] = await this.scope();
     const order = await this.prisma.purchaseOrder.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },

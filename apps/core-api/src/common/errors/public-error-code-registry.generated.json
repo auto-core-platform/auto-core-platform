@@ -4084,6 +4084,30 @@
       "public": true,
       "params": []
     },
+    "PART_CANCELLATION_CONTACT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_GOODS_ARRIVED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_NOT_REQUESTABLE": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_REASSIGN_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_REQUEST_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []

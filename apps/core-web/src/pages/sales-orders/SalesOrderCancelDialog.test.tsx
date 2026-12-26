@@ -7,6 +7,10 @@ import { registerOrderFlush } from './sales-order-edit-flush'
 
 const mutateAsync = vi.fn()
 const toastError = vi.fn()
+vi.mock('@/api/part-cancellations', () => ({
+  useOnOrderParts: () => ({ data: [], isError: false }),
+  useRecordCancelWish: () => ({ mutate: vi.fn() }),
+}))
 vi.mock('@/api/sales-orders', () => ({ useCancelSalesOrder: () => ({ mutateAsync }) }))
 vi.mock('sonner', () => ({ toast: { error: (message: string) => toastError(message), success: vi.fn() } }))
 vi.mock('react-i18next', () => ({

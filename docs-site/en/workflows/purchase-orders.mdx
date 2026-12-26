@@ -20,6 +20,14 @@ description: "Send the PO, receive parts to the right stock location, then bill 
   </Step>
 </Steps>
 
+## Cancelling parts on order
+
+When a workshop or customer order is cancelled, or a part line is removed whose part is on order with a supplier, the dialog shows supplier, state and expected date. The advisor chooses **Please cancel the part** or **Does not matter**.
+
+The parts department finds the case under **Parts demand** in the **Cancel on order** card: cancel, keep for stock, use for another waiting job, or return after arrival. An order that was never sent is changed without a message.
+
+On a sent order, cancelling takes two steps. First **Cancellation requested** (e-mail with PDF, text for the portal, or by phone with a name), then **Confirmed** or **Declined**. Until the answer, the goods are still expected and can be received. If the supplier confirms, the open quantity is removed. If not, the part becomes stock. You can record costs as a note with an amount. Nothing is charged automatically.
+
 ## Order file for the manufacturer's portal
 
 On the supplier, the **Ordering** tab sets how you order: **By e-mail**, **Order file** or **By hand in the portal**. A setting for a brand comes before the **Default (all brands)**. Owner, admin or sales set up the file format (CSV or fixed width) and check it with **Preview** on a real order.

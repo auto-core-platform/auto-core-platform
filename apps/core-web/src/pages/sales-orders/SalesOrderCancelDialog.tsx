@@ -12,6 +12,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
+import { OnOrderNotice } from '@/features/part-cancellations/OnOrderNotice'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { getErrorCode } from '@/lib/error-utils'
 import { flushOrderEdits } from './sales-order-edit-flush'
@@ -80,6 +81,7 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
           </p>
         )}
       </div>
+      <OnOrderNotice salesOrderId={order.id} />
       <DialogFooter className="gap-2 max-sm:flex-col">
         <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onClose}>
           {t('orders.detail.cancel.back')}

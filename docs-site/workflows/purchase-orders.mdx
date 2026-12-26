@@ -20,6 +20,14 @@ description: "Bestellung versenden, Teile am richtigen Lagerort empfangen und nu
   </Step>
 </Steps>
 
+## Bestellte Teile abbestellen
+
+Wird ein Werkstatt- oder Kundenauftrag storniert oder eine Teilezeile entfernt, deren Teil beim Lieferanten bestellt ist, zeigt der Dialog Lieferant, Stand und erwartetes Datum. Der Berater wählt **Teil bitte abbestellen** oder **Egal**.
+
+Die Teileabteilung findet den Fall unter **Teilebedarf** in der Karte **Abbestellen**: abbestellen, als Lagerware behalten, für einen anderen wartenden Auftrag verwenden oder nach Eingang retour. Eine nie versendete Bestellung wird ohne Nachricht geändert.
+
+Bei einer versendeten Bestellung hat das Abbestellen zwei Schritte. Zuerst **Storno angefragt** (E-Mail mit PDF, Text für das Portal oder telefonisch mit Name), dann **Bestätigt** oder **Abgelehnt**. Bis zur Antwort gilt die Ware als erwartet und kann gebucht werden. Bestätigt der Lieferant, entfällt die offene Menge. Lehnt er ab, wird das Teil Lagerware. Kosten können Sie mit Betrag als Notiz erfassen. Es wird nichts automatisch verrechnet.
+
 ## Bestelldatei für das Portal des Herstellers
 
 Am Lieferanten legen Sie im Reiter **Bestellweg** fest, wie bestellt wird: **Per E-Mail**, **Bestelldatei** oder **Von Hand im Portal**. Eine Einstellung je Marke gilt vor dem **Standard (alle Marken)**. Das Dateiformat (CSV oder feste Breite) richten Inhaber, Admin oder Verkauf selbst ein und prüfen es mit **Vorschau** an einer echten Bestellung.

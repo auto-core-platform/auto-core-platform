@@ -34,6 +34,11 @@ import { OrderSetupController } from './order-file/order-setup.controller.js';
 import { OrderFileService } from './order-file/order-file.service.js';
 import { OrderSetupService } from './order-file/order-setup.service.js';
 
+import { PartCancellationController } from './cancellation/part-cancellation.controller.js';
+import { PartCancellationContext } from './cancellation/part-cancellation.context.js';
+import { PartCancellationService } from './cancellation/part-cancellation.service.js';
+import { PartCancellationRequestService } from './cancellation/part-cancellation-request.service.js';
+
 @Module({
   imports: [
     CommonModule,
@@ -55,6 +60,7 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     VendorCreditNoteController,
     OrderFileController,
     OrderSetupController,
+    PartCancellationController,
   ],
   providers: [
     PurchaseService,
@@ -72,6 +78,9 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     PurchaseProposeDraftService,
     OrderFileService,
     OrderSetupService,
+    PartCancellationContext,
+    PartCancellationService,
+    PartCancellationRequestService,
   ],
   exports: [
     PurchaseService,

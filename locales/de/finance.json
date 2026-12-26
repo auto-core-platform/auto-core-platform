@@ -2596,5 +2596,77 @@
     "shortNumberTo": "Kurz-Nr. bis",
     "typeFormat": "Format für Bestellart {{number}}",
     "sameFormat": "Wie oben"
+  },
+  "partCancel": {
+    "title": "Abbestellen",
+    "onOrderTitle": "Teile auf Bestellung",
+    "wishLabel": "Wunsch zum bestellten Teil",
+    "wish": {
+      "CANCEL": "Teil bitte abbestellen",
+      "NO_MATTER": "Egal"
+    },
+    "orderState": {
+      "DRAFT": "noch nicht gesendet",
+      "ORDERED": "bestellt",
+      "PARTIAL": "teils geliefert"
+    },
+    "expected": "erwartet {{date}}",
+    "remove": "Entfernen",
+    "request": "Abbestellen",
+    "send": "Als angefragt speichern",
+    "copy": "Text kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren nicht möglich",
+    "keepStock": "Als Lagerware",
+    "reassign": "Anderer Auftrag",
+    "return": "Nach Eingang retour",
+    "confirmed": "Bestätigt",
+    "rejected": "Abgelehnt",
+    "save": "Speichern",
+    "done": "Erledigt",
+    "removeLine": "Position entfernen",
+    "removeLineTitle": "Position entfernen",
+    "back": "Zurück",
+    "state": {
+      "REQUESTED": "Storno angefragt",
+      "ARRIVED": "Ware da – Anfrage beendet",
+      "REJECTED": "Wird Lagerware",
+      "RETURN": "Retour nach Eingang",
+      "CONFIRMED": "Storno bestätigt"
+    },
+    "method": {
+      "EMAIL": "E-Mail mit PDF",
+      "TEXT": "Text fürs Portal",
+      "PHONE": "Telefonisch"
+    },
+    "methodLabel": "Weg zum Lieferanten",
+    "recipient": "E-Mail",
+    "text": "Text",
+    "contact": "Gesprochen mit",
+    "recipientMissing": "E-Mail-Adresse eintragen",
+    "contactMissing": "Namen eintragen",
+    "requestTitle": "Abbestellen – {{number}}",
+    "requested": "Storno angefragt",
+    "calledWith": "telefonisch mit {{name}}",
+    "answerTitle": {
+      "CONFIRMED": "Storno bestätigt",
+      "REJECTED": "Storno abgelehnt"
+    },
+    "answered": {
+      "CONFIRMED": "Storno bestätigt",
+      "REJECTED": "Teil wird Lagerware"
+    },
+    "cost": "Kosten (€)",
+    "note": "Notiz",
+    "costInvalid": "Betrag ungültig",
+    "costLabel": "Stornokosten",
+    "reassignTitle": "Anderem Auftrag geben",
+    "chooseJob": "Auftrag wählen",
+    "noWaitingJob": "Kein wartender Auftrag",
+    "reassigned": "Teil umgebucht",
+    "loading": "Lädt …",
+    "loadFailed": "Abbestellungen konnten nicht geladen werden",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "noSupplierMessage": "Der Lieferant wird nicht informiert."
   }
 }

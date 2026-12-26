@@ -54,6 +54,9 @@ vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
 }))
 vi.mock('@/api/vendors')
 // The customer sections have their own tests (features/counter-parts).
+vi.mock('@/features/part-cancellations/PartCancellationSection', () => ({
+  PartCancellationSection: () => null,
+}))
 vi.mock('@/features/counter-parts/CounterDemandSections', () => ({
   CounterDemandSection: () => null,
   CounterPickupSection: () => null,

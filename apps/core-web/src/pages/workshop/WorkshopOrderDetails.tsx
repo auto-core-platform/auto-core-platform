@@ -316,6 +316,7 @@ function OrderDialogs({
         <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
 
         <CancelOrderDialog
+          workshopOrderId={order.id}
           open={cancel.open}
           isCancelling={cancel.isCancelling}
           hasStagedParts={cancel.hasStagedParts}

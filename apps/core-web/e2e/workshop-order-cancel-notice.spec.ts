@@ -21,10 +21,11 @@ interface Setup {
   language?: 'de' | 'en'
   viewport?: (typeof VIEWPORTS)[number]
   email?: string | null
+  onOrder?: unknown[]
   cancel?: { status: number; body: unknown }
 }
 
-async function openDialog(page: Page, { language = 'de', viewport = VIEWPORTS[0], email = EMAIL, cancel }: Setup = {}) {
+async function openDialog(page: Page, { language = 'de', viewport = VIEWPORTS[0], email = EMAIL, onOrder = [], cancel }: Setup = {}) {
   await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language)
   await page.setViewportSize({ width: viewport.width, height: viewport.height })
   await mockWorkshopOrderDetail(page, {
@@ -36,6 +37,9 @@ async function openDialog(page: Page, { language = 'de', viewport = VIEWPORTS[0]
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/cancel-preview`), (route) =>
     route.fulfill({ status: 200, json: { stagedParts: [], customerNotice: email ? { email } : null } }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/on-order'), (route) =>
+    route.fulfill({ status: 200, json: onOrder }),
   )
   const cancelBodies: unknown[] = []
   // Registered last, so it records the body and hands the answer to the shared cancel mock.
@@ -138,5 +142,44 @@ test.describe('AUT-3784: cancel an order from an online booking', () => {
     await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
     await expect(header(page)).not.toContainText('Storniert')
     await testInfo.attach('aut3784-cancel-notice-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('AUT-4593: cancel an order with a part on order', () => {
+  test('WHEN a part is on order with the supplier THEN the dialog lists it and takes the wish', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const wishes: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/wishes'), (route) => {
+      wishes.push(route.request().postDataJSON())
+      return route.fulfill({ status: 200, json: [] })
+    })
+    const { dialog, confirm } = await openDialog(page, {
+      viewport: VIEWPORTS[1],
+      email: null,
+      onOrder: [
+        {
+          purchaseOrderItemId: 'item-1',
+          lineId: 'line-1',
+          partLabel: 'KU-1 · Kupplungssatz',
+          supplierName: 'Kupplung Großhandel GmbH',
+          state: 'ORDERED',
+          expectedDate: '2026-03-05',
+          quantity: '1',
+          unit: 'PCS',
+        },
+      ],
+    })
+
+    await expect(dialog).toContainText('Kupplung Großhandel GmbH')
+    await dialog.getByRole('radio', { name: 'Teil bitte abbestellen' }).click()
+    await expect.poll(() => wishes).toEqual([{ purchaseOrderItemIds: ['item-1'], wish: 'CANCEL' }])
+    await expect(confirm).toBeEnabled()
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    expect(fits, 'dialog overflows viewport').toBe(true)
+    await testInfo.attach('part-cancel-on-order-notice-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
   })
 })

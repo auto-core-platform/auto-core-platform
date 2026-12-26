@@ -13,6 +13,7 @@ import {
   createVendorDetailActions,
   createVendorListActions,
 } from '../purchasing-vendor-actions'
+import { createPartCancelActions } from '../part-cancel-actions'
 import { createOrderSetupActions } from '../order-file-actions'
 import { createVehiclePayableActions } from '../vehicle-payable-actions'
 import { createVendorCreditNoteActions } from '../vendor-credit-note-actions'
@@ -35,4 +36,5 @@ export const registeredPurchasingActions = () => [
   ...Object.values(createVendorDetailActions(t)),
   ...Object.values(createVendorListActions(t)),
   ...createOrderSetupActions(t),
+  ...Object.values(createPartCancelActions(t)),
 ]

@@ -11,6 +11,10 @@ const tle = deWorkshop.taskLineEditor
 import { TaskLineItemEditor } from './TaskLineItemEditor'
 import { markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 
+vi.mock('@/api/part-cancellations', () => ({
+  useOnOrderParts: () => ({ data: [], isError: false }),
+  useRecordCancelWish: () => ({ mutate: vi.fn() }),
+}))
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
 vi.mock('@/api/standard-fees')

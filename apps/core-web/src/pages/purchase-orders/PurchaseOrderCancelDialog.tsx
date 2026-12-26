@@ -81,6 +81,9 @@ export function PurchaseOrderCancelDialog({
             </InfoHint>
           </DialogTitle>
         </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          {t("partCancel.noSupplierMessage")}
+        </p>
         <div className="space-y-2">
           <Label htmlFor={reasonId} className={REQUIRED_LABEL_CLASS}>
             {t("purchaseOrders.detail.cancel.reasonLabel")}

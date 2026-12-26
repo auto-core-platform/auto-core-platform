@@ -158,6 +158,29 @@ describe('SalesOrderCounterParts (AUT-4512)', () => {
     expect(screen.getByRole('button', { name: 'Zurücksenden' })).toBeTruthy()
   })
 
+  it('WHEN a cancelled part arrived only partly THEN the rest can still be cancelled with the supplier', () => {
+    state.status = {
+      ...readyStatus,
+      lines: [],
+      everythingThere: false,
+      cancellations: [
+        {
+          purchaseOrderItemId: 'poi-1',
+          purchaseOrderId: 'po-1',
+          purchaseOrderNumber: 'PO-2026-0001',
+          partName: 'WB-1 · Wischerblatt',
+          quantity: '2',
+          receivedQuantity: '1',
+        },
+      ],
+    }
+    card()
+    const cancel = screen.getByRole('button', { name: 'Bestellung stornieren' })
+    expect(cancel.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(cancel)
+    expect(state.decide).toHaveBeenCalledWith({ id: 'poi-1', decision: 'CANCEL_ORDER' }, expect.anything())
+  })
+
   it('WHEN two parts were cancelled THEN Cmd+K names each and runs the decision on that part', () => {
     const cancellation = (id: string, partName: string) => ({
       purchaseOrderItemId: id,

@@ -167,6 +167,52 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  // AUT-4593: parts on order whose job or customer order is cancelled.
+  'PartCancellationController.list': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.onOrder': op(
+    'parts.requisition.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'PartCancellationController.wish': op(
+    'parts.reservation.release',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PartCancellationController.preview': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.request': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PartCancellationController.decide': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PartCancellationController.answer': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PartCancellationController.close': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'CatalogController.search': op('catalog.read', BACK_OFFICE_DEMO, 'tenant'),
   'CatalogController.externalSearch': op(
     'catalog.external.read',

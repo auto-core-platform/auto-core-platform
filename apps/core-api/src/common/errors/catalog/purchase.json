@@ -54,6 +54,36 @@
     "de": "Der Nummernkreis für Kurz-Bestellnummern ist aufgebraucht.",
     "public": true
   },
+  "PART_CANCELLATION_CONTACT_REQUIRED": {
+    "en": "Enter who you called.",
+    "de": "Bitte den Namen der Ansprechperson eintragen.",
+    "public": true
+  },
+  "PART_CANCELLATION_GOODS_ARRIVED": {
+    "en": "The goods already arrived.",
+    "de": "Die Ware ist schon da.",
+    "public": true
+  },
+  "PART_CANCELLATION_NOT_OPEN": {
+    "en": "There is nothing to decide for this line any more. Please reload.",
+    "de": "Für diese Position ist nichts mehr zu entscheiden. Bitte neu laden.",
+    "public": true
+  },
+  "PART_CANCELLATION_NOT_REQUESTABLE": {
+    "en": "Only open lines of a sent order can be cancelled. Please reload.",
+    "de": "Nur offene Positionen einer versendeten Bestellung sind stornierbar. Bitte neu laden.",
+    "public": true
+  },
+  "PART_CANCELLATION_REASSIGN_NOT_POSSIBLE": {
+    "en": "That job cannot take this part.",
+    "de": "Dieser Auftrag kann das Teil nicht übernehmen.",
+    "public": true
+  },
+  "PART_CANCELLATION_REQUEST_REQUIRED": {
+    "en": "The order was sent: ask the supplier to cancel it.",
+    "de": "Die Bestellung ist versendet: bitte beim Lieferanten abbestellen.",
+    "public": true
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",

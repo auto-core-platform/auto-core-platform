@@ -337,6 +337,7 @@ model Tenant {
   vendorOrderSettings              VendorOrderSetting[]
   purchaseOrderFiles               PurchaseOrderFile[]
   purchaseOrderUploads             PurchaseOrderUpload[]
+  purchase_line_cancellations PurchaseLineCancellation[]
 
   parts_groups           PartsGroup[]
   parts_price_lists      PartsPriceList[]
@@ -3230,6 +3231,7 @@ model PurchaseOrder {
   back_order_allowed     Boolean             @default(true)
   order_files            PurchaseOrderFile[]
   order_uploads          PurchaseOrderUpload[]
+  line_cancellations     PurchaseLineCancellation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3385,6 +3387,7 @@ model PurchaseOrderItem {
   scanner_receipts       ScannerReceipt[]
   receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
+  cancellation           PurchaseLineCancellation?
 
   /// AUT-4512: the counter order (sales order line) this supplier line was ordered for.
   /// `sales_order_item_id` turns null when the line is removed; the order id stays, so ACP can ask what to do.
@@ -5435,6 +5438,64 @@ enum SalesOrderStatus {
   COMPLETED
   INVOICED
   CANCELLED
+}
+
+/// AUT-4593: what the advisor wished for a part on order when cancelling.
+enum PartCancelWish {
+  CANCEL
+  NO_MATTER
+}
+
+/// AUT-4593: what the parts department did with it. No value = still to decide.
+enum PartCancelStatus {
+  KEEP_STOCK
+  REASSIGNED
+  RETURN
+  REQUESTED
+  CONFIRMED
+  REJECTED
+}
+
+/// AUT-4593: how the cancellation was sent to the supplier.
+enum PartCancelMethod {
+  EMAIL
+  TEXT
+  PHONE
+}
+
+/// AUT-4593: the cancellation of one supplier line. The line link turns null when a confirmed cancellation removes it.
+model PurchaseLineCancellation {
+  id                     String             @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant             @relation(fields: [tenant_id], references: [id])
+  purchase_order_id      String
+  purchase_order         PurchaseOrder      @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade)
+  purchase_order_item_id String?
+  purchase_order_item    PurchaseOrderItem? @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id], onDelete: SetNull)
+  /// Article and open quantity, kept when the line is gone.
+  part_label             String
+  quantity               Decimal            @db.Decimal(10, 3)
+  wish                   PartCancelWish?
+  status                 PartCancelStatus?
+  /// Received quantity at the time of the request; more than that means the goods came anyway.
+  received_at_request    Decimal            @default(0) @db.Decimal(10, 3)
+  method                 PartCancelMethod?
+  /// Who was called (PHONE).
+  contact_name           String?
+  requested_at           DateTime?
+  requested_by_user_id   String?
+  answered_at            DateTime?
+  cost_amount            Decimal?           @db.Decimal(10, 2)
+  cost_note              String?
+  /// Done: no longer in the list of the parts department.
+  closed_at              DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, purchase_order_item_id])
+  @@index([tenant_id, purchase_order_id])
+  @@map("purchase_line_cancellations")
 }
 
 /// AUT-4512: what happens to a supplier line whose sales order line was cancelled.

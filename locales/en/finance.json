@@ -2596,5 +2596,77 @@
     "shortNumberTo": "Short no. to",
     "typeFormat": "Format for order type {{number}}",
     "sameFormat": "Same as above"
+  },
+  "partCancel": {
+    "title": "Cancel on order",
+    "onOrderTitle": "Parts on order",
+    "wishLabel": "Wish for the ordered part",
+    "wish": {
+      "CANCEL": "Please cancel the part",
+      "NO_MATTER": "Does not matter"
+    },
+    "orderState": {
+      "DRAFT": "not sent yet",
+      "ORDERED": "ordered",
+      "PARTIAL": "partly delivered"
+    },
+    "expected": "expected {{date}}",
+    "remove": "Remove",
+    "request": "Cancel part",
+    "send": "Save as requested",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "copyFailed": "Copying failed",
+    "keepStock": "Keep in stock",
+    "reassign": "Other job",
+    "return": "Return on arrival",
+    "confirmed": "Confirmed",
+    "rejected": "Declined",
+    "save": "Save",
+    "done": "Done",
+    "removeLine": "Remove line",
+    "removeLineTitle": "Remove line",
+    "back": "Back",
+    "state": {
+      "REQUESTED": "Cancellation requested",
+      "ARRIVED": "Goods arrived – request ended",
+      "REJECTED": "Becomes stock",
+      "RETURN": "Return on arrival",
+      "CONFIRMED": "Cancellation confirmed"
+    },
+    "method": {
+      "EMAIL": "E-mail with PDF",
+      "TEXT": "Text for portal",
+      "PHONE": "By phone"
+    },
+    "methodLabel": "Way to the supplier",
+    "recipient": "E-mail",
+    "text": "Text",
+    "contact": "Spoke to",
+    "recipientMissing": "Enter the e-mail address",
+    "contactMissing": "Enter the name",
+    "requestTitle": "Cancel part – {{number}}",
+    "requested": "Cancellation requested",
+    "calledWith": "by phone with {{name}}",
+    "answerTitle": {
+      "CONFIRMED": "Cancellation confirmed",
+      "REJECTED": "Cancellation declined"
+    },
+    "answered": {
+      "CONFIRMED": "Cancellation confirmed",
+      "REJECTED": "Part becomes stock"
+    },
+    "cost": "Cost (€)",
+    "note": "Note",
+    "costInvalid": "Invalid amount",
+    "costLabel": "Cancellation cost",
+    "reassignTitle": "Give to another job",
+    "chooseJob": "Choose a job",
+    "noWaitingJob": "No job is waiting",
+    "reassigned": "Part moved",
+    "loading": "Loading…",
+    "loadFailed": "Cancellations could not be loaded",
+    "saveFailed": "Saving failed",
+    "noSupplierMessage": "The supplier is not informed."
   }
 }

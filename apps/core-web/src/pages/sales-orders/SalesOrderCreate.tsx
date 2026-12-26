@@ -40,6 +40,7 @@ import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
+import { useSalesLineRemoveGuard } from '@/features/part-cancellations/use-on-order-line-guard'
 import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -325,6 +326,16 @@ function DiscountSummary({ items }: { items: SalesOrderForm['items'] }) {
   )
 }
 
+/** 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain. */
+function useAllowedRates(items: SalesOrderForm['items']): readonly number[] {
+  const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
+  const [kept, setKept] = useState<readonly number[]>([])
+  useEffect(() => {
+    if (inferred.length > 0) setKept(inferred)
+  }, [inferred])
+  return inferred.length > 0 ? inferred : kept
+}
+
 /** Line items of the new sales order: part search, editable rows and the running total. */
 export function SalesOrderLinesCard({
   form,
@@ -350,18 +361,13 @@ export function SalesOrderLinesCard({
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
   const items = form.watch('items')
+  const onOrderGuard = useSalesLineRemoveGuard(orderId, items, remove)
   const removal = useSalesOrderLineRemoval(
     fields,
     items.map((item) => String(item?.description ?? '').trim()),
-    remove,
+    onOrderGuard.remove,
   )
-  // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
-  const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
-  const [kept, setKept] = useState<readonly number[]>([])
-  useEffect(() => {
-    if (inferred.length > 0) setKept(inferred)
-  }, [inferred])
-  const allowedRates = inferred.length > 0 ? inferred : kept
+  const allowedRates = useAllowedRates(items)
   // Net of every line after its discount, so the footer matches the totals the API stores.
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
 
@@ -435,6 +441,7 @@ export function SalesOrderLinesCard({
         <DiscountSummary items={items} />
         <OrderTotalsFooter summary={summary} />
       </CardContent>
+      {onOrderGuard.dialog}
     </Card>
   )
 }

@@ -4178,6 +4178,248 @@
         ]
       }
     },
+    "/api/part-cancellations": {
+      "get": {
+        "operationId": "PartCancellationController_list",
+        "parameters": [
+          {
+            "name": "purchaseOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartCancellationEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
+    "/api/part-cancellations/on-order": {
+      "get": {
+        "operationId": "PartCancellationController_onOrder",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshopOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OnOrderPartDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
+    "/api/part-cancellations/wishes": {
+      "put": {
+        "operationId": "PartCancellationController_wish",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartCancellationWishDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
+    "/api/part-cancellations/preview": {
+      "post": {
+        "operationId": "PartCancellationController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartCancellationPreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartCancellationPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
+    "/api/part-cancellations/requests": {
+      "post": {
+        "operationId": "PartCancellationController_request",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartCancellationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
+    "/api/part-cancellations/{id}/decision": {
+      "post": {
+        "operationId": "PartCancellationController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartCancellationDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
+    "/api/part-cancellations/{id}/answer": {
+      "post": {
+        "operationId": "PartCancellationController_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartCancellationAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
+    "/api/part-cancellations/{id}/close": {
+      "post": {
+        "operationId": "PartCancellationController_close",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "part-cancellations"
+        ]
+      }
+    },
     "/api/parts-reservations": {
       "post": {
         "operationId": "PartsRequisitionController_createReservation",
@@ -47670,6 +47912,320 @@
         "required": [
           "method",
           "orderTypes"
+        ]
+      },
+      "PartCancellationEntryDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "purchaseOrderNumber": {
+            "type": "string"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "partLabel": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderSent": {
+            "type": "boolean"
+          },
+          "expectedDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "WORKSHOP",
+              "SALES"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "wish": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CANCEL",
+              "NO_MATTER"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REQUESTED",
+              "ARRIVED",
+              "REJECTED",
+              "RETURN",
+              "CONFIRMED",
+              "NONE"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "EMAIL",
+              "TEXT",
+              "PHONE"
+            ]
+          },
+          "contactName": {
+            "type": "string",
+            "nullable": true
+          },
+          "costAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "costNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "purchaseOrderItemId",
+          "purchaseOrderId",
+          "purchaseOrderNumber",
+          "supplierName",
+          "partLabel",
+          "quantity",
+          "unit",
+          "catalogItemId",
+          "orderSent",
+          "expectedDate",
+          "sourceType",
+          "sourceId",
+          "sourceNumber",
+          "wish",
+          "state",
+          "method",
+          "contactName",
+          "costAmount",
+          "costNote"
+        ]
+      },
+      "OnOrderPartDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string"
+          },
+          "lineId": {
+            "type": "string",
+            "description": "The job line or customer order line."
+          },
+          "partLabel": {
+            "type": "string"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ORDERED",
+              "PARTIAL"
+            ]
+          },
+          "expectedDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseOrderItemId",
+          "lineId",
+          "partLabel",
+          "supplierName",
+          "state",
+          "expectedDate",
+          "quantity",
+          "unit"
+        ]
+      },
+      "PartCancellationWishDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "wish": {
+            "type": "string",
+            "enum": [
+              "CANCEL",
+              "NO_MATTER"
+            ]
+          }
+        },
+        "required": [
+          "purchaseOrderItemIds",
+          "wish"
+        ]
+      },
+      "PartCancellationPreviewDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "purchaseOrderItemIds"
+        ]
+      },
+      "PartCancellationPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "suggestedMethod": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "TEXT",
+              "PHONE"
+            ]
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "suggestedMethod",
+          "recipientEmail",
+          "phone",
+          "text"
+        ]
+      },
+      "PartCancellationRequestDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "TEXT",
+              "PHONE"
+            ]
+          },
+          "contactName": {
+            "type": "string",
+            "description": "PHONE: who was called."
+          },
+          "recipientEmail": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "purchaseOrderItemIds",
+          "method"
+        ]
+      },
+      "PartCancellationDecisionDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "CANCEL",
+              "KEEP_STOCK",
+              "RETURN",
+              "REASSIGN"
+            ]
+          },
+          "workshopTaskLineItemId": {
+            "type": "string",
+            "description": "REASSIGN: the waiting job line."
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "PartCancellationAnswerDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "REJECTED"
+            ]
+          },
+          "costAmount": {
+            "type": "number"
+          },
+          "costNote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
         ]
       },
       "CreatePartsReservationDto": {

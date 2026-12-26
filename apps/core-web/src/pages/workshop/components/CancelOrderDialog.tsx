@@ -15,10 +15,13 @@ import {
 import { buttonVariants } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { OnOrderNotice } from '@/features/part-cancellations/OnOrderNotice'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { CancelOrderCustomerNotice, type CancelCustomerNotice } from './CancelOrderCustomerNotice'
 
 interface CancelOrderDialogProps {
+  /** Lists what is still on order for this job (AUT-4593). */
+  workshopOrderId?: string
   open: boolean
   isCancelling: boolean
   hasStagedParts?: boolean
@@ -196,8 +199,43 @@ function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boole
   return null
 }
 
+function ConfirmFooter({
+  isCancelling,
+  disabledReason,
+  onConfirm,
+}: {
+  isCancelling: boolean
+  disabledReason: string | null
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  const reasonId = useId()
+  return (
+    <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
+      <AlertDialogCancel className="min-h-11" disabled={isCancelling}>
+        {t('statusMenu.dialog.keep')}
+      </AlertDialogCancel>
+      <div className="flex flex-col items-stretch sm:items-end gap-1">
+        <AlertDialogAction
+          className={`${buttonVariants({ variant: 'destructive' })} min-h-11`}
+          disabled={isCancelling || Boolean(disabledReason)}
+          aria-describedby={disabledReasonDescribedBy(reasonId, disabledReason)}
+          onClick={(event) => {
+            event.preventDefault()
+            onConfirm()
+          }}
+        >
+          {isCancelling ? t('statusMenu.dialog.cancelling') : t('statusMenu.dialog.confirm')}
+        </AlertDialogAction>
+        <DisabledReason id={reasonId} reason={disabledReason} />
+      </div>
+    </AlertDialogFooter>
+  )
+}
+
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
 export function CancelOrderDialog({
+  workshopOrderId,
   open,
   isCancelling,
   hasStagedParts = false,
@@ -212,17 +250,11 @@ export function CancelOrderDialog({
   onConfirm,
 }: CancelOrderDialogProps) {
   const { t } = useTranslation('workshop')
-  const reasonId = useId()
 
   const previewReady = hasStagedParts && !isLoadingPreview && !previewError
   const hasMissingBin = stagedParts.some((part) => !selectedLocations[part.reservationId])
   const disabledReasonKey = resolveDisabledReasonKey(isLoadingPreview, previewError, previewReady && hasMissingBin)
   const disabledReason = disabledReasonKey ? t(disabledReasonKey) : null
-  const confirmDisabled = isCancelling || Boolean(disabledReason)
-  const confirmLabel = isCancelling
-    ? t('statusMenu.dialog.cancelling')
-    : t('statusMenu.dialog.confirm')
-
   const handleOpenChange = (next: boolean) => {
     if (!next) onClose()
   }
@@ -246,27 +278,11 @@ export function CancelOrderDialog({
           onReturnLocationChange={onReturnLocationChange}
         />
 
+        <OnOrderNotice workshopOrderId={workshopOrderId} />
+
         <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
 
-        <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
-          <AlertDialogCancel className="min-h-11" disabled={isCancelling}>
-            {t('statusMenu.dialog.keep')}
-          </AlertDialogCancel>
-          <div className="flex flex-col items-stretch sm:items-end gap-1">
-            <AlertDialogAction
-              className={`${buttonVariants({ variant: 'destructive' })} min-h-11`}
-              disabled={confirmDisabled}
-              aria-describedby={disabledReasonDescribedBy(reasonId, disabledReason)}
-              onClick={(event) => {
-                event.preventDefault()
-                onConfirm()
-              }}
-            >
-              {confirmLabel}
-            </AlertDialogAction>
-            <DisabledReason id={reasonId} reason={disabledReason} />
-          </div>
-        </AlertDialogFooter>
+        <ConfirmFooter isCancelling={isCancelling} disabledReason={disabledReason} onConfirm={onConfirm} />
       </AlertDialogContent>
     </AlertDialog>
   )

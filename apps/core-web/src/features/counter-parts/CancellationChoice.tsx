@@ -29,7 +29,7 @@ export function CancellationChoice({ cancellation }: { cancellation: CounterCanc
   const sendBack = useCallback(() => choose('RETURN_TO_VENDOR'), [choose])
   if (!can(access, 'parts.requisition.purchase')) return null
 
-  const arrived = Number(cancellation.receivedQuantity) > 0
+  const arrived = Number(cancellation.receivedQuantity) >= Number(cancellation.quantity)
   const subject = { id, name: cancellation.partName }
   const reason = arrived ? t('counterParts.alreadyReceived') : null
   const reasonId = `counter-cancel-reason-${cancellation.purchaseOrderItemId}`

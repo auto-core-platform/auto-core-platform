@@ -26,6 +26,24 @@ const TIMESTAMPS = ['createdAt', 'updatedAt'] as const;
 export const AUDIT_FIELD_ALLOWLIST: Readonly<
   Record<string, readonly string[]>
 > = {
+  /** AUT-4593: the name of the person called and the cost note are free text and stay out. */
+  PurchaseLineCancellation: [
+    'purchase_order_id',
+    'purchase_order_item_id',
+    'part_label',
+    'quantity',
+    'wish',
+    'status',
+    'received_at_request',
+    'method',
+    'requested_at',
+    'requested_by_user_id',
+    'answered_at',
+    'cost_amount',
+    'closed_at',
+    'createdAt',
+    'updatedAt',
+  ],
   /** AUT-2729: setup values only. The key and its envelope are never part of an audit payload. */
   AutosignConnection: [
     'site_ids',

@@ -345,6 +345,41 @@
       "serverConfirmedReason": "The decision can cancel or delete a supplier order and the server refuses it for goods that arrived."
     },
     {
+      "operationId": "part-cancellations.wish",
+      "owningHook": "useRecordCancelWish",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The wish is written next to a supplier line that another person may change at the same moment; the server decides whether it still counts."
+    },
+    {
+      "operationId": "part-cancellations.decision",
+      "owningHook": "useDecidePartCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The decision can delete or move a supplier line under a lock and the server refuses it once the line changed."
+    },
+    {
+      "operationId": "part-cancellations.request",
+      "owningHook": "useRequestPartCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "An e-mail to the supplier may be sent; the screen must not claim a request before the server accepted it."
+    },
+    {
+      "operationId": "part-cancellations.answer",
+      "owningHook": "useAnswerPartCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A confirmed cancellation removes quantity from the supplier order; the server refuses it when the goods arrived."
+    },
+    {
+      "operationId": "part-cancellations.close",
+      "owningHook": "useClosePartCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Closing is only allowed in certain states, which the server checks."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",
