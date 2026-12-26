@@ -23,7 +23,10 @@ import {
 import { catalogCodeWhere } from '../inventory/catalog-code-match.js';
 import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
-import { onlyVisibleCatalogItems } from '../inventory/catalog-item-lifecycle.js';
+import {
+  discontinuedMark,
+  onlyVisibleCatalogItems,
+} from '../inventory/catalog-item-lifecycle.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -417,7 +420,7 @@ export class CatalogService {
         supplierPartNumber: item.sku,
         oemNumber: null,
         description: item.name,
-        ...(item.deactivated_at ? { discontinued: true } : {}),
+        ...discontinuedMark(item),
         brand: item.brand?.name ?? null,
         quantityOnHand,
         binLocation: preferredLocation?.location.code ?? null,

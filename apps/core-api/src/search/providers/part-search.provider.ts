@@ -33,7 +33,10 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
-import { onlyVisibleCatalogItems } from '../../inventory/catalog-item-lifecycle.js';
+import {
+  discontinuedMark,
+  onlyVisibleCatalogItems,
+} from '../../inventory/catalog-item-lifecycle.js';
 
 const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name', 'phone']);
 const SELECT = {
@@ -161,7 +164,7 @@ function toResult(
   const via = describeCodeMatch(row, text);
   return {
     ...(stock ?? {}),
-    ...(row.deactivated_at ? { discontinued: true } : {}),
+    ...discontinuedMark(row),
     type: 'part',
     id: row.id,
     title: row.name,

@@ -44,7 +44,7 @@ export default function InventoryList() {
         search: queryParams.search ?? searchFromNameFilter,
         location: locationFilter,
         brand: brandFilter,
-        includeInactive: showInactive.value ? 'true' : undefined,
+        includeInactive: showInactive.includeInactive,
     })
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)

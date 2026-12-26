@@ -23,6 +23,13 @@ function visibleCatalogItemWhere(
   };
 }
 
+/** Search result marker of a deactivated part, "Auslaufteil" in the UI. */
+export function discontinuedMark(item: { deactivated_at?: Date | null }): {
+  discontinued?: true;
+} {
+  return item.deactivated_at ? { discontinued: true } : {};
+}
+
 /** `where` narrowed to the parts that search and pickers may offer. */
 export function onlyVisibleCatalogItems(
   tenantId: string,

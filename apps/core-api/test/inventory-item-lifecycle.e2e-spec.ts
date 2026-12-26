@@ -63,12 +63,7 @@ describe('Inventory item deactivate and delete (AUT-3143, e2e)', () => {
     binId = bin.id;
   });
 
-  afterEach(async () => {
-    if (tenantId) {
-      await cleanupTestTenantGraph(prisma, tenantId);
-      tenantId = '';
-    }
-  });
+  afterEach(() => cleanupTestTenantGraph(prisma, tenantId));
 
   afterAll(async () => {
     await teardownTestApp(app, prisma);

@@ -20,7 +20,10 @@ export function useShowInactiveParts() {
       },
       { replace: true },
     )
-  return { value: searchParams.get(PARAM) === '1', set }
+  const value = searchParams.get(PARAM) === '1'
+  /** The list request's filter, unset so it stays out of the URL and the query key. */
+  const includeInactive: 'true' | undefined = value ? 'true' : undefined
+  return { value, includeInactive, set }
 }
 
 export function InventoryInactiveToggle({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
