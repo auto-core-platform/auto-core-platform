@@ -1,4 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
@@ -10,11 +12,20 @@ import { saleTotal, storedCarPrice } from './vehicle-sale-lines'
 import { VehicleSaleLines } from './VehicleSaleLines'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
 
-const { changeLine, role } = vi.hoisted(() => ({ changeLine: vi.fn(), role: { value: 'SALES' as 'SALES' | 'ACCOUNTING' } }))
+const { changeLine, createOrder, articles, role } = vi.hoisted(() => ({
+  changeLine: vi.fn(),
+  createOrder: vi.fn(),
+  articles: { data: undefined as unknown[] | undefined, isError: false, error: null as Error | null },
+  role: { value: 'SALES' as 'SALES' | 'ACCOUNTING' },
+}))
 
-vi.mock('@/api/vehicle-stock', () => ({ useChangeVehicleSaleLine: () => ({ mutateAsync: changeLine }) }))
+vi.mock('@/api/vehicle-stock', () => ({
+  useChangeVehicleSaleLine: () => ({ mutateAsync: changeLine }),
+  useCreateVehicleSaleInternalOrder: () => ({ mutateAsync: createOrder }),
+  useVehicleSaleAccessories: (_saleId: string, search: string) => (search ? articles : { data: undefined }),
+}))
 vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: () => accessForRole(role.value) }))
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 registerGermanUiForTests()
 
@@ -52,6 +63,8 @@ const addButton = () => screen.getByRole('button', { name: copy.add })
 beforeEach(() => {
   role.value = 'SALES'
   changeLine.mockReset().mockResolvedValue({})
+  createOrder.mockReset().mockResolvedValue({ open_internal_order: { id: 'wo-1', order_number: 'WO-1' } })
+  Object.assign(articles, { data: undefined, isError: false, error: null })
   beforeChange.mockClear()
 })
 afterEach(cleanup)
@@ -200,5 +213,110 @@ describe('VehicleSaleLines (AUT-4545)', () => {
       ],
     })
     expect(confirmedVehicleSale(facts, null, carOnly)).toEqual({ sale_price: 30000, customer_id: 'buyer-1', trade_in: null })
+  })
+})
+
+describe('VehicleSaleLines accessories and internal order (AUT-4551)', () => {
+  const order = { id: 'wo-1', order_number: 'WO-1', open: true }
+  const tyres = line('Winterräder', 'ACCESSORY', 595, { catalog_item_id: 'item-1', internal_order: null })
+  const onOrder = { ...tyres, internal_order: order }
+  const withOrder = (rows: VehicleSaleLine[], open: typeof order | null = order) =>
+    ({ ...sale([car, ...rows], 30595), sale_number: 'VS-1', open_internal_order: open }) as VehicleSale
+  const inRouter = (value: VehicleSale, locked = false) =>
+    render(
+      <MemoryRouter>
+        <VehicleSaleLines sale={value} saleId="sale-1" locked={locked} standard beforeChange={beforeChange} />
+      </MemoryRouter>,
+    )
+  const createButton = () => screen.queryByRole('button', { name: copy.internalOrder.create })
+
+  async function search(term: string) {
+    vi.useFakeTimers()
+    fireEvent.change(screen.getByLabelText(copy.accessory.search), { target: { value: term } })
+    await act(async () => vi.advanceTimersByTime(300))
+    vi.useRealTimers()
+  }
+
+  it('picks an article with its free stock and price and adds it with the catalog item', async () => {
+    articles.data = [{ catalog_item_id: 'item-1', sku: 'WR-1', name: 'Winterräder 17"', free_stock: '2', unit_price_gross: '595.00' }]
+    show()
+    fireEvent.click(addButton())
+    await search('Winter')
+    const article = screen.getByRole('button', { name: /Winterräder 17/ })
+    expect(article.textContent).toContain('WR-1')
+    expect(article.textContent).toContain('frei: 2')
+    fireEvent.click(article)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: copy.save })))
+    expect(changeLine).toHaveBeenCalledWith({
+      type: 'add',
+      data: {
+        line_type: 'ACCESSORY',
+        catalog_item_id: 'item-1',
+        description: 'Winterräder 17"',
+        quantity: 1,
+        unit_price_gross: 595,
+      },
+    })
+  })
+
+  it('says when no article matches and when the search fails', async () => {
+    articles.data = []
+    show()
+    fireEvent.click(addButton())
+    await search('xyz')
+    expect(screen.getByRole('dialog').textContent).toContain(copy.accessory.none)
+    Object.assign(articles, { data: undefined, isError: true, error: new Error('Lager nicht erreichbar') })
+    await search('abc')
+    expect(screen.getByRole('dialog').textContent).toContain(copy.accessory.failed)
+  })
+
+  it('creates the internal order for what is not on one yet', async () => {
+    inRouter(withOrder([tyres], null))
+    await act(async () => fireEvent.click(createButton()!))
+    expect(beforeChange).toHaveBeenCalled()
+    expect(createOrder).toHaveBeenCalledWith({ task_title: 'Zubehör und Montage VS-1' })
+    expect(toast.success).toHaveBeenCalledWith('Interner Auftrag WO-1')
+  })
+
+  it('says when the internal order cannot be created', async () => {
+    createOrder.mockRejectedValue(new Error('Kein Bestand'))
+    inRouter(withOrder([tyres], null))
+    await act(async () => fireEvent.click(createButton()!))
+    expect(toast.error).toHaveBeenCalledWith(copy.internalOrder.failed)
+  })
+
+  it('offers to add to the open order, and nothing once all is on it or the sale is locked', () => {
+    const fitting = line('Montage', 'FITTING', 100)
+    inRouter(withOrder([onOrder, fitting]))
+    expect(screen.getByRole('button', { name: copy.internalOrder.addTo })).toBeEnabled()
+    cleanup()
+    inRouter(withOrder([onOrder]))
+    expect(createButton()).toBeNull()
+    expect(screen.queryByRole('button', { name: copy.internalOrder.addTo })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Auftrag WO-1 offen' }).getAttribute('href')).toBe('/workshop/orders/wo-1')
+    cleanup()
+    inRouter(withOrder([tyres]), true)
+    expect(screen.queryByRole('button')).toBeNull()
+    cleanup()
+    // A free-text accessory has no stock, so there is nothing to put on an order.
+    inRouter(withOrder([line('Pflege', 'ACCESSORY', 50)], null))
+    expect(createButton()).toBeNull()
+  })
+
+  it.each([
+    [copy.internalOrder.remove, 'remove'],
+    [copy.internalOrder.keep, 'keep'],
+  ])('asks before removing a position of the open order: %s', async (label, internalOrder) => {
+    inRouter(withOrder([onOrder]))
+    fireEvent.click(screen.getByRole('button', { name: 'Winterräder entfernen' }))
+    expect(changeLine).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: copy.remove })
+    expect(confirm).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.internalOrder.choose)
+    fireEvent.click(within(dialog).getByRole('radio', { name: label }))
+    await act(async () => fireEvent.click(confirm))
+    expect(changeLine).toHaveBeenCalledWith({ type: 'remove', lineId: 'Winterräder', internalOrder })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

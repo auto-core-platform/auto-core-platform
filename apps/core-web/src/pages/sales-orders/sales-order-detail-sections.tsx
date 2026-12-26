@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
@@ -209,6 +210,7 @@ function SalesOrderItemRows({
       <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
         <div className="font-medium">{item.description}</div>
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
+        <ReplacedPartNote replacesItemNo={item.replaces_item_no} listPrice={item.replacement_list_price} unitPrice={item.unit_price} />
         {stockBadge(item.catalog_item_id)}
       </div>
       <div role="cell">

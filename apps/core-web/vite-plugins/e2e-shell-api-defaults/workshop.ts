@@ -4,4 +4,11 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
 
   // The checkout bar of a work order loads the VAT rates of the order (AUT-4343); specs about VAT mock their own.
   '/api/workshop/orders/:id/vat-rates': { PART: '20.00', LABOR: '20.00', FEE: '20.00' },
+
+  // AUT-4583: the order page checks its warranty claims; a claim asks for its brand fields. No brand is set up.
+  '/api/workshop/orders/:id/warranty-claims/:id/fields': {
+    fields: [], values: [], missing: [], warnings: [], brandId: null, answerFile: false,
+  },
+  '/api/workshop/orders/:id/warranty-readiness': { data: [] },
+  '/api/workshop/warranty-settings': { data: [] },
 }

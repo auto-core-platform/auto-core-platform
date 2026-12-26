@@ -312,7 +312,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     }
   });
 
-  it('2b: the article scan resolves a scanned successor to the ordered line', async () => {
+  it('2b: a scanned successor is not booked on the ordered line before the replacement is confirmed (AUT-4581)', async () => {
     const successor = await seedArticle(world, { defaultBin: 'R-13' });
     const ordered = await seedArticle(world);
     await world.tp().catalogItem.update({
@@ -329,18 +329,13 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
       QuantityDifference: '1',
     });
 
-    expect(result['StatusCode']).toBe('0');
-    expect(result['LineItem']['Id']).toBe(order.itemIds[0]);
-    expect(result['LineItem']['ActualQuantity']).toBe('1.000');
-    expect(await receivedOf(order.itemIds[0])).toBe(1);
-    // The ordered article is received (its own default bin, here none: the Allgemeiner Lagerplatz).
+    expect(result['StatusCode']).not.toBe('0');
+    expect(await receivedOf(order.itemIds[0])).toBe(0);
     expect(
-      (
-        await world.tp().inventoryStock.findFirstOrThrow({
-          where: { catalog_item_id: ordered.id },
-        })
-      ).quantity_on_hand.toString(),
-    ).toBe('1');
+      await world
+        .tp()
+        .inventoryStock.count({ where: { catalog_item_id: ordered.id } }),
+    ).toBe(0);
   });
 
   it('3: a line reserved for a workshop order goes to the job tote and the notice says so', async () => {

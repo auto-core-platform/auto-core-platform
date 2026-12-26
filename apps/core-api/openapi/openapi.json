@@ -2589,6 +2589,127 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/items/{itemId}/replacement-preview": {
+      "get": {
+        "operationId": "PurchaseReplacementController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "required": false,
+            "in": "query",
+            "description": "Part number the supplier named.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplacementPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Successor, typed article and customer price for a replacement",
+        "tags": [
+          "PurchaseReplacement"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/replacements": {
+      "post": {
+        "operationId": "PurchaseReplacementController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReplacementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm that the supplier replaced ordered part numbers",
+        "tags": [
+          "PurchaseReplacement"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/replacements/{replacementId}": {
+      "delete": {
+        "operationId": "PurchaseReplacementController_undo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "replacementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Undo a replacement before the new part was received",
+        "tags": [
+          "PurchaseReplacement"
+        ]
+      }
+    },
     "/api/purchase-invoices": {
       "post": {
         "operationId": "PurchaseInvoiceController_create",
@@ -20167,6 +20288,308 @@
         ]
       }
     },
+    "/api/vehicle-orders": {
+      "get": {
+        "operationId": "VehicleOrderController_findAll",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "overdue",
+                "arrives_this_month",
+                "cancelled",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleOrderController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}": {
+      "get": {
+        "operationId": "VehicleOrderController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      },
+      "patch": {
+        "operationId": "VehicleOrderController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/order": {
+      "post": {
+        "operationId": "VehicleOrderController_markOrdered",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/dates": {
+      "post": {
+        "operationId": "VehicleOrderController_changeDate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeVehicleOrderDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/cancel": {
+      "post": {
+        "operationId": "VehicleOrderController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/copy": {
+      "post": {
+        "operationId": "VehicleOrderController_copy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
     "/api/vehicle-purchase-contract-text": {
       "get": {
         "operationId": "AnkaufvertragController_getText",
@@ -20834,6 +21257,18 @@
             }
           },
           {
+            "name": "internal_order",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "remove",
+                "keep"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "lineId",
             "required": true,
             "in": "path",
@@ -20844,6 +21279,80 @@
         ],
         "responses": {
           "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/accessories": {
+      "get": {
+        "operationId": "VehicleSaleController_searchAccessories",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleSaleAccessoryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/internal-order": {
+      "post": {
+        "operationId": "VehicleSaleController_createInternalOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleSaleInternalOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
             "description": ""
           }
         },
@@ -23097,6 +23606,239 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/warranty-settings": {
+      "get": {
+        "operationId": "WarrantyFieldsController_listSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyBrandSettingListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/warranty-settings/{brandId}": {
+      "put": {
+        "operationId": "WarrantyFieldsController_saveSetting",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarrantyBrandConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyBrandSettingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "delete": {
+        "operationId": "WarrantyFieldsController_removeSetting",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-readiness": {
+      "get": {
+        "operationId": "WarrantyFieldsController_readiness",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyReadinessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/fields": {
+      "get": {
+        "operationId": "WarrantyFieldsController_fields",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimFieldsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/transfer-file": {
+      "get": {
+        "operationId": "WarrantyFieldsController_transferFile",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/warranty-answers": {
+      "post": {
+        "operationId": "WarrantyFieldsController_importAnswers",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "brandId",
+                  "file"
+                ],
+                "properties": {
+                  "brandId": {
+                    "type": "integer"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyAnswerImportResponseDto"
                 }
               }
             }
@@ -46327,6 +47069,35 @@
           "CANCELLED"
         ]
       },
+      "PurchaseOrderReplacementRefDto": {
+        "type": "object",
+        "properties": {
+          "replacementId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "description": "The other order line."
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units of the ordered part replaced."
+          }
+        },
+        "required": [
+          "replacementId",
+          "itemId",
+          "sku",
+          "name",
+          "quantity"
+        ]
+      },
       "PartsReservationStatus": {
         "type": "string",
         "enum": [
@@ -46444,6 +47215,24 @@
           "quantity_rejected": {
             "type": "number",
             "description": "Over-delivery returned to the vendor"
+          },
+          "quantity_replaced": {
+            "type": "number",
+            "description": "Ordered units of this line replaced by other parts."
+          },
+          "replaced_by": {
+            "description": "New order lines that replace units of this line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderReplacementRefDto"
+            }
+          },
+          "replaces": {
+            "description": "Order lines this line replaces.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderReplacementRefDto"
+            }
           },
           "unit_cost": {
             "type": "string",
@@ -47048,6 +47837,210 @@
             "minimum": 0
           }
         }
+      },
+      "ReplacementArticleDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "retailPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "sku",
+          "name",
+          "retailPrice"
+        ]
+      },
+      "ReplacementCustomerPriceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workshop",
+              "counter"
+            ]
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string"
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "The customer approved an estimate or an offer: price stays."
+          }
+        },
+        "required": [
+          "kind",
+          "documentNumber",
+          "unitPrice",
+          "approved"
+        ]
+      },
+      "ReplacementPreviewDto": {
+        "type": "object",
+        "properties": {
+          "openQuantity": {
+            "type": "number",
+            "description": "Units of the line still open for replacement."
+          },
+          "replacedQuantity": {
+            "type": "number"
+          },
+          "successor": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReplacementArticleDto"
+              }
+            ]
+          },
+          "match": {
+            "nullable": true,
+            "description": "Article with the typed number.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReplacementArticleDto"
+              }
+            ]
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReplacementCustomerPriceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "openQuantity",
+          "replacedQuantity",
+          "successor",
+          "match",
+          "customer"
+        ]
+      },
+      "PurchaseReplacementSource": {
+        "type": "string",
+        "enum": [
+          "SUPPLIER_CONFIRMATION",
+          "GOODS_RECEIPT",
+          "MANUAL"
+        ]
+      },
+      "ReplacedOrderLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units of the ordered part that are replaced."
+          },
+          "expectedReplaced": {
+            "type": "number",
+            "description": "Units of this line already replaced when the dialog was opened; 409 if it changed meanwhile."
+          }
+        },
+        "required": [
+          "itemId",
+          "quantity",
+          "expectedReplaced"
+        ]
+      },
+      "ReplacementPartDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "description": "Existing article; otherwise `sku` names the new part."
+          },
+          "sku": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity of the new part that will arrive."
+          },
+          "unitCost": {
+            "type": "number",
+            "description": "Purchase price from the supplier."
+          },
+          "listPrice": {
+            "type": "number",
+            "description": "List price from the supplier (new article only)."
+          },
+          "salesPrice": {
+            "type": "number",
+            "description": "Sales price of a new article; required when the supplier gives no list price."
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "CreateReplacementDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReplacementSource"
+              }
+            ]
+          },
+          "oldLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacedOrderLineDto"
+            }
+          },
+          "newParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacementPartDto"
+            }
+          },
+          "remember": {
+            "type": "boolean",
+            "description": "\"Applies always\": store the successor in the catalog."
+          },
+          "priceDecision": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "NEW"
+            ],
+            "description": "Customer price when nothing was approved and the new part costs more."
+          }
+        },
+        "required": [
+          "source",
+          "oldLines",
+          "newParts"
+        ]
       },
       "PurchaseTaxCode": {
         "type": "string",
@@ -57723,6 +58716,12 @@
           "vehicle_sale_prefix": {
             "type": "string"
           },
+          "next_vehicle_order_number": {
+            "type": "number"
+          },
+          "vehicle_order_prefix": {
+            "type": "string"
+          },
           "bank_reconciliation_enabled": {
             "type": "boolean"
           },
@@ -57798,6 +58797,8 @@
           "vehicle_purchase_prefix",
           "next_vehicle_sale_number",
           "vehicle_sale_prefix",
+          "next_vehicle_order_number",
+          "vehicle_order_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
           "estimate_overrun_threshold_pct",
@@ -63144,6 +64145,14 @@
           "tax_rate": {
             "type": "number"
           },
+          "replaces_item_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "replacement_list_price": {
+            "type": "string",
+            "nullable": true
+          },
           "line_discount_type": {
             "nullable": true,
             "allOf": [
@@ -67625,6 +68634,16 @@
             "type": "string",
             "nullable": true,
             "description": "The mechanic's own request text kept after linking a catalog article."
+          },
+          "replacesItemNo": {
+            "type": "string",
+            "nullable": true,
+            "description": "Part number this line was ordered as before the supplier replaced it."
+          },
+          "replacementListPrice": {
+            "type": "string",
+            "nullable": true,
+            "description": "List price of the replacement while the customer price stayed as agreed."
           },
           "qty": {
             "type": "number"
@@ -74883,6 +75902,557 @@
           "reason"
         ]
       },
+      "VehicleOrderRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ORDERED",
+              "VIN_ASSIGNED",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "promised_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expected_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "array",
+            "description": "The dates that lie before today in the time zone of the site.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PROMISED",
+                "EXPECTED"
+              ]
+            }
+          },
+          "at_risk": {
+            "type": "boolean",
+            "description": "The expected date is after the promised one."
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "make",
+          "model",
+          "variant",
+          "color",
+          "vendor_name",
+          "supplier_order_number",
+          "promised_date",
+          "expected_date",
+          "overdue",
+          "at_risk"
+        ]
+      },
+      "VehicleOrderListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "VehicleOrderListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VehicleOrderListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "VehicleOrderOptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "list_price_net": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "text",
+          "list_price_net"
+        ]
+      },
+      "VehicleOrderDateChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROMISED",
+              "EXPECTED"
+            ]
+          },
+          "old_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "new_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "IMPORT"
+            ]
+          },
+          "user_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "old_date",
+          "new_date",
+          "reason",
+          "source",
+          "user_name",
+          "createdAt"
+        ]
+      },
+      "VehicleOrderDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ORDERED",
+              "VIN_ASSIGNED",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "promised_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expected_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "array",
+            "description": "The dates that lie before today in the time zone of the site.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PROMISED",
+                "EXPECTED"
+              ]
+            }
+          },
+          "at_risk": {
+            "type": "boolean",
+            "description": "The expected date is after the promised one."
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for users who record purchases or read vehicle costs."
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionResponseDto"
+            }
+          },
+          "date_changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderDateChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "make",
+          "model",
+          "variant",
+          "color",
+          "vendor_name",
+          "supplier_order_number",
+          "promised_date",
+          "expected_date",
+          "overdue",
+          "at_risk",
+          "interior",
+          "model_year",
+          "inventory_role",
+          "list_price_net",
+          "expected_tax_basis",
+          "vendor_id",
+          "cancel_reason",
+          "cancelled_at",
+          "options",
+          "date_changes"
+        ]
+      },
+      "VehicleOrderOptionDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "CreateVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "options": {
+            "maxItems": 200,
+            "description": "Replaces all options of the order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionDto"
+            }
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "make",
+          "model"
+        ]
+      },
+      "UpdateVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "options": {
+            "maxItems": 200,
+            "description": "Replaces all options of the order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionDto"
+            }
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "ChangeVehicleOrderDateDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROMISED",
+              "EXPECTED"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required to change a promised date that is already set."
+          }
+        },
+        "required": [
+          "kind",
+          "date"
+        ]
+      },
+      "CancelVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "PurchaseContractTextDto": {
         "type": "object",
         "properties": {
@@ -75602,6 +77172,11 @@
             "type": "number",
             "description": "Gross unit price. A discount is entered as a positive amount."
           },
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Accessory only: the article of the parts store."
+          },
           "discount_target_line_id": {
             "type": "string",
             "format": "uuid",
@@ -75628,6 +77203,51 @@
             "type": "number"
           }
         }
+      },
+      "VehicleSaleAccessoryDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "free_stock": {
+            "type": "string",
+            "description": "Free (unreserved) stock of the sale’s site.",
+            "example": "2"
+          },
+          "unit_price_gross": {
+            "type": "string",
+            "description": "Gross sales price for the buyer of this sale.",
+            "example": "595.00"
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "sku",
+          "name",
+          "free_stock",
+          "unit_price_gross"
+        ]
+      },
+      "CreateVehicleSaleInternalOrderDto": {
+        "type": "object",
+        "properties": {
+          "task_title": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Title of the task on the internal order, in the language of the user."
+          }
+        },
+        "required": [
+          "task_title"
+        ]
       },
       "SetVehicleSaleMarginWaiverDto": {
         "type": "object",
@@ -75739,6 +77359,13 @@
             "enum": [
               "PAID_BACK",
               "CUSTOMER_CREDIT"
+            ]
+          },
+          "internal_order_resolution": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "keep"
             ]
           }
         },
@@ -77648,6 +79275,25 @@
             "example": "1250.00",
             "description": "EUR, net"
           },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "causingPartLineItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mainLabourLineItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedAmountNet": {
+            "type": "string",
+            "nullable": true,
+            "description": "EUR, net"
+          },
           "linesNetAmount": {
             "type": "string",
             "example": "1250.00",
@@ -77713,6 +79359,10 @@
           "complaint",
           "causeCorrection",
           "claimedAmountNet",
+          "data",
+          "causingPartLineItemId",
+          "mainLabourLineItemId",
+          "approvedAmountNet",
           "linesNetAmount",
           "externalReference",
           "decisionDate",
@@ -77824,6 +79474,28 @@
               "type": "string"
             }
           },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the brand's claim fields. Replaces the stored values."
+          },
+          "causingPartLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The part line of this claim that caused the damage. One only."
+          },
+          "mainLabourLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main labour line of this damage case."
+          },
+          "approvedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Amount the manufacturer approved, EUR net."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -77852,6 +79524,476 @@
             "maxLength": 2000
           }
         }
+      },
+      "WarrantyFieldSettingDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "vin",
+              "firstRegistration",
+              "orderNumber",
+              "dealerNumber",
+              "parts",
+              "labourHours",
+              "complaint",
+              "causeCorrection",
+              "claimedAmount",
+              "mileage",
+              "technician",
+              "advisor",
+              "repairStart",
+              "repairEnd",
+              "claimType",
+              "faultCode",
+              "causeCode",
+              "conditionCode",
+              "damageCode",
+              "labourCode",
+              "causingPart",
+              "mainLabour",
+              "failureDate",
+              "photo",
+              "approvalNumber",
+              "approvalMethod",
+              "approvalComment",
+              "resubmissionComment",
+              "externalWorkAmount",
+              "externalBillNumber",
+              "partFittedDate",
+              "partFittedMileage",
+              "originalInvoiceNumber"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "maxLength": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2000
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "required"
+        ]
+      },
+      "WarrantySharesDto": {
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "labour": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "external": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "WarrantyMaxAmountsDto": {
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "number",
+            "minimum": 0
+          },
+          "labour": {
+            "type": "number",
+            "minimum": 0
+          },
+          "external": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "WarrantyAnswerColumnsDto": {
+        "type": "object",
+        "properties": {
+          "numberColumn": {
+            "type": "string"
+          },
+          "statusColumn": {
+            "type": "string"
+          },
+          "amountColumn": {
+            "type": "string"
+          },
+          "reasonColumn": {
+            "type": "string"
+          },
+          "approvedValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rejectedValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "numberColumn",
+          "statusColumn",
+          "approvedValues",
+          "rejectedValues"
+        ]
+      },
+      "WarrantyBrandConfigDto": {
+        "type": "object",
+        "properties": {
+          "dealerNumber": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "In the order of the manufacturer portal.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyFieldSettingDto"
+            }
+          },
+          "shares": {
+            "$ref": "#/components/schemas/WarrantySharesDto"
+          },
+          "maxAmounts": {
+            "$ref": "#/components/schemas/WarrantyMaxAmountsDto"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/WarrantyAnswerColumnsDto"
+          }
+        },
+        "required": [
+          "fields",
+          "shares",
+          "maxAmounts"
+        ]
+      },
+      "WarrantyBrandSettingResponseDto": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "number"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/WarrantyBrandConfigDto"
+          }
+        },
+        "required": [
+          "brandId",
+          "brandName",
+          "config"
+        ]
+      },
+      "WarrantyBrandSettingListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyBrandSettingResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WarrantyReadinessEntryDto": {
+        "type": "object",
+        "properties": {
+          "claimId": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "vin",
+                "firstRegistration",
+                "orderNumber",
+                "dealerNumber",
+                "parts",
+                "labourHours",
+                "complaint",
+                "causeCorrection",
+                "claimedAmount",
+                "mileage",
+                "technician",
+                "advisor",
+                "repairStart",
+                "repairEnd",
+                "claimType",
+                "faultCode",
+                "causeCode",
+                "conditionCode",
+                "damageCode",
+                "labourCode",
+                "causingPart",
+                "mainLabour",
+                "failureDate",
+                "photo",
+                "approvalNumber",
+                "approvalMethod",
+                "approvalComment",
+                "resubmissionComment",
+                "externalWorkAmount",
+                "externalBillNumber",
+                "partFittedDate",
+                "partFittedMileage",
+                "originalInvoiceNumber"
+              ]
+            }
+          }
+        },
+        "required": [
+          "claimId",
+          "missing"
+        ]
+      },
+      "WarrantyReadinessResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyReadinessEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WarrantyFieldValueDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "vin",
+              "firstRegistration",
+              "orderNumber",
+              "dealerNumber",
+              "parts",
+              "labourHours",
+              "complaint",
+              "causeCorrection",
+              "claimedAmount",
+              "mileage",
+              "technician",
+              "advisor",
+              "repairStart",
+              "repairEnd",
+              "claimType",
+              "faultCode",
+              "causeCode",
+              "conditionCode",
+              "damageCode",
+              "labourCode",
+              "causingPart",
+              "mainLabour",
+              "failureDate",
+              "photo",
+              "approvalNumber",
+              "approvalMethod",
+              "approvalComment",
+              "resubmissionComment",
+              "externalWorkAmount",
+              "externalBillNumber",
+              "partFittedDate",
+              "partFittedMileage",
+              "originalInvoiceNumber"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "WarrantyShareWarningDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "parts",
+              "labour",
+              "external",
+              "total"
+            ]
+          },
+          "limit": {
+            "type": "string",
+            "description": "EUR, net"
+          },
+          "amount": {
+            "type": "string",
+            "description": "EUR, net"
+          }
+        },
+        "required": [
+          "category",
+          "limit",
+          "amount"
+        ]
+      },
+      "WarrantyClaimFieldsResponseDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "description": "Empty when the brand has no setting.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyFieldSettingDto"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyFieldValueDto"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "vin",
+                "firstRegistration",
+                "orderNumber",
+                "dealerNumber",
+                "parts",
+                "labourHours",
+                "complaint",
+                "causeCorrection",
+                "claimedAmount",
+                "mileage",
+                "technician",
+                "advisor",
+                "repairStart",
+                "repairEnd",
+                "claimType",
+                "faultCode",
+                "causeCode",
+                "conditionCode",
+                "damageCode",
+                "labourCode",
+                "causingPart",
+                "mainLabour",
+                "failureDate",
+                "photo",
+                "approvalNumber",
+                "approvalMethod",
+                "approvalComment",
+                "resubmissionComment",
+                "externalWorkAmount",
+                "externalBillNumber",
+                "partFittedDate",
+                "partFittedMileage",
+                "originalInvoiceNumber"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyShareWarningDto"
+            }
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "answerFile": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fields",
+          "values",
+          "missing",
+          "warnings",
+          "brandId",
+          "answerFile"
+        ]
+      },
+      "WarrantyAnswerSkippedDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN_STATUS",
+              "AMBIGUOUS",
+              "NOT_OPEN",
+              "BAD_AMOUNT",
+              "CONFLICTING_ROWS"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "reason"
+        ]
+      },
+      "WarrantyAnswerImportResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number"
+          },
+          "unchanged": {
+            "type": "number"
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyAnswerSkippedDto"
+            }
+          }
+        },
+        "required": [
+          "updated",
+          "unchanged",
+          "unknown",
+          "skipped"
+        ]
       },
       "MechanicVehicleDto": {
         "type": "object",
