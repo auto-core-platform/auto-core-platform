@@ -28,6 +28,8 @@ import { NotificationSenderModule } from '../notifications/notification-sender.m
 import { PushModule } from '../push/push.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { PurchaseReplacementController } from './purchase-replacement.controller.js';
+import { PurchaseReplacementService } from './purchase-replacement.service.js';
 
 @Module({
   imports: [
@@ -45,6 +47,7 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
   ],
   controllers: [
     PurchaseController,
+    PurchaseReplacementController,
     PurchaseInvoiceController,
     VendorUnbilledController,
     VendorCreditNoteController,
@@ -53,6 +56,7 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
     PurchaseService,
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
+    PurchaseReplacementService,
     PurchaseReceiptReversalService,
     PurchaseInvoiceService,
     PurchaseInvoiceListService,

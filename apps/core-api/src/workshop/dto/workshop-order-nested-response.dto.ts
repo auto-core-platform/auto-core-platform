@@ -141,6 +141,24 @@ export class WorkshopTaskLineItemResponseDto {
   })
   requestedText?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Part number this line was ordered as before the supplier replaced it.',
+  })
+  replacesItemNo?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'List price of the replacement while the customer price stayed as agreed.',
+  })
+  replacementListPrice?: string | null;
+
   @ApiProperty()
   qty!: number;
 

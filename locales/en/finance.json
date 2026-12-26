@@ -979,6 +979,59 @@
       "failed": "Could not save the delivery date",
       "filterOverdue": "Overdue",
       "notSent": "Not sent yet"
+    },
+    "replacement": {
+      "title": "Replace part",
+      "undo": "Undo replacement",
+      "undoConfirm": "Order, job and stock go back to the old part.",
+      "undone": "Replacement undone",
+      "saved": "Replacement saved",
+      "saveFailed": "Replacement not saved",
+      "undoFailed": "Undo not possible",
+      "loadFailed": "Part data not loaded",
+      "replaces": "Replaces {{sku}}",
+      "replacedBy": "Replaced by {{sku}} ({{quantity}})",
+      "successor": "Successor in the catalog: {{sku}} · {{name}}",
+      "apply": "Use {{sku}}",
+      "number": "New part number",
+      "match": "In the catalog: {{name}} · {{price}}",
+      "kindQuestion": "Replacement for {{part}}?",
+      "kinds": {
+        "replacement": "Yes, replacement",
+        "wrong": "Wrong delivery"
+      },
+      "wrongHint": "Do not book it as {{part}}; send it back. The line stays open.",
+      "units": "Quantity of {{part}} replaced",
+      "perUnit": "Pieces per old part",
+      "unitCost": "Purchase price",
+      "newArticle": "New article",
+      "name": "Name",
+      "listPrice": "List price",
+      "salesPrice": "Sales price",
+      "addPart": "Another part",
+      "alsoReplaces": "Also replaces",
+      "unitsOf": "Quantity of {{part}}",
+      "source": "Source",
+      "sources": {
+        "SUPPLIER_CONFIRMATION": "Supplier confirmation",
+        "GOODS_RECEIPT": "Goods receipt",
+        "MANUAL": "By hand"
+      },
+      "remember": "Applies always?",
+      "approvedPrice": "Approved: customer price {{price}} stays ({{document}}).",
+      "priceQuestion": "The new part costs more. Customer price?",
+      "keepPrice": "Keep {{price}}",
+      "newPrice": "Charge {{price}}",
+      "submit": "Save replacement",
+      "reasons": {
+        "numberRequired": "New part number missing",
+        "checking": "Checking part number",
+        "kindRequired": "Replacement or wrong delivery?",
+        "quantityInvalid": "Check the quantity",
+        "samePart": "That is the ordered part",
+        "priceInvalid": "Check the price",
+        "salesPriceRequired": "Sales or list price missing"
+      }
     }
   },
   "purchaseBills": {

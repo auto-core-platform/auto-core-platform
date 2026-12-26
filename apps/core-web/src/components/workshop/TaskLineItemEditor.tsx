@@ -75,6 +75,7 @@ import {
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
 import { LineVatField, type LineVat } from '@/components/workshop/LineVatField'
+import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
@@ -96,6 +97,8 @@ export interface TaskLineItem {
   description: string
   /** The mechanic's own request text (AUT-2309). */
   requestedText?: string | null
+  replacesItemNo?: string | null
+  replacementListPrice?: number | string | null
   qty: number
   unitPrice: number
   /** Price incl. VAT of a gross-priced line; dropped when the net price is edited. */
@@ -590,6 +593,7 @@ function TaskLineItemRow({
         <div className='space-y-1'>
           <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
+          <ReplacedPartNote replacesItemNo={item.replacesItemNo} listPrice={item.replacementListPrice} unitPrice={item.unitPrice} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <LinePriceDetails item={item} readOnly={readOnly} onDiscount={(percent) => updateLineItemDiscount(item.id, percent)} />
           <StandardFeeAutoBadge auto={item.standardFeeAuto} />

@@ -29,6 +29,7 @@ import {
 } from "./PurchaseOrderLineParts";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { openRemainder } from "./ReceiveQuantityInput";
+import { hasReplacement } from "./replacement-form";
 import { formatQuantity } from "@/lib/format";
 import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
@@ -55,7 +56,7 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
           item={item}
           popped={popped}
           editing={editing}
-          editable={editable}
+          editable={editable && !hasReplacement(item)}
         />
       </TableCell>
       <TableCell className="text-right text-success font-medium">
@@ -74,7 +75,7 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
         <DeleteItemButton
           itemId={item.id}
           label={`${sku} ${name}`}
-          disabled={isReceived || !editable}
+          disabled={isReceived || !editable || hasReplacement(item)}
           isReceived={isReceived || hasReceipts}
           onDelete={onDelete}
         />

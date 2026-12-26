@@ -45,6 +45,23 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'PurchaseReplacementController.preview': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PurchaseReplacementController.replace': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseReplacementController.undo': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'PurchaseController.markAsSent': op(
     'purchase.order.send',
     BACK_OFFICE,

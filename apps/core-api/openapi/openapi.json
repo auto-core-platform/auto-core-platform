@@ -2589,6 +2589,127 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/items/{itemId}/replacement-preview": {
+      "get": {
+        "operationId": "PurchaseReplacementController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "required": false,
+            "in": "query",
+            "description": "Part number the supplier named.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplacementPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Successor, typed article and customer price for a replacement",
+        "tags": [
+          "PurchaseReplacement"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/replacements": {
+      "post": {
+        "operationId": "PurchaseReplacementController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReplacementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm that the supplier replaced ordered part numbers",
+        "tags": [
+          "PurchaseReplacement"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/replacements/{replacementId}": {
+      "delete": {
+        "operationId": "PurchaseReplacementController_undo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "replacementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Undo a replacement before the new part was received",
+        "tags": [
+          "PurchaseReplacement"
+        ]
+      }
+    },
     "/api/purchase-invoices": {
       "post": {
         "operationId": "PurchaseInvoiceController_create",
@@ -44160,6 +44281,35 @@
           "CANCELLED"
         ]
       },
+      "PurchaseOrderReplacementRefDto": {
+        "type": "object",
+        "properties": {
+          "replacementId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "description": "The other order line."
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units of the ordered part replaced."
+          }
+        },
+        "required": [
+          "replacementId",
+          "itemId",
+          "sku",
+          "name",
+          "quantity"
+        ]
+      },
       "PartsReservationStatus": {
         "type": "string",
         "enum": [
@@ -44277,6 +44427,24 @@
           "quantity_rejected": {
             "type": "number",
             "description": "Over-delivery returned to the vendor"
+          },
+          "quantity_replaced": {
+            "type": "number",
+            "description": "Ordered units of this line replaced by other parts."
+          },
+          "replaced_by": {
+            "description": "New order lines that replace units of this line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderReplacementRefDto"
+            }
+          },
+          "replaces": {
+            "description": "Order lines this line replaces.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderReplacementRefDto"
+            }
           },
           "unit_cost": {
             "type": "string",
@@ -44881,6 +45049,210 @@
             "minimum": 0
           }
         }
+      },
+      "ReplacementArticleDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "retailPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "sku",
+          "name",
+          "retailPrice"
+        ]
+      },
+      "ReplacementCustomerPriceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "workshop",
+              "counter"
+            ]
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string"
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "The customer approved an estimate or an offer: price stays."
+          }
+        },
+        "required": [
+          "kind",
+          "documentNumber",
+          "unitPrice",
+          "approved"
+        ]
+      },
+      "ReplacementPreviewDto": {
+        "type": "object",
+        "properties": {
+          "openQuantity": {
+            "type": "number",
+            "description": "Units of the line still open for replacement."
+          },
+          "replacedQuantity": {
+            "type": "number"
+          },
+          "successor": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReplacementArticleDto"
+              }
+            ]
+          },
+          "match": {
+            "nullable": true,
+            "description": "Article with the typed number.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReplacementArticleDto"
+              }
+            ]
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReplacementCustomerPriceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "openQuantity",
+          "replacedQuantity",
+          "successor",
+          "match",
+          "customer"
+        ]
+      },
+      "PurchaseReplacementSource": {
+        "type": "string",
+        "enum": [
+          "SUPPLIER_CONFIRMATION",
+          "GOODS_RECEIPT",
+          "MANUAL"
+        ]
+      },
+      "ReplacedOrderLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units of the ordered part that are replaced."
+          },
+          "expectedReplaced": {
+            "type": "number",
+            "description": "Units of this line already replaced when the dialog was opened; 409 if it changed meanwhile."
+          }
+        },
+        "required": [
+          "itemId",
+          "quantity",
+          "expectedReplaced"
+        ]
+      },
+      "ReplacementPartDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "description": "Existing article; otherwise `sku` names the new part."
+          },
+          "sku": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity of the new part that will arrive."
+          },
+          "unitCost": {
+            "type": "number",
+            "description": "Purchase price from the supplier."
+          },
+          "listPrice": {
+            "type": "number",
+            "description": "List price from the supplier (new article only)."
+          },
+          "salesPrice": {
+            "type": "number",
+            "description": "Sales price of a new article; required when the supplier gives no list price."
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "CreateReplacementDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseReplacementSource"
+              }
+            ]
+          },
+          "oldLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacedOrderLineDto"
+            }
+          },
+          "newParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacementPartDto"
+            }
+          },
+          "remember": {
+            "type": "boolean",
+            "description": "\"Applies always\": store the successor in the catalog."
+          },
+          "priceDecision": {
+            "type": "string",
+            "enum": [
+              "KEEP",
+              "NEW"
+            ],
+            "description": "Customer price when nothing was approved and the new part costs more."
+          }
+        },
+        "required": [
+          "source",
+          "oldLines",
+          "newParts"
+        ]
       },
       "PurchaseTaxCode": {
         "type": "string",
@@ -59994,6 +60366,14 @@
           "tax_rate": {
             "type": "number"
           },
+          "replaces_item_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "replacement_list_price": {
+            "type": "string",
+            "nullable": true
+          },
           "line_discount_type": {
             "nullable": true,
             "allOf": [
@@ -64446,6 +64826,16 @@
             "type": "string",
             "nullable": true,
             "description": "The mechanic's own request text kept after linking a catalog article."
+          },
+          "replacesItemNo": {
+            "type": "string",
+            "nullable": true,
+            "description": "Part number this line was ordered as before the supplier replaced it."
+          },
+          "replacementListPrice": {
+            "type": "string",
+            "nullable": true,
+            "description": "List price of the replacement while the customer price stayed as agreed."
           },
           "qty": {
             "type": "number"

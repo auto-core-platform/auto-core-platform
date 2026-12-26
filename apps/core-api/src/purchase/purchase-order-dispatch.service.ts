@@ -197,7 +197,10 @@ export class PurchaseOrderDispatchService {
         site: { include: { legal_entity: true } },
         items: {
           ...PURCHASE_ORDER_ITEMS_ORDERED,
-          include: { catalog_item: true },
+          include: {
+            catalog_item: true,
+            replaces: { select: { id: true } },
+          },
         },
       },
     });

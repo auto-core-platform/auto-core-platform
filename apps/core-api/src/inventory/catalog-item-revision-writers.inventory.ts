@@ -7,6 +7,7 @@
  * - Seeds/jobs: `prisma/fixtures/inventory.fixture.ts` (upsert/update); UI-audit seed EAN/OEM codes (updateMany, AUT-1448); `clean-db.ts` (deleteMany).
  * - Imports: supplier price list apply and part import apply (create/update); import undo (updateMany + deleteMany recreate path).
  * - Workshop JIT catalog line: `updateMany` + `create`.
+ * - Part replacement (AUT-4581): `create` of the unknown new part; `updateMany` of `superseded_by_id`, undone by the undo.
  * - E2E/tests create parts directly via Prisma (not request-time writers).
  * - Existing DB triggers on `catalog_items`: none before AUT-928 migration.
  * - Prisma `catalogItem.update` RETURNING: validated in `catalog-item-revision.e2e-spec.ts`.
@@ -24,5 +25,7 @@ export const REGISTERED_CATALOG_ITEM_WRITER_PATHS = [
   'prisma/fixtures/clean-db.ts',
   'prisma/fixtures/inventory.fixture.ts',
   'prisma/ui-audit-seed/ui-audit-catalog-codes.ts',
+  'purchase/purchase-replacement.service.ts',
+  'purchase/purchase-replacement.undo.ts',
   'workshop/workshop-catalog-line.service.ts',
 ] as const;

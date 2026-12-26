@@ -913,5 +913,9 @@
       "unclassified": "Empfänger-Art nicht hinterlegt",
       "inherited": "Vom Kunden: {{value}}"
     }
+  },
+  "replacedPart": {
+    "replaces": "ersetzt {{sku}}",
+    "priceKept": "Listenpreis {{listPrice}}, Kunde zahlt {{price}}"
   }
 }

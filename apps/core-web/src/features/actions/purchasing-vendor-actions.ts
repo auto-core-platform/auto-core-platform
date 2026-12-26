@@ -1,9 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2, Undo2 } from 'lucide-react'
+import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Replace, Send, Trash2, Undo2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { canReplaceLine, hasReplacement, undoableReplacements } from '@/pages/purchase-orders/replacement-form'
 import {
   canCreateBillFromPurchaseOrder,
   canCreatePurchaseOrder,
@@ -47,6 +48,8 @@ export type PurchaseOrderActionContext = {
   onEdit: (po: PurchaseOrderDetailActionRecord) => void
   onDeleteOrder: (orderId: string) => void | Promise<void>
   onDeleteItem: (orderId: string, itemId: string) => void | Promise<void>
+  onReplacePart: (orderId: string, itemId: string) => void
+  onUndoReplacement: (orderId: string, replacementId: string) => void | Promise<void>
 }
 
 export type PurchaseOrderListActionContext = {
@@ -76,6 +79,10 @@ export type VendorStatusActionContext = {
 
 export function purchaseOrderItemDeleteActionId(itemId: string): string {
   return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
+}
+
+export function purchaseOrderReplacePartActionId(itemId: string): string {
+  return `${ENTITY_ACTION_IDS.purchaseOrderReplacePart}.${itemId.replaceAll('-', '')}`
 }
 
 /** The purchase order list with the derived overdue filter applied (the table reads `filter_<column>` from the URL). */
@@ -271,10 +278,10 @@ export function createPurchaseOrderDetailActions(
     icon: Trash2,
     isAllowed: canUpdatePurchaseOrder,
     isEnabled: (po) =>
-      po.status === 'DRAFT' && po.items.some((item) => item.quantity_received === 0),
+      po.status === 'DRAFT' && po.items.some((item) => item.quantity_received === 0 && !hasReplacement(item)),
     children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
       po.items
-        .filter((item) => item.quantity_received === 0)
+        .filter((item) => item.quantity_received === 0 && !hasReplacement(item))
         .map((item) => {
           const sku = item.catalog_item?.sku || t('shared.notAvailable')
           const name = item.catalog_item?.name || t('shared.unknownItem')
@@ -291,6 +298,51 @@ export function createPurchaseOrderDetailActions(
             run: (record, { onDeleteItem }) => onDeleteItem(record.id, item.id),
           }
         }),
+    run: () => {},
+  }
+
+  /** AUT-4581: the supplier confirms or delivers another part number than the one ordered. */
+  const replacePart: EntityActionDefinition<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderReplacePart,
+    kind: 'dialog',
+    label: t('purchaseOrders.replacement.title'),
+    icon: Replace,
+    isAllowed: canReceivePurchaseOrder,
+    isEnabled: (po) => po.items.some((item) => canReplaceLine(po.status, item)),
+    children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
+      po.items
+        .filter((item) => canReplaceLine(po.status, item))
+        .map((item) => ({
+          id: purchaseOrderReplacePartActionId(item.id),
+          label: `${item.catalog_item?.sku ?? ''} — ${item.catalog_item?.name ?? ''}`,
+          icon: Replace,
+          run: (record, { onReplacePart }) => onReplacePart(record.id, item.id),
+        })),
+    run: () => {},
+  }
+
+  const undoReplacement: EntityActionDefinition<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderUndoReplacement,
+    kind: 'run',
+    label: t('purchaseOrders.replacement.undo'),
+    icon: Undo2,
+    isAllowed: canReceivePurchaseOrder,
+    isEnabled: (po) => po.items.some((item) => undoableReplacements(po.status, item).length > 0),
+    children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
+      po.items.flatMap((item) =>
+        undoableReplacements(po.status, item).map((replacementId) => ({
+          id: `${ENTITY_ACTION_IDS.purchaseOrderUndoReplacement}.${replacementId.replaceAll('-', '')}${item.id.replaceAll('-', '')}`,
+          label: `${item.catalog_item?.sku ?? ''} — ${item.catalog_item?.name ?? ''}`,
+          icon: Undo2,
+          destructive: true,
+          confirm: {
+            title: t('purchaseOrders.replacement.undo'),
+            description: t('purchaseOrders.replacement.undoConfirm'),
+            confirmLabel: t('purchaseOrders.replacement.undo'),
+          },
+          run: (record, { onUndoReplacement }) => onUndoReplacement(record.id, replacementId),
+        })),
+      ),
     run: () => {},
   }
 
@@ -325,6 +377,8 @@ export function createPurchaseOrderDetailActions(
     quickAdd,
     edit,
     deleteItem,
+    replacePart,
+    undoReplacement,
     remove,
   }
 }

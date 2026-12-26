@@ -27,7 +27,10 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
-import { isSentPurchaseOrder } from "@/features/actions/purchasing-vendor-actions";
+import {
+  isSentPurchaseOrder,
+  purchaseOrderReplacePartActionId,
+} from "@/features/actions/purchasing-vendor-actions";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import {
   allRemaining,
@@ -70,6 +73,9 @@ import {
   usePurchaseOrderQuickAdd,
 } from "./usePurchaseOrderQuickAdd";
 import { useReceiveSubmit } from "./useReceiveSubmit";
+import { ReplacementDialog } from "./ReplacementDialog";
+import { ReplacementLineActionsContext } from "./replacement-line-actions";
+import { usePartReplacement } from "./usePartReplacement";
 import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
 import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
@@ -111,6 +117,7 @@ function usePurchaseOrderActionParams(
   setReceiveOpen: (open: boolean) => void,
   setSendOpen: (open: boolean) => void,
   itemInputRef: React.RefObject<HTMLInputElement | null>,
+  openReplacement: (itemId: string) => void,
 ) {
   const poLoaded = Boolean(po);
   const [isCancelOpen, setCancelOpen] = useState(false);
@@ -131,11 +138,17 @@ function usePurchaseOrderActionParams(
           return true;
         },
       };
+      const replaced = po?.items.find((item) => purchaseOrderReplacePartActionId(item.id) === actionId);
+      if (replaced) {
+        openReplacement(replaced.id);
+        return true;
+      }
       return handlers[actionId]?.() ?? false;
     },
     [
       canUnlock,
       itemInputRef,
+      openReplacement,
       po,
       poLoaded,
       setCancelOpen,
@@ -263,11 +276,13 @@ export default function PurchaseOrderDetail() {
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
   const markAsSent = useMarkAsSent(lineEditing, t);
+  const replacement = usePartReplacement(po);
   const editAccess = usePurchaseOrderActionParams(
     po,
     setIsReceiveDialogOpen,
     setIsSendDialogOpen,
     quickAdd.itemInputRef,
+    replacement.open,
   );
 
   const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
@@ -303,13 +318,15 @@ export default function PurchaseOrderDetail() {
         <PurchaseOrderSummaryCards po={po} unbilledCount={poUnbilledCount} />
 
         <div className="max-lg:order-3 lg:col-span-2">
-          <LineItemsCard
-            po={po}
-            quickAdd={quickAdd}
-            mergeFeedback={mergeFeedback}
-            lineEditing={lineEditing}
-            editAccess={editAccess}
-          />
+          <ReplacementLineActionsContext.Provider value={replacement.lineActions}>
+            <LineItemsCard
+              po={po}
+              quickAdd={quickAdd}
+              mergeFeedback={mergeFeedback}
+              lineEditing={lineEditing}
+              editAccess={editAccess}
+            />
+          </ReplacementLineActionsContext.Provider>
         </div>
         <div className="max-lg:order-5 lg:col-span-3">
           <PickupLabels order={po} />
@@ -330,6 +347,8 @@ export default function PurchaseOrderDetail() {
         onOpenChange={editAccess.setCancelOpen}
         po={po}
       />
+
+      <ReplacementDialog po={po} itemId={replacement.itemId} onClose={replacement.close} />
 
       <ReceiveGoodsDialog
         open={isReceiveDialogOpen}

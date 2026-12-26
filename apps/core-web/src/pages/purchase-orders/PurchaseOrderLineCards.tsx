@@ -3,6 +3,7 @@ import type { PurchaseOrder } from "@/api/types";
 import { motionDurationClass } from "@/lib/motion-tokens";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { openRemainder } from "./ReceiveQuantityInput";
+import { hasReplacement } from "./replacement-form";
 import { formatQuantity } from "@/lib/format";
 import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
@@ -53,14 +54,14 @@ function LineCard({ orderId, item, highlighted, popped, editing, editable, onDel
         <DeleteItemButton
           itemId={item.id}
           label={`${sku} ${name}`}
-          disabled={isReceived || !editable}
+          disabled={isReceived || !editable || hasReplacement(item)}
           isReceived={isReceived || hasReceipts}
           onDelete={onDelete}
         />
       </div>
       <dl className="grid grid-cols-3 gap-2 text-sm">
         <Figure label={t("columns.ordered")}>
-          <QuantityCell item={item} popped={popped} editing={editing} editable={editable} />
+          <QuantityCell item={item} popped={popped} editing={editing} editable={editable && !hasReplacement(item)} />
         </Figure>
         <Figure label={t("columns.received")} className="font-medium text-success">
           {formatQuantity(item.quantity_received)}
