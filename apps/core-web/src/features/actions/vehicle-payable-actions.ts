@@ -11,6 +11,8 @@ export type VehiclePayableRecord = {
   sellerOpen: boolean
   /** The bank of a recorded loan with a known amount is not paid yet. */
   bankPayable: boolean
+  canEnterBill: boolean
+  hasBill: boolean
 }
 
 export type VehiclePayableRunContext = {
@@ -19,6 +21,8 @@ export type VehiclePayableRunContext = {
   openCancel: () => void
   pickContract: () => void
   openContract: () => void
+  openBillForm: () => void
+  openBill: () => void
 }
 
 /** Actions of a vehicle purchase payable (AUT-4417): dialog buttons and Cmd+K share these. */
@@ -63,5 +67,21 @@ export function createVehiclePayableActions(t: TFunction<'finance'>) {
     isEnabled: (payable) => payable.hasContract,
     run: (_payable, context) => context.openContract(),
   }
-  return { record, payBank, cancel, uploadContract, openContract }
+  const enterBill: EntityActionDefinition<VehiclePayableRecord, VehiclePayableRunContext> = {
+    id: ENTITY_ACTION_IDS.vehiclePayableEnterBill,
+    kind: 'dialog',
+    label: t('vehiclePayables.actions.enterBill'),
+    isAllowed: (access) => can(access, 'purchase.invoice.pay'),
+    isEnabled: (payable) => payable.canEnterBill,
+    run: (_payable, context) => context.openBillForm(),
+  }
+  const openBill: EntityActionDefinition<VehiclePayableRecord, VehiclePayableRunContext> = {
+    id: ENTITY_ACTION_IDS.vehiclePayableOpenBill,
+    kind: 'run',
+    label: t('vehiclePayables.actions.openBill'),
+    isAllowed: (access) => can(access, 'purchase.invoice.read'),
+    isEnabled: (payable) => payable.hasBill,
+    run: (_payable, context) => context.openBill(),
+  }
+  return { record, payBank, cancel, uploadContract, openContract, enterBill, openBill }
 }

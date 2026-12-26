@@ -303,6 +303,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'TenantApiKey',
   'VEHICLE',
   'VehicleNotice',
+  'WarrantyApprovalRequest',
   'WarrantyClaim',
   'WebhookEndpoint',
   'ScannerIntegration',

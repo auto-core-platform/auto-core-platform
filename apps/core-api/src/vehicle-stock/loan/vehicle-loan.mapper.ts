@@ -3,9 +3,12 @@ import type {
   VehicleLoanState,
   VehicleLoanViewDto,
 } from './dto/vehicle-loan.dto.js';
+import { payableAmount } from '../bills/vehicle-purchase-bill.helpers.js';
 import { splitLoan, type LoanSplit } from './vehicle-loan.split.js';
 
 export const LOAN_PURCHASE_INCLUDE = {
+  // AUT-4605: an accepted supplier bill changes what there is to split.
+  supplier_bill: { select: { decision: true, difference: true } },
   loan: {
     include: { amounts: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
   },
@@ -15,6 +18,11 @@ export const LOAN_PURCHASE_INCLUDE = {
 export type LoanPurchase = Prisma.VehiclePurchaseGetPayload<{
   include: typeof LOAN_PURCHASE_INCLUDE;
 }>;
+
+/** What the dealer owes for the car, the amount a loan is split from. */
+export function owedForCar(purchase: LoanPurchase) {
+  return payableAmount(purchase.purchase_price, purchase.supplier_bill);
+}
 
 export const isoDay = (date: Date | null | undefined): string | null =>
   date?.toISOString().slice(0, 10) ?? null;
@@ -60,7 +68,7 @@ export function toLoanView(purchase: LoanPurchase): VehicleLoanViewDto {
   const { loan } = purchase;
   const bankPayment = purchase.payments[0];
   return {
-    value: purchase.purchase_price.toFixed(2),
+    value: owedForCar(purchase).toFixed(2),
     record: loan ? toRecordDto(loan) : null,
     declared: purchase.loan_open
       ? {
@@ -68,7 +76,7 @@ export function toLoanView(purchase: LoanPurchase): VehicleLoanViewDto {
           amount: purchase.loan_amount?.toFixed(2) ?? null,
         }
       : null,
-    split: toSplitDto(splitLoan(purchase.purchase_price, purchase)),
+    split: toSplitDto(splitLoan(owedForCar(purchase), purchase)),
     state: loanState(loan, Boolean(bankPayment)),
     bank_paid_on: isoDay(bankPayment?.paid_at),
     cancelled: purchase.status === VehiclePurchaseStatus.CANCELLED,

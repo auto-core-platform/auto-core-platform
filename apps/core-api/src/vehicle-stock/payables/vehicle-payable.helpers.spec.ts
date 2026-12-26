@@ -87,6 +87,55 @@ describe('summarizePayable', () => {
   });
 });
 
+describe('summarizePayable with a loan and a supplier bill (AUT-4601, AUT-4605)', () => {
+  const paid = (amount: number, toBank = false) => ({
+    amount: money(amount),
+    cancelled_at: null,
+    to_bank: toBank,
+  });
+  const loan = { amount: money(400) };
+  const bill = (difference: number) => ({
+    decision: 'ACCEPTED' as const,
+    difference: money(difference),
+  });
+
+  it('splits the accepted bill amount between the seller and the bank', () => {
+    const summary = summarizePayable(
+      purchase({ loan, supplier_bill: bill(100) }),
+      false,
+      now,
+    );
+    expect(summary.sellerOpen.toFixed(2)).toBe('700.00');
+    expect(summary.bankOpen.toFixed(2)).toBe('400.00');
+    expect(summary.owed.toFixed(2)).toBe('1100.00');
+  });
+
+  it('keeps the bank payable when a lower bill leaves the seller overpaid', () => {
+    const summary = summarizePayable(
+      purchase({ loan, supplier_bill: bill(-200), payments: [paid(600)] }),
+      false,
+      now,
+    );
+    expect(summary.status).toBe('OPEN');
+    expect(summary.sellerOpen.toFixed(2)).toBe('0.00');
+    expect(summary.bankOpen.toFixed(2)).toBe('400.00');
+  });
+
+  it('asks the seller for the rest once the bank is paid', () => {
+    const summary = summarizePayable(
+      purchase({
+        loan,
+        supplier_bill: bill(-200),
+        payments: [paid(600), paid(400, true)],
+      }),
+      false,
+      now,
+    );
+    expect(summary.status).toBe('REFUND_DUE');
+    expect(summary.refundDue.toFixed(2)).toBe('200.00');
+  });
+});
+
 describe('payment rules', () => {
   it('offers cash outside Germany and offset for private sellers only', () => {
     expect(allowedPaymentMethods('AT', true)).toEqual([
@@ -186,7 +235,11 @@ describe('toPayableLoan (AUT-4509, AUT-4601)', () => {
           papers_received_on: null,
         },
         payments: [
-          { to_bank: true, cancelled_at: null, paid_at: new Date('2030-03-02') },
+          {
+            to_bank: true,
+            cancelled_at: null,
+            paid_at: new Date('2030-03-02'),
+          },
         ],
       }),
     );

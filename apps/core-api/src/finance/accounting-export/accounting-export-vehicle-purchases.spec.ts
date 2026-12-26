@@ -149,6 +149,7 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
           args.where.received_at ? [tradeIn] : [],
       },
       vehiclePurchasePayment: { findMany: async () => [] },
+      vehicleLedgerEntry: { findMany: async () => [] },
     } as unknown as Parameters<typeof loadVehiclePurchaseCandidates>[0];
 
     const candidates = await loadVehiclePurchaseCandidates(

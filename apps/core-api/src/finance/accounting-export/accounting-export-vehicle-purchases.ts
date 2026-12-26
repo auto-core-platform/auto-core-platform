@@ -1,4 +1,8 @@
-import { Prisma, PurchaseTaxCode } from '@prisma/client';
+import {
+  Prisma,
+  PurchaseTaxCode,
+  VehicleLedgerEntryType,
+} from '@prisma/client';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -61,6 +65,18 @@ const PURCHASE_SELECT = {
 
 export type ExportVehiclePurchase = Prisma.VehiclePurchaseGetPayload<{
   select: typeof PURCHASE_SELECT;
+}>;
+
+const BILL_DIFFERENCE_SELECT = {
+  id: true,
+  amount: true,
+  posting_date: true,
+  export_booked_at: true,
+  vehicle_purchase: { select: PURCHASE_SELECT },
+} satisfies Prisma.VehicleLedgerEntrySelect;
+
+export type ExportVehicleBillDifference = Prisma.VehicleLedgerEntryGetPayload<{
+  select: typeof BILL_DIFFERENCE_SELECT;
 }>;
 
 const OFFSET_SELECT = {
@@ -436,6 +452,58 @@ export function buildVehicleOffsetCandidate(
   return isReversal ? asReversal(candidate) : candidate;
 }
 
+/** Marks the id of a bill difference, whose booked row is a ledger entry and not the purchase. */
+const BILL_DIFFERENCE_SUFFIX = ':bill';
+
+/**
+ * AUT-4605: the difference of the supplier bill (and its counter entry) is booked like the purchase,
+ * on its own booking day, so the accounting export contains it once.
+ */
+export function buildVehicleBillCandidate(
+  correction: ExportVehicleBillDifference,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  const purchase = correction.vehicle_purchase!;
+  const built = buildVehiclePurchaseCandidate(
+    {
+      ...purchase,
+      purchase_price: correction.amount.abs(),
+      received_at: correction.posting_date,
+    },
+    false,
+    rules,
+  );
+  const candidate = correction.amount.isNegative() ? asReversal(built) : built;
+  const id = `${correction.id}${BILL_DIFFERENCE_SUFFIX}`;
+  return {
+    ...candidate,
+    id,
+    rows: candidate.rows.map((row) => ({ ...row, documentId: id })),
+    blockers: candidate.blockers.map((entry) => ({ ...entry, documentId: id })),
+  };
+}
+
+function findExportBillDifferences(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+) {
+  return prisma.vehicleLedgerEntry.findMany({
+    where: {
+      tenant_id: tenantId,
+      entry_type: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+      posting_date: buildExportInstantFilter(dateFrom, dateTo),
+      vehicle_purchase: {
+        is: entityPurchaseWhere(tenantId, legalEntityId),
+      },
+    },
+    select: BILL_DIFFERENCE_SELECT,
+    orderBy: [{ posting_date: 'asc' }, { id: 'asc' }],
+  });
+}
+
 function entityPurchaseWhere(
   tenantId: string,
   legalEntityId: string,
@@ -529,6 +597,18 @@ async function findExportOffsets(
   return { booked, reversed };
 }
 
+/** Everything of the entity's vehicle purchases that an export of the period looks at. */
+async function findVehicleBookings(
+  ...args: Parameters<typeof findExportPurchases>
+) {
+  const [purchases, offsets, differences] = await Promise.all([
+    findExportPurchases(...args),
+    findExportOffsets(...args),
+    findExportBillDifferences(...args),
+  ]);
+  return { purchases, offsets, differences };
+}
+
 export async function loadVehiclePurchaseCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -537,10 +617,13 @@ export async function loadVehiclePurchaseCandidates(
   dateTo: Date,
   rules: AccountingExportAllocationRules,
 ): Promise<AccountingExportCandidate[]> {
-  const [purchases, offsets] = await Promise.all([
-    findExportPurchases(prisma, tenantId, legalEntityId, dateFrom, dateTo),
-    findExportOffsets(prisma, tenantId, legalEntityId, dateFrom, dateTo),
-  ]);
+  const { purchases, offsets, differences } = await findVehicleBookings(
+    prisma,
+    tenantId,
+    legalEntityId,
+    dateFrom,
+    dateTo,
+  );
   const written = (candidate: AccountingExportCandidate, at: Date | null) =>
     at ? { ...candidate, alreadyExported: true } : candidate;
   const books = (row: ExportVehiclePurchase) => booksPurchase(row, rules);
@@ -573,6 +656,9 @@ export async function loadVehiclePurchaseCandidates(
         row.export_reversed_at,
       ),
     ),
+    ...differences.map((row) =>
+      written(buildVehicleBillCandidate(row, rules), row.export_booked_at),
+    ),
   ];
 }
 
@@ -584,11 +670,15 @@ export async function listVehiclePurchaseSiteIds(
   dateFrom: Date,
   dateTo: Date,
 ): Promise<string[]> {
-  const [purchases, offsets] = await Promise.all([
-    findExportPurchases(prisma, tenantId, legalEntityId, dateFrom, dateTo),
-    findExportOffsets(prisma, tenantId, legalEntityId, dateFrom, dateTo),
-  ]);
+  const { purchases, offsets, differences } = await findVehicleBookings(
+    prisma,
+    tenantId,
+    legalEntityId,
+    dateFrom,
+    dateTo,
+  );
   return [
+    ...differences.map((row) => row.vehicle_purchase!),
     ...purchases.booked,
     ...purchases.reversed,
     ...[...offsets.booked, ...offsets.reversed].map(
@@ -613,10 +703,11 @@ export async function markVehicleBookingsExported(
           candidate.rows.length > 0,
       )
       .map((candidate) => candidate.id.replace(REVERSAL_SUFFIX, ''));
+  const purchaseIds = idsOf('VEHICLE_PURCHASE', false);
   const claims = [
     {
       model: 'purchase',
-      ids: idsOf('VEHICLE_PURCHASE', false),
+      ids: purchaseIds.filter((id) => !id.endsWith(BILL_DIFFERENCE_SUFFIX)),
       field: 'export_booked_at',
     },
     {
@@ -639,6 +730,9 @@ export async function markVehicleBookingsExported(
       ids: [
         ...idsOf('VEHICLE_PREPARATION_COST', false),
         ...idsOf('VEHICLE_COST_OF_SALE', false),
+        ...purchaseIds
+          .filter((id) => id.endsWith(BILL_DIFFERENCE_SUFFIX))
+          .map((id) => id.slice(0, -BILL_DIFFERENCE_SUFFIX.length)),
       ],
       field: 'export_booked_at',
     },

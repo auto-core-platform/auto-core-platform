@@ -51,6 +51,11 @@ Reports on standing time and margin live on the stock reports view when your ten
 
     **Open financing** (purchase and trade-in): record the bank, contract number, payoff amount, valid until and the bank's letter. Purchase price and margin stay the same; only the debt is split: the payoff amount to the bank, the rest to the seller. For a trade-in only the seller's part lowers the open amount of the new car. If the loan is higher than the car's value, the customer owes the difference; it is not revenue. While the amount is missing there is no payout and no invoice with this trade-in. **Record bank payment** under **Payables → Vehicle purchase** only records the payment; ACP transfers no money. Until the vehicle papers are recorded, a sale of this car shows a warning. Once the bank is paid, the purchase can only be taken back after cancelling that payment.
   </Accordion>
+  <Accordion title="Match the bill of a vehicle purchase">
+    When a business sends its bill after the car was received, open the purchase under **Payables → Vehicle purchase** and choose **Match supplier bill**: bill number, date, net, VAT and PDF. Administrators and accounting can do this. Net and VAT are prefilled from the purchase; VAT is only possible for purchases with shown VAT. For the same amount, **Confirm amount** is enough. For a different amount, choose **Accept the difference** or **Complain**. A complaint leaves price and debt unchanged. Accepting changes the debt and books the difference separately; the receipt itself stays unchanged.
+
+    For a car in stock or reserved, its cost and margin change. For a car already sold, the difference counts in the result of that sale in the month of the bill; the customer invoice stays the same. For purchases with shown VAT, the net amount counts there. If the sale was under the margin scheme, its tax stays unchanged and ACP shows **Check the tax**. A bill dated in a locked month is booked on the first open day. **Without bill** lists received cars without a bill, with their age. A matched bill cannot also be posted as a supplier bill.
+  </Accordion>
   <Accordion title="Customer vehicles vs stock">
     The **Vehicles** module is customer-owned cars. **Vehicle stock** is inventory you intend to resell. A trade-in can link both records on the sale screen.
   </Accordion>

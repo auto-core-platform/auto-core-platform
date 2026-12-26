@@ -19,6 +19,7 @@ import type { SaveVehicleLoanDto } from './dto/vehicle-loan.dto.js';
 import {
   LOAN_PURCHASE_INCLUDE,
   toLoanView,
+  owedForCar,
   type LoanPurchase,
 } from './vehicle-loan.mapper.js';
 import { resettleTradeInCredit } from './vehicle-loan-trade-in.js';
@@ -151,7 +152,7 @@ export class VehicleLoanService {
       tenantId: purchase.tenant_id,
       purchaseId: purchase.id,
       siteId: purchase.site_id!,
-      credit: sellerShare(purchase.purchase_price, next),
+      credit: sellerShare(owedForCar(purchase), next),
       userId,
       now,
     });
@@ -185,7 +186,7 @@ export class VehicleLoanService {
       new Decimal(0),
     );
     if (
-      sellerPaid.gt(sellerShare(purchase.purchase_price, { loan: { amount } }))
+      sellerPaid.gt(sellerShare(owedForCar(purchase), { loan: { amount } }))
     ) {
       reject(
         VEHICLE_LOAN_ERROR_CODES.SELLER_OVERPAID,

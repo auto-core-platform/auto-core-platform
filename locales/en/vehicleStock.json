@@ -102,7 +102,9 @@
       "PURCHASE": "Purchase",
       "WORKSHOP_COST": "Workshop cost",
       "ADJUSTMENT": "Adjustment",
-      "SALE": "Sale"
+      "SALE": "Sale",
+      "PURCHASE_CORRECTION": "Purchase: bill difference",
+      "COST_OF_SALE_CORRECTION": "Sale: bill difference"
     },
     "ledgerAmount": "Amount",
     "saveFailed": "Failed to save",
@@ -732,7 +734,8 @@
       "no": "No"
     },
     "creditNoteRow": "Credit note {{credit}} for {{invoice}}",
-    "creditReversalRow": "Reversal {{credit}} for {{invoice}}"
+    "creditReversalRow": "Reversal {{credit}} for {{invoice}}",
+    "supplierBillRow": "Supplier bill for {{invoice}}"
   },
   "listing": {
     "title": "Edit listing",

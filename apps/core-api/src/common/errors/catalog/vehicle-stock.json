@@ -600,6 +600,41 @@
       "paidOn"
     ]
   },
+  "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
+    "en": "This bill is already booked as a supplier bill.",
+    "de": "Diese Rechnung ist schon als Lieferantenrechnung gebucht.",
+    "public": true
+  },
+  "VEHICLE_BILL_AMOUNT_INVALID": {
+    "en": "The bill amounts are not valid.",
+    "de": "Die Rechnungsbeträge sind ungültig.",
+    "public": true
+  },
+  "VEHICLE_BILL_DATE_INVALID": {
+    "en": "The bill date must not be in the future.",
+    "de": "Das Rechnungsdatum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_BILL_DOCUMENT_NOT_PDF": {
+    "en": "The bill must be a PDF file.",
+    "de": "Die Rechnung muss eine PDF-Datei sein.",
+    "public": true
+  },
+  "VEHICLE_BILL_VAT_INVALID": {
+    "en": "The VAT of the bill does not match the tax type of the purchase.",
+    "de": "Die USt der Rechnung passt nicht zur Steuerart des Ankaufs.",
+    "public": true
+  },
+  "VEHICLE_BILL_EXISTS": {
+    "en": "The bill of this purchase is already entered.",
+    "de": "Die Rechnung zu diesem Ankauf ist schon erfasst.",
+    "public": true
+  },
+  "VEHICLE_BILL_NOT_ELIGIBLE": {
+    "en": "This purchase takes no supplier bill.",
+    "de": "Zu diesem Ankauf gibt es keine Lieferantenrechnung.",
+    "public": true
+  },
   "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
     "en": "The bank cannot pay more than the price.",
     "de": "Die Bank kann nicht mehr als den Preis zahlen.",

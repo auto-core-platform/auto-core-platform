@@ -2,9 +2,11 @@ import { BadRequestException } from '@nestjs/common';
 import {
   Prisma,
   type VehicleAcquisitionKind,
+  type VehiclePurchaseBillDecision,
   VehiclePurchasePaymentMethod,
 } from '@prisma/client';
 import { normalizeVendorInvoiceNumber } from '../../purchase/purchase-invoice.helpers.js';
+import { payableAmount } from '../bills/vehicle-purchase-bill.helpers.js';
 import { viennaIsoDay } from '../gewaehrleistung/gewaehrleistung-status.js';
 import { splitLoan, type LoanFacts } from '../loan/vehicle-loan.split.js';
 
@@ -72,6 +74,11 @@ export type PayableFacts = LoanFacts & {
     /** AUT-4601: paid to the bank that financed the car. */
     to_bank?: boolean;
   }[];
+  /** AUT-4605: an accepted supplier bill replaces the received price. */
+  supplier_bill?: {
+    decision: VehiclePurchaseBillDecision;
+    difference: Prisma.Decimal;
+  } | null;
 };
 
 export function paidAmount(payments: PayableFacts['payments']): Decimal {
@@ -84,26 +91,28 @@ export function paidAmount(payments: PayableFacts['payments']): Decimal {
  * The split that still applies. A loan the seller only declared counts until the seller has been paid
  * the whole price, so older payables stay settled.
  */
-function liveSplit(purchase: PayableFacts, sellerPaid: Decimal) {
-  if (!purchase.loan && sellerPaid.gte(purchase.purchase_price)) return null;
-  return splitLoan(purchase.purchase_price, purchase);
+function liveSplit(purchase: PayableFacts, sellerPaid: Decimal, owed: Decimal) {
+  if (!purchase.loan && sellerPaid.gte(owed)) return null;
+  return splitLoan(owed, purchase);
 }
 
 /** Who is still owed: the seller their own part, the bank the loan (AUT-4601). */
-function openParts(purchase: PayableFacts, paid: Decimal) {
+function openParts(purchase: PayableFacts, paid: Decimal, owed: Decimal) {
   const bankPaid = paidAmount(
     purchase.payments.filter((payment) => payment.to_bank),
   );
-  const split = liveSplit(purchase, paid.minus(bankPaid));
+  const sellerPaid = paid.minus(bankPaid);
+  const split = liveSplit(purchase, sellerPaid, owed);
   const zero = new Decimal(0);
-  const sellerDue = split ? split.customerShare : purchase.purchase_price;
+  const sellerDue = split ? split.customerShare : owed;
   const bankOpen = bankPaid.gt(0) ? zero : (split?.bankAmount ?? zero);
   return {
     // A trade-in is settled with the sale, so only its bank is still owed.
     sellerOpen:
       purchase.acquisition_kind === 'TRADE_IN'
         ? zero
-        : Decimal.max(sellerDue.minus(paid.minus(bankPaid)), zero),
+        : Decimal.max(sellerDue.minus(sellerPaid), zero),
+    sellerOverpaid: Decimal.max(sellerPaid.minus(sellerDue), zero),
     bankOpen,
     amountUnknown:
       split !== null && split.bankAmount === null && !bankPaid.gt(0),
@@ -111,6 +120,21 @@ function openParts(purchase: PayableFacts, paid: Decimal) {
 }
 
 type OpenParts = ReturnType<typeof openParts>;
+
+function tradeInStatus(parts: OpenParts): VehiclePayableStatus {
+  return parts.amountUnknown || parts.bankOpen.gt(0)
+    ? 'OPEN'
+    : 'SETTLED_BY_SALE';
+}
+
+/** Money still to pay comes first: the bank must stay payable even if the seller got too much. */
+function directStatus(parts: OpenParts): VehiclePayableStatus {
+  if (parts.amountUnknown || parts.sellerOpen.plus(parts.bankOpen).gt(0)) {
+    return 'OPEN';
+  }
+  // A lower bill after the payment: the seller owes the rest back.
+  return parts.sellerOverpaid.gt(0) ? 'REFUND_DUE' : 'PAID';
+}
 
 function payableStatus(
   purchase: PayableFacts,
@@ -121,15 +145,13 @@ function payableStatus(
   if (purchase.payable_cancelled_at) {
     return paid.gt(0) ? 'REFUND_DUE' : 'CANCELLED';
   }
-  const owed =
-    parts.amountUnknown || parts.sellerOpen.plus(parts.bankOpen).gt(0);
   // The sale settles a trade-in on its invoice: never open a second time.
   if (purchase.acquisition_kind === 'TRADE_IN') {
-    return owed ? 'OPEN' : 'SETTLED_BY_SALE';
+    return tradeInStatus(parts);
   }
   // The seller's invoice is already a supplier bill: it is owed (and exported) there.
   if (bookedAsBill) return 'BOOKED_AS_BILL';
-  return owed ? 'OPEN' : 'PAID';
+  return directStatus(parts);
 }
 
 /** Status and open, paid and refund amounts of one payable. */
@@ -139,18 +161,24 @@ export function summarizePayable(
   now: Date,
 ) {
   const paid = paidAmount(purchase.payments);
-  const parts = openParts(purchase, paid);
+  const owed = payableAmount(purchase.purchase_price, purchase.supplier_bill);
+  const parts = openParts(purchase, paid, owed);
   const status = payableStatus(purchase, paid, parts, bookedAsBill);
   const zero = new Decimal(0);
   const open = status === 'OPEN' ? parts.sellerOpen.plus(parts.bankOpen) : zero;
+  let refundDue = zero;
+  if (status === 'REFUND_DUE') {
+    refundDue = purchase.payable_cancelled_at ? paid : parts.sellerOverpaid;
+  }
   return {
     status,
+    owed,
     paid,
     open,
     sellerOpen: status === 'OPEN' ? parts.sellerOpen : zero,
     bankOpen: status === 'OPEN' ? parts.bankOpen : zero,
     amountUnknown: status === 'OPEN' && parts.amountUnknown,
-    refundDue: status === 'REFUND_DUE' ? paid : zero,
+    refundDue,
     isOverdue:
       open.gt(0) &&
       purchase.payable_due_date.toISOString().slice(0, 10) < viennaIsoDay(now),

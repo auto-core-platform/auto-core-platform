@@ -1,21 +1,26 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { fetchVehicleBill } from '@/api/vehicle-purchase-bills'
 import { fetchVehicleContract, useUploadVehicleContract, useVehiclePayable, type VehiclePayableDetail } from '@/api/vehicle-payables'
 import { Button } from '@/components/ui/button'
-import { HiddenFileInput } from '@/components/ui/hidden-file-input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { HiddenFileInput } from '@/components/ui/hidden-file-input'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePayableActions, type VehiclePayableRecord, type VehiclePayableRunContext } from '@/features/actions/vehicle-payable-actions'
 import { openBlobInNewTab } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
+import { VehiclePayableBillFacts } from './VehiclePayableBillFacts'
+import { VehiclePayableBillForm } from './VehiclePayableBillForm'
 import { VehiclePayableFacts } from './VehiclePayableFacts'
 import { VehicleBankPaymentForm, VehiclePayableLoan } from './VehiclePayableLoan'
 import { VehiclePayablePaymentForm } from './VehiclePayablePaymentForm'
 import { VehiclePayablePayments } from './VehiclePayablePayments'
+
+type OpenForm = 'payment' | 'bank' | 'bill' | null
 
 /** Who can still be paid: the seller their own part, the bank the recorded loan. */
 function paymentTargets(payable: VehiclePayableDetail) {
@@ -26,66 +31,84 @@ function paymentTargets(payable: VehiclePayableDetail) {
     }
 }
 
-/** What opens below the buttons: an upload error, the bank payment or the seller payment. */
-function PayableForms({
-    payable,
-    uploadError,
-    bank,
-    seller,
-    onBankDone,
-    onSellerDone,
-}: {
+type ButtonsProps = {
     payable: VehiclePayableDetail
-    uploadError: unknown
-    bank: boolean
-    seller: boolean
-    onBankDone: () => void
-    onSellerDone: () => void
-}) {
+    openForm: OpenForm
+    actions: ReturnType<typeof createVehiclePayableActions>
+    record: VehiclePayableRecord
+    runContext: VehiclePayableRunContext
+    access: ReturnType<typeof useAccess>
+    uploading: boolean
+}
+
+function VehiclePayableButtons({ payable, openForm, actions, record, runContext, access, uploading }: ButtonsProps) {
+    return (
+        <div className="flex flex-wrap gap-2">
+            {openForm !== 'bill' && payable.can_enter_bill && (
+                <RegistryActionButton action={actions.enterBill} record={record} runContext={runContext} access={access} className="min-h-11" />
+            )}
+            {payable.bill && (
+                <RegistryActionButton action={actions.openBill} record={record} runContext={runContext} access={access} className="min-h-11" />
+            )}
+            {openForm !== 'payment' && (
+                <RegistryActionButton action={actions.record} record={record} runContext={runContext} access={access} variant="default" className="min-h-11" />
+            )}
+            {openForm !== 'bank' && (
+                <RegistryActionButton action={actions.payBank} record={record} runContext={runContext} access={access} className="min-h-11" />
+            )}
+            <RegistryActionButton action={actions.openContract} record={record} runContext={runContext} access={access} className="min-h-11" />
+            <RegistryActionButton action={actions.uploadContract} record={record} runContext={runContext} access={access} className="min-h-11" loading={uploading} />
+        </div>
+    )
+}
+
+function toActionRecord(payable: VehiclePayableDetail): VehiclePayableRecord {
+    return {
+        id: payable.id,
+        status: payable.status,
+        hasContract: payable.has_contract,
+        activePaymentCount: payable.payments.filter((payment) => !payment.cancelled).length,
+        canEnterBill: payable.can_enter_bill,
+        hasBill: Boolean(payable.bill),
+        ...paymentTargets(payable),
+    }
+}
+
+function ContractUpload({ upload, inputRef }: { upload: ReturnType<typeof useUploadVehicleContract>; inputRef: RefObject<HTMLInputElement | null> }) {
     const { t } = useTranslation('finance')
     return (
         <>
-            {uploadError ? <p role="alert" className="text-sm text-destructive">{getErrorMessage(uploadError)}</p> : null}
-            {bank && payable.open_loan && <VehicleBankPaymentForm payableId={payable.id} loan={payable.open_loan} onDone={onBankDone} />}
-            {seller && (
-                <>
-                    <VehiclePayablePaymentForm payable={payable} onDone={onSellerDone} />
-                    <Button type="button" variant="ghost" className="min-h-11" data-action-exempt="ui-state" onClick={onSellerDone}>
-                        {t('vehiclePayables.form.discard')}
-                    </Button>
-                </>
-            )}
+            <HiddenFileInput
+                ref={inputRef}
+                label={t('vehiclePayables.contractFile')}
+                onFile={(file) => upload.mutate(file, { onSuccess: () => toast.success(t('vehiclePayables.contractSaved')) })}
+            />
+            {upload.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(upload.error)}</p>}
         </>
     )
 }
 
-function PayableButtons({
-    actions,
-    record,
-    runContext,
-    paying,
-    payingBank,
-    uploading,
-    children,
-}: {
-    actions: ReturnType<typeof createVehiclePayableActions>
-    record: VehiclePayableRecord
-    runContext: VehiclePayableRunContext
-    paying: boolean
-    payingBank: boolean
-    uploading: boolean
-    children: ReactNode
-}) {
-    const access = useAccess()
-    const button = { record, runContext, access, className: 'min-h-11' }
+/** The open payment or bill form with its way back; nothing once the payable no longer takes it. */
+function VehiclePayableForms({ payable, openForm, onClose }: { payable: VehiclePayableDetail; openForm: OpenForm; onClose: () => void }) {
+    const { t } = useTranslation('finance')
+    const { sellerOpen, bankPayable } = paymentTargets(payable)
+    if (openForm === 'bank') {
+        return bankPayable && payable.open_loan
+            ? <VehicleBankPaymentForm payableId={payable.id} loan={payable.open_loan} onDone={onClose} />
+            : null
+    }
+    const paying = openForm === 'payment' && sellerOpen
+    const entering = openForm === 'bill' && payable.can_enter_bill
+    if (!paying && !entering) return null
     return (
-        <div className="flex flex-wrap gap-2">
-            {!paying && <RegistryActionButton action={actions.record} {...button} variant="default" />}
-            {!payingBank && <RegistryActionButton action={actions.payBank} {...button} />}
-            <RegistryActionButton action={actions.openContract} {...button} />
-            <RegistryActionButton action={actions.uploadContract} {...button} loading={uploading} />
-            {children}
-        </div>
+        <>
+            {paying
+                ? <VehiclePayablePaymentForm payable={payable} onDone={onClose} />
+                : <VehiclePayableBillForm payable={payable} onDone={onClose} />}
+            <Button type="button" variant="ghost" className="min-h-11" data-action-exempt="ui-state" onClick={onClose}>
+                {t('vehiclePayables.form.discard')}
+            </Button>
+        </>
     )
 }
 
@@ -94,21 +117,20 @@ function VehiclePayableContent({ payable }: { payable: VehiclePayableDetail }) {
     const access = useAccess()
     const upload = useUploadVehicleContract(payable.id)
     const fileInput = useRef<HTMLInputElement>(null)
-    const [paying, setPaying] = useState(false)
-    const [payingBank, setPayingBank] = useState(false)
+    const [openForm, setOpenForm] = useState<OpenForm>(null)
     const [cancelTarget, setCancelTarget] = useState<string | null>(null)
     const actions = useMemo(() => createVehiclePayableActions(t), [t])
     const active = payable.payments.filter((payment) => !payment.cancelled)
     const latestPaymentId = active[active.length - 1]?.id ?? null
-    const { sellerOpen, bankPayable } = paymentTargets(payable)
-    const record = useMemo(
-        () => ({ id: payable.id, status: payable.status, hasContract: payable.has_contract, activePaymentCount: active.length, sellerOpen, bankPayable }),
-        [payable.id, payable.status, payable.has_contract, active.length, sellerOpen, bankPayable],
-    )
+    const record = useMemo(() => toActionRecord(payable), [payable])
     const runContext = useMemo(
         () => ({
-            openPayment: () => setPaying(true),
-            openBankPayment: () => setPayingBank(true),
+            openPayment: () => setOpenForm('payment'),
+            openBankPayment: () => setOpenForm('bank'),
+            openBillForm: () => setOpenForm('bill'),
+            openBill: () => {
+                fetchVehicleBill(payable.id).then(openBlobInNewTab).catch((error: unknown) => toast.error(getErrorMessage(error)))
+            },
             openCancel: () => setCancelTarget(latestPaymentId),
             pickContract: () => fileInput.current?.click(),
             openContract: () => {
@@ -124,21 +146,10 @@ function VehiclePayableContent({ payable }: { payable: VehiclePayableDetail }) {
         <div className="space-y-4">
             <VehiclePayableFacts payable={payable} />
             <VehiclePayableLoan loan={payable.open_loan} />
-            <PayableButtons actions={actions} record={record} runContext={runContext} paying={paying} payingBank={payingBank} uploading={upload.isPending}>
-                <HiddenFileInput
-                    ref={fileInput}
-                    label={t('vehiclePayables.contractFile')}
-                    onFile={(file) => upload.mutate(file, { onSuccess: () => toast.success(t('vehiclePayables.contractSaved')) })}
-                />
-            </PayableButtons>
-            <PayableForms
-                payable={payable}
-                uploadError={upload.error}
-                bank={payingBank && bankPayable}
-                seller={paying && sellerOpen}
-                onBankDone={() => setPayingBank(false)}
-                onSellerDone={() => setPaying(false)}
-            />
+            <VehiclePayableBillFacts bill={payable.bill} />
+            <VehiclePayableButtons payable={payable} openForm={openForm} actions={actions} record={record} runContext={runContext} access={access} uploading={upload.isPending} />
+            <ContractUpload upload={upload} inputRef={fileInput} />
+            <VehiclePayableForms payable={payable} openForm={openForm} onClose={() => setOpenForm(null)} />
             <VehiclePayablePayments payable={payable} canCancel={can(access, 'purchase.invoice.pay')} cancelTarget={cancelTarget} onCancelTarget={setCancelTarget} />
         </div>
     )

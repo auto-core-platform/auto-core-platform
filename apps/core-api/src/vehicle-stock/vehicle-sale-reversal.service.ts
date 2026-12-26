@@ -36,6 +36,7 @@ import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import type { VehicleSaleTradeInChoice } from './dto/reverse-vehicle-sale.dto.js';
 import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
+import { reverseSoldBillDifference } from './bills/vehicle-purchase-bill-take-back.js';
 import { taxPurchasePriceOfSale } from './vehicle-cost.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
@@ -145,12 +146,19 @@ export class VehicleSaleReversalService {
       conflictMessage: SALE_STATE_CHANGED_MESSAGE,
     });
     const takenBackAt = new Date();
-    const purchasePrice =
+    // AUT-4605: a supplier bill entered after the sale comes back with the car.
+    const corrected = await reverseSoldBillDifference(tx, this.ledger, {
+      tenantId,
+      sale,
+      takenBackAt,
+    });
+    const frozenPrice =
       sale.purchase_price_snapshot ??
       taxPurchasePriceOfSale(
         await this.ledger.listForVehicle(sale.vehicle_id, tx),
         sale.id,
       );
+    const purchasePrice = frozenPrice?.add(corrected) ?? null;
     const restored = await tx.vehicle.updateMany({
       where: {
         id: sale.vehicle_id,
@@ -212,7 +220,12 @@ export class VehicleSaleReversalService {
       },
       tx,
     );
-    await this.carryBackIntoStock(tx, sale, purchasePrice, takenBackAt);
+    await this.carryBackIntoStock(
+      tx,
+      sale,
+      { purchasePrice, corrected },
+      takenBackAt,
+    );
     await this.recordReversalAudit(tx, sale, tenantId, tradeInChoice);
   }
 
@@ -250,13 +263,17 @@ export class VehicleSaleReversalService {
   private async carryBackIntoStock(
     tx: Prisma.TransactionClient,
     sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
-    purchasePrice: Prisma.Decimal | null,
+    price: {
+      purchasePrice: Prisma.Decimal | null;
+      corrected: Prisma.Decimal;
+    },
     takenBackAt: Date,
   ): Promise<void> {
+    const { purchasePrice, corrected } = price;
     // The ledger holds gross amounts: add back the input VAT the sale deducted from its cost basis.
-    const basis = (sale.cost_basis_snapshot ?? new Prisma.Decimal(0)).add(
-      sale.input_vat_snapshot ?? 0,
-    );
+    const basis = (sale.cost_basis_snapshot ?? new Prisma.Decimal(0))
+      .add(sale.input_vat_snapshot ?? 0)
+      .add(corrected);
     const row = {
       vehicleId: sale.vehicle_id,
       vehicleSaleId: sale.id,

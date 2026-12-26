@@ -594,12 +594,44 @@ export class VehiclePurchaseReversalService {
       },
       tx,
     );
+    await this.reverseBillDifference(tx, tenantId, purchase, reason);
     await postCostCounterEntries(tx, this.ledger, {
       tenantId,
       vehicleId: purchase.vehicle!.id,
       bookedSince: original?.createdAt ?? purchase.received_at!,
       reason,
     });
+  }
+
+  /** AUT-4605: the booked difference of the supplier bill goes back with the purchase. */
+  private async reverseBillDifference(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    purchase: LoadedPurchase,
+    reason: string,
+  ): Promise<void> {
+    const corrections = await tx.vehicleLedgerEntry.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_purchase_id: purchase.id,
+        entry_type: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+        reversal_of_id: null,
+      },
+      select: { id: true, amount: true },
+    });
+    for (const correction of await withoutReversed(tx, tenantId, corrections)) {
+      await this.ledger.append(
+        {
+          vehicleId: purchase.vehicle!.id,
+          entryType: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+          amount: correction.amount.negated(),
+          vehiclePurchaseId: purchase.id,
+          reversalOfId: correction.id,
+          notes: reason,
+        },
+        tx,
+      );
+    }
   }
 }
 

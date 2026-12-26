@@ -1,4 +1,5 @@
 import { VehicleSaleStatus } from '@prisma/client';
+import { payableAmount } from '../bills/vehicle-purchase-bill.helpers.js';
 import { splitLoan } from '../loan/vehicle-loan.split.js';
 import { summarizePayable } from './vehicle-payable.helpers.js';
 import type { PayablePurchase } from './vehicle-payable.queries.js';
@@ -27,7 +28,7 @@ export function toPayableRow(
     purchase_number: purchase.purchase_number,
     seller_name: sellerName(purchase),
     seller_type: purchase.seller_type,
-    amount: purchase.purchase_price.toFixed(2),
+    amount: summary.owed.toFixed(2),
     paid_amount: summary.paid.toFixed(2),
     open_amount: summary.open.toFixed(2),
     seller_open_amount: summary.sellerOpen.toFixed(2),
@@ -63,7 +64,10 @@ const isoDay = (date: Date | null | undefined) =>
  * A declared loan is shown even while bank or amount are still missing.
  */
 export function toPayableLoan(purchase: PayablePurchase) {
-  const split = splitLoan(purchase.purchase_price, purchase);
+  const split = splitLoan(
+    payableAmount(purchase.purchase_price, purchase.supplier_bill),
+    purchase,
+  );
   if (!split) return null;
   const { loan } = purchase;
   const bankPayment = purchase.payments.find(
@@ -100,4 +104,20 @@ export function toPayableContract(
   return filename && contentType && sizeBytes != null && uploadedAt
     ? { filename, contentType, sizeBytes, uploadedAt }
     : null;
+}
+
+/** AUT-4605: the entered supplier bill with what accounting still has to look at. */
+export function toPayableBill(purchase: PayablePurchase) {
+  const bill = purchase.supplier_bill;
+  if (!bill) return null;
+  const day = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
+  return {
+    invoice_number: bill.invoice_number,
+    invoice_date: day(bill.invoice_date)!,
+    gross: bill.net.plus(bill.vat).toFixed(2),
+    difference: bill.difference.toFixed(2),
+    decision: bill.decision,
+    booking_date: day(bill.booking_date),
+    tax_check_required: bill.tax_check_required,
+  };
 }
