@@ -22,13 +22,13 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
   let tenantBId: string;
   const scopeContexts = new Map<string, string>();
 
-  const seed = async (tenantId: string, sku: string) => {
+  const seed = async (tenantId: string, sku: string, name = `Part ${sku}`) => {
     const prisma = createTenantAwarePrisma(basePrisma, tenantId);
     await prisma.catalogItem.create({
       data: {
         tenant_id: tenantId,
         sku,
-        name: `Part ${sku}`,
+        name,
         retail_price: new Prisma.Decimal(10),
       },
     });
@@ -55,6 +55,12 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
     await seed(tenantAId, '06J-115-561-B');
     await seed(tenantAId, 'ZZ-9999-OTHER');
     await seed(tenantBId, 'OF-1007-MAH');
+    // AUT-3129: "öl" must not match the "L" in these part numbers.
+    await seed(tenantAId, 'WB-1040-HEL', 'Wischerblatt');
+    await seed(tenantAId, 'SP-1011-VAL', 'Zündkerze');
+    await seed(tenantAId, 'OIL-1021-MAH', 'Motoröl 5W-30');
+    await seed(tenantAId, 'ÖL-2000', 'Additiv');
+    await seed(tenantBId, 'OIL-1022-MAH', 'Getriebeöl');
   });
 
   afterAll(async () => {
@@ -71,7 +77,11 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
   ) => {
     const res = await request(app.getHttpServer())
       .get('/api/inventory')
-      .query({ search, pagination, ...(pagination === 'cursor' ? { limit: 50 } : { pageSize: 50 }) })
+      .query({
+        search,
+        pagination,
+        ...(pagination === 'cursor' ? { limit: 50 } : { pageSize: 50 }),
+      })
       .set('Authorization', `Bearer ${token}`)
       .set(SCOPE_CONTEXT_HEADER, scopeContexts.get(token) ?? '')
       .expect(200);
@@ -79,13 +89,34 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
   };
 
   it('stores the SKU without separators in the generated column', async () => {
-    const rows = await basePrisma.$queryRaw<{ sku: string; sku_search: string }[]>(
+    const rows = await basePrisma.$queryRaw<
+      { sku: string; sku_search: string }[]
+    >(
       Prisma.sql`SELECT "sku", "sku_search" FROM "catalog_items" WHERE "tenant_id" = ${tenantAId} AND "sku" IN ('OF-1007-MAH', '06J-115-561-B') ORDER BY "sku"`,
     );
     expect(rows).toEqual([
       { sku: '06J-115-561-B', sku_search: '06J115561B' },
       { sku: 'OF-1007-MAH', sku_search: 'OF1007MAH' },
     ]);
+  });
+
+  it('Strg+K returns only parts with "öl" in the name or number for "öl" (AUT-3129)', async () => {
+    const titles = async (token: string, q: string) => {
+      const res = await request(app.getHttpServer())
+        .get('/api/search')
+        .query({ q, types: 'part' })
+        .set('Authorization', `Bearer ${token}`)
+        .set(SCOPE_CONTEXT_HEADER, scopeContexts.get(token) ?? '')
+        .expect(200);
+      const groups = res.body.groups as { results: { title: string }[] }[];
+      return groups
+        .flatMap((group) => group.results.map((row) => row.title))
+        .sort();
+    };
+
+    expect(await titles(tokenA, 'öl')).toEqual(['Additiv', 'Motoröl 5W-30']);
+    expect(await titles(tokenB, 'öl')).toEqual(['Getriebeöl']);
+    expect(await titles(tokenA, 'of1007')).toEqual(['Part OF-1007-MAH']);
   });
 
   describe.each(['offset', 'cursor'] as const)('%s path', (pagination) => {
@@ -97,7 +128,9 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
     );
 
     it('finds 06J-115-561-B for "06J115561B"', async () => {
-      expect(await skus(tokenA, '06J115561B', pagination)).toEqual(['06J-115-561-B']);
+      expect(await skus(tokenA, '06J115561B', pagination)).toEqual([
+        '06J-115-561-B',
+      ]);
     });
 
     it('does not show the tenant A part to tenant B, nor tenant B data to tenant A', async () => {
@@ -108,6 +141,14 @@ describe('Inventory SKU search ignores separators and case (e2e, AUT-1447)', () 
 
     it('keeps identifiers exact: a typo does not match', async () => {
       expect(await skus(tokenA, 'of1008', pagination)).toEqual([]);
+    });
+
+    it('finds only parts with "öl" in the name or number for "öl" (AUT-3129)', async () => {
+      expect((await skus(tokenA, 'öl', pagination)).sort()).toEqual([
+        'OIL-1021-MAH',
+        'ÖL-2000',
+      ]);
+      expect(await skus(tokenB, 'öl', pagination)).toEqual(['OIL-1022-MAH']);
     });
   });
 });
