@@ -49,6 +49,7 @@ import {
   type BillingInvoice,
   type BillingOrder,
 } from './invoice-billing-rounds.helpers.js';
+import { orderPayerOf, orderPayerRecordOf } from './payer/order-payer.js';
 
 export const DEFAULT_DUE_DAYS = 14;
 
@@ -685,7 +686,7 @@ function recipientPrintSwitch(
   },
   costBearer?: CostBearer,
 ) {
-  const recipient = order.bill_to_customer ?? order.customer;
+  const recipient = orderPayerRecordOf(order);
   const forCustomer = !costBearer || costBearer === CostBearer.CUSTOMER;
   return forCustomer && recipient?.show_parts_discount === false
     ? { show_parts_discount: false }
@@ -714,10 +715,7 @@ export async function persistDraftInvoice(
     const invoice = await tx.invoice.create({
       data: {
         tenant_id: tenantId,
-        customer_id:
-          split?.payerCustomerId ??
-          order.bill_to_customer_id ??
-          order.customer_id,
+        customer_id: split?.payerCustomerId ?? orderPayerOf(order).customerId!,
         ...(split
           ? {
               cost_bearer: split.costBearer,

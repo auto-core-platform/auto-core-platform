@@ -1546,11 +1546,11 @@ export class LoanerVehiclesService {
       workshopTaskId: taskId,
       ...resolveLoanerFeeLineAmount(cost, feeCents),
       vatRate: await loadLoanerFeeVatRate(tx, tenantId, params.siteId),
+      costBearer,
     });
     const created = await tx.workshopTaskLineItem.create({
       data: {
         ...line,
-        cost_bearer: costBearer,
         customer_share_pct: loanerCustomerSharePct(costBearer),
         fitment_notes: feeReason,
       },

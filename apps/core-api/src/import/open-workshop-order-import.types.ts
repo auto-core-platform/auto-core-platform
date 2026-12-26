@@ -1,4 +1,4 @@
-import type { laborRateOf } from '../invoices/invoice-split.helpers.js';
+import type { laborRateOf } from '../invoices/payer/third-party-payer.js';
 import type { CostBearer, LegalEntityCountry } from '@prisma/client';
 
 /** The three canonical files of one import type. */

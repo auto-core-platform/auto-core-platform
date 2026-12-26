@@ -55,6 +55,7 @@ export type PositionPlanIntakeHooks = {
 import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { DefaultLocationsLookup } from './workshop-parts-return-location.helpers.js';
+import { orderPayerOf } from '../invoices/payer/order-payer.js';
 
 export interface WorkshopIntakeServices {
   prisma: PrismaService;
@@ -420,7 +421,10 @@ export async function executeUpdateOrder(
     payerId:
       dto.billToCustomerId === undefined
         ? null
-        : (dto.billToCustomerId ?? existing.customer_id),
+        : orderPayerOf({
+            customer_id: existing.customer_id,
+            bill_to_customer_id: dto.billToCustomerId,
+          }).customerId,
     orderId: id,
     override: dto,
     getUser: () => services.tenantContext.getAuthenticatedUser(),

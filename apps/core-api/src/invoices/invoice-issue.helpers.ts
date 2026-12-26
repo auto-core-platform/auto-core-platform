@@ -44,6 +44,7 @@ import {
   assertInvoiceLineTaxRateAllowed,
   resolveInvoiceTaxCountry,
 } from '../sales/helpers/invoice-item-validation.helpers.js';
+import { orderPayerOf } from './payer/order-payer.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
   status: InvoiceStatus;
@@ -86,7 +87,7 @@ export function assertInvoicePayerMatchesOrder(invoice: {
   ) {
     return;
   }
-  const payerId = order.bill_to_customer_id ?? order.customer_id;
+  const payerId = orderPayerOf(order).customerId;
   if (payerId !== invoice.customer_id) {
     throw new ConflictException({
       code: INVOICE_BILL_TO_CHANGED_CODE,
