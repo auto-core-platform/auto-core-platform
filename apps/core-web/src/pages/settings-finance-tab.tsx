@@ -344,6 +344,16 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
     )
 }
 
+/** Amount and age limits of open items. */
+function FinanceThresholdSettings() {
+    return (
+        <>
+            <WriteOffLimitSettings />
+            <CustomerAdvanceDaysSetting />
+        </>
+    )
+}
+
 const FISCAL_TAB_ACTIONS: readonly string[] = [
     ENTITY_ACTION_IDS.financePeriodUnlock,
     ENTITY_ACTION_IDS.financeEInvoiceActivation,
@@ -390,8 +400,7 @@ export function FinanceSettingsTab({
                 {canEdit ? <SplitInvoicingSettings /> : null}
                 <WarrantyBrandSettings canEdit={canEdit} />
                 {canEdit ? <EstimateOverrunSettings /> : null}
-                {canEdit ? <WriteOffLimitSettings /> : null}
-                {canEdit ? <CustomerAdvanceDaysSetting /> : null}
+                {canEdit ? <FinanceThresholdSettings /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
                 {canEdit ? <CustomerPaymentDefaultSettings /> : null}

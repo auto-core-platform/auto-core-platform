@@ -33,3 +33,12 @@ export function bonusSubmitState(input: {
   }
   return Math.round(bonusTotal(input.chosen, input.lines) * 100) === cents(input.amount) ? null : 'sum'
 }
+
+/** One note per tax rate; the supplier's number must stay unique. */
+export function bonusCreditNumber(number: string, rate: string, rateCount: number): string {
+  return rateCount > 1 ? `${number.trim()} (${rate.trim()} %)` : number.trim()
+}
+
+export function toggleId(ids: readonly string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]
+}

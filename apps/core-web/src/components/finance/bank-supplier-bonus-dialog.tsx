@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
-import { bonusSubmitState, bonusTotal, type BonusLine } from './bank-supplier-bonus'
+import { bonusCreditNumber, bonusSubmitState, bonusTotal, toggleId, type BonusLine } from './bank-supplier-bonus'
 
 const EMPTY_LINE: BonusLine = { rate: '', amount: '' }
 
@@ -104,39 +104,35 @@ function TaxLines({ lines, onChange }: { lines: BonusLine[]; onChange: (lines: B
   )
 }
 
-function BonusForm({ transaction, onDone }: { transaction: BankTransactionItem; onDone: () => void }) {
-  const { t } = useTranslation(['finance', 'common'])
-  const id = useId()
-  const [vendorId, setVendorId] = useState('')
-  const [picked, setPicked] = useState<string[]>([])
-  const [number, setNumber] = useState('')
-  const [date, setDate] = useState(transaction.booking_date.slice(0, 10))
-  const [document, setDocument] = useState<File | null>(null)
-  const [lines, setLines] = useState<BonusLine[]>([EMPTY_LINE])
+type BonusInput = {
+  vendorId: string
+  chosen: readonly VendorCreditNote[]
+  lines: readonly BonusLine[]
+  number: string
+  date: string
+  document: File
+}
+
+/** Records the missing credit notes, then files the transfer against all of them. */
+function useBookBonus(transaction: BankTransactionItem) {
+  const { t } = useTranslation('finance')
   const [busy, setBusy] = useState(false)
-  const open = useVendorCreditNotes({ vendorId, openOnly: true }, Boolean(vendorId))
   const create = useCreateVendorCreditNote()
   const file = useFileBankMoney()
 
-  const notes = (open.data?.notes ?? []).filter((note) => note.remaining_amount === note.total_amount)
-  const chosen = notes.filter((note) => picked.includes(note.id))
-  const state = bonusSubmitState({ vendorId, chosen, lines, number, hasDocument: Boolean(document), amount: transaction.amount })
-  const reason = state ? t(`finance:bankReconciliation.bonus.reasons.${state}`) : null
-
-  const submit = async () => {
+  const book = async ({ vendorId, chosen, lines, number, date, document }: BonusInput) => {
     setBusy(true)
     try {
       const created: string[] = []
       for (const line of lines.filter((candidate) => candidate.amount.trim())) {
         const note = await create.mutateAsync({
           vendorId,
-          // One note per tax rate; the supplier's number must stay unique.
-          creditNumber: lines.length > 1 ? `${number.trim()} (${line.rate.trim()} %)` : number.trim(),
+          creditNumber: bonusCreditNumber(number, line.rate, lines.length),
           creditDate: date,
           amount: Number(line.amount.replace(',', '.')),
           taxRate: Number(line.rate.replace(',', '.')),
           taxCode: 'DOMESTIC',
-          file: document!,
+          file: document,
         })
         created.push(note.id)
       }
@@ -146,14 +142,35 @@ function BonusForm({ transaction, onDone }: { transaction: BankTransactionItem; 
         kind: 'bonus',
         creditNoteIds: [...chosen.map((note) => note.id), ...created],
       })
-      toast.success(t('finance:bankReconciliation.bonus.done'))
-      onDone()
+      toast.success(t('bankReconciliation.bonus.done'))
+      return true
     } catch (error) {
-      toast.error(getErrorMessage(error, t('finance:bankReconciliation.money.failed')))
+      toast.error(getErrorMessage(error, t('bankReconciliation.money.failed')))
+      return false
     } finally {
       setBusy(false)
     }
   }
+
+  return { book, busy }
+}
+
+function BonusForm({ transaction, onDone }: { transaction: BankTransactionItem; onDone: () => void }) {
+  const { t } = useTranslation(['finance', 'common'])
+  const id = useId()
+  const [vendorId, setVendorId] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
+  const [number, setNumber] = useState('')
+  const [date, setDate] = useState(transaction.booking_date.slice(0, 10))
+  const [document, setDocument] = useState<File | null>(null)
+  const [lines, setLines] = useState<BonusLine[]>([EMPTY_LINE])
+  const open = useVendorCreditNotes({ vendorId, openOnly: true }, Boolean(vendorId))
+  const { book, busy } = useBookBonus(transaction)
+
+  const notes = (open.data?.notes ?? []).filter((note) => note.remaining_amount === note.total_amount)
+  const chosen = notes.filter((note) => picked.includes(note.id))
+  const state = bonusSubmitState({ vendorId, chosen, lines, number, hasDocument: Boolean(document), amount: transaction.amount })
+  const reason = state ? t(`finance:bankReconciliation.bonus.reasons.${state}`) : null
 
   return (
     <div className="space-y-3">
@@ -169,9 +186,7 @@ function BonusForm({ transaction, onDone }: { transaction: BankTransactionItem; 
           <ExistingNotes
             notes={notes}
             picked={picked}
-            onToggle={(noteId) =>
-              setPicked((current) => (current.includes(noteId) ? current.filter((x) => x !== noteId) : [...current, noteId]))
-            }
+            onToggle={(noteId) => setPicked((current) => toggleId(current, noteId))}
           />
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="space-y-1">
@@ -206,7 +221,9 @@ function BonusForm({ transaction, onDone }: { transaction: BankTransactionItem; 
             className="min-h-11 w-full"
             disabled={Boolean(reason) || busy}
             aria-describedby={disabledReasonDescribedBy(`${id}-reason`, reason)}
-            onClick={() => void submit()}
+            onClick={() =>
+              void book({ vendorId, chosen, lines, number, date, document: document! }).then((done) => (done ? onDone() : undefined))
+            }
           >
             {t('finance:bankReconciliation.bonus.save')}
           </Button>

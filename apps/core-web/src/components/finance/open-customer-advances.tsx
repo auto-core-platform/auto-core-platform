@@ -71,6 +71,18 @@ function AdvanceRow({ advance, payBack }: { advance: CustomerAdvance; payBack: R
   )
 }
 
+function NoAdvances({ failed }: { failed: boolean }) {
+  const { t } = useTranslation('finance')
+  if (failed) {
+    return (
+      <p className="py-2 text-destructive" role="alert">
+        {t('receivables.advances.failed')}
+      </p>
+    )
+  }
+  return <p className="py-2 text-muted-foreground">{t('receivables.advances.empty')}</p>
+}
+
 /** AUT-2925: money received without an invoice is an open item until it is assigned or paid back. */
 export function OpenCustomerAdvances() {
   const { t } = useTranslation('finance')
@@ -98,9 +110,7 @@ export function OpenCustomerAdvances() {
             </ul>
           </details>
         ) : (
-          <p className={isError ? 'py-2 text-destructive' : 'py-2 text-muted-foreground'} role={isError ? 'alert' : undefined}>
-            {isError ? t('receivables.advances.failed') : t('receivables.advances.empty')}
-          </p>
+          <NoAdvances failed={isError} />
         )}
       </CardContent>
     </Card>
