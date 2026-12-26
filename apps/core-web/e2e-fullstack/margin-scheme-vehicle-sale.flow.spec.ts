@@ -46,7 +46,7 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
       .getByRole('combobox', { name: DE_FULLSTACK_VEHICLE_STOCK.purchase.tax.basis })
       .selectOption('DEALER_MARGIN')
 
-    await expect(page.getByText(DE_FULLSTACK_VEHICLE_STOCK.shared.saved)).toBeVisible({
+    await expect(page.getByText(DE_FULLSTACK_VEHICLE_STOCK.shared.saved, { exact: true })).toBeVisible({
       timeout: 30_000,
     })
 

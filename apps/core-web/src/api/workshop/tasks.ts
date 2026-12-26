@@ -4,7 +4,6 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { fetchWithAuth } from '../client'
-import { invoiceKeys } from '../sales'
 import { warrantyPayerOptionsKey } from '../warranty-payer-options'
 import type { CostBearer, WorkshopLineItemType, WorkshopOrder, WorkshopTaskStatus } from '../types'
 import type { components } from '../generated/openapi'
@@ -104,7 +103,7 @@ export const useUpdateWorkshopTask = () => {
         queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
         // AUT-4587: both change who is billed how much.
         queryClient.invalidateQueries({ queryKey: warrantyPayerOptionsKey(variables.orderId) })
-        queryClient.invalidateQueries({ queryKey: invoiceKeys.orderCostBearersOfOrder(variables.orderId) })
+        queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(variables.orderId) })
         return
       }
       if (variables.status === undefined) {

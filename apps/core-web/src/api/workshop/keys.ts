@@ -28,6 +28,8 @@ export const workshopKeys = {
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
+  /** AUT-4587: the prefix of `invoiceKeys.orderCostBearers`; importing `../sales` would pull it into the startup bundle. */
+  orderCostBearers: (orderId: string) => ['invoices', 'order-cost-bearers', orderId] as const,
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
   billingPreview: (id: string, signature: string) =>
     [...workshopKeys.detail(id), 'billing-preview', signature] as const,
