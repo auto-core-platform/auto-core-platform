@@ -14,23 +14,37 @@ type TaxCaseSource = {
   vehicle?: TaxCaseContext['vehicle'];
 };
 
+/**
+ * The whole order decides: labour billed on another invoice of the order still makes it a repair. Only
+ * labour counts, not fees: ACP adds some of them to parts by itself.
+ */
 async function documentKind(
   db: Prisma.TransactionClient,
   tenantId: string,
   invoice: TaxCaseSource,
 ): Promise<TaxCaseDocumentKind> {
   if (invoice.vehicle_sale_id) return 'VEHICLE_SALE';
-  if (!invoice.workshop_order_id) return 'SALES';
-  // The whole order decides: labour billed on another invoice of the order still makes it a repair.
-  const serviceLines = await db.workshopTaskLineItem.count({
-    where: {
-      tenant_id: tenantId,
-      type: { not: WorkshopLineItemType.PART },
-      workshop_task: { workshop_order_id: invoice.workshop_order_id },
-    },
-  });
-  // A repair with parts is one service; parts without fitting are a supply.
-  return serviceLines > 0 ? 'WORKSHOP_SERVICE' : 'WORKSHOP_PARTS';
+  if (invoice.workshop_order_id) {
+    const labourLines = await db.workshopTaskLineItem.count({
+      where: {
+        tenant_id: tenantId,
+        type: WorkshopLineItemType.LABOR,
+        workshop_task: { workshop_order_id: invoice.workshop_order_id },
+      },
+    });
+    return labourLines > 0 ? 'SERVICE' : 'WORKSHOP_PARTS';
+  }
+  if (invoice.sales_order_id) {
+    const labourLines = await db.salesOrderItem.count({
+      where: {
+        tenant_id: tenantId,
+        sales_order_id: invoice.sales_order_id,
+        is_labor: true,
+      },
+    });
+    if (labourLines > 0) return 'SERVICE';
+  }
+  return 'SALES';
 }
 
 export async function loadTaxCaseContext(

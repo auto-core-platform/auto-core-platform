@@ -15,9 +15,9 @@ export const TAX_CASES: readonly InvoiceTaxCase[] = [
   InvoiceTaxCase.THIRD_COUNTRY_SERVICE,
 ];
 
-/** What the document bills: a workshop order with labour is one service, without labour a supply of parts. */
+/** What the document bills: an order with labour is one service; workshop parts without labour are a supply. */
 export type TaxCaseDocumentKind =
-  'SALES' | 'WORKSHOP_SERVICE' | 'WORKSHOP_PARTS' | 'VEHICLE_SALE';
+  'SALES' | 'SERVICE' | 'WORKSHOP_PARTS' | 'VEHICLE_SALE';
 
 export type TaxCaseMissingCondition =
   | 'margin_scheme'
@@ -95,7 +95,7 @@ function isOfferedFor(
   taxCase: InvoiceTaxCase,
   kind: TaxCaseDocumentKind,
 ): boolean {
-  if (kind === 'WORKSHOP_SERVICE') return SERVICE_CASES.includes(taxCase);
+  if (kind === 'SERVICE') return SERVICE_CASES.includes(taxCase);
   if (kind === 'SALES') return true;
   return SUPPLY_CASES.includes(taxCase);
 }

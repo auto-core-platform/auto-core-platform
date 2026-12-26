@@ -85,10 +85,7 @@ describe('invoice tax cases (AUT-3330)', () => {
 
   it('keeps a workshop order with labour a service and parts only a supply', () => {
     expect(
-      missingTaxCaseConditions(
-        'IC_SUPPLY',
-        context({ kind: 'WORKSHOP_SERVICE' }),
-      ),
+      missingTaxCaseConditions('IC_SUPPLY', context({ kind: 'SERVICE' })),
     ).toEqual(['document_kind']);
     expect(
       missingTaxCaseConditions(

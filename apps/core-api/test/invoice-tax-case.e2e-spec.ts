@@ -279,13 +279,13 @@ describe('Invoice tax case (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
-  async function draftInvoice(customerId: string) {
+  async function draftInvoice(customerId: string, extraItems?: object[]) {
     const order = await request(http())
       .post('/api/sales-orders')
       .set('Authorization', auth())
       .send({
         customer_id: customerId,
-        items: [
+        items: extraItems ?? [
           {
             catalog_item_id: catalogItemId,
             description: 'Brake Pad',
@@ -546,11 +546,13 @@ describe('Invoice tax case (e2e)', () => {
   });
 
   it.each([
-    ['a repair with parts', true, 'REVERSE_CHARGE', 200],
-    ['parts without fitting', false, 'REVERSE_CHARGE', 422],
-  ])(
-    'decides %s on a workshop draft from the order',
-    async (_name, withLabour, taxCase, status) => {
+    ['a repair with parts', 'LABOR', 'REVERSE_CHARGE', 200],
+    ['parts without fitting', null, 'REVERSE_CHARGE', 422],
+    ['parts with a fee', 'FEE', 'REVERSE_CHARGE', 422],
+    ['parts with a fee', 'FEE', 'IC_SUPPLY', 200],
+  ] as const)(
+    'decides %s on a workshop draft from the order (%s, %s)',
+    async (_name, extraLine, taxCase, status) => {
       const vehicle = await tenantPrisma.vehicle.create({
         data: {
           tenant_id: tenant.tenantId,
@@ -575,7 +577,7 @@ describe('Invoice tax case (e2e)', () => {
         title: 'Brakes',
       }).expect(201);
       const taskUrl = `/api/workshop/orders/${order.body.id}/tasks/${task.body.id}`;
-      const line = (type: 'PART' | 'LABOR') => ({
+      const line = (type: 'PART' | 'LABOR' | 'FEE') => ({
         type,
         itemNo: `A-${type}`,
         description: type,
@@ -584,7 +586,7 @@ describe('Invoice tax case (e2e)', () => {
       });
       await patch(`${taskUrl}/line-items`, {
         expectedLineItemsVersion: 0,
-        items: [line('PART'), ...(withLabour ? [line('LABOR')] : [])],
+        items: [line('PART'), ...(extraLine ? [line(extraLine)] : [])],
       }).expect(200);
       await patch(taskUrl, {
         status: 'DONE',
@@ -608,6 +610,26 @@ describe('Invoice tax case (e2e)', () => {
       ).toEqual([0, 0]);
     },
   );
+
+  it('treats a sales order with a labour line as a service', async () => {
+    const id = await draftInvoice(customers.euCompany, [
+      {
+        description: 'Fitting',
+        quantity: 1,
+        unit_price: 100,
+        tax_rate: 20,
+        is_labor: true,
+      },
+    ]);
+    const view = await request(http())
+      .get(`/api/invoices/${id}/tax-case`)
+      .set('Authorization', auth())
+      .expect(200);
+    expect(view.body.suggestion).toBe('REVERSE_CHARGE');
+    await setTaxCase(id, confirmed('IC_SUPPLY')).expect(422);
+    await setTaxCase(id, confirmed('REVERSE_CHARGE')).expect(200);
+    await finalize(id).expect(200);
+  });
 
   it('denies the recapitulative statement and tax case changes to a technician', async () => {
     const technician = await createMemberBearer(
