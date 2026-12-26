@@ -996,7 +996,7 @@
       "noPart": "No matching part",
       "removePart": "Remove {{name}}",
       "quantity": "Quantity",
-      "price": "Net cost (if known)",
+      "price": "Net cost, optional",
       "submit": "Book goods",
       "booked": "Booked: {{number}}",
       "failed": "Goods could not be booked",

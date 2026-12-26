@@ -119,7 +119,7 @@ describe('DirectReceiptPage', () => {
     expect(submitButton()).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Menge oder Preis prüfen')
     fireEvent.change(screen.getByLabelText(/^Menge/), { target: { value: '2' } })
-    fireEvent.change(screen.getByLabelText('EK netto (falls bekannt)'), { target: { value: '9,50' } })
+    fireEvent.change(screen.getByLabelText('EK netto, optional'), { target: { value: '9,50' } })
     fireEvent.click(submitButton())
     expect(bookedLines().lines).toEqual([{ catalogItemId: 'part-1', quantity: 2, unitCost: 9.5, purchaseOrderItemId: undefined }])
   })

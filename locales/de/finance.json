@@ -996,7 +996,7 @@
       "noPart": "Kein passendes Teil",
       "removePart": "{{name}} entfernen",
       "quantity": "Menge",
-      "price": "EK netto (falls bekannt)",
+      "price": "EK netto, optional",
       "submit": "Ware buchen",
       "booked": "Gebucht: {{number}}",
       "failed": "Ware konnte nicht gebucht werden",
