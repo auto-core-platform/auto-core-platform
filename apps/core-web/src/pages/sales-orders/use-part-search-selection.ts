@@ -4,6 +4,7 @@ import { useCommandFirstHit } from '@/components/ui/use-search-hits'
 import { compactSearchText } from '@/lib/search-normalize'
 
 export const FREE_LINE = 'free-line'
+export const LABOR_LINE = 'labor-line'
 
 /** 0: the typed number as written, 1: the same without separators ("OF1025" for "OF-1025"), 2: any other hit. */
 function skuRank(hit: InventoryItem, query: string): number {
@@ -49,7 +50,7 @@ export function usePartSearchSelection({
   const hits = exactFirst(found ?? [], query)
   const freeLineOffered = Boolean(found) || failed
   const firstHit = useCommandFirstHit(
-    [...hits.map((hit) => hit.id), FREE_LINE],
+    [...hits.map((hit) => hit.id), FREE_LINE, LABOR_LINE],
     Boolean(found) || (failed && arrowed),
   )
 
@@ -77,7 +78,11 @@ export function usePartSearchSelection({
       disablePointerSelection: true,
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         firstHit.onKeyDown(event)
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') setArrowed(true)
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          // After a failed search nothing is marked: the first arrow key marks the free line, not the entry after it.
+          if (failed && !arrowed) event.preventDefault()
+          setArrowed(true)
+        }
         const early = event.key === 'Enter' && !event.nativeEvent.isComposing && !freeLineOffered
         // An empty field names no part.
         if (early && query.trim()) setWaitingFor(query)

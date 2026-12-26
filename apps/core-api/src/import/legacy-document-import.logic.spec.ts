@@ -286,3 +286,39 @@ describe('legacy line normalization', () => {
     expect(fields(line(override))).toContain(field);
   });
 });
+
+describe('legacy document due date (AUT-4370)', () => {
+  const withColumn = (overrides: Record<string, string>) =>
+    normalizeLegacyDocumentRow(
+      legacyDocRecord(overrides),
+      { ...LEGACY_DOC_MAPPING, due_date: 'due_date' },
+      {},
+    );
+
+  it.each(['INVOICE', 'CREDIT_MEMO'])('takes the due date of %s', (type) => {
+    const result = withColumn({ doc_type: type, due_date: '2026-10-14' });
+    expect(result.issues).toEqual([]);
+    expect(result.row?.due_date).toBe('2026-10-14');
+  });
+
+  it('leaves an empty cell and a file without the column without a date', () => {
+    expect(withColumn({ due_date: '' }).row?.due_date).toBeNull();
+    const without = doc();
+    expect(without.issues).toEqual([]);
+    expect(without.row?.due_date).toBeNull();
+  });
+
+  it.each(['14.10.2026', '2026-02-30', 'soon'])(
+    'rejects %s, which is not a date',
+    (due_date) => {
+      expect(fields(withColumn({ due_date }))).toEqual(['due_date']);
+    },
+  );
+
+  it('rejects a due date on a document that is no invoice or credit memo', () => {
+    expect(
+      fields(withColumn({ doc_type: 'QUOTE', due_date: '2026-10-14' })),
+    ).toEqual(['due_date']);
+    expect(withColumn({ doc_type: 'QUOTE', due_date: '' }).issues).toEqual([]);
+  });
+});

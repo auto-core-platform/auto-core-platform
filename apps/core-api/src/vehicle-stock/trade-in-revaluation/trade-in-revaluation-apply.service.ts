@@ -3,6 +3,7 @@ import {
   Injectable,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { splitTradeInValue } from '../trade-in-actual-value.js';
 import {
   AuditLogAction,
   Prisma,
@@ -162,18 +163,19 @@ export class TradeInRevaluationApplyService {
         status: purchase.status,
         purchase_price: proposal.old_value,
       },
-      data: { purchase_price: proposal.new_value },
+      data: {
+        purchase_price: proposal.new_value,
+        // AUT-4240: at or below the actual value the new amount is the value; the field follows it again.
+        ...(purchase.trade_in_actual_value?.gte(proposal.new_value)
+          ? { trade_in_actual_value: null }
+          : {}),
+      },
     });
     if (changed.count !== 1) throw staleError();
 
     const stockBooked = purchase.status === VehiclePurchaseStatus.RECEIVED;
     if (stockBooked) {
-      await this.correctStock(
-        tx,
-        scope.tenantId,
-        purchase,
-        proposal.new_value.sub(proposal.old_value),
-      );
+      await this.correctStock(tx, scope.tenantId, purchase, proposal);
     }
     const invoiced = sale.status === VehicleSaleStatus.INVOICED;
     if (invoiced) {
@@ -210,19 +212,38 @@ export class TradeInRevaluationApplyService {
     tx: Tx,
     tenantId: string,
     purchase: Purchase,
-    delta: Prisma.Decimal,
+    change: { old_value: Prisma.Decimal; new_value: Prisma.Decimal },
   ): Promise<void> {
     const vehicle = purchase.vehicle!;
-    await this.ledger.append(
-      {
-        vehicleId: vehicle.id,
-        entryType: VehicleLedgerEntryType.PURCHASE,
-        amount: delta,
-        vehiclePurchaseId: purchase.id,
-        notes: 'Trade-in value agreed anew (AUT-4602)',
-      },
-      tx,
+    const delta = change.new_value.sub(change.old_value);
+    // AUT-4240: the purchase price for the margin VAT falls only below the actual value.
+    const before = splitTradeInValue(
+      change.old_value,
+      purchase.trade_in_actual_value,
     );
+    const after = splitTradeInValue(
+      change.new_value,
+      purchase.trade_in_actual_value,
+    );
+    const rows = [
+      [VehicleLedgerEntryType.PURCHASE, after.taxPrice.sub(before.taxPrice)],
+      [VehicleLedgerEntryType.ADJUSTMENT, after.excess.sub(before.excess)],
+    ] as const;
+    for (const [entryType, amount] of rows) {
+      if (amount.isZero()) continue;
+      await this.ledger.append(
+        {
+          vehicleId: vehicle.id,
+          entryType,
+          amount,
+          vehiclePurchaseId: purchase.id,
+          // The increment below moves the stock cost once, for both rows.
+          keepStockCost: true,
+          notes: 'Trade-in value agreed anew (AUT-4602)',
+        },
+        tx,
+      );
+    }
     await tx.vehicle.updateMany({
       where: {
         id: vehicle.id,

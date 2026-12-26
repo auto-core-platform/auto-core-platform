@@ -30,6 +30,18 @@ export class UpsertVehicleSaleTradeInDto {
   @MaxVehiclePrice()
   allowance!: number;
 
+  @ApiPropertyOptional({
+    description:
+      'AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE.',
+    minimum: 0.01,
+  })
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @MaxVehiclePrice()
+  actual_value?: number;
+
   @ApiProperty({ description: 'VIN of the trade-in vehicle (17 characters).' })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,

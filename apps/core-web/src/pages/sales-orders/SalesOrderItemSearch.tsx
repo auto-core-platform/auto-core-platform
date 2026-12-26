@@ -14,7 +14,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatCurrency } from '@/lib/utils'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
-import { FREE_LINE, usePartSearchSelection } from './use-part-search-selection'
+import { FREE_LINE, LABOR_LINE, usePartSearchSelection } from './use-part-search-selection'
 
 /** Default bin, else the bin with the most stock (only for hits that have stock). */
 function pickLocation(item: { default_location?: string | null; warehouse_location?: string | null; quantity_available: number }) {
@@ -33,10 +33,13 @@ export function SalesOrderItemSearch({
   orderId,
   onPick,
   onPickFree,
+  onPickLabor,
 }: {
   orderId?: string
   onPick: (item: InventoryItem) => void
   onPickFree: (description: string) => void
+  /** AUT-4369: a labor line with the typed text as description. */
+  onPickLabor: (description: string) => void
 }) {
   const { t } = useTranslation('sales')
   const [open, setOpen] = useState(false)
@@ -50,6 +53,11 @@ export function SalesOrderItemSearch({
   const changeOpen = (next: boolean) => {
     setOpen(next)
     if (!next) selection.reset()
+  }
+  const pickTyped = (add: (description: string) => void) => {
+    add(query.trim())
+    changeOpen(false)
+    setQuery('')
   }
   const status = inventory ? 'noParts' : isError ? 'partSearchFailed' : 'searchingParts'
 
@@ -105,16 +113,20 @@ export function SalesOrderItemSearch({
                 <CommandItem
                   value={FREE_LINE}
                   className="min-h-11 cursor-pointer"
-                  onSelect={() => {
-                    onPickFree(query.trim())
-                    changeOpen(false)
-                    setQuery('')
-                  }}
+                  onSelect={() => pickTyped(onPickFree)}
                 >
                   <Plus className="mr-2 h-4 w-4" />
                   {query.trim()
                     ? t('orders.create.freeLineNamed', { text: query.trim() })
                     : t('orders.create.freeLine')}
+                </CommandItem>
+                <CommandItem
+                  value={LABOR_LINE}
+                  className="min-h-11 cursor-pointer"
+                  onSelect={() => pickTyped(onPickLabor)}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('orders.create.laborLine')}
                 </CommandItem>
               </CommandGroup>
             ) : null}

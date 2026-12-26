@@ -339,14 +339,16 @@ export function useAddPOItems() {
     mutationFn: async ({
       orderId,
       items,
+      confirmOtherBrands,
     }: {
       orderId: string;
       items: { catalogItemId: string; quantity: number; unitCost?: number }[];
+      confirmOtherBrands?: boolean;
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/items`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ items, confirmOtherBrands }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.addItemsFailed"));

@@ -54,14 +54,14 @@ test.describe('Vendor detail header (AUT-1846)', () => {
     })
   }
 
-  test('1280px DE: vendor without account number, brands and open items has no header line', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
+  test('375px DE: WHEN no brands are assigned THEN the header says so (AUT-4351)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 900 })
     await mockVendor(page, { bare: true })
     await page.goto(`/vendors/${VENDOR_ID}`)
     await expect(page.getByRole('heading', { name: 'Bosch Parts Direct' })).toBeVisible()
-    await expect(page.getByTestId('vendor-header-summary')).toHaveCount(0)
+    await expect(page.getByTestId('vendor-header-summary')).toHaveText(deFinance.vendors.detail.header.noBrands)
     await expect(page.getByText('c2447829')).toHaveCount(0)
-    await testInfo.attach('vendor-header-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach('vendor-header-no-brands-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const width of [375, 1280]) {

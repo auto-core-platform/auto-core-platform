@@ -6988,6 +6988,14 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_TRADE_IN_ACTUAL_VALUE_CAR_SOLD": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_TRADE_IN_CAR_SOLD": {
       "public": true,
       "params": []
@@ -7001,6 +7009,10 @@
       "params": []
     },
     "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT": {
       "public": true,
       "params": []
     },
