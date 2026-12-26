@@ -465,6 +465,56 @@
     "de": "Die Zahlung ist bereits storniert.",
     "public": true
   },
+  "VEHICLE_ORDER_ALREADY_SIGNED": {
+    "en": "The order is signed. Change it with a reason first.",
+    "de": "Die Bestellung ist unterschrieben. Zuerst mit Begründung ändern.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CUSTOMER_ERASED": {
+    "en": "This customer was erased.",
+    "de": "Dieser Kunde wurde gelöscht.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CUSTOMER_MISSING": {
+    "en": "The order has no customer.",
+    "de": "Die Bestellung hat keinen Kunden.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CUSTOMER_SET": {
+    "en": "The order belongs to another customer. Record the withdrawal first.",
+    "de": "Die Bestellung gehört einem anderen Kunden. Zuerst den Rücktritt erfassen.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DEPOSIT_UNCHECKED": {
+    "en": "Check the noted deposit first.",
+    "de": "Bitte zuerst die notierte Anzahlung prüfen.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DOCUMENT_NOT_PDF": {
+    "en": "The signed order must be a PDF.",
+    "de": "Die unterschriebene Bestellung muss ein PDF sein.",
+    "public": true
+  },
+  "VEHICLE_ORDER_NOT_SIGNED": {
+    "en": "The order is not signed.",
+    "de": "Die Bestellung ist nicht unterschrieben.",
+    "public": true
+  },
+  "VEHICLE_ORDER_PRICE_REQUIRED": {
+    "en": "A customer order needs the agreed price.",
+    "de": "Eine Kundenbestellung braucht den vereinbarten Preis.",
+    "public": true
+  },
+  "VEHICLE_ORDER_SIGNED_LOCKED": {
+    "en": "The order is signed. Change it with a reason first.",
+    "de": "Die Bestellung ist unterschrieben. Zuerst mit Begründung ändern.",
+    "public": true
+  },
+  "VEHICLE_ORDER_SIGNING_DATE_IN_FUTURE": {
+    "en": "The signing date must not be in the future.",
+    "de": "Das Unterschriftsdatum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
   "VEHICLE_ORDER_CHANGED": {
     "en": "The order was changed in the meantime. Please reload.",
     "de": "Die Bestellung wurde inzwischen geändert. Bitte neu laden.",

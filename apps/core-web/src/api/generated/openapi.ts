@@ -6593,6 +6593,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-orders/{id}/customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleOrderController_setCustomer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_uploadDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleOrderController_downloadDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-orders/{id}/copy": {
         parameters: {
             query?: never;
@@ -18775,7 +18855,7 @@ export interface components {
         };
         ErasureBlockerItemDto: {
             /** @enum {string} */
-            category: "OPEN_INVOICE" | "OPEN_LEGACY_ITEM" | "OPEN_CREDIT" | "OPEN_WORKSHOP_ORDER" | "OPEN_SALES_ORDER" | "OPEN_WARRANTY_CLAIM" | "STORED_TYRE_SET" | "LOANER_OUT" | "OPEN_LOANER_FEE";
+            category: "OPEN_INVOICE" | "OPEN_LEGACY_ITEM" | "OPEN_CREDIT" | "OPEN_WORKSHOP_ORDER" | "OPEN_SALES_ORDER" | "OPEN_WARRANTY_CLAIM" | "OPEN_VEHICLE_ORDER" | "STORED_TYRE_SET" | "LOANER_OUT" | "OPEN_LOANER_FEE";
             id: string;
             reference: string;
             amount: string | null;
@@ -24398,6 +24478,8 @@ export interface components {
             color: string | null;
             vendor_name: string | null;
             supplier_order_number: string | null;
+            /** @description Empty for a stock order. */
+            customer_name: string | null;
             /** Format: date */
             promised_date: string | null;
             /** Format: date */
@@ -24415,6 +24497,29 @@ export interface components {
         VehicleOrderListDto: {
             data: components["schemas"]["VehicleOrderRowDto"][];
             meta: components["schemas"]["VehicleOrderListMetaDto"];
+        };
+        VehicleOrderDocumentDto: {
+            id: string;
+            version: number;
+            /** Format: date */
+            signed_on: string;
+            size_bytes: number;
+            /** @description Who signed this version. */
+            customer_name: string;
+            user_name: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        VehicleOrderCustomerChangeDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "ASSIGNED" | "WITHDRAWN" | "CANCELLED" | "REOPENED";
+            customer_id: string;
+            customer_name: string;
+            reason: string | null;
+            user_name: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         VehicleOrderOptionResponseDto: {
             id: string;
@@ -24448,6 +24553,8 @@ export interface components {
             color: string | null;
             vendor_name: string | null;
             supplier_order_number: string | null;
+            /** @description Empty for a stock order. */
+            customer_name: string | null;
             /** Format: date */
             promised_date: string | null;
             /** Format: date */
@@ -24456,6 +24563,16 @@ export interface components {
             overdue: ("PROMISED" | "EXPECTED")[];
             /** @description The expected date is after the promised one. */
             at_risk: boolean;
+            customer_id: string | null;
+            agreed_price_gross: string | null;
+            seller_employee_id: string | null;
+            /** Format: date */
+            contract_date: string | null;
+            deposit_note: string | null;
+            /** @enum {string} */
+            signature_state: "NONE" | "SIGNED" | "REOPENED";
+            documents: components["schemas"]["VehicleOrderDocumentDto"][];
+            customer_changes: components["schemas"]["VehicleOrderCustomerChangeDto"][];
             interior: string | null;
             model_year: number | null;
             /** @enum {string} */
@@ -24523,6 +24640,15 @@ export interface components {
         };
         CancelVehicleOrderDto: {
             reason: string;
+            /** @description Required when a deposit is noted on the order. */
+            deposit_checked?: boolean;
+        };
+        SetVehicleOrderCustomerDto: {
+            customer_id: string;
+            /** @description Required for a customer order. */
+            agreed_price_gross: number;
+            seller_employee_id?: string | null;
+            deposit_note?: string | null;
         };
         PurchaseContractTextDto: {
             version: string;
@@ -45900,6 +46026,7 @@ export interface operations {
     VehicleOrderController_findAll: {
         parameters: {
             query?: {
+                kind?: "customer" | "stock";
                 limit?: number;
                 page?: number;
                 search?: string;
@@ -46057,6 +46184,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_setCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehicleOrderCustomerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_reopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_uploadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Signed order as PDF, at most 10 MB
+                     */
+                    file: string;
+                    /** Format: date */
+                    signed_on: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_downloadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
