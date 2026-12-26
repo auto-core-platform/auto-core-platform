@@ -3992,6 +3992,46 @@
       "public": true,
       "params": []
     },
+    "ORDER_FILE_ALREADY_DOWNLOADED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_LINES_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_NOT_DOWNLOADED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_SETTING_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_SHORT_NUMBERS_USED_UP": {
+      "public": true,
+      "params": []
+    },
     "OUTCOME_UNAVAILABLE": {
       "public": true,
       "params": []

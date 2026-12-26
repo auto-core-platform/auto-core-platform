@@ -1152,6 +1152,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/order-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order files of a purchase order per supplier setting */
+        get: operations["OrderFileController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/order-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["OrderFileController_setOrderType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/{settingId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download one order file; the download is stored */
+        post: operations["OrderFileController_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/{settingId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the upload; the order is sent once all files are */
+        post: operations["OrderFileController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_listFormats"];
+        put?: never;
+        post: operations["OrderSetupController_createFormat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/formats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["OrderSetupController_updateFormat"];
+        post?: never;
+        delete: operations["OrderSetupController_removeFormat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderSetupController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/preview-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_previewOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/vendors/{vendorId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_listSettings"];
+        put: operations["OrderSetupController_saveSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/vendors/{vendorId}/settings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["OrderSetupController_removeSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -14898,6 +15061,160 @@ export interface components {
             purchaseInvoiceId: string;
             /** @description Amount of the credit to set against the bill. */
             amount: number;
+        };
+        OrderFileLineDto: {
+            lineNumber: number;
+            partNumber: string;
+            quantity: string;
+            description: string;
+        };
+        OrderFileIssueDto: {
+            line: number;
+            /** @enum {string} */
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
+            code: string;
+        };
+        OrderFileGroupDto: {
+            settingId: string;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            brandNames: string[];
+            formatName: string | null;
+            portalUrl: string | null;
+            lines: components["schemas"]["OrderFileLineDto"][];
+            issues: components["schemas"]["OrderFileIssueDto"][];
+            downloadCount: number;
+            /** @description The file of this setting was never downloaded. */
+            needsDownload: boolean;
+            /** @description Some of these lines were already ordered. */
+            alreadyOrdered: boolean;
+            /** Format: date-time */
+            uploadedAt: string | null;
+            portalOrderNumber: string | null;
+            /** @description Changed since it was uploaded. */
+            changed: boolean;
+        };
+        OrderFilesResponseDto: {
+            /** @description true: the order is confirmed file by file, not by send / mark as sent. */
+            perFile: boolean;
+            orderType: string | null;
+            orderTypes: string[];
+            backOrderAllowed: boolean;
+            /** @description A file of this order names the back order. */
+            asksBackOrder: boolean;
+            /** @description Brands without a setting; an empty string stands for lines without a brand. */
+            missingBrands: string[];
+            notAtSupplier: boolean;
+            files: components["schemas"]["OrderFileGroupDto"][];
+        };
+        SetOrderTypeDto: {
+            orderType?: string | null;
+            backOrderAllowed?: boolean;
+        };
+        DownloadOrderFileDto: {
+            /** @description Required once the file was downloaded before. */
+            acknowledgeRepeat?: boolean;
+        };
+        ConfirmOrderUploadDto: {
+            portalOrderNumber?: string | null;
+        };
+        OrderFileColumnDto: {
+            /** @enum {string} */
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
+            text?: string;
+            header?: string;
+            length?: number;
+            /** @enum {string} */
+            pad?: "none" | "left" | "right";
+            /** @description One character, not = + - @. */
+            padChar?: string;
+            /** @enum {string} */
+            decimalSeparator?: "." | ",";
+            stripSeparators?: boolean;
+            /** @enum {string} */
+            dateFormat?: "DD.MM.YYYY" | "YYYY-MM-DD" | "YYYYMMDD";
+            factor?: number;
+            dropBrandPrefix?: boolean;
+            yesText?: string;
+            noText?: string;
+        };
+        OrderFileSpecDto: {
+            /** @enum {string} */
+            fileType: "CSV" | "FIXED";
+            /** @enum {string} */
+            delimiter: ";" | "," | "|" | "\t";
+            /** @enum {string} */
+            charset: "utf-8" | "utf-8-bom" | "windows-1252" | "iso-8859-1";
+            /** @enum {string} */
+            lineEnd: "CRLF" | "LF";
+            header: boolean;
+            wholeQuantities: boolean;
+            columns: components["schemas"]["OrderFileColumnDto"][];
+            headerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            trailerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            /** @description Placeholders {order} {brand} {customer} {date} {counter} {short}. */
+            fileName?: string;
+            /** @description Empty companion file; also knows {name}. */
+            signalFile?: string;
+        };
+        OrderFormatResponseDto: {
+            id: string;
+            name: string;
+            kind: string;
+            spec: components["schemas"]["OrderFileSpecDto"];
+        };
+        SaveOrderFormatDto: {
+            name: string;
+            spec: components["schemas"]["OrderFileSpecDto"];
+        };
+        PreviewOrderFormatDto: {
+            spec: components["schemas"]["OrderFileSpecDto"];
+            purchaseOrderId: string;
+        };
+        OrderPreviewResponseDto: {
+            content: string;
+            issues: components["schemas"]["OrderFileIssueDto"][];
+        };
+        OrderPreviewSourceDto: {
+            id: string;
+            orderNumber: string;
+        };
+        OrderTypeResponseDto: {
+            name: string;
+            code: string;
+            formatId?: string | null;
+        };
+        OrderSettingResponseDto: {
+            id: string;
+            brandId: number | null;
+            brandName: string | null;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            formatId: string | null;
+            portalUrl: string | null;
+            customerNumber: string | null;
+            orderTypes: components["schemas"]["OrderTypeResponseDto"][];
+            brandPrefix: string | null;
+            shortNumberFrom: number | null;
+            shortNumberTo: number | null;
+        };
+        OrderTypeDto: {
+            name: string;
+            code: string;
+            formatId?: string | null;
+        };
+        SaveOrderSettingDto: {
+            /** @description null or missing: the default of the supplier. */
+            brandId?: number | null;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            formatId?: string | null;
+            portalUrl?: string | null;
+            customerNumber?: string | null;
+            orderTypes: components["schemas"]["OrderTypeDto"][];
+            brandPrefix?: string | null;
+            shortNumberFrom?: number | null;
+            shortNumberTo?: number | null;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -33680,6 +33997,300 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
                 };
+            };
+        };
+    };
+    OrderFileController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderFileController_setOrderType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOrderTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderFileController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                settingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadOrderFileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    OrderFileController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                settingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOrderUploadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_listFormats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_createFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_updateFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_removeFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrderSetupController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPreviewResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_previewOrders: {
+        parameters: {
+            query: {
+                vendorId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPreviewSourceDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_listSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSettingResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_saveSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderSettingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSettingResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_removeSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

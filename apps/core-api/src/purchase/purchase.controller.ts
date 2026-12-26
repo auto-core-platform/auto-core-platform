@@ -50,6 +50,7 @@ import { PurchaseOrderHistoryQueryDto } from './dto/purchase-order-history-query
 import { PurchaseOrderHistoryResponseDto } from './dto/purchase-order-history-response.dto.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { OrderFileService } from './order-file/order-file.service.js';
 import { CancelPurchaseOrderDto } from './dto/cancel-purchase-order.dto.js';
 import { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
 import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
@@ -68,6 +69,7 @@ export class PurchaseController {
     private readonly dispatch: PurchaseOrderDispatchService,
     private readonly purchaseOrderHistory: PurchaseOrderHistoryService,
     private readonly receiptReversal: PurchaseReceiptReversalService,
+    private readonly orderFiles: OrderFileService,
   ) {}
 
   @Post()
@@ -143,7 +145,8 @@ export class PurchaseController {
   @Post(':id/mark-as-sent')
   @HttpCode(200)
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
-  markAsSent(@Param('id') id: string) {
+  async markAsSent(@Param('id') id: string) {
+    await this.orderFiles.assertClassicSendAllowed(id);
     return this.purchaseService.markAsSent(id);
   }
 
@@ -166,10 +169,11 @@ export class PurchaseController {
     summary: 'E-mail the purchase order PDF to the vendor and mark it sent',
   })
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
-  send(
+  async send(
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: SendPurchaseOrderDto,
   ) {
+    await this.orderFiles.assertClassicSendAllowed(id);
     return this.dispatch.send(id, dto);
   }
 
