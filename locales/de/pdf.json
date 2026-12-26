@@ -65,7 +65,7 @@
     "mileageLabel": "Kilometerstand",
     "firstRegistrationLabel": "Erstzulassung",
     "partNumberLabel": "Art.-Nr.",
-    "units": {"pcs": "Stk.", "l": "l", "h": "Std.", "m": "m", "kg": "kg", "set": "Set"},
+    "units": {"pcs": "Stk.", "l": "l", "h": "Std.", "m": "m", "kg": "kg", "set": "Satz"},
     "descriptionHeader": "Beschreibung",
     "quantityHeader": "Menge",
     "unitPriceHeader": "Einzelpreis",

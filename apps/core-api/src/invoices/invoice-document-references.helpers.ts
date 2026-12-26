@@ -1,4 +1,9 @@
-import { WorkshopLineItemType, type Prisma } from '@prisma/client';
+import {
+  CostBearer,
+  VehicleSaleLineType,
+  WorkshopLineItemType,
+  type Prisma,
+} from '@prisma/client';
 
 /**
  * AUT-4423: what lets a customer match the document to the work (order, mileage, units, part
@@ -103,28 +108,115 @@ export async function loadInvoiceDocumentReferences(
   return order?.order_number ? { order_number: order.order_number } : {};
 }
 
+type ReferenceArticle = { sku?: string | null; unit?: string | null };
+
 type LineReferenceSource = {
-  catalogItem: { sku?: string | null; unit?: string | null } | null;
+  catalogItem: ReferenceArticle | null;
   workshopLineType: WorkshopLineItemType | null;
   workshopItemNo: string | null;
-  vehicleSale: boolean;
+  workshopDescription: string | null;
+  /** Set on vehicle sale invoices only. */
+  saleLineType: VehicleSaleLineType | null;
   shopSupplies: boolean;
+  /** A goodwill split booked the line as "1 x amount", so its unit no longer fits. */
+  quantityReplaced: boolean;
 };
 
+/** See `splitGoodwillLine`: an amount that does not divide to the cent becomes quantity 1. */
+export function isQuantityReplacedByGoodwillSplit(
+  billedQuantity: Prisma.Decimal,
+  line: {
+    quantity: Prisma.Decimal;
+    cost_bearer: CostBearer | null;
+    workshop_task: { cost_bearer: CostBearer | null };
+  },
+): boolean {
+  const bearer = line.cost_bearer ?? line.workshop_task.cost_bearer;
+  return (
+    bearer === CostBearer.GOODWILL &&
+    billedQuantity.eq(1) &&
+    !line.quantity.eq(1)
+  );
+}
+
+export type SaleLineReference = {
+  saleLineType: VehicleSaleLineType;
+  catalogItem: ReferenceArticle | null;
+};
+
+const SOLD_CAR: SaleLineReference = {
+  saleLineType: VehicleSaleLineType.VEHICLE,
+  catalogItem: null,
+};
+
+/**
+ * The sale line behind each invoice item of a vehicle sale, by item position: the invoice items do
+ * not link their article. A sale without further lines invoices the car alone.
+ */
+export async function loadSaleLineReferences(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  saleId: string | null,
+): Promise<(position: number) => SaleLineReference | null> {
+  if (!saleId) return () => null;
+  const lines = await tx.vehicleSaleLine.findMany({
+    where: { tenant_id: tenantId, vehicle_sale_id: saleId },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    select: {
+      line_type: true,
+      catalog_item: { select: { sku: true, unit: true } },
+    },
+  });
+  // A discount is part of its target's item, not an item of its own.
+  const items = lines.filter(
+    (line) => line.line_type !== VehicleSaleLineType.DISCOUNT,
+  );
+  if (items.every((line) => line.line_type === VehicleSaleLineType.VEHICLE)) {
+    return () => SOLD_CAR;
+  }
+  return (position) => {
+    const line = items[position];
+    return line
+      ? { saleLineType: line.line_type, catalogItem: line.catalog_item }
+      : null;
+  };
+}
+
 function lineUnit(source: LineReferenceSource): string | undefined {
+  if (source.quantityReplaced) return undefined;
   if (source.workshopLineType === WorkshopLineItemType.LABOR) return 'h';
   // Fees and shop supplies are flat amounts.
   if (source.workshopLineType === WorkshopLineItemType.FEE) return undefined;
   if (source.shopSupplies) return undefined;
-  return source.catalogItem?.unit ?? (source.vehicleSale ? 'pcs' : undefined);
+  if (source.saleLineType === VehicleSaleLineType.VEHICLE) return 'pcs';
+  // Fitting, transfer and other sale lines carry no unit.
+  if (
+    source.saleLineType &&
+    source.saleLineType !== VehicleSaleLineType.ACCESSORY
+  ) {
+    return undefined;
+  }
+  return source.catalogItem?.unit ?? undefined;
+}
+
+/** The editor stores a typed part's text as number and description alike; that is no number. */
+function typedPartNumber({
+  workshopItemNo,
+  workshopDescription,
+}: LineReferenceSource): string | undefined {
+  const typed = workshopItemNo?.trim();
+  if (!typed || PLACEHOLDER_ITEM_NOS.has(typed)) return undefined;
+  return typed.toLowerCase() === workshopDescription?.trim().toLowerCase()
+    ? undefined
+    : typed;
 }
 
 function linePartNumber(source: LineReferenceSource): string | undefined {
   const type = source.workshopLineType;
   if (type && type !== WorkshopLineItemType.PART) return undefined;
-  const typed = source.workshopItemNo?.trim();
-  if (typed && !PLACEHOLDER_ITEM_NOS.has(typed)) return typed;
-  return source.catalogItem?.sku?.trim() || undefined;
+  return (
+    typedPartNumber(source) ?? (source.catalogItem?.sku?.trim() || undefined)
+  );
 }
 
 export function invoiceLineReferences(

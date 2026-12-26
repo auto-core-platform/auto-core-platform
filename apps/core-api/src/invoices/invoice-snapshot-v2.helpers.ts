@@ -43,7 +43,10 @@ import {
 } from './invoice-snapshot-v2.js';
 import {
   invoiceLineReferences,
+  isQuantityReplacedByGoodwillSplit,
+  loadSaleLineReferences,
   type InvoiceLineReferences,
+  type SaleLineReference,
 } from './invoice-document-references.helpers.js';
 import type { ResolvedInvoiceOwnership } from './invoice-ownership.resolver.js';
 import {
@@ -885,7 +888,15 @@ export async function loadLineCategorySources(
     workshopLineIds.length > 0
       ? await tx.workshopTaskLineItem.findMany({
           where: { tenant_id: tenantId, id: { in: workshopLineIds } },
-          select: { id: true, type: true, item_no: true },
+          select: {
+            id: true,
+            type: true,
+            item_no: true,
+            description: true,
+            quantity: true,
+            cost_bearer: true,
+            workshop_task: { select: { cost_bearer: true } },
+          },
         })
       : [];
   const workshopLineById = new Map(
@@ -899,9 +910,33 @@ export async function loadLineCategorySources(
     workshopLineType: item.workshop_task_line_item_id
       ? (workshopLineById.get(item.workshop_task_line_item_id)?.type ?? null)
       : null,
-    workshopItemNo: item.workshop_task_line_item_id
-      ? (workshopLineById.get(item.workshop_task_line_item_id)?.item_no ?? null)
+    workshopLine: item.workshop_task_line_item_id
+      ? (workshopLineById.get(item.workshop_task_line_item_id) ?? null)
       : null,
+  });
+}
+
+type LineSources = ReturnType<
+  Awaited<ReturnType<typeof loadLineCategorySources>>
+>;
+
+/** AUT-4423: unit and part number of one invoice item. */
+function itemReferences(
+  item: InvoiceItem,
+  sources: LineSources,
+  saleLine: SaleLineReference | null,
+): InvoiceLineReferences {
+  const line = sources.workshopLine;
+  return invoiceLineReferences({
+    catalogItem: saleLine ? saleLine.catalogItem : sources.catalogItem,
+    workshopLineType: sources.workshopLineType,
+    workshopItemNo: line?.item_no ?? null,
+    workshopDescription: line?.description ?? null,
+    saleLineType: saleLine?.saleLineType ?? null,
+    shopSupplies: item.is_shop_supplies,
+    quantityReplaced: line
+      ? isQuantityReplacedByGoodwillSplit(item.quantity, line)
+      : false,
   });
 }
 
@@ -929,6 +964,12 @@ export async function resolveInvoiceLineAllocations(
   }>
 > {
   const sourcesOf = await loadLineCategorySources(tx, tenantId, invoice.items);
+
+  const saleLineAt = await loadSaleLineReferences(
+    tx,
+    tenantId,
+    invoice.vehicle_sale_id,
+  );
 
   return invoice.items.map((item, index) => {
     const sources = sourcesOf(item);
@@ -964,11 +1005,7 @@ export async function resolveInvoiceLineAllocations(
       lineDiscountGross: item.line_discount_gross,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
-      references: invoiceLineReferences({
-        ...sources,
-        vehicleSale: Boolean(invoice.vehicle_sale_id),
-        shopSupplies: item.is_shop_supplies,
-      }),
+      references: itemReferences(item, sources, saleLineAt(item.position)),
     };
   });
 }

@@ -128,7 +128,7 @@ describe('invoice references on the document (AUT-4423)', () => {
       'de' as const,
       [
         'Auftragsnummer: AU-2026-0042',
-        'Kilometerstand: 45',
+        'Kilometerstand: 45.200 km',
         `Art.-Nr.: ${LONG_PART_NUMBER}`,
         '4,9 l',
         '0,9 Std.',
@@ -138,7 +138,7 @@ describe('invoice references on the document (AUT-4423)', () => {
       'en' as const,
       [
         'Order number: AU-2026-0042',
-        'Mileage: 45',
+        'Mileage: 45.200 km',
         `Part no.: ${LONG_PART_NUMBER}`,
         '4,9 l',
         '0,9 h',
@@ -203,7 +203,7 @@ describe('invoice references on the document (AUT-4423)', () => {
     const quantityCredit = creditOf(false);
     for (const value of [
       'Auftragsnummer: AU-2026-0042',
-      'Kilometerstand: 45',
+      'Kilometerstand: 45.200 km',
       `Art.-Nr.: ${LONG_PART_NUMBER}`,
       '1 l',
     ]) {
