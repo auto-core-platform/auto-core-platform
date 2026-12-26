@@ -87,6 +87,8 @@ export type AccountingProfileSerializerParams = {
   customerPaymentSource?: CustomerPaymentSource;
   customerPaymentAccount?: string;
   customerOffsetAccount?: string;
+  /** AUT-2904: one booking row per document line. Off by default (rows are grouped), stored only when on. */
+  bookingRowsPerLine?: boolean;
 };
 
 export type PurchaseCostTypeAccounts = Partial<
@@ -113,6 +115,7 @@ export type AccountingProfileSerializerParamsInput = {
   customerPaymentSource?: CustomerPaymentSource | null;
   customerPaymentAccount?: string | null;
   customerOffsetAccount?: string | null;
+  bookingRowsPerLine?: boolean | null;
 };
 
 const STEUERCODE_PATTERN = /^[0-9]{1,4}$/;
@@ -149,6 +152,7 @@ export function parseRoundingSerializerParams(
   | 'customerPaymentSource'
   | 'customerPaymentAccount'
   | 'customerOffsetAccount'
+  | 'bookingRowsPerLine'
 > {
   if (!isPlainObject(value)) return {};
   const roundingAccount = parseOptionalAccountDigitParam(
@@ -204,7 +208,24 @@ export function parseRoundingSerializerParams(
     ...(vehicleExternalCostAccount ? { vehicleExternalCostAccount } : {}),
     ...(vehicleCostOfSaleAccount ? { vehicleCostOfSaleAccount } : {}),
     ...parseCustomerPaymentParams(value),
+    ...parseBookingRowsPerLineSwitch(value.bookingRowsPerLine),
   };
+}
+
+function parseBookingRowsPerLineSwitch(
+  raw: unknown,
+): Pick<AccountingProfileSerializerParams, 'bookingRowsPerLine'> {
+  if (raw !== undefined && raw !== null && typeof raw !== 'boolean') {
+    throw new BadRequestException(
+      'serializerParams.bookingRowsPerLine must be a boolean',
+    );
+  }
+  return raw === true ? { bookingRowsPerLine: true } : {};
+}
+
+/** Reads only the switch, so a broken block elsewhere never affects the rows. */
+export function isBookingRowsPerLine(value: unknown): boolean {
+  return isPlainObject(value) && value.bookingRowsPerLine === true;
 }
 
 function parseCustomerPaymentParams(
@@ -686,6 +707,7 @@ function mergeAccountAndRoundingFields(
     'customerPaymentSource',
     'customerPaymentAccount',
     'customerOffsetAccount',
+    'bookingRowsPerLine',
   ] as const;
   const result: Record<string, unknown> = {};
   for (const key of keys) {

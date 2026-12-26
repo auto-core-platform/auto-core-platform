@@ -2311,6 +2311,10 @@
           "info": "Schreibt Leistungsdatum und Steuerperiode von Rechnungen und Gutschriften in die DATEV-Datei. Rechnungen zählen im Leistungsmonat, Gutschriften in ihrem Belegmonat. Vorher einen Testimport machen."
         }
       },
+      "bookingRows": {
+        "label": "Je Position buchen",
+        "note": "Aus: eine Zeile je Beleg, Konto und Steuersatz."
+      },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
         "useSuggested": "Vorgeschlagene Codes 20 / 13 / 10 verwenden",

@@ -17448,6 +17448,8 @@ export interface components {
             customerPaymentAccount?: string | null;
             /** @description Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits. */
             customerOffsetAccount?: string | null;
+            /** @description Export one booking row per document line instead of one per account and tax code (AUT-2904). Off by default. */
+            bookingRowsPerLine?: boolean | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
             datev?: components["schemas"]["DatevSerializerParamsDto"];

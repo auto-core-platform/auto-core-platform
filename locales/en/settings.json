@@ -2311,6 +2311,10 @@
           "info": "Writes date of supply and tax period of invoices and credit notes into the DATEV file. Invoices count in the month of supply, credit notes in their own month. Run a test import first."
         }
       },
+      "bookingRows": {
+        "label": "One booking row per line item",
+        "note": "Off: one row per document, account and tax rate."
+      },
       "rzl": {
         "title": "RZL export configuration",
         "useSuggested": "Use suggested codes 20 / 13 / 10",
