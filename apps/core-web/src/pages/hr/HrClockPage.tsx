@@ -304,7 +304,7 @@ function AttendanceDetailSection({
 }) {
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
-  const { siteName } = useHomeSiteFilter(selectedDay)
+  const { siteName, ready: sitesReady } = useHomeSiteFilter(selectedDay)
 
   const attendanceRows = useMemo<AttendanceTableRow[]>(
     () => dayEvents.map((event) => ({
@@ -394,6 +394,8 @@ function AttendanceDetailSection({
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('clock.searchPlaceholder')}
+        // The CSV names each home site, and an empty cell means "none": no export until the sites are there.
+        enableCsvExport={sitesReady}
         csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
         setPagination={setPagination}
         {...tableState}

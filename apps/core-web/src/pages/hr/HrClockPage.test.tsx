@@ -24,6 +24,7 @@ const apiMocks = vi.hoisted(() => ({
   usePunchClock: vi.fn(),
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
+  useHrAttendanceHomeSites: vi.fn(),
   useHrAttendanceDayTotals: vi.fn(),
   useHrAttendanceCalendar: vi.fn(),
   useHrAttendanceSummary: vi.fn(),
@@ -52,7 +53,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: undefined }),
 }))
 vi.mock('@/api/hr', () => ({
-  useHrAttendanceHomeSites: () => ({ data: { sites: [], employees: [] }, isLoading: false }),
+  useHrAttendanceHomeSites: apiMocks.useHrAttendanceHomeSites,
   useHrMe: apiMocks.useHrMe,
   useHrMeClock: apiMocks.useHrMeClock,
   usePunchClock: apiMocks.usePunchClock,
@@ -91,10 +92,10 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('@/components/data-table/DataTable', () => ({
-  DataTable: ({ searchPlaceholder, data, csvFileName }: { searchPlaceholder?: string; csvFileName?: string; data?: Array<{ time?: string; employee?: string; day?: string; name?: string }> }) => (
-    <div data-testid='attendance-table' data-csv-file-name={csvFileName}>
+  DataTable: ({ searchPlaceholder, data, csvFileName, enableCsvExport }: { searchPlaceholder?: string; csvFileName?: string; enableCsvExport?: boolean; data?: Array<{ time?: string; employee?: string; day?: string; name?: string; site?: string }> }) => (
+    <div data-testid='attendance-table' data-csv-file-name={csvFileName} data-csv-export={enableCsvExport}>
       <input placeholder={searchPlaceholder} />
-      {data?.map((row, index) => <span key={index} data-employee={row.employee} data-day={row.day}>{row.time}{row.name}</span>)}
+      {data?.map((row, index) => <span key={index} data-employee={row.employee} data-day={row.day} data-site={row.site}>{row.time}{row.name}</span>)}
       <span>Attendance rows</span>
     </div>
   ),
@@ -192,6 +193,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' = 'SALES') 
   apiMocks.usePunchClock.mockReturnValue({ mutate: punchClock, isPending: false })
   apiMocks.usePunchEmployeeClock.mockReturnValue({ mutate: punchEmployeeClock, isPending: false })
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
+  apiMocks.useHrAttendanceHomeSites.mockReturnValue(createQueryResult({ sites: [], employees: [] }))
   apiMocks.useHrAttendanceSummary.mockReturnValue(createQueryResult(undefined))
   apiMocks.useAttendanceHints.mockReturnValue(createQueryResult([]))
   apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
@@ -306,6 +308,36 @@ describe('HrClockPage', () => {
     const attendanceRow = within(table).getByText('08:05')
     expect(attendanceRow).toHaveAttribute('data-employee', 'Ada Lovelace')
     expect(attendanceRow).toHaveAttribute('data-day', '2026-08-23')
+  })
+
+  it('WHEN the home sites are loaded THEN the day export carries the home site of each row (AUT-3027)', () => {
+    setupMocks('ADMIN')
+    apiMocks.useHrAttendanceHomeSites.mockReturnValue(
+      createQueryResult({
+        sites: [{ id: 'grz', name: 'Graz' }],
+        employees: [{ employeeId: linkedEmployee.id, siteId: 'grz', siteName: 'Graz' }],
+      }),
+    )
+
+    renderPage()
+
+    const table = screen.getByTestId('attendance-table')
+    expect(table).toHaveAttribute('data-csv-export', 'true')
+    expect(within(table).getByText('08:05')).toHaveAttribute('data-site', 'Graz')
+  })
+
+  it.each([
+    ['are loading', { isLoading: true }],
+    ['have failed', { error: new Error('down') }],
+  ])('WHEN the home sites %s THEN the day export waits and the entries stay (AUT-3027)', (_, state) => {
+    setupMocks('ADMIN')
+    apiMocks.useHrAttendanceHomeSites.mockReturnValue(createQueryResult(undefined, state))
+
+    renderPage()
+
+    const table = screen.getByTestId('attendance-table')
+    expect(table).toHaveAttribute('data-csv-export', 'false')
+    expect(within(table).getByText('08:05')).toBeInTheDocument()
   })
 
   it('shows manager actions in the page header and the attendance table below', () => {
