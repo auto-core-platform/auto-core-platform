@@ -48,6 +48,7 @@ import { ApiKeyStatusFilterBar } from './ApiKeyStatusFilterBar'
 import {
   DEFAULT_API_KEY_STATUS_FILTER,
   SCOPE_I18N_KEYS,
+  apiKeyCreatorLabel,
   apiKeyRevocationNote,
   filterApiKeysByStatus,
   type ApiKeyStatusFilter,
@@ -155,7 +156,7 @@ export function ApiKeysSettingsTab() {
         cell: ({ row }) => (
           <div>
             <div className='font-medium'>{row.original.name}</div>
-            <div className='text-xs text-muted-foreground'>{row.original.createdByEmail ?? t('apiKeys.unknownCreator')}</div>
+            <div className='text-xs text-muted-foreground'>{apiKeyCreatorLabel(row.original, t)}</div>
           </div>
         ),
         meta: { mobile: 'title' },

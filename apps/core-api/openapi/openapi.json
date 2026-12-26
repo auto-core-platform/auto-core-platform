@@ -108840,6 +108840,15 @@
             "format": "email",
             "nullable": true
           },
+          "createdByUserId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdByDeactivated": {
+            "type": "boolean",
+            "description": "True when the creator is deactivated in this tenant. The key keeps working (ADR-0026)."
+          },
           "lastUsedAt": {
             "type": "string",
             "format": "date-time",
@@ -108874,7 +108883,8 @@
           "keyPrefix",
           "scopes",
           "status",
-          "createdAt"
+          "createdAt",
+          "createdByDeactivated"
         ]
       },
       "TenantApiKeyListResponseDto": {
@@ -108972,6 +108982,15 @@
             "format": "email",
             "nullable": true
           },
+          "createdByUserId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdByDeactivated": {
+            "type": "boolean",
+            "description": "True when the creator is deactivated in this tenant. The key keeps working (ADR-0026)."
+          },
           "lastUsedAt": {
             "type": "string",
             "format": "date-time",
@@ -109012,6 +109031,7 @@
           "scopes",
           "status",
           "createdAt",
+          "createdByDeactivated",
           "token"
         ]
       },
