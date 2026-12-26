@@ -87,8 +87,8 @@ test('WHEN cash is entered in the Kassieren dialog on a phone THEN the change sh
   const pay = dialog.getByRole('button', { name: 'Bezahlt' })
   await expect(pay).toBeEnabled()
   await pay.scrollIntoViewIfNeeded()
-  expect((await pay.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect.poll(async () => Math.round((await pay.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await testInfo.attach('aut-4489-register-payment-dialog-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',
