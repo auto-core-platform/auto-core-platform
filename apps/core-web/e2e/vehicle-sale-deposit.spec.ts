@@ -136,3 +136,20 @@ test('WHEN the language is English THEN deposit and rest read in English', async
   await expect(notice).toContainText(enVehicleStock.reservation.depositLine.replace(' {{amount}}', ''));
   await shot(page, testInfo, 'sale-deposit-form-en-desktop');
 });
+
+test.describe('Cancelling a sale draft (375)', () => {
+  test.use({ viewport: { width: 375, height: 844 } });
+
+  test('WHEN a sale draft with a deposit is to be cancelled THEN the dialog names the deposit and asks for a reason', async ({ page }, testInfo) => {
+    await mockSale(page, () => sale(), reservedVehicle);
+    await open(page, `/vehicle-stock/sales/${SALE_ID}`);
+
+    await page.getByRole('button', { name: deVehicleStock.sale.cancel.action }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('vehicle-sale-cancel-deposit')).toContainText(money('1.000,00'));
+    await expect(dialog.getByRole('button', { name: deVehicleStock.sale.cancel.submit })).toBeDisabled();
+    await expectNoPageScroll(page);
+    await shot(page, testInfo, 'sale-cancel-dialog-de-375');
+  });
+});

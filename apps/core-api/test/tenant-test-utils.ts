@@ -772,6 +772,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.vehicleOrderDateChange.deleteMany({});
   await tenantPrisma.vehicleOrderOption.deleteMany({});
   await tenantPrisma.vehicleOrder.deleteMany({});
+  await tenantPrisma.vendorOrderSetting.deleteMany({});
+  await tenantPrisma.orderFileFormat.deleteMany({});
   await deleteTenantRows(prisma, 'vendors', tenantId);
   await tenantPrisma.storageLocation.deleteMany({});
   await tenantPrisma.brand.deleteMany({});

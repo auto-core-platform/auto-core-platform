@@ -11,6 +11,10 @@ const state = vi.hoisted(() => ({
   sites: [] as unknown[],
   query: {} as { data?: unknown; isLoading: boolean; error?: Error },
   create: vi.fn(),
+  role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING',
+  users: {} as { data?: unknown; isLoading: boolean; error?: Error },
+  setUsers: vi.fn(),
+  setLimits: vi.fn(),
   toastError: vi.fn(),
 }))
 
@@ -21,7 +25,14 @@ vi.mock('@/api/site-admin', async (importOriginal) => ({
 vi.mock('@/api/cash-registers', () => ({
   useSiteCashRegisters: () => state.query,
   useCreateCashRegister: () => ({ mutateAsync: state.create, isPending: false }),
+  useCashRegisterUsers: () => state.users,
+  useSetCashRegisterUsers: () => ({ mutateAsync: state.setUsers, isPending: false }),
+  useSetCashLimits: () => ({ mutateAsync: state.setLimits, isPending: false }),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(state.role) }
+})
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: state.toastError } }))
 
 registerGermanUiForTests()
@@ -31,7 +42,7 @@ const SITE = { id: 'site-1', name: 'München', legal_entity: { country_iso: 'DE'
 const REGISTER = { id: 'r1', name: 'Werkstatt', state: 'PENDING_SETUP', env: 'TEST', serialNumber: 'ACP-1' }
 
 const answer = (registers: unknown[], blocker: 'COUNTRY' | 'MODE' | null = null) => {
-  state.query = { data: { registers, blocker }, isLoading: false }
+  state.query = { data: { registers, blocker, limits: { smallExpense: 100, countDifference: 10 } }, isLoading: false }
 }
 const show = () =>
   render(
@@ -46,6 +57,13 @@ describe('CashRegistersSettingsTab (AUT-4488)', () => {
     state.sites = [SITE]
     answer([])
     state.create.mockReset().mockResolvedValue(REGISTER)
+    state.role = 'ADMIN'
+    state.users = {
+      isLoading: false,
+      data: { userIds: ['u1'], candidates: [{ id: 'u1', name: 'Anna Berger' }, { id: 'u2', name: 'Ben Huber' }], ineligible: [] },
+    }
+    state.setUsers.mockReset().mockResolvedValue({})
+    state.setLimits.mockReset().mockResolvedValue({})
     state.toastError.mockReset()
   })
   afterEach(cleanup)
@@ -55,7 +73,7 @@ describe('CashRegistersSettingsTab (AUT-4488)', () => {
     show()
 
     expect(screen.getByRole('listitem').textContent).toBe(
-      `Werkstatt${t.state.PENDING_SETUP}${t.env.TEST}${t.serial} ACP-1`,
+      `Werkstatt${t.state.PENDING_SETUP}${t.env.TEST}${t.serial} ACP-1${t.users.button}`,
     )
   })
 
@@ -123,5 +141,135 @@ describe('CashRegistersSettingsTab (AUT-4488)', () => {
 
     await waitFor(() => expect(state.toastError).toHaveBeenCalledWith(t.createFailed))
     expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+})
+
+describe('cash limits and register users (AUT-4575)', () => {
+  beforeEach(() => {
+    state.sites = [SITE]
+    state.role = 'ADMIN'
+    answer([REGISTER])
+    state.users = {
+      isLoading: false,
+      data: { userIds: ['u1'], candidates: [{ id: 'u1', name: 'Anna Berger' }, { id: 'u2', name: 'Ben Huber' }], ineligible: [] },
+    }
+    state.setUsers.mockReset().mockResolvedValue({})
+    state.setLimits.mockReset().mockResolvedValue({})
+    state.toastError.mockReset()
+  })
+  afterEach(cleanup)
+
+  const usersButton = () => screen.queryByRole('button', { name: `${t.users.button}: Werkstatt` })
+  const limitsButton = () => screen.queryByRole('button', { name: t.limits.edit })
+
+  it('shows the company limits and lets an admin change them', async () => {
+    show()
+    expect(screen.getByText(/100,00/)).toBeTruthy()
+    expect(screen.getByText(/10,00/)).toBeTruthy()
+
+    fireEvent.click(limitsButton()!)
+    fireEvent.change(screen.getByLabelText(`${t.limits.smallExpense}`, { exact: false }), { target: { value: '150,50' } })
+    fireEvent.click(screen.getByRole('button', { name: t.limits.save }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(state.setLimits).toHaveBeenCalledWith({ smallExpense: 150.5, countDifference: 10 })
+  })
+
+  it('says why the limits cannot be saved', () => {
+    show()
+    fireEvent.click(limitsButton()!)
+    fireEvent.change(screen.getByLabelText(t.limits.countDifference, { exact: false }), { target: { value: '' } })
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: t.limits.save }).disabled).toBe(true)
+    expect(screen.getByText(t.limits.invalid)).toBeTruthy()
+  })
+
+  it('keeps the limits dialog open and shows the error when saving fails', async () => {
+    state.setLimits.mockRejectedValue(new Error('Serverfehler'))
+    show()
+    fireEvent.click(limitsButton()!)
+    fireEvent.click(screen.getByRole('button', { name: t.limits.save }))
+
+    await waitFor(() => expect(state.toastError).toHaveBeenCalledWith(t.limits.saveFailed))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('saves who may use a register', async () => {
+    show()
+    fireEvent.click(usersButton()!)
+    expect(screen.queryByText(t.users.allHint)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ben Huber' }))
+    fireEvent.click(screen.getByRole('button', { name: t.users.save }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(state.setUsers).toHaveBeenCalledWith(['u1', 'u2'])
+  })
+
+  const onlyIneligible = () => {
+    state.users = {
+      isLoading: false,
+      data: { userIds: ['gone'], candidates: [{ id: 'u2', name: 'Ben Huber' }], ineligible: [{ id: 'gone', name: 'Carla Maier' }] },
+    }
+    show()
+    fireEvent.click(usersButton()!)
+  }
+  const carla = () => screen.getByRole('checkbox', { name: `Carla Maier ${t.users.ineligible}` })
+  const saveUsers = () => screen.getByRole<HTMLButtonElement>('button', { name: t.users.save })
+
+  it('keeps a listed user who is no longer eligible, and does not call the register open', async () => {
+    onlyIneligible()
+
+    expect(carla().getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText(t.users.allHint)).toBeNull()
+    fireEvent.click(saveUsers())
+
+    await waitFor(() => expect(state.setUsers).toHaveBeenCalledWith(['gone']))
+  })
+
+  it('opens a restricted register to everyone only after an explicit choice', async () => {
+    onlyIneligible()
+    fireEvent.click(carla())
+
+    expect(saveUsers().disabled).toBe(true)
+    expect(screen.getByText(t.users.openToAllRequired)).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: t.users.openToAll }))
+    fireEvent.click(saveUsers())
+
+    await waitFor(() => expect(state.setUsers).toHaveBeenCalledWith([]))
+  })
+
+  it('says that an empty list admits everyone', () => {
+    state.users = { isLoading: false, data: { userIds: [], candidates: [{ id: 'u2', name: 'Ben Huber' }], ineligible: [] } }
+    show()
+    fireEvent.click(usersButton()!)
+
+    expect(screen.getByText(t.users.allHint)).toBeTruthy()
+    expect(saveUsers().disabled).toBe(false)
+  })
+
+  it('says when no user can be chosen', () => {
+    state.users = { isLoading: false, data: { userIds: [], candidates: [], ineligible: [] } }
+    show()
+    fireEvent.click(usersButton()!)
+
+    expect(screen.getByRole('dialog').textContent).toContain(t.users.none)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('shows why the users could not be loaded', () => {
+    state.users = { isLoading: false, error: new Error('Serverfehler') }
+    show()
+    fireEvent.click(usersButton()!)
+
+    expect(screen.getByRole('alert').textContent).toBe(t.users.loadFailed)
+  })
+
+  it('shows accounting the limits without any way to change limits or users', () => {
+    state.role = 'ACCOUNTING'
+    show()
+
+    expect(screen.getByText(/100,00/)).toBeTruthy()
+    expect(limitsButton()).toBeNull()
+    expect(usersButton()).toBeNull()
   })
 })

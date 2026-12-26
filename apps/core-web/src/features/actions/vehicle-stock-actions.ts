@@ -4,6 +4,7 @@ import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import {
   ArrowLeft,
   BadgeEuro,
+  Ban,
   BarChart3,
   CheckCircle2,
   Download,
@@ -82,6 +83,7 @@ export type VehicleSaleActionContext = {
   navigate: NavigateFunction
   onDownload: () => void
   onFinalize: () => void
+  onCancel?: () => void
 }
 
 export function isVehicleStockSellable(
@@ -388,7 +390,19 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     run: (_record, { onFinalize }) => onFinalize(),
   }
 
-  return { back, downloadKaufvertrag, finalize }
+  // AUT-4543: the dialog asks for the reason.
+  const cancel: EntityActionDefinition<VehicleSaleActionRecord, VehicleSaleActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleSaleCancel,
+    kind: 'dialog',
+    label: t('sale.cancel.action'),
+    searchKeywords: 'storno stornieren abbrechen verwerfen cancel',
+    icon: Ban,
+    isAllowed: (access) => can(access, 'vehicle_sale.cancel'),
+    isEnabled: (record) => Boolean(record.id) && record.isDraft && !record.isFinalizing,
+    run: (_record, { onCancel }) => onCancel?.(),
+  }
+
+  return { back, downloadKaufvertrag, finalize, cancel }
 }
 
 /**

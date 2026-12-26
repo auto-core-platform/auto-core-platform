@@ -13,7 +13,7 @@ tags: [feature-spec, finance, cash-register, austria, rksv]
 
 ## Summary
 
-ACP is the cash register in Austria and in Germany, with one screen, one cash book and one daily closing. Decision: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). This spec describes only what is **different in Austria**. Everything not named here follows the [German spec](german-cash-register.md): payment of several invoices, cash and card in one receipt, cash movements, count, closing, corrections.
+ACP is the cash register in Austria and in Germany, with one screen, one cash book and one daily closing. Decision: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). This spec describes only what is **different in Austria**. Everything not named here follows the [German spec](german-cash-register.md): payment of several invoices, cash and card in one receipt, cash movements, count, closing, corrections, and [who may do what](german-cash-register.md#who-may-do-what) with its limits and register user lists.
 
 It extends the first slice in [at-settlement-rksv](at-settlement-rksv.md). Where the two differ, this spec is the target. Accepted on 2026-12-25 before the review by a tax adviser. Nothing here is implemented yet.
 

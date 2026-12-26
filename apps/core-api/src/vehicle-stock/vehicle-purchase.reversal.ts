@@ -12,7 +12,7 @@ import {
  * - only while the vehicle is unsold and still in the stock cycle this purchase opened (a later
  *   intake or a sale take-back starts a new one),
  * - an opening-balance car (AUT-4384) also must have no workshop cost and must not have moved,
- * - open preparation or reservation must be closed first (a sale draft has no cancel action, so it does
+ * - open preparation or reservation must be closed first (a sale draft does not have to be cancelled, so it does
  *   not block; it can no longer be finalized once the vehicle left stock),
  * - the period of the receipt must be open (checked by the service: FISCAL_PERIOD_LOCKED).
  */

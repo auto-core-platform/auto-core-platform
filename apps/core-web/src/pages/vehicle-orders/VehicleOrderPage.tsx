@@ -38,6 +38,23 @@ import { useVehicleOrderAutosave } from './useVehicleOrderAutosave'
 
 const detailPath = (id: string) => APP_ROUTE_PATHS.vehicleOrderDetail.replace(':id', id)
 
+/** Saves before the page is left and asks when it cannot; also what the header says about saving. */
+function useOrderLeave(
+  autosave: ReturnType<typeof useVehicleOrderAutosave>,
+  form: VehicleOrderForm,
+  unsaveable: boolean,
+) {
+  // The untouched form of a new order holds nothing to lose.
+  const incomplete = unsaveable && JSON.stringify(form) !== JSON.stringify(emptyVehicleOrderForm)
+  const leaveGuard = useAutoSaveLeaveGuard({
+    flush: autosave.flush,
+    hasPendingSave: autosave.hasPendingSave,
+    saveFailed: autosave.saveFailed(),
+    isInputInvalid: () => incomplete,
+  })
+  return { leaveGuard, saveStatus: unsaveable ? 'incomplete' : autosave.status }
+}
+
 /** The form of one order: it follows the stored order once, then the user's input is what counts. */
 function useOrderForm(orderId: string, editorKey: string) {
   const access = useActionAccess()
@@ -51,8 +68,6 @@ function useOrderForm(orderId: string, editorKey: string) {
     ? can(access, 'vehicle_order.create')
     : Boolean(order && loaded && order.status !== 'CANCELLED' && can(access, 'vehicle_order.update'))
   const payload = vehicleOrderPayload(form, seesExpectedPrice)
-  // Input that cannot be stored; the untouched form of a new order holds nothing to lose.
-  const incomplete = editable && !payload && JSON.stringify(form) !== JSON.stringify(emptyVehicleOrderForm)
   const autosave = useVehicleOrderAutosave({
     orderId: isNew ? '' : orderId,
     payload,
@@ -69,14 +84,8 @@ function useOrderForm(orderId: string, editorKey: string) {
     setLoaded(true)
   }, [loaded, order, seesExpectedPrice, markStored])
   const change = useCallback((patch: Partial<VehicleOrderForm>) => setForm((current) => ({ ...current, ...patch })), [])
-  const leaveGuard = useAutoSaveLeaveGuard({
-    flush: autosave.flush,
-    hasPendingSave: autosave.hasPendingSave,
-    saveFailed: autosave.saveFailed(),
-    isInputInvalid: () => incomplete,
-  })
-  const saveStatus = editable && !payload ? 'incomplete' : autosave.status
-  return { order, isError, refetch, form, change, loaded, editable, seesExpectedPrice, autosave, leaveGuard, saveStatus }
+  const leave = useOrderLeave(autosave, form, editable && !payload)
+  return { order, isError, refetch, form, change, loaded, editable, seesExpectedPrice, autosave, ...leave }
 }
 
 /** The page actions: "Bestellt", "Kopieren" and "Stornieren", also offered in Strg+K. */

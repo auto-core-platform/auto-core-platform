@@ -3725,6 +3725,459 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/order-files": {
+      "get": {
+        "operationId": "OrderFileController_overview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFilesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Order files of a purchase order per supplier setting",
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/order-files/order-type": {
+      "put": {
+        "operationId": "OrderFileController_setOrderType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrderTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFilesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/order-files/{settingId}/download": {
+      "post": {
+        "operationId": "OrderFileController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "settingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadOrderFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download one order file; the download is stored",
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/order-files/{settingId}/confirm": {
+      "post": {
+        "operationId": "OrderFileController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "settingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmOrderUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFilesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm the upload; the order is sent once all files are",
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/order-setup/formats": {
+      "get": {
+        "operationId": "OrderSetupController_listFormats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderFormatResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      },
+      "post": {
+        "operationId": "OrderSetupController_createFormat",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrderFormatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFormatResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/formats/{id}": {
+      "put": {
+        "operationId": "OrderSetupController_updateFormat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrderFormatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFormatResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      },
+      "delete": {
+        "operationId": "OrderSetupController_removeFormat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/preview": {
+      "post": {
+        "operationId": "OrderSetupController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewOrderFormatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/preview-orders": {
+      "get": {
+        "operationId": "OrderSetupController_previewOrders",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderPreviewSourceDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/vendors/{vendorId}/settings": {
+      "get": {
+        "operationId": "OrderSetupController_listSettings",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSettingResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      },
+      "put": {
+        "operationId": "OrderSetupController_saveSetting",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrderSettingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSettingResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/vendors/{vendorId}/settings/{id}": {
+      "delete": {
+        "operationId": "OrderSetupController_removeSetting",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
     "/api/parts-reservations": {
       "post": {
         "operationId": "PartsRequisitionController_createReservation",
@@ -20681,6 +21134,39 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/FinalizeVehicleSaleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/cancel": {
+      "post": {
+        "operationId": "VehicleSaleController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleSaleDto"
               }
             }
           }
@@ -38176,6 +38662,570 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/limits": {
+      "put": {
+        "operationId": "CashRegisterAccessController_updateLimits",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashLimitsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashLimitsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the cash limits of the company (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/users": {
+      "get": {
+        "operationId": "CashRegisterAccessController_listUsers",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterUsersDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Who may use a register (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      },
+      "put": {
+        "operationId": "CashRegisterAccessController_setUsers",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCashRegisterUsersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterUsersDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set who may use a register (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/payment": {
+      "post": {
+        "operationId": "CashRegisterActionsController_takePayment",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take a payment: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/receipt-reprint": {
+      "post": {
+        "operationId": "CashRegisterActionsController_reprintReceipt",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Print a receipt again: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/expense": {
+      "post": {
+        "operationId": "CashRegisterActionsController_recordExpense",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashExpenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Small expense or other money in: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/transfer": {
+      "post": {
+        "operationId": "CashRegisterActionsController_recordTransfer",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bank deposit, change money or transfer: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/credit-payout": {
+      "post": {
+        "operationId": "CashRegisterActionsController_payOutCredit",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pay out a customer credit: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/correction": {
+      "post": {
+        "operationId": "CashRegisterActionsController_correctPayment",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct a payment: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/closing": {
+      "post": {
+        "operationId": "CashRegisterActionsController_closeDay",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashClosingDifferenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count and close the day: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/private-movement": {
+      "post": {
+        "operationId": "CashRegisterActionsController_recordPrivateMovement",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Private movement: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals": {
+      "get": {
+        "operationId": "CashRegisterActionsController_listApprovals",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page: the older requests.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashApprovalPageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Requests waiting for a second person",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals/{approvalId}/confirm": {
+      "post": {
+        "operationId": "CashRegisterActionsController_confirmApproval",
+        "parameters": [
+          {
+            "name": "approvalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashApprovalDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm the action of another person",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -46259,6 +47309,636 @@
         "required": [
           "purchaseInvoiceId",
           "amount"
+        ]
+      },
+      "OrderFileLineDto": {
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "number"
+          },
+          "partNumber": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineNumber",
+          "partNumber",
+          "quantity",
+          "description"
+        ]
+      },
+      "OrderFileIssueDto": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "number"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "customerNumber",
+              "orderNumber",
+              "lineNumber",
+              "partNumber",
+              "quantity",
+              "unit",
+              "orderType",
+              "wantedDate",
+              "reference",
+              "description",
+              "fixed",
+              "orderDate",
+              "vin",
+              "storagePlace",
+              "backOrder",
+              "shortOrderNumber",
+              "lineCount",
+              "totalQuantity",
+              "fileCounter"
+            ]
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "field",
+          "code"
+        ]
+      },
+      "OrderFileGroupDto": {
+        "type": "object",
+        "properties": {
+          "settingId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL"
+            ]
+          },
+          "brandNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formatName": {
+            "type": "string",
+            "nullable": true
+          },
+          "portalUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileLineDto"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileIssueDto"
+            }
+          },
+          "downloadCount": {
+            "type": "number"
+          },
+          "needsDownload": {
+            "type": "boolean",
+            "description": "The file of this setting was never downloaded."
+          },
+          "alreadyOrdered": {
+            "type": "boolean",
+            "description": "Some of these lines were already ordered."
+          },
+          "uploadedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "portalOrderNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Changed since it was uploaded."
+          }
+        },
+        "required": [
+          "settingId",
+          "method",
+          "brandNames",
+          "formatName",
+          "portalUrl",
+          "lines",
+          "issues",
+          "downloadCount",
+          "needsDownload",
+          "alreadyOrdered",
+          "uploadedAt",
+          "portalOrderNumber",
+          "changed"
+        ]
+      },
+      "OrderFilesResponseDto": {
+        "type": "object",
+        "properties": {
+          "perFile": {
+            "type": "boolean",
+            "description": "true: the order is confirmed file by file, not by send / mark as sent."
+          },
+          "orderType": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "backOrderAllowed": {
+            "type": "boolean"
+          },
+          "asksBackOrder": {
+            "type": "boolean",
+            "description": "A file of this order names the back order."
+          },
+          "missingBrands": {
+            "description": "Brands without a setting; an empty string stands for lines without a brand.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notAtSupplier": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileGroupDto"
+            }
+          }
+        },
+        "required": [
+          "perFile",
+          "orderType",
+          "orderTypes",
+          "backOrderAllowed",
+          "asksBackOrder",
+          "missingBrands",
+          "notAtSupplier",
+          "files"
+        ]
+      },
+      "SetOrderTypeDto": {
+        "type": "object",
+        "properties": {
+          "orderType": {
+            "type": "string",
+            "nullable": true
+          },
+          "backOrderAllowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DownloadOrderFileDto": {
+        "type": "object",
+        "properties": {
+          "acknowledgeRepeat": {
+            "type": "boolean",
+            "description": "Required once the file was downloaded before."
+          }
+        }
+      },
+      "ConfirmOrderUploadDto": {
+        "type": "object",
+        "properties": {
+          "portalOrderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OrderFileColumnDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "customerNumber",
+              "orderNumber",
+              "lineNumber",
+              "partNumber",
+              "quantity",
+              "unit",
+              "orderType",
+              "wantedDate",
+              "reference",
+              "description",
+              "fixed",
+              "orderDate",
+              "vin",
+              "storagePlace",
+              "backOrder",
+              "shortOrderNumber",
+              "lineCount",
+              "totalQuantity",
+              "fileCounter"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "header": {
+            "type": "string"
+          },
+          "length": {
+            "type": "number"
+          },
+          "pad": {
+            "type": "string",
+            "enum": [
+              "none",
+              "left",
+              "right"
+            ]
+          },
+          "padChar": {
+            "type": "string",
+            "description": "One character, not = + - @."
+          },
+          "decimalSeparator": {
+            "type": "string",
+            "enum": [
+              ".",
+              ","
+            ]
+          },
+          "stripSeparators": {
+            "type": "boolean"
+          },
+          "dateFormat": {
+            "type": "string",
+            "enum": [
+              "DD.MM.YYYY",
+              "YYYY-MM-DD",
+              "YYYYMMDD"
+            ]
+          },
+          "factor": {
+            "type": "number"
+          },
+          "dropBrandPrefix": {
+            "type": "boolean"
+          },
+          "yesText": {
+            "type": "string"
+          },
+          "noText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "OrderFileSpecDto": {
+        "type": "object",
+        "properties": {
+          "fileType": {
+            "type": "string",
+            "enum": [
+              "CSV",
+              "FIXED"
+            ]
+          },
+          "delimiter": {
+            "type": "string",
+            "enum": [
+              ";",
+              ",",
+              "|",
+              "\t"
+            ]
+          },
+          "charset": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "utf-8-bom",
+              "windows-1252",
+              "iso-8859-1"
+            ]
+          },
+          "lineEnd": {
+            "type": "string",
+            "enum": [
+              "CRLF",
+              "LF"
+            ]
+          },
+          "header": {
+            "type": "boolean"
+          },
+          "wholeQuantities": {
+            "type": "boolean"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "headerRecord": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "trailerRecord": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "fileName": {
+            "type": "string",
+            "description": "Placeholders {order} {brand} {customer} {date} {counter} {short}."
+          },
+          "signalFile": {
+            "type": "string",
+            "description": "Empty companion file; also knows {name}."
+          }
+        },
+        "required": [
+          "fileType",
+          "delimiter",
+          "charset",
+          "lineEnd",
+          "header",
+          "wholeQuantities",
+          "columns"
+        ]
+      },
+      "OrderFormatResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/OrderFileSpecDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "spec"
+        ]
+      },
+      "SaveOrderFormatDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/OrderFileSpecDto"
+          }
+        },
+        "required": [
+          "name",
+          "spec"
+        ]
+      },
+      "PreviewOrderFormatDto": {
+        "type": "object",
+        "properties": {
+          "spec": {
+            "$ref": "#/components/schemas/OrderFileSpecDto"
+          },
+          "purchaseOrderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spec",
+          "purchaseOrderId"
+        ]
+      },
+      "OrderPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileIssueDto"
+            }
+          }
+        },
+        "required": [
+          "content",
+          "issues"
+        ]
+      },
+      "OrderPreviewSourceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber"
+        ]
+      },
+      "OrderTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ]
+      },
+      "OrderSettingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL"
+            ]
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "portalUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTypeResponseDto"
+            }
+          },
+          "brandPrefix": {
+            "type": "string",
+            "nullable": true
+          },
+          "shortNumberFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortNumberTo": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "brandName",
+          "method",
+          "formatId",
+          "portalUrl",
+          "customerNumber",
+          "orderTypes",
+          "brandPrefix",
+          "shortNumberFrom",
+          "shortNumberTo"
+        ]
+      },
+      "OrderTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ]
+      },
+      "SaveOrderSettingDto": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "number",
+            "nullable": true,
+            "description": "null or missing: the default of the supplier."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL"
+            ]
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "portalUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTypeDto"
+            }
+          },
+          "brandPrefix": {
+            "type": "string",
+            "nullable": true
+          },
+          "shortNumberFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortNumberTo": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "method",
+          "orderTypes"
         ]
       },
       "CreatePartsReservationDto": {
@@ -73663,6 +75343,26 @@
           }
         }
       },
+      "CancelVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the sale draft is cancelled (mandatory).",
+            "maxLength": 500
+          },
+          "reservation_deposit_resolution": {
+            "type": "string",
+            "enum": [
+              "PAID_BACK",
+              "CUSTOMER_CREDIT"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "VehicleSaleStatus": {
         "type": "string",
         "enum": [
@@ -95569,6 +97269,23 @@
           "state"
         ]
       },
+      "CashLimitsDto": {
+        "type": "object",
+        "properties": {
+          "smallExpense": {
+            "type": "number",
+            "example": 100
+          },
+          "countDifference": {
+            "type": "number",
+            "example": 10
+          }
+        },
+        "required": [
+          "smallExpense",
+          "countDifference"
+        ]
+      },
       "SiteCashRegistersDto": {
         "type": "object",
         "properties": {
@@ -95586,11 +97303,15 @@
             "items": {
               "$ref": "#/components/schemas/CashRegisterDto"
             }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/CashLimitsDto"
           }
         },
         "required": [
           "blocker",
-          "registers"
+          "registers",
+          "limits"
         ]
       },
       "CreateCashRegisterDto": {
@@ -95604,6 +97325,175 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "CashRegisterUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CashRegisterUsersDto": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "description": "Empty: every user of the site with the right role.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "candidates": {
+            "description": "Users of the site whose role may use a register.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRegisterUserDto"
+            }
+          },
+          "ineligible": {
+            "description": "Listed users who may no longer use a register. They stay on the list until removed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRegisterUserDto"
+            }
+          }
+        },
+        "required": [
+          "userIds",
+          "candidates",
+          "ineligible"
+        ]
+      },
+      "SetCashRegisterUsersDto": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "userIds"
+        ]
+      },
+      "CashClearanceDto": {
+        "type": "object",
+        "properties": {
+          "approvalId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: allowed now. Otherwise the request that another allowed person has to confirm."
+          }
+        },
+        "required": [
+          "approvalId"
+        ]
+      },
+      "CashExpenseDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Small expense or other money in, in EUR."
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "CashCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "movementId": {
+            "type": "string",
+            "description": "The movement to correct."
+          }
+        },
+        "required": [
+          "movementId"
+        ]
+      },
+      "CashClosingDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "difference": {
+            "type": "number",
+            "description": "Counted minus expected cash, in EUR."
+          }
+        },
+        "required": [
+          "difference"
+        ]
+      },
+      "CashApprovalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "EXPENSE",
+              "CLOSING"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "requestedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "amount",
+          "requestedByName",
+          "confirmedByName",
+          "confirmedAt"
+        ]
+      },
+      "CashApprovalPageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashApprovalDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
         ]
       },
       "SearchResultDto": {

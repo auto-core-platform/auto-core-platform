@@ -1152,6 +1152,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/order-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order files of a purchase order per supplier setting */
+        get: operations["OrderFileController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/order-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["OrderFileController_setOrderType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/{settingId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download one order file; the download is stored */
+        post: operations["OrderFileController_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/{settingId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the upload; the order is sent once all files are */
+        post: operations["OrderFileController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_listFormats"];
+        put?: never;
+        post: operations["OrderSetupController_createFormat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/formats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["OrderSetupController_updateFormat"];
+        post?: never;
+        delete: operations["OrderSetupController_removeFormat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderSetupController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/preview-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_previewOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/vendors/{vendorId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_listSettings"];
+        put: operations["OrderSetupController_saveSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/vendors/{vendorId}/settings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["OrderSetupController_removeSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -6484,6 +6647,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["VehicleSaleController_finalize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12085,6 +12264,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the cash limits of the company (OWNER/ADMIN) */
+        put: operations["CashRegisterAccessController_updateLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who may use a register (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterAccessController_listUsers"];
+        /** Set who may use a register (OWNER/ADMIN) */
+        put: operations["CashRegisterAccessController_setUsers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a payment: may I? */
+        post: operations["CashRegisterActionsController_takePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/receipt-reprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Print a receipt again: may I? */
+        post: operations["CashRegisterActionsController_reprintReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Small expense or other money in: may I? */
+        post: operations["CashRegisterActionsController_recordExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bank deposit, change money or transfer: may I? */
+        post: operations["CashRegisterActionsController_recordTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/credit-payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay out a customer credit: may I? */
+        post: operations["CashRegisterActionsController_payOutCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct a payment: may I? */
+        post: operations["CashRegisterActionsController_correctPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/closing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count and close the day: may I? */
+        post: operations["CashRegisterActionsController_closeDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/private-movement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Private movement: may I? */
+        post: operations["CashRegisterActionsController_recordPrivateMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Requests waiting for a second person */
+        get: operations["CashRegisterActionsController_listApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals/{approvalId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the action of another person */
+        post: operations["CashRegisterActionsController_confirmApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -14773,6 +15157,160 @@ export interface components {
             purchaseInvoiceId: string;
             /** @description Amount of the credit to set against the bill. */
             amount: number;
+        };
+        OrderFileLineDto: {
+            lineNumber: number;
+            partNumber: string;
+            quantity: string;
+            description: string;
+        };
+        OrderFileIssueDto: {
+            line: number;
+            /** @enum {string} */
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
+            code: string;
+        };
+        OrderFileGroupDto: {
+            settingId: string;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            brandNames: string[];
+            formatName: string | null;
+            portalUrl: string | null;
+            lines: components["schemas"]["OrderFileLineDto"][];
+            issues: components["schemas"]["OrderFileIssueDto"][];
+            downloadCount: number;
+            /** @description The file of this setting was never downloaded. */
+            needsDownload: boolean;
+            /** @description Some of these lines were already ordered. */
+            alreadyOrdered: boolean;
+            /** Format: date-time */
+            uploadedAt: string | null;
+            portalOrderNumber: string | null;
+            /** @description Changed since it was uploaded. */
+            changed: boolean;
+        };
+        OrderFilesResponseDto: {
+            /** @description true: the order is confirmed file by file, not by send / mark as sent. */
+            perFile: boolean;
+            orderType: string | null;
+            orderTypes: string[];
+            backOrderAllowed: boolean;
+            /** @description A file of this order names the back order. */
+            asksBackOrder: boolean;
+            /** @description Brands without a setting; an empty string stands for lines without a brand. */
+            missingBrands: string[];
+            notAtSupplier: boolean;
+            files: components["schemas"]["OrderFileGroupDto"][];
+        };
+        SetOrderTypeDto: {
+            orderType?: string | null;
+            backOrderAllowed?: boolean;
+        };
+        DownloadOrderFileDto: {
+            /** @description Required once the file was downloaded before. */
+            acknowledgeRepeat?: boolean;
+        };
+        ConfirmOrderUploadDto: {
+            portalOrderNumber?: string | null;
+        };
+        OrderFileColumnDto: {
+            /** @enum {string} */
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
+            text?: string;
+            header?: string;
+            length?: number;
+            /** @enum {string} */
+            pad?: "none" | "left" | "right";
+            /** @description One character, not = + - @. */
+            padChar?: string;
+            /** @enum {string} */
+            decimalSeparator?: "." | ",";
+            stripSeparators?: boolean;
+            /** @enum {string} */
+            dateFormat?: "DD.MM.YYYY" | "YYYY-MM-DD" | "YYYYMMDD";
+            factor?: number;
+            dropBrandPrefix?: boolean;
+            yesText?: string;
+            noText?: string;
+        };
+        OrderFileSpecDto: {
+            /** @enum {string} */
+            fileType: "CSV" | "FIXED";
+            /** @enum {string} */
+            delimiter: ";" | "," | "|" | "\t";
+            /** @enum {string} */
+            charset: "utf-8" | "utf-8-bom" | "windows-1252" | "iso-8859-1";
+            /** @enum {string} */
+            lineEnd: "CRLF" | "LF";
+            header: boolean;
+            wholeQuantities: boolean;
+            columns: components["schemas"]["OrderFileColumnDto"][];
+            headerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            trailerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            /** @description Placeholders {order} {brand} {customer} {date} {counter} {short}. */
+            fileName?: string;
+            /** @description Empty companion file; also knows {name}. */
+            signalFile?: string;
+        };
+        OrderFormatResponseDto: {
+            id: string;
+            name: string;
+            kind: string;
+            spec: components["schemas"]["OrderFileSpecDto"];
+        };
+        SaveOrderFormatDto: {
+            name: string;
+            spec: components["schemas"]["OrderFileSpecDto"];
+        };
+        PreviewOrderFormatDto: {
+            spec: components["schemas"]["OrderFileSpecDto"];
+            purchaseOrderId: string;
+        };
+        OrderPreviewResponseDto: {
+            content: string;
+            issues: components["schemas"]["OrderFileIssueDto"][];
+        };
+        OrderPreviewSourceDto: {
+            id: string;
+            orderNumber: string;
+        };
+        OrderTypeResponseDto: {
+            name: string;
+            code: string;
+            formatId?: string | null;
+        };
+        OrderSettingResponseDto: {
+            id: string;
+            brandId: number | null;
+            brandName: string | null;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            formatId: string | null;
+            portalUrl: string | null;
+            customerNumber: string | null;
+            orderTypes: components["schemas"]["OrderTypeResponseDto"][];
+            brandPrefix: string | null;
+            shortNumberFrom: number | null;
+            shortNumberTo: number | null;
+        };
+        OrderTypeDto: {
+            name: string;
+            code: string;
+            formatId?: string | null;
+        };
+        SaveOrderSettingDto: {
+            /** @description null or missing: the default of the supplier. */
+            brandId?: number | null;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            formatId?: string | null;
+            portalUrl?: string | null;
+            customerNumber?: string | null;
+            orderTypes: components["schemas"]["OrderTypeDto"][];
+            brandPrefix?: string | null;
+            shortNumberFrom?: number | null;
+            shortNumberTo?: number | null;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -22922,6 +23460,12 @@ export interface components {
             /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
             confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
         };
+        CancelVehicleSaleDto: {
+            /** @description Why the sale draft is cancelled (mandatory). */
+            reason: string;
+            /** @enum {string} */
+            reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
+        };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
         VehicleSaleTradeInReturnDto: {
@@ -29795,6 +30339,12 @@ export interface components {
             /** @enum {string} */
             state: "PENDING_SETUP" | "ACTIVE" | "OUTAGE" | "DECOMMISSIONED";
         };
+        CashLimitsDto: {
+            /** @example 100 */
+            smallExpense: number;
+            /** @example 10 */
+            countDifference: number;
+        };
         SiteCashRegistersDto: {
             /**
              * @description Why no register can be created: not a German site, or another fiscal mode.
@@ -29802,10 +30352,57 @@ export interface components {
              */
             blocker: "COUNTRY" | "MODE" | null;
             registers: components["schemas"]["CashRegisterDto"][];
+            limits: components["schemas"]["CashLimitsDto"];
         };
         CreateCashRegisterDto: {
             /** @example Werkstatt */
             name: string;
+        };
+        CashRegisterUserDto: {
+            id: string;
+            name: string | null;
+        };
+        CashRegisterUsersDto: {
+            /** @description Empty: every user of the site with the right role. */
+            userIds: string[];
+            /** @description Users of the site whose role may use a register. */
+            candidates: components["schemas"]["CashRegisterUserDto"][];
+            /** @description Listed users who may no longer use a register. They stay on the list until removed. */
+            ineligible: components["schemas"]["CashRegisterUserDto"][];
+        };
+        SetCashRegisterUsersDto: {
+            userIds: string[];
+        };
+        CashClearanceDto: {
+            /** @description Null: allowed now. Otherwise the request that another allowed person has to confirm. */
+            approvalId: string | null;
+        };
+        CashExpenseDto: {
+            /** @description Small expense or other money in, in EUR. */
+            amount: number;
+        };
+        CashCorrectionDto: {
+            /** @description The movement to correct. */
+            movementId: string;
+        };
+        CashClosingDifferenceDto: {
+            /** @description Counted minus expected cash, in EUR. */
+            difference: number;
+        };
+        CashApprovalDto: {
+            id: string;
+            /** @enum {string} */
+            action: "EXPENSE" | "CLOSING";
+            amount: number;
+            requestedByName: string | null;
+            confirmedByName: string | null;
+            /** Format: date-time */
+            confirmedAt: string | null;
+        };
+        CashApprovalPageDto: {
+            /** @description Newest first. */
+            data: components["schemas"]["CashApprovalDto"][];
+            nextCursor: string | null;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -33635,6 +34232,300 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
                 };
+            };
+        };
+    };
+    OrderFileController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderFileController_setOrderType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOrderTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderFileController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                settingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadOrderFileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    OrderFileController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                settingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOrderUploadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_listFormats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_createFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_updateFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_removeFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrderSetupController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPreviewResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_previewOrders: {
+        parameters: {
+            query: {
+                vendorId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPreviewSourceDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_listSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSettingResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_saveSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderSettingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSettingResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_removeSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -43425,6 +44316,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FinalizeVehicleSaleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleSaleDto"];
             };
         };
         responses: {
@@ -53798,6 +54712,315 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashRegisterDto"];
+                };
+            };
+        };
+    };
+    CashRegisterAccessController_updateLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashLimitsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashLimitsDto"];
+                };
+            };
+        };
+    };
+    CashRegisterAccessController_listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterUsersDto"];
+                };
+            };
+        };
+    };
+    CashRegisterAccessController_setUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCashRegisterUsersDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegisterUsersDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_takePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_reprintReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_recordExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashExpenseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_recordTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_payOutCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_correctPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashCorrectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_closeDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashClosingDifferenceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_recordPrivateMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClearanceDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_listApprovals: {
+        parameters: {
+            query?: {
+                /** @description nextCursor of the previous page: the older requests. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashApprovalPageDto"];
+                };
+            };
+        };
+    };
+    CashRegisterActionsController_confirmApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashApprovalDto"];
                 };
             };
         };
