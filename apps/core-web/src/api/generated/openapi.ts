@@ -5213,6 +5213,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/deduction-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revenue accounts for a deduction line on a workshop order */
+        get: operations["WorkshopController_listDeductionAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/tasks": {
         parameters: {
             query?: never;
@@ -23410,6 +23427,10 @@ export interface components {
             coreValueNet?: number;
             /** @description Standard fee behind a fee line. */
             standardFeeId?: string;
+            /** @description Reason of a deduction line (negative price). */
+            deductionReason?: string;
+            /** @description Revenue account (group name) of a deduction line. */
+            revenueAccountName?: string;
         };
         WorkshopTaskResponseDto: {
             id: string;
@@ -23861,6 +23882,11 @@ export interface components {
             /** @enum {string} */
             status: "COMPLETED";
         };
+        WorkshopDeductionAccountDto: {
+            id: number;
+            name: string;
+            accountNumber: string;
+        };
         CreateWorkshopTaskDto: {
             title: string;
         };
@@ -24172,6 +24198,7 @@ export interface components {
              * @example 1.5
              */
             qty: number;
+            /** @description Negative only on a free-text FEE line (deduction). */
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
             grossUnitPrice?: number | null;
@@ -24183,6 +24210,10 @@ export interface components {
             taxRate?: number;
             /** @description Reason for 0 % VAT, printed on the invoice. */
             taxReason?: string | null;
+            /** @description Why a deduction line is given; required for a new one. */
+            deductionReason?: string;
+            /** @description Revenue group (account) of a deduction line; required for a new one. */
+            revenueGroupId?: number;
             /** Format: uuid */
             laborOperationId?: string;
             /** @description LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it. */
@@ -45204,6 +45235,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplementaryBillingResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_listDeductionAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDeductionAccountDto"][];
                 };
             };
         };

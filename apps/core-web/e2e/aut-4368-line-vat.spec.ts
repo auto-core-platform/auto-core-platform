@@ -116,3 +116,22 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test.describe('AUT-4378 deduction dialog at 375px', () => {
+  test.use({ viewport: { width: 375, height: 900 } })
+
+  test('WHEN "Abzug hinzufügen" is chosen on a task THEN the dialog asks for text, amount, reason and account (de 375)', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/deduction-accounts'), (r) =>
+      r.fulfill(json([{ id: 7, name: 'Abzüge', accountNumber: '8736' }])),
+    )
+    await openLines(page)
+    await page.getByTestId('task-deduction-trigger-TASK-1').click()
+    const dialog = page.getByRole('dialog', { name: deWorkshop.deduction.add })
+    await expect(dialog.getByRole('button', { name: deWorkshop.deduction.submit })).toBeDisabled()
+    await expect(dialog.getByText(deWorkshop.deduction.missing.text)).toBeVisible()
+    expect(await pageOverflow(page)).toBe(0)
+    // Radix keeps a 1x1 native select beside its trigger for form semantics; nobody can touch it.
+    expect((await controlsShorterThan44(dialog)).filter((control) => !control.endsWith(' 1x1'))).toEqual([])
+    await attach(page, testInfo, 'aut-4378-deduction-dialog-de-375', dialog)
+  })
+})

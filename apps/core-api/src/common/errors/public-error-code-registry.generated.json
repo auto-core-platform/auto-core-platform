@@ -7611,6 +7611,18 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_DEDUCTION_ACCOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_DEDUCTION_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_DEDUCTION_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_DURATION_TOO_LONG": {
       "public": true,
       "params": []
@@ -7685,6 +7697,10 @@
       ]
     },
     "WORKSHOP_INVALID_CATALOG_ITEM": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INVOICE_BELOW_ZERO": {
       "public": true,
       "params": []
     },

@@ -16778,6 +16778,31 @@
         ]
       }
     },
+    "/api/workshop/deduction-accounts": {
+      "get": {
+        "operationId": "WorkshopController_listDeductionAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopDeductionAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Revenue accounts for a deduction line on a workshop order",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks": {
       "post": {
         "operationId": "WorkshopController_createTask",
@@ -73830,6 +73855,14 @@
           "standardFeeId": {
             "type": "string",
             "description": "Standard fee behind a fee line."
+          },
+          "deductionReason": {
+            "type": "string",
+            "description": "Reason of a deduction line (negative price)."
+          },
+          "revenueAccountName": {
+            "type": "string",
+            "description": "Revenue account (group name) of a deduction line."
           }
         },
         "required": [
@@ -75355,6 +75388,25 @@
           "status"
         ]
       },
+      "WorkshopDeductionAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accountNumber"
+        ]
+      },
       "CreateWorkshopTaskDto": {
         "type": "object",
         "properties": {
@@ -76255,13 +76307,14 @@
           },
           "unitPrice": {
             "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
+            "minimum": -99999999.99,
+            "maximum": 99999999.99,
+            "description": "Negative only on a free-text FEE line (deduction)."
           },
           "grossUnitPrice": {
             "type": "number",
             "nullable": true,
-            "minimum": 0,
+            "minimum": -99999999.99,
             "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
@@ -76290,6 +76343,15 @@
             "nullable": true,
             "maxLength": 300,
             "description": "Reason for 0 % VAT, printed on the invoice."
+          },
+          "deductionReason": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Why a deduction line is given; required for a new one."
+          },
+          "revenueGroupId": {
+            "type": "integer",
+            "description": "Revenue group (account) of a deduction line; required for a new one."
           },
           "laborOperationId": {
             "type": "string",

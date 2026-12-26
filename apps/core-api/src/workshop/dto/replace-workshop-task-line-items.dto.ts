@@ -29,6 +29,7 @@ import {
   MaxLineItemPrice,
   MaxLineItemQuantity,
 } from './line-item-limits.js';
+import { IsLinePrice } from './line-item-price-sign.js';
 
 export class ReplaceWorkshopTaskLineItemDto {
   @ApiPropertyOptional({
@@ -74,9 +75,13 @@ export class ReplaceWorkshopTaskLineItemDto {
   @Type(() => Number)
   qty!: number;
 
-  @ApiProperty({ minimum: 0, maximum: MAX_LINE_ITEM_AMOUNT })
+  @ApiProperty({
+    minimum: -MAX_LINE_ITEM_AMOUNT,
+    maximum: MAX_LINE_ITEM_AMOUNT,
+    description: 'Negative only on a free-text FEE line (deduction).',
+  })
   @IsNumber()
-  @Min(0)
+  @IsLinePrice()
   @MaxLineItemPrice()
   @Type(() => Number)
   unitPrice!: number;
@@ -84,7 +89,7 @@ export class ReplaceWorkshopTaskLineItemDto {
   @ApiPropertyOptional({
     type: Number,
     nullable: true,
-    minimum: 0,
+    minimum: -MAX_LINE_ITEM_AMOUNT,
     maximum: MAX_LINE_ITEM_AMOUNT,
     multipleOf: 0.01,
     description:
@@ -92,7 +97,7 @@ export class ReplaceWorkshopTaskLineItemDto {
   })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
+  @IsLinePrice()
   @MaxLineItemPrice()
   grossUnitPrice?: number | null;
 
@@ -141,6 +146,26 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsString()
   @MaxLength(300)
   taxReason?: string | null;
+
+  @ApiPropertyOptional({
+    maxLength: 300,
+    description: 'Why a deduction line is given; required for a new one.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  deductionReason?: string;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      'Revenue group (account) of a deduction line; required for a new one.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  revenueGroupId?: number;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

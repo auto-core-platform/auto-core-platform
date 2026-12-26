@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Invoice } from '@/api/types'
 import { hasUnplacedDiscount, unsavedDiscountUpdates } from './checkout-discount-save'
 import { sharedTaskPercent } from '../components/shared-task-discount'
+import { computeTaskLineDiscountOverrides } from './useWorkshopCheckout.logic'
 import type { DiscountState } from './useWorkshopCalculations'
 
 const rows = new Map([['t:l1', { lineItem: { id: 'l1' } }]])
@@ -69,3 +70,22 @@ describe('sharedTaskPercent (AUT-4046)', () => {
     expect(sharedTaskPercent([])).toBe('')
   })
 })
+
+describe('task discount with a deduction line (AUT-4378)', () => {
+  const taskRows = [
+    { taskId: 't', rowKey: 't:labor', lineItem: { unitPrice: 200 } },
+    { taskId: 't', rowKey: 't:deduction', lineItem: { unitPrice: -20 } },
+  ]
+
+  it('spreads the percentage over the normal line only and shows it again', () => {
+    const next = computeTaskLineDiscountOverrides('t', '10', taskRows, {})
+    expect(next).toEqual({ 't:labor': { type: 'PERCENTAGE', value: '10' } })
+    expect(
+      sharedTaskPercent([
+        { discount: next['t:labor'], lineItem: taskRows[0].lineItem },
+        { discount: { type: null, value: '' }, lineItem: taskRows[1].lineItem },
+      ]),
+    ).toBe('10')
+  })
+})
+
