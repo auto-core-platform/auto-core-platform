@@ -14,7 +14,7 @@ tags: [adr, platform, multi-tenancy, extensions]
 
 **Accepted** — 2026-12-26 (Product Owner); proposed on 2026-12-22 and revised after an independent review against the code. Supersedes no ADR. It sets boundaries for future features. It grants no API scope, enables no integration and changes no existing tenant behaviour by itself.
 
-Changed in the revision: ACP adapters are a mechanism of their own, webhook audiences are described as built, custom fields need no draft and publish cycle, and printed fields never reach a warranty, goodwill or internal payer or a later owner. A leasing or fleet company that pays for the customer does receive them.
+Changed in the revision: brand interfaces are connectors that partners can build against a contract of ACP, adapters inside ACP are limited to law, money and the core process, webhook audiences are described as built, custom fields need no draft and publish cycle, and printed fields never reach a warranty, goodwill or internal payer or a later owner. A leasing or fleet company that pays for the customer does receive them.
 
 ## Context
 
@@ -24,14 +24,15 @@ These requests have different failure modes. A missing reference can block a tra
 
 ## Decision
 
-Keep one modular monolith, one release line and four ways to extend it. ACP owns the code executing in its API process and browser origin. Tenants with no active extensions keep the standard product.
+Keep one modular monolith, one release line and five ways to extend it. ACP owns the code executing in its API process and browser origin. Tenants with no active extensions keep the standard product.
 
 | Mechanism | Who controls it | Boundary |
 |---|---|---|
 | Configuration | Authorized tenant administrators | Choose existing product settings, permissions and feature activation within entitlements. |
 | Declarative extensions | Authorized tenant administrators | Supply typed metadata and parameters for ACP-defined fields, validations, approvals and UI slots. ACP interprets them. |
 | External apps | Customer or partner developers | Operate a separate service, subscribe to permitted events and call scoped public APIs. Installation and consent belong to each tenant. |
-| ACP adapters | ACP engineering builds, tenant administrators configure | An ACP-maintained implementation of a domain port for a manufacturer, authority, bank or device. Selected by configuration per tenant, legal entity, site or brand. |
+| Connectors | Partners or ACP build, tenant administrators choose and configure | An implementation of a contract that ACP defines, for example for parts orders. Selected per brand, supplier and site. Partner connectors run outside ACP as external apps. |
+| ACP adapters | ACP engineering builds, tenant administrators configure | An ACP-maintained implementation inside ACP, only where law, money or the core process requires it, such as cash register signatures, accounting formats or bank files. |
 
 ### 1. Keep business invariants in the domain
 
@@ -82,11 +83,20 @@ An operational system receives an event and then reads the record through the pu
 
 Version public payloads and APIs independently of internal models. Keep existing event names and envelope semantics stable. Breaking changes require an explicit successor, migration window and retirement notice. Minimize payloads, exclude custom fields by default and recheck grants at delivery. Consumers deduplicate by event ID, tolerate out-of-order delivery and use idempotency keys for commands. Bound per-tenant delivery concurrency and request rates. Show authorized administrators endpoint health, last attempt, failure reason and audited replay controls without logging secrets or raw sensitive payloads.
 
-### 5. ACP adapters
+### 5. Connectors for brands, and ACP adapters
 
-The domain owns the port and stays free of brand names. An adapter is registered under a stable code and activated by configuration, never by a tenant ID or brand conditional in domain code. Credentials are encrypted per tenant. Manufacturer interfaces are selected by brand and site and use the dealer codes of the [site brands specification](../02-Feature-Specs/Platform/site-brands.md). The [interface register](../02-Feature-Specs/Platform/interface-register.md) lists what a dealer needs. Build no adapter before a dealer's brand and contract are known. Until then the order file per brand (AUT-4579) avoids double entry.
+ACP will not maintain an interface for every vehicle brand. It owns the process and one contract per process. Partners build and run the connector of a brand.
 
-Adapters that must answer inside a business step, such as the cash register signature under [ADR-0057](2026-12-24-german-cash-register.md), follow their own ADR for timing and failure handling.
+- **One contract per process, not per brand.** A contract names the events, the data to read, the answers to write, the states and the errors. Differences between brands stay in the connector. ACP code contains no brand names.
+- **ACP stays the owner** of order, stock, price and claim. A connector delivers answers. The domain service validates them like any other input. Where an answer changes money or stock, a person confirms it. Facts without such an effect, such as the order number of the manufacturer, a confirmed quantity or a date, are recorded without approval. This differs from [ADR-0042](2026-12-04-public-api-write-scopes-and-webhooks.md), which requires approval for every public write and knows neither keys limited to a site nor other write scopes. ADR-0042 is amended before the first connector route is built.
+- **The connector runs outside ACP** and never inside a database transaction. If it is down, ACP keeps working, shows the open transfer and offers the manual way. For parts orders this is the order file per brand (AUT-4579).
+- **Rights are limited** to the process, brands, suppliers and sites that the tenant grants. The key of a connector belongs to this connector only. A connector reads changes by asking for them. Webhooks are an optional addition and then follow the rules for partner endpoints in section 4. Data about the tenant's customers is not part of a contract unless the process needs it.
+- **Credentials of the manufacturer** stay with the connector. ACP supplies the dealer codes of the [site brands specification](../02-Feature-Specs/Platform/site-brands.md). These codes are specified but not yet built.
+- **One active connector** per process, supplier, brand and site. Changing or switching it off never loses an open transfer.
+
+ACP maintains the contract, a test environment and one reference connector for a fictional brand, which also serves as the automatic test of the contract. ACP builds the connector of a real brand itself only if no partner exists and a dealer cannot work without it. It then uses the same contract. The first contract is for [parts orders](../02-Feature-Specs/Platform/connector-parts-orders.md). Its connector routes are built when a dealer's brand and partner are known. The parts that staff need anyway are built earlier. The [interface register](../02-Feature-Specs/Platform/interface-register.md) lists what a dealer needs.
+
+ACP adapters inside ACP are registered under a stable code and activated by configuration, never by a tenant ID conditional in domain code. Credentials are encrypted per tenant. Adapters that must answer inside a business step, such as the cash register signature under [ADR-0057](2026-12-24-german-cash-register.md), follow their own ADR for timing and failure handling.
 
 ### 6. Private apps and UI slots
 
@@ -103,7 +113,7 @@ ACP renders approved descriptors for fields, badges, hints, tabs and actions. Us
 3. **Validation and approval policies.** Start with required fields at the two invoice checkpoints and amount-based approval. Keep the decision in the owning service.
 4. **Private apps and declarative slots.** Start when a real partner exists. Support tenant installations, consent, version compatibility and revocation. Defer public distribution until demand justifies operating it.
 
-ACP adapters are independent of this sequence and follow the need of each dealer.
+Connectors need their own routes and a key limited to the connector, not phase 4. ACP adapters are independent of this sequence.
 
 ## Acceptance cases
 
@@ -117,6 +127,7 @@ ACP adapters are independent of this sequence and follow the need of each dealer
 | An administrator creates a field with the key of a system flag | ACP rejects it. |
 | An approved order amount changes before execution | The old approval cannot authorize the changed amount. |
 | An order transaction rolls back or a receiver times out after commit | Rollback emits nothing. A timeout leaves the committed order intact and retries use the same event ID. |
+| The connector of a brand is down | The order stays in ACP with an open transfer, staff can use the manual way, and nothing is ordered twice after the connector returns. |
 | An app loses access with a delivery queued | Delivery stops and subsequent commands cannot use the revoked grant. |
 | A manifest requests script execution or an unauthorized action | ACP rejects the contribution. Neither the page nor Cmd+K exposes the action. |
 
@@ -128,7 +139,7 @@ Tenants can configure supported variations independently. ACP can upgrade intern
 
 ### Negative
 
-ACP must maintain adapters, compatibility tests, operational tooling and explicit migrations. A wrong field label is visible until it is corrected, because there is no preview before saving. External integrations are eventually consistent. New synchronous business decisions require ACP engineering work.
+ACP must maintain contracts, a few adapters, compatibility tests, operational tooling and explicit migrations. A wrong field label is visible until it is corrected, because there is no preview before saving. External integrations are eventually consistent. New synchronous business decisions require ACP engineering work.
 
 ### Neutral
 
@@ -142,6 +153,7 @@ Feature specifications own concrete permissions, limits, contracts and regressio
 | In-process plugins or remote validation hooks | Arbitrary synchronous logic | Shared runtime failures or unbounded lock duration |
 | Visual form and workflow builders | Broad self-service | Unbounded interaction combinations and a second process runtime |
 | Draft, publish and restore for custom fields | Preview and rollback | Locks, revision tables and a second state for every field, although issued documents are already frozen. Can be added later with the current definition as revision 1 |
+| ACP builds every brand interface | One provider for the dealer | Contracts, test access and changes of every manufacturer exceed what ACP can maintain |
 | Separate service per ACP module | Independent deployment | Distributed transaction and operational costs without solving tenant authorization |
 
 ## Open decisions
