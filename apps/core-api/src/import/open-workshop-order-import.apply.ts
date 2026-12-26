@@ -68,10 +68,11 @@ export function orderNotes(payload: OpenOrderPayload): string {
 async function ordersOfThisJob(
   tx: Prisma.TransactionClient,
   ctx: OpenOrderApplyContext,
+  siteId: string,
   vehicleId: string,
 ): Promise<string[]> {
   const orders = await tx.workshopOrder.findMany({
-    where: { tenant_id: ctx.tenantId, vehicle_id: vehicleId },
+    where: { tenant_id: ctx.tenantId, site_id: siteId, vehicle_id: vehicleId },
     select: { id: true },
   });
   const own = await tx.externalIdMapping.findMany({
@@ -99,7 +100,7 @@ async function assertNoUnseenOrder(
   const { site_id: siteId, vehicle_id: vehicleId } = payload;
   const confirmed = [
     ...(payload.accepted_order_ids ?? []),
-    ...(await ordersOfThisJob(tx, ctx, vehicleId)),
+    ...(await ordersOfThisJob(tx, ctx, siteId, vehicleId)),
   ];
   try {
     if (payload.kind === 'SCHEDULED') {
