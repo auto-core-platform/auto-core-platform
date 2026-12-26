@@ -10972,7 +10972,10 @@
                 "VEHICLE_PURCHASE",
                 "VEHICLE_PURCHASE_OFFSET",
                 "VEHICLE_PREPARATION_COST",
-                "VEHICLE_COST_OF_SALE"
+                "VEHICLE_COST_OF_SALE",
+                "CUSTOMER_PAYMENT",
+                "CUSTOMER_REFUND",
+                "CUSTOMER_OFFSET"
               ]
             }
           },
@@ -11045,6 +11048,9 @@
                 "VEHICLE_WORK_ACCOUNT_MISSING",
                 "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
                 "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+                "CUSTOMER_PAYMENT_SOURCE_MISSING",
+                "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+                "CUSTOMER_OFFSET_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -24573,6 +24579,260 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceEInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice": {
+      "get": {
+        "operationId": "InvoiceEInvoiceController_getStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice/artifacts/{kind}": {
+      "get": {
+        "operationId": "InvoiceEInvoiceController_getArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "xml",
+                "hybrid"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice/deliveries": {
+      "post": {
+        "operationId": "InvoiceEInvoiceController_createDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceDeliveryAcceptedDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice": {
+      "get": {
+        "operationId": "CreditNoteEInvoiceController_getStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice/artifacts/{kind}": {
+      "get": {
+        "operationId": "CreditNoteEInvoiceController_getArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "xml",
+                "hybrid"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice/deliveries": {
+      "post": {
+        "operationId": "CreditNoteEInvoiceController_createDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceDeliveryAcceptedDto"
                 }
               }
             }
@@ -49009,6 +49269,25 @@
             "nullable": true,
             "description": "Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default."
           },
+          "customerPaymentSource": {
+            "type": "string",
+            "enum": [
+              "ACP",
+              "BANK_STATEMENT"
+            ],
+            "nullable": true,
+            "description": "Where customer bank payments are booked from (AUT-4531). No default."
+          },
+          "customerPaymentAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bank or transit account of customer payments and refunds (AUT-4531). 1 to 9 digits."
+          },
+          "customerOffsetAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits."
+          },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
           },
@@ -52601,6 +52880,10 @@
             "type": "string",
             "example": "RE-D-1042"
           },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
+          },
           "status": {
             "allOf": [
               {
@@ -53060,6 +53343,10 @@
             "type": "string",
             "example": "RE-D-1042"
           },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
+          },
           "status": {
             "allOf": [
               {
@@ -53425,6 +53712,10 @@
           "draft_number": {
             "type": "string",
             "example": "RE-D-1042"
+          },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "status": {
             "allOf": [
@@ -58688,7 +58979,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -58782,6 +59076,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "invoiceId": {
+            "type": "string",
+            "description": "Invoice of the line, when the blocked document is a payment."
           }
         },
         "required": [
@@ -58815,7 +59113,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "documentNumber": {
@@ -58850,7 +59151,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -59206,7 +59510,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -59436,7 +59743,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "documentCount": {
@@ -59485,6 +59795,9 @@
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
               "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+              "CUSTOMER_PAYMENT_SOURCE_MISSING",
+              "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+              "CUSTOMER_OFFSET_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -59592,6 +59905,9 @@
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
               "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+              "CUSTOMER_PAYMENT_SOURCE_MISSING",
+              "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+              "CUSTOMER_OFFSET_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -59630,7 +59946,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -79299,6 +79618,112 @@
           }
         }
       },
+      "EInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "rule_id",
+          "created_at"
+        ]
+      },
+      "EInvoiceStatusDto": {
+        "type": "object",
+        "properties": {
+          "structured": {
+            "type": "boolean"
+          },
+          "profile_code": {
+            "type": "string"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verified_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "delivery_blocker": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipient_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipient_email": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EInvoiceDeliveryDto"
+            }
+          }
+        },
+        "required": [
+          "structured"
+        ]
+      },
+      "CreateEInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL"
+            ]
+          },
+          "recipient_customer_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "recipient_customer_id"
+        ]
+      },
+      "EInvoiceDeliveryAcceptedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ]
+      },
       "CreditNoteStatus": {
         "type": "string",
         "enum": [
@@ -79379,6 +79804,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "hasEInvoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "originalInvoiceId": {
             "type": "string"

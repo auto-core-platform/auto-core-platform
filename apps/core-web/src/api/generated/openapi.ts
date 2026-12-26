@@ -7788,6 +7788,102 @@ export interface paths {
         patch: operations["EInvoiceController_updateInvoiceRecipient"];
         trace?: never;
     };
+    "/api/invoices/{id}/e-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoiceEInvoiceController_getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/e-invoice/artifacts/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoiceEInvoiceController_getArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/e-invoice/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvoiceEInvoiceController_createDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/e-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteEInvoiceController_getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/e-invoice/artifacts/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteEInvoiceController_getArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/e-invoice/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreditNoteEInvoiceController_createDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes/capped-count": {
         parameters: {
             query?: never;
@@ -15715,6 +15811,15 @@ export interface components {
             vehicleExternalCostAccount?: string | null;
             /** @description Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default. */
             vehicleCostOfSaleAccount?: string | null;
+            /**
+             * @description Where customer bank payments are booked from (AUT-4531). No default.
+             * @enum {string|null}
+             */
+            customerPaymentSource?: "ACP" | "BANK_STATEMENT" | null;
+            /** @description Bank or transit account of customer payments and refunds (AUT-4531). 1 to 9 digits. */
+            customerPaymentAccount?: string | null;
+            /** @description Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits. */
+            customerOffsetAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
             datev?: components["schemas"]["DatevSerializerParamsDto"];
@@ -16742,6 +16847,8 @@ export interface components {
             invoice_number?: string | null;
             /** @example RE-D-1042 */
             draft_number?: string;
+            /** @description Only on the detail read. */
+            has_e_invoice?: boolean;
             status: components["schemas"]["InvoiceStatus"];
             /**
              * Format: date-time
@@ -16923,6 +17030,8 @@ export interface components {
             invoice_number?: string | null;
             /** @example RE-D-1042 */
             draft_number?: string;
+            /** @description Only on the detail read. */
+            has_e_invoice?: boolean;
             status: components["schemas"]["InvoiceStatus"];
             /**
              * Format: date-time
@@ -17059,6 +17168,8 @@ export interface components {
             invoice_number?: string | null;
             /** @example RE-D-1042 */
             draft_number?: string;
+            /** @description Only on the detail read. */
+            has_e_invoice?: boolean;
             status: components["schemas"]["InvoiceStatus"];
             /**
              * Format: date-time
@@ -18567,7 +18678,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -18593,20 +18704,22 @@ export interface components {
             /** @description 1-based position on the document. */
             lineNumber: number;
             description: string;
+            /** @description Invoice of the line, when the blocked document is a payment. */
+            invoiceId?: string;
         };
         AccountingExportBlockerDto: {
             code: string;
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -18701,7 +18814,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -18760,14 +18873,14 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -18796,7 +18909,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
             /** @description Invoice lines without a frozen account; an account can be added. */
             lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
@@ -18804,7 +18917,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -24676,6 +24789,33 @@ export interface components {
             buyer_reference?: string | null;
             purchase_order_reference?: string | null;
         };
+        EInvoiceDeliveryDto: {
+            id: string;
+            state: string;
+            rule_id: string | null;
+            created_at: string;
+        };
+        EInvoiceStatusDto: {
+            structured: boolean;
+            profile_code?: string;
+            publication?: string;
+            rule_id?: string | null;
+            kinds?: string[];
+            verified_at?: string | null;
+            delivery_blocker?: string | null;
+            recipient_customer_id?: string | null;
+            recipient_email?: string | null;
+            deliveries?: components["schemas"]["EInvoiceDeliveryDto"][];
+        };
+        CreateEInvoiceDeliveryDto: {
+            /** @enum {string} */
+            channel: "EMAIL";
+            recipient_customer_id: string;
+        };
+        EInvoiceDeliveryAcceptedDto: {
+            id: string;
+            state: string;
+        };
         /** @enum {string} */
         CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
         CreditNoteItemResponseDto: {
@@ -24699,6 +24839,8 @@ export interface components {
         };
         CreditNoteResponseDto: {
             id: string;
+            /** @description Only on the detail read. */
+            hasEInvoice?: boolean;
             originalInvoiceId: string;
             status: components["schemas"]["CreditNoteStatus"];
             creditNumber: string | null;
@@ -38470,12 +38612,12 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -46323,6 +46465,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceEInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    InvoiceEInvoiceController_getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceStatusDto"];
+                };
+            };
+        };
+    };
+    InvoiceEInvoiceController_getArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "xml" | "hybrid";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    InvoiceEInvoiceController_createDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEInvoiceDeliveryDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceDeliveryAcceptedDto"];
+                };
+            };
+        };
+    };
+    CreditNoteEInvoiceController_getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceStatusDto"];
+                };
+            };
+        };
+    };
+    CreditNoteEInvoiceController_getArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "xml" | "hybrid";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CreditNoteEInvoiceController_createDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEInvoiceDeliveryDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EInvoiceDeliveryAcceptedDto"];
                 };
             };
         };

@@ -1192,6 +1192,18 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_OFFSET_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_SOURCE_MISSING": {
+      "public": false,
+      "params": []
+    },
     "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
       "public": true,
       "params": []
@@ -1696,7 +1708,19 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_DELIVERY_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_DELIVERY_KEY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_FACTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_IDEMPOTENCY_KEY_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -1705,6 +1729,10 @@
       "params": []
     },
     "E_INVOICE_NOT_ENTITLED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_NOT_READY": {
       "public": true,
       "params": []
     },
@@ -1717,6 +1745,10 @@
       "params": []
     },
     "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_RECIPIENT_INVALID": {
       "public": true,
       "params": []
     },

@@ -8,6 +8,7 @@ import {
   resolveDatevThirdCountryExpenseAccount,
   type BmdSteuercodes,
   type DatevPurchaseTaxKeys,
+  type CustomerPaymentSource,
   type MarginSchemeSerializerParams,
   type RzlSteuercodes,
   type SteuercodesByRate,
@@ -68,6 +69,12 @@ export type AccountingExportAllocationRules = {
   vehicleExternalCostAccount?: string;
   /** AUT-4528: account the cost of a sold car is booked to. No default. */
   vehicleCostOfSaleAccount?: string;
+  /** AUT-4531: where customer bank payments are booked from. No default: accounting chooses. */
+  customerPaymentSource?: CustomerPaymentSource;
+  /** AUT-4531: bank or transit account of payments and refunds. */
+  customerPaymentAccount?: string;
+  /** AUT-4531: clearing account between the two customer accounts of a credit offset. */
+  customerOffsetAccount?: string;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
   /** DATEV purchase tax keys for IG and RC at 19 % and 7 % (AUT-2885). */

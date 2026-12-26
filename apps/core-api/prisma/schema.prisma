@@ -310,6 +310,7 @@ model Tenant {
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
+  eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
   cash_register_users              CashRegisterUser[]
@@ -899,6 +900,7 @@ model LegalEntity {
   eInvoiceApprovals                LegalEntityEInvoiceApproval[]
   eInvoiceRecipients               EInvoiceRecipientRequirement[]
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
+  eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
   dunningNotices DunningNotice[]
@@ -998,6 +1000,11 @@ model Payment {
   cash_movement_id        String?
   cash_movement           CashMovement?    @relation(fields: [tenant_id, cash_movement_id], references: [tenant_id, id], onDelete: Restrict)
   vehicle_purchase_offsets VehiclePurchasePayment[]
+  /// AUT-4531: run that wrote the payment into the booking file; its reversal is marked on its own.
+  export_booked_at        DateTime?
+  /// AUT-4531: account the booking was written to; a counter entry uses it again, whatever the profile says by then.
+  export_booked_account   String?
+  export_reversed_at      DateTime?
   /// AUT-2915: rest of the invoice written off together with this bank allocation.
   write_off               InvoiceWriteOff?
   createdAt               DateTime         @default(now())
@@ -10229,6 +10236,27 @@ model EInvoiceReleaseEvidence {
   @@map("e_invoice_release_evidence")
 }
 
+/// AUT-4300: the approval to deliver one profile over one channel, per seller and release.
+/// Written by the platform operator, like the release evidence; no API writes it.
+model EInvoiceChannelApproval {
+  id                 String      @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id    String
+  legal_entity       LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  profile_code       String
+  /// EMAIL.
+  channel            String
+  release_id         String
+  evidence_reference String
+  approved_by        String
+  approved_at        DateTime
+  createdAt          DateTime    @default(now())
+
+  @@unique([tenant_id, legal_entity_id, profile_code, channel, release_id])
+  @@map("e_invoice_channel_approvals")
+}
+
 /// AUT-4292: e-invoice facts a draft overrides; a missing value falls back to the billed party.
 model InvoiceEInvoiceOverride {
   tenant_id                 String
@@ -10385,6 +10413,13 @@ model EInvoiceDispatch {
   retry_at    DateTime?
   /// Rule ID of the last failed or quarantined attempt, never a storage message.
   error_code  String?
+  /// AUT-4300 (EMAIL only): digest of the request payload; a reused key must repeat it.
+  request_sha256 String?
+  /// AUT-4300 (EMAIL only): reference to the billed customer, never the address itself.
+  recipient_ref  String?
+  /// AUT-4300 (EMAIL only): the user whose grants are checked again at dispatch.
+  requested_by   String?
+  provider_ref   String?
   createdAt   DateTime         @default(now())
 
   @@unique([tenant_id, document_id, operation, request_key])

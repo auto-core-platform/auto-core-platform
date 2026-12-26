@@ -118,6 +118,9 @@ describe('buildAccountingExportReadiness', () => {
       ['VEHICLE_PURCHASE_OFFSET', 0, 0, 0],
       ['VEHICLE_PREPARATION_COST', 0, 0, 0],
       ['VEHICLE_COST_OF_SALE', 0, 0, 0],
+      ['CUSTOMER_PAYMENT', 0, 0, 0],
+      ['CUSTOMER_REFUND', 0, 0, 0],
+      ['CUSTOMER_OFFSET', 0, 0, 0],
     ]);
     expect(UNLISTED_BLOCKER_CODES).toEqual({});
   });

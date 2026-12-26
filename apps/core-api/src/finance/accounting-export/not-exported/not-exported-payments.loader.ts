@@ -1,14 +1,4 @@
-import { PaymentMethod } from '@prisma/client';
 import { calendarDateInTimeZone } from '../../../sales/helpers/invoice-number.helpers.js';
-import {
-  journalEntries,
-  type JournalEntry,
-} from '../../payment-journal/payment-journal-entries.js';
-import {
-  loadJournalDetails,
-  loadJournalSources,
-  type JournalDetail,
-} from '../../payment-journal/payment-journal-queries.js';
 import {
   buildExportDocumentDateFilter,
   buildExportInstantFilter,
@@ -16,84 +6,10 @@ import {
 import { accountingExportDocumentHref } from '../accounting-export-readiness.js';
 import { resolvePurchaseInvoiceOwner } from '../accounting-export-purchase-invoices.js';
 import { REVERSAL_SUFFIX } from '../accounting-export-write-off-ids.js';
-import type { NotExportedItem, NotExportedKind } from './not-exported-kinds.js';
+import type { NotExportedItem } from './not-exported-kinds.js';
 import type { NotExportedScope } from './not-exported-scope.js';
 
-const CUSTOMER_METHOD_KIND: Partial<Record<PaymentMethod, NotExportedKind>> = {
-  BANK_TRANSFER: 'CUSTOMER_BANK_PAYMENT',
-  CREDIT_REFUND: 'CUSTOMER_CREDIT',
-  CREDIT_OFFSET: 'CUSTOMER_CREDIT',
-};
-
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
-
-function customerName(detail: JournalDetail): string {
-  const customer = detail.invoice.customer;
-  return (
-    customer?.company_name ||
-    [customer?.first_name, customer?.last_name].filter(Boolean).join(' ')
-  );
-}
-
-function customerItem(
-  entry: JournalEntry,
-  detail: JournalDetail,
-  kind: NotExportedKind,
-): NotExportedItem {
-  return {
-    id:
-      entry.kind === 'REVERSAL'
-        ? `${entry.paymentId}${REVERSAL_SUFFIX}`
-        : entry.paymentId,
-    kind,
-    date: entry.date,
-    siteId: detail.site_id,
-    reference: detail.invoice.invoice_number ?? '',
-    party: customerName(detail),
-    quantity: null,
-    amount: entry.amount.toFixed(2),
-    discount: null,
-    href: accountingExportDocumentHref('INVOICE', detail.invoice.id),
-  };
-}
-
-/** Bank payments, refunds and offsets of customers. Cash and card are booked per register closing. */
-export async function loadCustomerPaymentItems({
-  prisma,
-  tenantId,
-  legalEntityId,
-  dateFrom,
-  dateTo,
-}: NotExportedScope): Promise<NotExportedItem[]> {
-  const sites = await prisma.site.findMany({
-    where: { tenant_id: tenantId },
-    select: { id: true },
-  });
-  const period = {
-    from: isoDay(dateFrom),
-    to: isoDay(dateTo),
-    dateBasis: 'value' as const,
-  };
-  const payments = await loadJournalSources(
-    prisma,
-    { tenantId, legalEntityId, siteIds: sites.map((site) => site.id) },
-    period,
-  );
-  // An offset has two rows; the source side (negative) is the one event.
-  const entries = journalEntries(payments, period).filter(
-    (entry) => CUSTOMER_METHOD_KIND[entry.method] && !entry.offsetIncoming,
-  );
-  const details = await loadJournalDetails(
-    prisma,
-    tenantId,
-    entries.map((entry) => entry.paymentId),
-  );
-  return entries.flatMap((entry) => {
-    const detail = details.get(entry.paymentId);
-    const kind = CUSTOMER_METHOD_KIND[entry.method]!;
-    return detail ? [customerItem(entry, detail, kind)] : [];
-  });
-}
 
 type Booking = { date: string; id: string; reversed: boolean };
 
