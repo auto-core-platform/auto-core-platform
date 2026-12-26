@@ -29,8 +29,8 @@ export class AccountingProfileService {
     private readonly tenantContext: TenantContextService,
   ) {}
 
+  /** Who may read is decided by the permission guard: OWNER, ADMIN and ACCOUNTING. */
   async getAccountingProfile(legalEntityId: string) {
-    assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const entity = await this.findLegalEntity(tenantId, legalEntityId);
     const profile = await this.ensureProfile(

@@ -1700,7 +1700,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get accounting profile for a legal entity (OWNER/ADMIN) */
+        /** Get accounting profile for a legal entity (OWNER/ADMIN/ACCOUNTING) */
         get: operations["LegalEntityController_getAccountingProfile"];
         put?: never;
         post?: never;

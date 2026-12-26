@@ -188,11 +188,11 @@ function StorageLocationsTab() {
 }
 
 // ─── Revenue Groups Section ────────────────────────────────────────────────
-function RevenueGroupsSection({ canSeeProfiles }: { canSeeProfiles: boolean }) {
+function RevenueGroupsSection() {
     const { t } = useTranslation('settings')
     const { data: groups, isLoading } = useRevenueGroups()
     const access = useAccess()
-    const { assignments, assignPath } = useRevenueGroupAssignments(groups, canSeeProfiles)
+    const { assignments, assignPath, canEditMapping } = useRevenueGroupAssignments(groups)
 
     return (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
@@ -206,7 +206,7 @@ function RevenueGroupsSection({ canSeeProfiles }: { canSeeProfiles: boolean }) {
             {isLoading ? (
                 <SettingsTabLoadingState className="py-12" />
             ) : (
-                <RevenueGroupTable groups={groups || []} assignments={assignments} />
+                <RevenueGroupTable groups={groups || []} assignments={assignments} canEditMapping={canEditMapping} />
             )}
         </div>
     )
@@ -286,7 +286,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
         />
     ),
     "voice-translation": () => <VoiceTranslationSettingsTab />,
-    "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
+    "revenue-groups": () => <RevenueGroupsSection />,
     "brands": () => <SettingsForbiddenGuard section="brands"><BrandsSection /></SettingsForbiddenGuard>,
     "legal-entities": ({ entityId }) => (
         <div className="space-y-4">
@@ -399,7 +399,8 @@ export default function SettingsPage() {
 
     const canManageTeam = can(access, 'member.update')
     const canManageExports = canUseAccountingExport(access)
-    const canSeeExportProfile = can(access, 'legal_entity.accounting_profile.read')
+    // The export page shows the profile as a form: only for roles that may also save it.
+    const canSeeExportProfile = can(access, 'legal_entity.accounting_profile.update')
     const visibleTabs = getVisibleTabsForSession(sessionQuery.data, access, canManageTeam)
 
     if (!section) {
