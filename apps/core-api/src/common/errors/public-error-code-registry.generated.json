@@ -4670,6 +4670,10 @@
       "public": false,
       "params": []
     },
+    "RECALL_BILLING_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RECEIPT_GENERAL_BIN_CONFLICT": {
       "public": true,
       "params": []

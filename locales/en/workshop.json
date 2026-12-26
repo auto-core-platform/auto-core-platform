@@ -4254,6 +4254,14 @@
     },
     "inactiveBay": "{{name}} (deactivated)"
   },
+  "recallBilling": {
+    "taskMark": "Recall: the manufacturer usually pays",
+    "payerMissing": "No payer set up for {{bearer}}",
+    "confirmTitle": "Bill recall to the customer?",
+    "confirmText": "The manufacturer usually pays. Confirm only if the customer pays.",
+    "confirm": "Customer pays",
+    "cancelled": "No invoice created"
+  },
   "costBearers": {
     "customerPays": "Customer pays",
     "invoicesTitle": "Invoices",

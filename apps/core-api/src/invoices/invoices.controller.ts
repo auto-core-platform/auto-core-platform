@@ -23,6 +23,7 @@ import type { Readable } from 'node:stream';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PdfWorker, toInlinePdf } from '../common/pdf/index.js';
 import { InvoicesService } from './invoices.service.js';
+import { ConfirmRecallBillingDto } from './dto/confirm-recall-billing.dto.js';
 import { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import { UpdateInvoiceDiscountsDto } from './dto/update-invoice-discounts.dto.js';
 import {
@@ -98,6 +99,7 @@ export class InvoicesController {
     return this.invoicesService.createDraftInvoice(
       dto.workshopOrderId,
       dto.estimateOverrideReason,
+      dto.recallBillingConfirmed,
     );
   }
 
@@ -112,8 +114,14 @@ export class InvoicesController {
 
   @Patch(':id/regenerate')
   @ApiOkResponse({ type: InvoiceResponseDto })
-  regenerate(@Param('id', ResourceIdPipe) id: string) {
-    return this.invoicesService.regenerateDraft(id);
+  regenerate(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto?: ConfirmRecallBillingDto,
+  ) {
+    return this.invoicesService.regenerateDraft(
+      id,
+      dto?.recallBillingConfirmed,
+    );
   }
 
   @Delete(':id')

@@ -62,9 +62,11 @@ describe('WorkshopNoticeTaskService', () => {
     const task = await service.addTask('order-1', 'notice-1');
 
     expect(task).toEqual({ id: 'task-1' });
-    expect(tasks.createTask).toHaveBeenCalledWith('order-1', {
-      title: 'CAMP-1: Airbag inflator',
-    });
+    expect(tasks.createTask).toHaveBeenCalledWith(
+      'order-1',
+      { title: 'CAMP-1: Airbag inflator' },
+      { fromRecall: true },
+    );
     expect(tx.vehicleNotice.updateMany.mock.calls[0][0].data).toEqual({
       resolved_workshop_order_id: 'order-1',
     });
