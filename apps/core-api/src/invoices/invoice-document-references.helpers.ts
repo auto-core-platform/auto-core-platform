@@ -14,6 +14,9 @@ export type InvoiceDocumentReferences = {
 
 export type InvoiceLineReferences = { unit?: string; part_number?: string };
 
+/** The site filter every source lookup carries. */
+type SiteScope = { in: string[] };
+
 type ReferenceSource = {
   workshop_order_id: string | null;
   sales_order_id: string | null;
@@ -30,10 +33,11 @@ const PLACEHOLDER_ITEM_NOS: ReadonlySet<string> = new Set(['PART', 'MISC']);
 async function workshopReferences(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteScope: SiteScope,
   orderId: string,
 ): Promise<InvoiceDocumentReferences> {
   const order = await tx.workshopOrder.findFirst({
-    where: { id: orderId, tenant_id: tenantId },
+    where: { id: orderId, tenant_id: tenantId, site_id: siteScope },
     select: { order_number: true, odometer: true },
   });
   return {
@@ -45,11 +49,12 @@ async function workshopReferences(
 async function vehicleSaleReferences(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteScope: SiteScope,
   saleId: string,
   vehicle: ReferenceSource['vehicle'],
 ): Promise<InvoiceDocumentReferences> {
   const sale = await tx.vehicleSale.findFirst({
-    where: { id: saleId, tenant_id: tenantId },
+    where: { id: saleId, tenant_id: tenantId, site_id: siteScope },
     select: { sale_number: true },
   });
   const registered = vehicle?.first_registration_date;
@@ -65,22 +70,34 @@ async function vehicleSaleReferences(
 export async function loadInvoiceDocumentReferences(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  authorizedSiteIds: readonly string[],
   invoice: ReferenceSource,
 ): Promise<InvoiceDocumentReferences> {
+  const siteScope = { in: [...authorizedSiteIds] };
   if (invoice.workshop_order_id) {
-    return workshopReferences(tx, tenantId, invoice.workshop_order_id);
+    return workshopReferences(
+      tx,
+      tenantId,
+      siteScope,
+      invoice.workshop_order_id,
+    );
   }
   if (invoice.vehicle_sale_id) {
     return vehicleSaleReferences(
       tx,
       tenantId,
+      siteScope,
       invoice.vehicle_sale_id,
       invoice.vehicle,
     );
   }
   if (!invoice.sales_order_id) return {};
   const order = await tx.salesOrder.findFirst({
-    where: { id: invoice.sales_order_id, tenant_id: tenantId },
+    where: {
+      id: invoice.sales_order_id,
+      tenant_id: tenantId,
+      site_id: siteScope,
+    },
     select: { order_number: true },
   });
   return order?.order_number ? { order_number: order.order_number } : {};

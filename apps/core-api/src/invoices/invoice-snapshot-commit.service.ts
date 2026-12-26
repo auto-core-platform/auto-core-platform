@@ -300,6 +300,7 @@ export class InvoiceSnapshotCommitService {
     const documentReferences = await loadInvoiceDocumentReferences(
       tx,
       tenantId,
+      commitmentContext.authorizedSiteIds,
       invoice,
     );
     const snapshot = buildInvoiceSnapshotV2({

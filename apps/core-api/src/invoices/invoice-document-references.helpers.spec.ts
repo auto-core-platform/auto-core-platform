@@ -30,6 +30,7 @@ describe('loadInvoiceDocumentReferences (AUT-4423)', () => {
       loadInvoiceDocumentReferences(
         tx({ workshopOrder: { order_number: 'AU-7', odometer: 0 } }),
         'tenant-a',
+        ['site-1'],
         { ...noSource, workshop_order_id: 'o1' },
       ),
     ).resolves.toEqual({ order_number: 'AU-7', mileage: 0 });
@@ -40,6 +41,7 @@ describe('loadInvoiceDocumentReferences (AUT-4423)', () => {
       loadInvoiceDocumentReferences(
         tx({ workshopOrder: { order_number: 'AU-7', odometer: null } }),
         'tenant-a',
+        ['site-1'],
         { ...noSource, workshop_order_id: 'o1' },
       ),
     ).resolves.toEqual({ order_number: 'AU-7' });
@@ -50,6 +52,7 @@ describe('loadInvoiceDocumentReferences (AUT-4423)', () => {
       loadInvoiceDocumentReferences(
         tx({ salesOrder: { order_number: 'SO-1001' } }),
         'tenant-a',
+        ['site-1'],
         { ...noSource, sales_order_id: 's1' },
       ),
     ).resolves.toEqual({ order_number: 'SO-1001' });
@@ -60,6 +63,7 @@ describe('loadInvoiceDocumentReferences (AUT-4423)', () => {
       loadInvoiceDocumentReferences(
         tx({ vehicleSale: { sale_number: 'VK-3' } }),
         'tenant-a',
+        ['site-1'],
         {
           ...noSource,
           vehicle_sale_id: 'v1',
@@ -78,7 +82,7 @@ describe('loadInvoiceDocumentReferences (AUT-4423)', () => {
 
   it('adds nothing without a source document', async () => {
     await expect(
-      loadInvoiceDocumentReferences(tx({}), 'tenant-a', noSource),
+      loadInvoiceDocumentReferences(tx({}), 'tenant-a', ['site-1'], noSource),
     ).resolves.toEqual({});
   });
 });
