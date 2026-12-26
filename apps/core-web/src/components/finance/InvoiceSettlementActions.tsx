@@ -27,7 +27,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
-import { settlementState, settlementVisibility } from './invoice-settlement-state'
+import { isSettleableStatus, settlementState, settlementVisibility } from './invoice-settlement-state'
+import { RegisterPaymentButton } from './register-payment/RegisterPaymentButton'
 import { useRecordSettlementForm } from './useRecordSettlementForm'
 import { useSettlementToasts } from './useSettlementToasts'
 
@@ -35,6 +36,8 @@ type Props = {
   invoiceId: string
   invoiceStatus: string
   access: Access
+  /** The site of the invoice; needed for the German register. */
+  siteId?: string | null
 }
 
 function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm> }) {
@@ -321,6 +324,51 @@ function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
   )
 }
 
+/** AUT-4489: a German register with TSE has its own "Kassieren" dialog. */
+function takesAtRegister({
+  siteId,
+  rksvMode,
+  access,
+  invoiceStatus,
+  outstanding,
+}: {
+  siteId: string | null | undefined
+  rksvMode: string | undefined
+  access: Access
+  invoiceStatus: string
+  outstanding: string | undefined
+}) {
+  return (
+    Boolean(siteId) &&
+    rksvMode === 'REQUIRED_ACP_TSE' &&
+    can(access, 'cash_register.payment.take') &&
+    isSettleableStatus(invoiceStatus) &&
+    Number(outstanding) > 0
+  )
+}
+
+function RegisterActions({
+  siteId,
+  invoiceId,
+  access,
+  canOpenBank,
+  outstanding,
+}: {
+  siteId: string
+  invoiceId: string
+  access: Access
+  canOpenBank: boolean
+  outstanding: string | undefined
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="flex flex-col items-end gap-1 max-sm:items-stretch">
+      <RegisterPaymentButton siteId={siteId} invoiceId={invoiceId} access={access} />
+      {canOpenBank ? <BankReconciliationLink label={t('settlement.fiscalOffNext')} outstanding={outstanding} /> : null}
+    </div>
+  )
+}
+
 export function InvoiceSettlementActions(props: Props) {
   return (
     <FinanceLocaleGate>
@@ -333,6 +381,7 @@ function InvoiceSettlementActionsLoaded({
   invoiceId,
   invoiceStatus,
   access,
+  siteId,
 }: Props) {
   const { t } = useTranslation('finance')
   const { data } = useInvoiceSettlement(invoiceId)
@@ -348,6 +397,10 @@ function InvoiceSettlementActionsLoaded({
   )
 
   const canOpenBank = useCanOpenBank(access)
+  if (takesAtRegister({ siteId, rksvMode, access, invoiceStatus, outstanding })) {
+    return <RegisterActions {...{ siteId: siteId!, invoiceId, access, canOpenBank, outstanding }} />
+  }
+
   const visibility = settlementVisibility({
     canManage: can(access, 'invoice.settlement.record'),
     rksvMode,

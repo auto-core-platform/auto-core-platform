@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
+import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { AustrianRegisterService } from './austria/austrian-register.service.js';
 import { AUSTRIAN_SETUP_PROVIDER } from './austria/austrian-setup.types.js';
@@ -15,13 +16,21 @@ import { CashRegisterController } from './cash-register.controller.js';
 import { CashRegisterService } from './cash-register.service.js';
 import { FiskalySignDeAdapter } from './germany/fiskaly-sign-de.adapter.js';
 import { GERMAN_TSE_PROVIDER } from './germany/german-tse.types.js';
+import { RegisterContextService } from './payment/register-context.service.js';
+import { RegisterPaymentOptionsService } from './payment/register-payment-options.service.js';
+import { RegisterPaymentController } from './payment/register-payment.controller.js';
+import { RegisterPaymentService } from './payment/register-payment.service.js';
+import { RegisterReceiptService } from './payment/register-receipt.service.js';
+import { RegisterRecoveryService } from './payment/register-recovery.service.js';
+import { RegisterSigningService } from './payment/register-signing.service.js';
 
 @Module({
-  imports: [PrismaModule, CommonModule],
+  imports: [PrismaModule, CommonModule, NotificationSenderModule],
   controllers: [
     CashRegisterController,
     CashRegisterAccessController,
     CashRegisterActionsController,
+    RegisterPaymentController,
   ],
   providers: [
     CashRegisterService,
@@ -31,6 +40,12 @@ import { GERMAN_TSE_PROVIDER } from './germany/german-tse.types.js';
     CashAuthorizationService,
     AustrianRegisterService,
     FiscalProviderAccountService,
+    RegisterContextService,
+    RegisterPaymentOptionsService,
+    RegisterPaymentService,
+    RegisterReceiptService,
+    RegisterRecoveryService,
+    RegisterSigningService,
     {
       provide: AUSTRIAN_SETUP_PROVIDER,
       useFactory: () => new FiskalyAtSetupAdapter(),
@@ -40,5 +55,6 @@ import { GERMAN_TSE_PROVIDER } from './germany/german-tse.types.js';
       useFactory: () => new FiskalySignDeAdapter(),
     },
   ],
+  exports: [RegisterRecoveryService],
 })
 export class CashRegisterModule {}

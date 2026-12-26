@@ -32,6 +32,7 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-online-booking-request-expiry` | `*/5 * * * *` | Europe/Vienna |
 | `cron-online-booking-request-retention` (not yet created on QA) | `13 4 * * *` | Europe/Vienna |
 | `cron-registration-intake-expiry` | `0 * * * *` | Europe/Vienna |
+| `cron-cash-movement-recovery` | `* * * * *` | Europe/Vienna |
 | `cron-webhook-delivery-runner` | `* * * * *` | Europe/Vienna |
 | `cron-workshop-check-in-orphan-upload-cleanup` | `*/20 * * * *` | Europe/Vienna |
 | `cron-workshop-command-session-purge` | `0 * * * *` | Europe/Vienna |

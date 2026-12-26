@@ -330,6 +330,7 @@ model Tenant {
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
+  cash_receipt_events              CashReceiptEvent[]
   cash_closings                    CashClosing[]
   register_outages                 RegisterOutage[]
   standard_fees          StandardFee[]
@@ -780,6 +781,14 @@ enum CashBusinessCase {
 enum CashTenderKind {
   CASH
   CARD
+}
+
+enum CashReceiptEventKind {
+  PRINTED
+  NOT_TAKEN
+  SCREEN
+  EMAIL
+  PRINTER_BROKEN
 }
 
 enum CashClosingExportState {
@@ -1459,6 +1468,7 @@ model CashMovement {
   lines                 CashMovementLine[]
   tenders               CashMovementTender[]
   payments              Payment[]
+  receipt_events        CashReceiptEvent[]
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -1518,6 +1528,23 @@ model CashMovementTender {
 }
 
 /// AUT-4488: daily closing. Only the export state changes after it was written.
+/// AUT-4489: every print and electronic offer of a register receipt, with user and time.
+model CashReceiptEvent {
+  id          String               @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  movement_id String
+  movement    CashMovement         @relation(fields: [tenant_id, site_id, movement_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  kind        CashReceiptEventKind
+  user_id     String
+  user_name   String?
+  createdAt   DateTime             @default(now())
+
+  @@index([tenant_id, movement_id])
+  @@map("cash_receipt_events")
+}
+
 model CashClosing {
   id              String                 @id @default(uuid())
   tenant_id       String

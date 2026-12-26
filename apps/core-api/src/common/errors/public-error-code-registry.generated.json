@@ -761,6 +761,10 @@
       "public": true,
       "params": []
     },
+    "CASH_AML_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CASH_APPROVAL_ALREADY_CONFIRMED": {
       "public": true,
       "params": []
@@ -5052,6 +5056,46 @@
     },
     "RECIPIENT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "REGISTER_PAYMENT_ALREADY_CORRECTED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_ALREADY_FINISHED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_CUSTOMER_MIXED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_NOT_CORRECTABLE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_TSE_ENVIRONMENT": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_TSE_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_CONSENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_EMAIL_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_NOT_AVAILABLE": {
+      "public": true,
       "params": []
     },
     "REGISTRATION_EXTRACTION_UNAVAILABLE": {

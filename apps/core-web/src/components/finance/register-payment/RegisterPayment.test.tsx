@@ -1,0 +1,170 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import { fetchWithAuth } from '@/api/client'
+import deFinance from '../../../../../../locales/de/finance.json'
+import { RegisterPaymentButton } from './RegisterPaymentButton'
+import { RegisterPaymentsCard } from './RegisterPaymentsCard'
+
+vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/lib/open-document', () => ({
+  openDocumentInNewTab: vi.fn(async (load: () => Promise<Blob>) => void (await load())),
+}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
+
+const text = deFinance.register
+
+const options = {
+  registers: [{ id: 'reg-1', name: 'Theke', testEnvironment: true, tseDown: false }],
+  customerName: 'Erika Musterfrau',
+  customerEmail: null,
+  invoices: [{ id: 'inv-1', number: 'RE-1', date: '2026-01-05', outstanding: '119.00', cashPaid: '0.00' }],
+}
+
+const payment = {
+  id: 'mov-1',
+  number: 7,
+  registerName: 'Theke',
+  state: 'SIGNED',
+  createdAt: '2026-01-05T10:00:00.000Z',
+  invoices: [{ invoiceId: 'inv-1', invoiceNumber: 'RE-1', amount: '119.00' }],
+  total: '119.00',
+  cash: '119.00',
+  card: '0.00',
+  change: '31.00',
+  qrCodeData: 'QR',
+  testEnvironment: true,
+  isCorrection: false,
+  corrected: false,
+  receiptOffered: false,
+  printed: false,
+}
+
+let server: { options: object; opened: object; entries: object[]; paid: object }
+const calls: { url: string; body: unknown }[] = []
+
+beforeEach(() => {
+  calls.length = 0
+  server = { options, opened: { id: 'mov-1', number: 7, tseAvailable: true }, entries: [], paid: payment }
+  vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
+    const path = String(url)
+    calls.push({ url: path, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+    const answer = path.includes('/options')
+      ? server.options
+      : path.includes('/registers/')
+        ? server.opened
+        : path.includes('?invoiceId')
+          ? { data: server.entries }
+          : server.paid
+    return new Response(JSON.stringify(answer), { status: 200 })
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+function renderUi(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function openDialog() {
+  renderUi(<RegisterPaymentButton siteId="site-1" invoiceId="inv-1" access={accessForRole('OWNER')} />)
+  fireEvent.click(await screen.findByRole('button', { name: text.take }))
+  return screen.findByRole('button', { name: text.pay })
+}
+
+const sent = (part: string) => calls.filter((call) => call.url.includes(part))
+
+describe('Kassieren dialog (AUT-4489)', () => {
+  it('books cash with change and finishes only after the receipt was printed', async () => {
+    const pay = await openDialog()
+    await waitFor(() => expect(pay).toBeEnabled())
+    fireEvent.change(screen.getByLabelText(text.cashGiven), { target: { value: '150' } })
+    expect(screen.getByText(/Rückgeld.*31,00/)).toBeInTheDocument()
+    fireEvent.click(pay)
+
+    const done = await screen.findByRole('button', { name: text.receipt.done })
+    expect(sent('/mov-1/pay')[0]!.body).toEqual({
+      lines: [{ invoiceId: 'inv-1', amount: '119.00' }],
+      cashAmount: '119.00',
+      cardAmount: '0.00',
+      cashGiven: '150.00',
+    })
+    expect(done).toBeDisabled()
+    expect(done).toHaveAccessibleDescription(text.disabled.receipt)
+    expect(screen.getByRole('button', { name: text.receipt.notTaken })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: text.receipt.printThermal }))
+
+    await waitFor(() => expect(done).toBeEnabled())
+    expect(sent('/receipt/print')[0]!.body).toEqual({ format: 'THERMAL' })
+    fireEvent.click(done)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(sent('/cancel')).toHaveLength(0)
+  })
+
+  it('cancels the started transaction when the dialog is closed without payment', async () => {
+    const pay = await openDialog()
+    await waitFor(() => expect(pay).toBeEnabled())
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    await waitFor(() => expect(sent('/mov-1/cancel')).toHaveLength(1))
+    expect(sent('/pay')).toHaveLength(0)
+  })
+
+  it('says why "Bezahlt" is disabled and that the TSE is down', async () => {
+    server.opened = { id: 'mov-1', number: 7, tseAvailable: false }
+    const pay = await openDialog()
+    expect(await screen.findByText(text.tseDown)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /RE-1/ }))
+
+    expect(pay).toBeDisabled()
+    expect(pay).toHaveAccessibleDescription(text.disabled.invoice)
+  })
+
+  it('shows an empty state without a register', async () => {
+    server.options = { ...options, registers: [] }
+    renderUi(<RegisterPaymentButton siteId="site-1" invoiceId="inv-1" access={accessForRole('OWNER')} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: text.take }))
+
+    expect(await screen.findByText(text.noRegister)).toBeInTheDocument()
+    expect(sent('/registers/')).toHaveLength(0)
+  })
+})
+
+describe('register receipts of an invoice (AUT-4489)', () => {
+  it('corrects an entry only with a reason', async () => {
+    server.entries = [payment]
+    server.paid = { ...payment, id: 'mov-2', number: 8, isCorrection: true }
+    renderUi(<RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: text.correct }))
+    const book = screen.getByRole('button', { name: text.confirmCorrect })
+    expect(book).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(text.reason), { target: { value: 'Falscher Betrag' } })
+    fireEvent.click(book)
+
+    expect(await screen.findByRole('button', { name: text.receipt.done })).toBeDisabled()
+    expect(sent('/mov-1/correct')[0]!.body).toMatchObject({ reason: 'Falscher Betrag' })
+  })
+
+  it('offers no second correction', async () => {
+    server.entries = [{ ...payment, corrected: true }]
+    renderUi(<RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />)
+
+    expect(await screen.findByText(new RegExp(text.list.corrected))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: text.correct })).not.toBeInTheDocument()
+  })
+})

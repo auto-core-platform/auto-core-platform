@@ -13,6 +13,7 @@ locals {
     "autosign-evidence-purge"                 = { schedule = "41 3 * * *" }
     "autosign-signature-reconcile"            = { schedule = "7 * * * *", time_zone = "Europe/Vienna" }
     "autosign-signature-sync"                 = { schedule = "*/2 * * * *", time_zone = "Europe/Vienna" }
+    "cash-movement-recovery"                  = { schedule = var.cron_recovery_schedule }
     "customer-consent-proof-purge"            = { schedule = "23 3 * * *" }
     "customer-note-retention-purge"           = { schedule = "29 3 * * *" }
     "document-branding-extraction-recovery"   = { schedule = var.cron_recovery_schedule }

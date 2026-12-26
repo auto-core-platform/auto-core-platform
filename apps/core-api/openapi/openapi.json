@@ -42975,6 +42975,369 @@
         ]
       }
     },
+    "/api/sites/{siteId}/register-payments/options": {
+      "get": {
+        "operationId": "RegisterPaymentController_options",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Registers and open invoices of the customer",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments": {
+      "get": {
+        "operationId": "RegisterPaymentController_list",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Register entries of an invoice",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/registers/{registerId}": {
+      "post": {
+        "operationId": "RegisterPaymentController_open",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenRegisterPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentOpenedDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start a payment (TSE recording starts)",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/pay": {
+      "post": {
+        "operationId": "RegisterPaymentController_pay",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayRegisterPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Money taken: book and sign",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/cancel": {
+      "post": {
+        "operationId": "RegisterPaymentController_cancel",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Dialog closed without payment",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/correct": {
+      "post": {
+        "operationId": "RegisterPaymentController_correct",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectRegisterPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct a payment by a counter entry",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/print": {
+      "post": {
+        "operationId": "RegisterPaymentController_print",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintRegisterReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Receipt PDF; printed again it says \"Kopie\"",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/offer": {
+      "post": {
+        "operationId": "RegisterPaymentController_offer",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferRegisterReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Electronic receipt, not taken, printer broken",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -106739,6 +107102,378 @@
         "required": [
           "data",
           "nextCursor"
+        ]
+      },
+      "RegisterPaymentRegisterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "testEnvironment": {
+            "type": "boolean"
+          },
+          "tseDown": {
+            "type": "boolean",
+            "description": "The last signature failed."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "testEnvironment",
+          "tseDown"
+        ]
+      },
+      "RegisterPaymentInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "outstanding": {
+            "type": "string"
+          },
+          "cashPaid": {
+            "type": "string",
+            "description": "Cash already taken for this invoice."
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "date",
+          "outstanding",
+          "cashPaid"
+        ]
+      },
+      "RegisterPaymentOptionsDto": {
+        "type": "object",
+        "properties": {
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentRegisterDto"
+            }
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentInvoiceDto"
+            }
+          }
+        },
+        "required": [
+          "registers",
+          "customerName",
+          "customerEmail",
+          "invoices"
+        ]
+      },
+      "RegisterPaymentShareDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "amount"
+        ]
+      },
+      "RegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SIGNED",
+              "UNSIGNED_TSE_FAILURE",
+              "CANCELLED",
+              "DRAFT"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentShareDto"
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "cash": {
+            "type": "string"
+          },
+          "card": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string",
+            "nullable": true
+          },
+          "qrCodeData": {
+            "type": "string",
+            "nullable": true
+          },
+          "testEnvironment": {
+            "type": "boolean"
+          },
+          "isCorrection": {
+            "type": "boolean",
+            "description": "Set on a correction entry."
+          },
+          "corrected": {
+            "type": "boolean",
+            "description": "A correction of this entry exists."
+          },
+          "receiptOffered": {
+            "type": "boolean",
+            "description": "A print or an electronic offer is recorded."
+          },
+          "printed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "registerName",
+          "state",
+          "createdAt",
+          "invoices",
+          "total",
+          "cash",
+          "card",
+          "change",
+          "qrCodeData",
+          "testEnvironment",
+          "isCorrection",
+          "corrected",
+          "receiptOffered",
+          "printed"
+        ]
+      },
+      "RegisterPaymentListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OpenRegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "invoiceIds": {
+            "description": "In the order shown.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "invoiceIds"
+        ]
+      },
+      "RegisterPaymentOpenedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "tseAvailable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "tseAvailable"
+        ]
+      },
+      "RegisterPaymentLineDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "example": "119.00"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "amount"
+        ]
+      },
+      "LateEntryDto": {
+        "type": "object",
+        "properties": {
+          "paperTime": {
+            "type": "string",
+            "description": "Time written on the paper receipt."
+          },
+          "paperNumber": {
+            "type": "string"
+          },
+          "outageStart": {
+            "type": "string"
+          },
+          "outageEnd": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "paperTime",
+          "paperNumber",
+          "outageStart",
+          "outageEnd",
+          "reason"
+        ]
+      },
+      "PayRegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentLineDto"
+            }
+          },
+          "cashAmount": {
+            "type": "string",
+            "example": "119.00"
+          },
+          "cardAmount": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "cashGiven": {
+            "type": "string",
+            "description": "Cash handed over; change is computed."
+          },
+          "amlConfirmed": {
+            "type": "boolean"
+          },
+          "lateEntry": {
+            "$ref": "#/components/schemas/LateEntryDto"
+          }
+        },
+        "required": [
+          "lines",
+          "cashAmount",
+          "cardAmount"
+        ]
+      },
+      "CorrectRegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "reason"
+        ]
+      },
+      "PrintRegisterReceiptDto": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "THERMAL",
+              "A4"
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "OfferRegisterReceiptDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NOT_TAKEN",
+              "SCREEN",
+              "EMAIL",
+              "PRINTER_BROKEN"
+            ]
+          },
+          "consent": {
+            "type": "boolean",
+            "description": "Customer agrees to an electronic receipt."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the printer does not work."
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "SearchResultDto": {
