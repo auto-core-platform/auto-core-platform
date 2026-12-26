@@ -127,7 +127,7 @@ The main schema's `counts_by_type` counts physical logical rows per CSV. Additio
 
 ## Synthetic examples
 
-These short examples have every header. Codes SELLER_A, S1, C001 and V001 are synthetic preconfigured references; `asset_example.pdf` must have a real manifest entry/hash if used in a complete fixture. Here pdf_asset_name is blank, honestly recording a missing PDF.
+These short examples have every header except the optional `corrected_doc_no`. Codes SELLER_A, S1, C001 and V001 are synthetic preconfigured references; `asset_example.pdf` must have a real manifest entry/hash if used in a complete fixture. Here pdf_asset_name is blank, honestly recording a missing PDF.
 
 ```csv
 external_id,doc_type,origin,doc_no,doc_date,order_no,legal_entity_code,site_code,customer_external_id,bill_to_customer_external_id,vehicle_external_id,vin_snapshot,mileage,currency,net_total,vat_total,gross_total,vat_breakdown,detail_level,summary_text,pdf_asset_name,legal_hold
