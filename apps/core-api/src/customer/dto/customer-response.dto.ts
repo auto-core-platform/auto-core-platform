@@ -59,6 +59,12 @@ export class CustomerResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: Boolean, required: false })
   is_warranty_payer?: boolean;
 
+  @ApiProperty({ required: false })
+  requires_order_number?: boolean;
+
+  @ApiProperty({ required: false })
+  requires_approval?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   address_street?: string | null;
 

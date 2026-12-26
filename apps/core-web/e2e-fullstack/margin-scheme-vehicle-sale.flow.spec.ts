@@ -46,6 +46,7 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
       .getByRole('combobox', { name: DE_FULLSTACK_VEHICLE_STOCK.purchase.tax.basis })
       .selectOption('DEALER_MARGIN')
 
+    // Exact: the purchase contract section also says "… gespeichert." once it has loaded.
     await expect(page.getByText(DE_FULLSTACK_VEHICLE_STOCK.shared.saved, { exact: true })).toBeVisible({
       timeout: 30_000,
     })

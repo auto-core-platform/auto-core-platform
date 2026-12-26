@@ -294,6 +294,20 @@ export class CreateCustomerDto {
   is_warranty_payer?: boolean;
 
   @ApiPropertyOptional({
+    description: 'As payer, this customer wants an order number (AUT-4588).',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  requires_order_number?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'As payer, this customer wants an approval (AUT-4588).',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  requires_approval?: boolean;
+
+  @ApiPropertyOptional({
     type: Object,
     additionalProperties: true,
     description: 'Tenant-defined custom field values keyed by definition key.',

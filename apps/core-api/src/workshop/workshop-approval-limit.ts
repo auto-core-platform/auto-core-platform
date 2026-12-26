@@ -17,11 +17,18 @@ export type ApprovalLimitCheck = {
   exceeded: boolean;
   /** The limit counts as the customer's approval: nothing was sent and the order is within it. */
   covers_approval: boolean;
+  /** AUT-4588: `PAYER` when the limit is the one of the recorded payer approval. */
+  source: 'INTAKE' | 'PAYER';
+  /** Gross amount above the limit; "0.00" within it. */
+  missing_gross: string;
 };
 
 export type ApprovalLimitVersion = {
   status: WorkshopEstimateStatus;
   sent_at?: Date | null;
+  updatedAt?: Date;
+  /** The latest decision first. */
+  approvals?: { decided_at: Date }[];
 };
 
 const UNSENT_STATUSES: ReadonlySet<WorkshopEstimateStatus> = new Set([
@@ -33,7 +40,35 @@ function wasSent(version: ApprovalLimitVersion): boolean {
   return Boolean(version.sent_at) || !UNSENT_STATUSES.has(version.status);
 }
 
-/** Null without a limit, and once a cost estimate was approved: that approval goes before the limit. */
+/**
+ * AUT-4588: a KVA declined after the payer approval was entered takes that approval back. Without a time to compare,
+ * the decline counts.
+ */
+function declinedSince(
+  versions: ApprovalLimitVersion[],
+  recordedAt: Date | null | undefined,
+): boolean {
+  return versions.some((version) => {
+    if (version.status !== WorkshopEstimateStatus.DECLINED) return false;
+    const declinedAt = version.approvals?.[0]?.decided_at ?? version.updatedAt;
+    return !recordedAt || !declinedAt || declinedAt > recordedAt;
+  });
+}
+
+/** AUT-4588: the limit of a recorded payer approval, or null. */
+function payerLimitCents(order: {
+  payer_approval_date?: Date | null;
+  payer_approval_limit_cents?: number | null;
+}): number | null {
+  return order.payer_approval_date
+    ? (order.payer_approval_limit_cents ?? null)
+    : null;
+}
+
+/**
+ * Null without a limit, and once a cost estimate was approved: that approval goes before the intake limit.
+ * A recorded payer approval with a limit goes before both (AUT-4588).
+ */
 export async function loadApprovalLimitCheck(
   tx: Prisma.TransactionClient,
   params: {
@@ -44,31 +79,46 @@ export async function loadApprovalLimitCheck(
   },
 ): Promise<ApprovalLimitCheck | null> {
   const { tenantId, siteId, orderId, versions } = params;
-  if (versions.some((v) => v.status === WorkshopEstimateStatus.APPROVED)) {
-    return null;
-  }
+  const approved = versions.some(
+    (v) => v.status === WorkshopEstimateStatus.APPROVED,
+  );
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     select: {
       approval_limit_cents: true,
+      payer_approval_date: true,
+      payer_approval_limit_cents: true,
+      payer_approval_recorded_at: true,
       ...ORDER_LINES_SELECT,
     },
   });
-  if (typeof order?.approval_limit_cents !== 'number') return null;
+  if (!order) return null;
+  const payerLimit = payerLimitCents(order);
+  const limitCents =
+    payerLimit ?? (approved ? null : order.approval_limit_cents);
+  if (typeof limitCents !== 'number') return null;
 
   const lines = buildWorkshopEstimateLines(
     collectEstimateSourceLines(order.tasks),
     await loadEstimatePricing(tx, tenantId, siteId),
   );
   const gross = buildWorkshopEstimateTotals(lines).total_gross;
-  const exceeded = new Prisma.Decimal(gross)
-    .mul(100)
-    .gt(order.approval_limit_cents);
+  const over = new Prisma.Decimal(gross).minus(
+    new Prisma.Decimal(limitCents).div(100),
+  );
+  const exceeded = over.gt(0);
   return {
-    limit_cents: order.approval_limit_cents,
+    limit_cents: limitCents,
     current_gross: gross,
     exceeded,
-    covers_approval: !exceeded && !versions.some(wasSent),
+    // The payer's approval holds until a later decline; the intake limit only while nothing was sent.
+    covers_approval:
+      !exceeded &&
+      (payerLimit !== null
+        ? !declinedSince(versions, order.payer_approval_recorded_at)
+        : !versions.some(wasSent)),
+    source: payerLimit !== null ? 'PAYER' : 'INTAKE',
+    missing_gross: exceeded ? over.toFixed(2) : '0.00',
   };
 }
 
@@ -80,14 +130,32 @@ export async function loadOrderApprovalLimitCheck(
     id: string;
     site_id?: string | null;
     approval_limit_cents?: number | null;
+    payer_approval_date?: Date | null;
+    payer_approval_limit_cents?: number | null;
   },
 ): Promise<ApprovalLimitCheck | null> {
-  if (typeof order.approval_limit_cents !== 'number' || !order.site_id) {
+  const hasLimit =
+    typeof order.approval_limit_cents === 'number' ||
+    payerLimitCents(order) !== null;
+  if (!hasLimit || !order.site_id) {
     return null;
   }
   const estimate = await tx.workshopEstimate.findFirst({
     where: { tenant_id: tenantId, workshop_order_id: order.id },
-    select: { versions: { select: { status: true, sent_at: true } } },
+    select: {
+      versions: {
+        select: {
+          status: true,
+          sent_at: true,
+          updatedAt: true,
+          approvals: {
+            orderBy: { decided_at: 'desc' },
+            take: 1,
+            select: { decided_at: true },
+          },
+        },
+      },
+    },
   });
   return loadApprovalLimitCheck(tx, {
     tenantId,

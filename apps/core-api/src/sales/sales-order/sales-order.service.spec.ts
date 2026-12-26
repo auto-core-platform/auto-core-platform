@@ -77,6 +77,8 @@ function foundSalesOrder(
       labor_price_group_id: null,
       parts_price_group_id: null,
       show_parts_discount: true,
+      requires_order_number: false,
+      requires_approval: false,
       erasure_requested_at: null,
       erasure_requested_by_user_id: null,
       erasure_response_due_at: null,

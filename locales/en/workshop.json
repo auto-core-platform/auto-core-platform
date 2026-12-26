@@ -4488,5 +4488,36 @@
       "newWork": "New work without consent",
       "action": "Inform the customer now"
     }
+  },
+  "payerApproval": {
+    "approver": "Who approves?",
+    "approverCustomer": "Customer",
+    "approverPayer": "Bill-to party",
+    "approverContact": "Another contact",
+    "noContact": "Choose contact",
+    "orderNumber": "Order number",
+    "approval": "Approval",
+    "record": "Record approval",
+    "number": "Approval number",
+    "limit": "Gross limit (€)",
+    "date": "Date",
+    "name": "Name",
+    "file": "PDF (optional)",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved",
+    "saveFailed": "Could not save",
+    "invalidAmount": "Enter an amount like 500.00",
+    "missingFields": "Date and name are missing",
+    "openDocument": "Approval PDF",
+    "openFailed": "Could not load the PDF",
+    "within": "Limit {{limit}} · within",
+    "exceeded": "Limit {{limit}} · {{missing}} missing",
+    "missingOrderNumber": "Order number missing",
+    "missingApproval": "Approval number missing",
+    "toOrder": "Go to order",
+    "overrideReason": "Reason to issue anyway",
+    "ownerAdminOnly": "Only owner or admin can skip it",
+    "issueDisabled": "Payer number is missing"
   }
 }

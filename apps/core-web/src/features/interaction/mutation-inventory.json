@@ -840,6 +840,13 @@
       "serverConfirmedReason": "The server assigns the draft identity and prices from the workshop order. There is no deduplication contract."
     },
     {
+      "operationId": "workshop.order.payer-approval",
+      "owningHook": "useRecordPayerApproval",
+      "sourceFile": "api/workshop/payer-approval.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The approval is a document of the payer with an uploaded PDF; the server checks the order status and the file."
+    },
+    {
       "operationId": "workshop.order.supplementary-billing",
       "owningHook": "useStartSupplementaryBilling",
       "sourceFile": "api/invoices.ts",

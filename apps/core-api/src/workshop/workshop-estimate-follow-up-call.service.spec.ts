@@ -10,6 +10,7 @@ function setup(options: {
   status?: string;
   valid_until?: Date | null;
   createdAt?: Date;
+  order?: object;
 }) {
   const blockPhoneContact = jest
     .fn<(params: object) => Promise<void>>()
@@ -22,7 +23,7 @@ function setup(options: {
         createdAt: options.createdAt ?? new Date('2026-12-10T10:00:00.000Z'),
         estimate: {
           requested_by_customer: options.requested ?? true,
-          workshop_order: { customer_id: 'c1' },
+          workshop_order: options.order ?? { customer_id: 'c1' },
         },
       }),
     },
@@ -121,5 +122,24 @@ describe('WorkshopEstimateFollowUpCallService (AUT-2539)', () => {
       blocked_by_member_id: 'member-1',
     });
     expect(new Date(result.blocked_at).getTime()).not.toBeNaN();
+  });
+
+  it('checks and blocks the leasing company that got the estimate, not the driver (AUT-4588)', async () => {
+    const { service, blockPhoneContact } = setup({
+      order: {
+        customer_id: 'driver',
+        approver_kind: 'PAYER',
+        customer: { id: 'driver' },
+        bill_to_customer: { id: 'c1' },
+      },
+      state: 'BLOCKED',
+    });
+
+    expect(await reasonOf(service.assertCallAllowed('v1', NOW))).not.toBeNull();
+    await service.blockCustomerCalls('v1');
+
+    expect(blockPhoneContact).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 'c1' }),
+    );
   });
 });
