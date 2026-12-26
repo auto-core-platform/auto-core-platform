@@ -7,7 +7,10 @@ import {
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
-import { buildSiteEstimateVersionsPageWhere } from './workshop-estimate-version-site-list.read.support.js';
+import {
+  buildSiteEstimateVersionsPageWhere,
+  estimateCustomerWhere,
+} from './workshop-estimate-version-site-list.read.support.js';
 
 export const WORKSHOP_ESTIMATE_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.workshopEstimates;
@@ -118,26 +121,16 @@ function buildEstimateSearchWhere(
       },
       {
         estimate: {
-          workshop_order: {
-            customer: {
-              is: {
-                tenant_id: tenantId,
-                AND: words.map((word) => ({
-                  OR: [
-                    {
-                      company_name: { contains: word, mode: 'insensitive' },
-                    },
-                    {
-                      first_name: { contains: word, mode: 'insensitive' },
-                    },
-                    {
-                      last_name: { contains: word, mode: 'insensitive' },
-                    },
-                  ],
-                })),
-              },
-            },
-          },
+          workshop_order: estimateCustomerWhere({
+            tenant_id: tenantId,
+            AND: words.map((word) => ({
+              OR: [
+                { company_name: { contains: word, mode: 'insensitive' } },
+                { first_name: { contains: word, mode: 'insensitive' } },
+                { last_name: { contains: word, mode: 'insensitive' } },
+              ],
+            })),
+          }),
         },
       },
     ],

@@ -163,3 +163,25 @@ export class VendorCreditNoteListResponseDto {
   })
   open_total!: string;
 }
+
+export class ExpectedSupplierCreditDto {
+  @ApiProperty()
+  purchase_invoice_id!: string;
+
+  @ApiProperty()
+  purchase_invoice_number!: string;
+
+  @ApiProperty()
+  vendor_id!: string;
+
+  @ApiProperty()
+  vendor_name!: string;
+
+  @ApiProperty({ type: String, example: '48.00' })
+  open_amount!: string;
+}
+
+export class ExpectedSupplierCreditListDto {
+  @ApiProperty({ type: [ExpectedSupplierCreditDto] })
+  data!: ExpectedSupplierCreditDto[];
+}

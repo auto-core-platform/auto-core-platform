@@ -699,6 +699,7 @@
       "OPEN_WORKSHOP_ORDER": "Open workshop order",
       "OPEN_SALES_ORDER": "Open sales order",
       "OPEN_WARRANTY_CLAIM": "Open warranty claim",
+      "OPEN_VEHICLE_ORDER": "Open vehicle order",
       "STORED_TYRE_SET": "Tyre set in storage",
       "LOANER_OUT": "Loaner with the customer",
       "OPEN_LOANER_FEE": "Loaner cost still to be billed"
@@ -821,5 +822,13 @@
     "paymentTermsKept": "The target keeps its values.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
+  },
+  "payerRequirements": {
+    "title": "Invoices to this customer",
+    "orderNumber": "Order number required",
+    "approval": "Approval required",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Could not save"
   }
 }

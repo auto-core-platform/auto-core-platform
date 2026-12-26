@@ -77,6 +77,9 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'Vehicle.customer_id': { section: 'vehicles' },
   'Vehicle.reserved_for_customer_id': { section: 'vehicle_reservations' },
   'VehicleDeposit.customer_id': { section: 'vehicle_deposits' },
+  'VehicleOrder.customer_id': { section: 'vehicle_orders' },
+  'VehicleOrderCustomerChange.customer_id': { section: 'vehicle_orders' },
+  'VehicleOrderDocument.customer_id': { section: 'vehicle_orders' },
   'VehicleParty.customer_id': { section: 'vehicle_roles' },
   'VehiclePurchase.customer_id': { section: 'vehicle_purchases' },
   'VehiclePurchase.previous_owner_customer_id': {
@@ -88,5 +91,8 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'WorkshopOrder.customer_id': { section: 'workshop_orders' },
   'WorkshopOrder.bill_to_customer_id': {
     section: 'workshop_orders_billed_to',
+  },
+  'WorkshopOrder.approver_customer_id': {
+    section: 'workshop_orders_approved_by',
   },
 };

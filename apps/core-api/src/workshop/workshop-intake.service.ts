@@ -248,6 +248,8 @@ export class WorkshopIntakeService {
       id: string;
       site_id?: string | null;
       approval_limit_cents?: number | null;
+      payer_approval_date?: Date | null;
+      payer_approval_limit_cents?: number | null;
       tasks?: Array<{ id: string }>;
     },
   >(

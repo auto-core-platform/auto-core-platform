@@ -8,7 +8,9 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
   order_number: true,
   odometer: true,
   customer: true,
-  bill_to_customer: { select: { show_parts_discount: true } },
+  bill_to_customer: true,
+  approver_kind: true,
+  approver_customer: true,
   vehicle: {
     select: { make: true, model: true, year: true, vin: true, plate: true },
   },

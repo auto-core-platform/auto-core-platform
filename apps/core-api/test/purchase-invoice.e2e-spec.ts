@@ -177,7 +177,7 @@ describe('PurchaseInvoice (e2e)', () => {
     expect(response.body[0].quantityPending).toBe(5); // 10 received - 5 invoiced
   });
 
-  it('/purchase-invoices (POST) - Prevent Over-Invoicing', async () => {
+  it('/purchase-invoices (POST) - A draft takes the paper quantity above the delivered one (AUT-4594)', async () => {
     // Ensure we start with 5 already invoiced
     await prisma.purchaseOrderItem.updateMany({
       where: { id: purchaseOrderItemId },
@@ -199,14 +199,17 @@ describe('PurchaseInvoice (e2e)', () => {
       ],
     };
 
-    await request(app.getHttpServer())
+    const created = await request(app.getHttpServer())
       .post('/purchase-invoices')
       .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
-      .expect(422)
-      .expect((res) => {
-        expect(res.body.code).toBe('PURCHASE_INVOICE_QTY_EXCEEDS_PENDING');
-      });
+      .expect(201);
+    expect(Number(created.body.lines[0].quantity)).toBe(6);
+    // Leave the order line as the following tests expect it.
+    await request(app.getHttpServer())
+      .delete(`/purchase-invoices/${created.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
   });
 
   it('/purchase-invoices (POST) - Rejects a huge quantity with 400 instead of 500 (AUT-1543)', async () => {

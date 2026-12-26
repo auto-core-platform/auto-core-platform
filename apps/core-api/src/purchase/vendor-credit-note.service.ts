@@ -16,6 +16,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import type {
   CreateVendorCreditNoteDto,
+  ExpectedSupplierCreditListDto,
   OffsetVendorCreditNoteDto,
   VendorCreditNoteListResponseDto,
   VendorCreditNoteResponseDto,
@@ -44,6 +45,11 @@ import {
   VENDOR_CREDIT_NOTE_ERROR_CODES as CODES,
   VENDOR_CREDIT_NOTE_MAX_AMOUNT,
 } from './vendor-credit-note.helpers.js';
+import {
+  BILLED_STATUSES,
+  openExpectedCredit,
+} from './purchase-billed-goods.helpers.js';
+import { releaseSettledGoods } from './purchase-billed-goods.release.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -177,6 +183,57 @@ export class VendorCreditNoteService {
     };
   }
 
+  /** AUT-4594: posted bills with a complaint whose credit no supplier credit covers yet, oldest first. */
+  async listExpected(
+    vendorId?: string,
+  ): Promise<ExpectedSupplierCreditListDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const bills = await this.prisma.purchaseInvoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        status: { in: BILLED_STATUSES },
+        reverses_invoice_id: null,
+        reversals: { none: {} },
+        lines: { some: { expected_credit: { gt: 0 } } },
+        ...(vendorId ? { vendor_id: vendorId } : {}),
+      },
+      select: {
+        id: true,
+        invoice_number: true,
+        vendor_invoice_number: true,
+        vendor_id: true,
+        vendor: { select: { name: true } },
+        lines: { select: { expected_credit: true } },
+        vendorCreditNotes: { select: { total_amount: true } },
+        payments: {
+          where: { cancelled_at: null },
+          select: {
+            amount: true,
+            cancelled_at: true,
+            vendor_credit_note: { select: { purchase_invoice_id: true } },
+          },
+        },
+      },
+      orderBy: [{ invoice_date: 'asc' }, { id: 'asc' }],
+    });
+    return {
+      data: bills.flatMap((bill) => {
+        const open = openExpectedCredit(bill);
+        if (open.lte(0)) return [];
+        return [
+          {
+            purchase_invoice_id: bill.id,
+            purchase_invoice_number:
+              bill.invoice_number ?? bill.vendor_invoice_number,
+            vendor_id: bill.vendor_id,
+            vendor_name: bill.vendor.name,
+            open_amount: open.toFixed(2),
+          },
+        ];
+      }),
+    };
+  }
+
   private async currentUserId(tenantId: string): Promise<string | null> {
     const user = await resolveCurrentUser(
       this.prisma,
@@ -252,7 +309,7 @@ export class VendorCreditNoteService {
           message: 'This supplier already has a credit note with this number.',
         });
       }
-      return tx.vendorCreditNote.create({
+      const created = await tx.vendorCreditNote.create({
         data: {
           id,
           tenant_id: tenantId,
@@ -273,6 +330,10 @@ export class VendorCreditNoteService {
         },
         include: VIEW_INCLUDE,
       });
+      if (dto.purchaseInvoiceId) {
+        await releaseSettledGoods(tx, tenantId, dto.purchaseInvoiceId);
+      }
+      return created;
     });
     return toView(row);
   }
@@ -426,6 +487,7 @@ export class VendorCreditNoteService {
           recorded_by_user_id: userId,
         },
       });
+      await releaseSettledGoods(tx, tenantId, bill.id);
       if (amount.eq(open)) {
         await tx.purchaseInvoice.updateMany({
           where: {

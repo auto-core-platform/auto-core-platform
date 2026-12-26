@@ -165,6 +165,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       site: table(),
       vehiclePurchase: table(),
       vehiclePurchasePayment: table(),
+      vehicleTradeInRevaluation: table(),
       vehicleLedgerEntry: table(),
       payment: table(),
     };

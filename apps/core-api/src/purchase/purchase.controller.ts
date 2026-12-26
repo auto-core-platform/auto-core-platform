@@ -160,7 +160,11 @@ export class PurchaseController {
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CancelPurchaseOrderDto,
   ) {
-    return this.purchaseService.cancel(id, dto.reason);
+    return this.purchaseService.cancel(
+      id,
+      dto.reason,
+      dto.complaintForBilledGoods === true,
+    );
   }
 
   @Post(':id/send')
@@ -349,7 +353,20 @@ export class PurchaseController {
   }
 
   @Delete(':id/items/:itemId')
-  deleteItem(@Param('id') orderId: string, @Param('itemId') itemId: string) {
-    return this.purchaseService.deleteItemFromPurchaseOrder(orderId, itemId);
+  @ApiQuery({
+    name: 'complaintForBilledGoods',
+    required: false,
+    schema: { type: 'boolean' },
+  })
+  deleteItem(
+    @Param('id') orderId: string,
+    @Param('itemId') itemId: string,
+    @Query('complaintForBilledGoods') complaint?: string,
+  ) {
+    return this.purchaseService.deleteItemFromPurchaseOrder(
+      orderId,
+      itemId,
+      complaint === 'true',
+    );
   }
 }

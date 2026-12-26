@@ -20,7 +20,6 @@ export interface BillLine {
   taxCode: PurchaseTaxCode
   /** Reference VAT rate (19 or 7) for DE IG/RC DATEV export; payable rate remains 0. */
   exportTaxRate?: 19 | 7 | null
-  maxQuantity?: number
 }
 
 export interface ReceiptSummary {
@@ -29,6 +28,8 @@ export interface ReceiptSummary {
   /** Site of the order; null for orders without a site. */
   siteName: string | null
   lineCount: number
+  /** Order lines with nothing delivered yet (AUT-4594). */
+  awaitedLineCount?: number
   pendingQuantity: number
   pendingAmount: number
   /** Distinct catalog units of the receipt's open lines, sorted. */

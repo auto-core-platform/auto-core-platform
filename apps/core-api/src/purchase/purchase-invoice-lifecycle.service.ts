@@ -16,6 +16,11 @@ import {
   normalizeVendorInvoiceNumber,
   sumLineTotals,
 } from './purchase-invoice.helpers.js';
+import {
+  resolveDifferenceChoices,
+  type DifferenceChoice,
+} from './purchase-billed-goods.helpers.js';
+import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
@@ -69,6 +74,7 @@ async function releaseOrderQuantities(
   lines: Array<{
     purchase_order_item_id: string | null;
     quantity: Prisma.Decimal;
+    released_quantity?: Prisma.Decimal;
   }>,
 ): Promise<void> {
   await chunkedPromiseAll(
@@ -79,8 +85,46 @@ async function releaseOrderQuantities(
           id: line.purchase_order_item_id as string,
           tenant_id: tenantId,
         },
-        data: { quantity_invoiced: { decrement: line.quantity } },
+        data: {
+          // Released complaint pieces are back on the order line already.
+          quantity_invoiced: {
+            decrement: line.released_quantity
+              ? line.quantity.minus(line.released_quantity)
+              : line.quantity,
+          },
+        },
       }),
+  );
+}
+
+/** AUT-4594: stores per bill line what is missing or too expensive and what was chosen for it. */
+async function storeDifferenceChoices(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+  choices: readonly DifferenceChoice[],
+): Promise<void> {
+  const lines = await tx.purchaseInvoiceLine.findMany({
+    where: { purchase_invoice_id: invoiceId, tenant_id: tenantId },
+    orderBy: { createdAt: 'asc' },
+  });
+  const itemIds = lines.flatMap((l) => l.purchase_order_item_id ?? []);
+  if (itemIds.length === 0) return;
+  await lockPurchaseOrderItems(tx, tenantId, itemIds);
+  const items = await tx.purchaseOrderItem.findMany({
+    where: { id: { in: itemIds }, tenant_id: tenantId },
+    include: { purchase_order: { select: { status: true } } },
+  });
+  const updates = resolveDifferenceChoices(
+    lines,
+    new Map(items.map((item) => [item.id, item])),
+    choices,
+  );
+  await chunkedPromiseAll(updates, async ({ lineId, data }) =>
+    tx.purchaseInvoiceLine.updateMany({
+      where: { id: lineId, tenant_id: tenantId },
+      data,
+    }),
   );
 }
 
@@ -92,6 +136,7 @@ export class PurchaseInvoiceLifecycleService {
     tenantId: string,
     id: string,
     acknowledgeTotalDifference = false,
+    choices: readonly DifferenceChoice[] = [],
   ): Promise<{ success: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       // 1. Check if invoice exists and is DRAFT
@@ -139,6 +184,7 @@ export class PurchaseInvoiceLifecycleService {
         id,
         invoice.legal_entity_id,
       );
+      await storeDifferenceChoices(tx, tenantId, id, choices);
 
       // 3. Atomic update with status check; internal number is allocated in the same transaction
       const invoiceNumber =
@@ -267,6 +313,54 @@ export class PurchaseInvoiceLifecycleService {
           'Only posted, unpaid bills can be cancelled.',
         );
       }
+    });
+  }
+
+  /**
+   * AUT-4594 "Falsche Rechnung": the draft is not posted and goes back to the supplier with a reason. It stays as a
+   * cancelled bill without an internal number; its order quantities are free for the corrected bill.
+   */
+  async returnToVendor(
+    tenantId: string,
+    userId: string | undefined,
+    id: string,
+    reason: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      fail(
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.REASON_REQUIRED,
+        'A reason is required to return a bill.',
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await lockBillOrFail(
+        tx,
+        tenantId,
+        id,
+        [PurchaseInvoiceStatus.DRAFT],
+        PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
+        'Only a draft can be returned to the supplier.',
+        now,
+      );
+      const lines = await tx.purchaseInvoiceLine.findMany({
+        where: { purchase_invoice_id: id, tenant_id: tenantId },
+      });
+      await releaseOrderQuantities(tx, tenantId, lines);
+      await tx.purchaseInvoice.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: PurchaseInvoiceStatus.DRAFT,
+        },
+        data: {
+          status: PurchaseInvoiceStatus.CANCELLED,
+          cancelled_at: now,
+          cancelled_by_user_id: userId ?? null,
+          cancel_reason: trimmed,
+        },
+      });
     });
   }
 

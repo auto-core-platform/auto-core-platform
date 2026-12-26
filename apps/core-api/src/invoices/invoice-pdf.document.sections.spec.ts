@@ -165,6 +165,21 @@ describe('invoice document sections', () => {
       (block) => block.type === type,
     );
 
+  it('prints order number and approval of the payer (AUT-4588)', () => {
+    const snapshot = createV2Snapshot();
+    snapshot.payer_reference = {
+      order_number: 'PO-4588',
+      approval_number: 'FR-77',
+      approval_name: 'Herr Leasing',
+    };
+
+    const text = invoiceText(snapshot);
+
+    expect(text).toContain('Bestellnummer: PO-4588');
+    expect(text).toContain('Freigabe: FR-77 · Herr Leasing');
+    expect(invoiceText(createV2Snapshot())).not.toContain('Bestellnummer');
+  });
+
   it('treats only schema 2 snapshots with a seller as DACH invoices', () => {
     expect(isDachRechnungSnapshot(createV2Snapshot())).toBe(true);
     expect(isDachRechnungSnapshot(createSnapshot())).toBe(false);

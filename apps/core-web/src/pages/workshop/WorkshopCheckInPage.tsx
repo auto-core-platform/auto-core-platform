@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useWorkshopOrder } from '@/api/workshop'
+import { PayerReferenceHint } from '@/features/workshop/check-in/PayerReferenceHint'
 import { WorkshopCheckInFlow } from '@/features/workshop/check-in/WorkshopCheckInFlow'
 
 export function WorkshopCheckInPage() {
@@ -15,7 +16,12 @@ export function WorkshopCheckInPage() {
     { includeRouteSection: false },
   )
 
-  return <WorkshopCheckInFlow orderId={id} />
+  return (
+    <>
+      {order && <PayerReferenceHint order={order} />}
+      <WorkshopCheckInFlow orderId={id} />
+    </>
+  )
 }
 
 export default WorkshopCheckInPage

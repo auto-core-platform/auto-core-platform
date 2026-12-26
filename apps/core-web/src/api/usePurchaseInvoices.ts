@@ -6,6 +6,7 @@ import type {
     PurchaseInvoiceStatus,
     RecordPurchaseInvoicePaymentDto,
 } from './types'
+import type { components } from './generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
@@ -14,6 +15,8 @@ import type { CursorListQueryParams } from './cursor-list'
 import type { PurchaseInvoiceDueFilter } from './purchase-invoice-filters'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
+
+export type DifferenceChoice = components['schemas']['PurchaseInvoiceDifferenceChoiceDto']
 
 export const purchaseInvoiceKeys = {
     all: ['purchase-invoices'] as const,
@@ -236,13 +239,30 @@ export function usePostPurchaseInvoice() {
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'post'],
         ...invoiceMutationOptions(queryClient,
-        ({ id, acknowledgeTotalDifference }: { id: string; acknowledgeTotalDifference: boolean }) =>
+        ({ id, acknowledgeTotalDifference, differences }: { id: string; acknowledgeTotalDifference: boolean; differences?: DifferenceChoice[] }) =>
             patchInvoiceJson(
                 `/api/purchase-invoices/${id}/post`,
-                { acknowledgeTotalDifference },
+                { acknowledgeTotalDifference, differences },
                 i18n.t('common:apiErrors.purchaseInvoices.postFailed'),
             ),
         ),
+    })
+}
+
+/** AUT-4594: a wrong bill goes back to the supplier; the draft is closed with the reason and never posted. */
+export function useReturnPurchaseInvoice() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'return-to-vendor'],
+        ...invoiceMutationOptions(queryClient, async ({ id, reason }: { id: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/return-to-vendor`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+            })
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.differences.returnFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        }),
     })
 }
 
