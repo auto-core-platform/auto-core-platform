@@ -131,6 +131,7 @@ export class VehicleSaleTransitionService {
       buildDraftUpdateData(dto, warrantyFields, targetSiteId, isRetargeting),
       {
         tenantId,
+        authorizedSiteIds,
         saleId: id,
         price: dto.sale_price,
         retargeted: isRetargeting,

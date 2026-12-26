@@ -219,13 +219,15 @@ describe('Vehicle sale positions (e2e)', () => {
 
   it('case 13: refuses a position change that brings the price under the trade-in', async () => {
     const saleId = await draftSale(5200);
+    // Any registration some years back.
+    const tradedCarRegistration = new Date(Date.now() - 3650 * 86_400_000);
     await call('put', `/api/vehicle-sales/${saleId}/trade-in`, {
       vin: vin('TRADE'),
       make: 'Skoda',
       model: 'Octavia',
-      year: 2016,
+      year: tradedCarRegistration.getUTCFullYear(),
       mileage: 98000,
-      first_registration_date: '2016-03-01',
+      first_registration_date: tradedCarRegistration.toISOString().slice(0, 10),
       allowance: 5000,
     }).expect((res) => {
       if (res.status !== 200) throw new Error(JSON.stringify(res.body));

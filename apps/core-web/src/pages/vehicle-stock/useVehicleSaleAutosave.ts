@@ -101,6 +101,40 @@ function useSaveOutcome() {
   return { lastFailedSerialized, inFlight, failure, markSucceeded, markFailed, track }
 }
 
+/** What the server holds of this sale: its id, the facts last saved and the car's line. */
+function useStoredSale(routeSaleId: string, existing: VehicleSale | undefined) {
+  const [saleId, setSaleId] = useState(routeSaleId === 'new' ? '' : routeSaleId)
+  const saleIdRef = useRef(saleId)
+  const lastSavedSerialized = useRef<string | null>(null)
+  const hydratedSaleId = useRef<string | null>(null)
+  // Set while the sale has further positions: a typed price is saved on the car's line.
+  const carLineIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    carLineIdRef.current = carLineWithExtras(existing)?.id ?? null
+  }, [existing])
+
+  /** The page is ahead of the server from here on, so the new sale is not read back into it. */
+  const adoptCreated = useCallback((createdId: string) => {
+    saleIdRef.current = createdId
+    setSaleId(createdId)
+    hydratedSaleId.current = createdId
+  }, [])
+  const markSaved = useCallback((serialized: string) => {
+    lastSavedSerialized.current = serialized
+  }, [])
+
+  useEffect(() => {
+    if (!existing || hydratedSaleId.current === existing.id) return
+    hydratedSaleId.current = existing.id
+    saleIdRef.current = existing.id
+    setSaleId(existing.id)
+    lastSavedSerialized.current = storedSaleSerialized(existing)
+  }, [existing])
+
+  return { saleId, saleIdRef, carLineIdRef, lastSavedSerialized, adoptCreated, markSaved }
+}
+
 /** Saves run one after another, so an older save never overwrites a newer one. Tracks the saved sale and its status. */
 function useVehicleSaleSaves(
   routeSaleId: string,
@@ -110,22 +144,15 @@ function useVehicleSaleSaves(
   const navigate = useNavigate()
   const { mutateAsync: createSale } = useCreateVehicleSale()
   const { mutateAsync: updateSale } = useUpdateVehicleSale()
-  const [saleId, setSaleId] = useState(routeSaleId === 'new' ? '' : routeSaleId)
-  const saleIdRef = useRef(saleId)
+  const { saleId, saleIdRef, carLineIdRef, lastSavedSerialized, adoptCreated, markSaved } = useStoredSale(routeSaleId, existing)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [shorteningSaveError, setShorteningSaveError] = useState<string | null>(null)
-  const lastSavedSerialized = useRef<string | null>(null)
-  const hydratedSaleId = useRef<string | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
-  const carLineId = useRef<string | null>(null)
-  useEffect(() => {
-    carLineId.current = carLineWithExtras(existing)?.id ?? null
-  }, [existing])
   const { lastFailedSerialized, inFlight, failure, markSucceeded, markFailed, track } = useSaveOutcome()
   /** After a failed save the server may hold that one: its answer can be lost. Then even the last saved values are sent again. */
   const isStored = useCallback(
     (serialized: string) => serialized === lastSavedSerialized.current && lastFailedSerialized.current === null,
-    [lastFailedSerialized],
+    [lastSavedSerialized, lastFailedSerialized],
   )
 
   const persistSaleFacts = useCallback(async (
@@ -137,16 +164,13 @@ function useVehicleSaleSaves(
       if (isStored(serialized)) return
       setSaveStatus('saving')
       try {
-        const createdId = await saveSaleFacts(saleIdRef.current, saleFacts, createSale, updateSale, carLineId.current)
+        const createdId = await saveSaleFacts(saleIdRef.current, saleFacts, createSale, updateSale, carLineIdRef.current)
         if (createdId) {
-          saleIdRef.current = createdId
-          setSaleId(createdId)
-          // The page is ahead of the server from here on, so the new sale is not read back into it.
-          hydratedSaleId.current = createdId
+          adoptCreated(createdId)
           onCreated(createdId)
           navigate(`/vehicle-stock/sales/${createdId}`, { replace: true })
         }
-        lastSavedSerialized.current = serialized
+        markSaved(serialized)
         markSucceeded()
         setSaveStatus('saved')
         setShorteningSaveError(null)
@@ -160,15 +184,7 @@ function useVehicleSaleSaves(
     saveQueue.current = saveOperation
     track(saveOperation)
     return saveOperation
-  }, [createSale, updateSale, navigate, onCreated, isStored, markSucceeded, markFailed, track])
-
-  useEffect(() => {
-    if (!existing || hydratedSaleId.current === existing.id) return
-    hydratedSaleId.current = existing.id
-    saleIdRef.current = existing.id
-    setSaleId(existing.id)
-    lastSavedSerialized.current = storedSaleSerialized(existing)
-  }, [existing])
+  }, [createSale, updateSale, navigate, onCreated, isStored, markSucceeded, markFailed, track, saleIdRef, carLineIdRef, adoptCreated, markSaved])
 
   return {
     saleId,

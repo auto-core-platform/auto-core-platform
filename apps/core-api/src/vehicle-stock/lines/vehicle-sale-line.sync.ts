@@ -13,6 +13,7 @@ export async function syncLinesAfterDraftSave(
   tx: Prisma.TransactionClient,
   input: {
     tenantId: string;
+    authorizedSiteIds: string[];
     saleId: string;
     price: number | undefined;
     retargeted: boolean;
@@ -34,7 +35,11 @@ export async function syncLinesAfterDraftSave(
   }
   if (extras > 0 && !input.retargeted) return;
   const sale = await tx.vehicleSale.findFirst({
-    where: { id: saleId, tenant_id: tenantId },
+    where: {
+      id: saleId,
+      tenant_id: tenantId,
+      site_id: { in: input.authorizedSiteIds },
+    },
     select: { site_id: true, sale_price: true },
   });
   // A sale from before sites has no lines.
