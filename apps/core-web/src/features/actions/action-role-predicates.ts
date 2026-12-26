@@ -12,6 +12,11 @@ export function canCreateWorkshopEntry(access: Access | null | undefined): boole
   return can(access, 'workshop.order.create')
 }
 
+/** New task or callback (header buttons, record cards, Cmd+K, phone Create button). */
+export function canCreateStaffTask(access: Access | null | undefined): boolean {
+  return can(access, 'task.create')
+}
+
 /**
  * Command mode in Cmd+K mirrors the roles the command API accepts for interpret
  * (OWNER/ADMIN/SALES). Techs and demo members keep the plain palette.

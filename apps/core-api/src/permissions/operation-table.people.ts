@@ -2,6 +2,7 @@ import {
   ADMINS,
   ADMINS_ACCOUNTING,
   BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
   EVERY_ROLE,
@@ -10,6 +11,44 @@ import {
 import type { OperationTable } from './operation-types.js';
 
 export const PEOPLE_OPERATIONS: OperationTable = {
+  // AUT-4521: tasks and callbacks for colleagues, for everyone who works in the back office.
+  'StaffTaskController.mine': op('task.read', BACK_OFFICE_ACCOUNTING, 'site'),
+  'StaffTaskController.assignees': op(
+    'task.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'StaffTaskController.notices': op(
+    'task.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'StaffTaskController.markNoticesRead': op(
+    'task.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'StaffTaskController.listForRecord': op(
+    'task.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'StaffTaskController.create': op(
+    'task.create',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'StaffTaskController.take': op('task.update', BACK_OFFICE_ACCOUNTING, 'site'),
+  'StaffTaskController.recordResult': op(
+    'task.update',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'StaffTaskController.assign': op(
+    'task.update',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
   'EmployeeController.findAll': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
   'EmployeeController.findOne': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
   'EmployeeController.openOrders': op(

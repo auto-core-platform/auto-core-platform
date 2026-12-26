@@ -1248,6 +1248,7 @@
     "SOURCE_DOCUMENT_REQUIRED": "Direct source-less invoice creation is not supported. Create invoices from an eligible sales order.",
     "SPLIT_INVOICING_DISABLED": "Split invoicing is not enabled. Only the cost bearer customer is possible.",
     "SPLIT_INVOICING_USE_APP": "The order has lines with a cost bearer other than customer. Create the invoices in the app.",
+    "STAFF_TASK_ALREADY_TAKEN": "A colleague has already taken this task.",
     "STAGING_TOTE_NONE_FREE": "No staging tote is free. Empty one first.",
     "STAGING_TOTE_OCCUPIED": "Staging tote occupied.",
     "STALE_CATALOG": "The catalogue version is outdated and must be reviewed again.",
