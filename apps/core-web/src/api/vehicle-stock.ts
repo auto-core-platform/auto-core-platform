@@ -60,6 +60,7 @@ export const vehicleStockKeys = {
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
   purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
+  saleAccessories: (saleId: string, search: string) => [...vehicleStockKeys.sale(saleId), 'accessories', search] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
     [...vehicleStockKeys.all, 'reports', 'stock-age', filters] as const,
@@ -1069,7 +1070,7 @@ export type VehicleSaleAccessory = components['schemas']['VehicleSaleAccessoryDt
 /** Articles of the parts store with free stock and the gross price for this sale's buyer. */
 export function useVehicleSaleAccessories(saleId: string, search: string) {
   return useQuery({
-    queryKey: [...vehicleStockKeys.sale(saleId), 'accessories', search],
+    queryKey: vehicleStockKeys.saleAccessories(saleId, search),
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/vehicle-sales/${saleId}/accessories?search=${encodeURIComponent(search)}`)
       if (!response.ok) await parseError(response, 'Failed to load the articles')

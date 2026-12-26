@@ -4347,7 +4347,7 @@ model VehicleSaleLine {
   catalog_item            CatalogItem?           @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-4551 accessory and fitting: the line of the internal order that fits it.
   workshop_task_line_item_id String?
-  workshop_task_line_item    WorkshopTaskLineItem? @relation(fields: [workshop_task_line_item_id], references: [id], onDelete: SetNull)
+  workshop_task_line_item    WorkshopTaskLineItem? @relation(fields: [tenant_id, workshop_task_line_item_id], references: [tenant_id, id], onDelete: SetNull)
   createdAt               DateTime               @default(now())
   updatedAt               DateTime               @updatedAt
 
@@ -4357,7 +4357,7 @@ model VehicleSaleLine {
   @@index([tenant_id, vehicle_sale_id])
   @@index([tenant_id, discount_target_line_id])
   @@index([tenant_id, catalog_item_id])
-  @@index([workshop_task_line_item_id])
+  @@index([tenant_id, workshop_task_line_item_id])
   @@map("vehicle_sale_lines")
 }
 

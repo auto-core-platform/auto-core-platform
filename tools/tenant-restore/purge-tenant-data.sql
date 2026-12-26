@@ -1039,7 +1039,7 @@ VALUES
   ('vehicle_sale_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sale_lines', 'vehicle_sale_lines', 'tenant_id,discount_target_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_sale_lines', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
-  ('vehicle_sale_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'SET NULL', 'CASCADE'),
+  ('vehicle_sale_lines', 'workshop_task_line_items', 'tenant_id,workshop_task_line_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_sales', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'employees', 'tenant_id,seller_employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
