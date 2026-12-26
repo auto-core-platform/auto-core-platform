@@ -71,7 +71,7 @@ const day = (date: Date) => date.toISOString().slice(0, 10);
  * The newest version that has started on the day, unless it has run out: an older version it
  * replaced never comes back.
  */
-function approvalOn(
+export function approvalOn(
   approvals: EInvoiceApprovalFacts[],
   onDay: string,
 ): EInvoiceApprovalFacts | undefined {

@@ -834,6 +834,47 @@
     "openInNewTab": "In neuem Tab öffnen"
   },
   "eInvoice": {
+    "document": {
+      "title": "E-Rechnung",
+      "preview": "Die PDF-Ansicht einer XRechnung ist nur eine Vorschau. Rechtlich gilt die XML-Datei.",
+      "previewLabel": "Hinweis zur PDF-Ansicht",
+      "loadFailed": "E-Rechnung konnte nicht geladen werden",
+      "downloadXml": "XML laden",
+      "downloadPdf": "E-Rechnungs-PDF laden",
+      "downloadFailed": "Datei konnte nicht geladen werden",
+      "send": "Per E-Mail senden",
+      "sendTitle": "E-Rechnung senden?",
+      "sendText": "An {{email}}",
+      "sent": "Versand vorgemerkt",
+      "sendFailed": "Versand fehlgeschlagen",
+      "history": "Zustellungen",
+      "ruleId": "Regel: {{rule}}",
+      "publication": {
+        "PENDING": "Wird geprüft",
+        "VERIFYING": "Wird geprüft",
+        "RETRYABLE": "Prüfung wird wiederholt",
+        "QUARANTINED": "Gesperrt",
+        "READY": "Geprüft"
+      },
+      "delivery": {
+        "PENDING": "Wartet",
+        "SENDING": "Wird gesendet",
+        "RETRYABLE": "Wird wiederholt",
+        "SENT": "Gesendet",
+        "HELD": "Angehalten",
+        "REVIEW": "Ergebnis unklar, bitte prüfen",
+        "FAILED": "Fehlgeschlagen"
+      },
+      "blockers": {
+        "NOT_READY": "Noch nicht geprüft",
+        "NO_EMAIL": "Kunde hat keine E-Mail-Adresse",
+        "RELEASE_EVIDENCE_MISSING": "Freigabenachweise fehlen",
+        "CHANNEL_APPROVAL_MISSING": "E-Mail-Versand nicht freigegeben",
+        "PROFILE_INACTIVE": "E-Rechnung ist nicht aktiv",
+        "APPROVAL_EXPIRED": "Freigabe abgelaufen",
+        "RECIPIENT_PROFILE_CHANGED": "Kunde verlangt ein anderes Format"
+      }
+    },
     "title": "E-Rechnung",
     "none": "–",
     "save": "E-Rechnungsdaten speichern",

@@ -9,6 +9,7 @@ import {
   PDF_READ_LINK_MAX_TTL_SECONDS,
   PdfStorage,
 } from '../common/pdf/pdf-storage.js';
+import { archivedHybridObject } from '../e-invoice/e-invoice-archive.reader.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -477,6 +478,13 @@ export class McpDocumentReadService {
         if (!object) {
           throw notGenerated;
         }
+        // AUT-4300: a ZUGFeRD document is only handed out as its verified archive generation.
+        const hybrid = await archivedHybridObject(
+          this.prisma,
+          this.pdfStorage,
+          tenantId,
+          { invoiceId: row.id },
+        );
         return {
           candidate: {
             type: 'invoice',
@@ -484,7 +492,7 @@ export class McpDocumentReadService {
             createdAt: row.pdf_generated_at,
             name: mcpDocumentFileName('invoice', row.invoice_number, row.id),
           },
-          ...object,
+          ...(hybrid ?? object),
         };
       }
       case 'credit_note': {
@@ -504,6 +512,12 @@ export class McpDocumentReadService {
         if (!row.pdf_storage_key) {
           throw notGenerated;
         }
+        const hybrid = await archivedHybridObject(
+          this.prisma,
+          this.pdfStorage,
+          tenantId,
+          { creditNoteId: row.id },
+        );
         return {
           candidate: {
             type: 'credit_note',
@@ -511,8 +525,10 @@ export class McpDocumentReadService {
             createdAt: row.pdf_generated_at,
             name: mcpDocumentFileName('credit_note', row.credit_number, row.id),
           },
-          bucket: row.pdf_storage_bucket,
-          key: row.pdf_storage_key,
+          ...(hybrid ?? {
+            bucket: row.pdf_storage_bucket,
+            key: row.pdf_storage_key,
+          }),
         };
       }
       case 'workshop_order': {

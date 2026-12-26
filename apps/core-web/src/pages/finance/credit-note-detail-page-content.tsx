@@ -25,6 +25,7 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
+import { EInvoiceDocumentCard } from '@/components/e-invoice/EInvoiceDocumentCard'
 import {
   CreditedLinesCard,
   CreditNoteDialogs,
@@ -161,6 +162,12 @@ function CreditNoteHeaderActions({
   )
 }
 
+/** A draft has no archived e-invoice yet. */
+function CreditNoteEInvoice({ creditNote }: { creditNote: CreditNoteResponseDto }) {
+  if (creditNote.status === 'DRAFT') return null
+  return <EInvoiceDocumentCard parent="credit-notes" id={creditNote.id} number={creditNote.creditNumber ?? creditNote.id} />
+}
+
 /** Document title and breadcrumb (credit notes list > this note). */
 function useCreditNoteHeadTitles(creditNote: CreditNoteResponseDto | undefined, originalInvoice: Invoice | undefined) {
   const { t } = useTranslation('finance')
@@ -265,6 +272,7 @@ export default function CreditNoteDetailPage() {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
+          <CreditNoteEInvoice creditNote={creditNote} />
           <CreditNoteVehicleReturnHint
             creditNote={creditNote}
             vehicleSaleId={originalInvoice?.vehicle_sale_id}

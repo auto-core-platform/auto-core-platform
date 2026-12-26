@@ -857,6 +857,13 @@
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks role, reason and period lock; the card marks it only after the server confirmed it."
     },
     {
+      "operationId": "e-invoice.document.send",
+      "owningHook": "useSendEInvoice",
+      "sourceFile": "api/e-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending a legal invoice leaves the system. The server checks site, approvals and recipient and reports the delivery state."
+    },
+    {
       "operationId": "purchase-invoice.create",
       "owningHook": "useCreatePurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
