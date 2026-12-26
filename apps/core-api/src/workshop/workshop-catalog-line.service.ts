@@ -216,7 +216,6 @@ export class WorkshopCatalogLineService {
             );
             await proposeCoreLines(tx, {
               tenantId,
-              siteId,
               lineIds: line.catalog_item_id ? [line.id] : [],
             });
             const versionUpdate = await tx.workshopTask.updateMany({

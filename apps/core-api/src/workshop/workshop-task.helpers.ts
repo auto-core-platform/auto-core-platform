@@ -75,6 +75,7 @@ import {
 import {
   proposeCoreLines,
   syncLinkedCoreLines,
+  withoutOrphanedCoreLines,
 } from './workshop-core-lines.js';
 import {
   markEditedLinesManual,
@@ -667,7 +668,7 @@ export async function executeLineItemReplacement(
         siteId,
         taskId,
       },
-      dto.items,
+      withoutOrphanedCoreLines(existingItems, submittedIds, dto.items),
       new Map(existingItems.map((item) => [item.id, item.unit_price])),
       tax,
     );
@@ -677,7 +678,6 @@ export async function executeLineItemReplacement(
     }
     await proposeCoreLines(tx, {
       tenantId,
-      siteId,
       lineIds: createdLines
         .filter((line) => line.catalog_item_id)
         .map((line) => line.id),

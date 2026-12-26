@@ -2359,7 +2359,10 @@
         "fixedCategories": {
           "labor": "Labor / workshop services",
           "manual_line": "Manual invoice lines",
-          "vehicle_margin": "Vehicle margin scheme"
+          "vehicle_margin": "Vehicle margin scheme",
+          "core_charge": "Core charge",
+          "core_refund": "Core charge refund",
+          "altteil_vat": "VAT on old parts"
         },
         "missingNamed_one": "Revenue account for {{count}} group",
         "missingNamed_other": "Revenue accounts for {{count}} groups",

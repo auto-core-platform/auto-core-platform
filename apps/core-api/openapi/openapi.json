@@ -72610,6 +72610,10 @@
           "linkedLineId": {
             "type": "string"
           },
+          "starterBattery": {
+            "type": "boolean",
+            "description": "AUT-644: the article is a starter battery."
+          },
           "coreValueNet": {
             "type": "number",
             "description": "AUT-644: actual core value entered for the line (DE)."

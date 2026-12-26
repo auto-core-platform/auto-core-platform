@@ -7,6 +7,7 @@ import {
 } from './invoice-snapshot-v2.js';
 import {
   buildDraftInvoiceItems,
+  calculateInvoiceTotals,
   type DraftInvoiceLineItemInput,
 } from './invoice-creation.helpers.js';
 
@@ -52,6 +53,27 @@ describe('AUT-644 withAltteilVatLines', () => {
       'description',
       'zzgl. Umsatzsteuer 19 % auf den Wert des Altteils von EUR 80,00',
     );
+  });
+
+  it('taxes an entered value once, on the Altteil line only', () => {
+    const lines = withAltteilVatLines(
+      [exchangePart({ type: 'PART', core_value_net: d('80.00') })],
+      DE,
+    );
+    const totals = calculateInvoiceTotals(lines);
+
+    expect(lines[0]).toHaveProperty('core_value_net', null);
+    expect(totals.totalNet.toFixed(2)).toBe('400.00');
+    expect(totals.totalTax.toFixed(2)).toBe('91.20');
+  });
+
+  it('does not tax a stored value for a § 24 payer', () => {
+    const lines = withAltteilVatLines(
+      [exchangePart({ type: 'PART', core_value_net: d('80.00') })],
+      { ...DE, flatRateFarmer: true },
+    );
+
+    expect(calculateInvoiceTotals(lines).totalTax.toFixed(2)).toBe('76.00');
   });
 
   it('groups thousands the German way', () => {

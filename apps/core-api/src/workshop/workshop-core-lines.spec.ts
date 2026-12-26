@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import {
   InvoiceLineKind,
   LegalEntityCountry,
@@ -6,7 +7,10 @@ import {
 } from '@prisma/client';
 import {
   linkedLineData,
+  proposeCoreLines,
   proposedCoreLine,
+  syncLinkedCoreLines,
+  withoutOrphanedCoreLines,
   withoutLinesOfCancelledParts,
   type CorePartMaster,
 } from './workshop-core-lines.js';
@@ -26,7 +30,6 @@ const parent = {
 const part = (overrides: Partial<CorePartMaster>): CorePartMaster => ({
   is_exchange_part: false,
   core_charge_net: null,
-  is_starter_battery: false,
   ...overrides,
 });
 
@@ -65,19 +68,8 @@ describe('AUT-644 proposed core lines', () => {
     });
   });
 
-  it('DE: a starter battery gets the EUR 7.50 gross deposit at 19 %', () => {
-    const proposal = proposalFor(LegalEntityCountry.DE, {
-      is_starter_battery: true,
-    })!;
-
-    expect(proposal.kind).toBe(InvoiceLineKind.BATTERY_DEPOSIT);
-    expect(proposal.unitPrice.mul(1.19).toFixed(2)).toBe('7.50');
-  });
-
-  it('proposes nothing for an AT battery or an ordinary part', () => {
-    expect(
-      proposalFor(LegalEntityCountry.AT, { is_starter_battery: true }),
-    ).toBeNull();
+  it('never adds a battery deposit on its own: it is due only when no old battery comes back', () => {
+    expect(proposalFor(LegalEntityCountry.AT, {})).toBeNull();
     expect(proposalFor(LegalEntityCountry.DE, {})).toBeNull();
     expect(
       proposalFor(LegalEntityCountry.DE, { is_exchange_part: true }),
@@ -98,5 +90,98 @@ describe('AUT-644 proposed core lines', () => {
       'part-1',
       'part-2',
     ]);
+  });
+});
+
+describe('AUT-644 writing core lines', () => {
+  const fakeTx = (lines: object[]) => {
+    const workshopTaskLineItem = {
+      findMany: jest.fn(async () => lines),
+      updateMany: jest.fn(async () => ({ count: 1 })),
+      create: jest.fn(async () => ({})),
+    };
+    const site = {
+      findFirst: jest.fn(async () => ({
+        legal_entity: { country_iso: LegalEntityCountry.AT },
+      })),
+    };
+    return { workshopTaskLineItem, site };
+  };
+
+  it('marks a newly linked exchange part and stores its charge at the part rate', async () => {
+    const tx = fakeTx([
+      {
+        ...parent,
+        catalog_item: {
+          is_exchange_part: true,
+          core_charge_net: d('50.00'),
+        },
+        workshop_task: { workshop_order: { site_id: 'site-1' } },
+      },
+    ]);
+
+    await proposeCoreLines(tx as never, {
+      tenantId: 'tenant-1',
+      lineIds: ['part-1'],
+    });
+
+    expect(tx.workshopTaskLineItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          line_kind: null,
+        }),
+      }),
+    );
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { id: 'part-1', tenant_id: 'tenant-1' },
+      data: { line_kind: InvoiceLineKind.PART_EXCHANGE },
+    });
+    expect(tx.workshopTaskLineItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        line_kind: InvoiceLineKind.CORE_CHARGE,
+        linked_line_id: 'part-1',
+        quantity: parent.quantity,
+        unit_price: d('50.00'),
+        tax_rate: parent.tax_rate,
+      }),
+    });
+  });
+
+  it('keeps a deposit on the quantity, rate, payer and goodwill share of its part', async () => {
+    const tx = fakeTx([
+      {
+        id: 'core-1',
+        line_kind: InvoiceLineKind.CORE_CHARGE,
+        tax_rate: d(20),
+        linked_line: {
+          ...parent,
+          quantity: d(3),
+          customer_share_pct: d(40),
+        },
+      },
+    ]);
+
+    await syncLinkedCoreLines(tx as never, 'tenant-1', 'task-1');
+
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { id: 'core-1', tenant_id: 'tenant-1' },
+      data: expect.objectContaining({
+        quantity: d(3),
+        tax_rate: parent.tax_rate,
+        customer_share_pct: d(40),
+      }),
+    });
+  });
+
+  it('drops the submitted core line of a removed part', () => {
+    const existing = [
+      { id: 'part-1' },
+      { id: 'core-1', linked_line_id: 'part-1' },
+    ];
+
+    expect(
+      withoutOrphanedCoreLines(existing, ['core-1'], [{ id: 'core-1' }, {}]),
+    ).toEqual([{}]);
   });
 });

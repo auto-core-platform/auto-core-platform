@@ -5,6 +5,7 @@ import {
 } from './accounting-profile.codes.js';
 import {
   buildOptionalSourceCategories,
+  loadCoreCategoryNeeds,
   buildRequiredSourceCategories,
   computeAccountingProfileReadiness,
 } from './accounting-profile-readiness.js';
@@ -225,7 +226,11 @@ describe('buildOptionalSourceCategories', () => {
       const required = buildRequiredSourceCategories([group(1, normalRate)]);
       const optional = buildOptionalSourceCategories(country, required);
 
-      expect(keyed(optional)).toEqual([
+      // The core categories (AUT-644) are offered too; they have their own test below.
+      const free = keyed(optional).filter(
+        (entry) => !/^(core_|altteil_)/.test(entry),
+      );
+      expect(free).toEqual([
         ...others.map((rate) => `labor:${rate}`),
         ...others.map((rate) => `manual_line:${rate}`),
       ]);
@@ -287,5 +292,42 @@ describe('AUT-644 core categories', () => {
     expect(readiness.unmappedCategories).toEqual(
       expect.arrayContaining(['core_charge', 'core_refund']),
     );
+  });
+});
+
+describe('AUT-644 core categories for any part line', () => {
+  it.each(['AT', 'DE'] as const)(
+    '%s: offers them at every rate even without a flagged article',
+    (country) => {
+      const optional = buildOptionalSourceCategories(
+        country,
+        buildRequiredSourceCategories([]),
+      ).filter((category) => category.key.startsWith('core_'));
+      const rates = optional
+        .filter((category) => category.key === 'core_charge')
+        .map((category) => category.taxRate);
+
+      expect(rates).toEqual(
+        expect.arrayContaining(
+          country === 'AT' ? ['20.00', '10.00'] : ['19.00', '7.00'],
+        ),
+      );
+      expect(optional.map((category) => category.key)).toContain('core_refund');
+    },
+  );
+
+  it('counts an existing core line as a need', async () => {
+    const none = { findFirst: async () => null };
+    const needs = await loadCoreCategoryNeeds(
+      {
+        catalogItem: none,
+        workshopTaskLineItem: { findFirst: async () => ({ id: 'core-1' }) },
+        invoiceItem: none,
+      },
+      'tenant-1',
+      'AT',
+    );
+
+    expect(needs.hasCoreParts).toBe(true);
   });
 });

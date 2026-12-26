@@ -103,15 +103,27 @@ describe('AUT-644 WorkshopCoreLineService access', () => {
     );
     return { service, findTask };
   };
-  const add = (service: WorkshopCoreLineService) =>
-    service.addCoreLine('order-1', 'task-1', 'part-1', { kind: 'CORE_CHARGE' });
+  const methods = {
+    addCoreLine: (service: WorkshopCoreLineService) =>
+      service.addCoreLine('order-1', 'task-1', 'part-1', {
+        kind: 'CORE_CHARGE',
+      }),
+    setCoreValue: (service: WorkshopCoreLineService) =>
+      service.setCoreValue('order-1', 'task-1', 'part-1', {
+        coreValueNet: 80,
+      }),
+  };
+  const add = methods.addCoreLine;
 
-  it('refuses a technician', async () => {
-    const { service, findTask } = build('TECH', null);
+  it.each(Object.entries(methods))(
+    '%s refuses a technician',
+    async (_name, run) => {
+      const { service, findTask } = build('TECH', null);
 
-    await expect(add(service)).rejects.toThrow(ForbiddenException);
-    expect(findTask).not.toHaveBeenCalled();
-  });
+      await expect(run(service)).rejects.toThrow(ForbiddenException);
+      expect(findTask).not.toHaveBeenCalled();
+    },
+  );
 
   it('looks the task up by tenant, order and site and hides a foreign one', async () => {
     const { service, findTask } = build('ADMIN', null);
@@ -137,5 +149,109 @@ describe('AUT-644 WorkshopCoreLineService access', () => {
     await expect(add(service)).rejects.toThrow(
       'Workshop order cannot be edited',
     );
+  });
+});
+
+describe('AUT-644 WorkshopCoreLineService writes', () => {
+  const build = (options: {
+    entity: object;
+    line?: object;
+    existing?: object | null;
+  }) => {
+    const create = jest.fn(async () => ({ id: 'core-1' }));
+    const updateMany = jest.fn(async () => ({ count: 1 }));
+    const tx = {
+      $queryRaw: jest.fn(async () => [{ id: 'task-1' }]),
+      workshopTask: {
+        findFirst: jest.fn(async () => ({
+          workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+        })),
+        updateMany: jest.fn(async () => ({ count: 1 })),
+      },
+      site: {
+        findFirst: jest.fn(async () => ({ legal_entity: options.entity })),
+      },
+      workshopTaskLineItem: {
+        // The first read is the part line, the second the existing linked line.
+        findFirst: jest
+          .fn<() => Promise<object | null>>()
+          .mockResolvedValueOnce(options.line ?? parent)
+          .mockResolvedValue(options.existing ?? null),
+        create,
+        updateMany,
+      },
+      invoiceItem: {
+        findFirst: jest.fn(async () => null),
+        findMany: jest.fn(async () => []),
+      },
+      invoice: {
+        findFirst: jest.fn(async () => null),
+        findMany: jest.fn(async () => []),
+      },
+      workshopOrder: { findFirst: jest.fn(async () => null) },
+    };
+    const service = new WorkshopCoreLineService(
+      asFake<PrismaService>({
+        $transaction: async (run: (client: unknown) => unknown) => run(tx),
+        workshopOrder: { findFirst: jest.fn(async () => null) },
+      } as never),
+      asFake<TenantContextService>({
+        getTenantId: async () => 'tenant-1',
+        getAuthenticatedUser: () => ({ role: 'ADMIN' }),
+      } as never),
+      asFake<SiteContextService>({ getSiteId: async () => 'site-1' }),
+    );
+    return { service, create, updateMany };
+  };
+  const addCharge = (service: WorkshopCoreLineService) =>
+    service.addCoreLine('order-1', 'task-1', 'part-1', { kind: 'CORE_CHARGE' });
+  const setValue = (service: WorkshopCoreLineService) =>
+    service.setCoreValue('order-1', 'task-1', 'part-1', { coreValueNet: 80 });
+
+  it('stores the added charge linked to its part, at its rate', async () => {
+    const { service, create } = build({ entity: at() });
+
+    await expect(addCharge(service)).resolves.toEqual({ id: 'core-1' });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        line_kind: InvoiceLineKind.CORE_CHARGE,
+        linked_line_id: 'part-1',
+        tax_rate: parent.tax_rate,
+      }),
+    });
+  });
+
+  it('refuses a second line of the same kind', async () => {
+    const { service, create } = build({
+      entity: at(),
+      existing: { id: 'core-0' },
+    });
+
+    await expect(addCharge(service)).rejects.toMatchObject({
+      response: { code: 'CORE_LINE_EXISTS' },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a core value for an Austrian entity', async () => {
+    const { service, updateMany } = build({ entity: at() });
+
+    await expect(setValue(service)).rejects.toMatchObject({
+      response: { code: 'ALTTEIL_VAT_NOT_APPLICABLE' },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a core value on a line that is no exchange part', async () => {
+    const { service, updateMany } = build({
+      entity: de,
+      line: { ...parent, line_kind: null },
+    });
+
+    await expect(setValue(service)).rejects.toMatchObject({
+      response: { code: 'CORE_LINE_NOT_EXCHANGE_PART' },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
   });
 });

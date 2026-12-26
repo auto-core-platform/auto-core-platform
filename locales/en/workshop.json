@@ -4650,6 +4650,7 @@
     "issueDisabled": "Payer number is missing"
   },
   "coreLines": {
+    "batteryOffer": "No old battery returned: charge EUR 7.50 deposit",
     "toggle": "Core / deposit",
     "toggleAria": "Core / deposit: {{name}}",
     "paletteLabel": "Core / deposit: {{name}}",

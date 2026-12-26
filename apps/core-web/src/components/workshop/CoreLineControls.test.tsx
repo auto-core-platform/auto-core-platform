@@ -95,6 +95,26 @@ describe('CoreLineControls (AUT-644)', () => {
     expect(screen.queryByLabelText('Wert des Altteils netto (EUR)')).toBeNull()
   })
 
+  it('DE starter battery: the deposit is billed only once the user says no old battery came back', () => {
+    show(DE, { ...part, starterBattery: true })
+    expect(add).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keine Altbatterie zurück: Pfand 7,50 € berechnen' }))
+
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ lineItemId: 'part-1', kind: 'BATTERY_DEPOSIT' }))
+  })
+
+  it('offers no battery deposit in Austria or once the line has one', () => {
+    show(AT, { ...part, starterBattery: true })
+    expect(screen.queryByText(/Keine Altbatterie zurück/)).toBeNull()
+    cleanup()
+
+    const deposit: TaskLineItem = { ...part, id: 'dep-1', type: 'FEE', lineKind: 'BATTERY_DEPOSIT', linkedLineId: 'part-1' }
+    const battery = { ...part, starterBattery: true }
+    show(DE, battery, [battery, deposit])
+    expect(screen.queryByText(/Keine Altbatterie zurück/)).toBeNull()
+  })
+
   it('tells how to drop the deposit when the old part is handed over at once', () => {
     show(AT, { ...part, id: 'core-1', type: 'FEE', lineKind: 'CORE_CHARGE', linkedLineId: 'part-1' })
 

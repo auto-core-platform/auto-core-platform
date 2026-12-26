@@ -384,6 +384,11 @@ export class WorkshopTaskLineItemResponseDto {
   linkedLineId?: string;
 
   @ApiPropertyOptional({
+    description: 'AUT-644: the article is a starter battery.',
+  })
+  starterBattery?: boolean;
+
+  @ApiPropertyOptional({
     description: 'AUT-644: actual core value entered for the line (DE).',
   })
   coreValueNet?: number;

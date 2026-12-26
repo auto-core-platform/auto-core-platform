@@ -1,3 +1,4 @@
+import { CORE_VAT_LINE_KINDS } from '../../invoices/core-lines.js';
 import type { LegalEntityCountry, Prisma } from '@prisma/client';
 import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../../sales/helpers/sales-order-update.helpers.js';
 import { isDatevProfileCode } from './accounting-profile.codes.js';
@@ -131,36 +132,55 @@ export function buildRequiredSourceCategories(
   ];
 }
 
+/** Needed once the tenant has flagged parts, or any order or invoice already carries a core line. */
 export async function loadCoreCategoryNeeds(
   db: {
     catalogItem: {
       findFirst(args: Prisma.CatalogItemFindFirstArgs): PromiseLike<unknown>;
     };
+    workshopTaskLineItem: {
+      findFirst(
+        args: Prisma.WorkshopTaskLineItemFindFirstArgs,
+      ): PromiseLike<unknown>;
+    };
+    invoiceItem: {
+      findFirst(args: Prisma.InvoiceItemFindFirstArgs): PromiseLike<unknown>;
+    };
   },
   tenantId: string,
   countryIso: LegalEntityCountry,
 ): Promise<CoreCategoryNeeds> {
-  const part = await db.catalogItem.findFirst({
+  const coreLine = {
     where: {
       tenant_id: tenantId,
-      OR: [{ is_exchange_part: true }, { is_starter_battery: true }],
+      line_kind: { in: [...CORE_VAT_LINE_KINDS] },
     },
     select: { id: true },
-  });
-  return { countryIso, hasCoreParts: Boolean(part) };
+  };
+  const found = await Promise.all([
+    db.catalogItem.findFirst({
+      where: {
+        tenant_id: tenantId,
+        OR: [{ is_exchange_part: true }, { is_starter_battery: true }],
+      },
+      select: { id: true },
+    }),
+    db.workshopTaskLineItem.findFirst(coreLine),
+    db.invoiceItem.findFirst(coreLine),
+  ]);
+  return { countryIso, hasCoreParts: found.some(Boolean) };
 }
 
-/** AUT-644: required only once the tenant has exchange parts or starter batteries. */
+/** AUT-644: required only once the tenant has exchange parts, batteries or core lines. */
 export type CoreCategoryNeeds = {
   countryIso: LegalEntityCountry;
   hasCoreParts: boolean;
 };
 
-function coreSourceCategories(
-  needs: CoreCategoryNeeds | undefined,
+function coreCategoryBases(
+  countryIso: LegalEntityCountry,
 ): SourceCategoryDefinition[] {
-  if (!needs?.hasCoreParts) return [];
-  const isDe = needs.countryIso === 'DE';
+  const isDe = countryIso === 'DE';
   const category = (key: string, label: string): SourceCategoryDefinition => ({
     key,
     label,
@@ -185,11 +205,19 @@ function coreSourceCategories(
   ];
 }
 
+function coreSourceCategories(
+  needs: CoreCategoryNeeds | undefined,
+): SourceCategoryDefinition[] {
+  return needs?.hasCoreParts ? coreCategoryBases(needs.countryIso) : [];
+}
+
 /**
  * Free lines can carry every tax rate of the country (AT 20/13/10/0, DE 19/7/0). Only the normal rate is
  * required (see buildRequiredSourceCategories); the other rates are optional rows, so an invoice line
  * with 10 % can be mapped in the UI. Covered: labor, manual lines and the revenue groups that are the
  * tenant default for labor, fees or manual lines (AUT-2595: those lines resolve to `revenue_group:<id>`).
+ * AUT-644: a core charge can be put on any part line and follows its rate, so the core categories are
+ * always offered at every rate; Altteil VAT exists at 19 % only.
  */
 export function buildOptionalSourceCategories(
   countryIso: LegalEntityCountry,
@@ -202,12 +230,17 @@ export function buildOptionalSourceCategories(
   const defaultKeys = new Set(
     defaultRevenueGroupIds.map((id) => `revenue_group:${id}`),
   );
-  const bases = requiredCategories.filter(
-    (category) =>
-      category.key === FIXED_SOURCE_CATEGORY_KEYS.LABOR ||
-      category.key === FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE ||
-      defaultKeys.has(category.key),
-  );
+  const core = coreCategoryBases(countryIso);
+  const altteil: string = FIXED_SOURCE_CATEGORY_KEYS.ALTTEIL_VAT;
+  const bases = [
+    ...requiredCategories.filter(
+      (category) =>
+        category.key === FIXED_SOURCE_CATEGORY_KEYS.LABOR ||
+        category.key === FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE ||
+        defaultKeys.has(category.key),
+    ),
+    ...core.filter((category) => category.key !== altteil),
+  ];
   const optional: SourceCategoryDefinition[] = [];
   for (const base of bases) {
     for (const rate of SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY[countryIso]) {
@@ -222,6 +255,10 @@ export function buildOptionalSourceCategories(
         });
       }
     }
+  }
+  const altteilBase = core.find((category) => category.key === altteil);
+  if (altteilBase && !required.has(`${altteil}|${altteilBase.taxRate}`)) {
+    optional.push(altteilBase);
   }
   return optional;
 }

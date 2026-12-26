@@ -4650,6 +4650,7 @@
     "issueDisabled": "Nummer des Rechnungsempfängers fehlt"
   },
   "coreLines": {
+    "batteryOffer": "Keine Altbatterie zurück: Pfand 7,50 € berechnen",
     "toggle": "Altteil / Pfand",
     "toggleAria": "Altteil / Pfand: {{name}}",
     "paletteLabel": "Altteil / Pfand: {{name}}",

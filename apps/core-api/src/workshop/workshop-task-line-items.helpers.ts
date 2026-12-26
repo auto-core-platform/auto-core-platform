@@ -204,6 +204,7 @@ export async function validateSubmittedLineItemIds(
         standard_fee_auto: true,
         standard_fee_id: true,
         line_kind: true,
+        linked_line_id: true,
       },
     })) ?? [];
 

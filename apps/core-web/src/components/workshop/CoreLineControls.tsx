@@ -157,6 +157,35 @@ function CoreValueForm({ item, orderId, taskId }: Omit<PanelProps, 'settings'>) 
   )
 }
 
+/** DE: the deposit is due only when no old battery comes back, so it is offered and billed on request. */
+function BatteryDepositOffer({ item, orderId, taskId }: Omit<PanelProps, 'settings'>) {
+  const { t } = useTranslation('workshop')
+  const add = useAddWorkshopCoreLine()
+  const lines = useContext(TaskCoreLinesContext)
+  if (lines.some((line) => line.linkedLineId === item.id && line.lineKind === 'BATTERY_DEPOSIT')) return null
+
+  const submit = async () => {
+    try {
+      await add.mutateAsync({ orderId, taskId, lineItemId: item.id, kind: 'BATTERY_DEPOSIT', amountNet: undefined })
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('coreLines.failed')))
+    }
+  }
+
+  return (
+    <Button
+      type='button'
+      variant='outline'
+      className='min-h-11 text-xs whitespace-normal'
+      data-action-id={ENTITY_ACTION_IDS.workOrderCoreLines}
+      disabled={add.isPending}
+      onClick={() => void submit()}
+    >
+      {t('coreLines.batteryOffer')}
+    </Button>
+  )
+}
+
 /** Opens and closes the panel of one part line; also offered in Cmd+K. */
 function PartLineCore(props: PanelProps) {
   const { item, settings, orderId } = props
@@ -181,6 +210,7 @@ function PartLineCore(props: PanelProps) {
           <InfoHint label={t('coreLines.farmerHintLabel')}>{t('coreLines.farmerHint')}</InfoHint>
         </p>
       )}
+      {settings.country === 'DE' && item.starterBattery && <BatteryDepositOffer {...props} />}
       <Button
         type='button'
         variant='ghost'

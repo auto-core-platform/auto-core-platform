@@ -23056,6 +23056,8 @@ export interface components {
             standardFeeAuto?: boolean;
             lineKind?: components["schemas"]["InvoiceLineKind"];
             linkedLineId?: string;
+            /** @description AUT-644: the article is a starter battery. */
+            starterBattery?: boolean;
             /** @description AUT-644: actual core value entered for the line (DE). */
             coreValueNet?: number;
             /** @description Standard fee behind a fee line. */

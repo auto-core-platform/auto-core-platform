@@ -8,8 +8,6 @@ import {
 } from '@prisma/client';
 import {
   ALTTEIL_TAX_RATE_DE,
-  BATTERY_DEPOSIT_DESCRIPTION,
-  BATTERY_DEPOSIT_NET_DE,
   CORE_CHARGE_DESCRIPTION,
   DEPOSIT_LINE_KINDS,
 } from '../invoices/core-lines.js';
@@ -24,6 +22,7 @@ export type CoreParentLine = {
   tax_rate: Prisma.Decimal | null;
   tax_reason: string | null;
   cost_bearer: CostBearer | null;
+  customer_share_pct?: Prisma.Decimal | null;
 };
 
 /** A linked line always takes the VAT rate and code of its part line, never a VAT-free one of its own. */
@@ -51,86 +50,72 @@ export function linkedLineData(
     tax_rate: line.taxRate ?? parent.tax_rate,
     tax_reason: line.taxRate ? null : parent.tax_reason,
     cost_bearer: parent.cost_bearer,
+    customer_share_pct: parent.customer_share_pct ?? null,
   };
 }
 
 export type CorePartMaster = {
   is_exchange_part: boolean;
   core_charge_net: Prisma.Decimal | null;
-  is_starter_battery: boolean;
 };
 
 /**
- * What is proposed for a new part line: the core charge of an exchange part (all countries), else the EUR 7.50
- * gross battery deposit (DE). Austria has no statutory battery deposit, so nothing is proposed there.
+ * What is proposed for a new exchange part: its core charge. A battery deposit is never added on its own: it
+ * is due only when no old battery comes back, so the user adds it then.
  */
 export function proposedCoreLine(
   country: LegalEntityCountry,
   parent: CoreParentLine,
   part: CorePartMaster,
 ) {
-  if (part.is_exchange_part && part.core_charge_net?.gt(0)) {
-    return {
-      kind: InvoiceLineKind.CORE_CHARGE,
-      description: CORE_CHARGE_DESCRIPTION[country],
-      quantity: parent.quantity,
-      unitPrice: part.core_charge_net,
-    };
-  }
-  if (part.is_starter_battery && country === LegalEntityCountry.DE) {
-    return {
-      kind: InvoiceLineKind.BATTERY_DEPOSIT,
-      description: BATTERY_DEPOSIT_DESCRIPTION,
-      quantity: parent.quantity,
-      unitPrice: BATTERY_DEPOSIT_NET_DE,
-      taxRate: ALTTEIL_TAX_RATE_DE,
-    };
-  }
-  return null;
+  if (!part.is_exchange_part || !part.core_charge_net?.gt(0)) return null;
+  return {
+    kind: InvoiceLineKind.CORE_CHARGE,
+    description: CORE_CHARGE_DESCRIPTION[country],
+    quantity: parent.quantity,
+    unitPrice: part.core_charge_net,
+  };
 }
 
 /**
- * Marks newly added exchange parts and adds their linked deposit line. The user removes it when the old part is
- * handed over at once.
+ * Marks newly linked exchange parts and adds their core charge line. Every path that puts a catalog part on an
+ * order calls this; a line that already has a kind is left alone. The user removes the deposit line when the
+ * old part is handed over at once.
  */
 export async function proposeCoreLines(
   tx: Prisma.TransactionClient,
-  params: { tenantId: string; siteId: string; lineIds: readonly string[] },
+  params: { tenantId: string; lineIds: readonly string[] },
 ): Promise<void> {
-  const { tenantId, siteId, lineIds } = params;
+  const { tenantId, lineIds } = params;
   if (lineIds.length === 0) return;
   const lines = await tx.workshopTaskLineItem.findMany({
     where: {
       tenant_id: tenantId,
       id: { in: [...lineIds] },
       type: WorkshopLineItemType.PART,
-      catalog_item: {
-        OR: [{ is_exchange_part: true }, { is_starter_battery: true }],
-      },
+      line_kind: null,
+      catalog_item: { is_exchange_part: true },
     },
     include: {
       catalog_item: {
-        select: {
-          is_exchange_part: true,
-          core_charge_net: true,
-          is_starter_battery: true,
-        },
+        select: { is_exchange_part: true, core_charge_net: true },
+      },
+      workshop_task: {
+        select: { workshop_order: { select: { site_id: true } } },
       },
     },
   });
   if (!lines || lines.length === 0) return;
+  const siteId = lines[0].workshop_task.workshop_order.site_id;
   const country =
     (await resolveInvoiceTaxCountry(tx, tenantId, { site_id: siteId })) ??
     LegalEntityCountry.AT;
   for (const line of lines) {
-    const part = line.catalog_item!;
-    if (part.is_exchange_part) {
-      await tx.workshopTaskLineItem.updateMany({
-        where: { id: line.id, tenant_id: tenantId },
-        data: { line_kind: InvoiceLineKind.PART_EXCHANGE },
-      });
-    }
-    const proposal = proposedCoreLine(country, line, part);
+    await tx.workshopTaskLineItem.updateMany({
+      where: { id: line.id, tenant_id: tenantId },
+      data: { line_kind: InvoiceLineKind.PART_EXCHANGE },
+    });
+    const proposal = proposedCoreLine(country, line, line.catalog_item!);
     if (proposal) {
       await tx.workshopTaskLineItem.create({
         data: linkedLineData(tenantId, line, proposal),
@@ -139,7 +124,7 @@ export async function proposeCoreLines(
   }
 }
 
-/** Keeps linked lines on the quantity, VAT and payer of their part after an edit. */
+/** Keeps linked lines on the quantity, VAT, payer and goodwill share of their part after an edit. */
 export async function syncLinkedCoreLines(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -167,6 +152,7 @@ export async function syncLinkedCoreLines(
       where: { id: line.id, tenant_id: tenantId },
       data: {
         cost_bearer: parent.cost_bearer,
+        customer_share_pct: parent.customer_share_pct,
         ...(mirrorsQuantity ? { quantity: parent.quantity } : {}),
         ...(followsTax
           ? { tax_rate: parent.tax_rate, tax_reason: parent.tax_reason }
@@ -174,6 +160,24 @@ export async function syncLinkedCoreLines(
       },
     });
   }
+}
+
+/**
+ * A removed part takes its core lines with it (database cascade). A client that still sends such a line must
+ * not run into an update of a row that is gone.
+ */
+export function withoutOrphanedCoreLines<T extends { id?: string }>(
+  existing: ReadonlyArray<{ id: string; linked_line_id?: string | null }>,
+  submittedIds: readonly string[],
+  items: readonly T[],
+): T[] {
+  const kept = new Set(submittedIds);
+  const orphaned = new Set(
+    existing
+      .filter((line) => line.linked_line_id && !kept.has(line.linked_line_id))
+      .map((line) => line.id),
+  );
+  return items.filter((item) => !item.id || !orphaned.has(item.id));
 }
 
 /** A cancelled part takes its core lines with it: they are not billed. */
@@ -203,8 +207,10 @@ export function coreLineResponseFields(line: {
   line_kind?: InvoiceLineKind | null;
   linked_line_id?: string | null;
   core_value_net?: Prisma.Decimal | null;
+  catalog_item?: { is_starter_battery?: boolean } | null;
 }) {
   return {
+    ...(line.catalog_item?.is_starter_battery ? { starterBattery: true } : {}),
     ...(line.line_kind ? { lineKind: line.line_kind } : {}),
     ...(line.linked_line_id ? { linkedLineId: line.linked_line_id } : {}),
     ...(line.core_value_net != null

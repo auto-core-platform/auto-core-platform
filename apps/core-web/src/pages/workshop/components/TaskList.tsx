@@ -661,6 +661,7 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     lineKind: item.lineKind,
     linkedLineId: item.linkedLineId,
     coreValueNet: item.coreValueNet,
+    starterBattery: item.starterBattery,
     partExecutionStatus: item.partExecutionStatus ?? null,
     blocksCompletion: item.blocksCompletion === true,
   }))

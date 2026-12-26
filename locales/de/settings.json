@@ -2359,7 +2359,10 @@
         "fixedCategories": {
           "labor": "Arbeitswerte / Werkstattleistungen",
           "manual_line": "Freie Rechnungspositionen",
-          "vehicle_margin": "Differenzbesteuerung Fahrzeuge"
+          "vehicle_margin": "Differenzbesteuerung Fahrzeuge",
+          "core_charge": "Altteilpfand",
+          "core_refund": "Altteilpfand Rückzahlung",
+          "altteil_vat": "Umsatzsteuer auf Altteile"
         },
         "missingNamed_one": "Erlöskonto bei {{count}} Gruppe",
         "missingNamed_other": "Erlöskonten bei {{count}} Gruppen",

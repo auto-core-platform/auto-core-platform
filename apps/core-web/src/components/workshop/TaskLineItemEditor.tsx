@@ -148,6 +148,7 @@ export interface TaskLineItem {
   lineKind?: string | null
   linkedLineId?: string | null
   coreValueNet?: number | null
+  starterBattery?: boolean
 }
 
 export interface TaskLineItemEditorProps {

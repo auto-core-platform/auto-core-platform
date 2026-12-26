@@ -351,6 +351,26 @@ function creditedCoreFields(item: InvoiceSnapshotV2['items'][number]) {
   };
 }
 
+/** AUT-644: a partial credit of an Altteil VAT line carries the matching share of the old part's value. */
+function creditedCoreValue(
+  original: InvoiceSnapshotV2,
+  line: CreditNoteLineSnapshot,
+) {
+  if (!line.core_value_net) return {};
+  const source = original.items.find(
+    (item) => item.id === line.original_item_id,
+  );
+  const sourceTax = new Prisma.Decimal(source?.tax ?? 0);
+  const share = sourceTax.isZero()
+    ? new Prisma.Decimal(1)
+    : new Prisma.Decimal(line.tax).div(sourceTax).abs();
+  return {
+    core_value_net: moneyString(
+      new Prisma.Decimal(line.core_value_net).mul(share),
+    ),
+  };
+}
+
 export function buildCreditNoteSnapshot(input: {
   originalSnapshot: InvoiceSnapshotV2;
   originalInvoiceId: string;
@@ -415,7 +435,7 @@ export function buildCreditNoteSnapshot(input: {
       revenue_group_name: line.revenue_group_name,
       accounting_allocation: line.accounting_allocation as never,
       ...(line.line_kind ? { line_kind: line.line_kind } : {}),
-      ...(line.core_value_net ? { core_value_net: line.core_value_net } : {}),
+      ...creditedCoreValue(input.originalSnapshot, line),
     })),
     // Margin-scheme documents carry no VAT buckets, mirroring the original snapshot (ADR-0023).
     tax_breakdown: taxBreakdown,

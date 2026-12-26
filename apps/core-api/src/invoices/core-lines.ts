@@ -80,22 +80,28 @@ export type AltteilContext = {
 
 /**
  * DE: one ALTTEIL_VAT line after every exchange part billed at 19 %. Its net is zero; `core_value_net` is the
- * base whose VAT is added to the total.
+ * base whose VAT is added to the total. Only that line keeps the value: an entered value stored on the part
+ * line is the input here and must not be taxed a second time, or at all for a § 24 payer.
  */
 export function withAltteilVatLines<T extends ExchangeLineSource>(
   lines: readonly T[],
   context: AltteilContext,
 ): Array<T | ReturnType<typeof altteilLine>> {
-  if (context.country !== LegalEntityCountry.DE || context.flatRateFarmer) {
-    return [...lines];
-  }
+  const automatic =
+    context.country === LegalEntityCountry.DE && !context.flatRateFarmer;
   return lines.flatMap((line) => {
     const billable =
+      automatic &&
       line.line_kind === InvoiceLineKind.PART_EXCHANGE &&
       line.tax_rate != null &&
       ALTTEIL_TAX_RATE_DE.equals(line.tax_rate);
-    return billable ? [line, altteilLine(line)] : [line];
+    const part = withoutCoreValue(line);
+    return billable ? [part, altteilLine(line)] : [part];
   });
+}
+
+function withoutCoreValue<T extends ExchangeLineSource>(line: T): T {
+  return line.core_value_net == null ? line : { ...line, core_value_net: null };
 }
 
 function altteilLine(line: ExchangeLineSource) {

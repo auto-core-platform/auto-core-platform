@@ -40,6 +40,7 @@ import {
   laborNetCents,
   partNetCents,
 } from './workshop-position-plan.math.js';
+import { proposeCoreLines } from './workshop-core-lines.js';
 
 type RawPlanLine = Record<string, unknown>;
 
@@ -338,6 +339,9 @@ export class WorkshopPositionPlanService {
             !isLabor && line.reservation === 'unbooked',
         },
       });
+      if (!isLabor && line.catalogItemId) {
+        await proposeCoreLines(tx, { tenantId, lineIds: [lineItem.id] });
+      }
 
       if (
         !isLabor &&
