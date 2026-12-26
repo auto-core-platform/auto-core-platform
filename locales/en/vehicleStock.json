@@ -98,6 +98,7 @@
     "ledgerDate": "Date",
     "ledgerReceipt": "Document",
     "ledgerTotal": "Cost basis",
+    "ledgerPurchaseGroup": "Purchase {{number}}",
     "ledgerTypes": {
       "PURCHASE": "Purchase",
       "WORKSHOP_COST": "Workshop cost",

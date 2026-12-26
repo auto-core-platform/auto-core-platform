@@ -27,6 +27,11 @@
     "de": "Diese Kostenbuchung ist bereits storniert.",
     "public": true
   },
+  "VEHICLE_COST_EARLIER_PURCHASE": {
+    "en": "This cost belongs to an earlier purchase and cannot be cancelled.",
+    "de": "Diese Kosten gehören zu einem früheren Ankauf und sind nicht stornierbar.",
+    "public": true
+  },
   "VEHICLE_COST_ENTRY_NOT_FOUND": {
     "en": "Vehicle cost entry not found.",
     "de": "Die Kostenbuchung wurde nicht gefunden.",

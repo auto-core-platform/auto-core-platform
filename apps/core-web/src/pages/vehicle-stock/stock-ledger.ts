@@ -18,3 +18,26 @@ export function ledgerReceipt(entry: VehicleLedgerEntry, vehicle: VehicleStockDe
   }
   return null
 }
+
+export type LedgerGroup = { purchaseId: string | null; entries: VehicleLedgerEntry[] }
+
+/**
+ * One group per Ankauf, in the API's booking order; the last group is the current one. Only a purchase
+ * document's own receipt opens a group: a take-back, a cancellation or a correction stays with its Ankauf.
+ */
+export function groupLedgerByPurchase(entries: VehicleLedgerEntry[]): LedgerGroup[] {
+  const groups: LedgerGroup[] = []
+  for (const entry of entries) {
+    const opens =
+      entry.entry_type === 'PURCHASE' && !entry.reversal_of_id && Number(entry.amount) >= 0
+    const purchaseId = opens ? (entry.vehicle_purchase_id ?? null) : null
+    const group = groups.at(-1)
+    if (!group || (purchaseId && group.purchaseId && purchaseId !== group.purchaseId)) {
+      groups.push({ purchaseId, entries: [entry] })
+      continue
+    }
+    group.purchaseId ??= purchaseId
+    group.entries.push(entry)
+  }
+  return groups
+}

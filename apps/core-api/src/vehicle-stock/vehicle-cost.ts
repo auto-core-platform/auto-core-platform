@@ -73,6 +73,25 @@ function entriesOfCurrentCycle<Entry extends CycleEntry>(
   return from ? entries.filter((entry) => entry.createdAt >= from) : entries;
 }
 
+/**
+ * When the car's current purchase was received: the latest first receipt row of any purchase document.
+ * A take-back or a price correction is no new purchase (AUT-3580).
+ */
+export function currentPurchaseReceivedAt(
+  receipts: Array<{ vehicle_purchase_id: string | null; createdAt: Date }>,
+): Date | null {
+  const first = new Map<string, Date>();
+  for (const { vehicle_purchase_id: id, createdAt } of receipts) {
+    if (!id) continue;
+    const known = first.get(id);
+    if (!known || createdAt < known) first.set(id, createdAt);
+  }
+  return [...first.values()].reduce<Date | null>(
+    (latest, date) => (!latest || date > latest ? date : latest),
+    null,
+  );
+}
+
 /** Cost basis of the current stock cycle (AUT-2946, AUT-3569). */
 export function costBasisOfCurrentCycle(entries: CycleEntry[]): Prisma.Decimal {
   return costBasis(entriesOfCurrentCycle(entries));
