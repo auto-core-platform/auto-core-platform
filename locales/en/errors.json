@@ -764,6 +764,7 @@
     "INVENTORY_COUNT_POSTING_NO_VALUATION": "Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.",
     "INVENTORY_COUNT_UNCOUNTED_LINES": "Cannot complete: {{uncountedCount}} uncounted.",
     "INVENTORY_ITEM_SKU_EXISTS": "{{sku}} already exists.",
+    "INVENTORY_ITEM_SKU_SIMILAR": "Similar item exists: {{sku}}.",
     "INVENTORY_MUTATION_FORBIDDEN": "You do not have permission for this.",
     "INVENTORY_REVISION_CONFLICT": "Inventory revision conflict.",
     "INVENTORY_UNIT_INVALID": "Choose a valid unit: pcs, l, m, kg or set.",

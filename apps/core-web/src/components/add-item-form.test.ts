@@ -25,6 +25,10 @@ describe('describeAddItemFieldErrors', () => {
     expect(describeAddItemFieldErrors({ status: 409 })).toEqual({ sku: 'skuTaken' })
   })
 
+  it('marks no field for the similar-number refusal, which the dialog asks to confirm (AUT-3130)', () => {
+    expect(describeAddItemFieldErrors({ status: 409, data: { code: 'INVENTORY_ITEM_SKU_SIMILAR' } })).toEqual({})
+  })
+
   it('marks the fields a 400 names', () => {
     const error = { status: 400, data: { message: ['cost_price must not be less than 0', 'unknown_field bad'] } }
     expect(describeAddItemFieldErrors(error)).toEqual({ cost_price: 'priceMin' })
