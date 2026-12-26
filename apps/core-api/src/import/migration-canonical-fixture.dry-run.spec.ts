@@ -135,6 +135,7 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
       brandByName: new Map(),
       externalIdSeenInFile: new Map(),
       accountNumberSeenInFile: new Map(),
+      twins: new Map(),
     };
 
     const results = parsed.rows.map((cells, index) => {

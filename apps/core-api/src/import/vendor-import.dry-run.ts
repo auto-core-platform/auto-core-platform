@@ -18,6 +18,10 @@ import {
   type VendorSnapshot,
 } from './vendor-import.logic.js';
 import type { VendorEmailHolder } from './vendor-import.email-match.js';
+import {
+  indexVendorTwin,
+  type VendorTwinIndex,
+} from './vendor-import.warnings.js';
 
 export function indexBrandsForImport(
   brands: Array<{ id: number; name: string; normalized_name: string | null }>,
@@ -60,6 +64,7 @@ async function loadVendorMatchContext(
   const vendorByAccountNumber = new Map<string, string>();
   const vendorsByEmail = new Map<string, VendorEmailHolder[]>();
   const vendorById = new Map<string, VendorSnapshot>();
+  const twins: VendorTwinIndex = new Map();
 
   for (const vendor of vendors) {
     if (vendor.account_number) {
@@ -78,6 +83,7 @@ async function loadVendorMatchContext(
       });
       vendorsByEmail.set(key, holders);
     }
+    indexVendorTwin(twins, vendor.id, vendor);
     vendorById.set(vendor.id, {
       name: vendor.name,
       account_number: vendor.account_number,
@@ -87,6 +93,16 @@ async function loadVendorMatchContext(
       address_city: vendor.address_city,
       address_country: vendor.address_country,
       brand_ids: vendor.supportedBrands.map((b) => b.id),
+      phone: vendor.phone,
+      own_customer_number: vendor.own_customer_number,
+      vat_id: vendor.vat_id,
+      iban: vendor.iban,
+      bic: vendor.bic,
+      payment_term_days: vendor.payment_term_days,
+      skonto_days: vendor.skonto_days,
+      skonto_percent:
+        vendor.skonto_percent == null ? null : Number(vendor.skonto_percent),
+      contacts: vendor.contacts,
     });
   }
 
@@ -101,6 +117,7 @@ async function loadVendorMatchContext(
     brandByName: indexBrandsForImport(brands),
     externalIdSeenInFile: new Map(),
     accountNumberSeenInFile: new Map(),
+    twins,
   };
 }
 

@@ -396,15 +396,27 @@ export const TYRE_SET_IMPORT_FIELDS: ImportFieldDefinition[] = [
 ]
 
 export const VENDOR_IMPORT_FIELDS: ImportFieldDefinition[] = [
-  { key: 'external_id', required: true, headerAliases: ['external_id', 'lieferanten-nr'] },
+  { key: 'external_id', required: false, headerAliases: ['external_id', 'lieferanten-nr'] },
   { key: 'name', required: true, headerAliases: ['name', 'lieferantenname'] },
-  { key: 'account_number', required: true, headerAliases: ['account_number', 'kontonummer'] },
+  { key: 'account_number', required: false, headerAliases: ['account_number', 'kontonummer'] },
   { key: 'email', required: false, headerAliases: ['email', 'e-mail', 'mail', 'mailadresse'] },
   { key: 'address_street', required: false, headerAliases: ['address_street', 'straße'] },
   { key: 'address_zip', required: false, headerAliases: ['address_zip', 'plz'] },
   { key: 'address_city', required: false, headerAliases: ['address_city', 'ort'] },
   { key: 'address_country', required: false, headerAliases: ['address_country', 'land'] },
   { key: 'supported_brands', required: false, headerAliases: ['supported_brands', 'marken'] },
+  { key: 'phone', required: false, headerAliases: ['phone', 'telefon', 'tel'] },
+  { key: 'contact_name', required: false, headerAliases: ['contact_name', 'ansprechpartner', 'kontaktperson', 'contact person'] },
+  { key: 'contact_role', required: false, headerAliases: ['contact_role', 'ansprechpartner funktion', 'contact role'] },
+  { key: 'contact_phone', required: false, headerAliases: ['contact_phone', 'ansprechpartner telefon', 'contact phone'] },
+  { key: 'contact_email', required: false, headerAliases: ['contact_email', 'ansprechpartner e-mail', 'contact email'] },
+  { key: 'vat_id', required: false, headerAliases: ['vat_id', 'uid', 'ust-id', 'vat id'] },
+  { key: 'iban', required: false, headerAliases: ['iban'] },
+  { key: 'bic', required: false, headerAliases: ['bic'] },
+  { key: 'own_customer_number', required: false, headerAliases: ['own_customer_number', 'unsere kundennummer', 'kundennummer', 'kundennr', 'customer number'] },
+  { key: 'payment_term_days', required: false, headerAliases: ['payment_term_days', 'zahlungsziel tage', 'zahlungsziel'] },
+  { key: 'skonto_days', required: false, headerAliases: ['skonto_days', 'skonto tage', 'skontotage'] },
+  { key: 'skonto_percent', required: false, headerAliases: ['skonto_percent', 'skonto prozent', 'skonto %', 'skonto'] },
 ]
 
 export const PART_IMPORT_FIELDS: ImportFieldDefinition[] = [

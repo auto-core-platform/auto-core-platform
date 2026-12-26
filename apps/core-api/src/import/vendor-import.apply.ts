@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -20,6 +21,12 @@ import {
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import { assignImportUpdateFields } from './import-update-data.util.js';
 import type { ImportJobOptions } from './import.types.js';
+import type { VendorContact } from './vendor-import.fields.js';
+import {
+  mergeVendorContacts,
+  replacesStoredIban,
+  vendorRecordIssues,
+} from './vendor-import.merge.js';
 
 export type VendorApplyContext = {
   tenantId: string;
@@ -60,16 +67,66 @@ function readAddressFields(
   };
 }
 
-function pickVendorAuditSnapshot(vendor: {
-  name: string;
-  account_number: string | null;
-  email: string | null;
-  address_street: string | null;
-  address_zip: string | null;
-  address_city: string | null;
-  address_country: string | null;
-  supportedBrands?: Array<{ id: number }>;
-}): Record<string, unknown> {
+type TextField = 'phone' | 'own_customer_number' | 'vat_id' | 'iban' | 'bic';
+type NumberField = 'payment_term_days' | 'skonto_days' | 'skonto_percent';
+
+/** Supplier record columns of a planned row; blank cells are null. */
+function readMasterFields(payload: Record<string, unknown>) {
+  const text = (key: TextField) =>
+    typeof payload[key] === 'string' && payload[key] !== ''
+      ? payload[key]
+      : null;
+  const num = (key: NumberField) =>
+    typeof payload[key] === 'number' ? payload[key] : null;
+  return {
+    phone: text('phone'),
+    own_customer_number: text('own_customer_number'),
+    vat_id: text('vat_id'),
+    iban: text('iban'),
+    bic: text('bic'),
+    payment_term_days: num('payment_term_days'),
+    skonto_days: num('skonto_days'),
+    skonto_percent: num('skonto_percent'),
+  };
+}
+
+function readContact(payload: Record<string, unknown>): VendorContact | null {
+  return (payload.contact as VendorContact | null | undefined) ?? null;
+}
+
+type StoredMasterFields = {
+  phone: string | null;
+  own_customer_number: string | null;
+  vat_id: string | null;
+  iban: string | null;
+  bic: string | null;
+  payment_term_days: number | null;
+  skonto_days: number | null;
+  skonto_percent: Prisma.Decimal | null;
+};
+
+/** The stored columns with the Skonto percent as a plain number. */
+function storedMasterFields(vendor: StoredMasterFields) {
+  return {
+    ...readMasterFields(vendor),
+    skonto_percent:
+      vendor.skonto_percent == null ? null : Number(vendor.skonto_percent),
+  };
+}
+
+function pickVendorAuditSnapshot(
+  vendor: StoredMasterFields & {
+    contacts?: unknown;
+    name: string;
+    account_number: string | null;
+    email: string | null;
+    address_street: string | null;
+    address_zip: string | null;
+    address_city: string | null;
+    address_country: string | null;
+    supportedBrands?: Array<{ id: number }>;
+  },
+): Record<string, unknown> {
   return {
     name: vendor.name,
     account_number: vendor.account_number,
@@ -78,6 +135,8 @@ function pickVendorAuditSnapshot(vendor: {
     address_zip: vendor.address_zip,
     address_city: vendor.address_city,
     address_country: vendor.address_country,
+    ...storedMasterFields(vendor),
+    contacts: vendor.contacts,
     brand_ids: (vendor.supportedBrands ?? [])
       .map((b) => b.id)
       .sort((a, b) => a - b),
@@ -92,11 +151,17 @@ async function createVendor(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const brandIds = readBrandIds(payload);
+  const contact = readContact(payload);
   const created = await tx.vendor.create({
     data: {
       tenant_id: ctx.tenantId,
       name: String(payload.name),
-      account_number: String(payload.account_number),
+      account_number:
+        typeof payload.account_number === 'string'
+          ? payload.account_number
+          : null,
+      ...readMasterFields(payload),
+      contacts: contact ? [contact] : [],
       email: typeof payload.email === 'string' ? payload.email : null,
       ...readAddressFields(payload),
       supportedBrands:
@@ -107,15 +172,18 @@ async function createVendor(
     include: { supportedBrands: { select: { id: true } } },
   });
 
-  await createExternalMapping(
-    tx,
-    ctx.tenantId,
-    ImportEntityType.VENDOR,
-    ctx.job.source_system,
-    externalId,
-    created.id,
-    ctx.job.id,
-  );
+  // A file without supplier numbers leaves no mapping behind.
+  if (externalId) {
+    await createExternalMapping(
+      tx,
+      ctx.tenantId,
+      ImportEntityType.VENDOR,
+      ctx.job.source_system,
+      externalId,
+      created.id,
+      ctx.job.id,
+    );
+  }
   await recordImportRowEntityId(
     tx,
     ctx.tenantId,
@@ -134,6 +202,33 @@ async function createVendor(
     null,
     pickVendorAuditSnapshot(created),
   );
+}
+
+/** The record columns an update writes, checked against the stored supplier. */
+function checkedMasterUpdate(
+  existing: StoredMasterFields & { address_country: string | null },
+  payload: Record<string, unknown>,
+  options: ImportJobOptions,
+) {
+  const incoming = readMasterFields(payload);
+  // The choice "same supplier" can target a record the dry run did not check.
+  const [invalid] = vendorRecordIssues(
+    {
+      ...storedMasterFields(existing),
+      address_country: existing.address_country,
+    },
+    { ...incoming, ...readAddressFields(payload) },
+    options.fill_empty_only === true,
+  );
+  if (invalid) {
+    throw new BadRequestException({
+      code: invalid.code,
+      message: invalid.message,
+    });
+  }
+  return replacesStoredIban({ iban: existing.iban }, incoming.iban)
+    ? { ...incoming, iban: null, bic: null }
+    : incoming;
 }
 
 async function updateVendor(
@@ -164,6 +259,8 @@ async function updateVendor(
     beforeSnapshot as Prisma.InputJsonValue,
   );
 
+  const incoming = checkedMasterUpdate(existing, payload, options);
+
   const data: Prisma.VendorUpdateInput = assignImportUpdateFields(
     {
       name: existing.name,
@@ -173,12 +270,14 @@ async function updateVendor(
       address_zip: existing.address_zip,
       address_city: existing.address_city,
       address_country: existing.address_country,
+      ...storedMasterFields(existing),
     },
     [
       ['name', payload.name],
       ['account_number', payload.account_number],
       ['email', payload.email],
       ...ADDRESS_FIELDS.map((key) => [key, payload[key]] as const),
+      ...Object.entries(incoming),
     ],
     options,
   );
@@ -193,21 +292,32 @@ async function updateVendor(
     data.supportedBrands = { set: brandIds.map((id) => ({ id })) };
   }
 
+  const contacts = mergeVendorContacts(
+    existing.contacts,
+    readContact(payload),
+    fillEmptyOnly,
+  );
+  if (contacts) {
+    data.contacts = contacts;
+  }
+
   const updated = await tx.vendor.update({
     where: { id: existing.id },
     data,
     include: { supportedBrands: { select: { id: true } } },
   });
 
-  await upsertExternalMapping(
-    tx,
-    ctx.tenantId,
-    ImportEntityType.VENDOR,
-    ctx.job.source_system,
-    externalId,
-    updated.id,
-    ctx.job.id,
-  );
+  if (externalId) {
+    await upsertExternalMapping(
+      tx,
+      ctx.tenantId,
+      ImportEntityType.VENDOR,
+      ctx.job.source_system,
+      externalId,
+      updated.id,
+      ctx.job.id,
+    );
+  }
   await ctx.audit.writeEntityAudit(
     tx,
     ctx.tenantId,
