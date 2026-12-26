@@ -37,6 +37,7 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts,
+  carryOverCostTypes,
   carryOverExportTaxRates,
   resolvePurchaseTaxPolicy,
   validatePoItemsAvailability,
@@ -44,6 +45,7 @@ import {
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import { withCostTypes } from './purchase-cost-type.js';
 import {
   assertLinesOfBillCompany,
   assertStoredLinesOfBillCompany,
@@ -216,6 +218,7 @@ export class PurchaseInvoiceService {
       }));
   }
 
+  /** Returns the supplier, or rejects one of another tenant. */
   private async assertVendorExists(tenantId: string, vendorId: string) {
     const vendorExists = await this.prisma.vendor.findFirst({
       where: { id: vendorId, tenant_id: tenantId },
@@ -225,6 +228,7 @@ export class PurchaseInvoiceService {
         'Vendor not found or belongs to another tenant',
       );
     }
+    return vendorExists;
   }
 
   /**
@@ -422,7 +426,7 @@ export class PurchaseInvoiceService {
     const { items, ...data } = createDto;
     assertPurchaseInvoiceInput(createDto);
 
-    await this.assertVendorExists(tenantId, data.vendorId);
+    const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const legalEntityId = await this.resolveLegalEntityId(
       tenantId,
       data.legalEntityId,
@@ -447,7 +451,7 @@ export class PurchaseInvoiceService {
       );
 
       const { linesData, totalAmount } = calculateLineAmounts(
-        items,
+        withCostTypes(items, vendor.default_cost_type),
         tenantId,
         taxPolicy,
       );
@@ -495,7 +499,7 @@ export class PurchaseInvoiceService {
     const { items, ...data } = updateDto;
     assertPurchaseInvoiceInput(updateDto);
 
-    await this.assertVendorExists(tenantId, data.vendorId);
+    const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const requestedLegalEntityId = data.legalEntityId
       ? await this.resolveLegalEntityId(
           tenantId,
@@ -576,7 +580,16 @@ export class PurchaseInvoiceService {
 
       // 4. Update invoice header and create new lines
       const { linesData, totalAmount } = calculateLineAmounts(
-        carryOverExportTaxRates(items, existingInvoice.lines),
+        withCostTypes(
+          carryOverCostTypes(
+            carryOverExportTaxRates(items, existingInvoice.lines),
+            // Another supplier means another default.
+            existingInvoice.vendor_id === data.vendorId
+              ? existingInvoice.lines
+              : [],
+          ),
+          vendor.default_cost_type,
+        ),
         tenantId,
         taxPolicy,
       );
@@ -788,6 +801,7 @@ export class PurchaseInvoiceService {
         taxCode: line.tax_code,
         exportTaxRate:
           line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
+        costType: line.cost_type,
       })),
     });
   }

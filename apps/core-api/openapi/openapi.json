@@ -48506,6 +48506,17 @@
           "name"
         ]
       },
+      "PurchaseCostType": {
+        "type": "string",
+        "enum": [
+          "PARTS",
+          "FREIGHT",
+          "RENT",
+          "ENERGY",
+          "EXTERNAL_SERVICE",
+          "OTHER"
+        ]
+      },
       "BrandResponseDto": {
         "type": "object",
         "properties": {
@@ -48599,6 +48610,14 @@
             "type": "string",
             "nullable": true,
             "description": "Decimal string"
+          },
+          "default_cost_type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
           },
           "is_active": {
             "type": "boolean",
@@ -49686,6 +49705,15 @@
               19,
               7
             ]
+          },
+          "costType": {
+            "nullable": true,
+            "description": "Omitted: the supplier default. A line with a purchase order item is always PARTS.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
           }
         },
         "required": [
@@ -49838,6 +49866,14 @@
           "export_tax_rate": {
             "type": "number",
             "nullable": true
+          },
+          "cost_type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
           },
           "line_total": {
             "type": "string",
@@ -52461,6 +52497,35 @@
           "vat_taxation"
         ]
       },
+      "PurchaseCostTypeAccountsDto": {
+        "type": "object",
+        "properties": {
+          "PARTS": {
+            "type": "string",
+            "nullable": true
+          },
+          "FREIGHT": {
+            "type": "string",
+            "nullable": true
+          },
+          "RENT": {
+            "type": "string",
+            "nullable": true
+          },
+          "ENERGY": {
+            "type": "string",
+            "nullable": true
+          },
+          "EXTERNAL_SERVICE": {
+            "type": "string",
+            "nullable": true
+          },
+          "OTHER": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "RzlSteuercodesDto": {
         "type": "object",
         "properties": {
@@ -52595,6 +52660,16 @@
       "AccountingProfileSerializerParamsDto": {
         "type": "object",
         "properties": {
+          "purchaseCostTypeAccounts": {
+            "nullable": true,
+            "description": "Expense account per cost type of incoming bill lines (AUT-3274). A sent object replaces the stored one.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostTypeAccountsDto"
+              }
+            ]
+          },
           "roundingAccount": {
             "type": "string",
             "nullable": true,
@@ -54532,6 +54607,15 @@
             "items": {
               "$ref": "#/components/schemas/VendorContactDto"
             }
+          },
+          "defaultCostType": {
+            "nullable": true,
+            "description": "Preset cost type of this supplier's bill lines (AUT-3274)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
           },
           "bankConfirmation": {
             "$ref": "#/components/schemas/VendorBankConfirmationDto"

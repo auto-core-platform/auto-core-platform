@@ -1,4 +1,9 @@
-import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import {
+  Prisma,
+  PurchaseCostType,
+  PurchaseInvoiceStatus,
+  PurchaseTaxCode,
+} from '@prisma/client';
 import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import { DEFAULT_DATEV_PURCHASE_TAX_KEYS } from '../accounting-profile/accounting-profile.serializer-params.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -25,6 +30,7 @@ type PurchaseInvoiceLineFacts = {
   tax_code: PurchaseTaxCode;
   export_tax_rate?: Prisma.Decimal | null;
   line_total: Prisma.Decimal;
+  cost_type?: PurchaseCostType | null;
   purchase_order_item: {
     purchase_order: {
       site_id: string | null;
@@ -117,6 +123,7 @@ export async function loadOwnedPurchaseInvoices(
             tax_code: true,
             export_tax_rate: true,
             line_total: true,
+            cost_type: true,
             purchase_order_item: {
               select: {
                 purchase_order: {
@@ -268,12 +275,27 @@ function resolveDatevThirdCountryTarget(
   return { expenseAccount: thirdCountryAccount, buKey: null, groupRate: rate };
 }
 
+/**
+ * AUT-3274: the account of the line's cost type, without one the profile's
+ * default. A line of a purchase order is parts, also on bills saved before.
+ */
+function lineExpenseAccount(
+  line: PurchaseInvoiceLineFacts,
+  rules: AccountingExportAllocationRules,
+): string {
+  const costType = line.purchase_order_item
+    ? PurchaseCostType.PARTS
+    : line.cost_type;
+  const account = costType && rules.purchaseCostTypeAccounts?.[costType];
+  return account || (rules.purchaseExpenseAccount ?? '');
+}
+
 function resolveDatevPurchaseLineTarget(
   line: PurchaseInvoiceLineFacts,
   rules: AccountingExportAllocationRules,
 ): ResolvedPurchaseLineTarget {
   const rate = line.tax_rate.toFixed(2);
-  const baseExpenseAccount = rules.purchaseExpenseAccount ?? '';
+  const baseExpenseAccount = lineExpenseAccount(line, rules);
   const keys = rules.datevPurchaseTaxKeys ?? DEFAULT_DATEV_PURCHASE_TAX_KEYS;
 
   if (line.tax_code === PurchaseTaxCode.DOMESTIC) {
@@ -407,13 +429,12 @@ function purchaseBookingText(
   return text.slice(0, room).concat(marker);
 }
 
-/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account; negative sums are debit rows. */
+/** One credit row per VAT rate, tax code and expense account: creditor (Konto) against the expense account; negative sums are debit rows. */
 export function buildPurchaseInvoiceRows(
   invoice: ExportPurchaseInvoice,
   documentDate: string,
   rules: AccountingExportAllocationRules,
 ): AccountingExportBookingRow[] {
-  const fallbackExpenseAccount = rules.purchaseExpenseAccount ?? '';
   const buckets = new Map<
     string,
     {
@@ -432,7 +453,7 @@ export function buildPurchaseInvoiceRows(
       rules.countryIso === 'DE'
         ? resolveDatevPurchaseLineTarget(line, rules)
         : {
-            expenseAccount: fallbackExpenseAccount,
+            expenseAccount: lineExpenseAccount(line, rules),
             buKey: null,
             groupRate: rate,
           };
@@ -517,6 +538,8 @@ export function buildPurchaseInvoiceCandidate(
         ...(line.export_tax_rate != null
           ? { exportRate: line.export_tax_rate.toFixed(2) }
           : {}),
+        // Only when set, so bills without one keep the hash they were exported with.
+        ...(line.cost_type ? { costType: line.cost_type } : {}),
         gross: line.line_total.toFixed(2),
       })),
     }),

@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PurchaseCostType } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { BrandResponseDto } from '../../brand/dto/brand-response.dto.js';
@@ -63,6 +64,14 @@ export class VendorResponseDto {
     description: 'Decimal string',
   })
   skonto_percent?: string | null;
+
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    required: false,
+  })
+  default_cost_type?: PurchaseCostType | null;
 
   @ApiProperty({ description: 'false = deactivated (AUT-1835)' })
   is_active!: boolean;

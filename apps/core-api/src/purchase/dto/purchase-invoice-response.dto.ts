@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import {
+  PurchaseInvoiceStatus,
+  PurchaseCostType,
+  PurchaseTaxCode,
+} from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
@@ -60,6 +64,14 @@ export class PurchaseInvoiceLineResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   export_tax_rate?: number | null;
+
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    required: false,
+    nullable: true,
+  })
+  cost_type?: PurchaseCostType | null;
 
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;

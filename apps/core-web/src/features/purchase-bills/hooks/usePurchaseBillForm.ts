@@ -970,6 +970,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isEdit,
     initialData,
     taxPolicy,
+    supplierCostType: vendorData.selectedVendor?.default_cost_type,
     onCancel,
     requiredErrors: required.requiredErrors,
     similarBill,

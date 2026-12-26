@@ -13,7 +13,7 @@ import {
   Min,
   Max,
 } from 'class-validator';
-import { PurchaseTaxCode } from '@prisma/client';
+import { PurchaseCostType, PurchaseTaxCode } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import {
@@ -69,6 +69,17 @@ export class CreatePurchaseInvoiceLineDto {
   @IsIn([19, 7])
   @IsOptional()
   exportTaxRate?: number | null;
+
+  @ApiPropertyOptional({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    description:
+      'Omitted: the supplier default. A line with a purchase order item is always PARTS.',
+  })
+  @IsEnum(PurchaseCostType)
+  @IsOptional()
+  costType?: PurchaseCostType | null;
 }
 
 export class CreatePurchaseInvoiceDto {

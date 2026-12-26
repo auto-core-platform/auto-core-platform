@@ -1369,6 +1369,16 @@
       "question": "Entwurf {{number}} von {{vendor}} über {{amount}} löschen?",
       "menu": "Weitere Aktionen",
       "noNumber": "ohne Nummer"
+    },
+    "costType": {
+      "label": "Kostenart",
+      "none": "Keine Kostenart",
+      "PARTS": "Ersatzteile",
+      "FREIGHT": "Fracht",
+      "RENT": "Miete",
+      "ENERGY": "Energie",
+      "EXTERNAL_SERVICE": "Fremdleistung",
+      "OTHER": "Sonstiges"
     }
   },
   "vendors": {
@@ -1576,6 +1586,12 @@
         "loadFailed": "Neue Werte nicht geladen. Seite neu laden.",
         "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
         "noChanges": "Keine Änderungen"
+      },
+      "costType": {
+        "title": "Standard-Kostenart",
+        "save": "Speichern",
+        "saved": "Kostenart gespeichert",
+        "saveFailed": "Kostenart nicht gespeichert"
       }
     },
     "dialog": {

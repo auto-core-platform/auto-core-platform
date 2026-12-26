@@ -150,6 +150,29 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     })
   })
 
+  it('AUT-3274: shows stored cost type accounts and saves a changed one with the others', async () => {
+    profileFixture = rzlProfile({
+      serializer_params: {
+        purchaseCostTypeAccounts: { RENT: '7400' },
+        rzl: { firmNumber: 'FN-1', steuercodes: { vat20: '20', vat13: null, vat10: null } },
+      },
+    })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={atEntity} />)
+
+    const { fields } = deSettings.legalEntities.profile.costTypeAccounts
+    expect(screen.getByLabelText(fields.RENT)).toHaveValue('7400')
+    expect(screen.getByLabelText(fields.ENERGY)).toHaveValue('')
+    fireEvent.change(screen.getByLabelText(fields.ENERGY), { target: { value: '7200' } })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].serializerParams.purchaseCostTypeAccounts).toMatchObject({
+      RENT: '7400',
+      ENERGY: '7200',
+      PARTS: null,
+    })
+  })
+
   it('AUT-2596: saves both accounts of stock bookings and shows stored values', async () => {
     profileFixture = rzlProfile({
       serializer_params: {

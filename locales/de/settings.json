@@ -2397,6 +2397,19 @@
         },
         "paymentAccountLabel": "Bank- oder Geldtransitkonto",
         "offsetAccountLabel": "Verrechnungskonto Guthaben"
+      },
+      "costTypeAccounts": {
+        "title": "Konten je Kostenart",
+        "infoAria": "Info zu Kostenarten",
+        "info": "Der Export bucht jede Position auf das Konto ihrer Kostenart. Ohne Kostenart oder ohne Konto gilt das Aufwandskonto oben. Positionen mit Bestellung sind immer Ersatzteile.",
+        "fields": {
+          "PARTS": "Ersatzteile",
+          "FREIGHT": "Fracht",
+          "RENT": "Miete",
+          "ENERGY": "Energie",
+          "EXTERNAL_SERVICE": "Fremdleistung",
+          "OTHER": "Sonstiges"
+        }
       }
     },
     "shopSupplies": {

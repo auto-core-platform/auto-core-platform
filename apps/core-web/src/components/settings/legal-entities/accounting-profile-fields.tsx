@@ -2,9 +2,10 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { ProfileFieldErrors } from '../accounting-profile-field-validation'
+import { PURCHASE_COST_TYPES } from '@/features/purchase-bills/cost-type'
+import { costTypeAccountInputId, type ProfileFieldErrors } from '../accounting-profile-field-validation'
 import { ProfileInput } from '../accounting-profile-input'
-import { ACCOUNTING_SYSTEMS, findAccountingSystem } from './accounting-profile-state'
+import { ACCOUNTING_SYSTEMS, findAccountingSystem, type CostTypeAccountValues } from './accounting-profile-state'
 
 export function AccountingSystemFields({
   profileCode,
@@ -68,6 +69,37 @@ export function PurchaseExpenseAccountField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+    </div>
+  )
+}
+
+/** AUT-3274: one account per cost type; an empty one books on the expense account above. */
+export function PurchaseCostTypeAccountFields({
+  values,
+  errors: fieldErrors,
+  onChange,
+}: {
+  values: CostTypeAccountValues
+  errors: ProfileFieldErrors
+  onChange: (patch: Partial<CostTypeAccountValues>) => void
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-1.5">
+        <h3 className="font-medium">{t('legalEntities.profile.costTypeAccounts.title')}</h3>
+        <InfoHint label={t('legalEntities.profile.costTypeAccounts.infoAria')}>
+          {t('legalEntities.profile.costTypeAccounts.info')}
+        </InfoHint>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {PURCHASE_COST_TYPES.map((type) => (
+          <div key={type} className="grid gap-2">
+            <Label htmlFor={costTypeAccountInputId(type)}>{t(`legalEntities.profile.costTypeAccounts.fields.${type}`)}</Label>
+            <ProfileInput errors={fieldErrors} id={costTypeAccountInputId(type)} inputMode="numeric" pattern="[0-9]{1,9}" maxLength={9} value={values[type]} onChange={(event) => onChange({ [type]: event.target.value })} />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

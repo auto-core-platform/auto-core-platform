@@ -258,6 +258,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     taxRate: Number(line.tax_rate),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
     ...exportTaxRateOf(line.export_tax_rate),
+    ...(line.cost_type === undefined ? {} : { costType: line.cost_type }),
   }))
 }
 
@@ -276,6 +277,8 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     taxRate: Number(line.taxRate),
     taxCode: line.taxCode,
     ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
+    // Unset is left out: the API then presets the supplier default.
+    ...(line.costType === undefined ? {} : { costType: line.costType }),
   }))
 }
 

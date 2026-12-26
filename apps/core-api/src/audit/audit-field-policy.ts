@@ -108,6 +108,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'payment_term_days',
     'skonto_days',
     'skonto_percent',
+    'default_cost_type',
     ...TIMESTAMPS,
   ],
   Employee: [

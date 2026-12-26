@@ -1,4 +1,9 @@
-import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import {
+  Prisma,
+  PurchaseCostType,
+  PurchaseInvoiceStatus,
+  PurchaseTaxCode,
+} from '@prisma/client';
 import { DEFAULT_RZL_FORMAT_VERSION } from '../accounting-profile/accounting-profile.codes.js';
 import { serializeDatevBuchungsstapel } from './datev-serializer.js';
 import { serializeRzlFibuImport } from './rzl-fibu-import.serializer.js';
@@ -763,7 +768,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
@@ -1253,7 +1260,9 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         vendorCreditNote: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
@@ -1279,5 +1288,88 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         { id: 's-9', code: 'X', name: 'Alt', isActive: false },
       ]);
     });
+  });
+});
+
+describe('AUT-3274: the account follows the cost type of a bill line', () => {
+  const rules = allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+    purchaseExpenseAccount: '5000',
+    purchaseCostTypeAccounts: { PARTS: '5010', RENT: '7400' },
+    rzl: { firmNumber: '1', steuercodes: { vat20: '20', vat10: '10' } },
+  });
+  const typed = (
+    id: string,
+    net: string,
+    costType: PurchaseCostType | null,
+  ) => ({ ...line(id, '20', net), cost_type: costType });
+  const candidateOf = (lines: ExportPurchaseInvoice['lines'], r = rules) =>
+    buildPurchaseInvoiceCandidate(
+      { invoice: bill({ lines }), legalEntityId: 'le-1', siteId: 'site-1' },
+      r,
+    );
+  const accounts = (lines: ExportPurchaseInvoice['lines'], r = rules) =>
+    candidateOf(lines, r).rows.map((row) => [row.revenueAccount, row.net]);
+
+  it('books a bill with two cost types on two accounts', () => {
+    expect(
+      accounts([
+        typed('l-1', '100.00', PurchaseCostType.PARTS),
+        typed('l-2', '900.00', PurchaseCostType.RENT),
+      ]),
+    ).toEqual([
+      ['5010', '100.00'],
+      ['7400', '900.00'],
+    ]);
+  });
+
+  it('keeps the default account without a cost type and for a type without an account', () => {
+    expect(
+      accounts([
+        typed('l-1', '10.00', null),
+        typed('l-2', '20.00', PurchaseCostType.FREIGHT),
+      ]),
+    ).toEqual([['5000', '30.00']]);
+  });
+
+  it('books a line with a purchase order as parts, also without a stored cost type', () => {
+    const ordered = {
+      ...line('l-1', '20', '50.00', {
+        site_id: 'site-1',
+        site: { legal_entity_id: 'le-1' },
+      }),
+      cost_type: null,
+    };
+    expect(accounts([ordered])).toEqual([['5010', '50.00']]);
+  });
+
+  it('keeps the third-country account of the DATEV profile', () => {
+    const datev = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+      purchaseExpenseAccount: '3400',
+      purchaseCostTypeAccounts: { RENT: '4210' },
+      datev: { thirdCountryExpenseAccount: '3559' },
+    });
+    expect(
+      accounts(
+        [
+          { ...line('l-1', '19', '10.00'), cost_type: PurchaseCostType.RENT },
+          {
+            ...line('l-2', '0', '20.00', null, PurchaseTaxCode.THIRD_COUNTRY),
+            cost_type: PurchaseCostType.RENT,
+          },
+        ],
+        datev,
+      ),
+    ).toEqual([
+      ['3559', '20.00'],
+      ['4210', '10.00'],
+    ]);
+  });
+
+  it('changes the snapshot hash only for a line that has a cost type', () => {
+    const plain = candidateOf([line('l-1', '20', '10.00')]).snapshotHash;
+    expect(candidateOf([typed('l-1', '10.00', null)]).snapshotHash).toBe(plain);
+    expect(
+      candidateOf([typed('l-1', '10.00', PurchaseCostType.RENT)]).snapshotHash,
+    ).not.toBe(plain);
   });
 });
