@@ -336,6 +336,10 @@
         "label": "Reifensatz suchen",
         "description": "Kennzeichen, Fach oder TS-Nummer"
       },
+      "receiveWithoutOrder": {
+        "label": "Ware ohne Bestellung",
+        "description": "Lieferschein direkt buchen"
+      },
       "createTask": {
         "label": "Neue Aufgabe",
         "description": "Aufgabe für sich oder Kollegen anlegen.",
@@ -378,6 +382,7 @@
     "mechanicLeave": "Mein Urlaub",
     "mechanicTimes": "Meine Zeiten",
     "workshopLoanerWhoHad": "Wer hatte den Wagen?",
+    "purchaseOrderWithoutOrder": "Ware ohne Bestellung",
     "vehicleOrderNew": "Neue Fahrzeugbestellung",
     "vehicleOrderDetail": "Fahrzeugbestellung"
   },

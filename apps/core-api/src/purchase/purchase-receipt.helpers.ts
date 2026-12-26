@@ -13,6 +13,8 @@ export interface IncomingReceiptItem {
   quantity: number;
   locationId?: string;
   overDelivery?: 'ACCEPT' | 'REJECT';
+  /** AUT-4595: cost from the delivery note, stored on an order line that has none before it is booked. */
+  unitCostIfMissing?: number;
 }
 
 export interface PoItemSummary {

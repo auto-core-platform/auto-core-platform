@@ -8,9 +8,10 @@ import {
   throwIfSettlementResponseNotOk,
   type SettlementResponse,
 } from '@/api/useInvoiceSettlement'
+import { vehicleStockKeys } from '@/api/vehicle-stock'
 import { generateId } from '@/lib/id'
 
-export type RecordTransferInput = { bookingDate: string; amount: string; reference: string }
+export type RecordTransferInput = { bookingDate: string; amount: string; reference: string; fromFinancer?: boolean }
 
 export async function postTransfer(path: string, payload: unknown): Promise<SettlementResponse> {
   const response = await fetchWithAuth(path, {
@@ -38,6 +39,7 @@ export function useRefreshInvoice(invoiceId: string) {
 export function useRecordTransferPayment(invoiceId: string) {
   const keyRef = useRef(generateId())
   const refresh = useRefreshInvoice(invoiceId)
+  const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'transfer', 'record'],
     mutationFn: (input: RecordTransferInput) =>
@@ -45,9 +47,11 @@ export function useRecordTransferPayment(invoiceId: string) {
         idempotencyKey: keyRef.current,
         ...input,
       }),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       keyRef.current = generateId()
       refresh()
+      // AUT-4600: the sale page shows what the bank still owes.
+      if (input.fromFinancer) void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })
 }
@@ -56,9 +60,10 @@ export function useReverseTransferPayment(invoiceId: string) {
   const refresh = useRefreshInvoice(invoiceId)
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'transfer', 'reverse'],
-    mutationFn: (input: { paymentId: string; reason: string }) =>
+    mutationFn: (input: { paymentId: string; reason: string; reversalDate?: string }) =>
       postTransfer(`/api/invoices/${invoiceId}/transfer-payments/${input.paymentId}/reverse`, {
         reason: input.reason,
+        ...(input.reversalDate ? { reversalDate: input.reversalDate } : {}),
       }),
     onSuccess: refresh,
   })

@@ -67,6 +67,7 @@ const RESERVED_VEHICLE_SALE_SEGMENTS = new Set(['new'])
 
 const RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.purchaseOrderNew.replace(`${APP_ROUTE_PATHS.purchaseOrders}/`, ''),
+  APP_ROUTE_PATHS.purchaseOrderWithoutOrder.replace(`${APP_ROUTE_PATHS.purchaseOrders}/`, ''),
 ])
 
 const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{

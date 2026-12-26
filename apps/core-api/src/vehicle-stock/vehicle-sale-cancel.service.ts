@@ -30,6 +30,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import {
   deleteDraftTradeInPurchase,
@@ -58,6 +59,7 @@ type DraftSale = {
   vehicle_id: string;
   customer_id: string;
   trade_in_purchase_id: string | null;
+  financing?: { driver_customer_id: string | null } | null;
 };
 
 /**
@@ -134,6 +136,7 @@ export class VehicleSaleCancelService {
           is: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
         },
       },
+      include: { financing: true },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${id} not found`);
@@ -217,11 +220,13 @@ export class VehicleSaleCancelService {
     sale: DraftSale,
     resolution: DepositResolution | undefined,
   ): Promise<void> {
+    // A leasing sale's reservation is usually the driver's.
+    const buyerIds = [...new Set([sale.customer_id, privatePartyId(sale)])];
     const reserved = await tx.vehicle.findFirst({
       where: {
         id: sale.vehicle_id,
         tenant_id: tenantId,
-        reserved_for_customer_id: sale.customer_id,
+        reserved_for_customer_id: { in: buyerIds },
       },
     });
     if (!reserved) return;
@@ -237,7 +242,7 @@ export class VehicleSaleCancelService {
       where: {
         id: reserved.id,
         tenant_id: tenantId,
-        reserved_for_customer_id: sale.customer_id,
+        reserved_for_customer_id: reserved.reserved_for_customer_id,
         stock_status: reserved.stock_status,
       },
       data,
