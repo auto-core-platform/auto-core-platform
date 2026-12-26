@@ -171,28 +171,13 @@ export class InventoryItemMutationsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
-      const { confirmDuplicateDeliveryNote, ...content } = dto;
-      if (idempotencyKey !== undefined) {
-        const fresh = await claimReceiptKey(
-          tx,
-          tenantId,
-          itemId,
-          { key: idempotencyKey, content },
-          INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE,
-        );
-        if (!fresh) return;
-      }
-      if (dto.reference && !dto.creditNoteId) {
-        await lockDeliveryNote(tx, tenantId, dto.reference);
-        if (!confirmDuplicateDeliveryNote) {
-          await assertItemDeliveryNoteNotBooked(tx, {
-            tenantId,
-            siteIds: authorizedSiteIds,
-            itemId,
-            reference: dto.reference,
-          });
-        }
-      }
+      const fresh = await this.claimAndGuardReceipt(tx, dto, {
+        tenantId,
+        itemId,
+        siteIds: authorizedSiteIds,
+        idempotencyKey,
+      });
+      if (!fresh) return;
       const referenceId = dto.creditNoteId
         ? await lockCreditNoteStockReturn(tx, {
             tenantId,
@@ -250,6 +235,46 @@ export class InventoryItemMutationsService {
         tx,
       );
     });
+  }
+
+  /**
+   * False when the request key has already booked. Refuses an unconfirmed delivery note number that is already
+   * booked for the part (AUT-3133).
+   */
+  private async claimAndGuardReceipt(
+    tx: Prisma.TransactionClient,
+    dto: ReceiveInventoryStockDto,
+    scope: {
+      tenantId: string;
+      itemId: string;
+      siteIds: string[];
+      idempotencyKey: string | undefined;
+    },
+  ): Promise<boolean> {
+    const { tenantId, itemId, siteIds, idempotencyKey } = scope;
+    const { confirmDuplicateDeliveryNote, ...content } = dto;
+    if (idempotencyKey !== undefined) {
+      const fresh = await claimReceiptKey(
+        tx,
+        tenantId,
+        itemId,
+        { key: idempotencyKey, content },
+        INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE,
+      );
+      if (!fresh) return false;
+    }
+    const reference = dto.creditNoteId ? undefined : dto.reference;
+    if (!reference) return true;
+    await lockDeliveryNote(tx, tenantId, reference);
+    if (!confirmDuplicateDeliveryNote) {
+      await assertItemDeliveryNoteNotBooked(tx, {
+        tenantId,
+        siteIds,
+        itemId,
+        reference,
+      });
+    }
+    return true;
   }
 
   async getAdjustmentValuation(

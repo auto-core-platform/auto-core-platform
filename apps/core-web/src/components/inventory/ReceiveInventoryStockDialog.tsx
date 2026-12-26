@@ -172,6 +172,19 @@ async function runAfterReceive(
   }
 }
 
+/** A double click must not send the receipt twice: the button turns busy only after the next render. */
+function useSingleSubmit(open: boolean, submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>) {
+  const busy = React.useRef(false)
+  return (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!open || busy.current) return
+    busy.current = true
+    void submit(event).finally(() => {
+      busy.current = false
+    })
+  }
+}
+
 function useReceiveSubmit({
   itemId,
   locationId,
@@ -184,7 +197,9 @@ function useReceiveSubmit({
   onBookingSettled,
   idempotencyKey,
   duplicate,
+  open,
 }: {
+  open: boolean
   idempotencyKey: string
   duplicate: ReturnType<typeof useBookedDeliveryNote>
   itemId: string
@@ -238,20 +253,8 @@ function useReceiveSubmit({
     }
   }
 
-  return { submit, isPending: receiveMutation.isPending }
-}
-
-/** A double click must not send the receipt twice: the button turns busy only after the next render. */
-function useSingleSubmit(open: boolean, submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>) {
-  const busy = React.useRef(false)
-  return (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!open || busy.current) return
-    busy.current = true
-    void submit(event).finally(() => {
-      busy.current = false
-    })
-  }
+  const submitOnce = useSingleSubmit(open, submit)
+  return { submitOnce, isPending: receiveMutation.isPending }
 }
 
 type DefaultLocations = Parameters<typeof isDefaultBin>[0]
@@ -329,6 +332,8 @@ function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: str
   const locationId = pickedId ?? presetReceiveBin(item?.default_locations, locations)
   const [quantityText, setQuantityText] = React.useState(defaultQuantity ?? '')
   const [unitCostText, setUnitCostText] = React.useState('')
+  /** Refusal of the server at the quantity field. */
+  const [quantityError, setQuantityError] = React.useState<string | null>(null)
   const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
   const averageCost = valuation?.unitCost == null ? null : Number(valuation.unitCost)
 
@@ -336,6 +341,7 @@ function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: str
     if (!open) {
       setPickedId(null)
       setUnitCostText('')
+      setQuantityError(null)
     }
     setQuantityText(defaultQuantity ?? '')
   }, [open, defaultQuantity])
@@ -353,7 +359,20 @@ function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: str
     valuation,
     averageCost,
     parsedUnitCost: parseUnitCost(unitCostText),
+    quantityError,
+    setQuantityError,
   }
+}
+
+/** AUT-3133: one request key per opened dialog, and the delivery note number that needs a confirmation. */
+function useRepeatGuard(open: boolean, label: string) {
+  const { t } = useTranslation('common')
+  const idempotencyKey = useDialogKey(open)
+  const [referenceText, setReferenceText] = React.useState('')
+  if (!open && referenceText) setReferenceText('')
+  const duplicate = useBookedDeliveryNote(open, referenceText)
+  const submitLabel = duplicate.booked ? t('bookedDeliveryNote.confirm') : label
+  return { idempotencyKey, duplicate, setReferenceText, submitLabel }
 }
 
 export function ReceiveInventoryStockDialog({
@@ -369,15 +388,8 @@ export function ReceiveInventoryStockDialog({
   }, [])
 
   const form = useReceiveFormState(itemId, open, defaultQuantity)
-  const [quantityError, setQuantityError] = React.useState<string | null>(null)
-  React.useEffect(() => {
-    if (!open) setQuantityError(null)
-  }, [open])
-  const { locationId, parsedUnitCost, averageCost, valuation } = form
-  const idempotencyKey = useDialogKey(open)
-  const [referenceText, setReferenceText] = React.useState('')
-  if (!open && referenceText) setReferenceText('')
-  const duplicate = useBookedDeliveryNote(open, referenceText)
+  const { locationId, parsedUnitCost, averageCost, valuation, quantityError, setQuantityError } = form
+  const guard = useRepeatGuard(open, t('dialogs.receiveStock.submit'))
   const enteredCost = typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined
   const retail = useReceiveRetailAdjust(itemId, open, enteredCost ?? null)
 
@@ -395,15 +407,15 @@ export function ReceiveInventoryStockDialog({
     onDone: () => onOpenChange(false),
     onQuantityError: setQuantityError,
     afterReceive: retail.afterReceive,
-    idempotencyKey,
-    duplicate,
+    idempotencyKey: guard.idempotencyKey,
+    duplicate: guard.duplicate,
+    open,
   })
-  const submitOnce = useSingleSubmit(open, handleSubmit.submit)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={submitOnce} noValidate>
+        <form onSubmit={handleSubmit.submitOnce} noValidate>
           <DialogHeader>
             <DialogTitle>{t(creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title')}</DialogTitle>
           </DialogHeader>
@@ -429,9 +441,9 @@ export function ReceiveInventoryStockDialog({
               enteredCost={enteredCost}
               averageCost={averageCost}
               creditNumber={customerReturn.creditNumber}
-              onReferenceChange={setReferenceText}
+              onReferenceChange={guard.setReferenceText}
             />
-            <BookedDeliveryNoteWarning booked={duplicate.booked} />
+            <BookedDeliveryNoteWarning booked={guard.duplicate.booked} />
             {retail.offer ? (
               <ReceiveRetailHint offer={retail.offer} checked={retail.adjust} onCheckedChange={retail.setAdjust} />
             ) : null}
@@ -457,7 +469,7 @@ export function ReceiveInventoryStockDialog({
               id="receive-submit-reason"
               pending={handleSubmit.isPending}
               reason={submitReason}
-              label={duplicate.booked ? t('bookedDeliveryNote.confirm', { ns: 'common' }) : t('dialogs.receiveStock.submit')}
+              label={guard.submitLabel}
               className="max-sm:min-h-11"
             />
           </DialogFooter>
