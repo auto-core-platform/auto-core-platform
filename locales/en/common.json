@@ -1,4 +1,9 @@
 {
+  "bookedDeliveryNote": {
+    "message": "{{reference}} is already booked: {{date}}, quantity {{quantity}}, by {{person}}. Book anyway?",
+    "unknownPerson": "unknown",
+    "confirm": "Book anyway"
+  },
   "language": {
     "de": "Deutsch",
     "en": "English",

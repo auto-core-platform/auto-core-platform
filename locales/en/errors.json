@@ -337,6 +337,7 @@
     "DATE_RANGE_REVERSED": "The end date is before the start date.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "The default bin still holds stock of this item.",
     "DEFAULT_REVENUE_GROUP_INVALID": "The default group must be an active revenue group.",
+    "DELIVERY_NOTE_ALREADY_BOOKED": "Delivery note {{reference}} is already booked.",
     "DEMO_ACTION_FORBIDDEN": "This action is not available in the demo account.",
     "DEVICE_BINDING_MISMATCH": "Device binding mismatch.",
     "DIRECT_RECEIPT_JOB_CLOSED": "The workshop order is not open in this site.",
