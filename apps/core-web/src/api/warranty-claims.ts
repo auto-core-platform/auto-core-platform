@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { generateAndDownloadPdfBlob } from '@/lib/async-pdf'
 import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import { workshopKeys } from './workshop/keys'
 import type {
   CreateWarrantyClaimPayload,
   UpdateWarrantyClaimPayload,
@@ -181,6 +182,7 @@ export function useCreateWarrantyClaim() {
     }) => createWarrantyClaim(orderId, payload, idempotencyKey),
     onSuccess: (claim, { orderId }) => {
       queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claim.id), claim)
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
       // The new draft joins the cached lists it belongs to at once, so the caller can select it without waiting
       // for a list read. The read still follows, to pick up the server's view.
       queryClient.setQueriesData<WarrantyClaimListResponse>(
@@ -221,6 +223,7 @@ export function useUpdateWarrantyClaim() {
     }) => updateWarrantyClaim(orderId, claimId, payload),
     onSuccess: (claim, { orderId, claimId }) => {
       queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claimId), claim)
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },
     // A save that failed may still have been applied, and a timeout does not say whether it was. The
@@ -260,6 +263,7 @@ export function useDeleteWarrantyClaim() {
         },
       )
       queryClient.removeQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },
     // A refused or lost delete: read again what the server holds.

@@ -53,6 +53,7 @@ import {
   marginCreditNoteSelect,
   sumCreditEntries,
   billCorrectionSelect,
+  revenueNet,
   toBillCorrectionEntry,
   toCreditEntry,
   toReversalEntry,
@@ -456,14 +457,16 @@ export class VehicleStockReportsService {
       select: {
         id: true,
         cost_basis_snapshot: true,
-        invoice: { select: { date: true, total_net: true } },
+        invoice: {
+          select: { date: true, total_net: true, non_revenue_total: true },
+        },
       },
     });
     return pageIdsByValue(
       [
         ...sales.map((sale) => {
           const cost = sale.cost_basis_snapshot;
-          const net = sale.invoice?.total_net;
+          const net = sale.invoice ? revenueNet(sale.invoice) : undefined;
           const margin = cost && net ? calculateGrossMargin(net, cost) : null;
           return {
             id: sale.id,
@@ -861,6 +864,7 @@ export class VehicleStockReportsService {
                 invoice_number: true,
                 date: true,
                 total_net: true,
+                non_revenue_total: true,
                 tax_mode: true,
               },
             },
@@ -938,12 +942,12 @@ export class VehicleStockReportsService {
         seller_employee_id: true,
         cost_basis_snapshot: true,
         seller_employee: { select: { name: true } },
-        invoice: { select: { total_net: true } },
+        invoice: { select: { total_net: true, non_revenue_total: true } },
       },
     });
     return summarizeBySeller([
       ...sales.flatMap((sale) =>
-        sale.invoice ? [{ ...sale, net: sale.invoice.total_net }] : [],
+        sale.invoice ? [{ ...sale, net: revenueNet(sale.invoice) }] : [],
       ),
       ...credits.map((entry) => ({
         seller_employee_id: entry.sale.seller_employee_id,
@@ -1007,12 +1011,12 @@ export class VehicleStockReportsService {
             vehicle_sale: { is: saleRelationWhere },
           },
           _count: { _all: true },
-          _sum: { total_net: true },
+          _sum: { total_net: true, non_revenue_total: true },
         }),
         this.prisma.invoice.aggregate({
           where: invoiceWithSnapshotWhere,
           _count: { _all: true },
-          _sum: { total_net: true },
+          _sum: { total_net: true, non_revenue_total: true },
         }),
       ]);
     const soldCount = count + credits.count;
@@ -1020,13 +1024,14 @@ export class VehicleStockReportsService {
     const costTotal = asDecimal(saleTotals._sum.cost_basis_snapshot).add(
       credits.cost,
     );
-    const netTotal = asDecimal(withSnapshot._sum.total_net).add(
-      credits.netKnown,
-    );
+    // Money paid for the customer is in the stored totals but is no revenue (AUT-4550).
+    const netTotal = asDecimal(withSnapshot._sum.total_net)
+      .sub(asDecimal(withSnapshot._sum.non_revenue_total))
+      .add(credits.netKnown);
     const costAverage = averageOf(costTotal, knownCount);
-    const salePriceTotal = asDecimal(invoiceTotals._sum.total_net).add(
-      credits.net,
-    );
+    const salePriceTotal = asDecimal(invoiceTotals._sum.total_net)
+      .sub(asDecimal(invoiceTotals._sum.non_revenue_total))
+      .add(credits.net);
     const daysAverage = averageOf(
       new Prisma.Decimal(
         (saleTotals._sum.days_to_sell_snapshot ?? 0) + credits.days,
@@ -1069,6 +1074,7 @@ type SaleRowSource = Prisma.VehicleSaleGetPayload<{
         invoice_number: true;
         date: true;
         total_net: true;
+        non_revenue_total: true;
         tax_mode: true;
       };
     };
@@ -1113,7 +1119,8 @@ function rowIdentity(
 function toSaleRow(sale: SaleRowSource) {
   const invoice = sale.invoice!;
   const cost = sale.cost_basis_snapshot;
-  const margin = cost ? calculateGrossMargin(invoice.total_net, cost) : null;
+  const net = revenueNet(invoice);
+  const margin = cost ? calculateGrossMargin(net, cost) : null;
   return {
     ...rowIdentity(sale),
     invoice_id: invoice.id,
@@ -1121,12 +1128,10 @@ function toSaleRow(sale: SaleRowSource) {
     invoice_date: invoice.date.toISOString(),
     credit_note_id: null as string | null,
     credit_note_number: null as string | null,
-    sale_price: invoice.total_net.toFixed(2),
+    sale_price: net.toFixed(2),
     cost_basis_snapshot: cost?.toFixed(2) ?? null,
     gross_margin_eur: margin?.toFixed(2) ?? null,
-    gross_margin_percent: margin
-      ? averagePercent(margin, invoice.total_net)
-      : null,
+    gross_margin_percent: margin ? averagePercent(margin, net) : null,
     days_to_sell: sale.days_to_sell_snapshot,
     margin_taxed: invoice.tax_mode === 'MARGIN_SCHEME',
   };

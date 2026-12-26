@@ -9,6 +9,7 @@ export type BillingInvoice = {
   billing_round?: number | null;
   fully_credited_at?: Date | null;
   cost_bearer?: CostBearer | null;
+  claim_group?: string | null;
   items?: Array<{ workshop_task_line_item_id: string | null }>;
 };
 

@@ -139,6 +139,7 @@ describe('CustomerService', () => {
     vehiclePurchase: { count: jest.fn() },
     vehicleSale: { count: jest.fn() },
     vehicleDeposit: { count: jest.fn() },
+    customerAdvance: { count: jest.fn() },
     workshopTask: { count: jest.fn() },
     vehicleOrder: { count: jest.fn().mockResolvedValue(0) },
     vehicleSaleFinancing: { count: jest.fn().mockResolvedValue(0) },
@@ -627,6 +628,7 @@ describe('CustomerService', () => {
         mockPrisma.legacyDocument,
         mockPrisma.customerNote,
         mockPrisma.vehicleDeposit,
+        mockPrisma.customerAdvance,
       ]) {
         model.count.mockResolvedValue(0);
       }
@@ -652,6 +654,16 @@ describe('CustomerService', () => {
         where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
       });
       expect(customer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('blocks delete while customer credit names the customer (AUT-2925)', async () => {
+      mockPrisma.customerAdvance.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES' },
+      });
+      expect(mockPrisma.customerAdvance.count).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', customer_id: 'c-1' },
+      });
     });
 
     it('blocks delete with CUSTOMER_IS_COST_BEARER_PAYER, scoped to the tenant', async () => {

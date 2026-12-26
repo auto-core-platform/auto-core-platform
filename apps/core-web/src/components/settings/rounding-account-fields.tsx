@@ -1,32 +1,34 @@
-import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ROUNDING_ACCOUNT_FIELD_ID } from './rounding-account-anchor'
+import { PASS_THROUGH_ACCOUNT_FIELD_ID, ROUNDING_ACCOUNT_FIELD_ID } from './rounding-account-anchor'
+
+/** A blocker link ends here: the form loads after the navigation, so focus on mount. */
+function focusIfLinked(node: HTMLInputElement | null) {
+  if (!node || window.location.hash !== `#${node.id}`) return
+  node.scrollIntoView?.({ block: 'center' })
+  node.focus()
+}
 
 /** Posting account and non-VAT Steuercode for document rounding (AUT-2898). */
 export function RoundingAccountFields({
   systemCountry,
   account,
   steuercode,
+  passThroughAccount,
   onChange,
 }: {
   /** Country of the selected accounting system; no system, no fields. */
   systemCountry: 'AT' | 'DE' | undefined
   account: string
   steuercode: string
-  onChange: (patch: { roundingAccount?: string; roundingSteuercode?: string }) => void
+  passThroughAccount: string
+  onChange: (patch: { roundingAccount?: string; roundingSteuercode?: string; passThroughAccount?: string }) => void
 }) {
   const { t } = useTranslation('settings')
-  /** A blocker link ends here: the form loads after the navigation, so focus on mount. */
-  const focusIfLinked = React.useCallback((node: HTMLInputElement | null) => {
-    if (!node || window.location.hash !== `#${ROUNDING_ACCOUNT_FIELD_ID}`) return
-    node.scrollIntoView?.({ block: 'center' })
-    node.focus()
-  }, [])
   if (!systemCountry) return null
   return (
     <div className="grid max-w-sm gap-3">
@@ -64,6 +66,19 @@ export function RoundingAccountFields({
           />
         </div>
       ) : null}
+      <div className="grid gap-2">
+        <Label htmlFor={PASS_THROUGH_ACCOUNT_FIELD_ID}>{t('legalEntities.profile.rounding.passThroughLabel')}</Label>
+        <Input
+          ref={focusIfLinked}
+          id={PASS_THROUGH_ACCOUNT_FIELD_ID}
+          className="min-h-11"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
+          maxLength={9}
+          value={passThroughAccount}
+          onChange={(event) => onChange({ passThroughAccount: event.target.value })}
+        />
+      </div>
     </div>
   )
 }
@@ -80,12 +95,19 @@ export function RoundingFieldLink({
   profilePath?: string
 }) {
   const { t } = useTranslation('settings')
-  if (code !== 'ROUNDING_ACCOUNT_MISSING' || hidden) return null
-  const hash = `#${ROUNDING_ACCOUNT_FIELD_ID}`
-  const label = t('accountingExport.settingsLinks.roundingAccount')
+  const fields: Partial<Record<string, { id: string; label: string }>> = {
+    ROUNDING_ACCOUNT_MISSING: { id: ROUNDING_ACCOUNT_FIELD_ID, label: t('accountingExport.settingsLinks.roundingAccount') },
+    PASS_THROUGH_ACCOUNT_MISSING: {
+      id: PASS_THROUGH_ACCOUNT_FIELD_ID,
+      label: t('accountingExport.settingsLinks.passThroughAccount'),
+    },
+  }
+  const field = fields[code]
+  if (!field || hidden) return null
+  const hash = `#${field.id}`
   return (
     <Button asChild variant="link" className="mt-1 min-h-11 px-0 text-destructive">
-      {profilePath ? <Link to={`${profilePath}${hash}`}>{label}</Link> : <a href={hash}>{label}</a>}
+      {profilePath ? <Link to={`${profilePath}${hash}`}>{field.label}</Link> : <a href={hash}>{field.label}</a>}
     </Button>
   )
 }

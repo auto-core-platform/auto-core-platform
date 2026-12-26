@@ -38,6 +38,12 @@ export class OrderCostBearerSummaryDto {
   internal_net!: string | null;
 
   @ApiProperty({
+    description:
+      'AUT-4656: warranty lines not yet on an issued invoice that are in no warranty claim.',
+  })
+  warranty_lines_without_claim!: number;
+
+  @ApiProperty({
     type: [String],
     description:
       'AUT-4590: recall tasks whose cost bearer has no payer set up.',

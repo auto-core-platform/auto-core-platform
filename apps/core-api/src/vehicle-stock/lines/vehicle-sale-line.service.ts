@@ -3,7 +3,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, VehicleSaleLineType } from '@prisma/client';
+import {
+  Prisma,
+  VehicleSaleLineTaxRule,
+  VehicleSaleLineType,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AtpService } from '../../inventory/atp.service.js';
 import { LedgerService } from '../../inventory/ledger.service.js';
@@ -32,7 +36,16 @@ import {
   assertLineAmount,
   lineTotalGross,
   salePriceOfLines,
+  totalGrossOfLines,
 } from './vehicle-sale-line.rules.js';
+import {
+  lineTaxColumns,
+  type LineTaxRequest,
+} from './vehicle-sale-line.pass-through.js';
+import {
+  findAuditActorId,
+  recordPassThroughLineAdded,
+} from '../vehicle-sale.audit.js';
 
 export const VEHICLE_SALE_LINE_NOT_FOUND = 'VEHICLE_SALE_LINE_NOT_FOUND';
 
@@ -152,7 +165,7 @@ export class VehicleSaleLineService {
     return this.change(saleId, async (draft) => {
       if (!draft.standard) throw linesStandardOnly();
       const { tx, tenantId, siteId } = draft;
-      await tx.vehicleSaleLine.create({
+      const added = await tx.vehicleSaleLine.create({
         data: {
           tenant_id: tenantId,
           site_id: siteId,
@@ -165,11 +178,17 @@ export class VehicleSaleLineService {
             new Prisma.Decimal(dto.quantity ?? 1),
             new Prisma.Decimal(dto.unit_price_gross),
           ),
-          tax_rate: await loadSiteVatRate(tx, tenantId, siteId),
+          ...(await this.taxColumns(
+            draft,
+            dto.line_type,
+            dto.tax_rule ?? VehicleSaleLineTaxRule.STANDARD,
+            dto,
+          )),
           discount_target_line_id: discountTarget(draft, dto),
           catalog_item_id: await catalogItemOfLine(draft, dto),
         },
       });
+      await recordPassThroughLineAdded(tx, added);
     });
   }
 
@@ -192,9 +211,25 @@ export class VehicleSaleLineService {
             new Prisma.Decimal(dto.quantity ?? line.quantity),
             new Prisma.Decimal(dto.unit_price_gross ?? line.unit_price_gross),
           ),
+          ...(await this.changedTaxColumns(draft, line, dto)),
         },
       });
     });
+  }
+
+  /** Every change of money paid for the customer needs the confirmation again (AUT-4550). */
+  private async changedTaxColumns(
+    draft: LockedDraft,
+    line: LockedDraft['lines'][number],
+    dto: PatchVehicleSaleLineDto,
+  ) {
+    const rule = dto.tax_rule ?? line.tax_rule;
+    const changesTax =
+      dto.tax_rule !== undefined ||
+      rule === VehicleSaleLineTaxRule.PASS_THROUGH;
+    return changesTax
+      ? this.taxColumns(draft, line.line_type, rule, dto, line)
+      : {};
   }
 
   /** Removing a position takes its discount with it. */
@@ -216,6 +251,24 @@ export class VehicleSaleLineService {
           OR: [{ id: line.id }, { discount_target_line_id: line.id }],
         },
       });
+    });
+  }
+
+  private async taxColumns(
+    draft: LockedDraft,
+    type: VehicleSaleLineType,
+    rule: VehicleSaleLineTaxRule,
+    request: LineTaxRequest,
+    stored?: LockedDraft['lines'][number],
+  ) {
+    const { tx, tenantId, siteId } = draft;
+    return lineTaxColumns(type, rule, request, {
+      siteRate: await loadSiteVatRate(tx, tenantId, siteId),
+      actorUserId:
+        rule === VehicleSaleLineTaxRule.PASS_THROUGH
+          ? ((await findAuditActorId(tx, this.tenantContext, tenantId)) ?? null)
+          : null,
+      storedReference: stored?.pass_through_reference ?? null,
     });
   }
 
@@ -254,7 +307,9 @@ export class VehicleSaleLineService {
     const lines = await findSaleLines(tx, tenantId, saleId);
     assertDiscountsFit(lines);
     const total = salePriceOfLines(lines);
+    const totalGross = totalGrossOfLines(lines);
     assertLineAmount(total);
+    assertLineAmount(totalGross);
     if (draft.tradeInPurchaseId) {
       const tradeIn = await tx.vehiclePurchase.findFirst({
         where: {
@@ -269,7 +324,7 @@ export class VehicleSaleLineService {
     }
     await tx.vehicleSale.updateMany({
       where: { id: saleId, tenant_id: tenantId },
-      data: { sale_price: total, total_gross: total },
+      data: { sale_price: total, total_gross: totalGross },
     });
   }
 }

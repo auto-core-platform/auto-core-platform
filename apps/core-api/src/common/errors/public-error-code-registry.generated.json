@@ -336,6 +336,10 @@
       "public": true,
       "params": []
     },
+    "BANK_BONUS_AMOUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "BANK_BOOKING_DATE_IN_FUTURE": {
       "public": true,
       "params": []
@@ -374,6 +378,10 @@
         "difference"
       ]
     },
+    "BANK_CUSTOMER_CREDIT_USED": {
+      "public": true,
+      "params": []
+    },
     "BANK_DUPLICATE_MANUAL_PAYMENT": {
       "public": true,
       "params": []
@@ -387,6 +395,10 @@
       "params": []
     },
     "BANK_FOREIGN_CURRENCY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_IGNORE_RULE_NO_IBAN": {
       "public": true,
       "params": []
     },
@@ -1408,6 +1420,18 @@
     "DEFAULT_REVENUE_GROUP_INVALID": {
       "public": true,
       "params": []
+    },
+    "DELIVERY_NOTE_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "reference",
+        "quantity",
+        "bookedAt",
+        "bookedBy"
+      ],
+      "nullableParams": [
+        "bookedBy"
+      ]
     },
     "DEMO_ACTION_FORBIDDEN": {
       "public": true,
@@ -4490,6 +4514,10 @@
         "field_issues"
       ]
     },
+    "PASS_THROUGH_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -7058,6 +7086,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
       "public": true,
       "params": []
@@ -7132,6 +7164,14 @@
         "customerName",
         "returnDate"
       ]
+    },
+    "VEHICLE_SALE_PASS_THROUGH_E_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_PRICE_FROM_LINES": {
       "public": true,

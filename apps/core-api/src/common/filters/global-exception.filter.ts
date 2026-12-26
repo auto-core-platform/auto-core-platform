@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/node';
 import type { Request, Response } from 'express';
+import { failedSaveSignal } from '../logging/operational-signals.js';
 import { applyPdfDownloadCacheControlIfNeeded } from '../pdf/pdf-download-cache.js';
 import {
   ApplicationError,
@@ -334,6 +335,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       request,
     );
 
+    this.signalFailedSave(request.method, resolved.status, context);
+
     applyPdfDownloadCacheControlIfNeeded(request, response);
 
     const writeBody = () => {
@@ -363,6 +366,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
     writeBody();
+  }
+
+  /** AUT-4264: raises the "save failed" alert. */
+  private signalFailedSave(
+    method: string,
+    statusCode: number,
+    { requestId, tenantId }: ErrorRequestContext,
+  ): void {
+    const line = failedSaveSignal({ method, statusCode, requestId, tenantId });
+    if (line) this.logger.error(line);
   }
 
   private resolveException(

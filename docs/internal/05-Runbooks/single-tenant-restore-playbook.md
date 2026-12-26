@@ -7,7 +7,7 @@
 
 ## Status (as of AUT-171) - not productized
 
-**Do not run this playbook against production.** Draft scripts exist under `tools/tenant-restore/` but they have never been drilled on Neon and are not a supported restore path.
+**Do not run this playbook against production.** Draft scripts exist under `tools/tenant-restore/` but they have never been drilled on Neon and are not a supported restore path. A two-shop drill on a disposable local PostgreSQL passed on 2026-12-26: see [recovery-rehearsal.md](./recovery-rehearsal.md).
 
 | Claim in older drafts | Reality |
 | --- | --- |

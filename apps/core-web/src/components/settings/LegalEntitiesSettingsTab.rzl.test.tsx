@@ -238,6 +238,22 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     expect(screen.queryByLabelText(rounding.steuercodeLabel)).not.toBeInTheDocument()
   })
 
+  it('AUT-4550: saves the account of money paid for buyers', async () => {
+    profileFixture = rzlProfile({ profile_code: 'ACP-DATEV-DE-EUR-1', serializer_params: { roundingAccount: '4900' } })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={{ ...atEntity, country_iso: 'DE' }} />)
+
+    fireEvent.change(screen.getByLabelText(deSettings.legalEntities.profile.rounding.passThroughLabel), {
+      target: { value: '1590' },
+    })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].serializerParams).toMatchObject({
+      passThroughAccount: '1590',
+      roundingAccount: '4900',
+    })
+  })
+
   it('AUT-2898: focuses the rounding account when a blocker link targets it', () => {
     window.location.hash = '#profile-rounding-account'
     try {
