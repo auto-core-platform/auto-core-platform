@@ -6,6 +6,7 @@ import {
   PlannerRescheduleNoticeContext,
   movesCustomerAppointment,
   rescheduleNoticeTarget,
+  toldTimeChanged,
 } from './planner-reschedule-notice'
 
 /** Holds the dialog on page level: the moved card may leave the visible week. */
@@ -23,8 +24,8 @@ export function PlannerMoveAppointmentProvider({ children }: { children: React.R
         target={moving ? plannerMoveTarget(moving.booking) : null}
         timezone={moving?.timezone ?? ''}
         onClose={() => setMoving(null)}
-        onMoved={(_target, window) => {
-          if (moving && movesCustomerAppointment(moving.booking, window.startAt)) {
+        onMoved={(_target, window, saved) => {
+          if (moving && movesCustomerAppointment(moving.booking, window.startAt) && toldTimeChanged(moving.booking, saved)) {
             openRescheduleNotice?.(rescheduleNoticeTarget(moving.booking))
           }
         }}

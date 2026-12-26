@@ -2,6 +2,7 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
+import { storedBringFields } from '@/features/workshop/bring-time/bring-fields'
 import type { MoveAppointmentTarget } from '@/features/workshop/reschedule/move-appointment'
 import { useAccess } from '@/access/use-access'
 import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
@@ -40,6 +41,7 @@ function moveTargetOf(
     startIso: start,
     endIso: end,
     customerName: order.customer ? formatCustomerName(order.customer) : null,
+    bring: storedBringFields(order, start),
   }
 }
 

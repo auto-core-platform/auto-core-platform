@@ -290,6 +290,37 @@ test.describe('AUT-4118: move an appointment to any day', () => {
     expect(errors).toEqual([])
   })
 
+  test('WHEN the quarter hour for bringing the car is full THEN the next free one is proposed', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { errors } = await mockApi(page, { patchStatus: 409 })
+    const patches: unknown[] = []
+    // AUT-4622: full on the first try, saved once the adviser took the proposed time.
+    await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), (route) => {
+      if (route.request().method() !== 'PATCH') return route.fulfill({ json: order() })
+      patches.push(route.request().postDataJSON())
+      if (patches.length > 1) return route.fulfill({ json: order() })
+      return route.fulfill({
+        status: 409,
+        json: { code: 'WORKSHOP_BRING_SLOT_FULL', bringAt: '2027-02-02T06:30:00.000Z', nextBringAt: '2027-02-02T06:45:00.000Z', limit: '2' },
+      })
+    })
+    await openPlannerDialog(page)
+    await fillDate(page, '02.02.2027')
+    await page.getByTestId('move-save').click()
+
+    const question = page.getByTestId('bring-question-dialog')
+    const next = question.getByRole('button', { name: '07:45' })
+    await expect(next).toBeVisible()
+    await expect.poll(heightOf(next)).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('aut-4622-bring-quarter-full-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await next.click()
+
+    await expect(question).toBeHidden()
+    await expect.poll(() => patches.length).toBe(2)
+    expect(patches[1]).toMatchObject({ bringAt: '2027-02-02T06:45:00.000Z' })
+    expect(errors).toEqual([])
+  })
+
   test('WHEN the server refuses the move THEN the dialog stays open with the reason', async ({ page }, testInfo) => {
     const { errors } = await mockApi(page, { patchStatus: 409 })
     await openPlannerDialog(page)

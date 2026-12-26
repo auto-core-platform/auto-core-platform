@@ -3,7 +3,7 @@ import { DateField } from '@/components/ui/date-field'
 import { TimeField } from '@/components/ui/time-field'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Label } from '@/components/ui/label'
-import { formatIsoDateTimeInZone, zonedWallClockToUtc } from '@/lib/format'
+import { fromLocal, splitLocal } from '@/lib/site-local-time'
 
 type PlannerTimeFieldsProps = {
   timezone: string
@@ -67,18 +67,4 @@ export function PlannerTimeFields({ timezone, startAt, endAt, disabled, onStartC
         iso={endAt} timezone={timezone} disabled={disabled} onChange={onEndChange} />
     </div>
   )
-}
-
-/** `[yyyy-MM-dd, HH:mm]` of an ISO instant on the site clock; empty strings while unset. */
-function splitLocal(iso: string, timeZone: string): [string, string] {
-  const formatted = iso ? formatIsoDateTimeInZone(iso, timeZone) : ''
-  if (!formatted) return ['', '']
-  const [datePart, timePart] = formatted.split(' ')
-  return [datePart, timePart.slice(0, 5)]
-}
-
-function fromLocal(date: string, time: string, timeZone: string): string {
-  const [year, month, day] = date.split('-').map(Number)
-  const [hour, minute] = time.split(':').map(Number)
-  return zonedWallClockToUtc(timeZone, year, month, day, hour, minute).toISOString()
 }

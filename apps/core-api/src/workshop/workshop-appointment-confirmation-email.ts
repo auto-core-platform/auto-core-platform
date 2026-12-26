@@ -27,7 +27,9 @@ export interface AppointmentConfirmationEmailInput {
   vehicle: { make: string; model: string };
   sellerName: string;
   orderNumber: string;
+  /** The time the customer brings the car (AUT-4622). */
   startAt: Date;
+  keyDrop?: boolean;
   timeZone: string;
   tenantDefaultLocale: DisplayLanguage;
 }
@@ -35,6 +37,11 @@ export interface AppointmentConfirmationEmailInput {
 export type AppointmentConfirmationBuildResult =
   | { ok: true; draft: EmailDraft }
   | { ok: false; reason: AppointmentConfirmationRefusalCode };
+
+const KEY_DROP_LABEL: Record<DisplayLanguage, string> = {
+  de: '(Schlüsselabgabe)',
+  en: '(key drop)',
+};
 
 /** "11.12.2026, 09:30" in the site time zone, so the mail names the time the customer sees on the clock. */
 export function formatAppointmentLabel(
@@ -76,11 +83,10 @@ export function buildAppointmentConfirmationEmail(
       senderName: input.sellerName,
       orderNumber: input.orderNumber,
       vehicleLabel: `${input.vehicle.make.trim()} ${input.vehicle.model.trim()}`,
-      appointmentLabel: formatAppointmentLabel(
-        input.startAt,
-        input.timeZone,
-        documentLocale,
-      ),
+      appointmentLabel: [
+        formatAppointmentLabel(input.startAt, input.timeZone, documentLocale),
+        ...(input.keyDrop ? [KEY_DROP_LABEL[documentLocale]] : []),
+      ].join(' '),
       documentLocale,
       greeting: buildEmailGreeting(customer, documentLocale),
     });

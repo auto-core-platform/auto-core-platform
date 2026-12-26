@@ -21638,6 +21638,13 @@ export interface components {
             holidayCountryIso: string;
             holidaySubdivisionCode?: string | null;
             openingHours: components["schemas"]["WorkshopOpeningHourDto"][];
+            /**
+             * @description Bring time for work that starts later that day; null = same as the work (AUT-4622).
+             * @example 07:30
+             */
+            bringTimeDefault?: string | null;
+            /** @description Cars received per quarter hour; null = no limit (AUT-4622). */
+            bringLimitPerQuarter?: number | null;
         };
         UpdateWorkshopSettingsDto: {
             /** @example Europe/Vienna */
@@ -21647,6 +21654,13 @@ export interface components {
             /** @example AT */
             holidayCountryIso: string;
             holidaySubdivisionCode?: string | null;
+            /**
+             * @description Null = same as the work; omitted = unchanged.
+             * @example 07:30
+             */
+            bringTimeDefault?: string | null;
+            /** @description Null = no limit; omitted = unchanged. */
+            bringLimitPerQuarter?: number | null;
             openingHours: components["schemas"]["WorkshopOpeningHourDto"][];
         };
         SaveWorkshopSettingsResponseDto: {
@@ -21657,6 +21671,13 @@ export interface components {
             holidayCountryIso: string;
             holidaySubdivisionCode?: string | null;
             openingHours: components["schemas"]["WorkshopOpeningHourDto"][];
+            /**
+             * @description Bring time for work that starts later that day; null = same as the work (AUT-4622).
+             * @example 07:30
+             */
+            bringTimeDefault?: string | null;
+            /** @description Cars received per quarter hour; null = no limit (AUT-4622). */
+            bringLimitPerQuarter?: number | null;
             /** @description Vacation re-charged because a closed weekday changed */
             leaveRecalc: components["schemas"]["HolidayLeaveRecalcDto"];
         };
@@ -21752,6 +21773,14 @@ export interface components {
             mechanicShares?: components["schemas"]["PlannerMechanicShareDto"][];
             scheduledStartAt: string;
             scheduledEndAt: string;
+            /** @description When the customer brings the car; absent when that is the start of the work (AUT-4622). */
+            bringAt?: string;
+            /** @description The bring time was typed by hand. */
+            bringAtManual?: boolean;
+            /** @description The customer waits (AUT-4622). */
+            customerWaits?: boolean;
+            /** @description Key drop (AUT-4622). */
+            keyDrop?: boolean;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
             /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */
@@ -21785,6 +21814,8 @@ export interface components {
             mechanicName?: string | null;
             scheduledStartAt?: string | null;
             scheduledEndAt?: string | null;
+            /** @description When the customer brings the car; absent when that is the start of the work (AUT-4622). */
+            bringAt?: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
             /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
@@ -22553,6 +22584,14 @@ export interface components {
         /** @enum {string} */
         WorkshopOrderCreateStatus: "SCHEDULED" | "INTAKE";
         CreateWorkshopOrderDto: {
+            /** @description When the customer brings the car (ISO 8601); null goes back to the site default. */
+            bringAt?: string | null;
+            /** @description The customer waits and comes at the start of the work. */
+            customerWaits?: boolean;
+            /** @description Key drop: the bring time may be outside the opening hours. */
+            keyDrop?: boolean;
+            /** @description Books a quarter hour that is already full. */
+            allowBringOverLimit?: boolean;
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
             /** @description Confirms creating a §57a order although one is already open for the vehicle at another site. */
@@ -22878,6 +22917,11 @@ export interface components {
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            /** @description When the customer brings the car; null = start of the work (AUT-4622). */
+            bring_at?: string | null;
+            bring_at_manual?: boolean;
+            customer_waits?: boolean;
+            key_drop?: boolean;
             /** @description When the vehicle was handed to the customer; null = not handed over (AUT-2650). */
             vehicle_handed_over_at?: string | null;
             /**
@@ -22994,6 +23038,14 @@ export interface components {
             FEE: string;
         };
         UpdateWorkshopOrderDto: {
+            /** @description When the customer brings the car (ISO 8601); null goes back to the site default. */
+            bringAt?: string | null;
+            /** @description The customer waits and comes at the start of the work. */
+            customerWaits?: boolean;
+            /** @description Key drop: the bring time may be outside the opening hours. */
+            keyDrop?: boolean;
+            /** @description Books a quarter hour that is already full. */
+            allowBringOverLimit?: boolean;
             reportedIssue?: string;
             notes?: string;
             /** @description Order priority; null clears it (no badge). */
@@ -23051,6 +23103,12 @@ export interface components {
             expectedSiteId?: string;
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            /** @description Keeps a hand-typed bring time when the appointment moves. */
+            keepBringAt?: boolean;
+            /** @description Undo of a move: the bring time from before (null = none), stored without rule, question or limit. */
+            restoreBringAt?: string | null;
+            /** @description With restoreBringAt: the time had been typed by hand. */
+            restoreBringManual?: boolean;
             expectedReportedIssue?: string | null;
             expectedNotes?: string | null;
             expectedPriority?: components["schemas"]["WorkshopOrderPriority"] | null;
@@ -33422,6 +33480,10 @@ export interface components {
             expiredThisWeek: number;
         };
         AcceptBookingRequestDto: {
+            /** @description AUT-4622: books a quarter hour that is already full. */
+            allowBringOverLimit?: boolean;
+            /** @description AUT-4622: when the car is brought, if the slot was full. */
+            bringAt?: string;
             /** @description Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created. */
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
@@ -33504,6 +33566,8 @@ export interface components {
         PublicSlotDto: {
             startAt: string;
             endAt: string;
+            /** @description When to bring the car, if before the start (AUT-4622). */
+            bringAt?: string;
         };
         PublicSlotsResponseDto: {
             timezone: string;

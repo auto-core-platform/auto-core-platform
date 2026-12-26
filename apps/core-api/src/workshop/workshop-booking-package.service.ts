@@ -118,6 +118,8 @@ export class WorkshopBookingPackageService {
       scheduledEndAt: packageInput.scheduledEndAt,
       notes: packageInput.notes,
       reportedIssue: packageInput.reportedIssue,
+      // AUT-4622: an approved proposal has no dialog that could ask about a full quarter hour.
+      allowBringOverLimit: true,
     };
 
     const siteId = await authorizeAndResolveCreateSite(

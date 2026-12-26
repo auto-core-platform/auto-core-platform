@@ -1,3 +1,4 @@
+import { ruleBringAt } from '../workshop/workshop-bring-time.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { isEmailDeliveryAvailable } from '../notifications/notification-delivery.config.js';
@@ -24,7 +25,7 @@ import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 export type PublicSlotsView = {
   timezone: string;
   appointmentType: { id: string; name: string; durationMinutes: number };
-  slots: { startAt: string; endAt: string }[];
+  slots: { startAt: string; endAt: string; bringAt?: string }[];
 };
 
 /**
@@ -95,7 +96,7 @@ export class PublicOnlineBookingService {
     // Bays are interchangeable for the customer: one entry per start time, no bay data.
     // Same window as the booking check: no past slots, none inside the lead time, none beyond the horizon (AUT-2516).
     const now = new Date();
-    const starts = new Map<number, { startAt: string; endAt: string }>();
+    const starts = new Map<number, PublicSlotsView['slots'][number]>();
     const inWindow = result.slots.filter((slot) =>
       isInsideBookingWindow(slot.startAt, now, limits),
     );
@@ -117,9 +118,22 @@ export class PublicOnlineBookingService {
       durationMinutes,
     });
     for (const slot of open) {
+      // AUT-4622: the page names when to bring the car, by the same rule the accepted order gets.
+      const bringAt = ruleBringAt({
+        start: slot.startAt,
+        defaultTime: siteSettings.bring_time_default,
+        customerWaits: false,
+        now,
+        calendar: {
+          timeZone: result.timezone,
+          holidays,
+          openingHours: siteSettings.openingHours,
+        },
+      });
       starts.set(slot.startAt.getTime(), {
         startAt: slot.startAt.toISOString(),
         endAt: slot.endAt.toISOString(),
+        ...(bringAt ? { bringAt: bringAt.toISOString() } : {}),
       });
     }
     return {

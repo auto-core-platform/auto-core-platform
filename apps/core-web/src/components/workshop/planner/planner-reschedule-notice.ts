@@ -49,3 +49,18 @@ export function movesCustomerAppointment(booking: PlannerBooking | undefined, ne
     Date.parse(booking.scheduledStartAt) !== Date.parse(newStartIso)
   )
 }
+
+/** The times of the order as a move saved it. */
+export type SavedTimes = { bring_at?: string | Date | null }
+
+/**
+ * AUT-4622: the customer is told the bring time, not the start of the work. False only when the saved order has its
+ * own bring time and still expects the customer then, so there is nothing to tell.
+ */
+export function toldTimeChanged(
+  booking: Pick<PlannerBooking, 'scheduledStartAt' | 'bringAt'>,
+  saved: SavedTimes | undefined,
+): boolean {
+  if (!saved?.bring_at) return true
+  return Date.parse(booking.bringAt ?? booking.scheduledStartAt) !== new Date(saved.bring_at).getTime()
+}

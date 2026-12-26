@@ -68317,6 +68317,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopOpeningHourDto"
             }
+          },
+          "bringTimeDefault": {
+            "type": "string",
+            "nullable": true,
+            "example": "07:30",
+            "description": "Bring time for work that starts later that day; null = same as the work (AUT-4622)."
+          },
+          "bringLimitPerQuarter": {
+            "type": "number",
+            "nullable": true,
+            "description": "Cars received per quarter hour; null = no limit (AUT-4622)."
           }
         },
         "required": [
@@ -68348,6 +68359,17 @@
           "holidaySubdivisionCode": {
             "type": "string",
             "nullable": true
+          },
+          "bringTimeDefault": {
+            "type": "string",
+            "nullable": true,
+            "example": "07:30",
+            "description": "Null = same as the work; omitted = unchanged."
+          },
+          "bringLimitPerQuarter": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null = no limit; omitted = unchanged."
           },
           "openingHours": {
             "type": "array",
@@ -68390,6 +68412,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopOpeningHourDto"
             }
+          },
+          "bringTimeDefault": {
+            "type": "string",
+            "nullable": true,
+            "example": "07:30",
+            "description": "Bring time for work that starts later that day; null = same as the work (AUT-4622)."
+          },
+          "bringLimitPerQuarter": {
+            "type": "number",
+            "nullable": true,
+            "description": "Cars received per quarter hour; null = no limit (AUT-4622)."
           },
           "leaveRecalc": {
             "description": "Vacation re-charged because a closed weekday changed",
@@ -68728,6 +68761,22 @@
           "scheduledEndAt": {
             "type": "string"
           },
+          "bringAt": {
+            "type": "string",
+            "description": "When the customer brings the car; absent when that is the start of the work (AUT-4622)."
+          },
+          "bringAtManual": {
+            "type": "boolean",
+            "description": "The bring time was typed by hand."
+          },
+          "customerWaits": {
+            "type": "boolean",
+            "description": "The customer waits (AUT-4622)."
+          },
+          "keyDrop": {
+            "type": "boolean",
+            "description": "Key drop (AUT-4622)."
+          },
           "customer": {
             "nullable": true,
             "type": "object",
@@ -68841,6 +68890,10 @@
           "scheduledEndAt": {
             "type": "string",
             "nullable": true
+          },
+          "bringAt": {
+            "type": "string",
+            "description": "When the customer brings the car; absent when that is the start of the work (AUT-4622)."
           },
           "customer": {
             "nullable": true,
@@ -71322,6 +71375,23 @@
       "CreateWorkshopOrderDto": {
         "type": "object",
         "properties": {
+          "bringAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the customer brings the car (ISO 8601); null goes back to the site default."
+          },
+          "customerWaits": {
+            "type": "boolean",
+            "description": "The customer waits and comes at the start of the work."
+          },
+          "keyDrop": {
+            "type": "boolean",
+            "description": "Key drop: the bring time may be outside the opening hours."
+          },
+          "allowBringOverLimit": {
+            "type": "boolean",
+            "description": "Books a quarter hour that is already full."
+          },
           "createPickerlTask": {
             "type": "boolean",
             "description": "Adds the §57a Begutachtung task and the tenant preparation checklist."
@@ -72371,6 +72441,20 @@
             "type": "string",
             "nullable": true
           },
+          "bring_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the customer brings the car; null = start of the work (AUT-4622)."
+          },
+          "bring_at_manual": {
+            "type": "boolean"
+          },
+          "customer_waits": {
+            "type": "boolean"
+          },
+          "key_drop": {
+            "type": "boolean"
+          },
           "vehicle_handed_over_at": {
             "type": "string",
             "nullable": true,
@@ -72765,6 +72849,23 @@
       "UpdateWorkshopOrderDto": {
         "type": "object",
         "properties": {
+          "bringAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the customer brings the car (ISO 8601); null goes back to the site default."
+          },
+          "customerWaits": {
+            "type": "boolean",
+            "description": "The customer waits and comes at the start of the work."
+          },
+          "keyDrop": {
+            "type": "boolean",
+            "description": "Key drop: the bring time may be outside the opening hours."
+          },
+          "allowBringOverLimit": {
+            "type": "boolean",
+            "description": "Books a quarter hour that is already full."
+          },
           "reportedIssue": {
             "type": "string"
           },
@@ -72883,6 +72984,19 @@
           "allowPastStart": {
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
+          },
+          "keepBringAt": {
+            "type": "boolean",
+            "description": "Keeps a hand-typed bring time when the appointment moves."
+          },
+          "restoreBringAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Undo of a move: the bring time from before (null = none), stored without rule, question or limit."
+          },
+          "restoreBringManual": {
+            "type": "boolean",
+            "description": "With restoreBringAt: the time had been typed by hand."
           },
           "expectedReportedIssue": {
             "type": "string",
@@ -107065,6 +107179,14 @@
       "AcceptBookingRequestDto": {
         "type": "object",
         "properties": {
+          "allowBringOverLimit": {
+            "type": "boolean",
+            "description": "AUT-4622: books a quarter hour that is already full."
+          },
+          "bringAt": {
+            "type": "string",
+            "description": "AUT-4622: when the car is brought, if the slot was full."
+          },
           "customerId": {
             "type": "string",
             "description": "Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created."
@@ -107299,6 +107421,10 @@
           },
           "endAt": {
             "type": "string"
+          },
+          "bringAt": {
+            "type": "string",
+            "description": "When to bring the car, if before the start (AUT-4622)."
           }
         },
         "required": [

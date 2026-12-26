@@ -1556,7 +1556,11 @@
     "breakRemoveAria": "Remove break {{day}}",
     "breakStartAria": "Break start {{day}}",
     "breakEndAria": "Break end {{day}}",
-    "copyToWeekdays": "Apply Mon to Mon–Fri"
+    "copyToWeekdays": "Apply Mon to Mon–Fri",
+    "bringTimeDefault": "Bring time",
+    "bringTimeHint": "Empty = same as the work",
+    "bringLimit": "Cars per 15 minutes",
+    "bringLimitHint": "Empty = no limit"
   },
   "labor": {
     "categories": {
