@@ -50,7 +50,12 @@ export const orderFixture = {
       id: 'task-1',
       title: 'Getriebe',
       status: 'NOT_STARTED',
-      line_items: [{ id: 'line-1', type: 'PART', itemNo: 'P1', description: 'Getriebe', qty: 1, unitPrice: 2000 }],
+      // As the order detail API sends it: `line_items` holds the database rows, `lineItems` what the web reads.
+      line_items: [{ id: 'line-1', type: 'PART', item_no: 'P1', description: 'Getriebe', quantity: '1', unit_price: '2000' }],
+      lineItems: [
+        { id: 'line-1', type: 'PART', itemNo: 'P1', description: 'Getriebe', qty: 1, unitPrice: 2000, lineDiscountPercent: 10 },
+        { id: 'line-2', type: 'PART', itemNo: 'P2', description: 'Dichtung', qty: 1, unitPrice: 50, partExecutionStatus: 'CANCELLED' },
+      ],
     },
   ],
 } as unknown as WorkshopOrder

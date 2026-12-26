@@ -16,6 +16,7 @@ export const WARRANTY_APPROVAL_ERROR_CODES = {
   NOT_ANSWERED: 'WARRANTY_APPROVAL_NOT_ANSWERED',
   DEALER_NEEDS_REFUSAL: 'WARRANTY_APPROVAL_DEALER_NEEDS_REFUSAL',
   NO_DONE_LINES: 'WARRANTY_APPROVAL_NO_DONE_LINES',
+  REPLACED: 'WARRANTY_APPROVAL_REPLACED',
 } as const;
 
 /** The approval ends soon when this many days or fewer are left. */
@@ -131,7 +132,8 @@ export function bearerForCustomerShare(
   if (customerSharePct.gte(HUNDRED)) {
     return { costBearer: CostBearer.CUSTOMER, customerSharePct: null };
   }
-  if (customerSharePct.isZero() && type === WarrantyClaimType.GARANTIE) {
+  // Fully covered guarantee and statutory warranty are billed as warranty, goodwill stays goodwill.
+  if (customerSharePct.isZero() && type !== WarrantyClaimType.KULANZ) {
     return { costBearer: CostBearer.WARRANTY, customerSharePct: null };
   }
   return { costBearer: CostBearer.GOODWILL, customerSharePct };

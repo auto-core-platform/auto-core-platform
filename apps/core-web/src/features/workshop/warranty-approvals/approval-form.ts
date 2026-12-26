@@ -1,4 +1,5 @@
 import type { CreateWarrantyApprovalPayload, WarrantyApproval, WarrantyClaimType, WorkshopTask } from '@/api/types'
+import { taskLineNet } from '@/components/workshop/task-line-item-edits'
 import { readAmount } from '@/lib/amount-input'
 
 export type ApprovalLineOption = {
@@ -10,12 +11,12 @@ export type ApprovalLineOption = {
 /** The labor and part lines a request can plan; cancelled part lines are no work. */
 export function approvalLineOptions(tasks: readonly WorkshopTask[]): ApprovalLineOption[] {
   return tasks.flatMap((task) =>
-    (task.line_items ?? [])
+    (task.lineItems ?? [])
       .filter((line) => line.partExecutionStatus !== 'CANCELLED')
       .map((line) => ({
         id: line.id,
         label: `${line.itemNo} · ${line.description}`,
-        netAmount: Number(line.qty) * Number(line.unitPrice),
+        netAmount: taskLineNet(line),
       })),
   )
 }

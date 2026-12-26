@@ -28,13 +28,19 @@ export function plannedLinesOf(
   return row.planned_lines as unknown as WarrantyApprovalLineResponseDto[];
 }
 
-/** The repair is every current line of the tasks that hold a planned line, so later extra work counts too. */
+/**
+ * The repair is every current line of the tasks that hold a planned line, so later extra work counts too.
+ * Lines that were already there and left unselected stay out.
+ */
 export function repairLinesOf(
-  row: Pick<WarrantyApprovalRequest, 'planned_lines'>,
+  row: Pick<WarrantyApprovalRequest, 'planned_lines' | 'excluded_line_ids'>,
   orderLines: OrderRepairLine[],
 ): OrderRepairLine[] {
   const taskIds = new Set(plannedLinesOf(row).map((line) => line.taskId));
-  return orderLines.filter((line) => taskIds.has(line.taskId));
+  const excluded = new Set(row.excluded_line_ids);
+  return orderLines.filter(
+    (line) => taskIds.has(line.taskId) && !excluded.has(line.lineItemId),
+  );
 }
 
 export function proposalOf(

@@ -1524,6 +1524,7 @@
     "WARRANTY_APPROVAL_NOT_APPROVED": "Nur eine Zusage kann zum Antrag werden.",
     "WARRANTY_APPROVAL_NO_DONE_LINES": "Zuerst die Reparaturaufgabe abschließen.",
     "WARRANTY_APPROVAL_ORDER_CLOSED": "Der Auftrag ist abgerechnet oder storniert.",
+    "WARRANTY_APPROVAL_REPLACED": "Eine neuere Zusage ersetzt diese Anfrage.",
     "WARRANTY_CLAIM_CLOSED": "Garantieantrag geschlossen.",
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": "Entscheidungsdatum des Garantieantrags erforderlich.",
     "WARRANTY_CLAIM_INVALID_TRANSITION": "Ungültiger Statusübergang des Garantieantrags.",

@@ -112,6 +112,11 @@ export class WarrantyApprovalService {
       if (dto.previousRequestId) {
         await this.loadRow(tx, scope, orderId, dto.previousRequestId);
       }
+      const unselected = lines.filter(
+        (line) =>
+          !planned.includes(line) &&
+          planned.some((own) => own.taskId === line.taskId),
+      );
       const total = planned.reduce(
         (sum, line) => sum.plus(line.netAmount),
         new Prisma.Decimal(0),
@@ -130,6 +135,7 @@ export class WarrantyApprovalService {
             description: line.description,
             netAmount: line.netAmount.toFixed(2),
           })),
+          excluded_line_ids: unselected.map((line) => line.lineItemId),
           planned_amount_net:
             dto.plannedAmountNet !== undefined
               ? new Prisma.Decimal(dto.plannedAmountNet)
@@ -189,6 +195,7 @@ export class WarrantyApprovalService {
 
     return this.prisma.$transaction(async (tx) => {
       const row = await this.loadRow(tx, scope, orderId, requestId);
+      await this.assertNotReplaced(tx, scope, requestId);
       const lines = await this.loadOrderLines(tx, scope.tenantId, orderId);
       const targets = applyTargets(row, lines, dto.restPayer);
       await assertSplitInvoicingAllowedFor(
@@ -219,6 +226,7 @@ export class WarrantyApprovalService {
   ): Promise<WarrantyClaimResponse> {
     const { scope } = await this.resolveOrder(orderId);
     const row = await this.loadRow(this.prisma, scope, orderId, requestId);
+    await this.assertNotReplaced(this.prisma, scope, requestId);
     if (!isApprovedStatus(row.status)) {
       throw new ConflictException({
         code: WARRANTY_APPROVAL_ERROR_CODES.NOT_APPROVED,
@@ -306,6 +314,24 @@ export class WarrantyApprovalService {
         });
       }
     });
+  }
+
+  /** A request that an approved follow-up replaced changes no payer and makes no claim. */
+  private async assertNotReplaced(
+    db: Prisma.TransactionClient | PrismaService,
+    scope: Scope,
+    requestId: string,
+  ): Promise<void> {
+    const followUps = await db.warrantyApprovalRequest.findMany({
+      where: { tenant_id: scope.tenantId, previous_request_id: requestId },
+      select: { status: true, previous_request_id: true },
+    });
+    if (supersededIds(followUps).has(requestId)) {
+      throw new ConflictException({
+        code: WARRANTY_APPROVAL_ERROR_CODES.REPLACED,
+        message: 'A newer approval replaced this request.',
+      });
+    }
   }
 
   private async resolveOrder(

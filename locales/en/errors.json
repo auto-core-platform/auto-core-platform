@@ -1524,6 +1524,7 @@
     "WARRANTY_APPROVAL_NOT_APPROVED": "Only an approved request can become a claim.",
     "WARRANTY_APPROVAL_NO_DONE_LINES": "Finish the repair task before the claim.",
     "WARRANTY_APPROVAL_ORDER_CLOSED": "The order is billed or cancelled.",
+    "WARRANTY_APPROVAL_REPLACED": "A newer approval replaced this request.",
     "WARRANTY_CLAIM_CLOSED": "Warranty claim closed.",
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": "Warranty claim decision date required.",
     "WARRANTY_CLAIM_INVALID_TRANSITION": "Warranty claim invalid transition.",

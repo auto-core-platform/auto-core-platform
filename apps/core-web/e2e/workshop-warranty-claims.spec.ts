@@ -477,8 +477,11 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
       id: ORDER_ID,
       order_number: 'WO-2026-0410',
     })
+    // As the order detail API sends it: `line_items` holds the database rows, `lineItems` what the web reads.
+    const row = { id: 'line-1', type: 'LABOR', item_no: 'LAB-1', description: 'Getriebe ersetzen', quantity: '1', unit_price: '3000' }
     const line = { id: 'line-1', type: 'LABOR', itemNo: 'LAB-1', description: 'Getriebe ersetzen', qty: 1, unitPrice: 3000 }
-    const withWork = { ...order, tasks: [{ id: 'task-1', title: 'Getriebe', status: 'NOT_STARTED', line_items: [line] }] }
+    const task = { id: 'task-1', title: 'Getriebe', status: 'NOT_STARTED', line_items: [row], lineItems: [line] }
+    const withWork = { ...order, tasks: [task] }
     const requests: Record<string, unknown>[] = []
     const posts: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>

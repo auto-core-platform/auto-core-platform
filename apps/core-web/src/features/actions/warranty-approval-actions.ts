@@ -120,7 +120,8 @@ export function createWarrantyApprovalActions(
       label: t('registryActions.warrantyApprovalBillDealer'),
       icon: Building2,
       handler: 'billDealer',
-      isAvailable: (approval, record) => !record.settled && approval.status === 'REFUSED',
+      isAvailable: (approval, record) =>
+        !record.settled && !approval.superseded && approval.status === 'REFUSED',
     }),
     approvalAction(t, {
       id: ENTITY_ACTION_IDS.warrantyApprovalCreateClaim,
@@ -128,7 +129,7 @@ export function createWarrantyApprovalActions(
       label: t('registryActions.warrantyApprovalCreateClaim'),
       icon: FilePlus2,
       handler: 'createClaim',
-      isAvailable: (approval) => isApproved(approval) && !approval.claimId,
+      isAvailable: (approval) => isApproved(approval) && !approval.superseded && !approval.claimId,
     }),
   ]
 }

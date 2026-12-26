@@ -260,6 +260,60 @@ describe('Warranty approval requests (AUT-4582, e2e)', () => {
     ]);
   });
 
+  it('leaves a line of the task that was not selected out of shares and claim', async () => {
+    const fixture = await seedOrder();
+    const asked = await ask(fixture, { lineItemIds: [fixture.partLineId] });
+
+    const approved = await answer(fixture, asked.id);
+    expect(approved.proposal).toMatchObject({
+      workNet: '2000.00',
+      manufacturerNet: '1400.00',
+      restNet: '600.00',
+    });
+
+    await apply(fixture, asked.id, 'CUSTOMER').expect(201);
+    await expect(bearers(fixture)).resolves.toEqual([
+      ['LABOR-1', 'CUSTOMER', null],
+      ['PART-1', 'GOODWILL', '30.00'],
+    ]);
+
+    await prisma.workshopTask.update({
+      where: { id: fixture.taskId },
+      data: { status: 'DONE' },
+    });
+    const claim = await auth(
+      request(server()).post(`${base(fixture.orderId)}/${asked.id}/claim`),
+    ).expect(201);
+    const lines = await prisma.warrantyClaimLine.findMany({
+      where: { warranty_claim_id: (claim.body as { id: string }).id },
+    });
+    expect(lines.map((line) => line.workshop_task_line_item_id)).toEqual([
+      fixture.partLineId,
+    ]);
+  });
+
+  it.each(['REFUSED', 'APPROVED'])(
+    'changes no payer and makes no claim on a replaced %s request',
+    async (status) => {
+      const fixture = await seedOrder();
+      const first = await ask(fixture);
+      await answer(fixture, first.id, { status });
+      const second = await ask(fixture, { previousRequestId: first.id });
+      await answer(fixture, second.id);
+      const replaced = (res: request.Response) =>
+        expect((res.body as { code: string }).code).toBe(
+          'WARRANTY_APPROVAL_REPLACED',
+        );
+
+      await apply(fixture, first.id, 'CUSTOMER').expect(409).expect(replaced);
+      await auth(
+        request(server()).post(`${base(fixture.orderId)}/${first.id}/claim`),
+      )
+        .expect(409)
+        .expect(replaced);
+    },
+  );
+
   it('warns about work above the maximum and proposes the difference', async () => {
     const fixture = await seedOrder();
     const asked = await ask(fixture);

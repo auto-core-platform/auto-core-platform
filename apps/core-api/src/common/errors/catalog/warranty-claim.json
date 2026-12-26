@@ -39,6 +39,11 @@
     "de": "Der Auftrag ist abgerechnet oder storniert.",
     "public": true
   },
+  "WARRANTY_APPROVAL_REPLACED": {
+    "en": "A newer approval replaced this request.",
+    "de": "Eine neuere Zusage ersetzt diese Anfrage.",
+    "public": true
+  },
   "WARRANTY_CLAIM_CLOSED": {
     "en": "Warranty claim closed.",
     "de": "Garantieantrag geschlossen.",

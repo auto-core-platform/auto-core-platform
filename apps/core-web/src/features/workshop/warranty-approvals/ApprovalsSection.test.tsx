@@ -108,6 +108,8 @@ describe('ApprovalsSection (AUT-4582)', () => {
     expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(text.ask.needReason)
     fireEvent.change(within(dialog).getByLabelText(text.ask.reason), { target: { value: 'Ruckeln' } })
     expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(text.ask.needLines)
+    // One line: the cancelled part is no work, and the amount is after the line discount.
+    expect(within(dialog).getByRole('checkbox', { name: /P1 · Getriebe.*1\.800,00/ })).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('checkbox'))
     fireEvent.click(save)
 
@@ -181,6 +183,19 @@ describe('ApprovalsSection (AUT-4582)', () => {
     expect(await screen.findByText(text.dealerSplitOff)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: text.action.toDealer })).toBeDisabled()
     expect(screen.getByRole('button', { name: text.action.toCustomer })).toBeEnabled()
+  })
+
+  it.each([
+    ['refused', 'REFUSED'],
+    ['approved', 'APPROVED'],
+  ] as const)('offers no payer change and no claim on a replaced %s request', async (_, status) => {
+    mockApi([approvalFixture({ status, superseded: true })])
+    renderSection()
+
+    const card = await screen.findByTestId('approval-card')
+    expect(within(card).queryByRole('button', { name: text.action.toDealer })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: text.action.toCustomer })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: text.action.createClaim })).not.toBeInTheDocument()
   })
 
   it('creates the claim from the approval and opens it', async () => {

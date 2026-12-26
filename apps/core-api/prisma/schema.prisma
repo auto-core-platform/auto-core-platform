@@ -9061,6 +9061,8 @@ model WarrantyApprovalRequest {
   type                WarrantyClaimType
   status              WarrantyApprovalStatus @default(ASKED)
   reason              String
+  /// Lines of the requested tasks that were left unselected: they are not part of the request.
+  excluded_line_ids   String[]               @default([])
   /// Snapshot of the order lines the request covers: `[{ lineItemId, taskId, type, itemNo, description, netAmount }]`.
   planned_lines       Json
   /// EUR, net of VAT.

@@ -6644,6 +6644,10 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_APPROVAL_REPLACED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []

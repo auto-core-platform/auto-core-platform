@@ -79,6 +79,7 @@ describe('bearerForCustomerShare', () => {
   it.each([
     ['KULANZ', 100, 'CUSTOMER', null],
     ['GARANTIE', 0, 'WARRANTY', null],
+    ['GEWAEHRLEISTUNG', 0, 'WARRANTY', null],
     ['KULANZ', 0, 'GOODWILL', '0'],
     ['GARANTIE', 30, 'GOODWILL', '30'],
   ] as const)('%s with %i %% customer share', (type, pct, bearer, share) => {
