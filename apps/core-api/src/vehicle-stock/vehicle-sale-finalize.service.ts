@@ -71,6 +71,7 @@ import {
   loadSalePurchaseTax,
 } from './vehicle-sale-tax.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
+import { claimTradeInExcess } from './trade-in-actual-value.js';
 import { findSaleLines } from './lines/vehicle-sale-line.store.js';
 import { assertNoExtraLines } from './lines/vehicle-sale-line.guards.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
@@ -281,6 +282,11 @@ export class VehicleSaleFinalizeService {
       entries,
       await loadSiteVatRate(tx, tenantId, commitmentContext.ownership.siteId),
       { standard, basis: purchase?.facts.tax_basis ?? null },
+      await claimTradeInExcess(
+        tx,
+        { tenantId, siteId: persistedSiteId, standard },
+        sale.trade_in_purchase_id,
+      ),
     );
 
     await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {

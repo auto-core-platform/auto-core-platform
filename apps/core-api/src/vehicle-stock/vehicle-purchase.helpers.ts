@@ -1,4 +1,5 @@
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
+import { splitTradeInValue } from './trade-in-actual-value.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import {
   BadRequestException,
@@ -998,12 +999,25 @@ export async function executeReceivePurchaseTx(
     { ...purchase, mileage: purchase.arrival_mileage ?? purchase.mileage },
     params.confirmStockDataOverwrite,
   );
+  // AUT-4240: the excess over the actual value is cost of the car, but no purchase price for the margin VAT.
+  const value = splitTradeInValue(
+    purchase.purchase_price,
+    purchase.trade_in_actual_value,
+  );
   await params.appendLedger({
     vehicleId,
     entryType: VehicleLedgerEntryType.PURCHASE,
-    amount: purchase.purchase_price,
+    amount: value.taxPrice,
     vehiclePurchaseId: purchase.id,
   });
+  if (value.excess.gt(0)) {
+    await params.appendLedger({
+      vehicleId,
+      entryType: VehicleLedgerEntryType.ADJUSTMENT,
+      amount: value.excess,
+      vehiclePurchaseId: purchase.id,
+    });
+  }
   return linkPurchaseToVehicleHelper({
     tx: params.tx,
     tenantId: params.tenantId,

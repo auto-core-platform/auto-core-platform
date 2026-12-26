@@ -453,6 +453,8 @@ export type VehicleSaleTradeInPurchase = {
   plate: string | null
   color: string | null
   purchase_price: string | number
+  /** AUT-4240: set only when an AT trade-in is worth less than the allowance. */
+  trade_in_actual_value?: string | number | null
 }
 
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
@@ -514,6 +516,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  /** AUT-4240: AT margin draft, the trade-in asks for its actual value. */
+  trade_in_actual_value_applies?: boolean
   /** AUT-4601: how the trade-in value splits between bank and buyer; null without a loan. */
   trade_in_loan?: components['schemas']['VehicleLoanSplitDto'] | null
   /** AUT-4601: the bank has not sent the papers of the sold car yet. */

@@ -53,7 +53,10 @@ describe('Vehicle sale Kaufvertrag Cloud Tasks worker (e2e)', () => {
     });
     buyerId = buyer.id;
 
-    const other = await createTestTenant(prisma, 'aut-442-kaufvertrag-worker-other');
+    const other = await createTestTenant(
+      prisma,
+      'aut-442-kaufvertrag-worker-other',
+    );
     otherTenantId = other.tenantId;
   });
 
@@ -99,7 +102,8 @@ describe('Vehicle sale Kaufvertrag Cloud Tasks worker (e2e)', () => {
         contract_concluded_at: new Date('2026-10-02T00:00:00.000Z'),
         handed_over_at: new Date('2026-10-08T00:00:00.000Z'),
         buyer_is_consumer: true,
-        gewaehrleistung_shortened_negotiated: options.shortenedNegotiated ?? false,
+        gewaehrleistung_shortened_negotiated:
+          options.shortenedNegotiated ?? false,
         gewaehrleistung_ends_on: options.endsOn,
         presumption_ends_on: new Date('2027-10-08T00:00:00.000Z'),
         gewaehrleistung_rule_version: 'at-used-vehicle-vgg-2026-10-v2',
@@ -108,13 +112,17 @@ describe('Vehicle sale Kaufvertrag Cloud Tasks worker (e2e)', () => {
     return sale.id;
   }
 
-  function signedTask(overrides: Partial<{ kind: string; resourceId: string; tenantId: string }>) {
+  function signedTask(
+    overrides: Partial<{ kind: string; resourceId: string; tenantId: string }>,
+  ) {
     return signPdfTaskPayload(
       {
         kind: 'vehicle-sale-kaufvertrag',
         resourceId: overrides.resourceId ?? '',
         tenantId: overrides.tenantId ?? tenantId,
-        ...(overrides.kind ? { kind: overrides.kind as 'vehicle-sale-kaufvertrag' } : {}),
+        ...(overrides.kind
+          ? { kind: overrides.kind as 'vehicle-sale-kaufvertrag' }
+          : {}),
       },
       WORKER_SECRET,
     );
@@ -133,7 +141,10 @@ describe('Vehicle sale Kaufvertrag Cloud Tasks worker (e2e)', () => {
       .send(signedTask({ resourceId: saleId }))
       .expect(204);
 
-    const stored = await createTenantAwarePrisma(prisma, tenantId).vehicleSale.findFirstOrThrow({
+    const stored = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).vehicleSale.findFirstOrThrow({
       where: { id: saleId },
       select: { kaufvertrag_archive_key: true },
     });
@@ -197,7 +208,10 @@ describe('Vehicle sale Kaufvertrag Cloud Tasks worker (e2e)', () => {
       .send(signedTask({ resourceId: saleId }))
       .expect(204);
 
-    const stored = await createTenantAwarePrisma(prisma, tenantId).vehicleSale.findFirstOrThrow({
+    const stored = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).vehicleSale.findFirstOrThrow({
       where: { id: saleId },
       select: {
         kaufvertrag_archive_key: true,
@@ -225,7 +239,10 @@ describe('Vehicle sale Kaufvertrag Cloud Tasks worker (e2e)', () => {
       .send(signedTask({ resourceId: saleId, tenantId: otherTenantId }))
       .expect(204);
 
-    const stored = await createTenantAwarePrisma(prisma, tenantId).vehicleSale.findFirstOrThrow({
+    const stored = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).vehicleSale.findFirstOrThrow({
       where: { id: saleId },
       select: { kaufvertrag_archive_key: true },
     });

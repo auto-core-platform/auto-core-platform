@@ -13,7 +13,11 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
   const auth = () => `Bearer ${suite.authToken}`;
 
   /** Sells a stock car for 12000 with a 5000 trade-in, optionally books the trade-in in, credits in full. */
-  async function soldAndCredited(tag: string, receiveTradeIn: boolean) {
+  async function soldAndCredited(
+    tag: string,
+    receiveTradeIn: boolean,
+    actualValue?: number,
+  ) {
     const stock = await suite.createAndReceive({
       vin: vin(`S${tag}`),
       sellerType: 'VENDOR',
@@ -39,6 +43,7 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
         model: 'Octavia',
         year: 2016,
         allowance: 5000,
+        actual_value: actualValue,
       })
       .expect(200);
     const purchaseId = tradeIn.body.trade_in_purchase.id as string;
@@ -56,6 +61,13 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
     await creditInvoiceInFull(suite, invoiceId);
     return { saleId, vehicleId, purchaseId, invoiceId };
   }
+
+  const ledgerTotal = async (purchaseId: string) =>
+    (
+      await suite.prisma.vehicleLedgerEntry.findMany({
+        where: { vehicle_purchase_id: purchaseId },
+      })
+    ).reduce((sum, row) => sum + Number(row.amount), 0);
 
   const status = async (saleId: string) =>
     (
@@ -106,6 +118,15 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
       where: { id: before.vehicle_id! },
     });
     expect(tradeInCar.stock_status).toBe('IN_STOCK');
+  });
+
+  it('AUT-4240: a returned car with an actual value takes back purchase price and excess', async () => {
+    const sold = await soldAndCredited('ACT01', true, 4000);
+    expect(await ledgerTotal(sold.purchaseId)).toBeCloseTo(5000, 2);
+
+    await takeBack(sold.saleId, { trade_in: 'RETURN' }).expect(201);
+
+    expect(await ledgerTotal(sold.purchaseId)).toBeCloseTo(0, 2);
   });
 
   it('returns a booked-in car: purchase cancelled, owner set back, nothing owed for it', async () => {

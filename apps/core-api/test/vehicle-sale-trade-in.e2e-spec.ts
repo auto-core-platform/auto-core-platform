@@ -259,6 +259,103 @@ describe('Vehicle sale trade-in (e2e)', () => {
     ).toBe(true);
   });
 
+  async function swapAndSellBoth(tag: string, actualValue: number | undefined) {
+    const vehicleId = await receiveStockVehicle(soldVin(tag), 15000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+    const set = await putTradeIn(saleId, {
+      allowance: 5000,
+      actual_value: actualValue,
+      vin: `TRDAUT4240${tag.padStart(7, '0')}`,
+    }).expect(200);
+    const sale = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${saleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    const received = await request(app.getHttpServer())
+      .post(`/api/vehicle-purchases/${set.body.trade_in_purchase.id}/receive`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    const tradeInVehicleId = received.body.vehicle_id as string;
+    const resaleId = await createDraftSale(tradeInVehicleId, 6000);
+    const resaleDraft = await request(app.getHttpServer())
+      .get(`/api/vehicle-sales/${resaleId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    const resale = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${resaleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    const offset = await prisma.payment.findFirstOrThrow({
+      where: { invoice_id: sale.body.invoice.id },
+      select: { amount: true },
+    });
+    return {
+      set: set.body,
+      invoice: sale.body.invoice,
+      offset: offset.amount.toFixed(2),
+      resaleDraft: resaleDraft.body,
+      resaleInvoice: resale.body.invoice,
+    };
+  }
+
+  it('AUT-4240: AT taxes the swap at the actual value of the trade-in', async () => {
+    const result = await swapAndSellBoth('4001', 4000);
+
+    expect(result.set.trade_in_actual_value_applies).toBe(true);
+    // (19000 - 15000) / 6, while the buyer is billed and credited as agreed.
+    expect(Number(result.set.margin_vat_preview)).toBeCloseTo(666.67, 2);
+    expect(Number(result.set.amount_due_preview)).toBe(15000);
+    expect(Number(result.invoice.total_gross)).toBe(20000);
+    expect(Number(result.invoice.total_tax)).toBeCloseTo(666.67, 2);
+    expect(result.offset).toBe('5000.00');
+    // The trade-in costs 5000, of which 4000 is the purchase price for the margin VAT.
+    expect(Number(result.resaleDraft.purchase_price_preview)).toBe(4000);
+    expect(Number(result.resaleDraft.cost_basis_preview)).toBe(5000);
+    expect(Number(result.resaleInvoice.total_tax)).toBeCloseTo(333.33, 2);
+  });
+
+  it('AUT-4240: AT keeps the agreed amount when the actual value equals it', async () => {
+    const result = await swapAndSellBoth('4002', 5000);
+
+    expect(result.set.trade_in_purchase.trade_in_actual_value).toBeNull();
+    expect(Number(result.invoice.total_tax)).toBeCloseTo(833.33, 2);
+    expect(Number(result.resaleDraft.purchase_price_preview)).toBe(5000);
+    expect(Number(result.resaleInvoice.total_tax)).toBeCloseTo(166.67, 2);
+  });
+
+  it('AUT-4240: DE ignores an actual value and uses the agreed amount', async () => {
+    const setCountry = (country_iso: 'AT' | 'DE') =>
+      prisma.legalEntity.updateMany({
+        where: { tenant_id: tenantId },
+        data: { country_iso },
+      });
+    await setCountry('DE');
+    try {
+      const result = await swapAndSellBoth('4003', 4000);
+
+      expect(result.set.trade_in_actual_value_applies).toBe(false);
+      expect(result.set.trade_in_purchase.trade_in_actual_value).toBeNull();
+      // 19 % contained in 20000 - 15000, and in 6000 - 5000.
+      expect(Number(result.invoice.total_tax)).toBeCloseTo(798.32, 2);
+      expect(Number(result.resaleDraft.purchase_price_preview)).toBe(5000);
+      expect(Number(result.resaleInvoice.total_tax)).toBeCloseTo(159.66, 2);
+    } finally {
+      await setCountry('AT');
+    }
+  });
+
+  it('AUT-4240: rejects an actual value above the allowance with its error code', async () => {
+    const vehicleId = await receiveStockVehicle(soldVin('4004'), 15000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+
+    const res = await putTradeIn(saleId, {
+      allowance: 5000,
+      actual_value: 5001,
+      vin: 'TRDAUT42400004004',
+    }).expect(422);
+    expect(res.body.code).toBe('VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID');
+  });
+
   it('AUT-3583: marks the invoice paid when the trade-in covers the whole price', async () => {
     const vehicleId = await receiveStockVehicle(soldVin('0011'), 10000);
     const saleId = await createDraftSale(vehicleId, 20000);

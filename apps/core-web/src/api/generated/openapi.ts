@@ -25619,6 +25619,8 @@ export interface components {
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
             allowance: number;
+            /** @description AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE. */
+            actual_value?: number;
             /** @description VIN of the trade-in vehicle (17 characters). */
             vin: string;
             make: string;

@@ -715,6 +715,11 @@
     "de": "Zuerst die Inzahlungnahme entfernen.",
     "public": true
   },
+  "VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID": {
+    "en": "The actual value cannot exceed the agreed amount.",
+    "de": "Der tatsächliche Wert darf den vereinbarten Betrag nicht übersteigen.",
+    "public": true
+  },
   "VEHICLE_TRADE_IN_CAR_SOLD": {
     "en": "The traded-in car is already sold. Book the difference by hand.",
     "de": "Der Gebrauchte ist bereits verkauft. Differenz bitte von Hand buchen.",

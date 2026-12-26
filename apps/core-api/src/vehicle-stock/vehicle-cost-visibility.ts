@@ -125,13 +125,19 @@ const SNAPSHOT_MARGIN_KEYS: ReadonlySet<string> = new Set([
   'margin_tax',
 ]);
 
+/** AUT-4240: the actual value of a trade-in reads like the purchase price. */
+const PURCHASE_PRICE_KEYS: ReadonlySet<string> = new Set([
+  'purchase_price',
+  'trade_in_actual_value',
+]);
+
 /** `purchase_price` is the vehicle purchase price, except on `trade_in_purchase` (the allowance) and allowed drafts. */
 function isRawCost(keepDraftPrice: boolean): KeyRule {
   return (key, owner, ownerKey) => {
     if (ownerKey === 'margin' && SNAPSHOT_MARGIN_KEYS.has(key)) return true;
     // AUT-4544: the expected price of a vehicle order is for whoever records purchases, too.
     if (key === 'expected_purchase_price_net') return !keepDraftPrice;
-    if (key !== 'purchase_price') {
+    if (!PURCHASE_PRICE_KEYS.has(key)) {
       return EINSTAND_KEYS.has(key) || LABOR_RATE_KEYS.has(key);
     }
     if (ownerKey === 'trade_in_purchase') return false;
@@ -166,7 +172,7 @@ export function omitVehicleCost<T>(value: T): T {
     value,
     (key, _owner, ownerKey) =>
       COST_KEYS.has(key) ||
-      (ownerKey === 'purchases' && key === 'purchase_price'),
+      (ownerKey === 'purchases' && PURCHASE_PRICE_KEYS.has(key)),
   ) as T;
 }
 

@@ -159,7 +159,7 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     `${prefix}4602${String(++serial).padStart(17 - prefix.length - 4, '0')}`;
 
   /** A 20,000 sale with an 8,000 trade-in that was agreed at 60,000 km. */
-  async function draftWithTradeIn() {
+  async function draftWithTradeIn(actualValue?: number) {
     const purchase = await post('/vehicle-purchases', {
       seller_type: 'VENDOR',
       vendor_id: vendorId,
@@ -181,6 +181,7 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     const saleId = sale.body.id as string;
     const tradeIn = await put(`/vehicle-sales/${saleId}/trade-in`, {
       allowance: 8000,
+      actual_value: actualValue,
       vin: nextVin('TRDNB0'),
       make: 'Skoda',
       model: 'Octavia',
@@ -409,6 +410,61 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     });
     expect(vehicle.mileage).toBe(72000);
     expect(vehicle.stock_cost_basis?.toFixed(2)).toBe('6800.00');
+  });
+
+  it('AUT-4240: AT lowers the purchase price for the margin VAT only below the actual value', async () => {
+    const setCountry = (country_iso: 'AT' | 'DE') =>
+      prisma.legalEntity.update({
+        where: { id: entityId },
+        data: { country_iso },
+      });
+    await setCountry('AT');
+    try {
+      const draft = await draftWithTradeIn(6000);
+      await post(`/vehicle-sales/${draft.saleId}/finalize`).expect(201);
+      await post(`/vehicle-purchases/${draft.purchaseId}/receive`).expect(201);
+      const booked = async () => {
+        const rows = await prisma.vehicleLedgerEntry.findMany({
+          where: { vehicle_purchase_id: draft.purchaseId },
+        });
+        const car = await prisma.vehiclePurchase.findFirstOrThrow({
+          where: { id: draft.purchaseId },
+          include: { vehicle: true },
+        });
+        const sum = (type: string) =>
+          rows
+            .filter((row) => row.entry_type === type)
+            .reduce((total, row) => total + Number(row.amount), 0);
+        return {
+          purchasePrice: sum('PURCHASE'),
+          excess: sum('ADJUSTMENT'),
+          stockCost: Number(car.vehicle!.stock_cost_basis),
+        };
+      };
+      const agree = async (value: number) => {
+        const proposed = await propose(draft.saleId, value).expect(201);
+        await sign(draft.saleId, proposed.body.revaluations[0].id).expect(201);
+        return booked();
+      };
+
+      expect(await booked()).toEqual({
+        purchasePrice: 6000,
+        excess: 2000,
+        stockCost: 8000,
+      });
+      expect(await agree(7000)).toEqual({
+        purchasePrice: 6000,
+        excess: 1000,
+        stockCost: 7000,
+      });
+      expect(await agree(5000)).toEqual({
+        purchasePrice: 5000,
+        excess: 0,
+        stockCost: 5000,
+      });
+    } finally {
+      await setCountry('DE');
+    }
   });
 
   it('refuses a higher value', async () => {

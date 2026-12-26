@@ -365,12 +365,14 @@ describe('Vehicle sale accessories and internal order (e2e)', () => {
     expect(asked.body.code).toBe(
       'VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED',
     );
-    await call('delete', `${url(added.lines[1].id)}?internal_order=remove`).expect(
-      200,
-    );
-    await call('delete', `${url(added.lines[2].id)}?internal_order=keep`).expect(
-      200,
-    );
+    await call(
+      'delete',
+      `${url(added.lines[1].id)}?internal_order=remove`,
+    ).expect(200);
+    await call(
+      'delete',
+      `${url(added.lines[2].id)}?internal_order=keep`,
+    ).expect(200);
 
     expect(await reserved(removed.id)).toEqual({ reserved: 0, free: 1 });
     expect(await reserved(kept.id)).toEqual({ reserved: 1, free: 0 });

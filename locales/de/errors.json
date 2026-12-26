@@ -1591,6 +1591,7 @@
     "VEHICLE_STALE_PROPOSAL": "Die Fahrzeugdaten wurden seit der Erstellung dieses Vorschlags geändert. Bitte neu laden und erneut vorschlagen.",
     "VEHICLE_STOCK_ACCOUNT_MISSING": "Das Fahrzeugbestandskonto fehlt im Exportprofil.",
     "VEHICLE_STOCK_PURCHASE_REQUIRED": "Ausstattung kann nur für ein Fahrzeug mit erfasstem Bestandseinkauf gespeichert werden.",
+    "VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID": "Der tatsächliche Wert darf den vereinbarten Betrag nicht übersteigen.",
     "VEHICLE_TRADE_IN_CAR_SOLD": "Der Gebrauchte ist bereits verkauft. Differenz bitte von Hand buchen.",
     "VEHICLE_TRADE_IN_FILE_UNSUPPORTED": "Bitte ein JPG- oder PNG-Foto oder ein unterschriebenes PDF verwenden.",
     "VEHICLE_TRADE_IN_PROPOSAL_STALE": "Die Inzahlungnahme wurde inzwischen geändert. Bitte neu laden.",
