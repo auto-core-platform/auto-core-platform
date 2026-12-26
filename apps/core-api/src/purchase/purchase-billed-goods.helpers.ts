@@ -76,6 +76,7 @@ export type LineDifferenceUpdate = {
     shortage_quantity: Decimal;
     shortage_choice: PurchaseShortageChoice | null;
     price_choice: PurchasePriceChoice | null;
+    complaint_quantity: Decimal;
     expected_credit: Decimal;
   };
 };
@@ -200,6 +201,7 @@ function lineUpdate(
       shortage_quantity: shortage,
       shortage_choice: shortage.gt(0) ? (choice.shortageChoice ?? null) : null,
       price_choice: excess.gt(0) ? (choice.priceChoice ?? null) : null,
+      complaint_quantity: complained,
       expected_credit: gross(
         complained.times(line.unit_price).plus(priceNet),
         line.tax_rate,

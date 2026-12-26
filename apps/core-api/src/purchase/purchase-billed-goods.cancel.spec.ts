@@ -5,7 +5,7 @@ import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
 const d = (value: number) => new Prisma.Decimal(value);
 
 /** Two posted bill lines wait for 4 pieces each; 2 of the 10 billed pieces arrived. */
-function waiting() {
+function waiting(complained: Record<string, number> = {}) {
   const purchase_order_item = {
     id: 'item',
     quantity_received: d(2),
@@ -15,6 +15,7 @@ function waiting() {
     id,
     purchase_order_item_id: 'item',
     shortage_quantity: d(4),
+    complaint_quantity: d(complained[id] ?? 0),
     unit_price: d(10),
     tax_rate: d(20),
     purchase_order_item,
@@ -62,6 +63,23 @@ describe('cancelling billed goods (AUT-4594)', () => {
 
     expect(credited(updateMany)).toEqual([
       ['new', '48'],
+      ['old', '12'],
+    ]);
+  });
+
+  it('counts an earlier partial complaint and complains only about the rest', async () => {
+    const { tx, updateMany } = waiting({ new: 1 });
+
+    await complainAboutCancelledGoods(
+      tx,
+      't',
+      [{ itemId: 'item', stillExpected: 3 }],
+      true,
+    );
+
+    // 8 billed and missing, 3 still expected, 1 already complained about: 4 more.
+    expect(credited(updateMany)).toEqual([
+      ['new', '36'],
       ['old', '12'],
     ]);
   });

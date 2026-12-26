@@ -72,7 +72,10 @@ describe('billed goods (AUT-4594)', () => {
   });
 
   it('does not count what another bill already billed as delivered', () => {
-    const [difference] = findBillDifferences([line('a', 4)], items(item(6, 10)));
+    const [difference] = findBillDifferences(
+      [line('a', 4)],
+      items(item(6, 10)),
+    );
 
     expect(difference.shortageQuantity.toString()).toBe('4');
   });

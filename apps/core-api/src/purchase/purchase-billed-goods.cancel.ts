@@ -25,7 +25,10 @@ async function loadWaitingLines(
     where: {
       tenant_id: tenantId,
       purchase_order_item_id: { in: itemIds },
-      shortage_choice: PurchaseShortageChoice.GOODS_FOLLOW,
+      OR: [
+        { shortage_choice: PurchaseShortageChoice.GOODS_FOLLOW },
+        { complaint_quantity: { gt: 0 } },
+      ],
       purchase_invoice: {
         status: { in: BILLED_STATUSES },
         reversals: { none: {} },
@@ -42,25 +45,35 @@ async function loadWaitingLines(
 
 type WaitingLine = Awaited<ReturnType<typeof loadWaitingLines>>[number];
 
-/** How much of each waiting line's goods will never come, newest bill first. */
-function cancelledPerLine(
+/** Billed quantity of each order line that will never come and is not complained about yet. */
+function goneByItem(
   lines: WaitingLine[],
   changes: readonly CancelledGoods[],
-): Array<{ line: WaitingLine; quantity: Decimal }> {
+): Map<string, Decimal> {
   const gone = new Map<string, Decimal>();
   for (const line of lines) {
     const item = line.purchase_order_item;
     if (!item) continue;
     const change = changes.find((c) => c.itemId === item.id);
-    gone.set(
-      item.id,
-      Decimal.max(billedNotReceived(item).minus(change?.stillExpected ?? 0), 0),
-    );
+    const open =
+      gone.get(item.id) ??
+      billedNotReceived(item).minus(change?.stillExpected ?? 0);
+    gone.set(item.id, open.minus(line.complaint_quantity));
   }
+  return gone;
+}
+
+/** How much of each waiting line's goods will never come, newest bill first. */
+function cancelledPerLine(
+  lines: WaitingLine[],
+  changes: readonly CancelledGoods[],
+): Array<{ line: WaitingLine; quantity: Decimal }> {
+  const gone = goneByItem(lines, changes);
   return lines.flatMap((line) => {
     const itemId = line.purchase_order_item_id ?? '';
     const open = gone.get(itemId) ?? new Decimal(0);
-    const quantity = Decimal.min(open, line.shortage_quantity);
+    const waiting = line.shortage_quantity.minus(line.complaint_quantity);
+    const quantity = Decimal.min(open, waiting);
     if (quantity.lte(0)) return [];
     gone.set(itemId, open.minus(quantity));
     return [{ line, quantity }];
@@ -74,10 +87,15 @@ async function openComplaint(
 ): Promise<void> {
   const net = quantity.times(line.unit_price).toDecimalPlaces(2);
   const tax = net.times(line.tax_rate).div(100).toDecimalPlaces(2);
+  const complained = line.complaint_quantity.plus(quantity);
   await tx.purchaseInvoiceLine.updateMany({
     where: { id: line.id, tenant_id: tenantId },
     data: {
-      shortage_choice: PurchaseShortageChoice.COMPLAINT,
+      // The line keeps waiting while a part of its goods can still follow.
+      ...(complained.gte(line.shortage_quantity)
+        ? { shortage_choice: PurchaseShortageChoice.COMPLAINT }
+        : {}),
+      complaint_quantity: complained,
       expected_credit: { increment: net.plus(tax) },
     },
   });

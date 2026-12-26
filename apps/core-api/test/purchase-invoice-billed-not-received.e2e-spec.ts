@@ -49,10 +49,9 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
   const auth = (req: request.Test) =>
     req.set('Authorization', `Bearer ${token}`);
 
-  /** A sent order over 10 filters at 10.00. */
-  async function orderTenFilters() {
+  const catalogItem = () => {
     sequence += 1;
-    const item = await prisma.catalogItem.create({
+    return prisma.catalogItem.create({
       data: {
         tenant_id: tenantId,
         sku: `FILTER-${sequence}`,
@@ -61,10 +60,23 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
         retail_price: 20,
       },
     });
+  };
+
+  /** A sent order over 10 filters at 10.00, optionally with a second line. */
+  async function orderTenFilters(secondLine = false) {
+    const item = await catalogItem();
+    const other = secondLine ? [await catalogItem()] : [];
     const order = await auth(api().post('/api/purchase-orders'))
       .send({
         vendorId,
-        items: [{ catalogItemId: item.id, quantity: 10, unitCost: 10 }],
+        items: [
+          { catalogItemId: item.id, quantity: 10, unitCost: 10 },
+          ...other.map(({ id }) => ({
+            catalogItemId: id,
+            quantity: 1,
+            unitCost: 10,
+          })),
+        ],
       })
       .expect(201);
     await auth(
@@ -72,7 +84,9 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     ).expect(200);
     return {
       orderId: order.body.id as string,
-      itemId: order.body.items[0].id as string,
+      itemId: (
+        order.body.items as Array<{ id: string; catalog_item_id: string }>
+      ).find((row) => row.catalog_item_id === item.id)!.id,
       catalogItemId: item.id,
     };
   }
@@ -107,7 +121,8 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     auth(api().patch(`/api/purchase-invoices/${billId}/post`)).send(body);
 
   const readBill = async (billId: string) =>
-    (await auth(api().get(`/api/purchase-invoices/${billId}`)).expect(200)).body;
+    (await auth(api().get(`/api/purchase-invoices/${billId}`)).expect(200))
+      .body;
 
   const unbilled = async (itemId: string) => {
     const response = await auth(
@@ -275,6 +290,33 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     const bill = await readBill(billId);
     expect(bill.lines[0].shortage_choice).toBe('COMPLAINT');
     expect(bill.expected_credit_open).toBe('48.00');
+  });
+
+  it('WHEN an order line with billed, missing goods is reduced or removed THEN a complaint must be chosen', async () => {
+    // A sent order keeps at least one line.
+    const { orderId, itemId } = await orderTenFilters(true);
+    const billId = await draftBill(itemId, 10);
+    await post(billId, {
+      differences: [
+        { purchaseOrderItemId: itemId, shortageChoice: 'GOODS_FOLLOW' },
+      ],
+    }).expect(200);
+    const line = `/api/purchase-orders/${orderId}/items/${itemId}`;
+
+    const reduced = await auth(api().patch(line))
+      .send({ quantity: 6 })
+      .expect(409);
+    expect(reduced.body.code).toBe('PURCHASE_ORDER_BILLED_NOT_RECEIVED');
+    await auth(api().patch(line))
+      .send({ quantity: 6, complaintForBilledGoods: true })
+      .expect(200);
+    expect((await readBill(billId)).expected_credit_open).toBe('48.00');
+
+    await auth(api().delete(line)).expect(409);
+    await auth(api().delete(`${line}?complaintForBilledGoods=true`)).expect(
+      200,
+    );
+    expect((await readBill(billId)).expected_credit_open).toBe('120.00');
   });
 
   it('WHEN a draft of a cancelled order is posted THEN "goods follow" is refused', async () => {

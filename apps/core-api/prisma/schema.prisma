@@ -6105,6 +6105,8 @@ model PurchaseInvoiceLine {
   shortage_quantity Decimal                 @default(0) @db.Decimal(10, 3)
   shortage_choice   PurchaseShortageChoice?
   price_choice      PurchasePriceChoice?
+  /// Part of the shortage already complained about: at posting, or later when the order line was cut.
+  complaint_quantity Decimal                @default(0) @db.Decimal(10, 3)
   /// Gross amount the supplier still owes as a credit note after a complaint; 0 = none.
   expected_credit   Decimal                 @default(0) @db.Decimal(10, 2)
 
