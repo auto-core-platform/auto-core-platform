@@ -33,18 +33,15 @@ function BlockState({ block }: { block: DunningBlock }) {
   )
 }
 
-function DunningCard({ subject }: { subject: DunningSubject }) {
+/** Set and remove of the block: the dialog state, the request, and the Cmd+K entry of the one that applies. */
+function useBlockActions(subject: DunningSubject, blocked: boolean) {
   const { t } = useTranslation('finance')
-  useEffect(() => {
-    void ensureNamespaceLoaded('finance')
-  }, [])
   const access = useAccess()
-  const block = useDunningBlock(subject, true)
   const save = useSaveDunningBlock(subject)
   const [editing, setEditing] = useState(false)
   const actions = useMemo(() => createDunningActions(t), [t])
-  const blocked = block.data?.blocked === true
-  const definitions = useMemo(() => [blocked ? actions.clearBlock : actions.setBlock], [actions, blocked])
+  const action = blocked ? actions.clearBlock : actions.setBlock
+  const definitions = useMemo(() => [action], [action])
 
   const clear = async () => {
     try {
@@ -60,35 +57,50 @@ function DunningCard({ subject }: { subject: DunningSubject }) {
   const record = useMemo(() => ({}), [])
   usePublishPageActions(definitions, record, context, access)
 
+  return {
+    button: { action, record, runContext: context, access, loading: save.isPending },
+    editing,
+    close: () => setEditing(false),
+  }
+}
+
+/** The block of the record with its set or remove button. */
+function BlockControl({ subject }: { subject: DunningSubject }) {
+  const { t } = useTranslation('finance')
+  const block = useDunningBlock(subject, true)
+  const { button, editing, close } = useBlockActions(subject, block.data?.blocked === true)
+
+  if (block.isPending) return <Skeleton className='h-5 w-40' />
+  if (block.isError) {
+    return (
+      <p role='alert' className='text-sm'>
+        {getErrorMessage(block.error, t('dunning.block.loadFailed'))}
+      </p>
+    )
+  }
+  return (
+    <div className='flex flex-wrap items-center justify-between gap-2'>
+      <BlockState block={block.data} />
+      <RegistryActionButton className='min-h-11' variant='outline' {...button} />
+      {editing ? <BlockDialog subject={subject} onClose={close} /> : null}
+    </div>
+  )
+}
+
+function DunningCard({ subject }: { subject: DunningSubject }) {
+  const { t } = useTranslation('finance')
+  useEffect(() => {
+    void ensureNamespaceLoaded('finance')
+  }, [])
   return (
     <Card data-testid='dunning-card'>
       <CardHeader>
         <CardTitle>{t('dunning.history')}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-4'>
-        {block.isPending ? <Skeleton className='h-5 w-40' /> : null}
-        {block.isError ? (
-          <p role='alert' className='text-sm'>
-            {getErrorMessage(block.error, t('dunning.block.loadFailed'))}
-          </p>
-        ) : null}
-        {block.data ? (
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <BlockState block={block.data} />
-            <RegistryActionButton
-              className='min-h-11'
-              variant='outline'
-              action={blocked ? actions.clearBlock : actions.setBlock}
-              record={record}
-              runContext={context}
-              access={access}
-              loading={save.isPending}
-            />
-          </div>
-        ) : null}
+        <BlockControl subject={subject} />
         <DunningNoticeList subject={subject} />
       </CardContent>
-      {editing ? <BlockDialog subject={subject} onClose={() => setEditing(false)} /> : null}
     </Card>
   )
 }

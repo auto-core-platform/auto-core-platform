@@ -405,7 +405,7 @@ export function FinanceSettingsTab({
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
                 {canEdit ? <CustomerPaymentDefaultSettings /> : null}
-                {canEdit ? <DunningSettingsCard /> : null}
+                <DunningSettingsCard canEdit={canEdit} />
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">

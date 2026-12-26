@@ -15,7 +15,11 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { DunningLevelsForm } from './dunning-levels-form'
 
 /** Owner/Admin: switches dunning on for the business and sets its levels and fees. */
-export function DunningSettingsCard() {
+export function DunningSettingsCard({ canEdit }: { canEdit: boolean }) {
+  return canEdit ? <DunningSettings /> : null
+}
+
+function DunningSettings() {
   const { t } = useTranslation('finance')
   useEffect(() => {
     void ensureNamespaceLoaded('finance')

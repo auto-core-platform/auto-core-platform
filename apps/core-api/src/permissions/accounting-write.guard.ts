@@ -18,8 +18,15 @@ const MEMBER_GRANTED_OPERATIONS: ReadonlySet<string> = new Set([
   'DunningNoticePdfController.generate',
 ]);
 
-function mayWrite(key: string, operation: OperationEntry): boolean {
-  return MEMBER_GRANTED_OPERATIONS.has(key) || isAccountingAdmitted(operation);
+/** A route without a table entry is denied. */
+function mayWrite(key: string): boolean {
+  if (!Object.hasOwn(OPERATION_TABLE, key)) {
+    return false;
+  }
+  return (
+    MEMBER_GRANTED_OPERATIONS.has(key) ||
+    isAccountingAdmitted(OPERATION_TABLE[key])
+  );
 }
 
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -62,10 +69,7 @@ export class AccountingWriteGuard implements CanActivate {
       return true;
     }
     const key = `${context.getClass().name}.${context.getHandler().name}`;
-    const operation = Object.hasOwn(OPERATION_TABLE, key)
-      ? OPERATION_TABLE[key]
-      : undefined;
-    if (!operation || !mayWrite(key, operation)) {
+    if (!mayWrite(key)) {
       throw forbiddenPermission();
     }
     return true;
