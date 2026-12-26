@@ -665,7 +665,8 @@ export async function loadAndValidateSeller(
   tx: Prisma.TransactionClient,
   tenantId: string,
   legalEntityId: string,
-  customer?: Pick<Customer, 'payment_terms_days'>,
+  customer?: Pick<Customer, 'payment_terms_days'> &
+    Partial<Pick<Customer, 'payment_mode'>>,
 ): Promise<LegalEntity> {
   const seller = await tx.legalEntity.findFirst({
     where: {
@@ -914,6 +915,7 @@ export async function resolveInvoiceLineAllocations(
     taxReason: string | null;
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
+    lineDiscountGross: Prisma.Decimal | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
   }>
@@ -950,6 +952,7 @@ export async function resolveInvoiceLineAllocations(
       taxReason: item.tax_reason,
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
+      lineDiscountGross: item.line_discount_gross,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
     };
