@@ -20,6 +20,18 @@ description: "Bestellung versenden, Teile am richtigen Lagerort empfangen und nu
   </Step>
 </Steps>
 
+## Ware ohne Bestellung
+
+Teil beim Großhändler abgeholt, nur ein Lieferschein in der Hand: **Ware ohne Bestellung** (in den Bestellungen oder am offenen Werkstattauftrag). Felder: **Lieferant**, **Lieferschein-Nr.**, **Lieferdatum**, optional **Werkstattauftrag**, je Teil **Menge** und **EK netto (falls bekannt)**. **Ware buchen** legt eine Bestellung an, sendet und empfängt sie in einem Schritt; sie trägt **Ohne Bestellung**. Mit Werkstattauftrag ist das Teil dafür reserviert. Der Auftrag braucht dafür mindestens eine Arbeitsposition.
+
+- Steckt das Teil in einer offenen Bestellung dieses Lieferanten, fragt ACP vor dem Buchen: dort empfangen oder **Neue Bestellung**.
+- Wurde die Lieferschein-Nr. des Lieferanten schon gebucht, kommt eine Warnung.
+- Ohne Preis gilt der Einkaufspreis als **geschätzt**, bis die Eingangsrechnung ihn setzt.
+- Die Eingangsrechnung zeigt beim Lieferanten die Lieferschein-Nr. und findet den Empfang auch über die Suche.
+- Storno wie bei jedem Wareneingang.
+
+Gefundene Teile und Anfangsbestand buchen Sie weiter als manuellen Wareneingang im Lager.
+
 ## Bestelldatei für das Portal des Herstellers
 
 Am Lieferanten legen Sie im Reiter **Bestellweg** fest, wie bestellt wird: **Per E-Mail**, **Bestelldatei** oder **Von Hand im Portal**. Eine Einstellung je Marke gilt vor dem **Standard (alle Marken)**. Das Dateiformat (CSV oder feste Breite) richten Inhaber, Admin oder Verkauf selbst ein und prüfen es mit **Vorschau** an einer echten Bestellung.

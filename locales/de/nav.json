@@ -330,6 +330,10 @@
       "tyreSearch": {
         "label": "Reifensatz suchen",
         "description": "Kennzeichen, Fach oder TS-Nummer"
+      },
+      "receiveWithoutOrder": {
+        "label": "Ware ohne Bestellung",
+        "description": "Lieferschein direkt buchen"
       }
     }
   },
@@ -362,7 +366,8 @@
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub",
     "mechanicTimes": "Meine Zeiten",
-    "workshopLoanerWhoHad": "Wer hatte den Wagen?"
+    "workshopLoanerWhoHad": "Wer hatte den Wagen?",
+    "purchaseOrderWithoutOrder": "Ware ohne Bestellung"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

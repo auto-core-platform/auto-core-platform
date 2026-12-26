@@ -148,6 +148,8 @@ describe('groupReceiptSummaries', () => {
         quantityPending: 2,
         lastUnitCost: 10,
         unit: 'pcs',
+        priceEstimated: false,
+        deliveryNoteNumbers: [],
       },
       {
         purchaseOrderItemId: 'poi-1',
@@ -160,6 +162,8 @@ describe('groupReceiptSummaries', () => {
         quantityPending: 1,
         lastUnitCost: 5,
         unit: 'l',
+        priceEstimated: false,
+        deliveryNoteNumbers: [],
       },
       {
         purchaseOrderItemId: 'poi-3',
@@ -172,6 +176,8 @@ describe('groupReceiptSummaries', () => {
         quantityPending: 2,
         lastUnitCost: 4,
         unit: 'pcs',
+        priceEstimated: false,
+        deliveryNoteNumbers: [],
       },
     ]
 
@@ -183,6 +189,8 @@ describe('groupReceiptSummaries', () => {
         pendingQuantity: 3,
         pendingAmount: 13,
         units: ['l', 'pcs'],
+        deliveryNoteNumbers: [],
+        priceEstimated: false,
       },
       {
         id: 'po-b',
@@ -191,6 +199,8 @@ describe('groupReceiptSummaries', () => {
         pendingQuantity: 2,
         pendingAmount: 20,
         units: ['pcs'],
+        deliveryNoteNumbers: [],
+        priceEstimated: false,
       },
     ])
   })

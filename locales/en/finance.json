@@ -979,6 +979,43 @@
       "failed": "Could not save the delivery date",
       "filterOverdue": "Overdue",
       "notSent": "Not sent yet"
+    },
+    "withoutOrder": {
+      "title": "Goods without an order",
+      "badge": "Without order",
+      "estimated": "estimated",
+      "vendor": "Supplier",
+      "deliveryNote": "Delivery note no.",
+      "date": "Delivery date",
+      "job": "Workshop order (optional)",
+      "jobSearch": "Number, customer or plate",
+      "noJob": "No open order found",
+      "removeJob": "Remove workshop order",
+      "addPart": "Add part",
+      "partSearch": "Name or part number",
+      "noPart": "No matching part",
+      "removePart": "Remove {{name}}",
+      "quantity": "Quantity",
+      "price": "Net cost (if known)",
+      "submit": "Book goods",
+      "booked": "Booked: {{number}}",
+      "failed": "Goods could not be booked",
+      "reason": {
+        "vendor": "Choose a supplier",
+        "deliveryNote": "Enter the delivery note number",
+        "lines": "Add a part",
+        "lineValues": "Check quantity or price",
+        "warehouse": "Choose a warehouse"
+      },
+      "match": {
+        "title": "Does this belong to an order?",
+        "duplicateTitle": "Delivery note already booked?",
+        "duplicate": "This delivery note number was booked to {{number}} on {{date}}.",
+        "order": "{{number}} · open {{qty}}",
+        "forJob": "for job {{number}}",
+        "newOrder": "New order",
+        "notReserved": "Will not be reserved for the job"
+      }
     }
   },
   "purchaseBills": {
@@ -1141,7 +1178,9 @@
           "percentTooHigh": "At most 100%",
           "totalNotPositive": "Total must be greater than 0"
         }
-      }
+      },
+      "receiptDeliveryNotes": "Delivery note {{numbers}}",
+      "receiptPriceEstimated": "Estimated price – enter the billed one"
     },
     "payment": {
       "title": "Record payment",

@@ -173,12 +173,15 @@ export function addReceiptLines(
     catalogItemName: string
     quantityPending: number
     lastUnitCost: number | null
+    priceEstimated?: boolean
     unit: string
   }>,
   taxDefaults: LineTaxDefaults,
 ): BillLine[] {
   const newLinesFromReceipt = unbilledItems
     .filter((item) => item.purchaseOrderId === receiptId)
+    // An estimate is not a price of the order: the field stays empty so the bill's price is typed in.
+    .map((item) => ({ ...item, lastUnitCost: item.priceEstimated ? null : item.lastUnitCost }))
     .map((item) => ({
       tempId: generateId(),
       source: 'receipt' as const,
@@ -528,7 +531,9 @@ export function usePurchaseBillVendorData(
   const filteredReceiptSummaries = useMemo(() => {
     const query = receiptFilter.trim().toLowerCase()
     if (!query) return receiptSummaries
-    return receiptSummaries.filter((receipt) => receipt.number.toLowerCase().includes(query))
+    return receiptSummaries.filter((receipt) =>
+      [receipt.number, ...receipt.deliveryNoteNumbers].some((value) => value.toLowerCase().includes(query)),
+    )
   }, [receiptFilter, receiptSummaries])
 
   const { vendorBrandItems: filteredInventory, otherItems: otherInventory } = useMemo(
@@ -561,6 +566,7 @@ export function usePurchaseBillLines(params: {
     catalogItemName: string
     quantityPending: number
     lastUnitCost: number | null
+    priceEstimated?: boolean
     unit: string
   }>
   stagedItem: StagedBillItem | null

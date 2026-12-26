@@ -20,6 +20,18 @@ description: "Send the PO, receive parts to the right stock location, then bill 
   </Step>
 </Steps>
 
+## Goods without an order
+
+A part fetched at the wholesaler with only a delivery note: **Goods without an order** (in purchase orders or on an open workshop order). Fields: **Supplier**, **Delivery note no.**, **Delivery date**, optional **Workshop order**, and per part **Quantity** and **Net cost (if known)**. **Book goods** creates an order, sends and receives it in one step; it is marked **Without order**. With a workshop order the part is reserved for it. The workshop order needs at least one task.
+
+- If an open order of this supplier contains the part, ACP asks before booking: receive it there or **New order**.
+- A delivery note number already booked for the supplier gives a warning.
+- Without a price the cost is **estimated** until the supplier bill sets it.
+- The supplier bill shows the delivery note number and finds the receipt by it.
+- Reversal works as for any receipt.
+
+Found parts and opening stock are still booked as a manual receipt in inventory.
+
 ## Order file for the manufacturer's portal
 
 On the supplier, the **Ordering** tab sets how you order: **By e-mail**, **Order file** or **By hand in the portal**. A setting for a brand comes before the **Default (all brands)**. Owner, admin or sales set up the file format (CSV or fixed width) and check it with **Preview** on a real order.

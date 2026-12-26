@@ -24,6 +24,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'sales orders list': '/sales-orders',
   'purchase orders list': '/purchase-orders',
   'parts shortage queue': '/purchase-orders/shortages',
+  'goods without order': '/purchase-orders/without-order',
   'inventory list': '/inventory',
   'vehicle stock list': '/vehicle-stock',
   'vendors list': '/vendors',

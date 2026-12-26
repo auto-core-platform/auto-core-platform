@@ -330,6 +330,10 @@
       "tyreSearch": {
         "label": "Find a tyre set",
         "description": "Plate, bin or TS number"
+      },
+      "receiveWithoutOrder": {
+        "label": "Goods without an order",
+        "description": "Book a delivery note directly"
       }
     }
   },
@@ -362,7 +366,8 @@
     "tyrePrepare": "Prepare tyres",
     "mechanicLeave": "My leave",
     "mechanicTimes": "My times",
-    "workshopLoanerWhoHad": "Who had the car?"
+    "workshopLoanerWhoHad": "Who had the car?",
+    "purchaseOrderWithoutOrder": "Goods without an order"
   },
   "tenantContextMismatch": {
     "title": "Different dealership active",

@@ -11,6 +11,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { usePurchaseOrderDelete } from "./usePurchaseOrderDelete";
 import { PurchaseOrderMoreMenu } from "./PurchaseOrderMoreMenu";
+import { WithoutOrderBadge } from "./WithoutOrderBadge";
 import { usePurchaseOrderPdfView } from "./purchase-order-pdf-view";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
@@ -47,6 +48,7 @@ function DraftStatusCluster({ po, saveStatus }: { po: PurchaseOrder; saveStatus:
     <>
       {isDraft && <DocumentSaveIndicator status={saveStatus} />}
       <StatusBadge status={po.status} />
+      <WithoutOrderBadge withoutOrder={po.without_order} />
       {isDraft && po.items.length === 0 && (
         <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
           {t("purchaseOrders.detail.noItemsHint")}

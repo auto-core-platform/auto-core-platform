@@ -417,3 +417,21 @@ describe('purchase order send for an inactive vendor (AUT-2574)', () => {
     expect(actions.receive.isEnabled(poRecord({ status: 'SENT', vendor: { is_active: false } }))).toBe(true)
   })
 })
+
+describe('receive without order (AUT-4595)', () => {
+  const { receiveWithoutOrder } = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
+
+  it('is offered to the back office, which may order and receive', () => {
+    expect(receiveWithoutOrder.isAllowed(accessForRole('ADMIN'))).toBe(true)
+  })
+
+  it('is not offered to a mechanic', () => {
+    expect(receiveWithoutOrder.isAllowed(accessForRole('TECH'))).toBe(false)
+  })
+
+  it('opens the page', () => {
+    const navigate = vi.fn()
+    void receiveWithoutOrder.run({}, { navigate })
+    expect(navigate).toHaveBeenCalledWith('/purchase-orders/without-order')
+  })
+})
