@@ -15,6 +15,7 @@ import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/l
 import { approxLeaveDays, daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 import { buildMasterPatch, isAccountOnlyPatch, isSortOrderValid, type MasterDraft } from '@/components/hr/employee-detail-drafts'
+import { handoverFields, restoreFields, type Handover } from '@/components/hr/employee-handover'
 
 function hrT(key: string, options?: Record<string, unknown>): string {
   const t = i18n.getFixedT(i18n.language, 'hr') as (k: string, o?: Record<string, unknown>) => string
@@ -209,9 +210,6 @@ export function useEmployeeTableActions({
         name?: string
         role?: EmployeeRole
         isActive?: boolean
-        reassignOpenOrdersTo?: string | null
-        restoreOrderIds?: string[]
-        restoreFromMechanicId?: string | null
         sortOrder?: number
         motherLanguageCode?: string | null
         hiredOn?: string | null
@@ -269,13 +267,13 @@ export function useEmployeeTableActions({
 
   /** Reactivates and gives the handed-over orders back; the toast names what stayed with the new mechanic. */
   const undoDeactivation = React.useCallback(
-    async (id: string, handedOver: string[], from: string | null, fromName?: string, unlockLogin?: boolean) => {
+    async (id: string, handedOver: string[], from?: Handover, fromName?: string, unlockLogin?: boolean) => {
       try {
         const updated = await updateMutation.mutateAsync({
           id,
           data: {
             isActive: true,
-            ...(handedOver.length > 0 && { restoreOrderIds: handedOver, restoreFromMechanicId: from }),
+            ...restoreFields(handedOver, from),
             ...(unlockLogin && { unlockLogin: true }),
           },
         })
@@ -288,14 +286,14 @@ export function useEmployeeTableActions({
   )
 
   const handleDeactivate = React.useCallback(
-    async (id: string, reassignOpenOrdersTo?: string | null, reassignToName?: string, lockLogin?: boolean) => {
+    async (id: string, handover?: Handover, reassignToName?: string, lockLogin?: boolean) => {
       let handedOver: string[] = []
       try {
         const updated = await updateMutation.mutateAsync({
           id,
           data: {
             isActive: false,
-            ...(reassignOpenOrdersTo !== undefined && { reassignOpenOrdersTo }),
+            ...handoverFields(handover),
             ...(lockLogin !== undefined && { lockLogin }),
           },
         })
@@ -308,7 +306,7 @@ export function useEmployeeTableActions({
         action: {
           label: hrT('employees.toast.undo'),
           onClick: () => {
-            void undoDeactivation(id, handedOver, reassignOpenOrdersTo ?? null, reassignToName, lockLogin)
+            void undoDeactivation(id, handedOver, handover, reassignToName, lockLogin)
           },
         },
       })
@@ -440,7 +438,7 @@ export function useEmployeeTableActions({
   const [pendingMasterPatch, setPendingMasterPatch] = React.useState<ReturnType<typeof buildMasterPatch> | null>(null)
 
   const confirmDeactivate = React.useCallback(
-    async (id: string, reassignOpenOrdersTo?: string | null, reassignToName?: string, lockLogin?: boolean) => {
+    async (id: string, handover?: Handover, reassignToName?: string, lockLogin?: boolean) => {
       const rest = pendingMasterPatch
       setPendingMasterPatch(null)
       if (rest && Object.keys(rest).length > 0) {
@@ -451,7 +449,7 @@ export function useEmployeeTableActions({
         }
         setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
       }
-      const done = await handleDeactivate(id, reassignOpenOrdersTo, reassignToName, lockLogin)
+      const done = await handleDeactivate(id, handover, reassignToName, lockLogin)
       if (done) {
         setSelectedEmployee((current) =>
           current?.id === id
