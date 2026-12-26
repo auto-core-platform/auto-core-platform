@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   LegalEntityCountry,
   Prisma,
@@ -18,9 +14,6 @@ import Decimal = Prisma.Decimal;
 
 export type PoItemWithOrderVendor = {
   id: string;
-  quantity_received: Prisma.Decimal | number;
-  quantity_invoiced: Prisma.Decimal | number;
-  catalog_item?: { sku: string } | null;
   purchase_order: {
     vendor_id: string;
   };
@@ -419,32 +412,15 @@ function poItemNotFound(): NotFoundException {
   });
 }
 
-export function validatePoItemsAvailability(
+/** The linked order lines must exist and belong to the bill's vendor; the quantity is the paper's (AUT-4594). */
+export function assertPoItemsOfVendor(
   poItemsById: Map<string, PoItemWithOrderVendor>,
   poItemTotals: Map<string, number>,
   vendorId: string,
 ): void {
-  for (const [poItemId, requestedQuantity] of poItemTotals) {
-    const poItem = poItemsById.get(poItemId);
-    if (!poItem) {
+  for (const poItemId of poItemTotals.keys()) {
+    if (poItemsById.get(poItemId)?.purchase_order.vendor_id !== vendorId) {
       throw poItemNotFound();
-    }
-
-    if (poItem.purchase_order.vendor_id !== vendorId) {
-      throw poItemNotFound();
-    }
-
-    const pending = new Decimal(poItem.quantity_received).sub(
-      poItem.quantity_invoiced,
-    );
-    if (new Decimal(requestedQuantity).gt(pending)) {
-      throw new UnprocessableEntityException({
-        code: 'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
-        message: 'Invoiced quantity exceeds the pending receipt.',
-        sku: poItem.catalog_item?.sku ?? '',
-        requested: String(requestedQuantity),
-        pending: pending.toString(),
-      });
     }
   }
 }

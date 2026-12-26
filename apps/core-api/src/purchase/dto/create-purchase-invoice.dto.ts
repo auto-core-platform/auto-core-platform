@@ -13,7 +13,12 @@ import {
   Min,
   Max,
 } from 'class-validator';
-import { PurchaseCostType, PurchaseTaxCode } from '@prisma/client';
+import {
+  PurchaseCostType,
+  PurchasePriceChoice,
+  PurchaseShortageChoice,
+  PurchaseTaxCode,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import {
@@ -149,6 +154,39 @@ export class CreatePurchaseInvoiceDto {
   items!: CreatePurchaseInvoiceLineDto[];
 }
 
+export class PurchaseInvoiceDifferenceChoiceDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  purchaseOrderItemId!: string;
+
+  @ApiPropertyOptional({
+    enum: PurchaseShortageChoice,
+    enumName: 'PurchaseShortageChoice',
+    description: 'Billed but not delivered: the goods follow, or a complaint.',
+  })
+  @IsOptional()
+  @IsEnum(PurchaseShortageChoice)
+  shortageChoice?: PurchaseShortageChoice;
+
+  @ApiPropertyOptional({
+    enum: PurchasePriceChoice,
+    enumName: 'PurchasePriceChoice',
+    description: 'Billed above the order price: accept it, or a complaint.',
+  })
+  @IsOptional()
+  @IsEnum(PurchasePriceChoice)
+  priceChoice?: PurchasePriceChoice;
+}
+
+export class ReturnPurchaseInvoiceDto {
+  @ApiProperty({ maxLength: 500 })
+  @TrimText()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}
+
 export class PostPurchaseInvoiceDto {
   @ApiPropertyOptional({
     description:
@@ -157,6 +195,13 @@ export class PostPurchaseInvoiceDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeTotalDifference?: boolean;
+
+  @ApiPropertyOptional({ type: () => [PurchaseInvoiceDifferenceChoiceDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PurchaseInvoiceDifferenceChoiceDto)
+  differences?: PurchaseInvoiceDifferenceChoiceDto[];
 }
 
 export class AssignPurchaseInvoiceLegalEntityDto {

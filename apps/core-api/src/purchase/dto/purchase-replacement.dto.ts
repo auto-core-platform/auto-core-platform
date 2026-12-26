@@ -143,6 +143,14 @@ export class CreateReplacementDto {
   @IsOptional()
   @IsIn(['KEEP', 'NEW'])
   priceDecision?: 'KEEP' | 'NEW';
+
+  @ApiPropertyOptional({
+    description:
+      'Opens the complaint for replaced goods that are billed but not delivered (AUT-4594).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  complaintForBilledGoods?: boolean;
 }
 
 export class ReplacementPreviewQueryDto {

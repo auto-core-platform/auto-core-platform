@@ -11,6 +11,8 @@ import {
   useCreatePurchaseInvoice,
   useDeletePurchaseInvoiceLine,
   usePostPurchaseInvoice,
+  useReturnPurchaseInvoice,
+  type DifferenceChoice,
   useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
@@ -23,7 +25,6 @@ import {
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
-  hasOverDelivery,
   hasUnreadableAmount,
   isUnreadableAmount,
   isDueBeforeInvoiceDate,
@@ -71,7 +72,6 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.atLeastOneLine'
   | 'purchaseBills.form.unitCostRequired'
   | 'purchaseBills.form.dueBeforeInvoiceDate'
-  | 'purchaseBills.form.overDeliveryBlocked'
   | 'purchaseBills.form.amountUnreadableBlocked'
   | SignedLineErrorKey
 
@@ -81,7 +81,6 @@ export function validatePurchaseBillForm(
   linesCount: number,
   hasMissingUnitCost = false,
   dates?: { invoiceDate: string; dueDate: string },
-  hasOverDelivery = false,
   hasUnreadableAmount = false,
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
@@ -101,9 +100,6 @@ export function validatePurchaseBillForm(
   }
   if (hasMissingUnitCost) {
     return { valid: false, errorKey: 'purchaseBills.form.unitCostRequired' }
-  }
-  if (hasOverDelivery) {
-    return { valid: false, errorKey: 'purchaseBills.form.overDeliveryBlocked' }
   }
   return { valid: true }
 }
@@ -161,24 +157,28 @@ function isRequiredFieldError(key: PurchaseBillFormErrorKey) {
   )
 }
 
-export function addReceiptLines(
+type ReceiptItem = {
+  purchaseOrderId: string
+  purchaseOrderNumber: string
+  catalogItemId: string
+  purchaseOrderItemId: string
+  catalogItemName: string
+  quantityPending: number
+  quantityAwaited?: number
+  lastUnitCost: number | null
+  priceEstimated?: boolean
+  unit: string
+}
+
+function appendReceiptItems(
   currentLines: BillLine[],
-  receiptId: string,
-  unbilledItems: Array<{
-    purchaseOrderId: string
-    purchaseOrderNumber: string
-    catalogItemId: string
-    purchaseOrderItemId: string
-    catalogItemName: string
-    quantityPending: number
-    lastUnitCost: number | null
-    priceEstimated?: boolean
-    unit: string
-  }>,
+  items: ReceiptItem[],
+  quantityOf: (item: ReceiptItem) => number,
   taxDefaults: LineTaxDefaults,
 ): BillLine[] {
-  const newLinesFromReceipt = unbilledItems
-    .filter((item) => item.purchaseOrderId === receiptId)
+  const existingIds = new Set(currentLines.map((line) => line.purchaseOrderItemId).filter(Boolean))
+  const added = items
+    .filter((item) => quantityOf(item) > 0 && !existingIds.has(item.purchaseOrderItemId))
     // An estimate is not a price of the order: the field stays empty so the bill's price is typed in.
     .map((item) => ({ ...item, lastUnitCost: item.priceEstimated ? null : item.lastUnitCost }))
     .map((item) => ({
@@ -189,21 +189,51 @@ export function addReceiptLines(
       catalogItemId: item.catalogItemId,
       purchaseOrderItemId: item.purchaseOrderItemId,
       description: item.catalogItemName,
-      quantity: item.quantityPending,
+      quantity: quantityOf(item),
       // Unpriced order line: price must be typed in (field stays empty), no price check against it.
       unitCost: item.lastUnitCost ?? 0,
       orderUnitCost: item.lastUnitCost ?? undefined,
       ...taxDefaults,
-      maxQuantity: item.quantityPending,
     }))
+  return [...currentLines, ...added]
+}
 
-  const existingIds = new Set(
-    currentLines.map((line) => line.purchaseOrderItemId).filter(Boolean),
+/** Lines of an order with nothing delivered and unbilled on the order line (AUT-4594). */
+export function awaitedOnly(items: ReceiptItem[], receiptId: string): ReceiptItem[] {
+  return items.filter(
+    (item) => item.purchaseOrderId === receiptId && item.quantityPending <= 0 && (item.quantityAwaited ?? 0) > 0,
   )
-  const filteredNewLines = newLinesFromReceipt.filter(
-    (line) => !existingIds.has(line.purchaseOrderItemId),
+}
+
+/** The delivered, unbilled lines of an order; before its first delivery the ordered ones (AUT-4594). */
+export function addReceiptLines(
+  currentLines: BillLine[],
+  receiptId: string,
+  unbilledItems: ReceiptItem[],
+  taxDefaults: LineTaxDefaults,
+): BillLine[] {
+  const own = unbilledItems.filter((item) => item.purchaseOrderId === receiptId)
+  const delivered = own.some((item) => item.quantityPending > 0)
+  return appendReceiptItems(
+    currentLines,
+    own,
+    (item) => (delivered ? item.quantityPending : (item.quantityAwaited ?? 0)),
+    taxDefaults,
   )
-  return [...currentLines, ...filteredNewLines]
+}
+
+/** Adds or removes the not yet delivered lines of an order that also has delivered ones. */
+export function toggleAwaitedReceiptLines(
+  currentLines: BillLine[],
+  receiptId: string,
+  unbilledItems: ReceiptItem[],
+  taxDefaults: LineTaxDefaults,
+  checked: boolean,
+): BillLine[] {
+  const awaited = awaitedOnly(unbilledItems, receiptId)
+  if (checked) return appendReceiptItems(currentLines, awaited, (item) => item.quantityAwaited ?? 0, taxDefaults)
+  const ids = new Set(awaited.map((item) => item.purchaseOrderItemId))
+  return currentLines.filter((line) => !line.purchaseOrderItemId || !ids.has(line.purchaseOrderItemId))
 }
 
 export function removeReceiptLines(
@@ -362,7 +392,6 @@ function checkBillBeforeSubmit(params: {
     params.lines.length,
     hasMissingUnitCost(params.lines),
     { invoiceDate: params.invoiceDate, dueDate: params.dueDate },
-    hasOverDelivery(params.lines),
     hasUnreadableAmount(params.documentTotal, params.lines),
   )
   const errorKey = result.errorKey ?? signedLineErrorKey(params.lines)
@@ -435,12 +464,18 @@ export async function executePostPurchaseBill(params: {
   dueDate: string
   documentTotal: string
   acknowledgeTotalDifference: boolean
+  /** AUT-4594: the choice per difference of the post dialog. */
+  differences?: DifferenceChoice[]
   lines: BillLine[]
   loadVendorTerms?: LoadVendorTerms
   savedSkonto?: SavedBillSkonto
   updateMutation: { mutateAsync: (args: { id: string; payload: CreatePurchaseInvoiceDto; signal?: AbortSignal }) => Promise<unknown> }
   postMutation: {
-    mutateAsync: (args: { id: string; acknowledgeTotalDifference: boolean }) => Promise<PurchaseInvoice>
+    mutateAsync: (args: {
+      id: string
+      acknowledgeTotalDifference: boolean
+      differences?: DifferenceChoice[]
+    }) => Promise<PurchaseInvoice>
   }
   /** Saves a waiting or running autosave first; the post below then sends the final state. */
   flush: () => Promise<boolean>
@@ -473,6 +508,7 @@ export async function executePostPurchaseBill(params: {
     const posted = await params.postMutation.mutateAsync({
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      ...(params.differences?.length ? { differences: params.differences } : {}),
     })
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
     params.onSuccess(posted)
@@ -485,6 +521,30 @@ export async function executePostPurchaseBill(params: {
         (err) => getSaveErrorMessage(err),
       ),
     })
+  } finally {
+    params.setIsPosting(false)
+  }
+}
+
+/** AUT-4594: the wrong bill goes back to the supplier. A waiting autosave runs first, none after. */
+export async function executeReturnPurchaseBill(params: {
+  initialId: string
+  reason: string
+  returnMutation: { mutateAsync: (args: { id: string; reason: string }) => Promise<PurchaseInvoice> }
+  flush: () => Promise<boolean>
+  clearPendingSave: () => void
+  onSuccess: (invoice: PurchaseInvoice) => void
+  setIsPosting: (val: boolean) => void
+}) {
+  try {
+    params.setIsPosting(true)
+    await params.flush()
+    params.clearPendingSave()
+    const returned = await params.returnMutation.mutateAsync({ id: params.initialId, reason: params.reason })
+    toast.success(i18n.t('purchaseBills.differences.returned', { ns: 'finance' }))
+    params.onSuccess(returned)
+  } catch (error: unknown) {
+    toast.error(getErrorMessage(error, i18n.t('purchaseBills.differences.returnFailed', { ns: 'finance' })))
   } finally {
     params.setIsPosting(false)
   }
@@ -539,17 +599,7 @@ export function usePurchaseBillLines(params: {
   initialLines?: PurchaseInvoice['lines']
   initialDataId?: string
   isEdit: boolean
-  unbilledItems: Array<{
-    purchaseOrderId: string
-    purchaseOrderNumber: string
-    catalogItemId: string
-    purchaseOrderItemId: string
-    catalogItemName: string
-    quantityPending: number
-    lastUnitCost: number | null
-    priceEstimated?: boolean
-    unit: string
-  }>
+  unbilledItems: ReceiptItem[]
   stagedItem: StagedBillItem | null
   taxDefaults: LineTaxDefaults
   newQty: string
@@ -601,6 +651,14 @@ export function usePurchaseBillLines(params: {
 
     setLines((previous) => {
       const nextLines = removeReceiptLines(previous, receiptId)
+      onQueueSave({ lines: nextLines }, true)
+      return nextLines
+    })
+  }
+
+  const toggleAwaitedLines = (receiptId: string, checked: boolean) => {
+    setLines((previous) => {
+      const nextLines = toggleAwaitedReceiptLines(previous, receiptId, unbilledItems, taxDefaults, checked)
       onQueueSave({ lines: nextLines }, true)
       return nextLines
     })
@@ -675,6 +733,7 @@ export function usePurchaseBillLines(params: {
     setLines,
     selectedReceiptIds,
     toggleReceiptSelection,
+    toggleAwaitedLines,
     confirmAddItem,
     addFreeTextLine,
     updateLine,
@@ -793,6 +852,7 @@ type SubmitParams = {
     createMutation: ReturnType<typeof useCreatePurchaseInvoice>
     updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
     postMutation: ReturnType<typeof usePostPurchaseInvoice>
+    returnMutation: ReturnType<typeof useReturnPurchaseInvoice>
     deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
   }
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
@@ -807,7 +867,7 @@ type QueuedBillFieldsAll = Required<QueuedBillFields>
 function usePurchaseBillSubmit(params: SubmitParams) {
   const [isPosting, setIsPosting] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
-  const { createMutation, updateMutation, postMutation, deleteLineMutation } = params.mutations
+  const { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation } = params.mutations
   const similarBill = useSimilarBillConfirm({ ...params.fields, lines: params.lines })
 
   const handleCreateDraft = () =>
@@ -823,12 +883,26 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       confirmSimilar: similarBill.confirm,
     })
 
-  const handlePost = () => {
+  const handleReturn = (reason: string) => {
+    if (!params.initialId || isPosting) return
+    return executeReturnPurchaseBill({
+      initialId: params.initialId,
+      reason,
+      returnMutation,
+      flush: params.flush,
+      clearPendingSave: params.clearPendingSave,
+      onSuccess: params.onSuccess,
+      setIsPosting,
+    })
+  }
+
+  const handlePost = (differences?: DifferenceChoice[]) => {
     if (!params.isEdit || !params.initialId || isPosting) return
     return executePostPurchaseBill({
       ...params.fields,
       initialId: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      differences,
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
       savedSkonto: params.savedSkonto,
@@ -852,7 +926,13 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   ].some(Boolean)
   const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
 
-  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, similarBill }
+  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill }
+}
+
+/** The server's totals of the saved bill and their difference to the paper total. */
+function useServerTotals(serverInvoice: PurchaseInvoice | undefined, documentTotal: string) {
+  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
+  return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
@@ -882,6 +962,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const updateMutation = useUpdatePurchaseInvoice()
   const postMutation = usePostPurchaseInvoice()
   const deleteLineMutation = useDeletePurchaseInvoiceLine()
+  const returnMutation = useReturnPurchaseInvoice()
 
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, invalidDates } =
     usePurchaseBillAutosave({
@@ -930,8 +1011,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
-  const totalDifference = totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null
+  const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
   const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     savedSkonto: initial.savedSkonto,
@@ -950,7 +1030,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
-  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, similarBill } = usePurchaseBillSubmit({
+  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill } = usePurchaseBillSubmit({
     isEdit,
     initialId: initialData?.id,
     fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal },
@@ -959,7 +1039,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     savedSkonto: initial.savedSkonto,
     documentFile,
     acknowledgeTotalDifference: Boolean(totalDifference),
-    mutations: { createMutation, updateMutation, postMutation, deleteLineMutation },
+    mutations: { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation },
     flush,
     clearPendingSave,
     onSuccess,
@@ -1022,6 +1102,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     clearPendingSave,
     abortInFlightSave,
     toggleReceiptSelection: linesManager.toggleReceiptSelection,
+    toggleAwaitedLines: linesManager.toggleAwaitedLines,
     stagePart: quickEntry.stagePart,
     confirmAddItem: linesManager.confirmAddItem,
     addFreeTextLine: linesManager.addFreeTextLine,
@@ -1029,6 +1110,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     removeLine: linesManager.removeLine,
     handleCreateDraft,
     handlePost,
+    handleReturn,
     queueSave,
   }
 }

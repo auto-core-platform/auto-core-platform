@@ -56,6 +56,11 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                                 {line.cost_type ? (
                                     <span className="block text-xs font-normal text-muted-foreground">{costTypeLabels[line.cost_type]}</span>
                                 ) : null}
+                                {Number(line.missing_quantity ?? 0) > 0 && (
+                                    <span className="block text-xs font-medium text-warning" data-testid="line-missing-goods">
+                                        {t('purchaseBills.differences.notDelivered', { quantity: formatNumber(line.missing_quantity ?? '0') })}
+                                    </span>
+                                )}
                             </TableCell>
                             <TableCell data-label={t('columns.orderNumber')} className="@max-3xl:col-span-6 @max-3xl:empty:hidden @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                                 {line.purchase_order_item ? (

@@ -15,6 +15,7 @@ const item = (change: Partial<UnbilledReceiptItem>): UnbilledReceiptItem => ({
   quantityReceived: 1,
   quantityInvoiced: 0,
   quantityPending: 1,
+  quantityAwaited: 0,
   lastUnitCost: 8,
   priceEstimated: false,
   deliveryNoteNumbers: [],

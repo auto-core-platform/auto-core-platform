@@ -1,4 +1,20 @@
 {
+  "taskPayer": {
+    "change": "Zahler ändern",
+    "label": "Zahler",
+    "none": "Kein Zahler",
+    "search": "Kunde suchen…",
+    "searching": "Suche läuft…",
+    "empty": "Kein Kunde gefunden",
+    "reset": "Vorschlag verwenden",
+    "missing": "Kein Zahler gefunden. Hier wählen.",
+    "loadFailed": "Zahler konnte nicht geladen werden.",
+    "saveFailed": "Zahler konnte nicht gespeichert werden.",
+    "source": {
+      "VEHICLE_WARRANTY": "Aus der Fahrzeuggarantie",
+      "SETTING": "Aus den Einstellungen"
+    }
+  },
   "dayPart": {
     "MORNING": "Vormittag",
     "AFTERNOON": "Nachmittag"

@@ -1191,11 +1191,6 @@
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
-      "ofDelivered": "von {{max}}",
-      "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",
-      "overDelivery": "+{{excess}} über Lieferung ({{max}})",
-      "overDeliveryHint": "Lieferant berechnet mehr als geliefert. Reklamation oder Wareneingang nachbuchen?",
-      "overDeliveryHintLabel": "Hinweis zur Mehrmenge",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",
@@ -1369,6 +1364,35 @@
       "question": "Entwurf {{number}} von {{vendor}} über {{amount}} löschen?",
       "menu": "Weitere Aktionen",
       "noNumber": "ohne Nummer"
+    },
+    "differences": {
+      "notDelivered": "{{quantity}} Stück noch nicht geliefert",
+      "priceAbove": "{{amount}} netto über Bestellpreis",
+      "goodsFollow": "Ware kommt noch",
+      "complaint": "Reklamation",
+      "wrongBill": "Falsche Rechnung",
+      "priceOk": "Preis in Ordnung",
+      "inputVat": "Vorsteuer vor Lieferung prüfen.",
+      "inputVatHintLabel": "Hinweis zur Vorsteuer",
+      "inputVatHint": "Für noch nicht gelieferte Ware kann der Vorsteuerabzug erst später zulässig sein. ACP rechnet hier nichts anders: Bitte mit der Buchhaltung klären.",
+      "returnReason": "Grund für die Rückgabe",
+      "returnBill": "Rechnung zurückgeben",
+      "returned": "Rechnung an den Lieferanten zurückgegeben",
+      "returnFailed": "Rechnung konnte nicht zurückgegeben werden",
+      "chooseFirst": "Für jede Abweichung eine Wahl treffen",
+      "reasonFirst": "Grund für die Rückgabe angeben",
+      "checking": "Abweichungen werden geprüft …",
+      "awaitedOrder_one": "Noch nicht geliefert · {{count}} Position",
+      "awaitedOrder_other": "Noch nicht geliefert · {{count}} Positionen",
+      "addAwaited_one": "{{count}} nicht gelieferte Position mit übernehmen",
+      "addAwaited_other": "{{count}} nicht gelieferte Positionen mit übernehmen",
+      "missingMark": "Ware fehlt",
+      "expectedCreditOpen": "Erwartete Gutschrift: {{amount}} offen",
+      "expectedCreditClosed": "Erwartete Gutschrift ist eingegangen",
+      "returnedBy": "An den Lieferanten zurückgegeben von {{user}} am {{date}}",
+      "complaintTitle": "Berechnete Ware fehlt noch",
+      "openComplaint": "Reklamation eröffnen",
+      "chooseComplaint": "Reklamation wählen"
     },
     "costType": {
       "label": "Kostenart",
@@ -2427,7 +2451,8 @@
       "saved": "Gutschrift verrechnet",
       "saveFailed": "Verrechnung fehlgeschlagen.",
       "max": "Betrag von 0,01 bis {{amount}} eingeben."
-    }
+    },
+    "expectedTitle": "Erwartete Gutschriften"
   },
   "revenue": {
     "title": "Umsatz",

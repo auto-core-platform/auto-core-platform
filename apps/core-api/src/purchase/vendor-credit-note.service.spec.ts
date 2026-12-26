@@ -93,6 +93,8 @@ describe('VendorCreditNoteService (AUT-2779)', () => {
           }),
         },
         purchaseInvoicePayment: { create: jest.fn() },
+        // No complained pieces on the bill (AUT-4594).
+        purchaseInvoiceLine: { findMany: jest.fn().mockResolvedValue([]) },
       };
       const service = setup({
         $transaction: (run: (client: typeof tx) => unknown) => run(tx),
