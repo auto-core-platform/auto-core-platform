@@ -14093,6 +14093,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/register-payments/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Registers and open invoices of the customer */
+        get: operations["RegisterPaymentController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Register entries of an invoice */
+        get: operations["RegisterPaymentController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/registers/{registerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a payment (TSE recording starts) */
+        post: operations["RegisterPaymentController_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Money taken: book and sign */
+        post: operations["RegisterPaymentController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dialog closed without payment */
+        post: operations["RegisterPaymentController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct a payment by a counter entry */
+        post: operations["RegisterPaymentController_correct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receipt PDF; printed again it says "Kopie" */
+        post: operations["RegisterPaymentController_print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Electronic receipt, not taken, printer broken */
+        post: operations["RegisterPaymentController_offer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -34027,6 +34163,111 @@ export interface components {
             /** @description Newest first. */
             data: components["schemas"]["CashApprovalDto"][];
             nextCursor: string | null;
+        };
+        RegisterPaymentRegisterDto: {
+            id: string;
+            name: string;
+            testEnvironment: boolean;
+            /** @description The last signature failed. */
+            tseDown: boolean;
+        };
+        RegisterPaymentInvoiceDto: {
+            id: string;
+            number: string;
+            date: string;
+            outstanding: string;
+            /** @description Cash already taken for this invoice. */
+            cashPaid: string;
+        };
+        RegisterPaymentOptionsDto: {
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            customerName: string;
+            customerEmail: string | null;
+            invoices: components["schemas"]["RegisterPaymentInvoiceDto"][];
+        };
+        RegisterPaymentShareDto: {
+            invoiceId: string;
+            invoiceNumber: string;
+            amount: string;
+        };
+        RegisterPaymentDto: {
+            id: string;
+            number: number;
+            registerName: string;
+            /** @enum {string} */
+            state: "PENDING" | "SIGNED" | "UNSIGNED_TSE_FAILURE" | "CANCELLED" | "DRAFT";
+            createdAt: string;
+            invoices: components["schemas"]["RegisterPaymentShareDto"][];
+            total: string;
+            cash: string;
+            card: string;
+            change: string | null;
+            qrCodeData: string | null;
+            testEnvironment: boolean;
+            /** @description Set on a correction entry. */
+            isCorrection: boolean;
+            /** @description A correction of this entry exists. */
+            corrected: boolean;
+            /** @description A print or an electronic offer is recorded. */
+            receiptOffered: boolean;
+            printed: boolean;
+        };
+        RegisterPaymentListDto: {
+            data: components["schemas"]["RegisterPaymentDto"][];
+            usesRegister: boolean;
+            outstanding: string;
+            siteTimezone: string;
+            customerEmail: string | null;
+        };
+        OpenRegisterPaymentDto: {
+            idempotencyKey: string;
+            /** @description In the order shown. */
+            invoiceIds: string[];
+        };
+        RegisterPaymentOpenedDto: {
+            id: string;
+            number: number;
+            tseAvailable: boolean;
+        };
+        RegisterPaymentLineDto: {
+            invoiceId: string;
+            /** @example 119.00 */
+            amount: string;
+        };
+        LateEntryDto: {
+            /** @description Time written on the paper receipt. */
+            paperTime: string;
+            paperNumber: string;
+            outageStart: string;
+            outageEnd: string;
+            reason: string;
+        };
+        PayRegisterPaymentDto: {
+            lines: components["schemas"]["RegisterPaymentLineDto"][];
+            /** @example 119.00 */
+            cashAmount: string;
+            /** @example 0.00 */
+            cardAmount: string;
+            /** @description Cash handed over; change is computed. */
+            cashGiven?: string;
+            amlConfirmed?: boolean;
+            lateEntry?: components["schemas"]["LateEntryDto"];
+        };
+        CorrectRegisterPaymentDto: {
+            idempotencyKey: string;
+            reason: string;
+        };
+        PrintRegisterReceiptDto: {
+            /** @enum {string} */
+            format: "THERMAL" | "A4";
+        };
+        OfferRegisterReceiptDto: {
+            /** @enum {string} */
+            kind: "NOT_TAKEN" | "SCREEN" | "EMAIL" | "PRINTER_BROKEN";
+            /** @description Customer agrees to an electronic receipt. */
+            consent?: boolean;
+            /** @description Why the printer does not work. */
+            reason?: string;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -61359,6 +61600,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashApprovalDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_options: {
+        parameters: {
+            query: {
+                invoiceId: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentOptionsDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_list: {
+        parameters: {
+            query: {
+                invoiceId: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentListDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenRegisterPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentOpenedDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayRegisterPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectRegisterPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintRegisterReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    RegisterPaymentController_offer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferRegisterReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
                 };
             };
         };

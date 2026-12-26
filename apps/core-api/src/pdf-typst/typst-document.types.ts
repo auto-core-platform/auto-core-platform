@@ -88,6 +88,8 @@ export type TypstSnapshot = {
   /** PDF metadata title, normally the document number. */
   title: string;
   issued_on: string;
+  /** An 80 mm roll as long as its content (register receipts); A4 when absent. */
+  page?: 'receipt-80';
   footer: { label: string; page_numbers: boolean };
   watermark: string | null;
   branding: TypstBranding;
