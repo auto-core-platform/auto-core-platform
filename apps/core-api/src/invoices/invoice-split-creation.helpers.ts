@@ -3,7 +3,7 @@ import {
   type EstimateGateActor,
 } from '../workshop/workshop-estimate-approval-gate.js';
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { CostBearer, Prisma } from '@prisma/client';
+import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import {
@@ -22,13 +22,17 @@ import {
   applyPayerLaborRate,
   buildInternalSettlementSummary,
   effectiveLineCostBearer,
-  resolveCostBearerPayer,
   splitLinesByCostBearer,
   type CostBearerLineGroup,
-  type CostBearerPayerResolution,
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
 import { assertRecallBillingConfirmed } from './recall-billing.helpers.js';
+import {
+  approvedLineIds,
+  loadPayerBook,
+  paidFromSettings,
+  PAID_BY_THIRD_PARTY,
+} from './warranty-payer.helpers.js';
 import {
   loadLineTaxContext,
   withLineTaxRates,
@@ -49,6 +53,8 @@ import {
   invoicesOfCurrentRound,
 } from './invoice-billing-rounds.helpers.js';
 
+export const INVOICE_DRAFT_PAYER_CHANGED_CODE = 'INVOICE_DRAFT_PAYER_CHANGED';
+
 type DraftInvoice = Awaited<ReturnType<typeof persistDraftInvoice>>;
 
 export type SplitDraftInvoicesResult = NonNullable<DraftInvoice> & {
@@ -65,33 +71,120 @@ type SplitParams = {
   tax: LineTaxContext;
 };
 
-/** The billable lines of the order, each tagged with its effective cost bearer and warranty claim. */
-function taggedBillableLines(order: WorkshopOrderForDraftInvoice) {
-  return sortTasksForInvoice(order.tasks ?? []).flatMap((task) =>
+/**
+ * The billable lines of the order, each tagged with its cost bearer, warranty claim and, for warranty
+ * and goodwill, its payer. A payer chosen on the task counts for all such lines of the task.
+ */
+async function taggedBillableLines(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+) {
+  const { order, tenantId, orderSiteId } = params;
+  const lines = sortTasksForInvoice(order.tasks ?? []).flatMap((task) =>
     sortedBillableLinesOfTask(task).map((line) => ({
-      ...line,
-      cost_bearer: effectiveLineCostBearer(task, line),
-      _warrantyClaimId: task.warranty_claim_id ?? null,
+      line,
+      task,
+      bearer: effectiveLineCostBearer(task, line),
     })),
   );
+  const paid = lines.filter((l) => PAID_BY_THIRD_PARTY.includes(l.bearer));
+  const [book, approved] =
+    paid.length > 0
+      ? await Promise.all([
+          loadPayerBook(
+            tx,
+            {
+              tenantId,
+              siteId: orderSiteId,
+              vehicleId: order.vehicle_id,
+              brandId: order.vehicle?.make_brand_id ?? null,
+            },
+            paid.flatMap((l) => l.task.payer_customer_id ?? []),
+          ),
+          approvedLineIds(tx, tenantId, order.id, order.tasks ?? []),
+        ])
+      : [null, new Set<string>()];
+  return lines.map(({ line, task, bearer }) => {
+    const tagged = {
+      ...line,
+      cost_bearer: bearer,
+      _warrantyClaimId: task.warranty_claim_id ?? null,
+    };
+    if (!book || !PAID_BY_THIRD_PARTY.includes(bearer)) return tagged;
+    const _payer = book.resolve(
+      bearer,
+      task.payer_customer_id ?? null,
+      paidFromSettings(task, line, approved),
+    );
+    return { ...tagged, _payer };
+  });
 }
 
-function planSplit(
-  order: WorkshopOrderForDraftInvoice,
-  goodwillLaborRate: Prisma.Decimal | null,
+async function planSplit(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
   excludeInvoiceId?: string,
 ) {
-  const taggedLines = taggedBillableLines(order);
+  const taggedLines = await taggedBillableLines(tx, params);
   if (taggedLines.length === 0) {
     throw workshopOrderNoBillableLines();
   }
-  const split = splitLinesByCostBearer(taggedLines, { goodwillLaborRate });
+  const split = splitLinesByCostBearer(taggedLines);
   if (split.groups.length === 0) {
     throw new BadRequestException(
       'Workshop order has only internal work: no invoice is created',
     );
   }
-  return withoutBilledLines(split, order, excludeInvoiceId);
+  return {
+    ...withoutBilledLines(split, params.order, excludeInvoiceId),
+    allGroups: split.groups,
+  };
+}
+
+/**
+ * The group a draft of this cost bearer and payer stands for. The customer has one group, whoever the
+ * draft is made out to (bill-to is checked on its own); warranty and goodwill need the same payer.
+ */
+export function groupForPayer<
+  T extends Pick<CostBearerLineGroup, 'costBearer' | 'payer'>,
+>(
+  groups: T[],
+  bearer: CostBearer,
+  payerCustomerId: string | null | undefined,
+): T | undefined {
+  return groups.find(
+    (group) =>
+      group.costBearer === bearer &&
+      (bearer === CostBearer.CUSTOMER ||
+        group.payer?.payerCustomerId === payerCustomerId),
+  );
+}
+
+/**
+ * Whether an invoice of the current round keeps the still unbilled lines of this group from getting a draft
+ * of their own. The customer is billed by one invoice per round. For warranty and goodwill only an open
+ * draft to the same payer does (regenerating it takes the lines over): after an issued one, the rest of the
+ * payer's work gets another invoice. An invoice naming no order line stands for a bearer with one payer.
+ */
+function isGroupInvoiced(
+  group: CostBearerLineGroup,
+  allGroups: CostBearerLineGroup[],
+  order: WorkshopOrderForDraftInvoice,
+): boolean {
+  const onlyPayer =
+    allGroups.filter((other) => other.costBearer === group.costBearer)
+      .length === 1;
+  return invoicesOfCurrentRound(order).some((invoice) => {
+    const bearer = invoice.cost_bearer ?? CostBearer.CUSTOMER;
+    if (bearer !== group.costBearer) return false;
+    if (bearer === CostBearer.CUSTOMER) return true;
+    const samePayer = !!groupForPayer([group], bearer, invoice.customer_id);
+    const namesLines = (invoice.items ?? []).some(
+      (item) => item.workshop_task_line_item_id,
+    );
+    if (!namesLines) return onlyPayer || samePayer;
+    return samePayer && invoice.status === InvoiceStatus.DRAFT;
+  });
 }
 
 /** AUT-4049: a group only bills the lines that no counting invoice carries yet. */
@@ -146,30 +239,28 @@ function billableLinesOf(
     : group.lines;
 }
 
-async function groupLinesAndPayer(
-  tx: Prisma.TransactionClient,
-  params: SplitParams,
-  group: CostBearerLineGroup,
-  goodwillPayer: CostBearerPayerResolution | null,
-) {
-  const { order, tenantId, shopSupplies } = params;
-  const payer =
-    group.costBearer === CostBearer.CUSTOMER
-      ? {
-          payerCustomerId: (order.bill_to_customer_id ?? order.customer_id)!,
-          laborHourlyRate: null,
-        }
-      : group.costBearer === CostBearer.GOODWILL && goodwillPayer
-        ? goodwillPayer
-        : await resolveCostBearerPayer(
-            tx,
-            tenantId,
-            group.costBearer,
-            order.vehicle?.make_brand_id ?? null,
-          );
+/** Who the group is billed to; a payer that cannot be picked blocks the draft. */
+function payerOfGroup(params: SplitParams, group: CostBearerLineGroup) {
+  const { order } = params;
+  if (group.costBearer === CostBearer.CUSTOMER) {
+    return {
+      payerCustomerId: (order.bill_to_customer_id ?? order.customer_id)!,
+      laborHourlyRate: null,
+    };
+  }
+  const { payer } = group;
+  if (!payer?.payerCustomerId) throw payer!.error!;
+  return {
+    payerCustomerId: payer.payerCustomerId,
+    laborHourlyRate: payer.laborHourlyRate,
+  };
+}
+
+function groupLinesAndPayer(params: SplitParams, group: CostBearerLineGroup) {
+  const payer = payerOfGroup(params, group);
   // The goodwill payer rate was already applied to the goodwill share of each labor line when the
   // lines were split; applying it again would overwrite that share.
-  const billable = billableLinesOf(group, shopSupplies);
+  const billable = billableLinesOf(group, params.shopSupplies);
   const lines =
     group.costBearer === CostBearer.GOODWILL
       ? billable
@@ -181,15 +272,9 @@ async function createDraftForGroup(
   tx: Prisma.TransactionClient,
   params: SplitParams,
   group: CostBearerLineGroup,
-  goodwillPayer: CostBearerPayerResolution | null,
 ) {
   const { order, tenantId, orderSiteId } = params;
-  const { payer, lines } = await groupLinesAndPayer(
-    tx,
-    params,
-    group,
-    goodwillPayer,
-  );
+  const { payer, lines } = groupLinesAndPayer(params, group);
   return persistDraftInvoice(tx, {
     order,
     itemsData: lines.map((line, index) =>
@@ -207,56 +292,20 @@ async function createDraftForGroup(
 }
 
 /**
- * The goodwill payer is needed before the lines are split, because its labor rate prices the goodwill
- * part of each hourly labor line. Only looked up when some goodwill line leaves a goodwill share.
- */
-async function resolveGoodwillPayer(
-  tx: Prisma.TransactionClient,
-  params: SplitParams,
-  invoicedBearers: ReadonlySet<CostBearer>,
-): Promise<CostBearerPayerResolution | null> {
-  const { order, tenantId } = params;
-  if (invoicedBearers.has(CostBearer.GOODWILL)) return null;
-  const hasGoodwillShare = (order.tasks ?? []).some((task) =>
-    (task.line_items ?? []).some(
-      (line) =>
-        effectiveLineCostBearer(task, line) === CostBearer.GOODWILL &&
-        !new Prisma.Decimal(line.customer_share_pct ?? 0).gte(100),
-    ),
-  );
-  return hasGoodwillShare
-    ? resolveCostBearerPayer(
-        tx,
-        tenantId,
-        CostBearer.GOODWILL,
-        order.vehicle?.make_brand_id ?? null,
-      )
-    : null;
-}
-
-/**
  * AUT-640: one draft invoice per (cost bearer, payer). INTERNAL lines get no invoice, only a
- * settlement summary. A cost bearer that already has an invoice (a cancelled one included: it is
- * corrected by a credit note, never recycled) is not invoiced again, even when bill-to or the payer
- * changed.
+ * settlement summary. Lines on an invoice (a cancelled one included: it is corrected by a credit note,
+ * never recycled) are not billed again, and the customer is not invoiced twice when bill-to changed.
  */
 export async function createSplitDraftInvoices(
   tx: Prisma.TransactionClient,
   params: SplitParams,
 ): Promise<SplitDraftInvoicesResult> {
-  const invoicedBearers = new Set(
-    invoicesOfCurrentRound(params.order).map((invoice) => invoice.cost_bearer),
-  );
-  const goodwillPayer = await resolveGoodwillPayer(tx, params, invoicedBearers);
-  const { groups, internalLines } = planSplit(
-    params.order,
-    goodwillPayer?.laborHourlyRate ?? null,
-  );
+  const { groups, allGroups, internalLines } = await planSplit(tx, params);
 
   const created: NonNullable<DraftInvoice>[] = [];
   for (const group of groups) {
-    if (invoicedBearers.has(group.costBearer)) continue;
-    const invoice = await createDraftForGroup(tx, params, group, goodwillPayer);
+    if (isGroupInvoiced(group, allGroups, params.order)) continue;
+    const invoice = await createDraftForGroup(tx, params, group);
     if (invoice) created.push(invoice);
   }
   if (created.length === 0) {
@@ -357,8 +406,8 @@ export async function buildCurrentDraftLines(
     splitInvoicing: boolean;
     /** The draft whose lines are being rebuilt: its own lines do not count as billed. */
     draftId?: string;
-    /** AUT-4048: a read-only preview; a missing goodwill payer must not fail it. */
-    tolerateMissingPayer?: boolean;
+    /** AUT-4587: who the draft is made out to; tells two payers of one bearer apart. */
+    payerCustomerId?: string;
   },
 ): Promise<DraftInvoiceLineItemInput[] | null> {
   const { order, tenantId, shopSupplies, costBearer, splitInvoicing, draftId } =
@@ -375,89 +424,84 @@ export async function buildCurrentDraftLines(
       draftId,
     ).lineItems;
   }
-  const resolvePayer = () => resolveGoodwillPayer(tx, params, new Set());
-  const goodwillPayer = params.tolerateMissingPayer
-    ? await unlessPayerUnresolved(resolvePayer)
-    : await resolvePayer();
-  const { groups } = planSplit(
-    order,
-    goodwillPayer?.laborHourlyRate ?? null,
-    draftId,
-  );
-  const group = groups.find(
-    (candidate) => candidate.costBearer === (costBearer ?? CostBearer.CUSTOMER),
-  );
-  if (!group) return null;
-  return (await groupLinesAndPayer(tx, params, group, goodwillPayer)).lines;
+  const bearer = costBearer ?? CostBearer.CUSTOMER;
+  const { groups } = await planSplit(tx, params, draftId);
+  const group = groupForPayer(groups, bearer, params.payerCustomerId);
+  if (group) return groupLinesAndPayer(params, group).lines;
+  assertPayerUnchanged(groups, bearer);
+  return null;
 }
 
 /**
- * AUT-2422: cost bearers with billable lines on the order but no invoice yet. A draft of another
+ * AUT-4587: the bearer still has lines, but for another payer (or none can be picked): the draft keeps
+ * its recipient, so it can neither be issued nor regenerated.
+ */
+function assertPayerUnchanged(
+  groups: CostBearerLineGroup[],
+  bearer: CostBearer,
+): void {
+  const other = groups.find((group) => group.costBearer === bearer);
+  if (!other) return;
+  if (other.payer?.error) throw other.payer.error;
+  throw new ConflictException({
+    code: INVOICE_DRAFT_PAYER_CHANGED_CODE,
+    message:
+      'The payer changed after this draft was created. Discard this draft and create the drafts again.',
+  });
+}
+
+/**
+ * AUT-2422: cost bearers with billable lines on the order but no invoice to their payer yet. A draft of another
  * bearer must not be issued (or regenerated) while these lines would be left unbilled.
  */
 export async function findUninvoicedBearers(
   tx: Prisma.TransactionClient,
   params: SplitParams,
 ): Promise<CostBearer[]> {
-  const invoiced = new Set(
-    invoicesOfCurrentRound(params.order).map((invoice) => invoice.cost_bearer),
-  );
-  const goodwillPayer = await resolveGoodwillPayer(tx, params, invoiced);
-  // The drafts of this round carry their lines already: only what earlier rounds billed is left out.
-  const { groups } = planSplit(
-    withoutCurrentRound(params.order),
-    goodwillPayer?.laborHourlyRate ?? null,
-  );
-  return groups
-    .map((group) => group.costBearer)
-    .filter((bearer) => !invoiced.has(bearer));
+  // Planned without this round's invoices, so that every bearer is seen before its billed lines go.
+  const { allGroups } = await planSplit(tx, {
+    ...params,
+    order: withoutCurrentRound(params.order),
+  });
+  const missing = openGroups(allGroups, params.order);
+  return [...new Set(missing.map((group) => group.costBearer))];
 }
 
-/** A payer that is not configured blocks the draft, not the preview: it is reported instead. */
-async function unlessPayerUnresolved<T>(
-  resolve: () => Promise<T>,
-): Promise<T | null> {
-  try {
-    return await resolve();
-  } catch (error) {
-    if (error instanceof ConflictException) return null;
-    throw error;
-  }
+/** The groups with lines on no invoice yet that a new draft would bill. */
+function openGroups(
+  allGroups: CostBearerLineGroup[],
+  order: WorkshopOrderForDraftInvoice,
+): CostBearerLineGroup[] {
+  return unbilledGroups(allGroups, billedLineFilter(order)).filter(
+    (group) => !isGroupInvoiced(group, allGroups, order),
+  );
 }
 
 /**
- * AUT-4047: what each cost bearer would be invoiced if the drafts were created now, priced on the
+ * AUT-4047: what each cost bearer would still be invoiced if the drafts were created now, priced on the
  * same path as the drafts (payer labor rate, goodwill share, shop supplies). Writes nothing.
  */
 export async function previewCostBearerTotals(
   tx: Prisma.TransactionClient,
   params: SplitParams,
 ) {
-  const goodwillPayer = await unlessPayerUnresolved(() =>
-    resolveGoodwillPayer(tx, params, new Set()),
-  );
   const { groups, internalLines } = splitLinesByCostBearer(
-    taggedBillableLines(params.order),
-    { goodwillLaborRate: goodwillPayer?.laborHourlyRate ?? null },
+    await taggedBillableLines(tx, params),
   );
-  const planned = [];
-  // AUT-4049: lines an earlier billing round invoiced are not billed again.
-  const open = unbilledGroups(
-    groups,
-    billedLineFilter(withoutCurrentRound(params.order)),
-  );
-  for (const group of open) {
-    const resolved = await unlessPayerUnresolved(() =>
-      groupLinesAndPayer(tx, params, group, goodwillPayer),
-    );
-    planned.push({
+  // AUT-4049, AUT-4587: what is on an invoice is counted there, whoever would be proposed now.
+  const planned = openGroups(groups, params.order).map((group) => {
+    const payerMissing =
+      group.payer !== undefined && !group.payer.payerCustomerId;
+    const lines = payerMissing
+      ? billableLinesOf(group, params.shopSupplies)
+      : groupLinesAndPayer(params, group).lines;
+    return {
       costBearer: group.costBearer,
-      payerMissing: resolved === null,
-      totals: calculateInvoiceTotals(
-        resolved?.lines ?? billableLinesOf(group, params.shopSupplies),
-      ),
-    });
-  }
+      payerCustomerId: group.payer?.payerCustomerId ?? null,
+      payerMissing,
+      totals: calculateInvoiceTotals(lines),
+    };
+  });
   return {
     groups: planned,
     internal: buildInternalSettlementSummary(internalLines),

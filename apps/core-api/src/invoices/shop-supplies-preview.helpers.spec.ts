@@ -59,6 +59,7 @@ function database(options: {
     workshopOrder: { findFirst: orderFindFirst },
     site: { findFirst: siteFindFirst },
     costBearerPayer: { findMany: jest.fn(async () => []) },
+    warrantyApprovalRequest: { findMany: jest.fn(async () => []) },
     revenueGroup: { findMany: jest.fn(async () => []) },
     financeSettings: {
       findFirst: jest.fn(async () => ({

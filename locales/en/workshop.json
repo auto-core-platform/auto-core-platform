@@ -1,4 +1,20 @@
 {
+  "taskPayer": {
+    "change": "Change payer",
+    "label": "Payer",
+    "none": "No payer",
+    "search": "Search customer…",
+    "searching": "Searching…",
+    "empty": "No customer found",
+    "reset": "Use proposal",
+    "missing": "No payer found. Choose one here.",
+    "loadFailed": "Payer could not be loaded.",
+    "saveFailed": "Payer could not be saved.",
+    "source": {
+      "VEHICLE_WARRANTY": "From the vehicle warranty",
+      "SETTING": "From the settings"
+    }
+  },
   "dayPart": {
     "MORNING": "Morning",
     "AFTERNOON": "Afternoon"

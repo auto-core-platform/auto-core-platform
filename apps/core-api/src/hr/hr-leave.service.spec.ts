@@ -552,17 +552,78 @@ describe('HrLeaveService', () => {
         );
       });
 
-      it('shows SICK only as ABSENT to other roles', async () => {
+      it('shows every colleague leave type only as ABSENT to SALES (AUT-3096)', async () => {
         mockTenantContext.getAuthenticatedUser.mockReturnValue({
           role: 'SALES',
         });
-        mockPrisma.leaveRequest.findMany.mockResolvedValue(rows);
-        const [row] = await service.listTeamLeave({});
-        expect(row.leaveType).toBe('ABSENT');
-        expect(row.note).toBeNull();
+        mockPrisma.employee.findFirst.mockResolvedValue({ id: 'emp-sales' });
+        const types = [
+          'VACATION',
+          'TIME_OFF_IN_LIEU',
+          'SICK',
+          'SPECIAL',
+          'VOCATIONAL_SCHOOL',
+          'OTHER',
+        ];
+        mockPrisma.leaveRequest.findMany.mockResolvedValue(
+          types.map((leave_type) => ({ ...rows[0], leave_type })),
+        );
+        const result = await service.listTeamLeave({});
+        expect(result.map((row) => [row.leaveType, row.note])).toEqual(
+          types.map(() => ['ABSENT', null]),
+        );
       });
 
-      it('redacts foreign notes, cancelReason and rejectReason on all leave types for SALES while keeping own notes visible', async () => {
+      it('returns SALES only booked colleague rows but every own status (AUT-3096)', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'fb-sales',
+          role: 'SALES',
+        });
+        mockPrisma.employee.findFirst.mockResolvedValue({ id: 'emp-sales' });
+        const row = (id: string, employee_id: string, status: string) => ({
+          ...rows[0],
+          id,
+          employee_id,
+          status,
+          leave_type: 'VACATION',
+        });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue([
+          row('colleague-booked', 'emp-colleague', 'BOOKED'),
+          row('colleague-requested', 'emp-colleague', 'REQUESTED'),
+          row('colleague-rejected', 'emp-colleague', 'REJECTED'),
+          row('colleague-cancelled', 'emp-colleague', 'CANCELLED'),
+          row('own-requested', 'emp-sales', 'REQUESTED'),
+          row('own-rejected', 'emp-sales', 'REJECTED'),
+        ]);
+        const result = await service.listTeamLeave({});
+        expect(result.map((r) => [r.id, r.status, r.leaveType])).toEqual([
+          ['colleague-booked', 'BOOKED', 'ABSENT'],
+          ['own-requested', 'REQUESTED', 'VACATION'],
+          ['own-rejected', 'REJECTED', 'VACATION'],
+        ]);
+      });
+
+      it('returns OWNER colleague rows of every status (AUT-3096)', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'OWNER',
+        });
+        const statuses = ['BOOKED', 'REQUESTED', 'REJECTED', 'CANCELLED'];
+        mockPrisma.leaveRequest.findMany.mockResolvedValue(
+          statuses.map((status) => ({ ...rows[0], status })),
+        );
+        const result = await service.listTeamLeave({});
+        expect(result.map((r) => r.status)).toEqual(statuses);
+      });
+
+      it('returns an empty list to SALES when nobody is absent (AUT-3096)', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'SALES',
+        });
+        mockPrisma.leaveRequest.findMany.mockResolvedValue([]);
+        await expect(service.listTeamLeave({})).resolves.toEqual([]);
+      });
+
+      it('masks foreign type, notes and reasons for SALES while keeping own type and notes visible', async () => {
         mockTenantContext.getAuthenticatedUser.mockReturnValue({
           userId: 'fb-sales',
           email: 'sales@example.com',
@@ -581,10 +642,10 @@ describe('HrLeaveService', () => {
           },
           {
             ...rows[0],
-            id: 'own-vacation',
+            id: 'own-sick',
             employee_id: 'emp-sales',
-            leave_type: 'VACATION',
-            note: 'Familienurlaub',
+            leave_type: 'SICK',
+            note: 'Grippe',
             cancel_reason: 'Selbst storniert',
             reject_reason: 'Eigene Ablehnung',
           },
@@ -598,15 +659,15 @@ describe('HrLeaveService', () => {
         );
         expect(result[0]).toMatchObject({
           id: 'foreign-special',
-          leaveType: 'SPECIAL',
+          leaveType: 'ABSENT',
           note: null,
           cancelReason: null,
           rejectReason: null,
         });
         expect(result[1]).toMatchObject({
-          id: 'own-vacation',
-          leaveType: 'VACATION',
-          note: 'Familienurlaub',
+          id: 'own-sick',
+          leaveType: 'SICK',
+          note: 'Grippe',
           cancelReason: 'Selbst storniert',
           rejectReason: 'Eigene Ablehnung',
         });

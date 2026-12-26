@@ -136,6 +136,8 @@ describe('CustomerService', () => {
     vehiclePurchase: { count: jest.fn() },
     vehicleSale: { count: jest.fn() },
     vehicleDeposit: { count: jest.fn() },
+    workshopTask: { count: jest.fn() },
+    vehicleOrder: { count: jest.fn().mockResolvedValue(0) },
     vehicleSaleFinancing: { count: jest.fn().mockResolvedValue(0) },
     customerContactPoint: { count: jest.fn() },
     customerConsent: { count: jest.fn() },
@@ -175,6 +177,7 @@ describe('CustomerService', () => {
     mockPrisma.customerContactPoint.count.mockResolvedValue(0);
     mockPrisma.vehicleParty.count.mockResolvedValue(0);
     mockPrisma.costBearerPayer.count.mockResolvedValue(0);
+    mockPrisma.workshopTask.count.mockResolvedValue(0);
     mockPrisma.customerPrivacyNoticeReceipt.count.mockResolvedValue(0);
     signatureRequest.count.mockResolvedValue(0);
     signatureRequest.findMany.mockResolvedValue([]);
@@ -625,6 +628,16 @@ describe('CustomerService', () => {
         model.count.mockResolvedValue(0);
       }
       mockPrisma.customer.deleteMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('blocks delete while a workshop task names the customer as payer (AUT-4587)', async () => {
+      mockPrisma.workshopTask.count.mockResolvedValue(1);
+      await expect(service.remove('c-1')).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_IS_COST_BEARER_PAYER' },
+      });
+      expect(mockPrisma.workshopTask.count).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', payer_customer_id: 'c-1' },
+      });
     });
 
     it('blocks delete while a vehicle deposit names the customer (AUT-4444)', async () => {

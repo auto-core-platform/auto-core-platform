@@ -239,6 +239,7 @@
       "WRITE_OFF": "Ausbuchung",
       "VEHICLE_PURCHASE": "Fahrzeugankauf",
       "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+      "VEHICLE_TRADE_IN_CORRECTION": "Korrektur Inzahlungnahme",
       "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
       "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug",
       "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
@@ -1190,11 +1191,6 @@
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
-      "ofDelivered": "von {{max}}",
-      "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",
-      "overDelivery": "+{{excess}} über Lieferung ({{max}})",
-      "overDeliveryHint": "Lieferant berechnet mehr als geliefert. Reklamation oder Wareneingang nachbuchen?",
-      "overDeliveryHintLabel": "Hinweis zur Mehrmenge",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",
@@ -1368,6 +1364,35 @@
       "question": "Entwurf {{number}} von {{vendor}} über {{amount}} löschen?",
       "menu": "Weitere Aktionen",
       "noNumber": "ohne Nummer"
+    },
+    "differences": {
+      "notDelivered": "{{quantity}} Stück noch nicht geliefert",
+      "priceAbove": "{{amount}} netto über Bestellpreis",
+      "goodsFollow": "Ware kommt noch",
+      "complaint": "Reklamation",
+      "wrongBill": "Falsche Rechnung",
+      "priceOk": "Preis in Ordnung",
+      "inputVat": "Vorsteuer vor Lieferung prüfen.",
+      "inputVatHintLabel": "Hinweis zur Vorsteuer",
+      "inputVatHint": "Für noch nicht gelieferte Ware kann der Vorsteuerabzug erst später zulässig sein. ACP rechnet hier nichts anders: Bitte mit der Buchhaltung klären.",
+      "returnReason": "Grund für die Rückgabe",
+      "returnBill": "Rechnung zurückgeben",
+      "returned": "Rechnung an den Lieferanten zurückgegeben",
+      "returnFailed": "Rechnung konnte nicht zurückgegeben werden",
+      "chooseFirst": "Für jede Abweichung eine Wahl treffen",
+      "reasonFirst": "Grund für die Rückgabe angeben",
+      "checking": "Abweichungen werden geprüft …",
+      "awaitedOrder_one": "Noch nicht geliefert · {{count}} Position",
+      "awaitedOrder_other": "Noch nicht geliefert · {{count}} Positionen",
+      "addAwaited_one": "{{count}} nicht gelieferte Position mit übernehmen",
+      "addAwaited_other": "{{count}} nicht gelieferte Positionen mit übernehmen",
+      "missingMark": "Ware fehlt",
+      "expectedCreditOpen": "Erwartete Gutschrift: {{amount}} offen",
+      "expectedCreditClosed": "Erwartete Gutschrift ist eingegangen",
+      "returnedBy": "An den Lieferanten zurückgegeben von {{user}} am {{date}}",
+      "complaintTitle": "Berechnete Ware fehlt noch",
+      "openComplaint": "Reklamation eröffnen",
+      "chooseComplaint": "Reklamation wählen"
     }
   },
   "vendors": {
@@ -1769,7 +1794,8 @@
       "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
       "confirmAll": "Alle rückgängig machen",
       "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen",
-      "linkedMessage": "Die Verbindung für {{remitter}} ({{amount}}) wird gelöst. Die erfasste Überweisung und die Rechnung bleiben unverändert."
+      "linkedMessage": "Die Verbindung für {{remitter}} ({{amount}}) wird gelöst. Die erfasste Überweisung und die Rechnung bleiben unverändert.",
+      "collectiveMessage": "Die Abbuchung für {{remitter}} ({{amount}}) wird mit allen Rechnungen und Gutschriften zurückgenommen."
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -1991,6 +2017,40 @@
       "NONE": "Ohne Treffer",
       "hintLabel": "Hinweis zur Treffergüte",
       "rule": "Eindeutig: Rechnungsnummer und Betrag stimmen, kein zweiter gleich guter Treffer."
+    },
+    "collective": {
+      "open": "Mehrere Rechnungen",
+      "title": "Sammelabbuchung",
+      "vendor": "Lieferant",
+      "chooseVendor": "Lieferant wählen.",
+      "noOpenBills": "Keine offenen Rechnungen.",
+      "loadFailed": "Rechnungen konnten nicht geladen werden.",
+      "preselection": {
+        "REFERENCE": "Vorgewählt: im Verwendungszweck genannt",
+        "DUE_DAY": "Vorgewählt: am Buchungstag fällig",
+        "NONE": "Bitte Rechnungen auswählen"
+      },
+      "due": "Fällig {{date}}",
+      "discount": "Skonto",
+      "partAmount": "Teilbetrag",
+      "credits": "Gutschriften",
+      "billSum": "Rechnungen",
+      "sum": "Summe",
+      "debit": "Abbuchung",
+      "difference": "Differenz",
+      "restReason": "Grund für den Rest",
+      "skontoNote": "Grund für das Skonto",
+      "book": "Alle buchen",
+      "booked": "Sammelabbuchung gebucht.",
+      "problem": {
+        "noBills": "Bitte Rechnungen auswählen.",
+        "invalid": "Bitte Beträge prüfen.",
+        "onePartial": "Nur ein Teilbetrag je Abbuchung.",
+        "notAllowed": "Skonto über den Bedingungen: keine Berechtigung.",
+        "mismatch": "Differenz {{difference}}.",
+        "reason": "Bitte den Grund für den Rest angeben.",
+        "note": "Bitte den Grund für das Skonto angeben."
+      }
     }
   },
   "legacyOpenItems": {
@@ -2375,7 +2435,8 @@
       "saved": "Gutschrift verrechnet",
       "saveFailed": "Verrechnung fehlgeschlagen.",
       "max": "Betrag von 0,01 bis {{amount}} eingeben."
-    }
+    },
+    "expectedTitle": "Erwartete Gutschriften"
   },
   "revenue": {
     "title": "Umsatz",

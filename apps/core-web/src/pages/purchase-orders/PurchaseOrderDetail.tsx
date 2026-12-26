@@ -7,6 +7,7 @@ import {
   useMarkPOSent,
 } from "@/api/purchase-orders";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
+import { deliveredUnbilledCount } from "@/features/purchase-bills/billed-goods";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
 import {
   DisabledReason,
@@ -172,9 +173,7 @@ function usePurchaseOrderActionParams(
 
 function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
   const { data: unbilledItems = [] } = useUnbilledReceipts(po?.vendor_id, undefined, { purchaseOrderId: po?.id });
-  return unbilledItems.filter(
-    (item) => item.purchaseOrderNumber === po?.order_number,
-  ).length;
+  return deliveredUnbilledCount(unbilledItems, po?.order_number);
 }
 
 function isPurchaseOrderNotFound(error: unknown): boolean {

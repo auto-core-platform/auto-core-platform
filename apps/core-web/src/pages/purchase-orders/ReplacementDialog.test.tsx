@@ -130,6 +130,25 @@ describe('ReplacementDialog', () => {
     expect(request().priceDecision).toBe('NEW')
   })
 
+  it('offers the complaint for billed, missing goods and repeats the save with it (AUT-4594)', async () => {
+    mutate.mockImplementationOnce((_input, options) =>
+      options.onError({
+        status: 409,
+        data: { code: 'PURCHASE_ORDER_BILLED_NOT_RECEIVED', params: { quantity: '4' } },
+      }),
+    )
+    open()
+    await enterReplacement('B-2')
+    await vi.waitFor(() => expect(submit()).toBeEnabled())
+    fireEvent.click(submit())
+    expect(request().complaintForBilledGoods).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reklamation eröffnen' }))
+
+    expect(mutate).toHaveBeenCalledTimes(2)
+    expect(request().complaintForBilledGoods).toBe(true)
+  })
+
   it('says that an approved customer price stays', async () => {
     customer = { kind: 'workshop', documentNumber: 'WO-7', unitPrice: '80.00', approved: true }
     open()

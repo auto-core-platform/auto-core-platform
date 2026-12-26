@@ -239,6 +239,7 @@
       "WRITE_OFF": "Write-off",
       "VEHICLE_PURCHASE": "Vehicle purchase",
       "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+      "VEHICLE_TRADE_IN_CORRECTION": "Trade-in value correction",
       "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
       "VEHICLE_COST_OF_SALE": "Vehicle cost of sale",
       "CUSTOMER_PAYMENT": "Customer bank payment",
@@ -1190,11 +1191,6 @@
       "unitCostRequired": "Enter the purchase cost for the marked lines",
       "amountUnreadableBlocked": "Fix the invalid amount, then save again",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
-      "ofDelivered": "of {{max}}",
-      "overDeliveryBlocked": "Quantity exceeds delivery: fix lines, then post",
-      "overDelivery": "+{{excess}} over delivery ({{max}})",
-      "overDeliveryHint": "Supplier bills more than delivered. Claim it or book the goods receipt?",
-      "overDeliveryHintLabel": "Over-delivery hint",
       "lineLimit": {
         "qty": "Quantity too large (max. {{max}})",
         "unitCost": "Price too high (max. {{max}})",
@@ -1368,6 +1364,35 @@
       "question": "Delete draft {{number}} from {{vendor}} for {{amount}}?",
       "menu": "More actions",
       "noNumber": "no number"
+    },
+    "differences": {
+      "notDelivered": "{{quantity}} pcs not delivered yet",
+      "priceAbove": "{{amount}} net above order price",
+      "goodsFollow": "Goods will follow",
+      "complaint": "Complaint",
+      "wrongBill": "Wrong bill",
+      "priceOk": "Price is correct",
+      "inputVat": "Check input VAT before delivery.",
+      "inputVatHintLabel": "Note on input VAT",
+      "inputVatHint": "Input VAT may only be deductible later for goods not yet delivered. ACP calculates nothing differently: please check with accounting.",
+      "returnReason": "Reason for returning",
+      "returnBill": "Return bill",
+      "returned": "Bill returned to the supplier",
+      "returnFailed": "Could not return the bill",
+      "chooseFirst": "Choose for every difference",
+      "reasonFirst": "Enter the reason for returning",
+      "checking": "Checking for differences …",
+      "awaitedOrder_one": "Not delivered yet · {{count}} line",
+      "awaitedOrder_other": "Not delivered yet · {{count}} lines",
+      "addAwaited_one": "Also add {{count}} line not delivered",
+      "addAwaited_other": "Also add {{count}} lines not delivered",
+      "missingMark": "Goods missing",
+      "expectedCreditOpen": "Expected credit: {{amount}} open",
+      "expectedCreditClosed": "Expected credit has arrived",
+      "returnedBy": "Returned to the supplier by {{user}} on {{date}}",
+      "complaintTitle": "Billed goods not delivered",
+      "openComplaint": "Open complaint",
+      "chooseComplaint": "Choose the complaint"
     }
   },
   "vendors": {
@@ -1769,7 +1794,8 @@
       "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
       "confirmAll": "Undo all",
       "allocationUndoLabel": "Undo {{invoiceNumber}}",
-      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged."
+      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged.",
+      "collectiveMessage": "The debit of {{remitter}} ({{amount}}) is undone with all its bills and credits."
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -1991,6 +2017,40 @@
       "NONE": "No match",
       "hintLabel": "About match quality",
       "rule": "Unambiguous: invoice number and amount match, and no other hit is equally good."
+    },
+    "collective": {
+      "open": "Several bills",
+      "title": "Collective debit",
+      "vendor": "Supplier",
+      "chooseVendor": "Choose a supplier.",
+      "noOpenBills": "No open bills.",
+      "loadFailed": "Bills could not be loaded.",
+      "preselection": {
+        "REFERENCE": "Preselected: named in the reference",
+        "DUE_DAY": "Preselected: due on the booking day",
+        "NONE": "Tick the bills"
+      },
+      "due": "Due {{date}}",
+      "discount": "Discount",
+      "partAmount": "Part amount",
+      "credits": "Credits",
+      "billSum": "Bills",
+      "sum": "Total",
+      "debit": "Debit",
+      "difference": "Difference",
+      "restReason": "Reason for the rest",
+      "skontoNote": "Reason for the discount",
+      "book": "Book all",
+      "booked": "Collective debit booked.",
+      "problem": {
+        "noBills": "Tick at least one bill.",
+        "invalid": "Check the amounts.",
+        "onePartial": "Only one part amount per debit.",
+        "notAllowed": "Discount beyond terms: not permitted.",
+        "mismatch": "Difference {{difference}}.",
+        "reason": "Enter the reason for the rest.",
+        "note": "Enter the reason for the discount."
+      }
     }
   },
   "legacyOpenItems": {
@@ -2375,7 +2435,8 @@
       "saved": "Credit note offset",
       "saveFailed": "The offset failed.",
       "max": "Enter an amount from 0.01 to {{amount}}."
-    }
+    },
+    "expectedTitle": "Expected credits"
   },
   "revenue": {
     "title": "Revenue",

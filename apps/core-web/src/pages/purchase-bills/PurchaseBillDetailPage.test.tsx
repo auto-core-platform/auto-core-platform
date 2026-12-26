@@ -84,6 +84,9 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     vi.mocked(purchaseInvoicesApi.usePayPurchaseInvoice).mockReturnValue(
       { mutateAsync: payMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePayPurchaseInvoice>,
     )
+    vi.mocked(purchaseInvoicesApi.useReturnPurchaseInvoice).mockReturnValue(
+      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useReturnPurchaseInvoice>,
+    )
     vi.mocked(purchaseInvoicesApi.useCancelPurchaseInvoicePayment).mockReturnValue(
       { mutateAsync: cancelMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCancelPurchaseInvoicePayment>,
     )

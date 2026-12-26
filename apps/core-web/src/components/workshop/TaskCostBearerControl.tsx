@@ -5,8 +5,10 @@ import type { CostBearer, WorkshopTask } from '@/api/types'
 import { useUpdateWorkshopTask } from '@/api/workshop'
 import { useFinanceSettings } from '@/api/useFinance'
 import { InfoHint } from '@/components/ui/info-hint'
+import { TaskPayerControl } from '@/components/workshop/TaskPayerControl'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TASK_COST_BEARERS as COST_BEARERS } from '@/features/actions/task-cost-bearer-actions'
+import { hasThirdPartyWork } from '@/features/actions/third-party-work'
 import { getErrorMessage } from '@/lib/error-utils'
 
 type TaskCostBearerControlProps = {
@@ -35,6 +37,8 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
     }
   }
 
+  const bearer = task.cost_bearer ?? 'CUSTOMER'
+
   return (
     <div className="space-y-2" data-testid={`task-cost-bearer-${task.id}`}>
       <div className="flex items-center gap-1">
@@ -42,7 +46,7 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
         <InfoHint label={t('workshop:taskList.costBearer')}>{t('workshop:taskList.costBearerHint')}</InfoHint>
       </div>
       <Select
-        value={task.cost_bearer ?? 'CUSTOMER'}
+        value={bearer}
         disabled={readOnly || updateTask.isPending}
         onValueChange={(value) => void change(value as CostBearer)}
       >
@@ -57,6 +61,9 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
           ))}
         </SelectContent>
       </Select>
+      {hasThirdPartyWork(task) ? (
+        <TaskPayerControl workshopOrderId={workshopOrderId} task={task} readOnly={readOnly} />
+      ) : null}
     </div>
   )
 }
