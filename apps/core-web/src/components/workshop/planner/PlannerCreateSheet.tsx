@@ -18,6 +18,7 @@ import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/p
 import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
 import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
 import {
+  isRunningOnSite,
   isTimeLockedOrder,
   useScheduleError,
   usePlannerScheduledOrder,
@@ -132,7 +133,7 @@ export function PlannerCreateSheet({
   })
 
   const timeLocked = isTimeLockedOrder(scheduledOrder)
-  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, scheduledOrder?.status === 'IN_PROGRESS')
+  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, isRunningOnSite(scheduledOrder))
   usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
   const resetState = () => {

@@ -5819,6 +5819,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/car-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopCarAwayController_getState"];
+        put?: never;
+        post: operations["WorkshopCarAwayController_takeAway"];
+        delete: operations["WorkshopCarAwayController_undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/car-away/arrival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopCarAwayController_recordArrival"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/payer-approval": {
         parameters: {
             query?: never;
@@ -21724,6 +21756,8 @@ export interface components {
             vehicle: components["schemas"]["PlannerVehicleDto"];
             /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */
             customerNotInformed?: boolean;
+            /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
+            carWithCustomer?: boolean;
             /** @description Reason for the visit as reported on the order; absent when empty. */
             reportedIssue?: string;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
@@ -21753,6 +21787,8 @@ export interface components {
             scheduledEndAt?: string | null;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
+            /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
+            carWithCustomer?: boolean;
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -22457,6 +22493,8 @@ export interface components {
             scheduledStartAt?: string | null;
             /** Format: date-time */
             scheduledEndAt?: string | null;
+            /** @description The customer has the car; the order is not on the yard (AUT-4621). */
+            carWithCustomer?: boolean;
             /**
              * Format: date-time
              * @description Pickup time promised to the customer (AUT-3739).
@@ -22568,7 +22606,7 @@ export interface components {
         };
         WorkshopOrderBlockerDto: {
             /** @enum {string} */
-            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START";
+            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START" | "CAR_WITH_CUSTOMER" | "CALL_CUSTOMER";
             /** @description Null while the appointment is still ahead. */
             since: string | null;
             count?: number;
@@ -22842,6 +22880,13 @@ export interface components {
             pickup_promised_at?: string | null;
             /** @description When the vehicle was handed to the customer; null = not handed over (AUT-2650). */
             vehicle_handed_over_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Set while the customer has the car (AUT-4621).
+             */
+            car_with_customer_since?: string | null;
+            /** @description The car has left with the customer at least once (AUT-4621). */
+            has_car_visits?: boolean;
             vehicle_handed_over_by?: string | null;
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
@@ -24147,6 +24192,66 @@ export interface components {
             /** Format: date-time */
             vehicleHandedOverAt: string;
             vehicleHandedOverBy: string | null;
+        };
+        CarAwayVisitDto: {
+            id: string;
+            /** Format: date-time */
+            plannedStartAt: string | null;
+            /** Format: date-time */
+            plannedEndAt: string | null;
+            bayName: string | null;
+            mechanicName: string | null;
+            /** Format: date-time */
+            leftAt: string;
+            leftOdometer: number;
+            /** @enum {string} */
+            reason: "PART_MISSING" | "CUSTOMER_NEEDS_CAR" | "AWAITING_APPROVAL" | "OTHER";
+            reasonNote: string | null;
+            takenBy: string;
+            drivable: boolean;
+            safetyNote: string | null;
+            managerReason: string | null;
+            loanerReturns: boolean | null;
+            /** Format: date-time */
+            returnedAt: string | null;
+            returnedOdometer: number | null;
+            odometerLowerReason: string | null;
+            newDamageNote: string | null;
+        };
+        CarAwayStateDto: {
+            /** Format: date-time */
+            carWithCustomerSince: string | null;
+            /** @description A loaner car of this order is out right now. */
+            loanerOut: boolean;
+            /** @description No next visit is planned and no part is missing: call the customer. */
+            callCustomer: boolean;
+            visits: components["schemas"]["CarAwayVisitDto"][];
+        };
+        TakeCarAwayDto: {
+            /** @enum {string} */
+            reason: "PART_MISSING" | "CUSTOMER_NEEDS_CAR" | "AWAITING_APPROVAL" | "OTHER";
+            /** @description Required for reason OTHER. */
+            reasonNote?: string;
+            odometer: number;
+            /** @description Who takes the car. */
+            takenBy: string;
+            /** @description The signed-in workshop person confirms the car may (true) or must not (false) be driven. */
+            drivable: boolean;
+            safetyNote?: string;
+            /** @description Required when drivable is false; only a workshop manager, owner or admin may give it. */
+            managerReason?: string;
+            /** @description Whether the loaner car comes back now; asked while one is out. */
+            loanerReturns?: boolean;
+        };
+        CarArrivalDto: {
+            odometer: number;
+            /** @description Required when the reading is below the one at departure. */
+            odometerLowerReason?: string;
+            newDamageNote?: string;
+        };
+        CarAwayUndoDto: {
+            /** @description False when the previous bay was taken in the meantime. */
+            bayRestored: boolean;
         };
         WorkshopPayerApprovalResponseDto: {
             orderId: string;
@@ -45217,6 +45322,98 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopCarAwayController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopCarAwayController_takeAway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeCarAwayDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopCarAwayController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayUndoDto"];
+                };
+            };
+        };
+    };
+    WorkshopCarAwayController_recordArrival: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarArrivalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayStateDto"];
+                };
             };
         };
     };

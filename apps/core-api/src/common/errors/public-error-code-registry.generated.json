@@ -7280,6 +7280,38 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_CAR_ARRIVAL_ODOMETER_LOWER": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_ALREADY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_LOANER_ANSWER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_MANAGER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_NOT_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_TIME_RUNNING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_NOT_AWAY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_WITH_CUSTOMER": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
       "public": true,
       "params": [],

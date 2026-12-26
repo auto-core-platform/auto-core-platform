@@ -69,6 +69,7 @@ import { createWorkOrderEstimateActions } from '@/features/actions/work-order-es
 import type { SignatureOptions, SignatureRequest } from '@/api/estimate-signature'
 import { workOrderDetailPath } from '@/features/actions/work-order-detail-actions'
 import { buildEstimateSignatureRecord, createEstimateSignatureActions } from '@/features/actions/estimate-signature-actions'
+import { createWorkOrderCarAwayActions } from '@/features/actions/work-order-car-away-actions'
 import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
 import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
@@ -312,6 +313,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const carAwayItems = mapRegistryActionsToPalette(
+    createWorkOrderCarAwayActions(workshop),
+    input.access,
+    { orderId: order.id, orderStatus: order.status, carWithCustomerSince: order.car_with_customer_since },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const rescheduleNoticeItems = mapRegistryActionsToPalette(
     createWorkOrderRescheduleNoticeActions(workshop),
     input.access,
@@ -379,6 +387,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...signatureItems,
     ...readyEmailItems,
     ...handoverItems,
+    ...carAwayItems,
     ...rescheduleNoticeItems,
     ...warrantyItems,
     ...swapItems,

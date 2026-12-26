@@ -934,6 +934,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'workshop_tasks', clean: (p) => p.workshopTask.deleteMany() },
   { table: 'warranty_claims', clean: (p) => p.warrantyClaim.deleteMany() },
   {
+    table: 'workshop_order_visits',
+    clean: (p) => p.workshopOrderVisit.deleteMany(),
+  },
+  {
     table: 'warranty_approval_requests',
     clean: (p) => p.warrantyApprovalRequest.deleteMany(),
   },

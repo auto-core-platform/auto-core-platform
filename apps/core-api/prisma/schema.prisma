@@ -179,6 +179,7 @@ model Tenant {
   workshopInspectionItems          WorkshopInspectionItem[]
   workshopMedia                    WorkshopMedia[]
   workshopCheckIns                 WorkshopCheckIn[]
+  workshopOrderVisits              WorkshopOrderVisit[]
   workshopVoiceNoteDrafts          WorkshopVoiceNoteDraft[]
   voiceNoteRateLimits              VoiceNoteRateLimit[]
   workshopOrders                   WorkshopOrder[]
@@ -7150,6 +7151,11 @@ model WorkshopOrder {
   vehicle_handed_over_at          DateTime?
   /// AUT-2650: user id of the advisor who recorded the handover.
   vehicle_handed_over_by          String?
+  /// AUT-4621: set while the customer has taken the car although the order stays open.
+  car_with_customer_since         DateTime?
+  /// AUT-4621: the order has at least one ended visit; the order page only then reads them.
+  has_car_visits Boolean @default(false)
+  visits                          WorkshopOrderVisit[]
   inspections                     WorkshopInspection[]
   media                           WorkshopMedia[]
   check_in                        WorkshopCheckIn?
@@ -8333,6 +8339,54 @@ enum WorkshopInspectionSeverity {
 enum WorkshopMediaUrlStrategy {
   SIGNED
   PUBLIC
+}
+
+enum WorkshopCarAwayReason {
+  PART_MISSING
+  CUSTOMER_NEEDS_CAR
+  AWAITING_APPROVAL
+  OTHER
+}
+
+/// AUT-4621: a visit that ended because the customer took the car along. The order's schedule fields always
+/// hold the current or next visit; this row keeps the ended one, and the check-in of the car's return.
+model WorkshopOrderVisit {
+  id                    String                @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant                @relation(fields: [tenant_id], references: [id])
+  workshop_order_id     String
+  workshop_order        WorkshopOrder         @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  /// Snapshot of the ended visit's plan; names are kept so the history survives a renamed bay or mechanic.
+  planned_start_at      DateTime?
+  planned_end_at        DateTime?
+  bay_id                String?
+  bay_name              String?
+  mechanic_id           String?
+  mechanic_name         String?
+  left_at               DateTime
+  left_odometer         Int
+  reason                WorkshopCarAwayReason
+  reason_note           String?               @db.VarChar(500)
+  taken_by              String                @db.VarChar(200)
+  drivable              Boolean
+  safety_note           String?               @db.VarChar(500)
+  /// Required when the car must not be driven: why the workshop manager lets it go.
+  manager_reason        String?               @db.VarChar(500)
+  confirmed_by_user_id  String
+  /// Null when no loaner car was out at that moment.
+  loaner_returns        Boolean?
+  returned_at           DateTime?
+  returned_by_user_id   String?
+  returned_odometer     Int?
+  odometer_lower_reason String?               @db.VarChar(500)
+  new_damage_note       String?               @db.VarChar(2000)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, workshop_order_id])
+  @@map("workshop_order_visits")
 }
 
 enum WorkshopCheckInStatus {

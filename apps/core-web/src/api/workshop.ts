@@ -7,6 +7,7 @@ import { WORKSHOP_API, parseErrorResponse } from './workshop/request'
 // Entry of the workshop API: import from here. The code lives by topic in `./workshop/`, whose files never import this one.
 // `export *` only for files in which every export is public; a file with a helper for its siblings is listed by name.
 export * from './workshop/board'
+export * from './workshop/car-away'
 export * from './workshop/checklist'
 export * from './workshop/documents'
 export * from './workshop/keys'

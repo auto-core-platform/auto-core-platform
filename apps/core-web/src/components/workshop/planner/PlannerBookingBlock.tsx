@@ -119,6 +119,16 @@ function CustomerNotInformedMarker({ show }: { show: boolean }) {
   )
 }
 
+function CarWithCustomerMarker({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!show) return null
+  return (
+    <p data-testid="planner-booking-car-with-customer" className="max-w-full truncate font-medium text-warning">
+      {t('carAway.markShort')}
+    </p>
+  )
+}
+
 /** Running order past its planned end: it still holds its bay today (AUT-2409). */
 function OverdueMarker({ booking, timezone }: { booking: PlannerBooking; timezone: string }) {
   const { t } = useTranslation('workshop')
@@ -275,6 +285,7 @@ function BookingHeader({
       </p>
       <ConflictNote conflict={conflict} />
       <CustomerNotInformedMarker show={booking.customerNotInformed === true} />
+      <CarWithCustomerMarker show={booking.carWithCustomer === true} />
       {children}
     </div>
   )
@@ -423,7 +434,7 @@ function shouldReserveTrigger(
 
 /** Running cards cannot be moved; the card explains why (AUT-2074). */
 function isLockedRunning(booking: PlannerBooking, flags: { isDragging: boolean; noDrag: boolean }): boolean {
-  return booking.status === 'IN_PROGRESS' && !flags.noDrag && !flags.isDragging
+  return booking.status === 'IN_PROGRESS' && !booking.carWithCustomer && !flags.noDrag && !flags.isDragging
 }
 
 /** Locked running cards: hover title plus a toast on press, so touch and keyboard users see the reason too. */

@@ -70,6 +70,7 @@ export async function loadSiteSlotData(
         mechanic_id: true,
         scheduled_start_at: true,
         scheduled_end_at: true,
+        car_with_customer_since: true,
         vehicle: { select: { id: true, make: true, model: true, year: true } },
       },
     }),
