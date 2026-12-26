@@ -190,7 +190,9 @@ describe('labor cost rates (AUT-4413)', () => {
     tasks: [
       {
         lineItems: [{ id: 'l1', qty: 2, internalCostRate: 45 }],
-        line_items: [{ id: 'l1', internal_cost_rate: 45 }],
+        line_items: [
+          { id: 'l1', internal_cost_rate: 45, stock_prep_cost: 600 },
+        ],
       },
     ],
     operation: { internalCost: 45 },

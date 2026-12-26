@@ -1191,6 +1191,13 @@
       "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
+      "operationId": "finance.accounting-export.withdraw",
+      "owningHook": "useWithdrawAccountingExport",
+      "sourceFile": "api/useAccountingExports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Taking a run back releases bookings for the next file; the server checks the role and whether a later run corrects one of them."
+    },
+    {
       "operationId": "finance.lock-date.advance",
       "owningHook": "useAdvanceLockDate",
       "sourceFile": "api/useFinance.ts",
@@ -2302,6 +2309,34 @@
       "sourceFile": "api/vehicle-arrival.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Books money on the car cost ledger exactly once; nothing is shown as booked before the server confirms it."
+    },
+    {
+      "operationId": "hr.leave-year-end.carryover",
+      "owningHook": "useApplyLeaveCarryover",
+      "sourceFile": "api/hr-leave-year-end.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server takes the exact rest under the employee lock and enforces OWNER/ADMIN and tenant scope; the carried values are only known after it answers."
+    },
+    {
+      "operationId": "hr.leave-year-end.remind",
+      "owningHook": "useSendLeaveReminder",
+      "sourceFile": "api/hr-leave-year-end.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The reminder date is evidence and only counts once the server has stored it."
+    },
+    {
+      "operationId": "hr.leave-year-end.forfeit",
+      "owningHook": "useForfeitLeave",
+      "sourceFile": "api/hr-leave-year-end.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Striking leave is checked against the open rest under the employee lock and recorded with its reason."
+    },
+    {
+      "operationId": "hr.leave-year-end.forfeit-revert",
+      "owningHook": "useRevertLeaveForfeiture",
+      "sourceFile": "api/hr-leave-year-end.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses a second undo and restores the minutes in the same transaction."
     }
   ]
 }

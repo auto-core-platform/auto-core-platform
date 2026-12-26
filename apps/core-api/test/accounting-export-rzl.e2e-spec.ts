@@ -906,6 +906,12 @@ describe('RZL accounting export (e2e)', () => {
         acknowledgeOverlap: true,
       }).expect(201);
       const file = (await downloadRun(run.body.id)).body as Buffer;
+      // A period is only written again after its run was taken back (AUT-4672).
+      await request(app.getHttpServer())
+        .post(`/api/finance/accounting-exports/${run.body.id}/withdraw`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ reason: 'NOT_IMPORTED' })
+        .expect(200);
       // Only the file's own creation timestamp differs between two runs.
       return file.toString('latin1').replace(/\d{14,17}/g, '<created>');
     };

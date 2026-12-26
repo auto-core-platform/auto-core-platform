@@ -320,6 +320,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.domainEventConsumerProgress.deleteMany(),
   },
   {
+    table: 'employee_leave_carryovers',
+    clean: (p) => p.employeeLeaveCarryover.deleteMany(),
+  },
+  {
+    table: 'employee_leave_forfeitures',
+    clean: (p) => p.employeeLeaveForfeiture.deleteMany(),
+  },
+  {
+    table: 'employee_leave_reminders',
+    clean: (p) => p.employeeLeaveReminder.deleteMany(),
+  },
+  {
     table: 'employee_leave_balances',
     clean: (p) => p.employeeLeaveBalance.deleteMany(),
   },

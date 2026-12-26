@@ -3,7 +3,7 @@ import {
   ACCOUNTING_EXPORT_BLOCKER_CODES,
   ACCOUNTING_EXPORT_DOCUMENT_KINDS,
 } from './accounting-export-codes.js';
-import { manifestKey } from './accounting-export-changes.js';
+import { manifestKey } from './accounting-export-manifest.js';
 import type { ExportedDocument } from './accounting-export-exported-documents.js';
 import type {
   AccountingExportBlockedLine,

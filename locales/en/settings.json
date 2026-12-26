@@ -2573,6 +2573,24 @@
     }
   },
   "accountingExport": {
+    "withdraw": {
+      "action": "Take back run",
+      "title": "Take back export run",
+      "infoAria": "Show take back info",
+      "info": "Everything in this run goes into the next export. The file stays available.",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "reasonMissing": "Select a reason.",
+      "reasons": {
+        "NOT_IMPORTED": "Not imported",
+        "DELETED_AT_TAX_ADVISER": "Deleted at the tax advisor"
+      },
+      "confirm": "Take back",
+      "success": "Run taken back",
+      "failed": "The run could not be taken back",
+      "badge": "Taken back",
+      "notice": "Taken back on {{at}} by {{name}}"
+    },
     "noAccess": {
       "title": "Accounting export",
       "description": "Only tenant OWNER and ADMIN users with complete site access can preview or download DATEV accounting exports."
@@ -2632,7 +2650,7 @@
     "overlap": {
       "title": "Overlapping export runs",
       "item": "{{from}} → {{to}} · {{documents}} docs · {{createdAt}}",
-      "warning": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown.",
+      "warning": "The new file holds only what was not delivered yet. Import the earlier files into {{system}} too. Import status is unknown.",
       "systems": {
         "datev": "DATEV",
         "rzl": "RZL",
@@ -2641,7 +2659,7 @@
       },
       "acknowledge": "Create new run despite overlap",
       "dialogTitle": "Confirm overlapping export",
-      "dialogDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown.",
+      "dialogDescription": "The new file holds only what was not delivered yet. Import the earlier files into {{system}} too. Import status is unknown.",
       "infoAria": "Show overlapping export info"
     },
     "history": {
@@ -2881,7 +2899,10 @@
         "includeReturnedHistory": "Returned sets (last 12 months)",
         "rrpBasis": "RRP in the file",
         "rrpGross": "RRP is gross",
-        "rrpNet": "RRP is net"
+        "rrpNet": "RRP is net",
+        "fileBrand": "Brand of the file",
+        "fileBrandNone": "Not specified",
+        "fileBrandReason": "Choose a brand or map the brand column"
       },
       "previewTitle": "Preview (first 20 rows)",
       "uploadProgress": "Uploading CSV… {{percent}}%",
@@ -2949,6 +2970,8 @@
         "title": "Mapped custom fields",
         "entry": "{{field}}: {{count}}"
       },
+      "confirmBrand": "Confirm brand for parts without one",
+      "confirmBrandCount": "Confirm brand ({{value}} parts without one)",
       "rerunRequired": "(Dry-run must be restarted)",
       "priceJumps": {
         "accept": "Accept price jumps",

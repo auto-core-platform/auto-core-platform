@@ -244,6 +244,11 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
       dateTo: day,
     }).expect(200);
     expect(ready.body.blockers).toEqual([]);
+    // AUT-4672: nothing new to export once every booking is in a file.
+    if (ready.body.rowCount === 0) {
+      await seedTenantLockDate(prisma, tenantId, null);
+      return [];
+    }
     const run = await post('/finance/accounting-exports', {
       legalEntityId: entityId,
       dateFrom: day,

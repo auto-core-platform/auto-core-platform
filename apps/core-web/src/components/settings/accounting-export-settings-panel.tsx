@@ -49,6 +49,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -378,7 +379,16 @@ export function AccountingExportSettingsPanel({
         enableSorting: false,
         header: t('accountingExport.history.columns.filename'),
         meta: { mobile: 'title' },
-        cell: ({ row }) => <span className="break-all">{row.original.filename}</span>,
+        cell: ({ row }) => (
+          <span className="break-all">
+            {row.original.filename}
+            {row.original.withdrawnAt ? (
+              <Badge variant="outline" className="ml-2">
+                {t('accountingExport.withdraw.badge')}
+              </Badge>
+            ) : null}
+          </span>
+        ),
       },
       {
         id: 'period',

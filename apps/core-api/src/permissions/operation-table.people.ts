@@ -289,6 +289,33 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'HrLeaveYearEndController.getLeaveYearEnd': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrLeaveYearEndController.applyLeaveCarryover': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrLeaveYearEndController.sendLeaveReminder': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrLeaveYearEndController.forfeitLeave': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'HrLeaveYearEndController.revertLeaveForfeiture': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
   'HrController.getWorkSchedule': op('hr.schedule.read', ADMINS, 'site'),
   'HrController.createWorkSchedule': op('hr.schedule.create', ADMINS, 'site'),
   'HrController.previewWorkScheduleLeave': op(

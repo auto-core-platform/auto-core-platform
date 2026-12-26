@@ -1024,7 +1024,10 @@ describe('Inventory count (e2e)', () => {
   });
 
   it('AUT-2127: a Stichtag far in the future or past is refused with 400 and the range, nothing is created', async () => {
-    for (const effectiveDate of [isoDaysFromNow(30000), isoDaysFromNow(-30000)]) {
+    for (const effectiveDate of [
+      isoDaysFromNow(30000),
+      isoDaysFromNow(-30000),
+    ]) {
       const res = await http()
         .post('/api/inventory-counts')
         .set('Authorization', `Bearer ${adminToken}`)
@@ -1041,7 +1044,9 @@ describe('Inventory count (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     const dates = (list.body.data ?? list.body) as { effectiveDate: string }[];
-    expect(dates.some((c) => c.effectiveDate === isoDaysFromNow(30000))).toBe(false);
+    expect(dates.some((c) => c.effectiveDate === isoDaysFromNow(30000))).toBe(
+      false,
+    );
   });
 
   it('AUT-2127: today and a Stichtag two months ahead are accepted', async () => {
@@ -1234,13 +1239,17 @@ describe('Inventory count (e2e)', () => {
     await http()
       .post(`/api/inventory-counts/${created.id}/lines`)
       .set('Authorization', tech)
-      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .send({
+        lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }],
+      })
       .expect(403);
 
     const added = await http()
       .post(`/api/inventory-counts/${created.id}/lines`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .send({
+        lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }],
+      })
       .expect(201);
     const line = (added.body as CountBody).lines[0];
     expect(line).toMatchObject({
@@ -1249,7 +1258,10 @@ describe('Inventory count (e2e)', () => {
       expectedQtySnapshot: '0',
     });
     const counted = await enter(created.id, line.id, 2);
-    expect(counted.lines[0]).toMatchObject({ addedOnWeb: true, countedQty: '2' });
+    expect(counted.lines[0]).toMatchObject({
+      addedOnWeb: true,
+      countedQty: '2',
+    });
   });
 
   it('AUT-2118: lines come back in walking order (bin natural, then part number) on open and on every reload', async () => {
@@ -1604,10 +1616,7 @@ describe('Inventory count (e2e)', () => {
     ).inventoryStock.findMany({ where: { catalog_item_id: itemId } });
     expect(
       Object.fromEntries(
-        stocks.map((row) => [
-          row.location_id,
-          row.quantity_on_hand.toString(),
-        ]),
+        stocks.map((row) => [row.location_id, row.quantity_on_hand.toString()]),
       ),
     ).toEqual({ [binId]: '5', [emptyBinId]: '5' });
   });
@@ -1770,7 +1779,9 @@ describe('Inventory count (e2e)', () => {
     expect(counted?.countedQty).toBe('10');
     expect(uncounted?.countedQty).toBe('0');
     expect(uncounted?.entries.map((entry) => entry.quantity)).toEqual(['0']);
-    expect(uncounted?.entries.map((entry) => entry.assumedZero)).toEqual([true]);
+    expect(uncounted?.entries.map((entry) => entry.assumedZero)).toEqual([
+      true,
+    ]);
     expect(counted?.entries.map((entry) => entry.assumedZero)).toEqual([false]);
 
     await act(opened.id, 'post', 200);
@@ -1852,7 +1863,9 @@ describe('Inventory count (e2e)', () => {
       .expect(204);
 
     const enteredRes = await http()
-      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .post(
+        `/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`,
+      )
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ quantity: 48, countedAt })
       .expect(201);
@@ -1888,7 +1901,9 @@ describe('Inventory count (e2e)', () => {
     const openedAtMs = new Date(opened.openedAt!).getTime();
 
     const beforeOpen = await http()
-      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .post(
+        `/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`,
+      )
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         quantity: 10,
@@ -1900,7 +1915,9 @@ describe('Inventory count (e2e)', () => {
     });
 
     const inFuture = await http()
-      .post(`/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`)
+      .post(
+        `/api/inventory-counts/${created.id}/lines/${opened.lines[0].id}/entries`,
+      )
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         quantity: 10,
@@ -1969,7 +1986,9 @@ describe('Inventory count (e2e)', () => {
     expect(completed.lines[0]).toMatchObject({ countedQty: '9' });
     await recount(created.id, [lineId]);
     const again = await sendQueued();
-    expect(again.body).toMatchObject({ code: 'INVENTORY_COUNT_ENTRY_OUTDATED' });
+    expect(again.body).toMatchObject({
+      code: 'INVENTORY_COUNT_ENTRY_OUTDATED',
+    });
   });
 
   async function seedStagedOrderInTote(
@@ -1991,11 +2010,22 @@ describe('Inventory count (e2e)', () => {
         type: LocationType.staging_tote,
       },
     });
-    await http()
-      .post(`/api/inventory/${itemId}/receive`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ locationId: tote.id, quantity: qty })
-      .expect(204);
+    // Tote stock is booked by picking and goods receipt, never by a manual receipt (AUT-3136).
+    await runWithTenantContext(
+      tenantId,
+      () =>
+        app.get(LedgerService).recordTransactions([
+          {
+            itemId,
+            locationId: tote.id,
+            quantity: qty,
+            type: 'PURCHASE_RECEIPT',
+            referenceId: 'count-tote-seed',
+            costBasis: 5,
+          },
+        ]),
+      { userId: testTenant.firebaseUid, activeSiteId: siteId },
+    );
     const vehicle = await tenantPrisma.vehicle.create({
       data: {
         tenant_id: tenantId,
@@ -2062,7 +2092,9 @@ describe('Inventory count (e2e)', () => {
     const created = await createCount();
     const opened = await act(created.id, 'open', 200);
     const binLine = opened.lines.find((l) => l.locationCode === 'BIN-COUNT-1')!;
-    const toteLine = opened.lines.find((l) => l.locationCode === 'VIE-TOTE-01')!;
+    const toteLine = opened.lines.find(
+      (l) => l.locationCode === 'VIE-TOTE-01',
+    )!;
 
     expect(toteLine.stagingOrderId).toBe(order.id);
     expect(toteLine.stagingOrderNumber).toBe('WO-2026-0070');
@@ -2113,7 +2145,9 @@ describe('Inventory count (e2e)', () => {
 
     const created = await createCount();
     const opened = await act(created.id, 'open', 200);
-    const toteLine = opened.lines.find((l) => l.locationCode === 'VIE-TOTE-02')!;
+    const toteLine = opened.lines.find(
+      (l) => l.locationCode === 'VIE-TOTE-02',
+    )!;
 
     await enter(created.id, toteLine.id, 0);
     await act(created.id, 'complete', 200);

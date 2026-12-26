@@ -415,6 +415,29 @@ test.describe('Receivables page (AUT-1076)', () => {
     await attach(page, testInfo, 'receivables-bucket-filter-de-390')
   })
 
+  test('WHEN a kept deposit is paid back THEN the dialog asks how the money goes back', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 844 })
+    await mockReceivables(page)
+    const kept = {
+      id: 'dep-1', vehicleId: 'veh-1', vehicleLabel: '2022 Volvo V60', customerId: 'c-1', customerName: 'Susi Sorglos',
+      amount: '2000.00', method: 'CASH', receivedOn: '2026-01-05', receivedByName: 'Anna Huber',
+      status: 'CUSTOMER_CREDIT', outsideRegister: true,
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/deposits'), (route) =>
+      route.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [kept] }) }),
+    )
+    await page.goto('/finance/receivables')
+    const card = page.getByTestId('open-vehicle-deposits')
+    await card.locator('summary').click()
+    await expect(card.getByText(t.deposits.outsideRegister)).toBeVisible()
+    await card.getByRole('button', { name: t.deposits.payBack }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('button', { name: t.deposits.payBack })).toBeDisabled()
+    await dialog.getByRole('radio', { name: t.deposits.payBackMethods.CASH }).check()
+    await expect(dialog.getByRole('button', { name: t.deposits.payBack })).toBeEnabled()
+    await attach(page, testInfo, 'deposit-pay-back-dialog-de-375')
+  })
+
   test('shows the empty and the error state at 390px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mockReceivables(page, { rows: [] })

@@ -160,7 +160,8 @@ Cost centres and cost objects ([ADR-0052](../../01-ADR/2026-12-21-controlling-di
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
-- **Candidate selection**: Valued `ADJUSTMENT` transactions (`cost_basis != null`) in the legal entity and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895), including adjustments already present in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (DATEV spec, “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued adjustments are omitted.
+- **Candidate selection**: Valued `ADJUSTMENT` transactions (`cost_basis != null`) in the legal entity and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895). Unvalued adjustments are omitted.
+- **Delivered once** (AUT-4672): as in [[datev-accounting-export]], “Delivered once and taken back”. The counter booking of a cancelled invoice is written like a credit note.
 - **Amount & polarity**: Signed extended Wert (`quantity × cost_basis`) rounded to 2 decimals, Soll for a plus and Haben for a minus on the stock account, Belegkreis `BV`, no OP number.
 - **Tax & account mapping**: no USt-Schlüssel. Both stock accounts (`stockAdjustmentStockAccount`, `stockAdjustmentAccount`) are required; without them the booking blocks.
 

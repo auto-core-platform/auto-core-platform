@@ -46,8 +46,12 @@ Durchlaufende Posten aus Fahrzeugverkäufen (Geld im Namen und auf Rechnung des 
 </Tip>
 
 <Warning>
-Ein bestätigter überlappender Lauf exportiert den Zeitraum vollständig neu, inklusive Bestandsveränderung. Beide Dateien zu importieren kann Buchungen in RZL, DATEV oder BMD duplizieren. Der Export-Bildschirm warnt davor. Auto Core Platform erkennt nicht, ob die erste Datei importiert wurde. Risiko bestätigen, bevor Sie **Trotzdem erstellen** wählen. Der Dialog heißt **Überlappenden Export bestätigen**.
+Jede Buchung steht nur in **einer** Datei. Ein neuer Lauf für denselben Zeitraum enthält nur, was noch in keiner Datei stand; importieren Sie deshalb auch die früheren Dateien. Wird ein Beleg nach der Lieferung storniert, enthält die nächste Datei die Gegenbuchung. Auto Core Platform erkennt nicht, ob eine Datei importiert wurde. Der Dialog heißt **Überlappenden Export bestätigen**.
 </Warning>
+
+## Lauf zurücknehmen
+
+Haben Sie eine Datei nicht importiert oder wurde sie beim Steuerberater gelöscht, öffnen Sie den Lauf im Verlauf und wählen **Lauf zurücknehmen** mit dem Grund **Nicht importiert** oder **Beim Steuerberater gelöscht**. Der nächste Export enthält dann alles aus diesem Lauf. Lauf und Datei bleiben sichtbar und abrufbar, gekennzeichnet als **Zurückgenommen**. Enthält ein späterer Lauf eine Korrektur zu einem Beleg dieses Laufs, nehmen Sie zuerst den späteren zurück. Zurücknehmen dürfen Inhaber, Admins und die Rolle ACCOUNTING.
 
 <AccordionGroup>
   <Accordion title="BMD vs. RZL vs. DATEV">

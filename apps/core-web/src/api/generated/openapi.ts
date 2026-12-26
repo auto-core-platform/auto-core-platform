@@ -3891,6 +3891,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-exports/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountingExportController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-exports/{id}/download": {
         parameters: {
             query?: never;
@@ -8267,6 +8283,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/fee-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fee lines of a preparation order without a cost */
+        get: operations["StockPrepFeeCostController_list"];
+        /** Enter the cost of preparation fee lines */
+        put: operations["StockPrepFeeCostController_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
         parameters: {
             query?: never;
@@ -11641,6 +11675,91 @@ export interface paths {
         get: operations["HrAttendanceRulesController_getMyHints"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/year-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Year-end overview: rest, carry-over state, expiry hints (OWNER/ADMIN only) */
+        get: operations["HrLeaveYearEndController_getLeaveYearEnd"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/year-end/carryover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Carry over the open leave of several employees (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_applyLeaveCarryover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/year-end/{employeeId}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask an employee to use up leave (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_sendLeaveReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/year-end/{employeeId}/forfeit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Strike carried leave with a reason (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_forfeitLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/forfeitures/{id}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a strike (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_revertLeaveForfeiture"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21078,9 +21197,15 @@ export interface components {
             receivedByName: string | null;
             /** @enum {string} */
             status: "HELD" | "APPLIED" | "PAID_BACK" | "CUSTOMER_CREDIT";
+            /** @description AUT-4688: cash or card money at a site whose register is ACP; it is in no register. */
+            outsideRegister: boolean;
         };
         OpenVehicleDepositsDto: {
             items: components["schemas"]["OpenVehicleDepositDto"][];
+        };
+        PayBackVehicleDepositDto: {
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "CASH";
         };
         DashboardRevenuePeriodDto: {
             from: string;
@@ -21311,6 +21436,11 @@ export interface components {
             profileCode: string | null;
             /** @description Differences since this run; null without access to all its sites. */
             changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
+            /** @description Set when the run was taken back. */
+            withdrawnAt: string | null;
+            /** @enum {string|null} */
+            withdrawnReason: "NOT_IMPORTED" | "DELETED_AT_TAX_ADVISER" | null;
+            withdrawnByName: string | null;
         };
         AccountingExportRunDocumentDto: {
             id: string;
@@ -21342,6 +21472,11 @@ export interface components {
             profileCode: string | null;
             /** @description Differences since this run; null without access to all its sites. */
             changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
+            /** @description Set when the run was taken back. */
+            withdrawnAt: string | null;
+            /** @enum {string|null} */
+            withdrawnReason: "NOT_IMPORTED" | "DELETED_AT_TAX_ADVISER" | null;
+            withdrawnByName: string | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
             documents: components["schemas"]["AccountingExportRunDocumentDto"][];
@@ -21349,6 +21484,10 @@ export interface components {
             grossTotal: string | null;
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
+        };
+        WithdrawAccountingExportDto: {
+            /** @enum {string} */
+            reason: "NOT_IMPORTED" | "DELETED_AT_TAX_ADVISER";
         };
         AccountingExportDraftCountsDto: {
             purchaseInvoices: number;
@@ -26918,6 +27057,8 @@ export interface components {
             /** @enum {string} */
             reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
             /** @enum {string} */
+            reservation_deposit_payback_method?: "BANK_TRANSFER" | "CASH";
+            /** @enum {string} */
             internal_order_resolution?: "remove" | "keep";
         };
         /** @enum {string} */
@@ -27296,6 +27437,8 @@ export interface components {
             reservation_deposit_receipt_number?: Record<string, never> | null;
             /** @enum {string} */
             reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
+            /** @enum {string} */
+            reservation_deposit_payback_method?: "BANK_TRANSFER" | "CASH";
             mileage?: number;
             color?: string;
             key_number?: string;
@@ -27423,6 +27566,22 @@ export interface components {
             amount: number;
             /** Format: date */
             received_on: string;
+        };
+        StockPrepFeeCostLineDto: {
+            lineId: string;
+            description: string;
+        };
+        StockPrepFeeCostListDto: {
+            /** @description Fee lines that still need a cost. */
+            lines: components["schemas"]["StockPrepFeeCostLineDto"][];
+        };
+        StockPrepFeeCostEntryDto: {
+            lineId: string;
+            /** @description Cost of the whole line. */
+            cost: number;
+        };
+        SaveStockPrepFeeCostsDto: {
+            lines: components["schemas"]["StockPrepFeeCostEntryDto"][];
         };
         /** @enum {string} */
         Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
@@ -31068,6 +31227,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        MyLeaveReminderDto: {
+            year: number;
+            minutes: number;
+            expiresOn: string | null;
+            /** Format: date-time */
+            sentAt: string;
+        };
         MyLeaveResponseDto: {
             /** @example 2026 */
             year: number;
@@ -31085,6 +31251,7 @@ export interface components {
             /** @description Tenant setting: self-booked leave needs approval */
             requiresApproval: boolean;
             bookings: components["schemas"]["LeaveRequestResponseDto"][];
+            reminder?: components["schemas"]["MyLeaveReminderDto"] | null;
         };
         CreateMyLeaveDto: {
             /**
@@ -31446,6 +31613,70 @@ export interface components {
             employeeId: string;
             hints: components["schemas"]["AttendanceHintDto"][];
             weeks: components["schemas"]["AttendanceWeekDto"][];
+        };
+        LeaveYearEndLotDto: {
+            originYear: number;
+            minutes: number;
+            /** @example 2028-12-31 */
+            expiresOn: string;
+            /** @description Within six months of the expiry date */
+            expiring: boolean;
+            /** @description Carried leave that may be struck */
+            strikable: boolean;
+        };
+        LeaveForfeitureDto: {
+            id: string;
+            originYear: number;
+            minutes: number;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LeaveYearEndEmployeeDto: {
+            employeeId: string;
+            name: string;
+            averageWorkdayMinutes: number;
+            /** @description Sees reminders in the app */
+            hasLogin: boolean;
+            /** @description Rest of fromYear in minutes of the following working week, may be negative */
+            restMinutes: number;
+            /** @description Open rest less strikes of the following year */
+            proposedMinutes: number;
+            /** @description Carryover stored in the following year */
+            carryoverMinutes: number;
+            /**
+             * @description MANUAL: a differing carryover was typed by hand
+             * @enum {string}
+             */
+            status: "OPEN" | "DONE" | "OUTDATED" | "MANUAL" | "NONE";
+            lots: components["schemas"]["LeaveYearEndLotDto"][];
+            forfeitures: components["schemas"]["LeaveForfeitureDto"][];
+            /** Format: date-time */
+            lastReminderAt: string | null;
+        };
+        LeaveYearEndResponseDto: {
+            fromYear: number;
+            toYear: number;
+            currentYear: number;
+            /** @enum {string} */
+            country: "AT" | "DE";
+            employees: components["schemas"]["LeaveYearEndEmployeeDto"][];
+        };
+        LeaveCarryoverItemDto: {
+            employeeId: string;
+            /** @description Changed value, net of strikes; without it the open rest is carried over */
+            minutes?: number;
+        };
+        ApplyLeaveCarryoverDto: {
+            /** @example 2026 */
+            fromYear: number;
+            items: components["schemas"]["LeaveCarryoverItemDto"][];
+        };
+        CreateLeaveForfeitureDto: {
+            /** @example 2025 */
+            originYear: number;
+            minutes: number;
+            reason: string;
         };
         InspectorEvidenceRevisionResponseDto: {
             id: string;
@@ -32756,6 +32987,8 @@ export interface components {
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
             supplier_offer_only?: number;
+            /** @description Supplier price list dry run: rows waiting until the brand of a part without one is confirmed. */
+            brand_unconfirmed?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             /** @description Stock opening dry run: rows refused because an opening of another cutover date is still in stock. */
             opening_other_date?: components["schemas"]["ImportOpeningOtherDateDto"];
@@ -43075,7 +43308,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayBackVehicleDepositDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {
@@ -43328,6 +43565,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingExportDetailDto"];
+                };
+            };
+        };
+    };
+    AccountingExportController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawAccountingExportDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -51389,6 +51651,52 @@ export interface operations {
             };
         };
     };
+    StockPrepFeeCostController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPrepFeeCostListDto"];
+                };
+            };
+        };
+    };
+    StockPrepFeeCostController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStockPrepFeeCostsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPrepFeeCostListDto"];
+                };
+            };
+        };
+    };
     Autoscout24DmsPushController_push: {
         parameters: {
             query?: never;
@@ -57674,6 +57982,112 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttendanceEmployeeHintsDto"][];
                 };
+            };
+        };
+    };
+    HrLeaveYearEndController_getLeaveYearEnd: {
+        parameters: {
+            query?: {
+                /** @description Year to carry over from */
+                fromYear?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveYearEndResponseDto"];
+                };
+            };
+        };
+    };
+    HrLeaveYearEndController_applyLeaveCarryover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyLeaveCarryoverDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveYearEndResponseDto"];
+                };
+            };
+        };
+    };
+    HrLeaveYearEndController_sendLeaveReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HrLeaveYearEndController_forfeitLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeaveForfeitureDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HrLeaveYearEndController_revertLeaveForfeiture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -33,7 +33,7 @@ Out of scope: purchases/AP, incoming payments, refunds, cash/card registers, par
 2. Choose one legal entity and `dateFrom`/`dateTo`. Preview resolves authorized sites and returns counts, totals by document kind/rate/account, profile version and all blocking documents visible to the caller. It does not advance fiscal lock or mutate documents.
 3. If period is not closed, explain that Finance must close it through the existing separately confirmed lock-date flow. Export never advances the lock automatically.
 4. Generate after a valid preview. The server repeats authorization/preflight and rejects stale preview/profile hashes. Persist exact CSV bytes, profile, manifest and checksum in one immutable run. Then offer Download.
-5. Run history shows file name, period, document count, left-out count, created time and the creator's display name (never an e-mail or id), and searches by file name. The run detail adds profile, documents, signed gross sum, run ID and checksum. Redownload uses the same bytes. Overlapping/repeated runs are labeled clearly; the UI states that importing both can duplicate bookings.
+5. Run history shows file name, period, document count, left-out count, created time and the creator's display name (never an e-mail or id), and searches by file name. The run detail adds profile, documents, signed gross sum, run ID and checksum. Redownload uses the same bytes. Overlapping runs are labeled clearly; the UI states that the new file holds only what was not delivered yet (AUT-4672).
 
 ## Database Impact
 
@@ -121,7 +121,7 @@ MARGIN_SCHEME requires a separately reviewed multi-posting recipe using the froz
 
 ### Replay, duplicates and empty periods
 
-Same idempotency key + same canonical request returns the same run ID and exact bytes; changed request returns 409. Redownload does not regenerate a timestamp/header. A new explicit run for an overlapping period is permitted only after preview shows overlap and request sets `acknowledgeOverlap=true`; it receives a new run ID and creation audit, and does not mark anything “already booked”.
+Same idempotency key + same canonical request returns the same run ID and exact bytes; changed request returns 409. Redownload does not regenerate a timestamp/header. A new explicit run for an overlapping period is permitted only after preview shows overlap and request sets `acknowledgeOverlap=true`; it receives a new run ID and creation audit and holds only what is in no earlier run (see “Delivered once and taken back”).
 
 Empty valid period: preview shows 0 documents/rows, generation returns 422 `EXPORT_EMPTY_PERIOD`; no artifact or misleading success. A document with all-zero bookings is retained in preview; a range producing zero rows follows the same empty behavior.
 
@@ -232,6 +232,17 @@ Accountant release evidence must identify the reviewer/date, official schema rev
 - [x] Linear project Next section updated to the AUT-296 approved handoff with repository link (2026-09-20).
 - [x] AUT-296 verified complete in Linear; Milestone 0 — Spec & ADR closed after acceptance/merge.
 
+## Delivered once and taken back (AUT-4672)
+
+Applies to DATEV, RZL and BMD (ADR-0058 “Everything is delivered once”).
+
+- A file holds only what no earlier run of the legal entity delivered. The record is the run's `document_manifest`, so runs made before this rule count as delivered.
+- A change after delivery is a counter booking plus the new booking. A cancelled invoice or supplier bill that was delivered gets a counter booking with the same amounts on the opposite side (manifest id `<id>:reversal`). Issued documents are otherwise frozen: an invoice is corrected by a credit note and a new invoice, a supplier bill by cancelling it and entering it again.
+- Generating takes the finance settings lock and checks the delivered set again; a parallel run that wrote the same booking answers `EXPORT_PREVIEW_STALE`.
+- `POST /api/finance/accounting-exports/:id/withdraw` (`reason`: `NOT_IMPORTED` or `DELETED_AT_TAX_ADVISER`; OWNER, ADMIN, ACCOUNTING with complete site scope) takes a run back: everything of the run counts as not delivered. Run, file and download stay unchanged and are marked. The action is audited.
+- A later run that holds a correction for a document of the run must be taken back first (`EXPORT_WITHDRAW_LATER_RUN_FIRST`).
+- Known limit: a down-payment receipt that was already delivered is not booked again when a credit note dated into a reopened period before the receipt day would change its amount.
+
 ## Date of Supply and Tax Period (AUT-4535)
 
 Germany taxes a supply in its month, not in the month of the invoice. The switch `serializerParams.datev.writeSupplyPeriod` of the legal entity's export profile is **off by default**; while it is off the file does not change. The settings screen says "Mit dem Steuerbüro abstimmen", and the readiness check of a German legal entity shows a hint while the switch is off. The hint blocks nothing.
@@ -258,7 +269,7 @@ Both use `TTMMJJJJ`. A later reduction is taxed in the period in which it happen
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
-- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895), including adjustments already recorded in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (see “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
+- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895). An adjustment already in a run that was not taken back is not written again (AUT-4672). Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
 - **Amount & polarity**: Exported amount is the signed extended value (`quantity × cost_basis`) rounded to 2 decimals (`ROUND_HALF_UP`), emitted as unsigned `gross` with polarity `S` (plus correction) or `H` (minus correction).
 - **Tax & account mapping**: No fixed tax code (`BU-Schlüssel` stays empty). `serializerParams.stockAdjustmentAccount` is unmapped by default so the workshop sets the Bestandsveränderung account with its Steuerberater; exports still succeed when unmapped.
 - **Reversals**: Both the original adjustment and its Gegenbuchung are exported with reversal pointers in `Buchungstext` (`rev:<id>` / `revBy:<id>`).
@@ -269,7 +280,7 @@ Bank transfers (`CUSTOMER_PAYMENT`), credit refunds (`CUSTOMER_REFUND`) and cred
 
 Profile parameters: `customerPaymentSource` (`ACP` or `BANK_STATEMENT`, no default), `customerPaymentAccount` (bank or transit account, needed for `ACP`), `customerOffsetAccount`. With `BANK_STATEMENT` payments and refunds are left out; offsets are still exported. A period with such events blocks until the source and the needed account are set.
 
-A booking belongs to its value day. If a run had already written that day when the payment was recorded, it belongs to the day of recording. `payments.export_booked_account` keeps the account written, and a counter entry uses it whatever the profile says later. A payment on an invoice without a debtor account that cannot be repaired is left out (`LEGACY_DOCUMENT_UNSUPPORTED`); if lines can still get an account, the readiness row offers that repair.
+A booking belongs to its value day. If a run had already written that day when the payment was recorded, it belongs to the day of recording. A run taken back before the recording does not count (AUT-4672). Taking it back afterwards does not move the booking day, so money of a later file is not written a second time. `payments.export_booked_account` keeps the account written, and a counter entry uses it whatever the profile says later. A payment on an invoice without a debtor account that cannot be repaired is left out (`LEGACY_DOCUMENT_UNSUPPORTED`); if lines can still get an account, the readiness row offers that repair.
 
 ## References
 

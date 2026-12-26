@@ -2,7 +2,7 @@ import { deductsLeave, leaveTypeLabelKey, type LeaveTypeValue } from '@/componen
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
-import { CalendarPlus, ChevronLeft, ChevronRight, Download, UserPlus } from 'lucide-react'
+import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, Download, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { Access } from '@/access/access'
@@ -39,6 +39,7 @@ export type HrPageActionContext = RecordActionNavigation & {
   onCurrentMonth?: () => void
   onPreviousYear?: () => void
   onNextYear?: () => void
+  onOpenYearEnd?: () => void
 }
 
 /** What the cancel question names, so a right-click on a long list cannot hit the wrong booking. */
@@ -264,6 +265,22 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     },
   }
 
+  const yearEnd: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeaveYearEnd,
+    kind: 'dialog',
+    label: t('leave.yearEnd.title'),
+    icon: CalendarClock,
+    isAllowed: canEditLeaveBalance,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onOpenYearEnd) {
+        context.onOpenYearEnd()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveYearEnd, context)
+    },
+  }
+
   const previousMonth: EntityActionDefinition<object, HrPageActionContext> = {
     id: ENTITY_ACTION_IDS.hrLeavePreviousMonth,
     kind: 'run',
@@ -343,7 +360,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     },
   }
 
-  return { book, previousMonth, nextMonth, currentMonth, previousYear, nextYear }
+  return { book, yearEnd, previousMonth, nextMonth, currentMonth, previousYear, nextYear }
 }
 
 /** The registry cancel action with its record and context, for the booking detail sheet. */
@@ -507,6 +524,7 @@ export function useHrLeaveRegistryActions({
   isMissingEmployee,
   showsTeamLeave,
   openCreateSheet,
+  openYearEnd,
   shiftMonthBy,
   goToCurrentMonth,
   editMonthParams,
@@ -522,6 +540,7 @@ export function useHrLeaveRegistryActions({
 }: LeaveRegistryParams & {
   showsTeamLeave: boolean
   openCreateSheet: () => void
+  openYearEnd?: () => void
   shiftMonthBy: (offset: number) => void
   goToCurrentMonth: () => void
   editMonthParams: (offset: number | null) => ActionParamEdit
@@ -542,14 +561,19 @@ export function useHrLeaveRegistryActions({
       onCurrentMonth: goToCurrentMonth,
       onPreviousYear,
       onNextYear,
+      onOpenYearEnd: openYearEnd,
     }),
-    [goToCurrentMonth, navigate, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet],
+    [goToCurrentMonth, navigate, onNextMonth, onNextYear, onPreviousMonth, onPreviousYear, openCreateSheet, openYearEnd],
   )
   const dispatchLeaveAction = useCallback(
     (actionId: string) => {
       if (isMissingEmployee) return true
       if (actionId === ENTITY_ACTION_IDS.hrLeaveBook) {
         openCreateSheet()
+        return true
+      }
+      if (actionId === ENTITY_ACTION_IDS.hrLeaveYearEnd) {
+        openYearEnd?.()
         return true
       }
       const monthOffset = MONTH_ACTION_OFFSETS.get(actionId)
@@ -561,7 +585,7 @@ export function useHrLeaveRegistryActions({
       }
       return false
     },
-    [editMonthParams, isMissingEmployee, openCreateSheet, shiftYearBy, showsTeamLeave],
+    [editMonthParams, isMissingEmployee, openCreateSheet, openYearEnd, shiftYearBy, showsTeamLeave],
   )
   useActionParamDispatch(dispatchLeaveAction)
   useEffect(() => {
