@@ -162,7 +162,9 @@ function listInvoiceId(recordRef: GlobalSearchRecordRef | null, enabled: boolean
 
 function usePurchaseOrderPaletteData(purchaseOrderId: string) {
   const purchaseOrderQuery = usePurchaseOrder(purchaseOrderId)
-  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id)
+  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id, undefined, {
+    purchaseOrderId: purchaseOrderQuery.data?.id,
+  })
   const unbilledCount = purchaseOrderQuery.data
     ? (unbilledReceiptsQuery.data ?? []).filter(
         (item) => item.purchaseOrderNumber === purchaseOrderQuery.data?.order_number,

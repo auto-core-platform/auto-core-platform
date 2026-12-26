@@ -60,7 +60,9 @@ describe('PurchaseInvoiceService', () => {
       purchaseInvoiceLine: {
         createMany: jest.fn(),
         deleteMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
+      purchaseOrder: { findFirst: jest.fn() },
     };
 
     mockRealtime = {
@@ -158,6 +160,56 @@ describe('PurchaseInvoiceService', () => {
       const result = await service.getUnbilledReceipts('vendor-1');
 
       expect(result[0].lastUnitCost).toBeNull();
+    });
+  });
+
+  describe('getUnbilledReceipts company (AUT-4592)', () => {
+    const companyFilter = (id: string) => [
+      { site_id: null },
+      { site: { legal_entity_id: id } },
+    ];
+    const orderWhere = () =>
+      mockPrisma.purchaseOrderItem.findMany.mock.calls[0][0].where
+        .purchase_order;
+
+    beforeEach(() => {
+      mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([]);
+      mockSiteContext.tryGetSite.mockResolvedValue({
+        legal_entity_id: 'le-active',
+      });
+    });
+
+    it('WHEN a saved bill is edited THEN its company wins over the parameter', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        legal_entity_id: 'le-bill',
+      });
+
+      await service.getUnbilledReceipts('vendor-1', 'inv-1', 'le-other');
+
+      expect(orderWhere().OR).toEqual(companyFilter('le-bill'));
+    });
+
+    it('WHEN a saved bill has no company THEN no company filter applies', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        legal_entity_id: null,
+      });
+
+      await service.getUnbilledReceipts('vendor-1', 'inv-1');
+
+      expect(orderWhere()).toEqual({ vendor_id: 'vendor-1' });
+    });
+
+    it('WHEN an order is given THEN its site decides, else the active site', async () => {
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValueOnce({
+        site: { legal_entity_id: 'le-order' },
+      });
+      await service.getUnbilledReceipts('vendor-1', undefined, undefined, 'po');
+      expect(orderWhere().OR).toEqual(companyFilter('le-order'));
+
+      mockPrisma.purchaseOrderItem.findMany.mockClear();
+      mockPrisma.purchaseOrder.findFirst.mockResolvedValueOnce({ site: null });
+      await service.getUnbilledReceipts('vendor-1', undefined, undefined, 'po');
+      expect(orderWhere().OR).toEqual(companyFilter('le-active'));
     });
   });
 
@@ -721,9 +773,7 @@ describe('PurchaseInvoiceService', () => {
       const [sql, key] = mockPrisma.$executeRaw.mock.calls[0];
       expect(sql.join('')).toContain('pg_advisory_xact_lock');
       expect(key).toBe('purchase_invoice_number:tenant-1:vendor-1');
-      expect(
-        mockPrisma.$executeRaw.mock.invocationCallOrder[0],
-      ).toBeLessThan(
+      expect(mockPrisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
         mockPrisma.purchaseInvoice.findFirst.mock.invocationCallOrder[0],
       );
     });

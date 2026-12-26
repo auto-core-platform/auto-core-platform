@@ -3516,6 +3516,22 @@
             }
           },
           {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purchaseOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "vendorId",
             "required": true,
             "in": "path",
@@ -45737,6 +45753,11 @@
           "purchaseOrderNumber": {
             "type": "string"
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site of the order; null for orders without a site."
+          },
           "catalogItemId": {
             "type": "string"
           },
@@ -45766,6 +45787,7 @@
           "purchaseOrderItemId",
           "purchaseOrderId",
           "purchaseOrderNumber",
+          "siteName",
           "catalogItemId",
           "catalogItemName",
           "quantityReceived",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getLegalEntityChoice } from '../legal-entity-choice'
+import { getLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
@@ -501,10 +501,15 @@ export function usePurchaseBillVendorData(
   debouncedSearchQuery: string,
   receiptFilter: string,
 ) {
-  const { data: unbilledItems = [], isLoading: isUnbilledLoading } = useUnbilledReceipts(
-    vendorId || undefined,
-    initialDataId,
-  )
+  // A saved bill has its own company on the server; a new one asks for the picked company (AUT-4592).
+  const legalEntityChoice = useLegalEntityChoice()
+  const {
+    data: unbilledItems = [],
+    isLoading: isUnbilledLoading,
+    isSuccess: isUnbilledLoaded,
+  } = useUnbilledReceipts(vendorId || undefined, initialDataId, {
+    legalEntityId: initialDataId ? undefined : legalEntityChoice || undefined,
+  })
   const { data: selectedVendor } = useVendor(vendorId || '')
   const loadVendorTerms = useVendorTermsLoader(selectedVendor)
   const vendorBrandNames = useMemo(
@@ -541,6 +546,7 @@ export function usePurchaseBillVendorData(
     loadVendorTerms,
     unbilledItems,
     isUnbilledLoading,
+    isUnbilledLoaded,
     receiptSummaries,
     filteredReceiptSummaries,
     filteredInventory,
@@ -1013,6 +1019,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     showSuggestions: quickEntry.showSuggestions,
     setShowSuggestions: quickEntry.setShowSuggestions,
     isUnbilledLoading: vendorData.isUnbilledLoading,
+    isUnbilledLoaded: vendorData.isUnbilledLoaded,
     isInventoryFetching: vendorData.isInventoryFetching,
     filteredInventory: vendorData.filteredInventory,
     otherInventory: vendorData.otherInventory,

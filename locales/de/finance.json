@@ -1058,6 +1058,8 @@
       "checkingReceipts": "Gelieferte Ware wird geprüft…",
       "filterReceipts": "Nach Bestell-Nr. filtern",
       "receiptOrder": "Bestellung {{number}}",
+      "receiptNoSite": "Ohne Standort",
+      "otherCompanyLines": "Passt nicht zur Firma: {{lines}}",
       "receiptInBill_one": "{{count}} Position · in dieser Rechnung: {{qty}}",
       "receiptInBill_other": "{{count}} Positionen · in dieser Rechnung: {{qty}}",
       "receiptInBillMixed_one": "{{count}} Position · in dieser Rechnung",

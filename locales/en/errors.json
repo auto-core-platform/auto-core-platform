@@ -1026,6 +1026,7 @@
     "PURCHASE_INVOICE_QTY_TOO_LARGE": "Quantity too large (max. {{max}}).",
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "The quantity of a line must not be 0 (greater than 0 with a purchase order item).",
     "PURCHASE_INVOICE_QUANTITY_TOO_MANY_DECIMALS": "The quantity can have at most 3 decimal places.",
+    "PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY": "These lines belong to another company: {{lines}}",
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": "The VAT rate must be one of {{rates}} percent.",
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED_FOR_TAX_CODE": "For intra-community, reverse charge and third-country purchases the VAT rate must be 0%.",
     "PURCHASE_INVOICE_TOTAL_MISMATCH": "The total differs from the document amount. Please confirm.",
