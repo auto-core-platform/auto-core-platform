@@ -81,7 +81,16 @@ describe('LaborOperationsSection', () => {
     expect(rows[1]).toHaveTextContent(t.inactive);
   });
 
-  it('renders nothing for roles without labor.operation.manage', () => {
+  it('AUT-3453: WHEN SALES opens the work values THEN they are listed without add, bulk and edit buttons', () => {
+    mocks.role = 'SALES';
+    render(<LaborOperationsSection />);
+    expect(screen.getAllByTestId('labor-operation-row')[0]).toHaveTextContent('BRK-003');
+    expect(screen.queryByRole('button', { name: t.bulk.open })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(t.add) })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-003') })).not.toBeInTheDocument();
+  });
+
+  it('renders nothing for roles without labor.read', () => {
     mocks.role = 'TECH';
     const { container } = render(<LaborOperationsSection />);
     expect(container).toBeEmptyDOMElement();
@@ -136,12 +145,5 @@ describe('LaborOperationsSection', () => {
     await waitFor(() =>
       expect(mocks.save).toHaveBeenCalledWith({ id: 'o1', data: expect.objectContaining({ internalCost: 45.5 }) }),
     );
-  });
-
-  it('AUT-4413: WHEN a member without the cost right opens a work value THEN no internal cost field is shown', () => {
-    mocks.role = 'SALES';
-    render(<LaborOperationsSection />);
-    fireEvent.click(screen.getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-003') }));
-    expect(screen.queryByLabelText(t.internalCost)).not.toBeInTheDocument();
   });
 });

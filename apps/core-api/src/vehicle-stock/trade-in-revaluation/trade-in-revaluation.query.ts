@@ -46,7 +46,10 @@ export async function loadTradeInSale(
           tenant_id: scope.tenantId,
           site_id: { in: scope.siteIds },
         },
-        include: { vehicle: true },
+        include: {
+          vehicle: true,
+          loan: { select: { bank: true, amount: true } },
+        },
       })
     : null;
   return { sale, purchase };

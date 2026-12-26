@@ -514,6 +514,10 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  /** AUT-4601: how the trade-in value splits between bank and buyer; null without a loan. */
+  trade_in_loan?: components['schemas']['VehicleLoanSplitDto'] | null
+  /** AUT-4601: the bank has not sent the papers of the sold car yet. */
+  loan_papers_missing?: boolean
   /** AUT-4600: loan or leasing; null when the customer pays with own money. */
   financing?: VehicleSaleFinancing | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */

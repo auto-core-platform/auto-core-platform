@@ -7,10 +7,24 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
+import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 
 type TradeIn = NonNullable<VehicleSaleReversalStatus['tradeIn']>
 
-function returnBlockedText(t: TFunction<'finance'>, code: TradeIn['returnBlockedCode']): string | null {
+function returnBlockedText(t: TFunction<'finance'>, tradeIn: TradeIn): string | null {
+  if (tradeIn.returnBlockedCode === 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID') return bankPaidText(t, tradeIn.bankPayment)
+  return codeText(t, tradeIn.returnBlockedCode)
+}
+
+function bankPaidText(t: TFunction<'finance'>, payment: TradeIn['bankPayment']): string {
+  return t('creditNotes.detail.vehicleReturn.tradeIn.blocked.bankPaid', {
+    bank: payment?.bank,
+    amount: formatCurrency(Number(payment?.amount)),
+    date: formatIsoDateOnly(payment?.paidOn ?? ''),
+  })
+}
+
+function codeText(t: TFunction<'finance'>, code: TradeIn['returnBlockedCode']): string | null {
   switch (code) {
     case null:
       return null
@@ -64,7 +78,7 @@ function ReturnForm({ tradeIn, pending, onSubmit }: FormProps) {
   const { t } = useTranslation('finance')
   const [picked, setPicked] = useState<VehicleSaleTradeInChoice>('KEEP')
   const reasonId = useId()
-  const reason = returnBlockedText(t, tradeIn.returnBlockedCode)
+  const reason = returnBlockedText(t, tradeIn)
   // A refreshed status can block the return after it was picked.
   const choice = reason ? 'KEEP' : picked
 

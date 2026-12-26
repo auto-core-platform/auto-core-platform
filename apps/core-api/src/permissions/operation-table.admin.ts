@@ -848,12 +848,12 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'OnlineBookingController.createAppointmentType': op(
     'online_booking.appointment_type.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'OnlineBookingController.updateAppointmentType': op(
     'online_booking.appointment_type.manage',
-    BACK_OFFICE,
+    ADMINS,
     'tenant',
   ),
   'OnlineBookingRequestsController.list': op(

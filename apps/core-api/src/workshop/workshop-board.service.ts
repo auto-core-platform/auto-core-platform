@@ -270,6 +270,15 @@ export class WorkshopBoardService {
         { scheduled_start_at: null },
         { scheduled_start_at: { lt: dayEnd } },
       ],
+      // AUT-4621: a car with the customer is not on the yard; it shows again on the day of its next visit.
+      AND: [
+        {
+          OR: [
+            { car_with_customer_since: null },
+            { scheduled_start_at: { lt: dayEnd } },
+          ],
+        },
+      ],
     };
     const scope = includeDone
       ? {
@@ -500,6 +509,7 @@ export class WorkshopBoardService {
         })),
         scheduledStartAt: order.scheduled_start_at,
         scheduledEndAt: order.scheduled_end_at,
+        carWithCustomer: Boolean(order.car_with_customer_since),
         pickupPromisedAt: order.pickup_promised_at,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,

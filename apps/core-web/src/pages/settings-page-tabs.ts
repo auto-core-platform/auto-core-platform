@@ -68,6 +68,8 @@ const TAB_WRITE_PERMISSIONS: Partial<Record<SettingsTab, readonly PermissionId[]
     labor: ["labor.category.manage", "labor.operation.manage"],
     locations: ["stock.location.manage"],
     hours: ["workshop.settings.update"],
+    "online-booking": ["online_booking.settings.manage", "online_booking.appointment_type.manage"],
+    "tyre-storage": ["tyre.settings.update"],
 }
 
 export function canReadTab(access: Access | null | undefined, tab: SettingsTab): boolean {

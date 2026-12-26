@@ -2,6 +2,7 @@ import { PurchaseInvoiceStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import { resolvePurchaseInvoiceOwner } from './accounting-export-purchase-invoices.js';
+import { billsPostedIn } from '../../purchase/purchase-posting-date.js';
 
 export type AccountingExportDraftCounts = {
   purchaseInvoices: number;
@@ -36,7 +37,7 @@ async function countDraftPurchaseInvoices(
       where: {
         tenant_id: scope.tenantId,
         status: PurchaseInvoiceStatus.DRAFT,
-        invoice_date: documentDateFilter(scope),
+        ...billsPostedIn(documentDateFilter(scope)),
       },
       select: {
         legal_entity_id: true,

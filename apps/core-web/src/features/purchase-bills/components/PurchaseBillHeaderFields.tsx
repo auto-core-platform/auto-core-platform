@@ -15,6 +15,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
+import { PostingDateField } from '@/features/posting-date/PostingDateField'
+import { keptPostingChoice } from '@/features/posting-date/posting-date'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { PurchaseBillFormModel } from '../form-model'
 import { useVendorChangeConfirm } from '../hooks/useVendorChangeConfirm'
@@ -114,7 +116,9 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             onInvalidChange={form.invalidDates.report.invoiceDate}
             onChange={(invoiceDate) => {
               form.setInvoiceDate(invoiceDate)
-              form.queueSave({ invoiceDate }, true)
+              const postingDate = keptPostingChoice(form.posting.choice, invoiceDate)
+              form.posting.setChoice(postingDate)
+              form.queueSave({ invoiceDate, postingDate }, true)
             }}
           />
         </div>
@@ -147,6 +151,16 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
           )}
         </div>
         <PurchaseBillDocumentTotalField form={form} />
+        <PostingDateField
+          documentDate={form.invoiceDate}
+          choice={form.posting.choice}
+          lockDay={form.posting.lockDay}
+          onInvalidChange={form.invalidDates.report.postingDate}
+          onChange={(postingDate) => {
+            form.posting.setChoice(postingDate)
+            form.queueSave({ postingDate }, true)
+          }}
+        />
       </div>
       {form.skonto && (
         <p className="text-sm text-muted-foreground" data-testid="bill-skonto-hint">

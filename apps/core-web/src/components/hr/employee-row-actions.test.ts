@@ -5,7 +5,7 @@ import deHr from '../../../../../locales/de/hr.json'
 import { getEmployeeRowActions } from './employee-row-actions'
 
 const t = ((key: string) => deHr.employees[key.replace('employees.', '') as 'details']) as never
-const handlers = (canUpdate = true, canDelete = true) => ({ canUpdate, canDelete, openDetails: vi.fn(), deactivate: vi.fn(), activate: vi.fn(), remove: vi.fn() })
+const handlers = (canUpdate = true, canDelete = true) => ({ canOpen: true, canUpdate, canDelete, openDetails: vi.fn(), deactivate: vi.fn(), activate: vi.fn(), remove: vi.fn() })
 
 describe('getEmployeeRowActions', () => {
   it.each([
@@ -34,6 +34,12 @@ describe('getEmployeeRowActions', () => {
     expect(getEmployeeRowActions({ id: 'e2', isActive: false } as Employee, t, none).map((a) => a.label)).toEqual([
       deHr.employees.details,
     ])
+  })
+
+  it('offers nothing without any right: a colleague has no detail to open (AUT-3057)', () => {
+    const none = { ...handlers(false, false), canOpen: false }
+    expect(getEmployeeRowActions({ id: 'e1', isActive: true } as Employee, t, none)).toEqual([])
+    expect(getEmployeeRowActions({ id: 'e2', isActive: false } as Employee, t, none)).toEqual([])
   })
 
   it('offers Aktivieren but no delete with update only', () => {

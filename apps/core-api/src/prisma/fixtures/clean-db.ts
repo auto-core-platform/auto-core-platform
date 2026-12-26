@@ -784,6 +784,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
   {
+    table: 'vehicle_purchase_loan_amounts',
+    clean: (p) => p.vehiclePurchaseLoanAmount.deleteMany(),
+  },
+  {
+    table: 'vehicle_purchase_loans',
+    clean: (p) => p.vehiclePurchaseLoan.deleteMany(),
+  },
+  {
     table: 'vehicle_order_documents',
     clean: (p) => p.vehicleOrderDocument.deleteMany(),
   },
@@ -929,6 +937,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'workshop_tasks', clean: (p) => p.workshopTask.deleteMany() },
   { table: 'warranty_claims', clean: (p) => p.warrantyClaim.deleteMany() },
+  {
+    table: 'workshop_order_visits',
+    clean: (p) => p.workshopOrderVisit.deleteMany(),
+  },
   {
     table: 'warranty_approval_requests',
     clean: (p) => p.warrantyApprovalRequest.deleteMany(),

@@ -440,4 +440,28 @@ test.describe('AUT-2143: labor operations settings', () => {
       contentType: 'image/png',
     });
   });
+
+  test('AUT-3453: WHEN an advisor opens the labor settings THEN the work values are listed without change buttons', async ({
+    page,
+  }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'));
+    await page.setViewportSize({ width: 375, height: 812 });
+    const errors = trackErrors(page);
+    await mockSettings(page);
+    await mockOperations(page, seeded);
+    await openSection(page);
+    const section = page.getByTestId('labor-operations-section');
+
+    await expect(section.getByTestId('labor-operation-row').first()).toBeVisible();
+    await expect(page.getByTestId('settings-read-only-hint')).toBeVisible();
+    await expect(section.getByRole('button', { name: t.bulk.open })).toHaveCount(0);
+    await expect(section.getByRole('button', { name: new RegExp(t.add) })).toHaveCount(0);
+    await expect(section.locator('li button')).toHaveCount(0);
+    await expectNoPageScroll(page);
+    expect(errors).toEqual([]);
+    await testInfo.attach('labor-advisor-read-only-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

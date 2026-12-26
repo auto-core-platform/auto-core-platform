@@ -107,7 +107,11 @@ describe('purchase-receipt.helpers', () => {
         ),
       ).toThrow(NotFoundException);
       try {
-        aggregateAndValidateReceiptItems(receivedItems, poItems, currentItemsMap);
+        aggregateAndValidateReceiptItems(
+          receivedItems,
+          poItems,
+          currentItemsMap,
+        );
       } catch (e) {
         const body = (e as NotFoundException).getResponse() as {
           code: string;

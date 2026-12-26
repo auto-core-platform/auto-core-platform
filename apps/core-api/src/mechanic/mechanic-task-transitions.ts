@@ -16,6 +16,8 @@ import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estim
 import { assertTaskPartsComplete } from '../parts-requisition/task-parts-conflict.js';
 import { lockOrderForTaskCompletion } from '../workshop/workshop-order-completion-lock.js';
 import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-completion.gate.js';
+import { lockWorkshopRows } from '../workshop/workshop-task.helpers.js';
+import { assertCarNotWithCustomer } from '../workshop/workshop-car-away.guard.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
 
@@ -169,6 +171,35 @@ export async function startLaborAndTransitionTask(
       );
     }
   }
+}
+
+/**
+ * Holds the order row for a time entry about to start, so a departure running in parallel either waits and sees the
+ * entry, or wins and the start is refused. Task rows are locked first, as in task completion.
+ */
+export async function lockOrderForWorkStart(
+  tx: Prisma.TransactionClient,
+  ref: {
+    tenantId: string;
+    siteId: string | null;
+    orderId: string;
+    taskIds: string[];
+  },
+): Promise<void> {
+  const { tenantId, orderId, taskIds } = ref;
+  await lockWorkshopRows({
+    tx,
+    tableName: 'workshop_tasks',
+    tenantId,
+    ids: taskIds,
+  });
+  await lockWorkshopRows({
+    tx,
+    tableName: 'workshop_orders',
+    tenantId,
+    ids: [orderId],
+  });
+  await assertCarNotWithCustomer(tx, ref);
 }
 
 /** A cancelled order takes no work: the start or switch rolls back with its labor entry. */
@@ -352,9 +383,18 @@ export async function completeLaborAndTask(
         id: orderId,
         tenant_id: tenantId,
         status: WorkshopOrderStatus.IN_PROGRESS,
+        car_with_customer_since: null,
       },
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
+    if (completed.count === 0) {
+      // AUT-4621: with the car away the whole task completion is refused.
+      await assertCarNotWithCustomer(tx, {
+        tenantId,
+        siteId: params.siteId,
+        orderId,
+      });
+    }
     if (completed.count > 0) {
       await appendWorkshopOrderStatusChangedIfSited(tx, domainEventStore, {
         tenantId,

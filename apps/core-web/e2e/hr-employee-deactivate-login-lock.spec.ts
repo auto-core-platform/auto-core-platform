@@ -48,7 +48,7 @@ const makeMember = (overrides: Record<string, unknown>) => ({
 async function setupMocks(
   page: Page,
   options: {
-    role?: 'OWNER' | 'ADMIN' | 'SALES'
+    role?: 'OWNER' | 'ADMIN'
     employees: Record<string, unknown>[]
     members: Record<string, unknown>[]
     calls: string[]
@@ -163,27 +163,6 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
 test.describe('Employee deactivate login lock guards (de-1280)', () => {
   test.use({ viewport: { width: 1280, height: 812 } })
-
-  test('non-admin (SALES) sees hint instead of lock checkbox', async ({ page }, testInfo) => {
-    const errors = watchErrors(page)
-    const calls: string[] = []
-    await setupMocks(page, {
-      role: 'SALES',
-      employees: [makeEmployee({ id: 'e-sales', name: 'Laura Verkauf', userId: 'u-sales', userEmail: 'sales@auto.core.at' })],
-      members: [makeMember({ id: 'm-sales', userId: 'u-sales', email: 'sales@auto.core.at', role: 'SALES' })],
-      calls,
-    })
-    await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
-
-    await openRowMenu(page, 'Laura Verkauf')
-    await menuItem(page, 'Deaktivieren').click()
-    const dialog = page.getByTestId('employee-deactivate-dialog')
-    await expect(dialog.getByTestId('employee-deactivate-login-hint')).toContainText('Sperren nur durch Inhaber/Admin')
-    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
-    await testInfo.attach('employee-deactivate-login-no-permission-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-
-    expect(errors, 'console/network errors').toEqual([])
-  })
 
   test('blocks locking own account and last admin account', async ({ page }, testInfo) => {
     const errors = watchErrors(page)

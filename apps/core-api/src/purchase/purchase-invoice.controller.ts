@@ -54,6 +54,7 @@ import {
   PurchaseInvoiceDocumentResponseDto,
   PurchaseInvoiceResponseDto,
   PurchaseInvoiceSummaryResponseDto,
+  PurchasePostingLockResponseDto,
   PurchaseTaxPolicyResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
 import {
@@ -160,6 +161,28 @@ export class PurchaseInvoiceController {
       singleQueryValue(excludeId),
       singleQueryValue(invoiceDate),
       singleQueryValue(amount),
+    );
+  }
+
+  @Get('posting-lock')
+  @ApiOperation({
+    operationId: 'PurchaseInvoiceController_postingLock',
+    summary: 'Lock day that applies to the posting date of a supplier document',
+  })
+  @ApiQuery({ name: 'billId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'legalEntityId',
+    required: false,
+    schema: { type: 'string' },
+  })
+  @ApiOkResponse({ type: PurchasePostingLockResponseDto })
+  postingLock(
+    @Query('billId') billId?: string,
+    @Query('legalEntityId') legalEntityId?: string,
+  ) {
+    return this.service.postingLock(
+      singleQueryValue(billId),
+      singleQueryValue(legalEntityId),
     );
   }
 

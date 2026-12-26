@@ -104,6 +104,7 @@ const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context:
     text: t('nextStep.overApproval', { amount: formatCurrency(step.amount) }),
     action: estimateAction(t, step.estimateVersion),
   }),
+  CAR_WITH_CUSTOMER: (t, step) => ({ text: t(step.call ? 'carAway.callCustomer' : 'carAway.markShort') }),
   PARTS_MISSING: (t, step) => ({ text: t('nextStep.partsMissing', { count: step.count }) }),
   // Without checkout in the footer (e.g. mechanics) the line has no jump, there is nothing to land on.
   READY_FOR_BILLING: (t, _step, { canCheckout }) => ({ text: t('nextStep.readyForBilling'), action: canCheckout ? billingAction(t) : null }),

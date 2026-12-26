@@ -59,7 +59,7 @@ describe('EmployeeController permissions (AUT-1389)', () => {
     );
   });
 
-  it.each(['OWNER', 'ADMIN', 'SALES'])(
+  it.each(['OWNER', 'ADMIN'])(
     'still allows %s on every employee route',
     async (role) => {
       for (const name of HANDLER_NAMES) {
@@ -67,6 +67,26 @@ describe('EmployeeController permissions (AUT-1389)', () => {
       }
     },
   );
+
+  it.each(['findAll', 'findOne'] as const)(
+    'lets SALES call %s (AUT-3057)',
+    async (name) => {
+      await expect(canActivate('SALES', name)).resolves.toBe(true);
+    },
+  );
+
+  it.each(['openOrders', 'create', 'update', 'remove'] as const)(
+    'denies SALES on %s with 403 (AUT-3057)',
+    async (name) => {
+      await expect(canActivate('SALES', name)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
+
+  it.each(HANDLER_NAMES)('denies TECH on %s with 403', async (name) => {
+    await expect(canActivate('TECH', name)).rejects.toThrow(ForbiddenException);
+  });
 
   it('lets DEMO read but not write', async () => {
     await expect(canActivate('DEMO', 'findAll')).resolves.toBe(true);

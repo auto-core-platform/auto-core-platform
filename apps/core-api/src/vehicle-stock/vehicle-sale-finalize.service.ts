@@ -25,6 +25,7 @@ import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { netAmountDue, tradeInOffset } from './vehicle-trade-in.js';
 import { settleWithTradeIn } from './vehicle-sale-trade-in-settlement.js';
+import { loadTradeInCredit } from './loan/vehicle-loan.queries.js';
 import {
   depositPaidLine,
   loadSaleDeposit,
@@ -371,11 +372,10 @@ export class VehicleSaleFinalizeService {
     );
     const posted = await findSaleForFinalize(tx, id, tenantId, siteId);
     const deposit = await loadSaleDeposit(tx, tenantId, sale);
+    // AUT-4601: only the seller's part of the trade-in value lowers what is still open.
+    const credit = await loadTradeInCredit(tx, tenantId, tradeIn);
 
-    const amountDue = netAmountDue(
-      sale.sale_price,
-      tradeIn?.purchase_price ?? null,
-    );
+    const amountDue = netAmountDue(sale.sale_price, credit);
     const invoice = await tx.invoice.create({
       data: buildVehicleSaleInvoiceData({
         tenantId,
@@ -409,7 +409,10 @@ export class VehicleSaleFinalizeService {
       downPayments: downPayments?.deducted,
       commitmentContext,
       lockInvoiceRow: false,
-      inKindOffset: tradeIn ? tradeInOffset(tradeIn) : undefined,
+      inKindOffset:
+        tradeIn && credit
+          ? tradeInOffset({ ...tradeIn, purchase_price: credit })
+          : undefined,
       depositPaid: deposit ? depositPaidLine(deposit) : undefined,
     });
     const eInvoice = await openEInvoiceCommit(tx, {
@@ -439,7 +442,7 @@ export class VehicleSaleFinalizeService {
       snapshot,
     });
     await eInvoice.persist(tx, invoice.id);
-    if (tradeIn) {
+    if (tradeIn && credit) {
       await settleWithTradeIn(tx, {
         tenantId,
         invoiceId: invoice.id,
@@ -449,8 +452,10 @@ export class VehicleSaleFinalizeService {
           this.tenantContext,
           tenantId,
         ),
-        allowance: tradeIn.purchase_price,
+        allowance: credit,
       });
+    }
+    if (tradeIn) {
       await this.recordTradeInNettedAudit(tx, tenantId, posted.id, {
         invoiceId: invoice.id,
         invoiceNumber,
@@ -465,7 +470,7 @@ export class VehicleSaleFinalizeService {
       invoice,
       ownership: commitmentContext.ownership,
       deposit,
-      hasPartPayment: !!tradeIn || !!downPayments,
+      hasPartPayment: credit !== null || !!downPayments,
       amountDue: stillOwed,
     });
 

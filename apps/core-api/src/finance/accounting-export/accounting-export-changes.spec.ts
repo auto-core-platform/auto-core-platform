@@ -1,4 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
+import { Prisma, PurchaseTaxCode } from '@prisma/client';
+import { DEFAULT_DE_PROFILE_CODE } from '../accounting-profile/accounting-profile.codes.js';
 import {
   diffExportManifest,
   loadAccountingExportChanges,
@@ -206,6 +208,76 @@ describe('AUT-2888: tenant-scoped loads', () => {
         lt: new Date('2026-04-01'),
       },
     });
+  });
+
+  it('counts a late-posted bill as new in its posting month only (AUT-4613)', async () => {
+    const table = (rows: unknown[] = []) => ({
+      findMany: jest.fn(async () => rows),
+    });
+    const lateBill = {
+      id: 'late-bill',
+      vendor_invoice_number: 'LR-4613',
+      invoice_date: new Date('2026-01-28T00:00:00.000Z'),
+      posting_date: new Date('2026-02-01T00:00:00.000Z'),
+      total_amount: new Prisma.Decimal('119.00'),
+      legal_entity_id: 'le-1',
+      vendor: { id: 'v-1', name: 'Teile GmbH', account_number: '70001' },
+      lines: [
+        {
+          id: 'line-1',
+          quantity: new Prisma.Decimal('1'),
+          unit_price: new Prisma.Decimal('100.00'),
+          tax_rate: new Prisma.Decimal('19'),
+          tax_code: PurchaseTaxCode.DOMESTIC,
+          line_total: new Prisma.Decimal('119.00'),
+          purchase_order_item: null,
+        },
+      ],
+    };
+    const prisma = {
+      siteMembership: table(),
+      // A profile that carries incoming bills; without one the bill is left out.
+      legalEntityAccountingProfile: table([
+        {
+          legal_entity_id: 'le-1',
+          profile_code: DEFAULT_DE_PROFILE_CODE,
+          serializer_params: { purchaseExpenseAccount: '3400' },
+        },
+      ]),
+      legalEntity: table([{ id: 'le-1' }]),
+      invoice: table(),
+      creditNote: table(),
+      inventoryTransaction: table(),
+      purchaseInvoice: table([lateBill]),
+      invoiceDownPayment: table(),
+      invoiceWriteOff: table(),
+      vendorCreditNote: table(),
+      site: table(),
+      vehiclePurchase: table(),
+      vehiclePurchasePayment: table(),
+      vehicleLedgerEntry: table(),
+      vehicleTradeInRevaluation: table(),
+      payment: table(),
+    };
+    const month = (id: string, number: number) => ({
+      id,
+      legal_entity_id: 'le-1',
+      date_from: new Date(Date.UTC(2026, number - 1, 1)),
+      date_to: new Date(Date.UTC(2026, number, 0)),
+      document_manifest: [],
+      site_ids: [],
+    });
+
+    // Both runs share one candidate load over January and February.
+    const changes = await loadAccountingExportChanges(
+      prisma as never,
+      'tenant-1',
+      'user-1',
+      [month('january', 1), month('february', 2)],
+    );
+
+    expect(changes.get('january')?.added).toEqual([]);
+    expect(ids(changes.get('february')?.added ?? [])).toEqual(['late-bill']);
   });
 
   it('reads nothing for no runs or overlaps', async () => {

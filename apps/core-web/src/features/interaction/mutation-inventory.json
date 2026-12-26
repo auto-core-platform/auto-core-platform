@@ -44,6 +44,20 @@
       "serverConfirmedReason": "A payment books money against a purchase; the server checks the open amount under a lock."
     },
     {
+      "operationId": "vehiclePayable.payBank",
+      "owningHook": "usePayVehicleBank",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The payment to the bank books the full loan against the purchase; the server takes the amount from the record under a lock."
+    },
+    {
+      "operationId": "vehicleLoan.change",
+      "owningHook": "useLoanMutation",
+      "sourceFile": "api/vehicle-loans.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server recalculates the split, the sale invoice credit and the payable under a lock; there is nothing to guess in the client."
+    },
+    {
       "operationId": "vehiclePayable.cancelPayment",
       "owningHook": "useCancelVehiclePayment",
       "sourceFile": "api/vehicle-payables.ts",

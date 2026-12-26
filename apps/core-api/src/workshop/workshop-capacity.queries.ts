@@ -50,7 +50,11 @@ export function capacityOrderFilter(
               : { gte: from, lt: to },
           },
           runningIntoRange,
-          { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
+          {
+            scheduled_start_at: null,
+            status: { in: ON_FLOOR_STATUSES },
+            car_with_customer_since: null,
+          },
         ],
       },
       // AUT-3827: finished work stays on its days; the ids cover walk-ins and overdue orders finished in the

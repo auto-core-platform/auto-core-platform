@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { vendorCreditsPostedIn } from '../../purchase/purchase-posting-date.js';
 import { netOfGross } from '../../purchase/vendor-credit-note.helpers.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
@@ -13,6 +14,7 @@ const CREDIT_SELECT = {
   id: true,
   credit_number: true,
   credit_date: true,
+  posting_date: true,
   total_amount: true,
   tax_rate: true,
   tax_code: true,
@@ -41,6 +43,7 @@ export function buildVendorCreditNoteCandidate(
     id: credit.id,
     vendor_invoice_number: credit.credit_number,
     invoice_date: credit.credit_date,
+    posting_date: credit.posting_date,
     total_amount: gross,
     legal_entity_id: credit.legal_entity_id,
     vendor: credit.vendor,
@@ -80,7 +83,7 @@ export function buildVendorCreditNoteCandidate(
   };
 }
 
-/** Credit notes of one legal entity (and unassigned ones, listed as blocked) dated in the period. */
+/** Credit notes of one legal entity (and unassigned ones, listed as blocked) posted in the period. */
 export async function loadVendorCreditNoteCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -93,8 +96,10 @@ export async function loadVendorCreditNoteCandidates(
     prisma.vendorCreditNote.findMany({
       where: {
         tenant_id: tenantId,
-        credit_date: buildExportDocumentDateFilter(dateFrom, dateTo),
         OR: [{ legal_entity_id: legalEntityId }, { legal_entity_id: null }],
+        AND: vendorCreditsPostedIn(
+          buildExportDocumentDateFilter(dateFrom, dateTo),
+        ),
       },
       select: CREDIT_SELECT,
       orderBy: [{ credit_date: 'asc' }, { id: 'asc' }],

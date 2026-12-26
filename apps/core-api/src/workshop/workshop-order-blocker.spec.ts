@@ -206,3 +206,29 @@ describe('deriveWorkshopOrderBlocker (AUT-4022)', () => {
     expect(reason({ status: 'CANCELLED' })).toBeNull();
   });
 });
+
+describe('order whose car is with the customer (AUT-4621)', () => {
+  const away = { car_with_customer_since: at(5) };
+
+  it('asks to call the customer when no visit is planned and no part is missing', () => {
+    expect(reason(away)).toEqual({ kind: 'CALL_CUSTOMER', since: at(5) });
+  });
+
+  it('only names the absent car while a part is missing or a visit is planned', () => {
+    const missing = task('NOT_STARTED', {
+      line_items: [
+        { type: 'PART', part_execution_status: 'REQUESTED', createdAt: at(6) },
+      ],
+    });
+    expect(reason({ ...away, tasks: [missing] })?.kind).toBe(
+      'CAR_WITH_CUSTOMER',
+    );
+    expect(reason({ ...away, scheduled_start_at: at(-24) })?.kind).toBe(
+      'CAR_WITH_CUSTOMER',
+    );
+  });
+
+  it('does not ask for a check-in of a car that is not there', () => {
+    expect(reason({ ...away, check_in: null })?.kind).toBe('CALL_CUSTOMER');
+  });
+});

@@ -65,6 +65,25 @@
     "de": "Pfand- und Altteilbeträge werden nur als Merkmal gespeichert. Die steuerliche Behandlung folgt nach Prüfung.",
     "public": true
   },
+  "IMPORT_CSV_COLUMN_COUNT": {
+    "en": "Wrong number of columns: {{actual}} instead of {{expected}}",
+    "de": "Spaltenzahl weicht ab: {{actual}} statt {{expected}}",
+    "public": true,
+    "params": [
+      "actual",
+      "expected"
+    ],
+    "note": "AUT-3486: dry-run row warning."
+  },
+  "IMPORT_CSV_UNCLOSED_QUOTE": {
+    "en": "Quote in line {{line}} is not closed. Check the file.",
+    "de": "Anführungszeichen in Zeile {{line}} nicht geschlossen. Bitte prüfen Sie die Datei.",
+    "public": true,
+    "params": [
+      "line"
+    ],
+    "note": "AUT-3486: the file ends inside a quoted cell."
+  },
   "IMPORT_CUSTOMER_ANONYMIZED": {
     "en": "Customer is anonymized and was skipped.",
     "de": "Der Kunde ist anonymisiert und wurde übersprungen.",

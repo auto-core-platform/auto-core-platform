@@ -265,10 +265,10 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
     expect(seeded).toBe(5);
   });
 
-  it('Scenario 1 and 5: WHEN an advisor creates "§57a-Termin" 60 THEN it is listed; a same-name type is rejected with a client-safe code', async () => {
+  it('Scenario 1 and 5: WHEN an admin creates "§57a-Termin" 60 THEN it is listed; a same-name type is rejected with a client-safe code', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/online-booking/appointment-types')
-      .set(asSales())
+      .set(asAdmin())
       .send({ name: '§57a-Termin', defaultDurationMinutes: 60 })
       .expect(201);
     expect(created.body).toMatchObject({
@@ -280,7 +280,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
 
     const list = await request(app.getHttpServer())
       .get('/api/online-booking/appointment-types')
-      .set(asSales())
+      .set(asAdmin())
       .expect(200);
     expect(list.body.map((t: { id: string }) => t.id)).toContain(
       created.body.id,
@@ -288,7 +288,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
 
     const duplicate = await request(app.getHttpServer())
       .post('/api/online-booking/appointment-types')
-      .set(asSales())
+      .set(asAdmin())
       .send({ name: '  §57A-TERMIN ', defaultDurationMinutes: 30 })
       .expect(409);
     expect(duplicate.body.code).toBe(
@@ -297,14 +297,14 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
 
     const rename = await request(app.getHttpServer())
       .patch(`/api/online-booking/appointment-types/${created.body.id}`)
-      .set(asSales())
+      .set(asAdmin())
       .send({ name: 'Service' })
       .expect(409);
     expect(rename.body.code).toBe('ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN');
 
     const updated = await request(app.getHttpServer())
       .patch(`/api/online-booking/appointment-types/${created.body.id}`)
-      .set(asSales())
+      .set(asAdmin())
       .send({ defaultDurationMinutes: 90, isOnlineBookable: true })
       .expect(200);
     expect(updated.body).toMatchObject({
@@ -314,7 +314,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/api/online-booking/appointment-types')
-      .set(asSales())
+      .set(asAdmin())
       .send({ name: 'Zero', defaultDurationMinutes: 0 })
       .expect(400);
   });

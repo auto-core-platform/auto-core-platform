@@ -114,6 +114,7 @@ describe('WorkshopTaskService', () => {
         tenant_id: '00000000-0000-0000-0000-000000000001',
         status: WorkshopOrderStatus.IN_PROGRESS,
         site_id: 'site-1',
+        car_with_customer_since: null,
       },
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
@@ -320,6 +321,7 @@ describe('WorkshopTaskService', () => {
           tenant_id: '00000000-0000-0000-0000-000000000001',
           status: WorkshopOrderStatus.IN_PROGRESS,
           site_id: 'site-1',
+          car_with_customer_since: null,
         },
         data: { status: WorkshopOrderStatus.COMPLETED },
       });

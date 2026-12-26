@@ -47,6 +47,7 @@ type OccupyingOrder = {
   status: WorkshopOrderStatus;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
+  car_with_customer_since?: Date | null;
 };
 
 /** First active order whose occupancy overlaps [start, end); overdue and running orders hold the bay until closing (AUT-2409). */
@@ -203,6 +204,7 @@ type RescheduleExisting = {
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
   status: WorkshopOrderStatus;
+  car_with_customer_since?: Date | null;
 };
 
 type RescheduleChange = {
@@ -268,9 +270,12 @@ export function parseAppointmentSlot(
 function assertScheduleChangeAllowed(
   existing: Parameters<typeof assertInProgressExtensionOnly>[0] & {
     status: WorkshopOrderStatus;
+    car_with_customer_since?: Date | null;
   },
   dto: Parameters<typeof assertInProgressExtensionOnly>[1],
 ): void {
+  // AUT-4621: with the car away, the next visit is planned freely like a new appointment.
+  if (existing.car_with_customer_since) return;
   if (existing.status === WorkshopOrderStatus.IN_PROGRESS) {
     assertInProgressExtensionOnly(existing, dto);
   } else if (
@@ -569,6 +574,7 @@ export class WorkshopScheduleService {
         status: true,
         scheduled_start_at: true,
         scheduled_end_at: true,
+        car_with_customer_since: true,
       },
     });
 
@@ -657,6 +663,7 @@ export class WorkshopScheduleService {
       scheduled_start_at: Date | null;
       scheduled_end_at: Date | null;
       status: WorkshopOrderStatus;
+      car_with_customer_since?: Date | null;
     },
     dto: {
       bayId?: string;

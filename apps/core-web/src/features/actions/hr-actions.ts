@@ -67,7 +67,8 @@ type CancelableLeaveBooking = {
   employeeId: string
   startOn: string
   endOn: string
-  minutesCharged: number
+  /** Null for a colleague's booking, which the viewer cannot cancel anyway. */
+  minutesCharged: number | null
   leaveType?: LeaveTypeValue
   employee?: { name: string }
 }
@@ -84,7 +85,7 @@ function toCancelSummary(
     employeeName: booking.employee?.name ?? owner?.name ?? fallbackName,
     startOn: booking.startOn,
     endOn: booking.endOn,
-    minutesCharged: booking.minutesCharged,
+    minutesCharged: booking.minutesCharged ?? 0,
     avgMinutesPerWorkday: owner?.averageWorkdayMinutes ?? 0,
     leaveType: booking.leaveType,
   }

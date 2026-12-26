@@ -5,6 +5,7 @@ import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { accountingExportKeys } from './useAccountingExports'
 import { financeKeys } from './useFinance'
+import { postingLockKeys } from './usePostingLock'
 
 const PERIOD_UNLOCK_API = '/api/finance/period-unlock'
 
@@ -51,6 +52,7 @@ export function useUnlockFiscalPeriod(legalEntityId: string | undefined) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: financeKeys.all })
       queryClient.invalidateQueries({ queryKey: accountingExportKeys.all })
+      queryClient.invalidateQueries({ queryKey: postingLockKeys.all })
     },
   })
 }

@@ -16,10 +16,12 @@ import { LaborOperationDialog } from './LaborOperationDialog'
 
 export const OPERATIONS_SECTION_ID = 'operations'
 
-/** Labor operations (code, text, AW, hourly rate): search, filter, create, edit, deactivate and bulk rate change. */
+/** Labor operations (code, text, AW, hourly rate): search and filter; create, edit, deactivate and bulk rate change need labor.operation.manage. */
 export function LaborOperationsSection() {
   const { t } = useTranslation('settings')
-  const canManage = can(useAccess(), 'labor.operation.manage')
+  const access = useAccess()
+  const canRead = can(access, 'labor.read')
+  const canManage = can(access, 'labor.operation.manage')
   const [search, setSearch] = React.useState('')
   const [categoryId, setCategoryId] = React.useState('')
   const [includeInactive, setIncludeInactive] = React.useState(false)
@@ -28,7 +30,7 @@ export function LaborOperationsSection() {
   const [bulkOpen, setBulkOpen] = React.useState(false)
   const sectionRef = React.useRef<HTMLDivElement>(null)
   const { data: categories } = useLaborCategories()
-  const { data, isLoading, isError, refetch } = useLaborOperations({ search: search.trim(), categoryId, includeInactive, page }, canManage)
+  const { data, isLoading, isError, refetch } = useLaborOperations({ search: search.trim(), categoryId, includeInactive, page }, canRead)
 
   React.useEffect(() => {
     if (window.location.hash === `#${OPERATIONS_SECTION_ID}`) {
@@ -36,7 +38,7 @@ export function LaborOperationsSection() {
     }
   }, [])
 
-  if (!canManage) return null
+  if (!canRead) return null
 
   const operations = data?.data ?? []
   const total = data?.meta.total ?? 0
@@ -51,15 +53,17 @@ export function LaborOperationsSection() {
       <Card>
         <CardHeader className="flex flex-col gap-2 space-y-0 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle>{t('labor.workValues.title')}</CardTitle>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" className="min-h-11" onClick={() => setBulkOpen(true)}>
-              {t('labor.workValues.bulk.open')}
-            </Button>
-            <Button size="sm" className="min-h-11" onClick={() => setDialog({ operation: null })}>
-              <Plus className="mr-1 h-4 w-4" aria-hidden />
-              {t('labor.workValues.add')}
-            </Button>
-          </div>
+          {canManage ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="min-h-11" onClick={() => setBulkOpen(true)}>
+                {t('labor.workValues.bulk.open')}
+              </Button>
+              <Button size="sm" className="min-h-11" onClick={() => setDialog({ operation: null })}>
+                <Plus className="mr-1 h-4 w-4" aria-hidden />
+                {t('labor.workValues.add')}
+              </Button>
+            </div>
+          ) : null}
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -111,15 +115,17 @@ export function LaborOperationsSection() {
                       {operation.isActive ? '' : ` · ${t('labor.workValues.inactive')}`}
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="min-h-11 min-w-11 shrink-0"
-                    aria-label={t('labor.workValues.editAria', { code: operation.code })}
-                    onClick={() => setDialog({ operation })}
-                  >
-                    <Pencil className="h-4 w-4" aria-hidden />
-                  </Button>
+                  {canManage ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="min-h-11 min-w-11 shrink-0"
+                      aria-label={t('labor.workValues.editAria', { code: operation.code })}
+                      onClick={() => setDialog({ operation })}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden />
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>

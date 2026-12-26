@@ -634,6 +634,7 @@ describe('HrLeaveService', () => {
           {
             ...rows[0],
             id: 'foreign-special',
+            minutes_charged: 480,
             employee_id: 'emp-colleague',
             leave_type: 'SPECIAL',
             note: 'Arzttermin Gynäkologin',
@@ -643,6 +644,7 @@ describe('HrLeaveService', () => {
           {
             ...rows[0],
             id: 'own-sick',
+            minutes_charged: 450,
             employee_id: 'emp-sales',
             leave_type: 'SICK',
             note: 'Grippe',
@@ -660,6 +662,7 @@ describe('HrLeaveService', () => {
         expect(result[0]).toMatchObject({
           id: 'foreign-special',
           leaveType: 'ABSENT',
+          minutesCharged: null,
           note: null,
           cancelReason: null,
           rejectReason: null,
@@ -667,6 +670,7 @@ describe('HrLeaveService', () => {
         expect(result[1]).toMatchObject({
           id: 'own-sick',
           leaveType: 'SICK',
+          minutesCharged: 450,
           note: 'Grippe',
           cancelReason: 'Selbst storniert',
           rejectReason: 'Eigene Ablehnung',
