@@ -84,7 +84,7 @@ describe('useDiagnosticsAutosave', () => {
     expect(mutateAsync).toHaveBeenCalledTimes(1)
     expect(mutateAsync).toHaveBeenCalledWith({
       taskId: TASK_ID,
-      payload: { mechanicNotes: 'Oil dark.' },
+      payload: { mechanicNotes: 'Oil dark.', expectedMechanicNotes: '' },
     })
     expect(result.current.saveState).toBe('saved')
   })
@@ -122,7 +122,7 @@ describe('useDiagnosticsAutosave', () => {
     expect(mutateAsync).toHaveBeenCalledTimes(1)
     expect(mutateAsync).toHaveBeenCalledWith({
       taskId: TASK_ID,
-      payload: { mechanicNotes: 'Final.' },
+      payload: { mechanicNotes: 'Final.', expectedMechanicNotes: '' },
     })
   })
 
@@ -198,7 +198,10 @@ describe('useDiagnosticsAutosave: open notes are not lost (AUT-3187)', () => {
   })
 
   const render = () => renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: '' }))
-  const saved = (mechanicNotes: string) => ({ taskId: TASK_ID, payload: { mechanicNotes } })
+  const saved = (mechanicNotes: string, expectedMechanicNotes = '') => ({
+    taskId: TASK_ID,
+    payload: { mechanicNotes, expectedMechanicNotes },
+  })
   const elapse = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
   const offline = () => Object.assign(new Error('offline'), { name: 'ClientValidationError' })
 
@@ -266,7 +269,7 @@ describe('useDiagnosticsAutosave: open notes are not lost (AUT-3187)', () => {
 
     await act(async () => finishFirst())
 
-    expect(mutateAsync).toHaveBeenLastCalledWith(saved('AB'))
+    expect(mutateAsync).toHaveBeenLastCalledWith(saved('AB', 'A'))
     expect(result.current.saveState).toBe('saved')
   })
 
@@ -324,5 +327,108 @@ describe('useDiagnosticsAutosave: open notes are not lost (AUT-3187)', () => {
     await act(async () => void leave(unmount))
 
     expect(mutateAsync).toHaveBeenCalledExactlyOnceWith(saved('Leaving'))
+  })
+})
+
+describe('useDiagnosticsAutosave: notes changed elsewhere (AUT-4382)', () => {
+  const mutateAsync = vi.fn()
+  const fetchLatest = vi.fn()
+  const stale = () => Object.assign(new Error('stale'), { status: 409, data: { code: 'WORKSHOP_TASK_NOTES_STALE' } })
+  const payload = (mechanicNotes: string, expectedMechanicNotes: string) => ({
+    taskId: TASK_ID,
+    payload: { mechanicNotes, expectedMechanicNotes },
+  })
+  const elapse = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mutateAsync.mockReset().mockResolvedValue({ taskId: TASK_ID })
+    fetchLatest.mockReset().mockResolvedValue('From the office')
+    asMock(mechanicApi.useSaveDiagnostics).mockReturnValue({ mutateAsync })
+    asMock(mechanicApi.useFetchLatestMechanicNotes).mockReturnValue(fetchLatest)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  async function refused(initialNotes = 'Start') {
+    mutateAsync.mockRejectedValueOnce(stale())
+    const hook = renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes }))
+    act(() => hook.result.current.handleNotesChange(`${initialNotes} and mine`))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    return hook
+  }
+
+  it('keeps the typed text next to the newer notes and does not retry by itself', async () => {
+    const { result } = await refused()
+
+    await elapse(NOTES_SAVE_RETRY_MS * 3)
+
+    expect(result.current.notesValue).toBe('Start and mine')
+    expect(result.current.notesConflict).toEqual({ base: 'Start', theirs: 'From the office' })
+    expect(result.current.saveState).toBe('error')
+    expect(mutateAsync).toHaveBeenCalledExactlyOnceWith(payload('Start and mine', 'Start'))
+  })
+
+  it('saves the chosen text on top of the newer notes', async () => {
+    const { result } = await refused()
+
+    await act(async () => result.current.resolveConflict('both'))
+
+    expect(mutateAsync).toHaveBeenLastCalledWith(payload('both', 'From the office'))
+    expect(result.current.notesValue).toBe('both')
+    expect(result.current.notesConflict).toBeNull()
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  it('takes over the newer notes when the own text is discarded', async () => {
+    const { result } = await refused()
+
+    await act(async () => result.current.resolveConflict(undefined))
+
+    expect(result.current.notesValue).toBe('From the office')
+    expect(result.current.saveState).toBe('idle')
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the newer notes without a question when nothing was typed', async () => {
+    mutateAsync.mockRejectedValueOnce(stale())
+    const { result } = renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: 'Start' }))
+
+    await act(async () => {
+      await expect(result.current.flushAndSaveNotes()).rejects.toThrow('stale')
+    })
+
+    expect(result.current.notesValue).toBe('From the office')
+    expect(result.current.notesConflict).toBeNull()
+  })
+
+  it('saves again without a question when the newer notes are an own save whose answer was lost', async () => {
+    mutateAsync.mockRejectedValueOnce(new Error('timeout'))
+    const { result } = renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: '' }))
+    act(() => result.current.handleNotesChange('A'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    mutateAsync.mockRejectedValueOnce(stale())
+    fetchLatest.mockResolvedValue('A')
+
+    act(() => result.current.handleNotesChange('AB'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+
+    expect(mutateAsync).toHaveBeenLastCalledWith(payload('AB', 'A'))
+    expect(result.current.notesConflict).toBeNull()
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  it('keeps the text and offers retry when the newer notes cannot be loaded', async () => {
+    fetchLatest.mockRejectedValue(new Error('offline'))
+
+    const { result } = await refused()
+
+    expect(result.current.notesValue).toBe('Start and mine')
+    expect(result.current.notesConflict).toBeNull()
+    expect(result.current.saveState).toBe('error')
   })
 })

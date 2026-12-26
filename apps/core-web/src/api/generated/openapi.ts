@@ -23624,6 +23624,8 @@ export interface components {
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
         UpdateWorkshopTaskDto: {
+            /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
+            expectedMechanicNotes?: string | null;
             /**
              * @description Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.
              * @enum {string}
@@ -26941,6 +26943,8 @@ export interface components {
         SaveDiagnosticsDto: {
             /** @description Free-text mechanic diagnostic notes saved to the task. */
             mechanicNotes?: string | null;
+            /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
+            expectedMechanicNotes?: string | null;
             /**
              * Format: uuid
              * @description Optional voice-note draft id to accept while saving diagnostics.

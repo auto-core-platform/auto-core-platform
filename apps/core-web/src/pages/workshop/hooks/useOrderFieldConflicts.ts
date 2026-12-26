@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react'
 import { fetchLatestWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import { getErrorCode } from '@/lib/error-utils'
-import { ORDER_FIELD_STALE_CODE, readOrderField, type OrderFieldConflict } from '../order-field-conflict'
+import { ORDER_FIELD_STALE_CODE, TASK_NOTES_STALE_CODE, readOrderField, type OrderFieldConflict } from '../order-field-conflict'
 import { openOrderConflictView, removeOrderFieldConflict, useStoredOrderFieldConflicts } from '../order-field-conflict-store'
 import { useReportOrderFieldConflict } from './useReportOrderFieldConflict'
 
@@ -19,10 +19,11 @@ export function useOrderFieldConflicts(order: Pick<WorkshopOrder, 'id' | 'order_
    * also when the new version cannot be loaded.
    */
   const capture = async (error: unknown, edit: Omit<OrderFieldConflict, 'theirs'>): Promise<boolean> => {
-    if (getErrorCode(error) !== ORDER_FIELD_STALE_CODE) return false
+    const staleCode = edit.field === 'mechanicNotes' ? TASK_NOTES_STALE_CODE : ORDER_FIELD_STALE_CODE
+    if (getErrorCode(error) !== staleCode) return false
     let theirs: string | null
     try {
-      theirs = readOrderField(await fetchLatestWorkshopOrder(orderId), edit.field)
+      theirs = readOrderField(await fetchLatestWorkshopOrder(orderId), edit.field, edit.taskId)
     } catch {
       return false
     }
@@ -32,9 +33,9 @@ export function useOrderFieldConflicts(order: Pick<WorkshopOrder, 'id' | 'order_
   }
 
   const close = useCallback(
-    (field: OrderFieldConflict['field']) => removeOrderFieldConflict(orderId, field),
+    (conflict: OrderFieldConflict) => removeOrderFieldConflict(orderId, conflict),
     [orderId],
   )
 
-  return { conflicts, capture, close }
+  return { conflicts, capture, close, report }
 }

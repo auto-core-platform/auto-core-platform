@@ -1,7 +1,10 @@
 import { useCallback, useRef, useState, type MutableRefObject } from 'react'
 import { useSaveDiagnostics } from '@/api/mechanic'
+import { getErrorCode } from '@/lib/error-utils'
+import { TASK_NOTES_STALE_CODE } from '@/pages/workshop/order-field-conflict'
 import type { SaveState } from '../types'
 import { isRetryableSaveError } from './useNotesAutoFlush'
+import type { RefusedSaveOutcome } from './useNotesConflict'
 
 type UseNotesSaveQueueOptions = {
   taskId: string
@@ -12,6 +15,8 @@ type UseNotesSaveQueueOptions = {
   markSaved: (value: string) => void
   cancelPendingSave: () => void
   setSaveState: (next: SaveState | ((state: SaveState) => SaveState)) => void
+  /** A save refused because the notes changed elsewhere. */
+  onRefused: (ownUnconfirmed: ReadonlySet<string>) => Promise<RefusedSaveOutcome>
 }
 
 /** Saves run one after another, so an older text can never overwrite a newer one on the server. */
@@ -22,10 +27,32 @@ export function useNotesSaveQueue({
   markSaved,
   cancelPendingSave,
   setSaveState,
+  onRefused,
 }: UseNotesSaveQueueOptions) {
   const { mutateAsync } = useSaveDiagnostics()
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve())
   const [retryable, setRetryable] = useState(false)
+  const unconfirmedRef = useRef(new Set<string>())
+
+  /** Sends the text together with the notes it was typed on (AUT-4382). */
+  const write = useCallback(
+    async (value: string): Promise<void> => {
+      const send = () =>
+        mutateAsync({ taskId, payload: { mechanicNotes: value, expectedMechanicNotes: serverNotesRef.current } })
+      try {
+        await send()
+      } catch (error) {
+        if (getErrorCode(error) !== TASK_NOTES_STALE_CODE) {
+          unconfirmedRef.current.add(value)
+          throw error
+        }
+        if ((await onRefused(unconfirmedRef.current)) !== 'retry') throw error
+        await send()
+      }
+      unconfirmedRef.current.clear()
+    },
+    [mutateAsync, taskId, serverNotesRef, onRefused],
+  )
 
   /** Queues a save; the indicator only reports the outcome of the text that is still current. */
   const persist = useCallback(
@@ -33,9 +60,10 @@ export function useNotesSaveQueue({
       const run = saveQueueRef.current.then(async () => {
         setSaveState('saving')
         try {
-          await mutateAsync({ taskId, payload: { mechanicNotes: value } })
+          await write(value)
         } catch (error) {
-          if (value === notesValueRef.current) {
+          // A refused save blocks newer text too, so it shows even when the mechanic typed on.
+          if (value === notesValueRef.current || getErrorCode(error) === TASK_NOTES_STALE_CODE) {
             setRetryable(isRetryableSaveError(error))
             setSaveState('error')
           }
@@ -47,7 +75,7 @@ export function useNotesSaveQueue({
       saveQueueRef.current = run.catch(() => undefined)
       return run
     },
-    [mutateAsync, taskId, markSaved, notesValueRef, setSaveState],
+    [write, markSaved, notesValueRef, setSaveState],
   )
 
   const flushAndSaveNotes = useCallback(async (): Promise<void> => {

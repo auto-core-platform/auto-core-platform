@@ -1981,9 +1981,10 @@ describe('MechanicExecutionService', () => {
     it('accepts a pending voice-note draft and applies translated text when mechanicNotes is omitted', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock)
         .mockResolvedValueOnce(makeTaskForDiagnostics())
+        .mockResolvedValueOnce({ mechanic_notes: 'Written meanwhile' })
         .mockResolvedValueOnce({
           id: TASK_ID,
-          mechanic_notes: 'Translated diagnostic note',
+          mechanic_notes: 'Written meanwhile\n\nTranslated diagnostic note',
         });
       (
         mockPrisma.workshopVoiceNoteDraft.findFirst as jest.Mock
@@ -2009,7 +2010,16 @@ describe('MechanicExecutionService', () => {
           where: expect.objectContaining({ id: 'draft-1', status: 'PENDING' }),
         }),
       );
-      expect(result.mechanicNotes).toBe('Translated diagnostic note');
+      expect(mockPrisma.workshopTask.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            mechanic_notes: 'Written meanwhile\n\nTranslated diagnostic note',
+          },
+        }),
+      );
+      expect(result.mechanicNotes).toBe(
+        'Written meanwhile\n\nTranslated diagnostic note',
+      );
     });
 
     it('prefers explicit mechanicNotes over accepted draft text', async () => {

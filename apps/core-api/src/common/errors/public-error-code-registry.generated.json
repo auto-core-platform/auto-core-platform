@@ -7846,6 +7846,10 @@
         "mechanicName"
       ]
     },
+    "WORKSHOP_TASK_NOTES_STALE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_TASK_ORDER_INVOICED": {
       "public": true,
       "params": []

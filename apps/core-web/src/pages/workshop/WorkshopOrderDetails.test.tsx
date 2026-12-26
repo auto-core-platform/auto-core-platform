@@ -3041,6 +3041,7 @@ describe("WorkshopOrderDetails Characterization", () => {
             orderId: "order-1",
             taskId: "task-1",
             mechanicNotes: "Checked filter",
+            expectedMechanicNotes: "",
           }),
         );
         expect(toast.success).not.toHaveBeenCalled();

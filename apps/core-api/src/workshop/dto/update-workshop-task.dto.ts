@@ -23,6 +23,16 @@ export class UpdateWorkshopTaskDto {
   mechanicNotes?: string;
 
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite.',
+  })
+  @IsString()
+  @IsOptional()
+  expectedMechanicNotes?: string | null;
+
+  @ApiPropertyOptional({
     enum: CostBearer,
     description:
       'Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.',

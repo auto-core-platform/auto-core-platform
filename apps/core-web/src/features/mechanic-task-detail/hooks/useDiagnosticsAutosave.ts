@@ -5,6 +5,7 @@ import { NO_MECHANIC_NOTES_DRAFT, type MechanicNotesDraft } from './useMechanicN
 import { useNotesDraftSync } from './useNotesDraftSync'
 import { useNotesAutoFlush } from './useNotesAutoFlush'
 import { useNotesSaveQueue } from './useNotesSaveQueue'
+import { useNotesConflict } from './useNotesConflict'
 
 export { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS }
 
@@ -15,18 +16,17 @@ type UseDiagnosticsAutosaveOptions = {
   draft?: MechanicNotesDraft
 }
 
-/**
- * The local draft to restore: only while the server still has the notes the draft was typed on top of.
- * A draft of notes that were changed elsewhere in the meantime (or equal to the server) is dropped.
- */
-async function loadRestorableDraft(draft: MechanicNotesDraft, serverNotes: string): Promise<string | null> {
+type DraftRecord = { text: string; baseNotes: string }
+
+/** The local draft to restore; one equal to the server notes is dropped. */
+async function loadRestorableDraft(draft: MechanicNotesDraft, serverNotes: string): Promise<DraftRecord | null> {
   const record = await draft.load()
   if (!record) return null
-  if (record.baseNotes !== serverNotes || record.text === serverNotes) {
+  if (record.text === serverNotes) {
     draft.clear()
     return null
   }
-  return record.text
+  return record
 }
 
 /** Puts the restorable draft back, unless the mechanic has already started typing. */
@@ -34,10 +34,10 @@ async function restoreLocalDraft(
   draft: MechanicNotesDraft,
   serverNotes: string,
   currentNotes: () => string,
-  apply: (text: string) => void,
+  apply: (record: DraftRecord) => void,
 ) {
-  const text = await loadRestorableDraft(draft, serverNotes)
-  if (text !== null && currentNotes() === serverNotes) apply(text)
+  const record = await loadRestorableDraft(draft, serverNotes)
+  if (record && currentNotes() === serverNotes) apply(record)
 }
 
 export function useDiagnosticsAutosave({
@@ -51,7 +51,7 @@ export function useDiagnosticsAutosave({
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const notesValueRef = useRef(notesValue)
   const { serverNotesRef, markSaved } = useNotesDraftSync(draft, notesValueRef)
-  const syncDraftRef = useRef<(value: string) => void>(() => undefined)
+  const restoreDraftRef = useRef<(record: DraftRecord) => void>(() => undefined)
 
   useEffect(() => {
     setNotesInitialized(false)
@@ -68,7 +68,7 @@ export function useDiagnosticsAutosave({
     setNotesInitialized(true)
     serverNotesRef.current = serverNotes
     // Notes that never reached the server (reload, offline) come back from the local draft and are saved again.
-    void restoreLocalDraft(draft, serverNotes, () => notesValueRef.current, (text) => syncDraftRef.current(text))
+    void restoreLocalDraft(draft, serverNotes, () => notesValueRef.current, (record) => restoreDraftRef.current(record))
   }, [initialNotes, notesInitialized, draft, serverNotesRef])
 
   const cancelPendingSave = useCallback(() => {
@@ -78,7 +78,28 @@ export function useDiagnosticsAutosave({
     }
   }, [])
 
+  const showText = useCallback((value: string) => {
+    notesValueRef.current = value
+    setNotesValue(value)
+  }, [])
+
+  const takeServerNotes = useCallback((text: string) => {
+    serverNotesRef.current = text
+    showText(text)
+    draft.clear()
+    setSaveState('idle')
+  }, [draft, serverNotesRef, showText])
+
+  const { conflict, hold, close, onRefused } = useNotesConflict({
+    taskId,
+    notesValueRef,
+    serverNotesRef,
+    takeServerNotes,
+    cancelPendingSave,
+  })
+
   const { persist, flushAndSaveNotes: saveCurrentNotes, flushPendingNotes } = useNotesSaveQueue({
+    onRefused,
     taskId,
     notesValueRef,
     serverNotesRef,
@@ -92,12 +113,11 @@ export function useDiagnosticsAutosave({
   /** Saves the notes now; `replacement` puts that text into the field first. */
   const flushAndSaveNotes = useCallback(async (replacement?: string): Promise<void> => {
     if (replacement !== undefined) {
-      setNotesValue(replacement)
-      notesValueRef.current = replacement
+      showText(replacement)
       draft.save(replacement, serverNotesRef.current)
     }
     await saveCurrentNotes()
-  }, [saveCurrentNotes, draft, serverNotesRef])
+  }, [saveCurrentNotes, draft, serverNotesRef, showText])
 
   const handleNotesChange = (value: string) => {
     // Set at once: a flush right after the last keystroke must see it.
@@ -115,8 +135,29 @@ export function useDiagnosticsAutosave({
   }
 
   useEffect(() => {
-    syncDraftRef.current = handleNotesChange
+    restoreDraftRef.current = ({ text, baseNotes }) => {
+      const serverNotes = serverNotesRef.current
+      if (baseNotes === serverNotes) return handleNotesChange(text)
+      // Changed elsewhere since the draft was typed: offer both instead of dropping the own text.
+      serverNotesRef.current = baseNotes
+      showText(text)
+      setSaveState('error')
+      hold({ base: baseNotes, theirs: serverNotes })
+    }
   })
+
+  /** `value` is saved over the newer notes; undefined keeps them and drops the own text. */
+  const resolveConflict = (value: string | undefined) => {
+    if (!conflict) return
+    close()
+    if (value === undefined) return takeServerNotes(conflict.theirs)
+    serverNotesRef.current = conflict.theirs
+    showText(value)
+    draft.save(value, conflict.theirs)
+    void persist(value).catch((err: unknown) => {
+      console.error('[MechanicTaskDetail] Saving diagnostics failed:', err)
+    })
+  }
 
   return {
     notesValue,
@@ -125,5 +166,7 @@ export function useDiagnosticsAutosave({
     cancelPendingSave,
     flushAndSaveNotes,
     flushPendingNotes: flushPendingNotes.run,
+    notesConflict: conflict,
+    resolveConflict,
   }
 }
