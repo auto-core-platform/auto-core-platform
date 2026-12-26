@@ -16,7 +16,7 @@ async function readJson<T>(response: Response, fallback: string): Promise<T> {
 /** AUT-4555: what the NoVA dialog starts with; read again on every opening. */
 export function useVehicleSaleNovaProposal(saleId: string) {
   return useQuery({
-    queryKey: [...vehicleStockKeys.sale(saleId), 'nova-proposal'],
+    queryKey: vehicleStockKeys.saleNovaProposal(saleId),
     queryFn: async () =>
       readJson<VehicleSaleNovaProposal>(await fetchWithAuth(`/api/vehicle-sales/${saleId}/nova-line`), 'Failed to load NoVA'),
     gcTime: 0,

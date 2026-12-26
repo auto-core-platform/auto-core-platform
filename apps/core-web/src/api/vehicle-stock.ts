@@ -62,6 +62,7 @@ export const vehicleStockKeys = {
   purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
   saleAccessories: (saleId: string, search: string) => [...vehicleStockKeys.sale(saleId), 'accessories', search] as const,
+  saleNovaProposal: (saleId: string) => [...vehicleStockKeys.sale(saleId), 'nova-proposal'] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
     [...vehicleStockKeys.all, 'reports', 'stock-age', filters] as const,

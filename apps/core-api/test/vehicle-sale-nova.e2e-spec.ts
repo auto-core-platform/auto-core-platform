@@ -8,6 +8,11 @@ import {
 import { readSaleReports } from './helpers/vehicle-sale-reports.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
+// Fixture inputs, never compared with today: the tax day picks the 2026 tariff of the spec's
+// acceptance cases, and the earlier payment only has to be shown back.
+const fixtureTaxDate = '2026-06-15';
+const fixturePaidDate = '2020-01-31';
+
 /** AUT-4555: the NoVA line of a vehicle sale at an Austrian site (spec cases 8 and 14 to 19, 25). */
 describe('Vehicle sale NoVA line (e2e)', () => {
   const suite = useVehicleStockSuite();
@@ -87,7 +92,7 @@ describe('Vehicle sale NoVA line (e2e)', () => {
   const fromCalculator = {
     source: 'CALCULATOR',
     net_price: 26000,
-    tax_date: '2026-06-15',
+    tax_date: fixtureTaxDate,
   };
 
   /** Case 14: car, accessory 1,200.00 and fitting 240.00, NoVA from the calculator. */
@@ -294,7 +299,7 @@ describe('Vehicle sale NoVA line (e2e)', () => {
         tenant_id: suite.tenantId,
         vehicle_id: vehicleId,
         status: 'PAID',
-        paid_on: new Date('2020-01-31T00:00:00.000Z'),
+        paid_on: new Date(`${fixturePaidDate}T00:00:00.000Z`),
         amount: 500,
         source: 'MANUAL',
       },
@@ -302,7 +307,7 @@ describe('Vehicle sale NoVA line (e2e)', () => {
     const url = `/api/vehicle-sales/${saleId}/nova-line`;
     const proposal = await call('get', url).expect(ok(200));
     expect(proposal.body.paid).toEqual({
-      paid_on: '2020-01-31',
+      paid_on: fixturePaidDate,
       amount: '500.00',
     });
     const typed = { source: 'MANUAL', amount: 100, source_text: 'Tax office' };
