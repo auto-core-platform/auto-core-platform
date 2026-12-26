@@ -34,7 +34,7 @@ export function CorePartFields({ values, onChange }: { values: Values; onChange:
     <div className="grid gap-1">
       <div className="flex items-center gap-2">
         <p className="text-sm font-medium">{t('coreParts.title')}</p>
-        <InfoHint label={t('coreParts.hintLabel')}>{t('coreParts.hint')}</InfoHint>
+        <InfoHint label={t('coreParts.infoLabel')}>{t('coreParts.info')}</InfoHint>
       </div>
       <Flag id="edit-exchange-part" label={t('coreParts.exchange')} checked={values.exchangePart} onChange={(next) => onChange('exchangePart', next)} />
       {values.exchangePart ? (

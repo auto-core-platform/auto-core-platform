@@ -17,6 +17,8 @@ import { coreLineAmountRequired, coreLineOptions, isDepositLine } from '@/featur
 import { parseLocalizedAmount } from '@/lib/euro-input'
 import { formatNumber } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
+import { cn } from '@/lib/utils'
 import { CoreLineSettingsContext, type CoreLineSettings } from './line-tax-rates-context'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
@@ -66,7 +68,7 @@ function AddLineForm({ item, lineItems, orderId, taskId, settings }: PanelProps)
           <Label htmlFor={`core-kind-${item.id}`}>{t('coreLines.kind')}</Label>
           <select
             id={`core-kind-${item.id}`}
-            className='flex min-h-11 rounded-md border bg-background px-2 text-sm'
+            className={cn(mobileNativeSelectClass, 'min-h-11 w-auto')}
             value={kind}
             onChange={(event) => setChosen(event.target.value as CoreLineKind)}
           >

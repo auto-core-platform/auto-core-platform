@@ -1471,7 +1471,7 @@
     "battery": "Starterbatterie",
     "yes": "Ja",
     "no": "Nein",
-    "hintLabel": "Hinweis zu Altteil und Pfand",
-    "hint": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
+    "infoLabel": "Hinweis zu Altteil und Pfand",
+    "info": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
   }
 }
