@@ -299,6 +299,8 @@
       "salutation": "Anrede",
       "payment_terms_days": "Zahlungsziel",
       "payment_terms_text": "Zahlungsbedingungen",
+      "payment_mode": "Zahlung",
+      "credit_limit": "Kreditlimit",
       "default_bill_to_customer_id": "Standard-Rechnungsempfänger",
       "labor_price_group_id": "Preisgruppe Arbeit",
       "custom_fields": "Zusatzfelder",
@@ -384,11 +386,20 @@
       "text": "Zahlungstext",
       "errors": {
         "integer": "Bitte eine ganze Zahl eingeben.",
-        "range": "Bitte 0 bis {{max}} Tage eingeben."
+        "range": "Bitte 0 bis {{max}} Tage eingeben.",
+        "amount": "Betrag wie 2000,00 eingeben."
       },
       "save": "Speichern",
       "readOnlyHint": "Ändern: Buchhaltung, Admin oder Inhaber.",
-      "readOnlyHintLabel": "Wer ändert das Zahlungsziel?"
+      "readOnlyHintLabel": "Wer ändert die Zahlung?",
+      "mode": {
+        "label": "Zahlung",
+        "default": "Firmenvorgabe",
+        "IMMEDIATE": "Sofort",
+        "ON_ACCOUNT": "Auf Rechnung"
+      },
+      "creditLimit": "Kreditlimit (€, brutto)",
+      "noLimit": "Kein Limit"
     },
     "priceGroup": {
       "label": "Preisgruppe",

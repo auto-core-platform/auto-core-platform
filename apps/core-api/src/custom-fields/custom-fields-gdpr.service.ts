@@ -399,6 +399,8 @@ export class CustomFieldsGdprService {
         legacy_restricted_reason: customer.legacy_restricted_reason,
         payment_terms_days: customer.payment_terms_days,
         payment_terms_text: customer.payment_terms_text,
+        payment_mode: customer.payment_mode,
+        credit_limit: customer.credit_limit,
         default_bill_to_customer_id: customer.default_bill_to_customer_id,
         createdAt: customer.createdAt,
         updatedAt: customer.updatedAt,

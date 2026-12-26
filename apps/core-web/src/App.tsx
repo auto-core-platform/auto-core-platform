@@ -91,6 +91,11 @@ const BoardHandoverHost = React.lazy(() =>
     default: m.BoardHandoverHost,
   })),
 )
+const CreditLimitDialog = React.lazy(() =>
+  import('@/pages/sales-orders/CreditLimitDialog').then((m) => ({
+    default: m.CreditLimitDialog,
+  })),
+)
 const ShellPurgePrompt = React.lazy(() =>
   import('@/components/shell/ShellPurgePrompt').then((m) => ({
     default: m.ShellPurgePrompt,
@@ -119,6 +124,7 @@ function AppMain() {
       <Toaster />
       <React.Suspense fallback={null}>
         <BoardHandoverHost />
+        <CreditLimitDialog />
       </React.Suspense>
     </SidebarInset>
   )

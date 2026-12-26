@@ -129,6 +129,11 @@ interface InvoiceDetailViewProps {
   pdf: UsePdfDownloadResult
 }
 
+/** AUT-4520: due on the invoice day and still open: ask for the payment, without blocking anything. */
+function asksForPayment(invoice: Invoice) {
+  return isSettleableStatus(invoice.status) && invoice.payment_terms?.days === 0 && Number(invoice.outstanding_amount ?? 0) > 0
+}
+
 /** AUT-3315: a draft has no invoice date yet, and only a hand-set due date is final. */
 function InvoiceDateRows({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation('sales')
@@ -148,6 +153,7 @@ function InvoiceDateRows({ invoice }: { invoice: Invoice }) {
           </span>
           <InvoiceOverdueBadge invoice={invoice} />
         </div>
+        {asksForPayment(invoice) && <p className="font-medium text-warning">{t('invoices.detail.payNow')}</p>}
       </div>
     </>
   )

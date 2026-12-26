@@ -65,6 +65,8 @@ model Tenant {
   leave_requires_approval   Boolean                      @default(false)
   /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
   attendance_rules          Json?
+  /// AUT-4520: payment mode of new customers. "sofort" for new companies; companies from before got ON_ACCOUNT.
+  default_customer_payment_mode CustomerPaymentMode    @default(IMMEDIATE)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -323,6 +325,7 @@ model Tenant {
   eInvoiceDispatches EInvoiceDispatch[]
   eInvoiceArtifacts EInvoiceArtifact[]
   staffTasks StaffTask[]
+  vehicle_sale_lines               VehicleSaleLine[]
   dunningApprovals DunningApproval[]
   dunningNotices DunningNotice[]
   dunningNoticePositions DunningNoticePosition[]
@@ -1774,6 +1777,7 @@ model Site {
   cash_registers CashRegister[]
   eInvoiceDocuments EInvoiceDocument[]
   staffTasks StaffTask[]
+  vehicle_sale_lines             VehicleSaleLine[]
   vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
@@ -1871,6 +1875,10 @@ model FinanceSettings {
   default_revenue_group_labor_id          Int?
   default_revenue_group_fee_id            Int?
   default_revenue_group_vehicle_margin_id Int?
+  /// AUT-4545: default groups for the lines of a standard-VAT vehicle sale.
+  default_revenue_group_vehicle_standard_id Int?
+  default_revenue_group_accessory_id        Int?
+  default_revenue_group_transfer_id         Int?
   default_revenue_group_manual_id         Int?
 
   updatedAt DateTime @updatedAt
@@ -3345,6 +3353,12 @@ enum CustomerSalutation {
   COMPANY
 }
 
+/// AUT-4520: pays immediately or on account.
+enum CustomerPaymentMode {
+  IMMEDIATE
+  ON_ACCOUNT
+}
+
 model Customer {
   id           String       @id @default(uuid())
   tenant_id    String
@@ -3385,6 +3399,11 @@ model Customer {
   letter_salutation              String?
   payment_terms_days             Int?
   payment_terms_text             String?
+  /// AUT-4520: "sofort" or "auf Rechnung". NULL (customers from before) behaves as ON_ACCOUNT; a DB trigger
+  /// fills it on insert from the tenant setting (ON_ACCOUNT when the row brings own payment days).
+  payment_mode                   CustomerPaymentMode?
+  /// AUT-4520: optional credit limit, gross; NULL = no limit.
+  credit_limit                   Decimal?            @db.Decimal(12, 2)
   default_bill_to_customer_id    String?
   // Composite FK ON DELETE SET NULL uses column list in migration SQL (Prisma onDelete: SetNull).
   default_bill_to_customer       Customer?           @relation("CustomerDefaultBillTo", fields: [tenant_id, default_bill_to_customer_id], references: [tenant_id, id], onDelete: SetNull)
@@ -4229,6 +4248,51 @@ model VehiclePurchasePayment {
   @@map("vehicle_purchase_payments")
 }
 
+enum VehicleSaleLineType {
+  VEHICLE
+  ACCESSORY
+  FITTING
+  TRANSFER
+  OTHER
+  DISCOUNT
+}
+
+enum VehicleSaleLineTaxRule {
+  STANDARD
+}
+
+/// AUT-4545: one position of a vehicle sale. A discount is stored positive and counts as minus.
+model VehicleSaleLine {
+  id                      String                 @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant                 @relation(fields: [tenant_id], references: [id])
+  site_id                 String
+  site                    Site                   @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  vehicle_sale_id         String
+  vehicle_sale            VehicleSale            @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  line_type               VehicleSaleLineType
+  position                Int
+  description             String
+  quantity                Decimal                @db.Decimal(10, 3)
+  unit_price_gross        Decimal                @db.Decimal(12, 2)
+  total_gross             Decimal                @db.Decimal(12, 2)
+  tax_rule                VehicleSaleLineTaxRule @default(STANDARD)
+  tax_rate                Decimal                @db.Decimal(5, 2)
+  /// Discount only: the line the discount belongs to.
+  discount_target_line_id String?
+  discount_target_line    VehicleSaleLine?       @relation("VehicleSaleLineDiscount", fields: [tenant_id, discount_target_line_id], references: [tenant_id, id], onDelete: Cascade)
+  discounts               VehicleSaleLine[]      @relation("VehicleSaleLineDiscount")
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, site_id])
+  @@index([tenant_id, vehicle_sale_id])
+  @@index([tenant_id, discount_target_line_id])
+  @@map("vehicle_sale_lines")
+}
+
 model VehicleSale {
   id                                   String                @id @default(uuid())
   tenant_id                            String
@@ -4279,6 +4343,9 @@ model VehicleSale {
   trade_in_purchase                    VehiclePurchase?      @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
   invoice                              Invoice?
   ledger_entries                       VehicleLedgerEntry[]
+  /// AUT-4545: sum of all lines of the sale; null for sales without lines (read as `sale_price`).
+  total_gross                          Decimal?              @db.Decimal(12, 2)
+  lines                                VehicleSaleLine[]
   createdAt                            DateTime              @default(now())
   updatedAt                            DateTime              @updatedAt
 
@@ -5508,6 +5575,8 @@ model InvoiceItem {
   tax_reason          String?
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
+  /// AUT-4545: the agreed gross discount of a vehicle sale line; the rounding uses it instead of the net one.
+  line_discount_gross Decimal?      @db.Decimal(10, 2)
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
   /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").

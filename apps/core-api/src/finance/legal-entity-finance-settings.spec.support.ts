@@ -237,6 +237,13 @@ export function createFinanceFakeTx(options: {
         },
       ),
     },
+    // AUT-4520: the settings response carries the tenant's payment mode for new customers.
+    tenant: {
+      findUniqueOrThrow: jest.fn(async () => ({
+        default_customer_payment_mode: 'ON_ACCOUNT',
+      })),
+      update: jest.fn(async () => ({})),
+    },
   };
 
   const prisma = {

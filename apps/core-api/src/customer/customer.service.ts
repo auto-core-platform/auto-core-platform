@@ -56,6 +56,7 @@ import { customerCountry } from './customer-company-country.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanChangeCustomerPaymentTerms,
+  withImpliedPaymentMode,
   withoutUnpermittedPaymentTerms,
 } from './customer-payment-terms.access.js';
 import type { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
@@ -600,7 +601,10 @@ export class CustomerService {
 
     const role = this.tenantContext.getAuthenticatedUser?.()?.role;
     assertCanChangeCustomerPaymentTerms(updateCustomerDto, existing, role);
-    const write = withoutUnpermittedPaymentTerms(updateCustomerDto, role);
+    const write = withImpliedPaymentMode(
+      withoutUnpermittedPaymentTerms(updateCustomerDto, role),
+      existing,
+    );
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
@@ -679,16 +683,19 @@ export class CustomerService {
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.prisma.customer.findFirst({
       where: { id, tenant_id: tenantId },
-      select: { id: true },
+      select: { payment_terms_days: true },
     });
     if (!existing) {
       throw customerNotFound();
     }
+    const write = withImpliedPaymentMode(terms, existing);
     const updated = await this.prisma.customer.update({
       where: { id, tenant_id: tenantId },
       data: {
-        payment_terms_days: terms.payment_terms_days,
-        payment_terms_text: terms.payment_terms_text,
+        payment_terms_days: write.payment_terms_days,
+        payment_terms_text: write.payment_terms_text,
+        payment_mode: write.payment_mode,
+        credit_limit: write.credit_limit,
       },
     });
     return this.maskCustomerCustomFields(updated);

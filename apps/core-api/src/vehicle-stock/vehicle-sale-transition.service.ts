@@ -38,6 +38,7 @@ import {
 } from './vehicle-sale.warranty.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { syncLinesAfterDraftSave } from './lines/vehicle-sale-line.sync.js';
 
 type DraftSaleForUpdate = Prisma.VehicleSaleGetPayload<{
   include: { vehicle: { include: { location: true } } };
@@ -128,6 +129,13 @@ export class VehicleSaleTransitionService {
       lockSiteIds,
       buildDraftUpdateWhere({ id, tenantId }, sale, dto, isRetargeting),
       buildDraftUpdateData(dto, warrantyFields, targetSiteId, isRetargeting),
+      {
+        tenantId,
+        authorizedSiteIds,
+        saleId: id,
+        price: dto.sale_price,
+        retargeted: isRetargeting,
+      },
     );
 
     return this.sales.findOne(id);
@@ -293,6 +301,7 @@ export class VehicleSaleTransitionService {
     lockSiteIds: string[] | null,
     where: Prisma.VehicleSaleWhereInput,
     data: Prisma.VehicleSaleUncheckedUpdateManyInput,
+    lines: Parameters<typeof syncLinesAfterDraftSave>[1],
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       if (lockSiteIds) {
@@ -303,6 +312,7 @@ export class VehicleSaleTransitionService {
       if (updated.count === 0) {
         throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
       }
+      await syncLinesAfterDraftSave(tx, lines);
     });
   }
 }

@@ -13,7 +13,11 @@ export type EInvoiceFactSource = {
   vehicle_sale_id: string | null;
   global_discount_type: DiscountType | null;
   global_discount_value: Prisma.Decimal | null;
-  items: { id: string; gross_unit_price: Prisma.Decimal | null }[];
+  items: {
+    id: string;
+    gross_unit_price: Prisma.Decimal | null;
+    line_discount_gross?: Prisma.Decimal | null;
+  }[];
 };
 
 /**
@@ -91,9 +95,13 @@ export async function loadEInvoiceFacts(
       })
     : null;
   const grossUnitPrices: Record<string, string> = {};
+  const lineDiscountGross: Record<string, string> = {};
   for (const item of invoice.items) {
     if (item.gross_unit_price) {
       grossUnitPrices[item.id] = item.gross_unit_price.toFixed(2);
+    }
+    if (item.line_discount_gross) {
+      lineDiscountGross[item.id] = item.line_discount_gross.toFixed(2);
     }
   }
   return {
@@ -109,6 +117,8 @@ export async function loadEInvoiceFacts(
     purchaseOrderReference: override?.purchase_order_reference ?? null,
     lineUnits: await lineUnits(tx, tenantId, invoice),
     grossUnitPrices,
+    // Absent without one, so the facts of other invoices stay as they were.
+    ...(Object.keys(lineDiscountGross).length > 0 ? { lineDiscountGross } : {}),
     globalDiscount:
       invoice.global_discount_type && invoice.global_discount_value
         ? {

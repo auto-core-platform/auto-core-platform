@@ -1,5 +1,6 @@
 import type { VehicleSale } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
+import { storedCarPrice } from './vehicle-sale-lines'
 
 export type VehicleSaleDraftFacts = {
   vehicle_id: string
@@ -63,7 +64,7 @@ function storedDate(value: string | null | undefined) {
 
 export function storedSaleFormValues(sale: VehicleSale): VehicleSaleFormValues {
   return {
-    salePrice: String(sale.sale_price),
+    salePrice: String(storedCarPrice(sale)),
     contractDate: storedDate(sale.contract_concluded_at),
     handoverDate: storedDate(sale.handed_over_at),
     buyerIsConsumer: sale.buyer_is_consumer ?? sale.customer?.type === 'PRIVATE',
@@ -81,7 +82,7 @@ export function storedSaleSerialized(sale: VehicleSale) {
     vehicleId: sale.vehicle_id,
     customerId: sale.customer_id,
     sellerEmployeeId: sale.seller_employee_id ?? null,
-    salePrice: Number(sale.sale_price),
+    salePrice: Number(storedCarPrice(sale)),
     contractDate: stored.contractDate,
     handoverDate: stored.handoverDate,
     buyerIsConsumer: stored.buyerIsConsumer,

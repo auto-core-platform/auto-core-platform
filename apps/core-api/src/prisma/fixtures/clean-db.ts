@@ -665,6 +665,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     },
   },
   {
+    table: 'vehicle_sale_lines',
+    clean: (p) => p.vehicleSaleLine.deleteMany(),
+  },
+  {
     // ON DELETE RESTRICT on trade_in_purchase_id, vehicle_id and customer_id:
     // every sale has to go before its purchase, vehicle and customer.
     table: 'vehicle_sales',
