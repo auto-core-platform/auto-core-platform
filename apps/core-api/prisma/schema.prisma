@@ -176,6 +176,7 @@ model Tenant {
   loanerBookings                   LoanerBooking[]
   loanerVehicleDamages             LoanerVehicleDamage[]
   warrantyClaims                   WarrantyClaim[]
+  warrantyApprovalRequests         WarrantyApprovalRequest[]
   warrantyClaimLines               WarrantyClaimLine[]
   workshopTasks                    WorkshopTask[]
   workshopTaskLineItems            WorkshopTaskLineItem[]
@@ -6406,6 +6407,7 @@ model WorkshopOrder {
   tyre_set_outbound_assignments   TyreSetOutboundAssignment[]
   tyre_measurements               TyreMeasurement[]
   warranty_claims                 WarrantyClaim[]
+  warranty_approval_requests      WarrantyApprovalRequest[]
   appliedRegistrationIntakes      RegistrationDocumentIntake[]    @relation("RegistrationIntakeAppliedOrder")
   inspectionMeasurementIdentities InspectionMeasurementIdentity[]
   inspectionMeasurementImports    InspectionMeasurementImport[]
@@ -8765,6 +8767,9 @@ model WarrantyClaim {
   decision_outcome   WarrantyClaimStatus?
   submitted_at       DateTime?
   closed_at          DateTime?
+  /// AUT-4582: the approval request this claim was copied from.
+  approval_request_id String?
+  approval_request    WarrantyApprovalRequest? @relation(fields: [tenant_id, approval_request_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
   lines              WarrantyClaimLine[]
   tasks              WorkshopTask[]
   invoices           Invoice[]
@@ -8780,7 +8785,52 @@ model WarrantyClaim {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, workshop_order_id, status])
+  @@index([tenant_id, approval_request_id])
   @@map("warranty_claims")
+}
+
+enum WarrantyApprovalStatus {
+  ASKED
+  APPROVED
+  APPROVED_IN_PART
+  REFUSED
+}
+
+/// AUT-4582: asking the manufacturer before the repair. Internal record; the claim comes later.
+model WarrantyApprovalRequest {
+  id                  String                 @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                 @relation(fields: [tenant_id], references: [id])
+  workshop_order_id   String
+  workshop_order      WorkshopOrder          @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
+  type                WarrantyClaimType
+  status              WarrantyApprovalStatus @default(ASKED)
+  reason              String
+  /// Snapshot of the order lines the request covers: `[{ lineItemId, taskId, type, itemNo, description, netAmount }]`.
+  planned_lines       Json
+  /// EUR, net of VAT.
+  planned_amount_net  Decimal                @db.Decimal(12, 2)
+  asked_on            DateTime               @db.Date
+  approval_number     String?
+  valid_until         DateTime?              @db.Date
+  parts_share_pct     Decimal?               @db.Decimal(5, 2)
+  labor_share_pct     Decimal?               @db.Decimal(5, 2)
+  /// Highest work amount (EUR, net) the approval covers; null = no limit.
+  max_amount_net      Decimal?               @db.Decimal(12, 2)
+  answered_at         DateTime?
+  /// A request for a higher amount points at the one before it.
+  previous_request_id String?
+  previous_request    WarrantyApprovalRequest?  @relation("WarrantyApprovalChain", fields: [tenant_id, previous_request_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: Cascade)
+  next_requests       WarrantyApprovalRequest[] @relation("WarrantyApprovalChain")
+  claims              WarrantyClaim[]
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, previous_request_id])
+  @@map("warranty_approval_requests")
 }
 
 model WarrantyClaimLine {

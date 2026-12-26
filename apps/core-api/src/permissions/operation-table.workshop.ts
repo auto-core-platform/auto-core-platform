@@ -840,6 +840,36 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'WarrantyApprovalController.list': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyApprovalController.create': op(
+    'warranty_claim.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyApprovalController.answer': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyApprovalController.apply': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyApprovalController.createClaim': op(
+    'warranty_claim.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WarrantyClaimController.list': op(
     'warranty_claim.read',
     BACK_OFFICE,

@@ -1,4 +1,44 @@
 {
+  "WARRANTY_APPROVAL_ANSWER_INCOMPLETE": {
+    "en": "Enter number, validity and both shares.",
+    "de": "Nummer, Gültigkeit und beide Anteile angeben.",
+    "public": true
+  },
+  "WARRANTY_APPROVAL_CLAIM_EXISTS": {
+    "en": "A claim was already made from this request.",
+    "de": "Aus dieser Anfrage gibt es schon einen Antrag.",
+    "public": true
+  },
+  "WARRANTY_APPROVAL_DEALER_NEEDS_REFUSAL": {
+    "en": "Only refused requests can move lines to the dealer.",
+    "de": "Nur abgelehnte Anfragen gehen auf den Händler.",
+    "public": true
+  },
+  "WARRANTY_APPROVAL_LINE_NOT_ON_ORDER": {
+    "en": "A planned line is not on this order.",
+    "de": "Eine Position gehört nicht zum Auftrag.",
+    "public": true
+  },
+  "WARRANTY_APPROVAL_NOT_ANSWERED": {
+    "en": "Enter the manufacturer's answer first.",
+    "de": "Zuerst die Antwort des Herstellers erfassen.",
+    "public": true
+  },
+  "WARRANTY_APPROVAL_NOT_APPROVED": {
+    "en": "Only an approved request can become a claim.",
+    "de": "Nur eine Zusage kann zum Antrag werden.",
+    "public": true
+  },
+  "WARRANTY_APPROVAL_NO_DONE_LINES": {
+    "en": "Finish the repair task before the claim.",
+    "de": "Zuerst die Reparaturaufgabe abschließen.",
+    "public": true
+  },
+  "WARRANTY_APPROVAL_ORDER_CLOSED": {
+    "en": "The order is billed or cancelled.",
+    "de": "Der Auftrag ist abgerechnet oder storniert.",
+    "public": true
+  },
   "WARRANTY_CLAIM_CLOSED": {
     "en": "Warranty claim closed.",
     "de": "Garantieantrag geschlossen.",

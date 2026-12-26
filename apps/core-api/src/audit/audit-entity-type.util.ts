@@ -82,6 +82,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'VehicleNotice',
   'VehicleParty',
   'VehicleReservation',
+  'WarrantyApprovalRequest',
   'WarrantyClaim',
   'WebhookEndpoint',
   'WorkshopBookingRequest',

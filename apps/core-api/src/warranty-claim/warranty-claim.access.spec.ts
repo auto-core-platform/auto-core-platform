@@ -10,9 +10,12 @@ import type { SiteContextService } from '../site/site-context.service.js';
 jest.unstable_mockModule('./warranty-claim-pdf.renderer.js', () => ({
   WarrantyClaimPdfRenderer: class {},
 }));
-jest.unstable_mockModule('../document-branding/document-branding-asset-storage.js', () => ({
-  DocumentBrandingAssetStorage: class {},
-}));
+jest.unstable_mockModule(
+  '../document-branding/document-branding-asset-storage.js',
+  () => ({
+    DocumentBrandingAssetStorage: class {},
+  }),
+);
 jest.unstable_mockModule('../invoices/invoice-snapshot-v2.helpers.js', () => ({
   resolveBrandingSnapshot: jest.fn(),
 }));
@@ -20,7 +23,8 @@ jest.unstable_mockModule('../invoices/invoice-pdf-branding.helpers.js', () => ({
   brandRenderInputUnavailable: jest.fn(),
 }));
 
-const { WarrantyClaimPdfService } = await import('./warranty-claim-pdf.service.js');
+const { WarrantyClaimPdfService } =
+  await import('./warranty-claim-pdf.service.js');
 const { WarrantyClaimService } = await import('./warranty-claim.service.js');
 
 /**
@@ -32,7 +36,9 @@ function untouched<T>(): T {
     {},
     {
       get: (_target, property) => {
-        throw new Error(`dependency used before the access check: ${String(property)}`);
+        throw new Error(
+          `dependency used before the access check: ${String(property)}`,
+        );
       },
     },
   ) as unknown as T;
