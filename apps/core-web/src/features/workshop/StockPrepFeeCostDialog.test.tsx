@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import { fetchWithAuth } from '@/api/client'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
+import { askStockPrepFeeCosts } from './stock-prep-fee-costs'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -30,7 +31,10 @@ async function finishRefused() {
       <EntityActionConfirmHost />
     </QueryClientProvider>,
   )
-  await runUpdateWorkshopOrderTaskStatus('wo-1', 'task-1', 'DONE', mutateTask, ((key: string) => key) as unknown as TFunction<'workshop'>)
+  await runUpdateWorkshopOrderTaskStatus('wo-1', 'task-1', 'DONE', mutateTask, ((key: string) => key) as unknown as TFunction<'workshop'>, undefined, {
+    onNotApproved: vi.fn(),
+    onFeeCostMissing: (resume) => askStockPrepFeeCosts('wo-1', resume),
+  })
   return mutateTask
 }
 

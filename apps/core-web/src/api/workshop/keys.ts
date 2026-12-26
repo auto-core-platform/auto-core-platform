@@ -35,6 +35,8 @@ export const workshopKeys = {
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
   billingPreview: (id: string, signature: string) =>
     [...workshopKeys.detail(id), 'billing-preview', signature] as const,
+  /** AUT-4682: fee lines of a preparation order that still need a cost. */
+  feeCosts: (id: string) => [...workshopKeys.order(id), 'fee-costs'] as const,
   intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
   extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,

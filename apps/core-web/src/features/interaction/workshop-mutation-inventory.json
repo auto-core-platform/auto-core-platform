@@ -3,6 +3,12 @@
   "module": "workshop-orders-and-mechanic-queue",
   "entries": [
     {
+      "operationId": "workshop.order.fee-costs.save",
+      "owningHook": "useSaveStockPrepFeeCosts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides which fee lines still lack a cost; the order is finished only after it stored them."
+    },
+    {
       "operationId": "workshop.order.update",
       "owningHook": "useTakeCarAway",
       "classification": "server-confirmed",

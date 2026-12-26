@@ -18,7 +18,7 @@ async function readLines(response: Response): Promise<StockPrepFeeLine[]> {
 
 export function useStockPrepFeeLines(orderId: string) {
   return useQuery({
-    queryKey: [...workshopKeys.order(orderId), 'fee-costs'],
+    queryKey: workshopKeys.feeCosts(orderId),
     queryFn: async () => readLines(await fetchWithAuth(feeCostsUrl(orderId))),
     // Each question starts from what is missing now.
     gcTime: 0,
@@ -28,6 +28,7 @@ export function useStockPrepFeeLines(orderId: string) {
 export function useSaveStockPrepFeeCosts(orderId: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...workshopKeys.all, 'fee-costs-save'],
     mutationFn: async (lines: Array<{ lineId: string; cost: number }>) =>
       readLines(
         await fetchWithAuth(feeCostsUrl(orderId), {

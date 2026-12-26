@@ -136,7 +136,7 @@ export default function StockPrepFeeCostDialog(props: StockPrepFeeCostDialogProp
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('stockPrepFeeCost.title')}</DialogTitle>
-          <DialogDescription>{t('stockPrepFeeCost.body')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('stockPrepFeeCost.body')}</DialogDescription>
         </DialogHeader>
         <FeeCostBody {...props} />
       </DialogContent>

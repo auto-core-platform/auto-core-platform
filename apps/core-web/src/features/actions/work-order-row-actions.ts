@@ -12,7 +12,6 @@ import { toast } from 'sonner'
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
 import { askEndRunningLabor, runningLaborMechanic } from '@/features/workshop/labor-running'
-import { askStockPrepFeeCosts, isFeeCostMissing } from '@/features/workshop/stock-prep-fee-costs'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { askBoardHandover } from './board-handover-prompt'
@@ -251,6 +250,8 @@ export async function runUpdateWorkshopOrderTaskStatus(
     reason?: string
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
+    /** A fee line of a preparation order has no cost yet (AUT-4682); `resume` repeats the change. */
+    onFeeCostMissing?: (resume: () => void) => void
   },
   /** True only when the advisor explicitly chose the ready email of the completion (AUT-2624). */
   notifyCustomer?: true,
@@ -295,8 +296,8 @@ export async function runUpdateWorkshopOrderTaskStatus(
       estimateGate.onNotApproved(estimateNumber)
       return false
     }
-    if (isFeeCostMissing(error)) {
-      askStockPrepFeeCosts(orderId, () =>
+    if (estimateGate?.onFeeCostMissing && getErrorCode(error) === 'WORKSHOP_STOCK_PREP_FEE_COST_MISSING') {
+      estimateGate.onFeeCostMissing(() =>
         void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor),
       )
       return false

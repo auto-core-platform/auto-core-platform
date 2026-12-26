@@ -1,26 +1,14 @@
-import { createElement, Fragment, lazy, Suspense } from 'react'
-import { normalizeApiError } from '@/api/api-error'
+import { createElement, Fragment } from 'react'
 import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
+import StockPrepFeeCostDialog from './StockPrepFeeCostDialog'
 
-const StockPrepFeeCostDialog = lazy(() => import('./StockPrepFeeCostDialog'))
-
-/** AUT-4682: finishing was refused because a fee line of a preparation order has no cost. */
-export function isFeeCostMissing(error: unknown): boolean {
-  return normalizeApiError(error)?.code === 'WORKSHOP_STOCK_PREP_FEE_COST_MISSING'
-}
-
+// Only the pages and palettes that finish orders import this file, so the dialog stays out of the startup bundle.
 function showInShell(element: ReturnType<typeof createElement>): void {
   requestEntityActionConfirm({ title: '', description: '', onConfirm: () => undefined, element })
 }
 
-/** Asks for the missing costs in the app shell; `onSaved` repeats the refused step. */
+/** AUT-4682: asks for the missing fee line costs in the app shell; `onSaved` repeats the refused step. */
 export function askStockPrepFeeCosts(orderId: string, onSaved: () => void): void {
   const onClose = () => showInShell(createElement(Fragment))
-  showInShell(
-    createElement(
-      Suspense,
-      { fallback: null },
-      createElement(StockPrepFeeCostDialog, { orderId, onClose, onSaved }),
-    ),
-  )
+  showInShell(createElement(StockPrepFeeCostDialog, { orderId, onClose, onSaved }))
 }

@@ -8,6 +8,7 @@ import {
   IsNumber,
   IsString,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -16,6 +17,7 @@ export class StockPrepFeeCostEntryDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   lineId!: string;
 
   @ApiProperty({ minimum: 0, description: 'Cost of the whole line.' })
