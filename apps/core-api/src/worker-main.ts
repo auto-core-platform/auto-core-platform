@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { assertNoEmulatorHostsInProduction } from './auth/assert-no-emulator-hosts.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
 import { LogLevelService } from './common/logging/index.js';
+import { RedactingLogger } from './common/logging/redacting-logger.js';
 import { validateEnv } from './config/env.js';
 import { PdfWorkerModule } from './pdf-worker/pdf-worker.module.js';
 import {
@@ -18,7 +19,9 @@ async function bootstrap() {
   requireRuntimePooler(runtimeDatabaseUrlStatus);
 
   const app = await NestFactory.create(PdfWorkerModule, {
-    logger: LogLevelService.getInitialNestLogLevels(),
+    logger: new RedactingLogger({
+      logLevels: LogLevelService.getInitialNestLogLevels(),
+    }),
   });
 
   configureCoreHttpApp(app, {
