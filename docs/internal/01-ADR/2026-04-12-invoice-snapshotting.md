@@ -43,6 +43,8 @@ Snapshotting occurs at a specific, well-defined moment for each document type:
 
 **Amendment 2026-08-15 (ADR-0016):** Used-vehicle sales reuse `Invoice` rather than a second invoice engine. `Invoice.tax_mode` distinguishes standard VAT from Differenzbesteuerung. Margin VAT is computed from the vehicle ledger cost basis, not from line `unit_price * tax_rate`. PDF rendering must read `tax_mode` and must not recompute tax from live master data.
 
+**Amendment 2026-12-26 (AUT-4549):** A margin sale can have a second, standard invoice for its extras, linked by `extras_vehicle_sale_id`. Its parent document is the same `VehicleSale`. Not implemented yet; see [vehicle sale lines](../02-Feature-Specs/Vehicle/vehicle-sale-lines.md#extras-invoice-of-a-margin-sale).
+
 ### 2. Key Snapshotted Fields
 
 **Sales and Workshop Invoices (`InvoiceItem`):**
