@@ -70,6 +70,8 @@ describe('Workshop payer approval (e2e, AUT-4588)', () => {
       type: 'PRIVATE',
       first_name: 'Dora',
       last_name: 'Fahrerin',
+      email: 'fahrerin@example.com',
+      contact_email_ok: true,
     });
     leasingId = await customer({
       type: 'COMPANY',
@@ -197,6 +199,26 @@ describe('Workshop payer approval (e2e, AUT-4588)', () => {
       where: { id: leasingId },
     });
     expect(mails.map((mail) => mail.recipient_email)).toEqual([leasing.email]);
+  });
+
+  it('sends the pick-up message to the driver, not to the leasing company', async () => {
+    const { orderId, taskId } = await leasedOrder(100);
+
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set(admin())
+      .send({ status: 'DONE', notifyCustomer: true })
+      .expect(200);
+
+    const messages = await prisma.notificationOutbox.findMany({
+      where: {
+        workshop_order_id: orderId,
+        event_type: 'WORKSHOP_ORDER_READY',
+      },
+    });
+    expect(messages.map((message) => message.recipient_email)).toEqual([
+      'fahrerin@example.com',
+    ]);
   });
 
   it('shows 120.00 missing for work of 620.00 on an approval of 500.00', async () => {
