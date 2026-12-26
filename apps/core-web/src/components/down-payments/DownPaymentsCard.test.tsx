@@ -6,7 +6,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import errors from '../../../../../locales/de/errors.json'
 import de from '../../../../../locales/de/sales.json'
 import { useCancelSalesOrder } from '@/api/sales-orders'
-import { useCancelVehicleSale } from '@/api/vehicle-stock'
+import { useCancelVehicleSale, useVehicleSale } from '@/api/vehicle-stock'
 import { DownPaymentsCard } from './DownPaymentsCard'
 
 registerGermanUiForTests()
@@ -135,6 +135,35 @@ describe('DownPaymentsCard (AUT-3338)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(errors.codes.DOWN_PAYMENT_EXCEEDS_TOTAL)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('reads the sale again after the deposit was taken over, so cancelling does not ask twice (AUT-4689)', async () => {
+    let held = true
+    fetchWithAuth.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        held = false
+        return Promise.resolve(respond(payment(), 201))
+      }
+      if (url.startsWith('/api/vehicle-sales/')) return Promise.resolve(respond({ reservation_deposit_held: held }))
+      return Promise.resolve(respond({ items: [] }))
+    })
+    const Sale = () => <p>deposit held: {String(useVehicleSale('sale-1').data?.reservation_deposit_held)}</p>
+    // The app's default: without an invalidation the mounted page would keep the sale for minutes.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 300_000 } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <DownPaymentsCard source={{ vehicleSaleId: 'sale-1' }} canRequest heldDeposit="1000.00" />
+          <Sale />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('deposit held: true')).toBeInTheDocument()
+    await openDialog()
+
+    fireEvent.click(screen.getByRole('button', { name: copy.takeDeposit }))
+
+    expect(await screen.findByText('deposit held: false')).toBeInTheDocument()
   })
 
   it.each([

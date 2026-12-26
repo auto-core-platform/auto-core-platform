@@ -3,6 +3,7 @@ import { parseHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import { DOWN_PAYMENTS_ROOT } from '@/features/realtime/realtime-query-roots'
+import { vehicleStockKeys } from './vehicle-stock'
 import type { components } from './generated/openapi'
 
 export type DownPayment = components['schemas']['DownPaymentDto']
@@ -39,6 +40,13 @@ export function useCreateDownPayment(source: DownPaymentSource) {
       if (!response.ok) throw await parseHttpError(response, i18n.t('sales:downPayments.createFailed'))
       return (await response.json()) as DownPayment
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: downPaymentKey(source) }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: downPaymentKey(source) }),
+        // AUT-4689: taking the deposit over changes `reservation_deposit_held` of the sale.
+        source.vehicleSaleId
+          ? queryClient.invalidateQueries({ queryKey: vehicleStockKeys.sale(source.vehicleSaleId) })
+          : undefined,
+      ]),
   })
 }
