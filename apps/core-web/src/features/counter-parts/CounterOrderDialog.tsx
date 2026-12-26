@@ -11,6 +11,9 @@ import { parseEuroInput } from '@/lib/euro-input'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { useCounterVendor } from './use-counter-vendor'
 import { useCounterTexts } from './use-counter-texts'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { OtherBrandDialog } from '@/features/vendor-brand/OtherBrandDialog'
+import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-confirm'
 
 /** Empty keeps the price open; anything unreadable is refused. */
 function readCost(raw: string): number | undefined | null {
@@ -23,6 +26,7 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
   const quantityWithUnit = useQuantityWithUnit()
   const supplier = useCounterVendor(lines)
   const createOrder = useCreateCounterOrder()
+  const otherBrand = useOtherBrandConfirm()
   const [costs, setCosts] = useState<Record<string, string>>(() =>
     Object.fromEntries(lines.map((line) => [line.salesOrderItemId, line.suggestedUnitCost?.replace('.', ',') ?? ''])),
   )
@@ -30,11 +34,12 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
   const vendorId = supplier.vendor?.id
   const reason = !vendorId ? t('counterParts.chooseVendor') : invalidCost ? t('counterParts.invalidCost') : null
 
-  const submit = () => {
+  const submit = (confirmOtherBrands?: boolean) => {
     if (!vendorId) return
     createOrder.mutate(
       {
         vendorId,
+        confirmOtherBrands,
         lines: lines.map((line) => ({
           salesOrderItemId: line.salesOrderItemId,
           unitCost: readCost(costs[line.salesOrderItemId] ?? '') ?? undefined,
@@ -45,7 +50,9 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
           toast.success(t('counterParts.created', { number: order.orderNumber }))
           onDone()
         },
-        onError: (error) => toast.error(getErrorMessage(error, t('counterParts.saveFailed'))),
+        onError: (error) => {
+          if (!otherBrand.ask(error, () => submit(true))) toast.error(getErrorMessage(error, t('counterParts.saveFailed')))
+        },
       },
     )
   }
@@ -81,13 +88,14 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
             className="min-h-11"
             disabled={Boolean(reason) || createOrder.isPending}
             aria-describedby={disabledReasonDescribedBy('counter-order-reason', reason)}
-            onClick={submit}
+            onClick={() => submit()}
           >
             {t('counterParts.create')}
           </Button>
           <DisabledReason id="counter-order-reason" reason={reason} />
         </div>
       </DialogFooter>
+      <OtherBrandDialog brand={otherBrand} actionId={ENTITY_ACTION_IDS.purchaseOrderCreate} />
     </div>
   )
 }

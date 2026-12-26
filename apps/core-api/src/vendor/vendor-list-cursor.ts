@@ -56,7 +56,7 @@ export function vendorBrandWhere(
     : undefined;
 }
 
-/** Offset list restriction: {@link vendorBrandWhere} (any of the brands) and every one of `requiredBrandIds` (AUT-2782). */
+/** Offset list restriction: {@link vendorBrandWhere} (any of the brands) and every one of `requiredBrandIds` (AUT-2782), which a supplier without brands meets. */
 export function vendorOffsetBrandWhere(
   brandIds?: string,
   requiredBrandIds?: string,
@@ -66,7 +66,9 @@ export function vendorOffsetBrandWhere(
     supportedBrands: { some: { id } },
   }));
   if (allOf.length === 0) return anyOf;
-  return { AND: anyOf ? [anyOf, ...allOf] : allOf };
+  // AUT-4351: a supplier without assigned brands carries every required brand.
+  const required = { OR: [{ supportedBrands: { none: {} } }, { AND: allOf }] };
+  return anyOf ? { AND: [anyOf, required] } : required;
 }
 
 export type VendorCursorQuery = VendorListFilters & {

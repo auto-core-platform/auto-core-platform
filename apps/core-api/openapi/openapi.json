@@ -49297,6 +49297,10 @@
             "items": {
               "$ref": "#/components/schemas/DirectReceiptLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -49376,6 +49380,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -50344,6 +50352,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53416,6 +53428,10 @@
             "items": {
               "$ref": "#/components/schemas/OrderRequisitionShortageItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53454,6 +53470,10 @@
             "items": {
               "$ref": "#/components/schemas/RequisitionPurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -68039,6 +68059,10 @@
             "items": {
               "$ref": "#/components/schemas/CounterOrderLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [

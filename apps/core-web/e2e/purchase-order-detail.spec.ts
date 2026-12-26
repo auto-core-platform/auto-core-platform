@@ -843,7 +843,9 @@ async function setupQuickAdd(
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const candidates = params.has("notVendorId") ? [otherBrandPart] : params.get("vendorId") === vendor.id ? [part] : [];
+    // AUT-4351: a vendor without brands searches without `vendorId`, one with brands with its own id.
+    const own = params.get("vendorId") === (supportedBrands.length > 0 ? vendor.id : null);
+    const candidates = params.has("notVendorId") ? [otherBrandPart] : own ? [part] : [];
     const term = (params.get("search") ?? "").toLowerCase();
     const hits = candidates.filter((c) => c && String(c.sku).toLowerCase().includes(term));
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(createMockListResponse(hits)) });
@@ -860,7 +862,7 @@ for (const viewport of [
   { name: "1280", width: 1280, height: 800 },
   { name: "375", width: 375, height: 800 },
 ]) {
-  test(`AUT-2583: WHEN the vendor has no brands THEN the hint with link stands once above the greyed parts (${viewport.name})`, async ({ page }, testInfo) => {
+  test(`AUT-2583: WHEN the vendor has no brands THEN the hint with link stands once above the parts, none counted as other brand (${viewport.name})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const other = oilFilter({ id: "cat-other", sku: "OF-1007-OTH", brand: "Other", brand_vendors: [] });
     const { vendor, errors } = await setupQuickAdd(page, oilFilter({ brand: null }), other, []);
@@ -869,7 +871,8 @@ for (const viewport of [
     await hint.scrollIntoViewIfNeeded();
     await expect(hint).toBeVisible();
     await expect(hint).toContainText("Für Nordteile sind noch keine Marken hinterlegt.");
-    await expect(page.getByTestId("po-other-brand-suggestion")).toHaveCount(1);
+    await expect(page.getByTestId("po-other-brand-suggestion")).toHaveCount(0);
+    await expect(page.getByRole("option", { name: /OF-1007-MAH/ })).toBeVisible();
     const link = hint.getByRole("link", { name: "Marken am Lieferanten zuordnen" });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", `/vendors/${vendor.id}?tab=brands`);
