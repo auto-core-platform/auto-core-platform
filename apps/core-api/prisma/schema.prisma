@@ -1105,6 +1105,8 @@ model VehicleDeposit {
   received_by_user_id String?
   received_by         User?                @relation("VehicleDepositReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
   status              VehicleDepositStatus @default(HELD)
+  /// AUT-4688: how a PAID_BACK deposit left, BANK_TRANSFER or CASH; NULL for those paid back before.
+  paid_back_method    PaymentMethod?
   resolved_at         DateTime?
   resolved_by_user_id String?
   resolved_by         User?                @relation("VehicleDepositResolvedBy", fields: [resolved_by_user_id], references: [id], onDelete: SetNull)

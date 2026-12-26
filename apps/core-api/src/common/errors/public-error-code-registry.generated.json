@@ -5358,6 +5358,18 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_RECEIPT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
       "public": true,
       "params": []

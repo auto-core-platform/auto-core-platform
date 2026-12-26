@@ -2370,7 +2370,14 @@
         "CASH": "Bar",
         "CARD": "Karte",
         "BANK_TRANSFER": "Überweisung"
-      }
+      },
+      "outsideRegister": "Ohne Kassa",
+      "payBackMethod": "Wie zurückgezahlt?",
+      "payBackMethods": {
+        "BANK_TRANSFER": "Überweisung",
+        "CASH": "Kassa"
+      },
+      "payBackBlocked": "Wählen, wie zurückgezahlt wird."
     }
   },
   "customerCredit": {

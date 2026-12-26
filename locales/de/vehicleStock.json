@@ -994,7 +994,16 @@
     "blocked": {
       "customer": "Bitte Kunde wählen.",
       "method": "Zahlungsart der Anzahlung wählen.",
-      "resolution": "Wählen, was mit der Anzahlung passiert."
+      "resolution": "Wählen, was mit der Anzahlung passiert.",
+      "bankOnly": "Nur Überweisung möglich.",
+      "receipt": "Belegnummer der Kassa fehlt.",
+      "payBackMethod": "Wählen, wie zurückgezahlt wird."
+    },
+    "bankOnly": "Kassa aktiv: vorerst nur Überweisung.",
+    "payBackMethod": "Wie zurückgezahlt?",
+    "payBackMethods": {
+      "BANK_TRANSFER": "Überweisung",
+      "CASH": "Kassa"
     }
   },
   "vehiclePhotos": {

@@ -56,3 +56,10 @@ export function assertFiscalModeSavable(
     );
   }
 }
+
+/** ADR-0057: in these modes ACP itself is the cash register of the site. */
+export function usesAcpRegister(mode: RksvMode | null | undefined): boolean {
+  return (
+    mode === RksvMode.REQUIRED_ACP_RKSV || mode === RksvMode.REQUIRED_ACP_TSE
+  );
+}

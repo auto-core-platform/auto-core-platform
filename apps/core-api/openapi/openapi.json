@@ -11269,6 +11269,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayBackVehicleDepositDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -65208,6 +65218,10 @@
               "PAID_BACK",
               "CUSTOMER_CREDIT"
             ]
+          },
+          "outsideRegister": {
+            "type": "boolean",
+            "description": "AUT-4688: cash or card money at a site whose register is ACP; it is in no register."
           }
         },
         "required": [
@@ -65220,7 +65234,8 @@
           "method",
           "receivedOn",
           "receivedByName",
-          "status"
+          "status",
+          "outsideRegister"
         ]
       },
       "OpenVehicleDepositsDto": {
@@ -65235,6 +65250,21 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "PayBackVehicleDepositDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
+            ]
+          }
+        },
+        "required": [
+          "method"
         ]
       },
       "DashboardRevenuePeriodDto": {
@@ -84388,6 +84418,13 @@
               "CUSTOMER_CREDIT"
             ]
           },
+          "reservation_deposit_payback_method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
+            ]
+          },
           "internal_order_resolution": {
             "type": "string",
             "enum": [
@@ -85830,6 +85867,13 @@
             "enum": [
               "PAID_BACK",
               "CUSTOMER_CREDIT"
+            ]
+          },
+          "reservation_deposit_payback_method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
             ]
           },
           "mileage": {

@@ -20832,9 +20832,15 @@ export interface components {
             receivedByName: string | null;
             /** @enum {string} */
             status: "HELD" | "APPLIED" | "PAID_BACK" | "CUSTOMER_CREDIT";
+            /** @description AUT-4688: cash or card money at a site whose register is ACP; it is in no register. */
+            outsideRegister: boolean;
         };
         OpenVehicleDepositsDto: {
             items: components["schemas"]["OpenVehicleDepositDto"][];
+        };
+        PayBackVehicleDepositDto: {
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "CASH";
         };
         DashboardRevenuePeriodDto: {
             from: string;
@@ -26568,6 +26574,8 @@ export interface components {
             /** @enum {string} */
             reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
             /** @enum {string} */
+            reservation_deposit_payback_method?: "BANK_TRANSFER" | "CASH";
+            /** @enum {string} */
             internal_order_resolution?: "remove" | "keep";
         };
         /** @enum {string} */
@@ -26946,6 +26954,8 @@ export interface components {
             reservation_deposit_receipt_number?: Record<string, never> | null;
             /** @enum {string} */
             reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
+            /** @enum {string} */
+            reservation_deposit_payback_method?: "BANK_TRANSFER" | "CASH";
             mileage?: number;
             color?: string;
             key_number?: string;
@@ -42652,7 +42662,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayBackVehicleDepositDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {

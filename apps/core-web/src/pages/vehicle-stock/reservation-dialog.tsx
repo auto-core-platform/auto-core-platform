@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Customer } from '@/api/types'
-import type { DepositResolution, PatchVehicleStockInput, VehicleStockDetail } from '@/api/vehicle-stock'
+import type { PatchVehicleStockInput, VehicleStockDetail } from '@/api/vehicle-stock'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -31,8 +31,13 @@ import {
   emptyDeposit,
   expectedReservation,
   hasDeposit,
+  keepsStoredDeposit,
+  missingAnswer,
+  NO_DEPOSIT_ANSWER,
+  registerBlock,
   reservationDay,
   seenReservation,
+  type DepositAnswer,
   type DepositDraft,
   type ReservationConflict,
   type SeenReservation,
@@ -46,7 +51,7 @@ function useReservationForm(vehicle: VehicleStockDetail) {
   const [until, setUntil] = useState(() => reservationDay(initial?.reserved_until) ?? defaultReservationUntil(new Date()))
   const [note, setNote] = useState(initial?.reservation_note ?? '')
   const [draft, setDraft] = useState<DepositDraft>(() => (initial ? depositDraft(initial) : emptyDeposit()))
-  const [resolution, setResolution] = useState<DepositResolution | null>(null)
+  const [answer, setAnswer] = useState<DepositAnswer>(NO_DEPOSIT_ANSWER)
   const [conflict, setConflict] = useState<ReservationConflict | null>(null)
 
   /** A deposit belongs to the customer who paid it and never moves to another one. */
@@ -55,7 +60,7 @@ function useReservationForm(vehicle: VehicleStockDetail) {
 
   const pickCustomer = (next: Customer | null) => {
     setCustomer(next)
-    setResolution(null)
+    setAnswer(NO_DEPOSIT_ANSWER)
     if (seen.customerId) setDraft(depositFor(next, seen))
   }
 
@@ -70,16 +75,20 @@ function useReservationForm(vehicle: VehicleStockDetail) {
     }
     setSeen(next)
     setDraft(depositFor(customer, next))
-    setResolution(null)
+    setAnswer(NO_DEPOSIT_ANSWER)
     setConflict(null)
   }
 
   const changeDraft = (change: Partial<DepositDraft>) => setDraft((current) => ({ ...current, ...change }))
   const depositInvalid = Number.isNaN(Number(draft.deposit))
   const { held, leaving } = depositLeaving(vehicle, seen, customer?.id, draft)
+  const acpRegister = vehicle.reservation_deposit_acp_register === true
+  const stored = keepsStoredDeposit(draft, seen, customer?.id)
+  const register = registerBlock(draft, { acpRegister, stored })
+  const storedMethod = customer?.id === seen.customerId && hasDeposit(seen) ? seen.method : null
   return {
-    seen, customer, pickCustomer, until, setUntil, note, setNote, draft, changeDraft, resolution, setResolution,
-    held, leaving, depositInvalid, conflict, setConflict, rebase,
+    seen, customer, pickCustomer, until, setUntil, note, setNote, draft, changeDraft, answer, setAnswer,
+    held, leaving, depositInvalid, conflict, setConflict, rebase, acpRegister, stored, register, storedMethod,
   }
 }
 
@@ -88,8 +97,9 @@ function useBlockedReason(form: ReturnType<typeof useReservationForm>): string |
   const { t } = useTranslation('vehicleStock')
   if (!form.customer) return t('reservation.blocked.customer')
   if (hasDeposit(form.draft) && !form.draft.method) return t('reservation.blocked.method')
-  if (form.leaving && !form.resolution) return t('reservation.blocked.resolution')
-  return null
+  if (form.register) return t(`reservation.blocked.${form.register}`)
+  const missing = form.leaving ? missingAnswer(form.answer) : null
+  return missing ? t(`reservation.blocked.${missing}`) : null
 }
 
 function ConflictNotice({ conflict }: { conflict: ReservationConflict }) {
@@ -135,7 +145,7 @@ export function ReservationDialog({
         ...expectedReservation(form.seen),
         reserved_until: form.until || null,
         reservation_note: form.note.trim() || null,
-        ...depositPatch(form.draft, form.leaving ? form.resolution : null),
+        ...depositPatch(form.draft, form.leaving ? form.answer : NO_DEPOSIT_ANSWER),
       },
       form.setConflict,
     )
@@ -188,9 +198,17 @@ export function ReservationDialog({
               onValueChange={(deposit) => form.changeDraft({ deposit })}
             />
           </div>
-          {hasDeposit(form.draft) ? <DepositReceivedFields draft={form.draft} onChange={form.changeDraft} /> : null}
+          {hasDeposit(form.draft) ? (
+            <DepositReceivedFields
+              draft={form.draft}
+              onChange={form.changeDraft}
+              acpRegister={form.acpRegister}
+              storedMethod={form.storedMethod}
+              receiptRequired={!form.acpRegister && !form.stored}
+            />
+          ) : null}
           {form.leaving ? (
-            <DepositResolutionField amount={form.held} value={form.resolution} onChange={form.setResolution} />
+            <DepositResolutionField amount={form.held} value={form.answer} onChange={form.setAnswer} />
           ) : null}
         </div>
         <DialogFooter>

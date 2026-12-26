@@ -72,6 +72,7 @@ import {
   findHeldDeposit,
   heldDepositFields,
   lockForDeposit,
+  siteUsesAcpRegister,
   syncPatchDeposit,
   type DepositResolution,
 } from './vehicle-deposit.js';
@@ -786,6 +787,11 @@ export class VehicleStockQueryService {
       ...stripVehicleIdentityResolutionState(row),
       ...notDeliverableFlag(arrivalChecks),
       ...heldDepositFields(heldDeposit),
+      reservation_deposit_acp_register: await siteUsesAcpRegister(
+        this.prisma,
+        tenantId,
+        siteId,
+      ),
       loaner_bookings: loanerBookings,
       reservation_history: mapReservationHistory(
         reservationHistory,

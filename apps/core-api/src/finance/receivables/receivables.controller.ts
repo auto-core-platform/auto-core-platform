@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -25,7 +26,10 @@ import {
   ReceivablesSummaryDto,
 } from './receivables.dto.js';
 import { ReceivablesService } from './receivables.service.js';
-import { OpenVehicleDepositsDto } from './vehicle-deposits.dto.js';
+import {
+  OpenVehicleDepositsDto,
+  PayBackVehicleDepositDto,
+} from './vehicle-deposits.dto.js';
 import { VehicleDepositsService } from './vehicle-deposits.service.js';
 
 @ApiTags('finance')
@@ -66,8 +70,11 @@ export class ReceivablesController {
   @Post('deposits/:id/pay-back')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse()
-  payBackDeposit(@Param('id') id: string) {
-    return this.vehicleDeposits.payBack(id);
+  payBackDeposit(
+    @Param('id') id: string,
+    @Body() dto: PayBackVehicleDepositDto,
+  ) {
+    return this.vehicleDeposits.payBack(id, dto.method);
   }
 
   @Get('export.csv')

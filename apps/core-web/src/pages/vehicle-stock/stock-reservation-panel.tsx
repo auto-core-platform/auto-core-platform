@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
 import type {
-  DepositResolution,
   PatchVehicleStockInput,
   VehicleReservationEntry,
   VehicleReservationEvent,
@@ -29,12 +28,16 @@ import { formatCurrency } from '@/lib/utils'
 import { viennaToday } from '@/lib/remaining-days'
 import {
   formatReservationDay,
+  answerPatch,
   hasDeposit,
+  missingAnswer,
+  NO_DEPOSIT_ANSWER,
   isReservationExpired,
   reservedByName,
   reservedCustomerName,
   expectedReservation,
   seenReservation,
+  type DepositAnswer,
   type ReservationConflict,
   type SeenReservation,
 } from './stock-reservation'
@@ -52,15 +55,16 @@ function ReservationConfirm({
 }: {
   confirm: Confirm
   onCancel: () => void
-  onConfirm: (resolution: DepositResolution | null) => void
+  onConfirm: (answer: DepositAnswer) => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const [resolution, setResolution] = useState<DepositResolution | null>(null)
+  const [answer, setAnswer] = useState<DepositAnswer>(NO_DEPOSIT_ANSWER)
   const reasonId = useId()
   const kind = confirm?.kind ?? null
   // Lifting takes the money off the reservation; a change asks in the form, once the customer is known.
   const asksMoney = confirm !== null && confirm.kind === 'release' && hasDeposit(confirm.seen)
-  const reason = asksMoney && !resolution ? t('reservation.blocked.resolution') : null
+  const missing = asksMoney ? missingAnswer(answer) : null
+  const reason = missing ? t(`reservation.blocked.${missing}`) : null
   const copy = {
     change: {
       title: t('reservation.confirm.change.title'),
@@ -75,7 +79,7 @@ function ReservationConfirm({
   }
   const current = kind ? copy[kind] : { title: '', description: '', action: '' }
   const close = (run: () => void) => {
-    setResolution(null)
+    setAnswer(NO_DEPOSIT_ANSWER)
     run()
   }
   return (
@@ -86,7 +90,7 @@ function ReservationConfirm({
           <AlertDialogDescription>{current.description}</AlertDialogDescription>
         </AlertDialogHeader>
         {asksMoney ? (
-          <DepositResolutionField amount={confirm.seen.deposit} value={resolution} onChange={setResolution} />
+          <DepositResolutionField amount={confirm.seen.deposit} value={answer} onChange={setAnswer} />
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel className="h-11 md:h-9">{t('reservation.cancel')}</AlertDialogCancel>
@@ -95,7 +99,7 @@ function ReservationConfirm({
               className="h-11 md:h-9"
               disabled={reason !== null}
               aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
-              onClick={() => close(() => onConfirm(asksMoney ? resolution : null))}
+              onClick={() => close(() => onConfirm(asksMoney ? answer : NO_DEPOSIT_ANSWER))}
             >
               {current.action}
             </AlertDialogAction>
@@ -243,7 +247,7 @@ export function StockReservation({
     runContext,
   }
 
-  const confirmed = (resolution: DepositResolution | null) => {
+  const confirmed = (answer: DepositAnswer) => {
     if (!confirm) return
     setConfirm(null)
     if (confirm.kind === 'change') {
@@ -253,7 +257,7 @@ export function StockReservation({
     void reserve({
       reserved_for_customer_id: null,
       ...expectedReservation(confirm.seen),
-      ...(resolution ? { reservation_deposit_resolution: resolution } : {}),
+      ...answerPatch(answer),
     })
   }
 

@@ -9,6 +9,8 @@ import {
 } from 'class-validator';
 import {
   DEPOSIT_RESOLUTIONS,
+  PAY_BACK_METHODS,
+  type PayBackMethod,
   type DepositResolution,
 } from '../vehicle-deposit.js';
 import {
@@ -36,6 +38,12 @@ export class CancelVehicleSaleDto {
   @IsOptional()
   @IsIn(DEPOSIT_RESOLUTIONS)
   reservation_deposit_resolution?: DepositResolution;
+
+  /** AUT-4688: required when the resolution is PAID_BACK. */
+  @ApiPropertyOptional({ enum: PAY_BACK_METHODS })
+  @IsOptional()
+  @IsIn(PAY_BACK_METHODS)
+  reservation_deposit_payback_method?: PayBackMethod;
 
   /** Required while the sale's positions are on an open internal order. */
   @ApiPropertyOptional({ enum: INTERNAL_ORDER_RESOLUTIONS })
