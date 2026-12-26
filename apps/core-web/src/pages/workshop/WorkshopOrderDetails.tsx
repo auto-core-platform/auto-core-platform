@@ -176,6 +176,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
@@ -225,7 +226,6 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           isLocked={isLocked}
           invoiceWarning={
             <>
-              <WarrantyReadinessNotice orderId={order.id} />
               <ClaimBillingWarning order={order} />
               <BillingOpenFindingsHint order={order} hasIssuedInvoice={checkout.hasIssuedInvoice} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
               <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />

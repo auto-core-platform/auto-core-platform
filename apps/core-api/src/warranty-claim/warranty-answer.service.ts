@@ -8,6 +8,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import type { WarrantyAnswerImportResponseDto } from './dto/warranty-setting.dto.js';
 import {
   WARRANTY_ANSWER_INVALID,
+  mergeAnswerRows,
   parseWarrantyAnswers,
   type WarrantyAnswerRow,
 } from './warranty-answer.parse.js';
@@ -90,12 +91,17 @@ export class WarrantyAnswerService {
         message: 'The brand has no column assignment for answer files.',
       });
     }
-    const rows = parseWarrantyAnswers(buffer, config.answer);
+    const { rows, conflicting } = mergeAnswerRows(
+      parseWarrantyAnswers(buffer, config.answer),
+    );
     const result: WarrantyAnswerImportResponseDto = {
       updated: 0,
       unchanged: 0,
       unknown: [],
-      skipped: [],
+      skipped: conflicting.map((number) => ({
+        number,
+        reason: 'CONFLICTING_ROWS' as const,
+      })),
     };
     const actorUserId = await this.findActorId(tenantId);
     for (const row of rows) {

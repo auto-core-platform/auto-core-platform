@@ -42,6 +42,10 @@ const alphaConfig = {
     { key: 'parts', required: false },
     { key: 'labourHours', required: false },
     { key: 'externalWorkAmount', required: false },
+    { key: 'technician', required: false },
+    { key: 'advisor', required: false },
+    { key: 'repairStart', required: false },
+    { key: 'repairEnd', required: false },
   ],
   shares: { parts: 50 },
   maxAmounts: { labour: 100 },
@@ -419,6 +423,53 @@ describe('Warranty claim fields per brand (AUT-4583, e2e)', () => {
       'Fehlercode',
     ]);
     expect(line.split(';').slice(0, 3)).toEqual(['H-4711', value.vin, 'F100']);
+  });
+
+  it('takes technician, advisor and repair days from the order and its work', async () => {
+    await saveSetting(alphaId, alphaConfig);
+    const order = await seedOrder(alphaId);
+    const claimId = await createClaim(order);
+    const employee = await prisma.employee.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Demo Techniker',
+        role: 'MECHANIC',
+      },
+    });
+    // The technician is assigned to the order only, and the order was booked before the check-in.
+    await prisma.workshopOrder.update({
+      where: { id: order.orderId },
+      data: { mechanic_id: employee.id, createdAt: new Date('2020-01-02') },
+    });
+    const value = async () =>
+      Object.fromEntries(
+        (await fields(order.orderId, claimId)).values.map(
+          (entry: { key: string; value: string }) => [entry.key, entry.value],
+        ),
+      );
+    expect(await value()).toMatchObject({
+      technician: 'Demo Techniker',
+      repairStart: '',
+      repairEnd: '',
+    });
+
+    await prisma.laborEntry.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_task_id: order.taskId,
+        employee_id: employee.id,
+        started_at: new Date('2020-02-03T09:00:00.000Z'),
+        ended_at: new Date('2020-02-03T10:00:00.000Z'),
+      },
+    });
+    await prisma.workshopTask.update({
+      where: { id: order.taskId },
+      data: { status: 'DONE' },
+    });
+    const worked = await value();
+    expect(worked.repairStart).toBe('2020-02-03');
+    expect(worked.repairEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(worked).toHaveProperty('advisor');
   });
 
   it('reads the answer file once, changes nothing the second time and lists unknown numbers', async () => {

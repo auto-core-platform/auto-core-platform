@@ -23992,7 +23992,7 @@ export interface components {
         WarrantyAnswerSkippedDto: {
             number: string;
             /** @enum {string} */
-            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT";
+            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "CONFLICTING_ROWS";
         };
         WarrantyAnswerImportResponseDto: {
             updated: number;

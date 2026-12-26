@@ -63,3 +63,25 @@ export function parseWarrantyAnswers(
     }))
     .filter((row) => row.number);
 }
+
+/**
+ * One row per claim number, so that reading the same file again changes nothing: repeated equal rows
+ * count once, and a number whose rows disagree is not applied at all.
+ */
+export function mergeAnswerRows(rows: readonly WarrantyAnswerRow[]): {
+  rows: WarrantyAnswerRow[];
+  conflicting: string[];
+} {
+  const byNumber = new Map<string, WarrantyAnswerRow[]>();
+  for (const row of rows) {
+    byNumber.set(row.number, [...(byNumber.get(row.number) ?? []), row]);
+  }
+  const merged: WarrantyAnswerRow[] = [];
+  const conflicting: string[] = [];
+  for (const [number, same] of byNumber) {
+    const versions = new Set(same.map((row) => JSON.stringify(row)));
+    if (versions.size === 1) merged.push(same[0]);
+    else conflicting.push(number);
+  }
+  return { rows: merged, conflicting };
+}

@@ -1357,7 +1357,8 @@
         "UNKNOWN_STATUS": "Status not assigned",
         "AMBIGUOUS": "Number used twice",
         "NOT_OPEN": "Already decided otherwise",
-        "BAD_AMOUNT": "Amount not readable"
+        "BAD_AMOUNT": "Amount not readable",
+        "CONFLICTING_ROWS": "Rows contradict each other"
       },
       "warning": {
         "parts": "Parts above the maximum: {{amount}} over {{limit}}",

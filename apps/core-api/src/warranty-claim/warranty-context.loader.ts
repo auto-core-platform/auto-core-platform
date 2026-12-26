@@ -9,6 +9,12 @@ import type { WarrantyBrandConfig } from './warranty-field.catalog.js';
 
 /** A claim with what the field logic reads beside it: lines with their task, order and vehicle. */
 export function warrantyContextInclude(tenantId: string) {
+  const firstWork = {
+    where: { tenant_id: tenantId },
+    orderBy: { started_at: 'asc' },
+    take: 1,
+    select: { started_at: true },
+  } satisfies Prisma.LaborEntryFindManyArgs;
   return {
     lines: {
       where: { tenant_id: tenantId },
@@ -22,6 +28,7 @@ export function warrantyContextInclude(tenantId: string) {
                 status: true,
                 status_changed_at: true,
                 mechanic: { select: { name: true } },
+                labor_entries: firstWork,
               },
             },
           },
@@ -33,7 +40,8 @@ export function warrantyContextInclude(tenantId: string) {
       select: {
         order_number: true,
         odometer: true,
-        createdAt: true,
+        mechanic: { select: { name: true } },
+        check_in: { select: { completed_at: true } },
         vehicle: {
           select: {
             vin: true,
@@ -95,10 +103,23 @@ function day(value: Date | null | undefined): string {
   return value ? viennaToday(value) : '';
 }
 
+/** When work first started on the claim's tasks, else when the car was checked in. */
+function repairStart(row: WarrantyContextRow): Date | null | undefined {
+  const started = claimTasks(row).flatMap((task) =>
+    task.labor_entries.map((entry) => entry.started_at.getTime()),
+  );
+  return started.length
+    ? new Date(Math.min(...started))
+    : row.workshop_order.check_in?.completed_at;
+}
+
 function knownValues(row: WarrantyContextRow, advisor: string) {
   const order = row.workshop_order;
   const tasks = claimTasks(row);
-  const names = tasks.map((task) => task.mechanic?.name ?? '').filter(Boolean);
+  // Mechanic precedence: the task's, else the order's.
+  const names = tasks
+    .map((task) => (task.mechanic ?? order.mechanic)?.name ?? '')
+    .filter(Boolean);
   const finished = tasks
     .filter((task) => task.status === WorkshopTaskStatus.DONE)
     .map((task) => task.status_changed_at.getTime());
@@ -111,7 +132,7 @@ function knownValues(row: WarrantyContextRow, advisor: string) {
     mileage: order.odometer?.toString() ?? '',
     technician: [...new Set(names)].join(', '),
     advisor,
-    repairStart: day(order.createdAt),
+    repairStart: day(repairStart(row)),
     repairEnd: finished.length ? day(new Date(Math.max(...finished))) : '',
   };
 }

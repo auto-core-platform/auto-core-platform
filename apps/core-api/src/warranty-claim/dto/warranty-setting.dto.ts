@@ -235,9 +235,20 @@ export class ImportWarrantyAnswersDto {
 export class WarrantyAnswerSkippedDto {
   @ApiProperty() number!: string;
   @ApiProperty({
-    enum: ['UNKNOWN_STATUS', 'AMBIGUOUS', 'NOT_OPEN', 'BAD_AMOUNT'],
+    enum: [
+      'UNKNOWN_STATUS',
+      'AMBIGUOUS',
+      'NOT_OPEN',
+      'BAD_AMOUNT',
+      'CONFLICTING_ROWS',
+    ],
   })
-  reason!: 'UNKNOWN_STATUS' | 'AMBIGUOUS' | 'NOT_OPEN' | 'BAD_AMOUNT';
+  reason!:
+    | 'UNKNOWN_STATUS'
+    | 'AMBIGUOUS'
+    | 'NOT_OPEN'
+    | 'BAD_AMOUNT'
+    | 'CONFLICTING_ROWS';
 }
 
 export class WarrantyAnswerImportResponseDto {

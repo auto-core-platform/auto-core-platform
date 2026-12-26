@@ -17,15 +17,23 @@ vi.mock('@/features/actions/use-action-access', async () => {
 function renderNotice(data: unknown[]) {
   vi.mocked(fetchWithAuth).mockReset()
   vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ data })))
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  // The app keeps queries fresh for minutes; the notice must not.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } })
+  return { client, ...render(tree(client)) }
+}
+
+function tree(client: QueryClient) {
+  return (
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <WarrantyReadinessNotice orderId="order-1" />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
 }
+
+const answer = (data: unknown[]) => vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ data })))
+const gap = [{ claimId: 'claim-1', missing: ['faultCode'] }]
 
 describe('warranty readiness before the handover (AUT-4583)', () => {
   it('names what is missing and links to the claim', async () => {
@@ -36,6 +44,29 @@ describe('warranty readiness before the handover (AUT-4583)', () => {
       `Für den Garantieantrag fehlt: ${deWorkshop.warranty.field.faultCode}, ${deWorkshop.warranty.field.photo}`,
     )
     expect(screen.getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-1/garantie-kulanz?claim=claim-1')
+  })
+
+  it('is gone on the way back once the field was filled', async () => {
+    role.current = 'SALES'
+    const view = renderNotice(gap)
+    await screen.findByRole('alert')
+    view.unmount()
+
+    answer([])
+    render(tree(view.client))
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('checks again after a change was saved on the page', async () => {
+    role.current = 'SALES'
+    const view = renderNotice([])
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(1))
+
+    answer(gap)
+    await view.client.getMutationCache().build(view.client, { mutationFn: async () => null }).execute(undefined)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(deWorkshop.warranty.field.faultCode)
   })
 
   it('shows nothing when nothing is missing', async () => {

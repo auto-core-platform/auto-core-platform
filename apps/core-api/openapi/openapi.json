@@ -77226,7 +77226,8 @@
               "UNKNOWN_STATUS",
               "AMBIGUOUS",
               "NOT_OPEN",
-              "BAD_AMOUNT"
+              "BAD_AMOUNT",
+              "CONFLICTING_ROWS"
             ]
           }
         },

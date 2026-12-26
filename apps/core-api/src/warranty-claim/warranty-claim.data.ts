@@ -77,16 +77,25 @@ function invalid(key: WarrantyFieldKey, reason: string): never {
   });
 }
 
+/** Why the value breaks the length or code list the brand set for the field. */
+function ruleProblem(
+  field: WarrantyFieldSetting,
+  value: string,
+): string | null {
+  if (field.maxLength && [...value].length > field.maxLength) {
+    return `at most ${field.maxLength} characters.`;
+  }
+  return field.codes?.length && !field.codes.includes(value)
+    ? 'value is not in the code list.'
+    : null;
+}
+
 function checkValue(field: WarrantyFieldSetting, value: string): void {
   const kindCheck = KIND_CHECKS[warrantyFieldKind(field.key)];
   if (kindCheck && !kindCheck(value))
     invalid(field.key, 'value is not readable.');
-  if (field.maxLength && [...value].length > field.maxLength) {
-    invalid(field.key, `at most ${field.maxLength} characters.`);
-  }
-  if (field.codes?.length && !field.codes.includes(value)) {
-    invalid(field.key, 'value is not in the code list.');
-  }
+  const problem = ruleProblem(field, value);
+  if (problem) invalid(field.key, problem);
 }
 
 /**
@@ -188,15 +197,19 @@ export function resolveWarrantyValues(
   }));
 }
 
-/** Required fields of the brand that have no value yet. */
+/**
+ * Fields the portal would not take: required ones without a value, and any value (typed or filled in by
+ * ACP) that breaks the length or code list as they are set now.
+ */
 export function missingWarrantyFields(
   config: WarrantyBrandConfig,
   context: WarrantyFieldContext,
 ): WarrantyFieldKey[] {
   return config.fields
-    .filter(
-      ({ key, required }) => required && !fieldValue(key, context, config),
-    )
+    .filter((field) => {
+      const value = fieldValue(field.key, context, config);
+      return value ? ruleProblem(field, value) !== null : field.required;
+    })
     .map(({ key }) => key);
 }
 

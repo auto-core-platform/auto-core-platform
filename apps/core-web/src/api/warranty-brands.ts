@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 
 import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
@@ -18,6 +19,8 @@ const SETTINGS_URL = '/api/workshop/warranty-settings'
 const settingsKey = ['warranty-settings'] as const
 const claimFieldsKey = (...claim: string[]) => [...warrantyClaimKeys.all, 'fields', ...claim] as const
 const readinessKey = (orderId: string) => [...warrantyClaimKeys.all, 'readiness', orderId] as const
+/** Both checks depend on tasks, mechanics, work times and photos, so they are read again on every mount. */
+const ALWAYS_FRESH = { staleTime: 0, refetchOnMount: 'always' } as const
 const claimUrl = (orderId: string, claimId: string) =>
   `/api/workshop/orders/${orderId}/warranty-claims/${claimId}`
 
@@ -76,6 +79,7 @@ export function useDeleteWarrantyBrandSetting() {
 export function useWarrantyClaimFields(orderId: string, claimId: string, version: string) {
   return useQuery({
     queryKey: claimFieldsKey(orderId, claimId, version),
+    ...ALWAYS_FRESH,
     queryFn: async () =>
       readJson<WarrantyClaimFields>(
         await fetchWithAuth(`${claimUrl(orderId, claimId)}/fields`),
@@ -86,8 +90,18 @@ export function useWarrantyClaimFields(orderId: string, claimId: string, version
 }
 
 export function useWarrantyReadiness(orderId: string) {
+  const queryClient = useQueryClient()
+  // A change saved on the order page (task status, technician, mileage) can fill or open a field.
+  useEffect(() => {
+    if (!orderId) return undefined
+    return queryClient.getMutationCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.action.type !== 'success') return
+      void queryClient.invalidateQueries({ queryKey: readinessKey(orderId) })
+    })
+  }, [orderId, queryClient])
   return useQuery({
     queryKey: readinessKey(orderId),
+    ...ALWAYS_FRESH,
     queryFn: async () =>
       readJson<WarrantyReadiness>(
         await fetchWithAuth(`/api/workshop/orders/${orderId}/warranty-readiness`),

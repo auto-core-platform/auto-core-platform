@@ -1357,7 +1357,8 @@
         "UNKNOWN_STATUS": "Status nicht zugeordnet",
         "AMBIGUOUS": "Nummer mehrfach vergeben",
         "NOT_OPEN": "Schon anders entschieden",
-        "BAD_AMOUNT": "Betrag nicht lesbar"
+        "BAD_AMOUNT": "Betrag nicht lesbar",
+        "CONFLICTING_ROWS": "Zeilen widersprechen sich"
       },
       "warning": {
         "parts": "Teile über dem Höchstbetrag: {{amount}} statt {{limit}}",
