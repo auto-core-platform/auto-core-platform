@@ -6298,6 +6298,8 @@ model InvoiceDownPayment {
   /// The invoice that deducted it; a fully credited one frees the down payment again.
   settled_invoice_id String?
   settled_invoice    Invoice?       @relation("DownPaymentSettledOn", fields: [tenant_id, settled_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4689: the order was cancelled and the customer gets this money back. Open while the invoice holds credit.
+  payout_requested_at DateTime?
   createdAt          DateTime       @default(now())
 
   @@unique([tenant_id, id])

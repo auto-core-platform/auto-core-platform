@@ -1,3 +1,4 @@
+import type { components } from './generated/openapi'
 import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
@@ -285,11 +286,11 @@ export function useCancelSalesOrder() {
 
     return useMutation({
         mutationKey: [...salesOrderKeys.all, 'cancel'],
-        mutationFn: async ({ orderId, reason }: { orderId: string; reason: string }) => {
+        mutationFn: async ({ orderId, ...input }: { orderId: string } & components['schemas']['CancelSalesOrderDto']) => {
             const response = await fetchWithAuth(`/api/sales-orders/${orderId}/cancel`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason }),
+                body: JSON.stringify(input),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to cancel sales order')
         },

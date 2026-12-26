@@ -171,6 +171,11 @@ export class ReceivableRowDto {
       'Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item.',
   })
   customerCredit!: string;
+  @ApiProperty({
+    description:
+      'A cancelled order: this customer credit still has to be paid back.',
+  })
+  payoutOpen!: boolean;
 }
 
 class ReceivablesListMetaDto extends ListCursorPageMetaDto {

@@ -87,6 +87,7 @@ function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance
     return (
       <span className='font-medium' data-testid='receivable-credit-amount'>
         {t('receivables.creditAmount', { amount: amount(row.customerCredit, row.currency) })}
+        {row.payoutOpen ? <span className='block text-xs text-destructive'>{t('receivables.payoutOpen')}</span> : null}
       </span>
     )
   }

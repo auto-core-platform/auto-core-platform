@@ -29,6 +29,7 @@ describe('Down payments (e2e)', () => {
   let tenantId: string;
   let owner: string;
   let tech: string;
+  let sales: string;
   let customerId: string;
   let vendorId: string;
 
@@ -50,10 +51,22 @@ describe('Down payments (e2e)', () => {
       email: member.email,
       role: 'TECH',
     })}`;
+    sales = await createMemberBearer(basePrisma, auth, tenant, 'SALES');
     await seedReadySellerAndAccountingProfile(prisma, tenantId, {
       includeVehicleMargin: true,
     });
     customerId = (await seedInvoiceReadyCustomer(basePrisma, tenantId)).id;
+    const seller = await basePrisma.user.findUniqueOrThrow({
+      where: { firebaseUid: `e2e-sales-${tenantId}` },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: seller.id,
+        site_id: (await prisma.site.findFirstOrThrow()).id,
+        is_active: true,
+      },
+    });
     vendorId = (
       await prisma.vendor.create({
         data: {
@@ -488,5 +501,155 @@ describe('Down payments (e2e)', () => {
 
     const final = await finalSaleInvoice(saleId);
     expect(final.total_gross.toFixed(2)).toBe('4500.00');
+  });
+
+  /** AUT-4689: cancelling the order with its down payment. */
+  describe('cancelled order', () => {
+    let vins = 0;
+
+    async function carSaleWithDownPayment(paid: boolean) {
+      const vehicleId = await stockVehicle(
+        `WVWAUT4689000000${++vins}`.slice(0, 17),
+      );
+      const saleId = (
+        await post('/vehicle-sales', {
+          vehicle_id: vehicleId,
+          customer_id: customerId,
+          sale_price: 9000,
+        }).expect(201)
+      ).body.id as string;
+      const asked = await post('/down-payments', {
+        vehicleSaleId: saleId,
+        amount: 5000,
+      }).expect(201);
+      const invoiceId = asked.body.invoiceId as string;
+      if (paid) await pay(invoiceId, '5000.00');
+      return { saleId, invoiceId };
+    }
+
+    const cancelSale = (saleId: string, answer?: string, bearer = owner) =>
+      post(
+        `/vehicle-sales/${saleId}/cancel`,
+        { reason: 'Customer withdrew', down_payment_resolution: answer },
+        bearer,
+      );
+
+    const creditNotesOf = (invoiceId: string) =>
+      prisma.creditNote.findMany({
+        where: { original_invoice_id: invoiceId },
+      });
+
+    async function openRow(invoiceId: string) {
+      const list = await api()
+        .get('/api/finance/receivables')
+        .query({ customerId, limit: 100, creditOnly: true })
+        .set('Authorization', owner)
+        .expect(200);
+      return (list.body.data as { id: string }[]).find(
+        (row) => row.id === invoiceId,
+      );
+    }
+
+    it('5,000 paid, pay back: refused without an answer, then credit note and open payout of 5,000', async () => {
+      const { saleId, invoiceId } = await carSaleWithDownPayment(true);
+
+      const refused = await cancelSale(saleId).expect(422);
+      expect(refused.body.code).toBe('DOWN_PAYMENT_RESOLUTION_REQUIRED');
+      const sale = () =>
+        prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } });
+      expect((await sale()).status).toBe('DRAFT');
+      expect(await creditNotesOf(invoiceId)).toEqual([]);
+
+      await cancelSale(saleId, 'PAY_BACK').expect(201);
+
+      expect((await sale()).status).toBe('CANCELLED');
+      const [note, ...others] = await creditNotesOf(invoiceId);
+      expect(others).toEqual([]);
+      expect(note.status).toBe('FINALIZED');
+      expect(note.total_gross.toFixed(2)).toBe('5000.00');
+      expect(await openRow(invoiceId)).toMatchObject({
+        customerCredit: '5000.00',
+        payoutOpen: true,
+      });
+
+      await post(`/invoices/${invoiceId}/credit-payouts`, {
+        amount: '5000.00',
+        bookingDate: viennaToday(),
+        reference: 'Paid back',
+        idempotencyKey: randomUUID(),
+      }).expect(201);
+      expect(await openRow(invoiceId)).toBeUndefined();
+    });
+
+    it('keep as credit: the 5,000 pays another invoice of the customer', async () => {
+      const { saleId, invoiceId } = await carSaleWithDownPayment(true);
+      await cancelSale(saleId, 'KEEP_AS_CREDIT').expect(201);
+      expect(await openRow(invoiceId)).toMatchObject({
+        customerCredit: '5000.00',
+        payoutOpen: false,
+      });
+
+      const draft = await post(
+        `/sales-orders/${await engineOrder()}/create-invoice`,
+      ).expect(201);
+      const target = draft.body.id as string;
+      await api()
+        .put(`/api/sales/invoices/${target}/finalize`)
+        .set('Authorization', owner)
+        .expect(200);
+      await post(`/invoices/${invoiceId}/credit-offsets`, {
+        targetInvoiceId: target,
+        amount: '4000.00',
+        bookingDate: viennaToday(),
+        idempotencyKey: randomUUID(),
+      }).expect(201);
+
+      expect((await invoiceRow(target)).status).toBe('PAID');
+      expect(await openRow(invoiceId)).toMatchObject({
+        customerCredit: '1000.00',
+      });
+    });
+
+    it('unpaid down payment: credited without a question, nothing open', async () => {
+      const { saleId, invoiceId } = await carSaleWithDownPayment(false);
+
+      await cancelSale(saleId).expect(201);
+
+      expect(await creditNotesOf(invoiceId)).toHaveLength(1);
+      expect(await openRow(invoiceId)).toBeUndefined();
+    });
+
+    it('sales order of parts: same question, credit note and open payout', async () => {
+      const { orderId, invoiceId } = await paidDownPayment();
+      const cancel = (answer?: string) =>
+        post(`/sales-orders/${orderId}/cancel`, {
+          reason: 'Customer withdrew',
+          down_payment_resolution: answer,
+        });
+
+      const refused = await cancel().expect(422);
+      expect(refused.body.code).toBe('DOWN_PAYMENT_RESOLUTION_REQUIRED');
+      const order = () =>
+        prisma.salesOrder.findFirstOrThrow({ where: { id: orderId } });
+      expect((await order()).status).not.toBe('CANCELLED');
+
+      await cancel('PAY_BACK').expect(200);
+
+      expect((await order()).status).toBe('CANCELLED');
+      expect(await creditNotesOf(invoiceId)).toHaveLength(1);
+      expect(await openRow(invoiceId)).toMatchObject({
+        customerCredit: '1500.00',
+        payoutOpen: true,
+      });
+    });
+
+    it('sales staff cannot cancel an order whose down payment has to be credited', async () => {
+      const { saleId, invoiceId } = await carSaleWithDownPayment(false);
+
+      const refused = await cancelSale(saleId, undefined, sales).expect(403);
+
+      expect(refused.body.code).toBe('DOWN_PAYMENT_CREDIT_NOT_ALLOWED');
+      expect(await creditNotesOf(invoiceId)).toEqual([]);
+    });
   });
 });

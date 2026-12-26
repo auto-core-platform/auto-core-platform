@@ -17,6 +17,10 @@ vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }
 })
+const downPayments = vi.hoisted(() => ({ value: [] as { status: string; received: string }[] }))
+vi.mock('@/api/down-payments', () => ({
+  useDownPayments: () => ({ data: downPayments.value, refetch: vi.fn() }),
+}))
 vi.mock('@/api/sales-orders', () => ({ useCancelSalesOrder: () => ({ mutateAsync }) }))
 vi.mock('sonner', () => ({ toast: { error: (message: string) => toastError(message), success: vi.fn() } }))
 vi.mock('react-i18next', () => ({
@@ -41,6 +45,7 @@ describe('SalesOrderCancelDialog', () => {
     vi.clearAllMocks()
     mutateAsync.mockResolvedValue(undefined)
     onOrderParts.value = []
+    downPayments.value = []
   })
   afterEach(() => unregister())
 
@@ -67,6 +72,24 @@ describe('SalesOrderCancelDialog', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(mutateAsync).toHaveBeenCalledTimes(1)
     expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'so-1', reason: 'Abgesagt' })
+  })
+
+  it('sends the answer for a paid down payment with the cancellation (AUT-4689)', async () => {
+    downPayments.value = [{ status: 'PAID', received: '1500.00' }]
+    render(<SalesOrderCancelDialog open order={order} onOpenChange={onOpenChange} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Abgesagt' } })
+    const submit = screen.getByRole('button', { name: 'orders.detail.cancel.submit' })
+    expect(submit).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'downPayments.cancel.options.PAY_BACK' }))
+    fireEvent.click(submit)
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(mutateAsync).toHaveBeenCalledWith({
+      orderId: 'so-1',
+      reason: 'Abgesagt',
+      down_payment_resolution: 'PAY_BACK',
+    })
   })
 
   it('lists a part on order and passes the wish on before cancelling (AUT-4593)', async () => {

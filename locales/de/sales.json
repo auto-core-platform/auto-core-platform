@@ -630,6 +630,15 @@
     "openHint": "Offene Anzahlung vor der Schlussrechnung bezahlen oder stornieren.",
     "loadFailed": "Anzahlungen konnten nicht geladen werden.",
     "createFailed": "Anzahlung konnte nicht erstellt werden.",
+    "cancel": {
+      "legend": "Anzahlung erhalten: {{amount}}",
+      "choose": "Wählen: zurückzahlen oder Guthaben",
+      "notAllowed": "Stornieren nur durch Admin oder Buchhaltung",
+      "options": {
+        "PAY_BACK": "Gutschreiben und zurückzahlen",
+        "KEEP_AS_CREDIT": "Als Guthaben behalten"
+      }
+    },
     "status": {
       "OPEN": "Offen",
       "PAID": "Bezahlt",

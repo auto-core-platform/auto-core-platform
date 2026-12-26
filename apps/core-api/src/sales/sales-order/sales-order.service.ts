@@ -76,6 +76,10 @@ import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer
 function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
   return { price_changed: changed };
 }
+import {
+  DownPaymentCancellationService,
+  type DownPaymentResolution,
+} from '../../credit-notes/down-payment-cancellation.service.js';
 
 @Injectable()
 export class SalesOrderService {
@@ -88,6 +92,8 @@ export class SalesOrderService {
     private readonly siteContext: SiteContextService,
     @Inject(SalesPickService) private readonly salesPicks: SalesPickService,
     @Inject(AuditService) private readonly auditService: AuditService,
+    @Inject(DownPaymentCancellationService)
+    private readonly downPayments: DownPaymentCancellationService,
   ) {}
 
   private assertCustomerMayOrder(
@@ -708,7 +714,11 @@ export class SalesOrderService {
    * Ends an order that has no invoice: picked parts go back to their bins, the lines stay readable and the
    * reason is kept.
    */
-  async cancel(id: string, reason: string) {
+  async cancel(
+    id: string,
+    reason: string,
+    downPaymentResolution?: DownPaymentResolution,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const where = {
@@ -727,7 +737,7 @@ export class SalesOrderService {
     );
     const pickScope = await this.salesPicks.findScope();
 
-    await this.prisma.$transaction(async (tx) => {
+    const creditNoteIds = await this.prisma.$transaction(async (tx) => {
       // Sites before the order row, the order invoice creation and finalization take them in.
       await lockSites(tx, tenantId, [siteId]);
       await lockSalesOrderRow(tx, tenantId, [siteId], id);
@@ -751,7 +761,14 @@ export class SalesOrderService {
           cancelled_at: new Date(),
         },
       });
+      return this.downPayments.creditOpenDownPayments(tx, {
+        tenantId,
+        source: { sales_order_id: id },
+        resolution: downPaymentResolution,
+        reason,
+      });
     });
+    await this.downPayments.requestPdfs(creditNoteIds);
 
     return this.findOne(id);
   }

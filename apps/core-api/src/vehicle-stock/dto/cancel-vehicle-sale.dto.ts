@@ -15,6 +15,10 @@ import {
   INTERNAL_ORDER_RESOLUTIONS,
   type InternalOrderResolution,
 } from '../lines/vehicle-sale-internal-order.js';
+import {
+  DOWN_PAYMENT_RESOLUTIONS,
+  type DownPaymentResolution,
+} from '../../credit-notes/down-payment-cancellation.service.js';
 
 const VEHICLE_SALE_CANCEL_REASON_MAX = 500;
 
@@ -42,4 +46,10 @@ export class CancelVehicleSaleDto {
   @IsOptional()
   @IsIn(INTERNAL_ORDER_RESOLUTIONS)
   internal_order_resolution?: InternalOrderResolution;
+
+  /** Required while a down payment invoice of the order holds money (AUT-4689). */
+  @ApiPropertyOptional({ enum: DOWN_PAYMENT_RESOLUTIONS })
+  @IsOptional()
+  @IsIn(DOWN_PAYMENT_RESOLUTIONS)
+  down_payment_resolution?: DownPaymentResolution;
 }

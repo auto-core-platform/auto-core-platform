@@ -10,6 +10,7 @@ import {
   type VehicleSale,
 } from '@/api/vehicle-stock'
 import type { VehicleSaleTradeInHandle } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
+import { DOWN_PAYMENT_STALE_CODE, useDownPaymentCancel } from '@/components/down-payments/down-payment-cancel'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -101,7 +102,9 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
   const cancel = useCancelVehicleSale()
   const deposit = Number(sale.reservation_deposit ?? 0) > 0 ? String(sale.reservation_deposit) : null
   const orderNumber = openOrderNumber(sale.lines)
-  const blockedReason = cancelBlockReason(t, { reason, deposit, resolution, orderNumber, internalOrder })
+  const downPayment = useDownPaymentCancel({ vehicleSaleId: sale.id })
+  const blockedReason =
+    downPayment.blockedReason ?? cancelBlockReason(t, { reason, deposit, resolution, orderNumber, internalOrder })
 
   const finish = () => {
     onOpenChange(false)
@@ -116,6 +119,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
         id: sale.id,
         reason: reason.trim(),
         ...cancelAnswers(deposit, resolution, internalOrder),
+        ...downPayment.answer,
       })
       toast.success(t('sale.cancel.done'))
       finish()
@@ -124,6 +128,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
       // The sale changed meanwhile (invoiced, cancelled, deposit recorded): the cached one is out of date.
       const code = getErrorCode(error)
       if (code && STALE_SALE_CODES.includes(code)) await reloadSale()
+      if (code === DOWN_PAYMENT_STALE_CODE) await downPayment.reload()
       if (code === 'VEHICLE_SALE_NOT_DRAFT') finish()
       setSubmitting(false)
     }
@@ -142,6 +147,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
           <DepositResolutionField amount={deposit} value={resolution} onChange={setResolution} />
         </div>
       ) : null}
+      {downPayment.field}
       {orderNumber ? (
         <InternalOrderChoice orderNumber={orderNumber} value={internalOrder} onChange={setInternalOrder} />
       ) : null}

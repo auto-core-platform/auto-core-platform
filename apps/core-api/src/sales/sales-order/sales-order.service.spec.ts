@@ -95,6 +95,7 @@ function foundSalesOrder(
     ...overrides,
   };
 }
+import { DownPaymentCancellationService } from '../../credit-notes/down-payment-cancellation.service.js';
 
 describe('SalesOrderService', () => {
   let service: SalesOrderService;
@@ -222,6 +223,13 @@ describe('SalesOrderService', () => {
         { provide: FinanceService, useValue: mockFinance },
         { provide: SalesPickService, useValue: mockSalesPicks },
         { provide: AuditService, useValue: mockAudit },
+        {
+          provide: DownPaymentCancellationService,
+          useValue: {
+            creditOpenDownPayments: jest.fn().mockResolvedValue([]),
+            requestPdfs: jest.fn(),
+          },
+        },
         {
           provide: TenantContextService,
           useValue: mockTenantContext,

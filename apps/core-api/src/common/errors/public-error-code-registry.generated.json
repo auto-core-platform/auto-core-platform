@@ -1449,6 +1449,10 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
       "public": true,
       "params": []
@@ -1466,6 +1470,10 @@
       "params": []
     },
     "DOWN_PAYMENT_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_RESOLUTION_REQUIRED": {
       "public": true,
       "params": []
     },

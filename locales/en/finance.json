@@ -2348,6 +2348,7 @@
       "underReview": "Payment under review",
       "overpayment": "Overpayment"
     },
+    "payoutOpen": "Payout open",
     "creditAmount": "Credit {{amount}}",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",

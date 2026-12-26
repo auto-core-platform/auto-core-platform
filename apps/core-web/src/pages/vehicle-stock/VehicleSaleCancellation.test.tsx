@@ -14,6 +14,15 @@ import { VehicleSaleCancellation } from './VehicleSaleCancellation'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 
 vi.mock('@/api/vehicle-stock')
+const downPayments = vi.hoisted(() => ({ value: [] as { status: string; received: string }[], refetch: vi.fn() }))
+vi.mock('@/api/down-payments', () => ({
+  useDownPayments: () => ({ data: downPayments.value, refetch: downPayments.refetch }),
+}))
+const role = vi.hoisted(() => ({ value: 'ADMIN' as 'ADMIN' | 'SALES' }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(role.value) }
+})
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const de = deVehicleStock.sale.cancel
@@ -61,6 +70,8 @@ async function submit() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  downPayments.value = []
+  role.value = 'ADMIN'
   reloadSale.mockResolvedValue(true)
   cancelSale.mockResolvedValue({})
   settlePendingSave.mockResolvedValue(undefined)
@@ -75,7 +86,61 @@ afterEach(async () => {
   await changeUiLanguage('de')
 })
 
+const downPaymentReason = () => screen.getByRole('button', { name: de.submit })
+
 describe('VehicleSaleCancellation', () => {
+  it.each([
+    ['Gutschreiben und zurückzahlen', 'PAY_BACK'],
+    ['Als Guthaben behalten', 'KEEP_AS_CREDIT'],
+  ])('asks for a paid down payment and sends "%s" (AUT-4689)', async (label, sent) => {
+    downPayments.value = [{ status: 'PAID', received: '5000.00' }]
+    renderCancellation(plainSale)
+    typeReason('Kunde springt ab')
+
+    expect(screen.getByTestId('cancel-down-payment')).toHaveTextContent(formattedCurrencyPattern(5000))
+    expect(downPaymentReason()).toBeDisabled()
+    expect(downPaymentReason()).toHaveAccessibleDescription('Wählen: zurückzahlen oder Guthaben')
+    fireEvent.click(screen.getByRole('radio', { name: label }))
+    await submit()
+
+    expect(cancelSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      reason: 'Kunde springt ab',
+      down_payment_resolution: sent,
+    })
+  })
+
+  it('asks nothing for an unpaid down payment (AUT-4689)', async () => {
+    downPayments.value = [{ status: 'OPEN', received: '0.00' }]
+    renderCancellation(plainSale)
+    typeReason('Kunde springt ab')
+
+    expect(screen.queryByTestId('cancel-down-payment')).not.toBeInTheDocument()
+    await submit()
+
+    expect(cancelSale).toHaveBeenCalledWith({ id: 'sale-1', reason: 'Kunde springt ab' })
+  })
+
+  it('says why sales staff cannot cancel an order with a down payment (AUT-4689)', () => {
+    role.value = 'SALES'
+    downPayments.value = [{ status: 'OPEN', received: '0.00' }]
+    renderCancellation(plainSale)
+    typeReason('Kunde springt ab')
+
+    expect(downPaymentReason()).toBeDisabled()
+    expect(downPaymentReason()).toHaveAccessibleDescription('Stornieren nur durch Admin oder Buchhaltung')
+  })
+
+  it('reloads the down payments when money arrived meanwhile (AUT-4689)', async () => {
+    const refusal = JSON.stringify({ code: 'DOWN_PAYMENT_RESOLUTION_REQUIRED', message: 'decide' })
+    cancelSale.mockImplementation(() => throwHttpError(new Response(refusal, { status: 422 }), 'failed'))
+    renderCancellation(plainSale)
+    typeReason('Kunde springt ab')
+    await submit()
+
+    expect(downPayments.refetch).toHaveBeenCalled()
+  })
+
   it('names the deposit and blocks the button until the money and the reason are decided', () => {
     renderCancellation(draftSale)
 
