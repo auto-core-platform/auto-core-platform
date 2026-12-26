@@ -6,6 +6,7 @@ import { createMockBay, createMockListResponse, createMockVehicle, createMockWor
 import { mockPlannerApi } from './utils/planner-mocks'
 import { trackErrors, type ExpectedApiError } from './utils/track-errors'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
+import { mockEmptyPayerProposal } from './utils/start-service-mocks'
 
 /** AUT-3662: "Termin planen" on the Pickerl due list books a scheduled §57a order and returns to the list. */
 const LIST = '/vehicles/pickerl-due?search=W-PL'
@@ -76,6 +77,7 @@ async function setup(
   await page.clock.setFixedTime(NOW)
   await mockPlannerApi(page, { planner, bays: planner.bays, mechanics: [], viewMode: 'day' })
   await mockJson(page, '/api/me/sites', [])
+  await mockEmptyPayerProposal(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) => {
     const unknownCount = new URL(route.request().url()).searchParams.get('status') === 'UNKNOWN'
     const data = unknownCount ? [] : rows()

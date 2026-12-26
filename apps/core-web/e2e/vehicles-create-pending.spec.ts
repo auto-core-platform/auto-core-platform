@@ -8,6 +8,7 @@ import { createMockCustomer, createMockVehicleListItem } from './utils/mock-fact
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import { trackErrors } from './utils/track-errors'
+import { mockEmptyPayerProposal } from './utils/start-service-mocks'
 
 /** AUT-1742: a created vehicle turns into a real, clickable row without a manual "Liste aktualisieren". */
 type Vehicle = ReturnType<typeof createMockVehicleListItem>
@@ -147,6 +148,7 @@ test.describe('Vehicle create shows the confirmed row (AUT-1742)', () => {
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
     })
     const detail = { ...created, sales_orders: [], workshop_orders: [], invoices: [] }
+    await mockEmptyPayerProposal(page)
     for (const [path, body] of [
       [`/api/vehicles/${created.id}`, detail],
       [`/api/vehicles/${created.id}/parties`, { data: [], suggested_bill_to: null }],
