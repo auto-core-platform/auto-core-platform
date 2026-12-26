@@ -84,6 +84,31 @@ describe('PurchaseBillForm Characterization', () => {
     )
   }
 
+  it('AUT-3274: a saved line of a rent supplier needs no click and the override is saved', async () => {
+    const updateMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
+    asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    asMock(vendorApi.useVendor).mockReturnValue({
+      data: { id: 'vendor-1', name: 'Vendor One', default_cost_type: 'RENT' },
+      isLoading: false,
+    })
+    renderComponent()
+
+    const select = screen.getByRole('combobox', { name: deFinance.purchaseBills.costType.label })
+    expect(select).toHaveValue('RENT')
+    fireEvent.change(select, { target: { value: 'ENERGY' } })
+
+    await waitFor(
+      () => {
+        expect(updateMutation).toHaveBeenCalledWith(
+          expect.objectContaining({
+            payload: expect.objectContaining({ items: [expect.objectContaining({ costType: 'ENERGY' })] }),
+          }),
+        )
+      },
+      { timeout: 2000 },
+    )
+  })
+
   it('triggers auto-save after vendor invoice number changes', async () => {
     const updateMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
     asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })

@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { assertVendorPhones } from './vendor-phone.validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Vendor, Prisma } from '@prisma/client';
+import { Vendor, Prisma, PurchaseCostType } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -103,6 +103,8 @@ type VendorCreateInput = {
 } & VendorAddressInput;
 
 type VendorUpdateInput = Partial<VendorCreateInput> & {
+  /** AUT-3274: null clears the preset. */
+  defaultCostType?: PurchaseCostType | null;
   expected?: VendorExpectedInput;
   bankConfirmation?: VendorBankConfirmationInput;
 };
@@ -669,6 +671,7 @@ export class VendorService {
         payment_term_days: data.paymentTermDays,
         skonto_days: data.skontoDays,
         skonto_percent: data.skontoPercent,
+        default_cost_type: data.defaultCostType,
         is_active: data.isActive,
         ...address,
         supportedBrands: data.brandIds

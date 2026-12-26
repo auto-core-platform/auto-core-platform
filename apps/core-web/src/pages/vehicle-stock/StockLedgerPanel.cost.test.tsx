@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -123,5 +123,86 @@ describe('StockLedgerPanel external cost (AUT-1706)', () => {
     renderPanel(vehicle({ stock_status: stockStatus }))
     expect(screen.queryByRole('button', { name: cost.add })).toBeNull()
     expect(screen.queryByRole('button', { name: cost.reverse })).toBeNull()
+  })
+})
+
+describe('StockLedgerPanel buy-back (AUT-3580)', () => {
+  afterEach(cleanup)
+  beforeEach(() => {
+    role.current = 'ADMIN'
+    vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    vi.mocked(vehicleStockApi.useReverseVehicleCost).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+  })
+  const row = (id: string, entry_type: string, amount: string, over: Record<string, unknown> = {}) =>
+    ({ id, entry_type, amount, posting_date: '2026-12-01', notes: null, ...over })
+  const boughtTwice = vehicle({
+    cost_basis: '12000.00',
+    purchases: [
+      { id: 'pu2', purchase_number: 'VP-2026-0002', status: 'DONE' },
+      { id: 'pu1', purchase_number: 'VP-2026-0001', status: 'DONE' },
+    ],
+    ledger_entries: [
+      row('a', 'PURCHASE', '10000.00', { vehicle_purchase_id: 'pu1' }),
+      row('b', 'WORKSHOP_COST', '2400.00'),
+      row('c', 'SALE', '15000.00'),
+      row('d', 'PURCHASE', '12000.00', { vehicle_purchase_id: 'pu2' }),
+    ],
+  })
+  const types = deVehicleStock.stockDetail.ledgerTypes
+
+  it('WHEN the car was bought back THEN the earlier Ankauf is closed and the sum is the current one', () => {
+    renderPanel(boughtTwice)
+    expect(screen.getByRole('button', { name: 'Ankauf VP-2026-0001' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Ankauf VP-2026-0002')).toBeInTheDocument()
+    expect(screen.queryByText(types.WORKSHOP_COST)).toBeNull()
+    expect(screen.queryByText(types.SALE)).toBeNull()
+    expect(screen.getByRole('link', { name: 'VP-2026-0002' })).toBeInTheDocument()
+    expect(screen.getByTestId('ledger-total')).toHaveTextContent('12.000,00')
+  })
+
+  it('WHEN the earlier Ankauf is opened THEN its rows show and close again', () => {
+    renderPanel(boughtTwice)
+    const toggle = screen.getByRole('button', { name: 'Ankauf VP-2026-0001' })
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(types.WORKSHOP_COST)).toBeInTheDocument()
+    expect(screen.getByText(types.SALE)).toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(screen.queryByText(types.WORKSHOP_COST)).toBeNull()
+  })
+
+  it('WHEN the earlier Ankauf is opened THEN only the current Ankauf offers to cancel a cost', () => {
+    const external = { cost_category: 'REPAIR' }
+    renderPanel(
+      vehicle({
+        ledger_entries: [
+          row('a', 'PURCHASE', '10000.00', { vehicle_purchase_id: 'pu1' }),
+          row('b', 'ADJUSTMENT', '2400.00', external),
+          row('c', 'PURCHASE', '12000.00', { vehicle_purchase_id: 'pu2' }),
+          row('d', 'ADJUSTMENT', '250.00', external),
+        ],
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Ankauf/ }))
+    expect(screen.getAllByText(cost.categories.REPAIR)).toHaveLength(2)
+    const buttons = screen.getAllByRole('button', { name: cost.reverse })
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].closest('tr')).toHaveTextContent('250,00')
+  })
+
+  it('WHEN a sale was taken back or a price corrected THEN they stay under their Ankauf without a group row', () => {
+    renderPanel(
+      vehicle({
+        ledger_entries: [
+          row('a', 'PURCHASE', '10000.00', { vehicle_purchase_id: 'pu1' }),
+          row('b', 'SALE', '15000.00'),
+          row('c', 'SALE', '15000.00', { reversal_of_id: 'b' }),
+          row('d', 'PURCHASE', '10000.00', { vehicle_sale_id: 's1' }),
+          row('e', 'PURCHASE', '-500.00', { vehicle_purchase_id: 'pu1' }),
+        ],
+      }),
+    )
+    expect(screen.queryByText(/^Ankauf /)).toBeNull()
+    expect(screen.getAllByText(types.PURCHASE)).toHaveLength(3)
   })
 })

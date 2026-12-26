@@ -98,6 +98,7 @@
     "ledgerDate": "Datum",
     "ledgerReceipt": "Beleg",
     "ledgerTotal": "Kostenbasis",
+    "ledgerPurchaseGroup": "Ankauf {{number}}",
     "ledgerTypes": {
       "PURCHASE": "Ankauf",
       "WORKSHOP_COST": "Werkstattkosten",

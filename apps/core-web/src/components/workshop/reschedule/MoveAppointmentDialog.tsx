@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { SavedTimes } from '@/components/workshop/planner/planner-reschedule-notice'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -37,7 +38,7 @@ function MoveWarnings({ check }: { check: MoveDayCheck | null }) {
 type FormProps = {
   target: MoveAppointmentTarget
   timezone: string
-  onMoved: (window: MoveWindow) => void
+  onMoved: (window: MoveWindow, saved?: SavedTimes) => void
   onConflict: () => void
 }
 
@@ -55,6 +56,7 @@ function MoveAppointmentFormBody({ target, timezone, onMoved, onConflict }: Form
         // An overdue appointment keeps its own past day selectable.
         minDate={booked.date < today ? booked.date : today}
         maxDate={addLocalDays(today, FUTURE_DAYS)}
+        timezone={timezone}
       />
       <MoveWarnings check={form.check} />
       {form.error && (
@@ -92,7 +94,7 @@ export function MoveAppointmentDialog({
   timezone: string
   onClose: () => void
   /** Called after the server accepted the move; the dialog closes itself. */
-  onMoved: (target: MoveAppointmentTarget, window: MoveWindow) => void
+  onMoved: (target: MoveAppointmentTarget, window: MoveWindow, saved?: SavedTimes) => void
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -111,9 +113,9 @@ export function MoveAppointmentDialog({
               target={target}
               timezone={timezone}
               onConflict={onClose}
-              onMoved={(window) => {
+              onMoved={(window, saved) => {
                 onClose()
-                onMoved(target, window)
+                onMoved(target, window, saved)
               }}
             />
           </>

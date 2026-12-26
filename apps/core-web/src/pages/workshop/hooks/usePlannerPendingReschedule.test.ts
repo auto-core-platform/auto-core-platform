@@ -106,6 +106,10 @@ describe('usePlannerPendingReschedule', () => {
       expectedBayId: 'bay-0',
       expectedScheduledStartAt: '2026-12-08T08:00:00.000Z',
       expectedScheduledEndAt: '2026-12-09T08:30:00.000Z',
+      restoreBringAt: null,
+      restoreBringManual: false,
+      customerWaits: false,
+      keyDrop: false,
     })
   })
 
@@ -181,6 +185,10 @@ describe('usePlannerPendingReschedule', () => {
       expectedBayId: 'bay-1',
       expectedScheduledStartAt: '2026-08-21T11:00:00.000Z',
       expectedScheduledEndAt: '2026-08-21T12:00:00.000Z',
+      restoreBringAt: null,
+      restoreBringManual: false,
+      customerWaits: false,
+      keyDrop: false,
     })
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('planner.page.rescheduleUndone'))
   })
@@ -351,4 +359,26 @@ describe('usePlannerPendingReschedule', () => {
     act(() => move.announce())
     expect(toast.success).toHaveBeenCalledWith('planner.page.rescheduled', expect.anything())
   })
+  it.each([
+    [
+      'a time typed before',
+      { bringAt: '2026-08-20T06:00:00.000Z', bringAtManual: true, keyDrop: true },
+      { restoreBringAt: '2026-08-20T06:00:00.000Z', restoreBringManual: true, customerWaits: false, keyDrop: true },
+    ],
+    ['no own time', {}, { restoreBringAt: null, restoreBringManual: false, customerWaits: false, keyDrop: false }],
+  ])('AUT-4622: undo puts back %s', async (_label, bring, restored) => {
+    let move: PlannerMove | undefined
+    const own = { ...context, bookings: [{ ...booking, ...bring }] as never }
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, own))
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000, (moved) => {
+        move = moved
+      })
+    })
+    await act(async () => {
+      await move?.undo()
+    })
+    expect(mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ bayId: 'bay-0', ...restored }))
+  })
+
 })

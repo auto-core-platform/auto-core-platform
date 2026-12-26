@@ -16,6 +16,10 @@ Der Buchhaltungsexport macht aus abgeschlossenen Rechnungen, Gutschriften und ge
   </Card>
 </CardGroup>
 
+## Kostenarten
+
+Im Rechtsträger-Profil (DATEV, RZL) nennt **Konten je Kostenart** ein Konto je Kostenart: **Ersatzteile**, **Fracht**, **Miete**, **Energie**, **Fremdleistung**, **Sonstiges**. Beim Lieferanten legt **Standard-Kostenart** den Vorschlag fest, je Rechnungsposition ist er änderbar. Positionen mit Bestellung sind immer **Ersatzteile**. Ohne Kostenart oder ohne Konto dafür bucht der Export auf das Aufwandskonto des Profils. Drittland-Positionen (DATEV) bleiben auf dem Drittland-Konto. Lieferantengutschriften buchen auf das Aufwandskonto.
+
 <Steps>
   <Step title="Exportbereitschaft prüfen">
     **Exportbereitschaft** in der Seitenleiste öffnen. Rechtsträger und Zeitraum wählen. Jede blockierte Rechnung, Gutschrift oder Eingangsrechnung bereinigen. Die Belegart **Eingangsrechnung** steht in derselben Liste.

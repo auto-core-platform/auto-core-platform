@@ -227,6 +227,7 @@ describe('WorkshopBookingPackageService', () => {
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
       site: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([

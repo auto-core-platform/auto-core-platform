@@ -1557,7 +1557,11 @@
     "breakRemoveAria": "Remove break {{day}}",
     "breakStartAria": "Break start {{day}}",
     "breakEndAria": "Break end {{day}}",
-    "copyToWeekdays": "Apply Mon to Mon–Fri"
+    "copyToWeekdays": "Apply Mon to Mon–Fri",
+    "bringTimeDefault": "Bring time",
+    "bringTimeHint": "Empty = same as the work",
+    "bringLimit": "Cars per 15 minutes",
+    "bringLimitHint": "Empty = no limit"
   },
   "labor": {
     "categories": {
@@ -2407,6 +2411,19 @@
         },
         "paymentAccountLabel": "Bank or transit account",
         "offsetAccountLabel": "Credit clearing account"
+      },
+      "costTypeAccounts": {
+        "title": "Accounts per cost type",
+        "infoAria": "About cost types",
+        "info": "The export books each line to the account of its cost type. Without a cost type or account, the expense account above applies. Lines with a purchase order are always spare parts.",
+        "fields": {
+          "PARTS": "Spare parts",
+          "FREIGHT": "Freight",
+          "RENT": "Rent",
+          "ENERGY": "Energy",
+          "EXTERNAL_SERVICE": "External service",
+          "OTHER": "Other"
+        }
       }
     },
     "shopSupplies": {

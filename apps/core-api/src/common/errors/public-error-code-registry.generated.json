@@ -6321,6 +6321,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_COST_EARLIER_PURCHASE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_COST_ENTRY_NOT_FOUND": {
       "public": true,
       "params": []
@@ -7321,6 +7325,34 @@
       "structuredParams": [
         "field_issues"
       ]
+    },
+    "WORKSHOP_BRING_AFTER_START": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BRING_DECISION_REQUIRED": {
+      "public": true,
+      "params": [
+        "bringAt",
+        "defaultBringAt",
+        "canKeep"
+      ]
+    },
+    "WORKSHOP_BRING_OUTSIDE_HOURS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BRING_SLOT_FULL": {
+      "public": true,
+      "params": [
+        "bringAt",
+        "nextBringAt",
+        "limit"
+      ]
+    },
+    "WORKSHOP_BRING_TOO_EARLY": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
       "public": true,

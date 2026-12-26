@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   PurchaseInvoiceStatus,
+  PurchaseCostType,
   PurchaseShortageChoice,
   PurchaseTaxCode,
 } from '@prisma/client';
@@ -81,6 +82,14 @@ export class PurchaseInvoiceLineResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   export_tax_rate?: number | null;
+
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    required: false,
+    nullable: true,
+  })
+  cost_type?: PurchaseCostType | null;
 
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
