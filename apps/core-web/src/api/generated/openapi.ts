@@ -1152,6 +1152,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/{id}/order-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order files of a purchase order per supplier setting */
+        get: operations["OrderFileController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/order-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["OrderFileController_setOrderType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/{settingId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download one order file; the download is stored */
+        post: operations["OrderFileController_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/order-files/{settingId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm the upload; the order is sent once all files are */
+        post: operations["OrderFileController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_listFormats"];
+        put?: never;
+        post: operations["OrderSetupController_createFormat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/formats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["OrderSetupController_updateFormat"];
+        post?: never;
+        delete: operations["OrderSetupController_removeFormat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrderSetupController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/preview-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_previewOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/vendors/{vendorId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrderSetupController_listSettings"];
+        put: operations["OrderSetupController_saveSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-setup/vendors/{vendorId}/settings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["OrderSetupController_removeSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -6394,6 +6557,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/reversal": {
         parameters: {
             query?: never;
@@ -9280,6 +9459,23 @@ export interface paths {
         };
         /** Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN/ACCOUNTING, max 31 days) */
         get: operations["HrController_attendanceCalendarDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/home-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the active sites and the home site of every employee on a day (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["HrController_attendanceHomeSites"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14947,6 +15143,160 @@ export interface components {
             /** @description Amount of the credit to set against the bill. */
             amount: number;
         };
+        OrderFileLineDto: {
+            lineNumber: number;
+            partNumber: string;
+            quantity: string;
+            description: string;
+        };
+        OrderFileIssueDto: {
+            line: number;
+            /** @enum {string} */
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
+            code: string;
+        };
+        OrderFileGroupDto: {
+            settingId: string;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            brandNames: string[];
+            formatName: string | null;
+            portalUrl: string | null;
+            lines: components["schemas"]["OrderFileLineDto"][];
+            issues: components["schemas"]["OrderFileIssueDto"][];
+            downloadCount: number;
+            /** @description The file of this setting was never downloaded. */
+            needsDownload: boolean;
+            /** @description Some of these lines were already ordered. */
+            alreadyOrdered: boolean;
+            /** Format: date-time */
+            uploadedAt: string | null;
+            portalOrderNumber: string | null;
+            /** @description Changed since it was uploaded. */
+            changed: boolean;
+        };
+        OrderFilesResponseDto: {
+            /** @description true: the order is confirmed file by file, not by send / mark as sent. */
+            perFile: boolean;
+            orderType: string | null;
+            orderTypes: string[];
+            backOrderAllowed: boolean;
+            /** @description A file of this order names the back order. */
+            asksBackOrder: boolean;
+            /** @description Brands without a setting; an empty string stands for lines without a brand. */
+            missingBrands: string[];
+            notAtSupplier: boolean;
+            files: components["schemas"]["OrderFileGroupDto"][];
+        };
+        SetOrderTypeDto: {
+            orderType?: string | null;
+            backOrderAllowed?: boolean;
+        };
+        DownloadOrderFileDto: {
+            /** @description Required once the file was downloaded before. */
+            acknowledgeRepeat?: boolean;
+        };
+        ConfirmOrderUploadDto: {
+            portalOrderNumber?: string | null;
+        };
+        OrderFileColumnDto: {
+            /** @enum {string} */
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
+            text?: string;
+            header?: string;
+            length?: number;
+            /** @enum {string} */
+            pad?: "none" | "left" | "right";
+            /** @description One character, not = + - @. */
+            padChar?: string;
+            /** @enum {string} */
+            decimalSeparator?: "." | ",";
+            stripSeparators?: boolean;
+            /** @enum {string} */
+            dateFormat?: "DD.MM.YYYY" | "YYYY-MM-DD" | "YYYYMMDD";
+            factor?: number;
+            dropBrandPrefix?: boolean;
+            yesText?: string;
+            noText?: string;
+        };
+        OrderFileSpecDto: {
+            /** @enum {string} */
+            fileType: "CSV" | "FIXED";
+            /** @enum {string} */
+            delimiter: ";" | "," | "|" | "\t";
+            /** @enum {string} */
+            charset: "utf-8" | "utf-8-bom" | "windows-1252" | "iso-8859-1";
+            /** @enum {string} */
+            lineEnd: "CRLF" | "LF";
+            header: boolean;
+            wholeQuantities: boolean;
+            columns: components["schemas"]["OrderFileColumnDto"][];
+            headerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            trailerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            /** @description Placeholders {order} {brand} {customer} {date} {counter} {short}. */
+            fileName?: string;
+            /** @description Empty companion file; also knows {name}. */
+            signalFile?: string;
+        };
+        OrderFormatResponseDto: {
+            id: string;
+            name: string;
+            kind: string;
+            spec: components["schemas"]["OrderFileSpecDto"];
+        };
+        SaveOrderFormatDto: {
+            name: string;
+            spec: components["schemas"]["OrderFileSpecDto"];
+        };
+        PreviewOrderFormatDto: {
+            spec: components["schemas"]["OrderFileSpecDto"];
+            purchaseOrderId: string;
+        };
+        OrderPreviewResponseDto: {
+            content: string;
+            issues: components["schemas"]["OrderFileIssueDto"][];
+        };
+        OrderPreviewSourceDto: {
+            id: string;
+            orderNumber: string;
+        };
+        OrderTypeResponseDto: {
+            name: string;
+            code: string;
+            formatId?: string | null;
+        };
+        OrderSettingResponseDto: {
+            id: string;
+            brandId: number | null;
+            brandName: string | null;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            formatId: string | null;
+            portalUrl: string | null;
+            customerNumber: string | null;
+            orderTypes: components["schemas"]["OrderTypeResponseDto"][];
+            brandPrefix: string | null;
+            shortNumberFrom: number | null;
+            shortNumberTo: number | null;
+        };
+        OrderTypeDto: {
+            name: string;
+            code: string;
+            formatId?: string | null;
+        };
+        SaveOrderSettingDto: {
+            /** @description null or missing: the default of the supplier. */
+            brandId?: number | null;
+            /** @enum {string} */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            formatId?: string | null;
+            portalUrl?: string | null;
+            customerNumber?: string | null;
+            orderTypes: components["schemas"]["OrderTypeDto"][];
+            brandPrefix?: string | null;
+            shortNumberFrom?: number | null;
+            shortNumberTo?: number | null;
+        };
         CreatePartsReservationDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -15301,6 +15651,15 @@ export interface components {
             vehicleExternalCostAccount?: string | null;
             /** @description Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default. */
             vehicleCostOfSaleAccount?: string | null;
+            /**
+             * @description Where customer bank payments are booked from (AUT-4531). No default.
+             * @enum {string|null}
+             */
+            customerPaymentSource?: "ACP" | "BANK_STATEMENT" | null;
+            /** @description Bank or transit account of customer payments and refunds (AUT-4531). 1 to 9 digits. */
+            customerPaymentAccount?: string | null;
+            /** @description Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits. */
+            customerOffsetAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
             datev?: components["schemas"]["DatevSerializerParamsDto"];
@@ -18153,7 +18512,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -18179,20 +18538,22 @@ export interface components {
             /** @description 1-based position on the document. */
             lineNumber: number;
             description: string;
+            /** @description Invoice of the line, when the blocked document is a payment. */
+            invoiceId?: string;
         };
         AccountingExportBlockerDto: {
             code: string;
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -18287,7 +18648,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -18346,14 +18707,14 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -18382,7 +18743,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
             /** @description Invoice lines without a frozen account; an account can be added. */
             lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
@@ -18390,7 +18751,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -22958,6 +23319,12 @@ export interface components {
             /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
             confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
         };
+        CancelVehicleSaleDto: {
+            /** @description Why the sale draft is cancelled (mandatory). */
+            reason: string;
+            /** @enum {string} */
+            reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
+        };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
         VehicleSaleTradeInReturnDto: {
@@ -26506,6 +26873,24 @@ export interface components {
             holidayName: string | null;
             /** @description Scheduled working day of an active employee (no holiday, after hiring) */
             expectedWork: boolean;
+        };
+        AttendanceSiteDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Wien */
+            name: string;
+        };
+        AttendanceHomeSiteDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /** Format: uuid */
+            siteId: string | null;
+            siteName: string | null;
+        };
+        AttendanceHomeSitesDto: {
+            /** @description Active sites of the tenant */
+            sites: components["schemas"]["AttendanceSiteDto"][];
+            employees: components["schemas"]["AttendanceHomeSiteDto"][];
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -33808,6 +34193,300 @@ export interface operations {
             };
         };
     };
+    OrderFileController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderFileController_setOrderType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOrderTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderFileController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                settingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadOrderFileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    OrderFileController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                settingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmOrderUploadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFilesResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_listFormats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_createFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_updateFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderFormatResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_removeFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrderSetupController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewOrderFormatDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPreviewResponseDto"];
+                };
+            };
+        };
+    };
+    OrderSetupController_previewOrders: {
+        parameters: {
+            query: {
+                vendorId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPreviewSourceDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_listSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSettingResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_saveSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOrderSettingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSettingResponseDto"][];
+                };
+            };
+        };
+    };
+    OrderSetupController_removeSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PartsRequisitionController_createReservation: {
         parameters: {
             query?: never;
@@ -37707,12 +38386,12 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -43421,6 +44100,29 @@ export interface operations {
             };
         };
     };
+    VehicleSaleController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleSaleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehicleSaleController_getReversalStatus: {
         parameters: {
             query?: never;
@@ -49006,6 +49708,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceCalendarDayDto"][];
+                };
+            };
+        };
+    };
+    HrController_attendanceHomeSites: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceHomeSitesDto"];
                 };
             };
         };

@@ -83,8 +83,8 @@ ACP already creates booking files. The code was checked on 2026-12-25:
 
 | Event | State | Evidence and issue |
 |---|---|---|
-| **Customer payment by bank** | **Missing as a booking file** | `bank-reconciliation/bank-export.service.ts` creates a CSV list without accounts. `finance/payment-journal` is a list too |
-| **Refund or offset of a customer credit** | **Missing** | `CREDIT_REFUND` and `CREDIT_OFFSET` are not in the bank export or the booking file |
+| Customer payment by bank, and its reversal | Exported, unless the accounting program reads the bank statement | `accounting-export-customer-payments.ts` (AUT-4531), one booking per invoice with its number |
+| Refund or offset of a customer credit | Exported; refunds count as bank payments, offsets are always exported | kinds `CUSTOMER_REFUND`, `CUSTOMER_OFFSET` (AUT-4531) |
 | **Payment to a supplier**, with cash discount and offset | **Missing** | `PurchaseInvoicePayment` is not read by the export. AUT-4457 adds only the payment type |
 | **Bank lines that ACP does not assign** (fees, wages, rent) | Manual entry | The accounting program reads the bank statement itself |
 | Cash and card, per closing | Planned | AUT-4496, [ADR-0057](2026-12-24-german-cash-register.md) |

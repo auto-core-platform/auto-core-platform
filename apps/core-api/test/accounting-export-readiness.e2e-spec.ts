@@ -484,6 +484,24 @@ describe('Accounting export readiness (e2e)', () => {
           exportableCount: 0,
           blockedCount: 0,
         },
+        {
+          kind: 'CUSTOMER_PAYMENT',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
+          kind: 'CUSTOMER_REFUND',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
+          kind: 'CUSTOMER_OFFSET',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
       ],
       reasons: [
         { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },

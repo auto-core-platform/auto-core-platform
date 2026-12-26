@@ -8,7 +8,11 @@ import {
   REVERSAL_SUFFIX,
   signedWriteOffAmount,
 } from './accounting-export-write-off-ids.js';
-import type { AccountingExportManifestDocument } from './accounting-export.types.js';
+import { loadCustomerPaymentAmounts } from './accounting-export-customer-payments.js';
+import {
+  isCustomerMoneyKind,
+  type AccountingExportManifestDocument,
+} from './accounting-export.types.js';
 
 /**
  * Display name of each run's creator as history views show it (AUT-2558):
@@ -69,32 +73,44 @@ async function loadGrossByDocumentId(
   const reversedIds = idsOf('CREDIT_NOTE_REVERSAL').map((id) =>
     id.replace(REVERSAL_SUFFIX, ''),
   );
-  const [invoices, creditNotes, reversed, bills, vendorCredits, writeOffs] =
-    await Promise.all([
-      prisma.invoice.findMany({
-        where: where(idsOf('INVOICE')),
-        select: { id: true, snapshot: true },
-      }),
-      prisma.creditNote.findMany({
-        where: where(idsOf('CREDIT_NOTE')),
-        select: { id: true, snapshot: true },
-      }),
-      prisma.creditNote.findMany({
-        where: where(reversedIds),
-        select: { id: true, snapshot: true },
-      }),
-      prisma.purchaseInvoice.findMany({
-        where: where(idsOf('PURCHASE_INVOICE')),
-        select: { id: true, total_amount: true },
-      }),
-      prisma.vendorCreditNote.findMany({
-        where: where(idsOf('VENDOR_CREDIT_NOTE')),
-        select: { id: true, total_amount: true },
-      }),
-      loadWriteOffAmounts(prisma, tenantId, idsOf('WRITE_OFF')),
-    ]);
+  const paymentIds = documents.flatMap((document) =>
+    isCustomerMoneyKind(document.kind) ? document.id : [],
+  );
+  const [
+    invoices,
+    creditNotes,
+    reversed,
+    bills,
+    vendorCredits,
+    writeOffs,
+    payments,
+  ] = await Promise.all([
+    prisma.invoice.findMany({
+      where: where(idsOf('INVOICE')),
+      select: { id: true, snapshot: true },
+    }),
+    prisma.creditNote.findMany({
+      where: where(idsOf('CREDIT_NOTE')),
+      select: { id: true, snapshot: true },
+    }),
+    prisma.creditNote.findMany({
+      where: where(reversedIds),
+      select: { id: true, snapshot: true },
+    }),
+    prisma.purchaseInvoice.findMany({
+      where: where(idsOf('PURCHASE_INVOICE')),
+      select: { id: true, total_amount: true },
+    }),
+    prisma.vendorCreditNote.findMany({
+      where: where(idsOf('VENDOR_CREDIT_NOTE')),
+      select: { id: true, total_amount: true },
+    }),
+    loadWriteOffAmounts(prisma, tenantId, idsOf('WRITE_OFF')),
+    loadCustomerPaymentAmounts(prisma, tenantId, paymentIds),
+  ]);
   return new Map([
     ...writeOffs,
+    ...payments,
     ...invoices.map(
       (row) =>
         [
@@ -128,11 +144,16 @@ async function loadGrossByDocumentId(
 
 /** Signed gross sum in cents; null when a document that has an amount cannot be read. */
 function sumGross(
-  documents: readonly { kind: string; grossTotal: string | null }[],
+  documents: readonly {
+    kind: AccountingExportManifestDocument['kind'];
+    grossTotal: string | null;
+  }[],
 ): string | null {
-  // Stock adjustments are value postings without a gross amount.
+  // Stock adjustments are value postings without a gross amount; payments move money, they are no turnover.
   const billable = documents.filter(
-    (document) => document.kind !== 'STOCK_ADJUSTMENT',
+    (document) =>
+      document.kind !== 'STOCK_ADJUSTMENT' &&
+      !isCustomerMoneyKind(document.kind),
   );
   if (billable.length === 0) return null;
   let cents = 0;

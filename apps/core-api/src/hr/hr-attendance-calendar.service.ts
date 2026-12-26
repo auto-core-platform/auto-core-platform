@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   AttendanceCalendarDayDto,
   AttendanceDayAbsenceDto,
+  AttendanceHomeSitesDto,
   QueryHrAttendanceDto,
 } from './dto/hr-attendance.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -55,6 +56,50 @@ export class HrAttendanceCalendarService {
     private readonly tenantContext: TenantContextService,
     private readonly workdays: HrWorkdayService,
   ) {}
+
+  /**
+   * Home site per employee on a day (AUT-3027): the site assignment of the work schedule version in force then, the
+   * same one the workshop board checks. Before the first version, that first one counts.
+   */
+  async getHomeSites(day: string): Promise<AttendanceHomeSitesDto> {
+    this.identity.assertAttendanceReportReader();
+    const tenantId = await this.tenantContext.getTenantId();
+    const [sites, employees] = await Promise.all([
+      this.prisma.site.findMany({
+        where: { tenant_id: tenantId, is_active: true },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      }),
+      this.prisma.employee.findMany({
+        where: { tenant_id: tenantId },
+        select: {
+          id: true,
+          workSchedules: {
+            where: { tenant_id: tenantId },
+            select: {
+              effective_from: true,
+              site_id: true,
+              site: { select: { name: true } },
+            },
+            orderBy: { effective_from: 'desc' },
+          },
+        },
+      }),
+    ]);
+    return {
+      sites,
+      employees: employees.map(({ id, workSchedules }) => {
+        const version =
+          workSchedules.find((row) => isoDay(row.effective_from) <= day) ??
+          workSchedules.at(-1);
+        return {
+          employeeId: id,
+          siteId: version?.site_id ?? null,
+          siteName: version?.site?.name ?? null,
+        };
+      }),
+    };
+  }
 
   async getCalendarDays(
     query: QueryHrAttendanceDto,

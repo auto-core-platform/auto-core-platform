@@ -1,4 +1,5 @@
 import { markVehicleBookingsExported } from './accounting-export-vehicle-purchases.js';
+import { markCustomerPaymentsExported } from './accounting-export-customer-payments.js';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -156,15 +157,21 @@ export async function persistAccountingExport(
       });
     }
 
-    // AUT-4417: a vehicle purchase or offset is written exactly once.
-    if (
-      !(await markVehicleBookingsExported(
+    // AUT-4417, AUT-4531: vehicle bookings and customer payments are written exactly once.
+    const claimed =
+      (await markVehicleBookingsExported(
         tx,
         tenantId,
         context.candidates,
         createdAt,
-      ))
-    ) {
+      )) &&
+      (await markCustomerPaymentsExported(
+        tx,
+        tenantId,
+        context.candidates,
+        createdAt,
+      ));
+    if (!claimed) {
       throw new ConflictException({
         code: 'EXPORT_PREVIEW_STALE',
         message: 'Preview hash is stale. Run preview again before generating.',

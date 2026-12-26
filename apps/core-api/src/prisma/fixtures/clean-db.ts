@@ -136,6 +136,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.purchaseOrderItem.deleteMany(),
   },
   { table: 'purchase_receipts', clean: (p) => p.purchaseReceipt.deleteMany() },
+  {
+    table: 'purchase_order_files',
+    clean: (p) => p.purchaseOrderFile.deleteMany(),
+  },
+  {
+    table: 'purchase_order_uploads',
+    clean: (p) => p.purchaseOrderUpload.deleteMany(),
+  },
   { table: 'purchase_orders', clean: (p) => p.purchaseOrder.deleteMany() },
   {
     table: 'purchase_order_sequences',
@@ -887,6 +895,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       });
       await p.customer.deleteMany();
     },
+  },
+  {
+    table: 'vendor_order_settings',
+    clean: (p) => p.vendorOrderSetting.deleteMany(),
+  },
+  {
+    table: 'order_file_formats',
+    clean: (p) => p.orderFileFormat.deleteMany(),
   },
   {
     table: 'parts_price_groups',
