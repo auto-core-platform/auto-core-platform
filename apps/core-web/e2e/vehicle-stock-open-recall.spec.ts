@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
 import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -53,6 +54,7 @@ async function mockApi(page: Page, notices: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     json(route, { data: notices, open_count: notices.length }),
   )
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, stockVehicle))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([])))
   // The trade-in section reads the buyer's vehicles from the customer detail.
