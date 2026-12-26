@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
-import { vehicleKeys } from './vehicles'
-import { vehicleStockKeys, type VehicleSale } from './vehicle-stock'
+import { useStoreWrittenSale, vehicleStockKeys, type VehicleSale } from './vehicle-stock'
 
 export type VehicleSaleNovaProposal = components['schemas']['VehicleSaleNovaProposalDto']
 export type SaveVehicleSaleNova = components['schemas']['SaveVehicleSaleNovaDto']
@@ -24,32 +23,28 @@ export function useVehicleSaleNovaProposal(saleId: string) {
   })
 }
 
-/** Both writes answer with the sale and its new totals. */
-function useNovaLineMutation<T>(saleId: string, request: (input: T) => Promise<Response>) {
-  const queryClient = useQueryClient()
+export function useSaveVehicleSaleNova(saleId: string) {
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'nova-line'],
-    mutationFn: async (input: T) => readJson<VehicleSale>(await request(input), 'Failed to save NoVA'),
-    onSuccess: async (sale) => {
-      // A reload still running from the save before would put the old positions back.
-      await queryClient.cancelQueries({ queryKey: vehicleStockKeys.sale(saleId) })
-      queryClient.setQueryData(vehicleStockKeys.sale(saleId), sale)
-      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
-    },
+    mutationFn: async (data: SaveVehicleSaleNova) =>
+      readJson<VehicleSale>(
+        await fetchWithAuth(`/api/vehicle-sales/${saleId}/nova-line`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        }),
+        'Failed to save NoVA',
+      ),
+    onSuccess: useStoreWrittenSale(saleId),
   })
-}
-
-export function useSaveVehicleSaleNova(saleId: string) {
-  return useNovaLineMutation(saleId, (data: SaveVehicleSaleNova) =>
-    fetchWithAuth(`/api/vehicle-sales/${saleId}/nova-line`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    }),
-  )
 }
 
 /** "The old amount stays": it is checked against what the sale holds today. */
 export function useConfirmVehicleSaleNova(saleId: string) {
-  return useNovaLineMutation(saleId, () => fetchWithAuth(`/api/vehicle-sales/${saleId}/nova-line/confirm`, { method: 'POST' }))
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'nova-confirm'],
+    mutationFn: async () =>
+      readJson<VehicleSale>(await fetchWithAuth(`/api/vehicle-sales/${saleId}/nova-line/confirm`, { method: 'POST' }), 'Failed to save NoVA'),
+    onSuccess: useStoreWrittenSale(saleId),
+  })
 }

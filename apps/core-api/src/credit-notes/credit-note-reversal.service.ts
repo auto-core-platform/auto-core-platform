@@ -209,8 +209,7 @@ export class CreditNoteReversalService {
     await syncSaleNovaStatus(tx, {
       tenantId,
       invoiceId: invoice.id,
-      userId:
-        (await findAuditActorId(tx, this.tenantContext, tenantId)) ?? null,
+      actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
     });
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
       await restoreReversedCreditInvoice(tx, this.domainEventStore, {

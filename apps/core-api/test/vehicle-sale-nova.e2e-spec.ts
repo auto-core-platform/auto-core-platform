@@ -1,8 +1,11 @@
 import request from 'supertest';
-import { TenantMemberRole, VehicleInventoryRole } from '@prisma/client';
+import { VehicleInventoryRole } from '@prisma/client';
 import { useVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
+import {
+  createSaleRoleBearers,
+  saleRequests,
+} from './helpers/vehicle-sale-requests.js';
 import { readSaleReports } from './helpers/vehicle-sale-reports.js';
-import { createRoleBearer } from './helpers/role-session.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 /** AUT-4555: the NoVA line of a vehicle sale at an Austrian site (spec cases 8 and 14 to 19, 25). */
@@ -18,36 +21,10 @@ describe('Vehicle sale NoVA line (e2e)', () => {
       taxRate: '20.00',
       includeVehicleMargin: true,
     });
-    const owner = await basePrisma.user.findFirstOrThrow({
-      where: { firebaseUid: `e2e-user-${tenantId}` },
-    });
-    for (const role of ['ACCOUNTING', 'TECH', 'SALES'] as const) {
-      bearers[role] = `Bearer ${await createRoleBearer(
-        suite.app,
-        basePrisma,
-        {
-          tenantId,
-          firebaseUid: owner.firebaseUid ?? '',
-          email: owner.email,
-          role: TenantMemberRole.OWNER,
-        },
-        owner.active_site_id as string,
-        role,
-      )}`;
-    }
+    Object.assign(bearers, await createSaleRoleBearers(suite));
   });
 
-  const call = (
-    method: 'get' | 'post' | 'patch' | 'put' | 'delete',
-    url: string,
-    body?: object,
-    bearer = `Bearer ${suite.authToken}`,
-  ) => {
-    const req = request(suite.app.getHttpServer())
-      [method](url)
-      .set('Authorization', bearer);
-    return body ? req.send(body) : req;
-  };
+  const call = saleRequests(suite);
 
   const ok = (status: number) => (res: request.Response) => {
     if (res.status !== status) throw new Error(JSON.stringify(res.body));

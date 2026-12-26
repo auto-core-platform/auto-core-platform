@@ -52,22 +52,32 @@ function novaView(
   sale: Omit<NovaBasisInput, 'lines'> & { lines: readonly SaleLine[] },
 ): NovaLineView | null {
   if (!isNovaLine(line) || !line.nova_source) return null;
-  const input = readNovaInput({ nova_input: line.nova_input ?? null });
+  const stored = { nova_input: line.nova_input ?? null };
   return {
     source: line.nova_source,
-    state: novaNeedsCheck({ nova_input: line.nova_input ?? null }, sale)
-      ? 'CHECK'
-      : 'OK',
-    rate: input.explanation?.rate ?? null,
-    co2: input.explanation?.co2 ?? null,
-    malus: input.explanation?.malus ?? null,
-    deduction: input.explanation?.deduction ?? null,
-    source_text: input.source_text ?? null,
-    net_base: input.net_base ?? null,
-    tax_date: input.tax_date ?? null,
-    paid_reason: input.paid_reason ?? null,
+    state: novaNeedsCheck(stored, sale) ? 'CHECK' : 'OK',
+    ...novaInputView(readNovaInput(stored)),
     warnings: (line.nova_warnings as string[] | null | undefined) ?? [],
   };
+}
+
+function novaInputView({
+  explanation,
+  ...input
+}: ReturnType<typeof readNovaInput>) {
+  const amounts = explanation ?? {
+    rate: null,
+    co2: null,
+    malus: null,
+    deduction: null,
+  };
+  const {
+    source_text = null,
+    net_base = null,
+    tax_date = null,
+    paid_reason = null,
+  } = input;
+  return { ...amounts, source_text, net_base, tax_date, paid_reason };
 }
 
 /** The lines of the sale page. A sale without lines is read as one vehicle line with `sale_price`. */

@@ -1031,8 +1031,7 @@ export class CreditNotesService {
       await syncSaleNovaStatus(tx, {
         tenantId,
         invoiceId: invoice.id,
-        userId:
-          (await findAuditActorId(tx, this.tenantContext, tenantId)) ?? null,
+        actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
       });
 
       const row = await tx.creditNote.findFirstOrThrow({

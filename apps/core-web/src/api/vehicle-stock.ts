@@ -1101,17 +1101,22 @@ export async function requestVehicleSaleLine(saleId: string, change: VehicleSale
   return response.json() as Promise<VehicleSale>
 }
 
-export function useChangeVehicleSaleLine(saleId: string) {
+/** A write on a draft sale answers with the sale and its new totals; this puts it on the page. */
+export function useStoreWrittenSale(saleId: string) {
   const queryClient = useQueryClient()
+  return async (sale: VehicleSale) => {
+    // A reload still running from the save before would put the old positions back.
+    await queryClient.cancelQueries({ queryKey: vehicleStockKeys.sale(saleId) })
+    queryClient.setQueryData(vehicleStockKeys.sale(saleId), sale)
+    void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
+  }
+}
+
+export function useChangeVehicleSaleLine(saleId: string) {
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'line'],
     mutationFn: (change: VehicleSaleLineChange) => requestVehicleSaleLine(saleId, change),
-    onSuccess: async (sale) => {
-      // A reload still running from the save before would put the old positions back.
-      await queryClient.cancelQueries({ queryKey: vehicleStockKeys.sale(saleId) })
-      queryClient.setQueryData(vehicleStockKeys.sale(saleId), sale)
-      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
-    },
+    onSuccess: useStoreWrittenSale(saleId),
   })
 }
 
@@ -1132,7 +1137,6 @@ export function useVehicleSaleAccessories(saleId: string, search: string) {
 
 /** Puts the accessories and fitting of the sale on the car's internal order; the answer is the sale. */
 export function useCreateVehicleSaleInternalOrder(saleId: string) {
-  const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'sale', 'internal-order'],
     mutationFn: async (input: components['schemas']['CreateVehicleSaleInternalOrderDto']) => {
@@ -1144,11 +1148,7 @@ export function useCreateVehicleSaleInternalOrder(saleId: string) {
       if (!response.ok) await parseError(response, 'Failed to create the internal order')
       return response.json() as Promise<VehicleSale>
     },
-    onSuccess: async (sale) => {
-      await queryClient.cancelQueries({ queryKey: vehicleStockKeys.sale(saleId) })
-      queryClient.setQueryData(vehicleStockKeys.sale(saleId), sale)
-      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
-    },
+    onSuccess: useStoreWrittenSale(saleId),
   })
 }
 
