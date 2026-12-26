@@ -43,7 +43,7 @@ import {
   recordLeaveRequestedOutboxInTx,
   toLeaveNoticeDto,
 } from './hr-leave-notices.helper.js';
-import { sickInsideVacationFilter } from './hr-leave-sick.helpers.js';
+import { sickOnVacationFilter } from './hr-leave-sick.helpers.js';
 import type {
   CreateLeaveBookingInput,
   LeaveBalanceAdjustmentInput,
@@ -605,7 +605,7 @@ export class HrLeaveService {
         existing.employee_id,
         range,
         existing.id,
-        sickInsideVacationFilter(existing),
+        sickOnVacationFilter(existing),
       );
 
       if (deductsFromBalance(existing.leave_type)) {

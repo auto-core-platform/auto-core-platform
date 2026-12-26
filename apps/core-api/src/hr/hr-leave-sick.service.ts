@@ -21,7 +21,11 @@ import type {
 } from './dto/hr-leave-sick.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { recordLeaveNoticeInTx } from './hr-leave-notices.helper.js';
-import { isUndoable, vacationRemainders } from './hr-leave-sick.helpers.js';
+import {
+  isUndoable,
+  sickOnVacationFilter,
+  vacationRemainders,
+} from './hr-leave-sick.helpers.js';
 import {
   ACTIVE_LEAVE_STATUSES,
   assertNotBeforeHireDate,
@@ -177,7 +181,15 @@ export class HrLeaveSickService {
       startOnDate: vacation.start_on,
       endOnDate: vacation.end_on,
     };
-    await this.leaveService.assertNoOverlap(tx, tenantId, employee.id, range);
+    // An earlier uncredited sick leave inside this vacation was there before and stays.
+    await this.leaveService.assertNoOverlap(
+      tx,
+      tenantId,
+      employee.id,
+      range,
+      undefined,
+      sickOnVacationFilter(vacation),
+    );
     await this.leaveService.assertVacationCovered(tx, {
       tenantId,
       employeeId: employee.id,

@@ -33,32 +33,27 @@ function contains(outer: Range, inner: Range): boolean {
   return outer.start_on <= inner.start_on && inner.end_on <= outer.end_on;
 }
 
+const COUNTERPART: Partial<Record<LeaveType, LeaveType>> = {
+  [LeaveType.VACATION]: LeaveType.SICK,
+  [LeaveType.SICK]: LeaveType.VACATION,
+};
+
 /**
- * Sick leave that was not credited lies inside its vacation. Editing one of the two must not report the other
- * as an overlap.
+ * Sick leave that was not credited shares days with its vacation, wholly or partly. Editing or restoring one of
+ * the two must not report the other, which it already overlapped, as a conflict.
  */
-export function sickInsideVacationFilter(
+export function sickOnVacationFilter(
   existing: Range & { leave_type: LeaveType },
 ): Prisma.LeaveRequestWhereInput | undefined {
-  if (existing.leave_type === LeaveType.VACATION) {
-    return {
-      NOT: {
-        leave_type: LeaveType.SICK,
-        start_on: { gte: existing.start_on },
-        end_on: { lte: existing.end_on },
-      },
-    };
-  }
-  if (existing.leave_type === LeaveType.SICK) {
-    return {
-      NOT: {
-        leave_type: LeaveType.VACATION,
-        start_on: { lte: existing.start_on },
-        end_on: { gte: existing.end_on },
-      },
-    };
-  }
-  return undefined;
+  const counterpart = COUNTERPART[existing.leave_type];
+  if (!counterpart) return undefined;
+  return {
+    NOT: {
+      leave_type: counterpart,
+      start_on: { lte: existing.end_on },
+      end_on: { gte: existing.start_on },
+    },
+  };
 }
 
 type UndoRow = Range & {

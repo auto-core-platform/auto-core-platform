@@ -1202,6 +1202,91 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       }
     });
 
+    async function editNote(id: string) {
+      await request(app.getHttpServer())
+        .patch(`/api/hr/leave/${id}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ note: 'checked' })
+        .expect(200);
+    }
+
+    it('keeps both editable when the sick leave runs past the vacation', async () => {
+      const { employeeId, vacation } = await seedVacationer('Sick Past End');
+
+      const res = await interrupt({
+        employeeId,
+        startOn: day(2),
+        endOn: day(4),
+        creditVacation: false,
+      }).expect(201);
+
+      await editNote(vacation.id);
+      await editNote(res.body.sickLeave.id);
+    });
+
+    it('undoes a second sick leave while an earlier uncredited one stays in the vacation', async () => {
+      const { employeeId } = await seedVacationer('Sick Twice');
+      await interrupt({
+        employeeId,
+        startOn: day(1),
+        endOn: day(1),
+        creditVacation: false,
+      }).expect(201);
+      const before = await activeLeave(employeeId);
+      const second = await interrupt({
+        employeeId,
+        startOn: day(2),
+        endOn: day(3),
+        creditVacation: true,
+      }).expect(201);
+
+      await undo(second.body.undo).expect(204);
+
+      expect(await activeLeave(employeeId)).toEqual(before);
+    });
+
+    it('keeps the vacation booked when the sick leave cannot be written', async () => {
+      const { employeeId } = await seedVacationer('Sick Insert Fails');
+      const before = await activeLeave(employeeId);
+      // Fails the last write of the booking, after the vacation was cancelled and its parts were created.
+      await basePrisma.$executeRawUnsafe(`
+        CREATE FUNCTION aut3088_reject_sick() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.leave_type = 'SICK' AND NEW.employee_id::text = '${employeeId}' THEN
+            RAISE EXCEPTION 'aut3088 sick insert rejected';
+          END IF;
+          RETURN NEW;
+        END $$
+      `);
+      await basePrisma.$executeRawUnsafe(`
+        CREATE TRIGGER aut3088_reject_sick BEFORE INSERT ON leave_requests
+        FOR EACH ROW EXECUTE FUNCTION aut3088_reject_sick()
+      `);
+      try {
+        await interrupt({
+          employeeId,
+          startOn: day(1),
+          endOn: day(2),
+          creditVacation: true,
+        }).expect(500);
+      } finally {
+        await basePrisma.$executeRawUnsafe(
+          'DROP TRIGGER aut3088_reject_sick ON leave_requests',
+        );
+        await basePrisma.$executeRawUnsafe(
+          'DROP FUNCTION aut3088_reject_sick()',
+        );
+      }
+
+      expect(await activeLeave(employeeId)).toEqual(before);
+      const rows = await runWithTenantContext(tenantId, () =>
+        basePrisma.leaveRequest.count({
+          where: { tenant_id: tenantId, employee_id: employeeId },
+        }),
+      );
+      expect(rows).toBe(1);
+    });
+
     it('undo restores the booking as it was', async () => {
       const { employeeId } = await seedVacationer('Sick Undone');
       const before = await activeLeave(employeeId);

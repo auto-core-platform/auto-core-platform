@@ -1,6 +1,6 @@
 import { LeaveType } from '@prisma/client';
 import {
-  sickInsideVacationFilter,
+  sickOnVacationFilter,
   vacationRemainders,
 } from './hr-leave-sick.helpers.js';
 
@@ -29,24 +29,30 @@ describe('vacationRemainders', () => {
   });
 });
 
-describe('sickInsideVacationFilter', () => {
+describe('sickOnVacationFilter', () => {
   const range = {
     start_on: new Date('2026-12-28T00:00:00Z'),
     end_on: new Date('2026-12-31T00:00:00Z'),
   };
 
-  it('ignores sick leave inside an edited vacation and the vacation around edited sick leave', () => {
+  it('ignores the sick leave on an edited vacation and the vacation under edited sick leave', () => {
     expect(
-      sickInsideVacationFilter({ ...range, leave_type: LeaveType.VACATION }),
-    ).toMatchObject({ NOT: { leave_type: LeaveType.SICK } });
+      sickOnVacationFilter({ ...range, leave_type: LeaveType.VACATION }),
+    ).toEqual({
+      NOT: {
+        leave_type: LeaveType.SICK,
+        start_on: { lte: range.end_on },
+        end_on: { gte: range.start_on },
+      },
+    });
     expect(
-      sickInsideVacationFilter({ ...range, leave_type: LeaveType.SICK }),
+      sickOnVacationFilter({ ...range, leave_type: LeaveType.SICK }),
     ).toMatchObject({ NOT: { leave_type: LeaveType.VACATION } });
   });
 
   it('keeps every overlap for other absences', () => {
     expect(
-      sickInsideVacationFilter({ ...range, leave_type: LeaveType.SPECIAL }),
+      sickOnVacationFilter({ ...range, leave_type: LeaveType.SPECIAL }),
     ).toBeUndefined();
   });
 });
