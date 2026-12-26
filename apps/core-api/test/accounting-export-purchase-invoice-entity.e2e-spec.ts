@@ -162,6 +162,9 @@ describe('Accounting export readiness: purchase invoices with two legal entities
 
   afterAll(async () => {
     await tenantPrisma.purchaseInvoice.deleteMany();
+    await tenantPrisma.purchaseOrderItem.deleteMany();
+    await tenantPrisma.purchaseOrder.deleteMany();
+    await tenantPrisma.catalogItem.deleteMany();
     await tenantPrisma.vendor.deleteMany();
     await teardownTestApp(app, prisma);
   });
@@ -226,6 +229,74 @@ describe('Accounting export readiness: purchase invoices with two legal entities
       'MISSING_LEGAL_ENTITY',
     );
     expect(atB.map((row) => row.id)).not.toContain(billUnassigned);
+  });
+
+  it('WHEN a posted bill without entity mixes both companies THEN it can be assigned and is no longer "legal entity missing" (AUT-4592)', async () => {
+    const vendor = await tenantPrisma.vendor.create({
+      data: { tenant_id: tenant.tenantId, name: 'Teile KG' },
+    });
+    const part = await tenantPrisma.catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: `AUT4592-MIX-${Date.now()}`,
+        name: 'Filter',
+        cost_price: 50,
+        retail_price: 80,
+      },
+    });
+    const billId = await createBill(vendor.id, 'MIX-AB', null);
+    for (const code of ['AUT2882-A', 'AUT2882-B']) {
+      const site = await tenantPrisma.site.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, code },
+      });
+      const order = await tenantPrisma.purchaseOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vendor_id: vendor.id,
+          site_id: site.id,
+          order_number: `PO-${code}`,
+          status: 'COMPLETED',
+          items: {
+            create: {
+              tenant_id: tenant.tenantId,
+              catalog_item_id: part.id,
+              quantity: 1,
+              quantity_received: 1,
+              quantity_invoiced: 1,
+              unit_cost: 50,
+            },
+          },
+        },
+        include: { items: true },
+      });
+      await tenantPrisma.purchaseInvoiceLine.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          purchase_invoice_id: billId,
+          purchase_order_item_id: order.items[0].id,
+          description: 'Filter',
+          quantity: 1,
+          unit_price: 50,
+          tax_rate: 20,
+          line_total: 60,
+        },
+      });
+    }
+
+    await request(app.getHttpServer())
+      .patch(`/api/purchase-invoices/${billId}/legal-entity`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ legalEntityId: entityA })
+      .expect(200);
+
+    const atA = (await readiness(entityA)).find((row) => row.id === billId);
+    expect(atA).toBeDefined();
+    expect(atA?.blockers.map((blocker) => blocker.code)).not.toContain(
+      'MISSING_LEGAL_ENTITY',
+    );
+    expect((await readiness(entityB)).map((row) => row.id)).not.toContain(
+      billId,
+    );
   });
 
   it('rechecks every bill of the vendor once the creditor account is saved (AUT-2890)', async () => {

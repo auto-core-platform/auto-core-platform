@@ -4254,6 +4254,13 @@
     },
     "inactiveBay": "{{name}} (deaktiviert)"
   },
+  "recallBilling": {
+    "taskMark": "Rückruf: normalerweise zahlt der Hersteller",
+    "payerMissing": "Kein Zahler für {{bearer}} hinterlegt",
+    "confirmTitle": "Rückruf dem Kunden verrechnen?",
+    "confirmText": "Normalerweise zahlt der Hersteller. Nur bestätigen, wenn der Kunde zahlt.",
+    "confirm": "Kunde zahlt"
+  },
   "costBearers": {
     "customerPays": "Kunde zahlt",
     "invoicesTitle": "Rechnungen",

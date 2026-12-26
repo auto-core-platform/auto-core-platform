@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { requestExtraWork, type ExtraWorkRequest } from '@/features/workshop/extra-work'
+import { RecallBillingCancelled } from '@/features/workshop/recall-billing'
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 
 const regenerate = vi.fn()
@@ -65,5 +66,19 @@ describe('regenerating a draft the estimate gate refuses (AUT-3894)', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.any(String), {
       description: 'Entwurf verwerfen und neu anlegen, um mit Begründung fortzufahren.',
     })
+  })
+})
+
+describe('regenerating a draft the user does not bill to the customer (AUT-4590)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows neither an error nor a success', async () => {
+    regenerate.mockRejectedValueOnce(new RecallBillingCancelled())
+    const { result } = renderHook(() => useCheckoutInvoiceLink({ id: 'order-1', invoice: { id: 'inv-1' } }))
+
+    await act(() => result.current.handleRegenerateDraft())
+
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })

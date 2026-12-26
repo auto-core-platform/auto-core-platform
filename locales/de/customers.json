@@ -432,6 +432,7 @@
       "vehicleNotices": "Fahrzeughinweise",
       "loanerBookings": "Leihwagen",
       "notes": "Notiz",
+      "tasks": "Aufgaben",
       "audit": "Änderungsverlauf"
     },
     "types": {
@@ -444,6 +445,7 @@
       "vehicle_notice": "Fahrzeughinweis",
       "loaner_booking": "Leihwagen",
       "customer_note": "Notiz",
+      "task": "Aufgabe",
       "audit": "Änderungsverlauf"
     }
   },

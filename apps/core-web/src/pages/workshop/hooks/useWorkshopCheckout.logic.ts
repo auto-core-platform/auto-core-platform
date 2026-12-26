@@ -2,6 +2,7 @@ import type { IssueOverride } from './useWorkshopCheckout.helpers'
 import { draftNotApprovedToast, estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
+import { RecallBillingCancelled } from '@/features/workshop/recall-billing'
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
 import { toast } from 'sonner'
 import { parseDecimalInput } from '@/lib/decimal-input'
@@ -226,6 +227,25 @@ export function computeUpdatedLineDiscountValue(
   }
 }
 
+/** A refusal that a question handles, or that the user already answered with no: no error toast. */
+function answeredElsewhere(
+  orderId: string,
+  error: unknown,
+  estimateGate: Parameters<typeof executeCreateDraftInvoice>[2],
+): boolean {
+  if (error instanceof RecallBillingCancelled) return true
+  if (!estimateGate) return false
+  const extraWork = extraWorkConflictOf(error)
+  if (extraWork) {
+    void requestExtraWork({ orderId, conflict: extraWork, resume: () => estimateGate.retry?.() })
+    return true
+  }
+  const estimateNumber = estimateNotApprovedNumber(error)
+  if (estimateNumber === null) return false
+  estimateGate.onNotApproved(estimateNumber)
+  return true
+}
+
 export async function executeCreateDraftInvoice(
   orderId: string,
   createDraftInvoice: {
@@ -257,16 +277,7 @@ export async function executeCreateDraftInvoice(
     }
     return invoice.id
   } catch (error: unknown) {
-    const extraWork = estimateGate ? extraWorkConflictOf(error) : null
-    if (estimateGate && extraWork) {
-      void requestExtraWork({ orderId, conflict: extraWork, resume: () => estimateGate.retry?.() })
-      return null
-    }
-    const estimateNumber = estimateGate ? estimateNotApprovedNumber(error) : null
-    if (estimateGate && estimateNumber !== null) {
-      estimateGate.onNotApproved(estimateNumber)
-      return null
-    }
+    if (answeredElsewhere(orderId, error, estimateGate)) return null
     toast.error(
       getErrorMessage(error, i18n.t('checkout.toast.draftInvoiceFailed', { ns: 'workshop' })),
     )

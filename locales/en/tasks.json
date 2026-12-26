@@ -1,0 +1,97 @@
+{
+  "title": "Tasks and callbacks",
+  "myTitle": "My tasks",
+  "new": "New",
+  "urgent": "Urgent",
+  "kind": {
+    "CALLBACK": "Callback"
+  },
+  "buttons": {
+    "task": "New task",
+    "callback": "Callback",
+    "take": "Take",
+    "reached": "Reached",
+    "notReached": "Not reached",
+    "done": "Done",
+    "reassign": "Reassign",
+    "save": "Save",
+    "cancel": "Cancel",
+    "move": "Move"
+  },
+  "dialog": {
+    "task": "New task",
+    "callback": "New callback",
+    "notReached": "Not reached",
+    "reassign": "Reassign"
+  },
+  "fields": {
+    "text": "What needs doing?",
+    "due": "Due on",
+    "newDue": "New date",
+    "time": "Time",
+    "urgent": "Urgent",
+    "assignee": "For",
+    "linked": "Linked to: {{links}}"
+  },
+  "callbackText": "Please call back",
+  "assignee": {
+    "me": "Me",
+    "person": "Person",
+    "role": "Role: {{role}}",
+    "unknown": "Unknown"
+  },
+  "roles": {
+    "OWNER": "Owner",
+    "ADMIN": "Administration",
+    "SALES": "Service and sales",
+    "ACCOUNTING": "Accounting"
+  },
+  "reasons": {
+    "textRequired": "Enter the task.",
+    "dueRequired": "Choose a date.",
+    "duePast": "Choose today or later.",
+    "assigneeRequired": "Choose a person."
+  },
+  "bucket": {
+    "OVERDUE": "Overdue",
+    "TODAY": "Today",
+    "LATER": "Later"
+  },
+  "away": {
+    "LEFT": "Has left",
+    "ABSENT": "Absent"
+  },
+  "links": {
+    "customer": "Customer",
+    "vehicle": "Vehicle",
+    "workshop_order": "Order",
+    "invoice": "Invoice",
+    "sales_order": "Sales order",
+    "vehicle_sale": "Sale"
+  },
+  "hiddenLink": "Link not visible",
+  "attempts_one": "{{count}} call attempt",
+  "attempts_other": "{{count}} call attempts",
+  "followUp": "Follow-up",
+  "forReassignment": "To reassign",
+  "noPhone": "No phone number",
+  "empty": "No open tasks.",
+  "loadFailed": "Tasks could not be loaded.",
+  "retry": "Reload",
+  "toasts": {
+    "created": "Task saved.",
+    "createFailed": "Task could not be saved.",
+    "taken": "Task taken.",
+    "done": "Done.",
+    "moved": "New date saved.",
+    "reassigned": "Reassigned.",
+    "failed": "Change could not be saved."
+  },
+  "palette": {
+    "take": "Take task",
+    "reached": "Callback: reached",
+    "notReached": "Callback: not reached",
+    "done": "Complete task",
+    "reassign": "Reassign task"
+  }
+}
