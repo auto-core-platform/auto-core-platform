@@ -13,6 +13,7 @@ import {
   type VehicleSaleTradeInPurchase,
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
+import { tradeInCredit } from '@/lib/vehicle-sale-trade-in'
 import { TradeInVehicleLookup } from '@/components/vehicle-stock/TradeInVehicleLookup'
 import { useTradeInTakeover } from '@/components/vehicle-stock/use-trade-in-takeover'
 import { StockDataDiffDialog } from '@/pages/vehicle-stock/StockDataDiffDialog'
@@ -62,6 +63,8 @@ type VehicleSaleTradeInSectionProps = {
   salePrice: number
   purchase: VehicleSaleTradeInPurchase | null
   editable: boolean
+  /** AUT-4601: the loan on the trade-in car, which goes to the bank and not off the price. */
+  bankAmount?: string | null
   /** The buyer: their vehicles in the Fahrzeugakte are offered for the trade-in. */
   customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
@@ -85,12 +88,19 @@ function useReportCurrentTradeIn(
   }, [make, model, vin, allowance, onCurrentChange])
 }
 
+/** What the buyer still pays after the trade-in; null until the form and the price are complete. */
+function formatAmountDue(result: ReturnType<typeof buildTradeInInput>, salePrice: number, bankAmount: string | null | undefined) {
+  if (result.status !== 'valid' || !Number.isFinite(salePrice) || salePrice <= 0) return null
+  return formatCurrency(salePrice - tradeInCredit(result.input.allowance, bankAmount))
+}
+
 export function VehicleSaleTradeInSection({
   saleId,
   salePrice,
   purchase,
   editable,
   customer,
+  bankAmount,
   onCurrentChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
@@ -263,10 +273,7 @@ export function VehicleSaleTradeInSection({
     'aria-describedby': invalidField === field ? VALIDATION_MESSAGE_ID : undefined,
   })
   const canRemoveTradeIn = purchase !== null && editable
-  const amountDue =
-    result.status === 'valid' && Number.isFinite(salePrice) && salePrice > 0
-      ? formatCurrency(salePrice - result.input.allowance)
-      : null
+  const amountDue = formatAmountDue(result, salePrice, bankAmount)
 
   return (
     <section aria-labelledby="trade-in-form-title" className="space-y-3 rounded-lg border p-4">

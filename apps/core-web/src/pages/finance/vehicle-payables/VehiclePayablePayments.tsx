@@ -50,7 +50,7 @@ function CancelForm({ payableId, paymentId, onDone }: { payableId: string; payme
 function PaymentLine({ payment }: { payment: VehiclePayablePayment }) {
     const { t } = useTranslation('finance')
     const date = parseLocalDate(payment.paid_at)
-    const detail = [payment.receipt_number, payment.invoice_number, payment.note].filter(Boolean).join(' · ')
+    const detail = [payment.to_bank ? t('vehiclePayables.bankPayment') : null, payment.receipt_number, payment.invoice_number, payment.note].filter(Boolean).join(' · ')
     return (
         <div className={payment.cancelled ? 'text-muted-foreground line-through' : undefined}>
             <p className="font-medium tabular-nums">

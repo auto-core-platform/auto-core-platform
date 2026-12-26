@@ -3112,6 +3112,45 @@
         ]
       }
     },
+    "/api/purchase-invoices/posting-lock": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_postingLock",
+        "parameters": [
+          {
+            "name": "billId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasePostingLockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lock day that applies to the posting date of a supplier document",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/capped-count": {
       "get": {
         "operationId": "PurchaseInvoiceController_cappedCount",
@@ -18614,6 +18653,142 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/car-away": {
+      "get": {
+        "operationId": "WorkshopCarAwayController_getState",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopCarAwayController_takeAway",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeCarAwayDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "delete": {
+        "operationId": "WorkshopCarAwayController_undo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayUndoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/car-away/arrival": {
+      "post": {
+        "operationId": "WorkshopCarAwayController_recordArrival",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarArrivalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/payer-approval": {
       "post": {
         "operationId": "WorkshopController_recordPayerApproval",
@@ -20323,6 +20498,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "returnedAt",
+            "required": false,
+            "in": "query",
+            "description": "Real time of the return; default now.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -21762,6 +21947,47 @@
         ]
       }
     },
+    "/api/vehicle-purchase-payables/{id}/loan/payment": {
+      "post": {
+        "operationId": "VehiclePayableController_payBank",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayVehicleLoanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePayableDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record the payment to the bank; ACP moves no money (AUT-4601)",
+        "tags": [
+          "vehicle-purchase-payables"
+        ]
+      }
+    },
     "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
       "post": {
         "operationId": "VehiclePayableController_cancelPayment",
@@ -21891,6 +22117,234 @@
         },
         "tags": [
           "vehicle-purchase-payables"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/loan": {
+      "get": {
+        "operationId": "VehicleLoanController_view",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open financing of the car (AUT-4601)",
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleLoanController_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveVehicleLoanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleLoanController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/loan/papers": {
+      "post": {
+        "operationId": "VehicleLoanController_papers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveVehiclePapersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/loan/letter": {
+      "post": {
+        "operationId": "VehicleLoanController_uploadLetter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "get": {
+        "operationId": "VehicleLoanController_downloadLetter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
         ]
       }
     },
@@ -49865,6 +50319,11 @@
           "dueDate": {
             "type": "string"
           },
+          "postingDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked."
+          },
           "skontoDeadline": {
             "type": "string",
             "nullable": true
@@ -50257,6 +50716,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "posting_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-4613 posting date; null = the bill date."
+          },
           "due_date": {
             "format": "date-time",
             "type": "string"
@@ -50432,6 +50897,20 @@
           "country",
           "allowedRates",
           "defaultRate"
+        ]
+      },
+      "PurchasePostingLockResponseDto": {
+        "type": "object",
+        "properties": {
+          "lockDay": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-01-31",
+            "description": "Last locked day (yyyy-MM-dd), or null when nothing is locked."
+          }
+        },
+        "required": [
+          "lockDay"
         ]
       },
       "PurchaseInvoiceSummaryBucketDto": {
@@ -50753,6 +51232,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "posting_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-4613 posting date; null = the credit date."
+          },
           "total_amount": {
             "type": "string",
             "description": "Decimal string"
@@ -50792,6 +51277,7 @@
           "vendor_name",
           "credit_number",
           "credit_date",
+          "posting_date",
           "total_amount",
           "remaining_amount",
           "tax_rate",
@@ -50910,6 +51396,11 @@
           "creditDate": {
             "type": "string",
             "example": "2026-12-19"
+          },
+          "postingDate": {
+            "type": "string",
+            "example": "2027-01-02",
+            "description": "Posting date, not before the credit date. Omit for the default: the credit date, or the first open day when that is locked."
           },
           "amount": {
             "type": "number",
@@ -68337,6 +68828,10 @@
             "type": "boolean",
             "description": "True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise."
           },
+          "carWithCustomer": {
+            "type": "boolean",
+            "description": "True while the customer has the car although the order stays open (AUT-4621); absent otherwise."
+          },
           "reportedIssue": {
             "type": "string",
             "description": "Reason for the visit as reported on the order; absent when empty."
@@ -68448,6 +68943,10 @@
                 "$ref": "#/components/schemas/PlannerVehicleDto"
               }
             ]
+          },
+          "carWithCustomer": {
+            "type": "boolean",
+            "description": "True while the customer has the car although the order stays open (AUT-4621); absent otherwise."
           }
         },
         "required": [
@@ -70729,6 +71228,10 @@
             "type": "string",
             "nullable": true
           },
+          "carWithCustomer": {
+            "type": "boolean",
+            "description": "The customer has the car; the order is not on the yard (AUT-4621)."
+          },
           "pickupPromisedAt": {
             "format": "date-time",
             "type": "string",
@@ -71034,7 +71537,9 @@
               "NO_TASKS",
               "WORK_RUNNING",
               "WAITING_FOR_ARRIVAL",
-              "WAITING_TO_START"
+              "WAITING_TO_START",
+              "CAR_WITH_CUSTOMER",
+              "CALL_CUSTOMER"
             ]
           },
           "since": {
@@ -71955,6 +72460,16 @@
             "nullable": true,
             "description": "When the vehicle was handed to the customer; null = not handed over (AUT-2650)."
           },
+          "car_with_customer_since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the customer has the car (AUT-4621)."
+          },
+          "has_car_visits": {
+            "type": "boolean",
+            "description": "The car has left with the customer at least once (AUT-4621)."
+          },
           "vehicle_handed_over_by": {
             "type": "string",
             "nullable": true
@@ -72166,6 +72681,13 @@
                 "$ref": "#/components/schemas/WorkshopReadyEmailNoticeDto"
               }
             ]
+          },
+          "block_exception_customer_ids": {
+            "description": "AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -72405,6 +72927,14 @@
             "format": "uuid",
             "nullable": true,
             "description": "Payer; null clears it. Rejected once the order is invoiced."
+          },
+          "overrideCustomerBlock": {
+            "type": "boolean",
+            "description": "Allows a blocked new payer; needs blockOverrideReason."
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
           },
           "approverKind": {
             "type": "string",
@@ -76154,6 +76684,215 @@
           "vehicleHandedOverBy"
         ]
       },
+      "CarAwayVisitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "plannedStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "plannedEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "leftAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "leftOdometer": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PART_MISSING",
+              "CUSTOMER_NEEDS_CAR",
+              "AWAITING_APPROVAL",
+              "OTHER"
+            ]
+          },
+          "reasonNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "takenBy": {
+            "type": "string"
+          },
+          "drivable": {
+            "type": "boolean"
+          },
+          "safetyNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "managerReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "loanerReturns": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "returnedOdometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "odometerLowerReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "newDamageNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "plannedStartAt",
+          "plannedEndAt",
+          "bayName",
+          "mechanicName",
+          "leftAt",
+          "leftOdometer",
+          "reason",
+          "reasonNote",
+          "takenBy",
+          "drivable",
+          "safetyNote",
+          "managerReason",
+          "loanerReturns",
+          "returnedAt",
+          "returnedOdometer",
+          "odometerLowerReason",
+          "newDamageNote"
+        ]
+      },
+      "CarAwayStateDto": {
+        "type": "object",
+        "properties": {
+          "carWithCustomerSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "loanerOut": {
+            "type": "boolean",
+            "description": "A loaner car of this order is out right now."
+          },
+          "callCustomer": {
+            "type": "boolean",
+            "description": "No next visit is planned and no part is missing: call the customer."
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarAwayVisitDto"
+            }
+          }
+        },
+        "required": [
+          "carWithCustomerSince",
+          "loanerOut",
+          "callCustomer",
+          "visits"
+        ]
+      },
+      "TakeCarAwayDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PART_MISSING",
+              "CUSTOMER_NEEDS_CAR",
+              "AWAITING_APPROVAL",
+              "OTHER"
+            ]
+          },
+          "reasonNote": {
+            "type": "string",
+            "description": "Required for reason OTHER."
+          },
+          "odometer": {
+            "type": "number",
+            "minimum": 0
+          },
+          "takenBy": {
+            "type": "string",
+            "description": "Who takes the car."
+          },
+          "drivable": {
+            "type": "boolean",
+            "description": "The signed-in workshop person confirms the car may (true) or must not (false) be driven."
+          },
+          "safetyNote": {
+            "type": "string"
+          },
+          "managerReason": {
+            "type": "string",
+            "description": "Required when drivable is false; only a workshop manager, owner or admin may give it."
+          },
+          "loanerReturns": {
+            "type": "boolean",
+            "description": "Whether the loaner car comes back now; asked while one is out."
+          }
+        },
+        "required": [
+          "reason",
+          "odometer",
+          "takenBy",
+          "drivable"
+        ]
+      },
+      "CarArrivalDto": {
+        "type": "object",
+        "properties": {
+          "odometer": {
+            "type": "number",
+            "minimum": 0
+          },
+          "odometerLowerReason": {
+            "type": "string",
+            "description": "Required when the reading is below the one at departure."
+          },
+          "newDamageNote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "odometer"
+        ]
+      },
+      "CarAwayUndoDto": {
+        "type": "object",
+        "properties": {
+          "bayRestored": {
+            "type": "boolean",
+            "description": "False when the previous bay was taken in the meantime."
+          }
+        },
+        "required": [
+          "bayRestored"
+        ]
+      },
       "WorkshopPayerApprovalResponseDto": {
         "type": "object",
         "properties": {
@@ -77464,6 +78203,41 @@
           "recordedAt"
         ]
       },
+      "LoanerFeeCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "UPDATED",
+              "BILLED",
+              "MANUAL"
+            ]
+          },
+          "oldDays": {
+            "type": "number"
+          },
+          "newDays": {
+            "type": "number"
+          },
+          "oldCents": {
+            "type": "number",
+            "description": "Incl. VAT."
+          },
+          "newCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incl. VAT. Null without a daily rate."
+          }
+        },
+        "required": [
+          "outcome",
+          "oldDays",
+          "newDays",
+          "oldCents",
+          "newCents"
+        ]
+      },
       "LoanerBookingCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -77752,6 +78526,14 @@
             ],
             "description": "Set on return: what happened with the loaner cost."
           },
+          "feeCorrection": {
+            "description": "Set on a time correction that changes the loan days: what happened with the cost.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerFeeCorrectionDto"
+              }
+            ]
+          },
           "newDamageCount": {
             "type": "number",
             "description": "Set on return: number of new damages recorded."
@@ -78022,6 +78804,20 @@
               "$ref": "#/components/schemas/LoanerDamageInputDto"
             }
           },
+          "handedOverAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Real time of the handover; default now, never later."
+          },
+          "timeReason": {
+            "type": "string",
+            "enum": [
+              "KEY_BOX",
+              "FORGOTTEN",
+              "OTHER"
+            ],
+            "description": "Required for a time more than 15 minutes back."
+          },
           "odometerOut": {
             "type": "number",
             "maximum": 9999999
@@ -78118,6 +78914,20 @@
               "$ref": "#/components/schemas/LoanerDamageInputDto"
             }
           },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Real time of the return; default now, never later."
+          },
+          "timeReason": {
+            "type": "string",
+            "enum": [
+              "KEY_BOX",
+              "FORGOTTEN",
+              "OTHER"
+            ],
+            "description": "Required for a time more than 15 minutes back."
+          },
           "odometerIn": {
             "type": "number",
             "maximum": 9999999
@@ -78171,6 +78981,16 @@
             "items": {
               "$ref": "#/components/schemas/LoanerDamageInputDto"
             }
+          },
+          "handedOverAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Corrected handover time; omit to keep it."
+          },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Corrected return time; omit to keep it."
           },
           "odometerIn": {
             "type": "number",
@@ -78572,6 +79392,27 @@
           }
         }
       },
+      "VehicleBankPaymentDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "bank",
+          "amount",
+          "paidOn"
+        ]
+      },
       "VehiclePurchaseReversalStatusDto": {
         "type": "object",
         "properties": {
@@ -78599,9 +79440,18 @@
               "VEHICLE_PURCHASE_REVERSAL_RESERVED",
               "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST",
               "VEHICLE_PURCHASE_REVERSAL_MOVED",
+              "VEHICLE_PURCHASE_REVERSAL_BANK_PAID",
               "FISCAL_PERIOD_LOCKED"
             ],
             "nullable": true
+          },
+          "bankPayment": {
+            "description": "Only when the bank was paid: that payment (AUT-4601)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleBankPaymentDto"
+              }
+            ]
           },
           "plateNotRestored": {
             "type": "string",
@@ -79574,6 +80424,10 @@
             "type": "string",
             "description": "Decimal string"
           },
+          "seller_open_amount": {
+            "type": "string",
+            "description": "Decimal string: the part of the open amount owed to the seller (AUT-4601)"
+          },
           "refund_amount": {
             "type": "string",
             "description": "Decimal string: paid on a cancelled purchase, to get back"
@@ -79613,6 +80467,7 @@
           "amount",
           "paid_amount",
           "open_amount",
+          "seller_open_amount",
           "refund_amount",
           "due_date",
           "status",
@@ -79698,6 +80553,10 @@
             "type": "string",
             "nullable": true
           },
+          "to_bank": {
+            "type": "boolean",
+            "description": "Paid to the bank that financed the car"
+          },
           "cancelled": {
             "type": "boolean"
           },
@@ -79714,6 +80573,7 @@
           "receipt_number",
           "invoice_number",
           "note",
+          "to_bank",
           "cancelled",
           "cancel_reason"
         ]
@@ -79788,19 +80648,57 @@
       "VehiclePayableLoanDto": {
         "type": "object",
         "properties": {
+          "recorded": {
+            "type": "boolean",
+            "description": "False: only declared in the contract"
+          },
           "bank": {
             "type": "string",
+            "nullable": true
+          },
+          "contract_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
             "nullable": true
           },
           "amount": {
             "type": "string",
             "nullable": true,
             "description": "Decimal string"
+          },
+          "customer_share": {
+            "type": "string",
+            "description": "Decimal string: the seller part"
+          },
+          "customer_owes": {
+            "type": "string",
+            "description": "Decimal string: owed by the seller"
+          },
+          "bank_paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "papers_received_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
           }
         },
         "required": [
+          "recorded",
           "bank",
-          "amount"
+          "contract_number",
+          "valid_until",
+          "amount",
+          "customer_share",
+          "customer_owes",
+          "bank_paid_on",
+          "papers_received_on"
         ]
       },
       "VehiclePayableDetailDto": {
@@ -79833,6 +80731,10 @@
           "open_amount": {
             "type": "string",
             "description": "Decimal string"
+          },
+          "seller_open_amount": {
+            "type": "string",
+            "description": "Decimal string: the part of the open amount owed to the seller (AUT-4601)"
           },
           "refund_amount": {
             "type": "string",
@@ -79916,7 +80818,7 @@
           },
           "open_loan": {
             "nullable": true,
-            "description": "Loan on the car that the seller declared as open",
+            "description": "Open financing on the car (AUT-4601)",
             "type": "object",
             "allOf": [
               {
@@ -79933,6 +80835,7 @@
           "amount",
           "paid_amount",
           "open_amount",
+          "seller_open_amount",
           "refund_amount",
           "due_date",
           "status",
@@ -79985,6 +80888,18 @@
           "paidAt"
         ]
       },
+      "PayVehicleLoanDto": {
+        "type": "object",
+        "properties": {
+          "paidAt": {
+            "type": "string",
+            "description": "Calendar day YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "paidAt"
+        ]
+      },
       "CancelVehiclePayablePaymentDto": {
         "type": "object",
         "properties": {
@@ -79994,6 +80909,211 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "VehicleLoanAmountDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amount",
+          "valid_until",
+          "recorded_at"
+        ]
+      },
+      "VehicleLoanRecordDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string"
+          },
+          "contract_number": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "letter_filename": {
+            "type": "string",
+            "nullable": true
+          },
+          "papers_received_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleLoanAmountDto"
+            }
+          }
+        },
+        "required": [
+          "bank",
+          "contract_number",
+          "amount",
+          "valid_until",
+          "letter_filename",
+          "papers_received_on",
+          "amounts"
+        ]
+      },
+      "VehicleLoanDeclaredDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          }
+        },
+        "required": [
+          "bank",
+          "amount"
+        ]
+      },
+      "VehicleLoanSplitDto": {
+        "type": "object",
+        "properties": {
+          "bank_amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          },
+          "customer_share": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string: the seller part; null where it would show a purchase price the caller may not see"
+          },
+          "customer_owes": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string: owed by the seller; null like the seller part"
+          }
+        },
+        "required": [
+          "bank_amount",
+          "customer_share",
+          "customer_owes"
+        ]
+      },
+      "VehicleLoanViewDto": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleLoanRecordDto"
+              }
+            ]
+          },
+          "declared": {
+            "nullable": true,
+            "description": "What the seller declared in the contract",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleLoanDeclaredDto"
+              }
+            ]
+          },
+          "split": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleLoanSplitDto"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "LETTER_REQUESTED",
+              "AMOUNT_KNOWN",
+              "PAID",
+              "PAPERS_RECEIVED"
+            ],
+            "nullable": true
+          },
+          "bank_paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "cancelled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "record",
+          "declared",
+          "split",
+          "state",
+          "bank_paid_on",
+          "cancelled"
+        ]
+      },
+      "SaveVehicleLoanDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string"
+          },
+          "contract_number": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Missing while the letter is requested"
+          },
+          "valid_until": {
+            "type": "string",
+            "description": "Calendar day YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "bank",
+          "contract_number"
+        ]
+      },
+      "ReceiveVehiclePapersDto": {
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "description": "Calendar day YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "receivedOn"
         ]
       },
       "MissingVehicleBillRowDto": {
@@ -80495,10 +81615,19 @@
               "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
               "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
               "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "VEHICLE_PURCHASE_REVERSAL_BANK_PAID",
               "FISCAL_PERIOD_LOCKED",
               "VEHICLE_SALE_TRADE_IN_CREDIT_USED"
             ],
             "nullable": true
+          },
+          "bankPayment": {
+            "description": "Only when the bank was paid: that payment (AUT-4601)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleBankPaymentDto"
+              }
+            ]
           }
         },
         "required": [
@@ -82373,6 +83502,12 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "billToCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to."
+          },
           "scheduledStartAt": {
             "type": "string"
           },
@@ -92993,7 +94128,8 @@
           },
           "leaveEntitlementMonths": {
             "type": "number",
-            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12).",
+            "nullable": true,
+            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12). Like the other leave fields null for a colleague without employee.details.read.",
             "example": 12
           },
           "leaveRaiseMinutes": {
@@ -93002,24 +94138,29 @@
             "description": "AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically."
           },
           "annualLeaveMinutes": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "carryoverMinutes": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "leaveBalanceYear": {
             "type": "number"
           },
           "remainingLeaveMinutes": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "entitledLeaveMinutes": {
             "type": "number",
+            "nullable": true,
             "description": "Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.",
             "example": 3850
           },
           "averageWorkdayMinutes": {
             "type": "number",
+            "nullable": true,
             "description": "Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.",
             "example": 480
           },
@@ -94342,8 +95483,9 @@
           },
           "minutesCharged": {
             "type": "number",
+            "nullable": true,
             "example": 2850,
-            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
+            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION. Null for a colleague's booking in the team list without leave-management rights."
           },
           "dayPart": {
             "type": "string",

@@ -2700,7 +2700,16 @@
       "save": "Korrektur speichern",
       "success": "Rückgabe korrigiert",
       "failed": "Korrektur fehlgeschlagen",
-      "costHint": "Die Leihkosten bleiben unverändert."
+      "costHint": "Neue Zeiten rechnen offene Kosten neu. Rechnungen bleiben.",
+      "fee": {
+        "updated": "Leihkosten neu: {{amount}}",
+        "billed": "Verrechnet: Rechnung bleibt unverändert",
+        "manual": "Betrag von Hand: bleibt unverändert",
+        "line": "Tage {{oldDays}} → {{newDays}}: {{oldAmount}} → {{newAmount}}",
+        "daysOnly": "Tage {{oldDays}} → {{newDays}}",
+        "difference": "Differenz: {{amount}}",
+        "close": "Schließen"
+      }
     },
     "actual": {
       "planned": "Geplant: {{from}} – {{to}}",
@@ -2721,7 +2730,7 @@
         "future": "Zeitpunkt liegt in der Zukunft"
       },
       "unknownVehicle": "Wagen gehört nicht zu diesem Standort.",
-      "notLent": "Der Wagen war nicht verliehen.",
+      "notLent": "Am Hof – kein Fahrer.",
       "loading": "Lädt…",
       "failed": "Abfrage fehlgeschlagen.",
       "fleetFailed": "Fahrzeuge konnten nicht geladen werden.",
@@ -2739,6 +2748,23 @@
         "odometerOut": "Km Übergabe",
         "odometerIn": "Km Rückgabe",
         "order": "Auftrag"
+      }
+    },
+    "time": {
+      "handedOver": "Zeitpunkt Übergabe",
+      "returned": "Zeitpunkt Rückgabe",
+      "reason": "Grund *",
+      "reasonPlaceholder": "Grund wählen",
+      "reasons": {
+        "KEY_BOX": "Schlüsselbox",
+        "FORGOTTEN": "Vergessen",
+        "OTHER": "Sonstiges"
+      },
+      "issue": {
+        "missing": "Zeitpunkt eingeben",
+        "future": "Liegt in der Zukunft",
+        "beforeHandover": "Liegt vor der Übergabe",
+        "reason": "Grund wählen"
       }
     }
   },
@@ -3789,7 +3815,15 @@
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
     "warrantyApprovalOption": "Anfrage vom {{date}}"
   },
+  "orderBlock": {
+    "customer": "Auftraggeber gesperrt: {{name}}",
+    "payer": "Rechnungsempfänger gesperrt: {{name}}",
+    "exception": "Ausnahme für diesen Auftrag erteilt"
+  },
   "orderParties": {
+    "otherPayer": "Anderer Zahler",
+    "choosePayer": "Zahler wählen",
+    "saveException": "Mit Ausnahme speichern",
     "billToBlocked": "Rechnungsempfänger gesperrt",
     "orderingCustomer": "Auftraggeber",
     "billTo": "Rechnungsempfänger",
@@ -4488,6 +4522,63 @@
       "newWork": "Neue Arbeit ohne Zustimmung",
       "action": "Kunden jetzt informieren"
     }
+  },
+  "carAway": {
+    "choose": "Bitte wählen",
+    "yes": "Ja",
+    "no": "Nein",
+    "failed": "Aktion fehlgeschlagen",
+    "take": "Kunde nimmt das Auto mit",
+    "confirmTake": "Auto ausgeben",
+    "arrive": "Auto ist wieder da",
+    "confirmArrive": "Ankunft speichern",
+    "plan": "Nächsten Besuch planen",
+    "confirmPlan": "Besuch speichern",
+    "undo": "Mitnahme zurücknehmen",
+    "undone": "Das Auto ist wieder in der Werkstatt.",
+    "undoneNoBay": "Zurückgenommen. Der alte Platz ist belegt, bitte neu wählen.",
+    "reason": "Grund",
+    "reasonNote": "Erläuterung",
+    "reasons": {
+      "PART_MISSING": "Teil fehlt",
+      "CUSTOMER_NEEDS_CAR": "Kunde braucht das Auto",
+      "AWAITING_APPROVAL": "Warten auf Freigabe",
+      "OTHER": "Sonstiges"
+    },
+    "odometer": "Kilometerstand",
+    "takenBy": "Abgeholt von",
+    "drivable": "Darf gefahren werden",
+    "safetyNote": "Sicherheitshinweis",
+    "managerReason": "Begründung Werkstattleitung",
+    "loaner": "Kommt der Leihwagen zurück?",
+    "lowerReason": "Grund für weniger als {{km}} km",
+    "damage": "Neue Schäden",
+    "date": "Datum",
+    "start": "Von",
+    "end": "Bis",
+    "bay": "Arbeitsplatz",
+    "mechanic": "Mechaniker",
+    "missing": {
+      "reason": "Grund wählen",
+      "reasonNote": "Erläuterung eingeben",
+      "odometer": "Kilometerstand eingeben",
+      "takenBy": "Abholer eingeben",
+      "drivable": "Fahrbereitschaft bestätigen",
+      "managerReason": "Begründung der Werkstattleitung fehlt",
+      "loaner": "Leihwagen beantworten",
+      "lowerReason": "Grund für niedrigeren Kilometerstand fehlt",
+      "slot": "Datum und Arbeitsplatz wählen",
+      "endAfterStart": "Ende muss nach dem Beginn liegen"
+    },
+    "mark": "Auto beim Kunden seit {{when}}",
+    "markShort": "Auto beim Kunden",
+    "callCustomer": "Kunden anrufen und Termin machen",
+    "visits": "Besuche",
+    "visitNumber": "Besuch {{number}}",
+    "notPlanned": "noch nicht geplant",
+    "leftLine": "Mitgenommen {{when}} von {{who}}, {{km}} km",
+    "backLine": "Zurück {{when}}, {{km}} km",
+    "notDrivable": "nicht fahrbereit"
   },
   "payerApproval": {
     "approver": "Wer gibt frei?",

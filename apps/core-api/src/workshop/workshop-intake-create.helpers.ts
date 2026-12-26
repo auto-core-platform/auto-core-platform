@@ -21,6 +21,7 @@ import {
 } from './workshop-intake-query.helpers.js';
 import { validateStockPrepVehicle } from './workshop-intake-vehicle.helpers.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
+import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import {
   assertCanCreatePickerlOrder,
   pickerlOrderMatch,
@@ -391,6 +392,17 @@ export async function executeCreateWorkshopOrder(
           : undefined,
       });
 
+      // AUT-4624: covers a new order and a taken-over appointment; a refusal rolls both back.
+      const recordPayerException = await checkPayerBlock({
+        db: tx,
+        tenantId,
+        payerId: created.bill_to_customer_id,
+        customerId: created.customer_id,
+        orderId: created.id,
+        override: dto,
+        getUser: () => services.tenantContext.getAuthenticatedUser(),
+      });
+
       await recordBlockedOrderOverride(
         services,
         customer,
@@ -399,6 +411,12 @@ export async function executeCreateWorkshopOrder(
         created.id,
         tx,
       );
+      await recordPayerException({
+        orderId: created.id,
+        auditService: services.auditService,
+        tx,
+        action: AuditLogAction.CREATE,
+      });
       return created;
     });
   } catch (error) {

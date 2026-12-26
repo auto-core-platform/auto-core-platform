@@ -105,6 +105,21 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
     expect(screen.getByRole('radio', { name: hint.tradeIn.keep })).toBeChecked()
   })
 
+  it('WHEN the bank of the trade-in car was paid THEN the reason names the payment (AUT-4601)', async () => {
+    renderHint(
+      'OWNER',
+      reversal({
+        tradeIn: {
+          vehicleLabel: '2016 Skoda Octavia',
+          returnBlockedCode: 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID',
+          bankPayment: { bank: 'Testbank', amount: '9000.00', paidOn: '2031-02-01' },
+        },
+      }),
+    )
+    await openDialog()
+    expect(screen.getByRole('radio', { name: hint.tradeIn.return })).toHaveAccessibleDescription(/Testbank.*9\.000,00.*01\.02\.2031/)
+  })
+
   it('WHEN the take-back with a trade-in fails THEN the dialog stays open', async () => {
     mutateAsync.mockRejectedValue(new Error('nope'))
     renderHint('OWNER', withTradeIn())

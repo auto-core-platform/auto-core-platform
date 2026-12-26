@@ -420,7 +420,8 @@
             "inPrep": "Finish the preparation first.",
             "reserved": "Release the reservation first.",
             "periodLocked": "The period of the purchase is locked.",
-            "creditUsed": "Credit already paid out or offset."
+            "creditUsed": "Credit already paid out or offset.",
+            "bankPaid": "{{bank}} got {{amount}} on {{date}}. Cancel it first."
           }
         }
       },
@@ -1090,6 +1091,15 @@
       }
     }
   },
+  "postingDate": {
+    "label": "Posting date",
+    "unknown": "Lock not loaded, day is set when posting",
+    "blocked": "Correct the posting date",
+    "monthClosed": "{{month}} is closed, posted on {{date}}",
+    "lockedUntil": "Locked until {{lockDay}}, posted on {{date}}",
+    "beforeDocument": "Before the document date",
+    "locked": "This day is locked"
+  },
   "purchaseBills": {
     "list": {
       "title": "Purchase bills",
@@ -1210,7 +1220,7 @@
         "createFailedHint": "Please check your input and try again.",
         "billPosted": "Bill posted successfully",
         "postFailed": "Failed to post bill",
-        "periodLockedHint": "Use an invoice date in the open month.",
+        "periodLockedHint": "Use a posting date in the open month.",
         "invalidQuantity": "Invalid quantity",
         "positiveQuantity": "Please enter a positive number",
         "itemAdded": "Item added to bill",
@@ -2544,8 +2554,6 @@
     "showMore": "Show more"
   },
   "vehiclePayables": {
-    "loanUnknown": "unknown",
-    "openLoan": "Open loan: {{bank}}, {{amount}}. Settle it with the bank before paying out.",
     "type": "Vehicle purchase",
     "typeLabel": "Type of payable",
     "billsType": "Supplier bills",
@@ -2590,6 +2598,7 @@
       "cancelPayment": "Cancel payment",
       "uploadContract": "Upload contract",
       "openContract": "Open contract",
+      "payBank": "Record bank payment",
       "enterBill": "Match supplier bill",
       "openBill": "Open bill"
     },
@@ -2615,6 +2624,23 @@
         "receipt": "Enter the receipt number",
         "cancelReason": "Enter a reason"
       }
+    },
+    "bankPayment": "Bank",
+    "loan": {
+      "title": "Open financing",
+      "declared": "Declared by seller, not recorded",
+      "bank": "Bank: {{bank}}",
+      "contract": "Contract {{number}}",
+      "bankAmount": "To the bank",
+      "customer": "Customer part",
+      "owes": "Customer owes",
+      "amountUnknown": "Amount open: no payout",
+      "paidOn": "Bank paid on {{date}}",
+      "date": "Payment date",
+      "save": "Record as paid",
+      "saved": "Bank payment recorded",
+      "info": "ACP moves no money. Pay it at your own bank.",
+      "infoLabel": "About the bank payment"
     },
     "bill": {
       "missing": "Without bill",

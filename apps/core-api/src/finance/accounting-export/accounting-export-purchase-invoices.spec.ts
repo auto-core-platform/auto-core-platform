@@ -809,9 +809,35 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
       expect(where.status).toEqual({
         in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
       });
-      expect(where.invoice_date.gte).toEqual(from);
-      expect(where.invoice_date.lt).toEqual(
-        new Date('2026-04-01T00:00:00.000Z'),
+      const range = { gte: from, lt: new Date('2026-04-01T00:00:00.000Z') };
+      // AUT-4613: the posting date decides; bills without one count with their bill date.
+      expect(where.OR).toEqual([
+        { posting_date: range },
+        { posting_date: null, invoice_date: range },
+      ]);
+    });
+
+    it('keeps a late posted bill dated with its bill date (AUT-4613)', async () => {
+      const posted = bill({
+        posting_date: new Date('2026-04-01T00:00:00.000Z'),
+      });
+      const { prisma } = prismaWith([posted], ['le-1']);
+
+      const [candidate] = await loadAccountingExportCandidates(
+        prisma,
+        'tenant-1',
+        'le-1',
+        from,
+        to,
+        RULES,
+      );
+
+      expect(candidate).toMatchObject({
+        date: posted.invoice_date.toISOString().slice(0, 10),
+        periodDate: '2026-04-01',
+      });
+      expect(candidate.rows.map((row) => row.postingDate)).toContain(
+        '2026-04-01',
       );
     });
 

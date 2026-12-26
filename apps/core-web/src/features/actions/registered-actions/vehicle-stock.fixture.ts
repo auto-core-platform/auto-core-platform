@@ -6,6 +6,7 @@ import { createVehiclePhotoActions } from '../vehicle-photo-actions'
 import { createPurchaseContractActions } from '../vehicle-purchase-contract-actions'
 import { createVehiclePurchaseAddPriceAction } from '../vehicle-purchase-price-actions'
 import { createVehiclePurchaseReverseAction } from '../vehicle-purchase-reversal-actions'
+import { createVehicleLoanActions } from '../vehicle-loan-actions'
 import { createVehicleSaleFinancingActions } from '../vehicle-sale-financing-actions'
 import { createVehicleSaleLineActions } from '../vehicle-sale-line-actions'
 import { createVehicleSaleReverseAction } from '../vehicle-sale-reversal-actions'
@@ -48,6 +49,7 @@ export const registeredVehicleStockActions = () => [
   ...Object.values(createVehiclePurchaseActions(tVehicleStock)),
   createVehiclePurchaseConfirmTaxAction(tVehicleStock),
   createVehiclePurchaseReverseAction(tVehicleStock, true),
+  ...Object.values(createVehicleLoanActions(tVehicleStock)),
   createVehiclePurchaseAddPriceAction(tVehicleStock),
   ...Object.values(createPurchaseContractActions(tVehicleStock)),
   ...Object.values(createVehicleSaleActions(tVehicleStock)),

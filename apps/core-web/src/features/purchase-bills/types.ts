@@ -59,6 +59,8 @@ export type PurchaseBillSnapshot = {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  /** AUT-4613: chosen posting date; null = default. */
+  postingDate?: string | null
   documentTotal: string
   lines: BillLine[]
   immediate?: boolean

@@ -266,6 +266,30 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
       });
   }
 
+  it('AUT-4601: with a loan, a new value only takes back the seller part', async () => {
+    const draft = await draftWithTradeIn();
+    await put(`/vehicle-purchases/${draft.purchaseId}/loan`, {
+      bank: 'Demo Bank',
+      contract_number: 'LOAN-1',
+      amount: 5000,
+    }).expect(200);
+    const finalized = await post(
+      `/vehicle-sales/${draft.saleId}/finalize`,
+    ).expect(201);
+    const invoiceId = finalized.body.invoice.id as string;
+    expect(await outstanding(invoiceId)).toBe('17000.00');
+    const agree = async (value: number) => {
+      const proposed = await propose(draft.saleId, value).expect(201);
+      await sign(draft.saleId, proposed.body.revaluations[0].id).expect(201);
+      return outstanding(invoiceId);
+    };
+
+    expect(await agree(6800)).toBe('18200.00');
+    // Below the loan nothing is credited any more, also for a further change.
+    expect(await agree(4000)).toBe('20000.00');
+    expect(await agree(3000)).toBe('20000.00');
+  });
+
   it('books 6,800 after the invoice: 1,200 more owed, VAT unchanged, exported once', async () => {
     const sold = await invoiceWithTradeIn({ receive: true });
     expect(await outstanding(sold.invoice.id)).toBe('12000.00');

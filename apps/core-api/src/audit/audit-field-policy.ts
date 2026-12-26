@@ -132,6 +132,13 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     ...TIMESTAMPS,
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],
+  /** AUT-4601: the split and the state of an open loan; bank and contract number stay in the record. */
+  VehiclePurchaseLoan: [
+    'amount',
+    'valid_until',
+    'papers_received_on',
+    ...TIMESTAMPS,
+  ],
   /** AUT-2656: title and mechanic notes are free text; the log keeps state and ordering, the title is read live. */
   WorkshopTask: [
     'status',

@@ -56,3 +56,21 @@ describe('PurchaseBillSummaryCard status after a counter-entry (AUT-2878)', () =
     expect(screen.getByText(label)).toBeInTheDocument()
   })
 })
+
+describe('PurchaseBillSummaryCard posting date (AUT-4613)', () => {
+  it('shows a posting date that differs from the bill date', () => {
+    render(<PurchaseBillSummaryCard invoice={bill({ posting_date: '2099-12-31T00:00:00.000Z' })} />)
+
+    expect(screen.getByText('Buchungsdatum')).toBeInTheDocument()
+    expect(screen.getByText('31.12.2099')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['an old bill without one', null],
+    ['one on the bill date', '2099-12-08T00:00:00.000Z'],
+  ])('shows nothing extra for %s', (_label, posting_date) => {
+    render(<PurchaseBillSummaryCard invoice={bill({ posting_date })} />)
+
+    expect(screen.queryByText('Buchungsdatum')).not.toBeInTheDocument()
+  })
+})

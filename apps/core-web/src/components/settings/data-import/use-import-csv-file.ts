@@ -25,7 +25,7 @@ export function useImportCsvFile(params: {
   entityType: ImportEntityTypeUi
   fields: ImportFieldDefinition[]
 }): { parseCsvFile: (file: File) => Promise<ImportCsvSelection | null> } {
-  const { t } = useTranslation(['settings', 'common'])
+  const { t } = useTranslation(['settings', 'common', 'errors'])
 
   const parseCsvFile = async (file: File): Promise<ImportCsvSelection | null> => {
     try {

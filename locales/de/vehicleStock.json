@@ -211,7 +211,8 @@
         "reserved": "Zuerst die Reservierung aufheben",
         "periodLocked": "Die Periode ist gesperrt",
         "workshopCost": "Werkstattkosten wurden gebucht",
-        "moved": "Das Auto wurde umgebucht"
+        "moved": "Das Auto wurde umgebucht",
+        "bankPaid": "{{bank}} bekam {{amount}} am {{date}}. Zahlung zuerst stornieren."
       }
     },
     "leave": {
@@ -497,6 +498,7 @@
       "confirmLabel": "Ausstellen bestätigen",
       "openNotice": "Warnung: {{label}} „{{title}}“ offen.",
       "loanerReservation": "Warnung: Ersatzwagen für {{name}} ab {{from}} reserviert.",
+      "tradeInBank": "Ablöse an die Bank",
       "financingNotApproved": "Achtung: Die Finanzierung ist nicht genehmigt. Trotzdem fortfahren?",
       "financingNotPaid": "Achtung: Die Bank hat noch nicht bezahlt."
     },
@@ -1078,6 +1080,53 @@
       "loanDetails": "Kreditgeber und Betrag fehlen",
       "keyCount": "Anzahl Schlüssel fehlt",
       "mileage": "Kilometerstand fehlt"
+    }
+  },
+  "loan": {
+    "title": "Offene Finanzierung",
+    "bank": "Bank",
+    "contractNumber": "Vertragsnummer",
+    "amount": "Ablösebetrag (€)",
+    "validUntil": "Gültig bis",
+    "validUntilLine": "Gültig bis {{date}}",
+    "save": "Speichern",
+    "saved": "Finanzierung gespeichert",
+    "amountUnknown": "Betrag offen: keine Auszahlung",
+    "history": "Beträge der Bank",
+    "letterFile": "Schreiben der Bank",
+    "letterSaved": "Schreiben gespeichert",
+    "papersSaved": "Papiere erhalten",
+    "removeTitle": "Finanzierung entfernen?",
+    "removeText": "Die Aufteilung entfällt.",
+    "keep": "Behalten",
+    "removed": "Finanzierung entfernt",
+    "loadFailed": "Finanzierung konnte nicht geladen werden",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "papersMissing": "Fahrzeugpapiere noch bei der Bank.",
+    "split": {
+      "title": "Aufteilung",
+      "bank": "An die Bank",
+      "customer": "Anteil Kunde",
+      "owes": "Kunde schuldet"
+    },
+    "state": {
+      "LETTER_REQUESTED": "Schreiben angefordert",
+      "AMOUNT_KNOWN": "Betrag bekannt",
+      "PAID": "Bank bezahlt",
+      "PAPERS_RECEIVED": "Papiere erhalten"
+    },
+    "reason": {
+      "bank": "Bank eingeben",
+      "contractNumber": "Vertragsnummer eingeben",
+      "amount": "Gültigen Betrag eingeben",
+      "amountRequired": "Betrag eingeben"
+    },
+    "actions": {
+      "record": "Finanzierung erfassen",
+      "remove": "Finanzierung entfernen",
+      "papers": "Papiere erhalten",
+      "uploadLetter": "Schreiben hochladen",
+      "openLetter": "Schreiben öffnen"
     }
   },
   "orders": {

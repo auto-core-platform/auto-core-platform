@@ -39,6 +39,12 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).not.toContain(deVehicleStock.sale.confirm.handoverOtherMonth)
   })
 
+  it('lists what goes to the bank of the trade-in car (AUT-4601)', () => {
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, tradeInBank: '3000.00' })
+    expect(text).toContain(deVehicleStock.sale.confirm.tradeInBank)
+    expect(text).toContain('3.000,00')
+  })
+
   it('warns about a missing handover date and first registration', () => {
     const text = buildVehicleSaleConfirmSummary(t, {
       ...complete,

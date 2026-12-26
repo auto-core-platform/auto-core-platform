@@ -211,7 +211,8 @@
         "reserved": "Release the reservation first",
         "periodLocked": "The period is locked",
         "workshopCost": "Workshop costs were booked",
-        "moved": "The car was moved"
+        "moved": "The car was moved",
+        "bankPaid": "{{bank}} got {{amount}} on {{date}}. Cancel that payment first."
       }
     },
     "leave": {
@@ -497,6 +498,7 @@
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open.",
       "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}.",
+      "tradeInBank": "Loan paid to the bank",
       "financingNotApproved": "Warning: the financing is not approved. Continue anyway?",
       "financingNotPaid": "Warning: the bank has not paid yet."
     },
@@ -1078,6 +1080,53 @@
       "loanDetails": "Lender and amount are missing",
       "keyCount": "Number of keys is missing",
       "mileage": "Mileage is missing"
+    }
+  },
+  "loan": {
+    "title": "Open financing",
+    "bank": "Bank",
+    "contractNumber": "Contract number",
+    "amount": "Payoff amount (€)",
+    "validUntil": "Valid until",
+    "validUntilLine": "Valid until {{date}}",
+    "save": "Save",
+    "saved": "Financing saved",
+    "amountUnknown": "Amount open: no payout",
+    "history": "Amounts from the bank",
+    "letterFile": "Letter from the bank",
+    "letterSaved": "Letter saved",
+    "papersSaved": "Papers received",
+    "removeTitle": "Remove financing?",
+    "removeText": "The split is removed.",
+    "keep": "Keep",
+    "removed": "Financing removed",
+    "loadFailed": "Financing could not be loaded",
+    "saveFailed": "Saving failed",
+    "papersMissing": "The bank still holds the car papers.",
+    "split": {
+      "title": "Split",
+      "bank": "To the bank",
+      "customer": "Customer part",
+      "owes": "Customer owes"
+    },
+    "state": {
+      "LETTER_REQUESTED": "Letter requested",
+      "AMOUNT_KNOWN": "Amount known",
+      "PAID": "Bank paid",
+      "PAPERS_RECEIVED": "Papers received"
+    },
+    "reason": {
+      "bank": "Enter the bank",
+      "contractNumber": "Enter the contract number",
+      "amount": "Enter a valid amount",
+      "amountRequired": "Enter the amount"
+    },
+    "actions": {
+      "record": "Record financing",
+      "remove": "Remove financing",
+      "papers": "Papers received",
+      "uploadLetter": "Upload letter",
+      "openLetter": "Open letter"
     }
   },
   "orders": {

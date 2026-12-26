@@ -224,6 +224,12 @@ export class PlannerBookingDto {
   customerNotInformed?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'True while the customer has the car although the order stays open (AUT-4621); absent otherwise.',
+  })
+  carWithCustomer?: boolean;
+
+  @ApiPropertyOptional({
     type: String,
     description:
       'Reason for the visit as reported on the order; absent when empty.',
@@ -271,6 +277,12 @@ export class PlannerUnassignedOrderDto {
 
   @ApiPropertyOptional({ type: PlannerVehicleDto, nullable: true })
   vehicle!: PlannerVehicleDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'True while the customer has the car although the order stays open (AUT-4621); absent otherwise.',
+  })
+  carWithCustomer?: boolean;
 }
 
 export class PlannerGridResponseDto {

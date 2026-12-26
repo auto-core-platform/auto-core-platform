@@ -11,6 +11,7 @@ import type { AccountingExportAllocationRules } from './accounting-export-alloca
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import { billsPostedIn } from '../../purchase/purchase-posting-date.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -43,6 +44,8 @@ export type ExportPurchaseInvoice = {
   id: string;
   vendor_invoice_number: string;
   invoice_date: Date;
+  /** AUT-4613; absent or null = the bill date. */
+  posting_date?: Date | null;
   total_amount: Prisma.Decimal;
   legal_entity_id: string | null;
   vendor: { id: string; name: string; account_number: string | null };
@@ -105,12 +108,14 @@ export async function loadOwnedPurchaseInvoices(
       where: {
         tenant_id: tenantId,
         status: { in: EXPORTABLE_STATUSES },
-        invoice_date: buildExportDocumentDateFilter(dateFrom, dateTo),
+        // AUT-4613: the posting date decides which run holds the bill.
+        ...billsPostedIn(buildExportDocumentDateFilter(dateFrom, dateTo)),
       },
       select: {
         id: true,
         vendor_invoice_number: true,
         invoice_date: true,
+        posting_date: true,
         total_amount: true,
         legal_entity_id: true,
         vendor: { select: { id: true, name: true, account_number: true } },
@@ -352,6 +357,20 @@ function assumesExportTaxRate(
   );
 }
 
+/** AUT-4613: the posting day of the candidate and its rows, only when it is not the document date. */
+function withPostingDate(
+  candidate: AccountingExportCandidate,
+  postingDate: Date | null | undefined,
+): AccountingExportCandidate {
+  const day = postingDate?.toISOString().slice(0, 10);
+  if (!day || day === candidate.date) return candidate;
+  return {
+    ...candidate,
+    periodDate: day,
+    rows: candidate.rows.map((row) => ({ ...row, postingDate: day })),
+  };
+}
+
 /**
  * Blockers of one incoming bill. A bill the profile cannot carry is shown as
  * blocked with its reason, never left out silently (AUT-2430).
@@ -519,7 +538,7 @@ export function buildPurchaseInvoiceCandidate(
     );
   }
   const date = invoice.invoice_date.toISOString().slice(0, 10);
-  return {
+  const candidate: AccountingExportCandidate = {
     id: invoice.id,
     kind: 'PURCHASE_INVOICE',
     number: invoice.vendor_invoice_number,
@@ -554,6 +573,7 @@ export function buildPurchaseInvoiceCandidate(
     // Incoming bills reduce what the company earns; shown as a credit like credit notes.
     grossTotal: invoice.total_amount.neg().toFixed(2),
   };
+  return withPostingDate(candidate, invoice.posting_date);
 }
 
 /** Bills of one legal entity, plus bills without a legal entity: those are listed as blocked, never dropped (AUT-2882). */

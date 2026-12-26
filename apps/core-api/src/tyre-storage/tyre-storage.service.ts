@@ -18,6 +18,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import {
   assertTyreStorageEvent,
   assertTyreStorageRead,
+  assertTyreSettingsWrite,
   assertTyreStorageWrite,
   canSeeTyreStorageFee,
 } from './tyre-storage-access.js';
@@ -186,7 +187,7 @@ export class TyreStorageService {
   async updateSettings(
     dto: UpdateTyreStorageSettingsDto,
   ): Promise<TyreStorageSettingsResponseDto> {
-    assertTyreStorageWrite(this.tenantContext);
+    assertTyreSettingsWrite(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     this.assertValidSwapCalendar(dto);
     let overrides;

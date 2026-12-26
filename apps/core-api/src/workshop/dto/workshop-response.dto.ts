@@ -184,6 +184,22 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   vehicle_handed_over_at?: string | Date | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description: 'Set while the customer has the car (AUT-4621).',
+  })
+  car_with_customer_since?: string | Date | null;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: 'The car has left with the customer at least once (AUT-4621).',
+  })
+  has_car_visits?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   vehicle_handed_over_by?: string | null;
 
@@ -382,4 +398,12 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'Ready-for-pickup email state when the order is COMPLETED (AUT-357). Null while the job is still open.',
   })
   ready_email_notice?: WorkshopReadyEmailNoticeDto | null;
+
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only.',
+  })
+  block_exception_customer_ids?: string[];
 }

@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { draftPurchase, mockPurchaseBase } from './utils/vehicle-purchase-mocks';
+import { draftPurchase, mockPurchaseBase, NO_LOAN } from './utils/vehicle-purchase-mocks';
 import { mockNoEmployees } from './utils/mock-employees';
 import { trackErrors, type ExpectedApiError } from './utils/track-errors';
 import { createMockListResponse } from './utils/mock-factories';
@@ -130,6 +130,9 @@ async function openSale(page: Page, { refuse = false, tradeIn = false } = {}) {
     stored = { ...stored, sale_price };
     return fulfill(route, stored);
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-purchases/${storedTradeIn.id}/loan`), (route) =>
+    fulfill(route, NO_LOAN),
+  )
   // AUT-4602: the handover card of a sale with a trade-in; not part of leaving the page.
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in-value`), (route) =>
     fulfill(route, { sale_status: 'DRAFT', blocked_code: null, invoice_number: null, open_amount: null, trade_in: null, revaluations: [] }),

@@ -85,5 +85,12 @@ describe('trade-in value rules (AUT-4602)', () => {
       remainder: '-200.00',
     });
     expect(loanSplit({ ...loan, loan_open: false }, money(6800))).toBeNull();
+    // AUT-4601: the recorded financing wins over what the seller declared.
+    expect(
+      loanSplit(
+        { ...loan, loan: { bank: 'Testbank', amount: money(5000) } },
+        money(6800),
+      ),
+    ).toMatchObject({ bank: 'Testbank', to_bank: '5000.00' });
   });
 });

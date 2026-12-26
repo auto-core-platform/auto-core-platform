@@ -42,6 +42,8 @@ describe('planner-drag-reschedule', () => {
     expect(isPlannerDragReschedulable(booking)).toBe(true)
     expect(isPlannerDragReschedulable({ ...booking, status: 'INTAKE' })).toBe(true)
     expect(isPlannerDragReschedulable({ ...booking, status: 'IN_PROGRESS' })).toBe(false)
+    // AUT-4621: the next visit of a car that is away can be moved.
+    expect(isPlannerDragReschedulable({ ...booking, status: 'IN_PROGRESS', carWithCustomer: true })).toBe(true)
   })
 
   it('builds day-slot reschedule payload', () => {
