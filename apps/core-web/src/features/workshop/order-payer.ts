@@ -21,7 +21,7 @@ export function buildPayerOptions(proposal: PayerProposal, customerId: string): 
     const self = payer.customer_id === customerId
     const id = self ? null : payer.customer_id
     if (options.some((option) => option.id === id)) return
-    options.push({ id, name: self ? null : payer.name, source, missing: self ? [] : payer.missing_fields })
+    options.push({ id, name: self ? null : payer.name, source, missing: payer.missing_fields })
   }
   add(proposal.vehicle_payer, 'VEHICLE')
   add(proposal.customer_default, 'CUSTOMER_DEFAULT')

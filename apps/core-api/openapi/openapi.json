@@ -70695,7 +70695,7 @@
               "CUSTOMER_DEFAULT",
               "CUSTOMER"
             ],
-            "description": "Only in the answer to a create: where the payer came from."
+            "description": "Only in the answer to a create: where the payer came from. Absent when a taken-over appointment keeps its payer."
           },
           "vehicle_id": {
             "type": "string"

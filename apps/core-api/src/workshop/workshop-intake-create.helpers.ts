@@ -339,6 +339,8 @@ export async function executeCreateWorkshopOrder(
 
   await assertNoPickerlOrderAtOtherSite(services, tenantId, siteId, dto);
 
+  // A take-over keeps the payer of the appointment unless the request names one.
+  let tookOver = false;
   try {
     const traceId = services.requestContext.getTraceId();
     const positionPlan = services.positionPlan;
@@ -356,16 +358,17 @@ export async function executeCreateWorkshopOrder(
         domainEventStore: services.domainEventStore,
         traceId,
         billToCustomerId: payer.billToCustomerId,
-        afterPromoteScheduledOrder: positionPlan
-          ? async (client, orderId) => {
-              await positionPlan.fulfillDeferredReservationsOnIntake(
-                client,
-                tenantId,
-                siteId,
-                orderId,
-              );
-            }
-          : undefined,
+        takeOverBillToCustomerId:
+          payer.source === 'EXPLICIT' ? payer.billToCustomerId : undefined,
+        afterPromoteScheduledOrder: async (client, orderId) => {
+          tookOver = true;
+          await positionPlan?.fulfillDeferredReservationsOnIntake(
+            client,
+            tenantId,
+            siteId,
+            orderId,
+          );
+        },
       });
 
       await recordBlockedOrderOverride(
@@ -376,7 +379,9 @@ export async function executeCreateWorkshopOrder(
         created.id,
         tx,
       );
-      return { ...created, bill_to_source: payer.source };
+      return tookOver && payer.source !== 'EXPLICIT'
+        ? created
+        : { ...created, bill_to_source: payer.source };
     });
   } catch (error) {
     const duplicate = await findPickerlDuplicateAfterConflict(

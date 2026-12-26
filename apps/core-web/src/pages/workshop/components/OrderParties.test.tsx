@@ -50,6 +50,15 @@ describe('order parties (AUT-638)', () => {
     )
   })
 
+  it('WHEN the ordering company pays and lacks the UID THEN the order says so (AUT-4623)', () => {
+    const company = { ...LEASING, id: 'cust-1', address_street: 'Teststraße 1', address_zip: '1010', address_city: 'Wien' }
+    render(<OrderBillToField order={order({ customer: company })} />)
+
+    expect(screen.getByTestId('payer-missing')).toHaveTextContent(
+      deWorkshop.payer.missing.replace('{{fields}}', deWorkshop.payer.missingVatId),
+    )
+  })
+
   beforeEach(async () => {
     vi.clearAllMocks()
     i18n.addResourceBundle('en', 'workshop', enWorkshop, true, true)

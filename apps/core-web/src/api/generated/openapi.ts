@@ -22328,7 +22328,7 @@ export interface components {
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             /**
-             * @description Only in the answer to a create: where the payer came from.
+             * @description Only in the answer to a create: where the payer came from. Absent when a taken-over appointment keeps its payer.
              * @enum {string}
              */
             bill_to_source?: "EXPLICIT" | "VEHICLE" | "CUSTOMER_DEFAULT" | "CUSTOMER";

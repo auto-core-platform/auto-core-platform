@@ -201,6 +201,44 @@ describe('Payer stored on the car (AUT-4623, e2e)', () => {
     });
   });
 
+  it('keeps or replaces the payer of an appointment taken over at reception', async () => {
+    const leasing = await createCustomer('Appointment Leasing');
+    const driver = await createCustomer('Appointment Driver');
+    const car = await createVehicle(driver);
+    await storePayer(car, leasing, 'LEASING');
+    const startAt = new Date(Date.now() + 3_600_000);
+    const book = () =>
+      createOrder(driver, car, {
+        status: 'SCHEDULED',
+        scheduledStartAt: startAt.toISOString(),
+        scheduledEndAt: new Date(startAt.getTime() + 3_600_000).toISOString(),
+        billToCustomerId: null,
+      });
+
+    const kept = await book();
+    const takenOver = await createOrder(driver, car, {
+      scheduledOrderId: kept.id,
+    });
+    expect(takenOver).toMatchObject({
+      id: kept.id,
+      bill_to_customer_id: null,
+    });
+    expect(takenOver).not.toHaveProperty('bill_to_source');
+    await closeOrder(kept.id);
+
+    const replaced = await book();
+    expect(
+      await createOrder(driver, car, {
+        scheduledOrderId: replaced.id,
+        billToCustomerId: leasing,
+      }),
+    ).toMatchObject({
+      id: replaced.id,
+      bill_to_customer_id: leasing,
+      bill_to_source: 'EXPLICIT',
+    });
+  });
+
   it('does not use a lease that ended yesterday and names it', async () => {
     const leasing = await createCustomer('Ended Leasing');
     const driver = await createCustomer('Ended Driver');

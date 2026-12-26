@@ -132,9 +132,10 @@ export function OrderBillToField({ order }: { order: WorkshopOrder }) {
           <div className='text-muted-foreground'>{t('orderParties.billTo')}</div>
           <div className='font-medium' data-testid='order-bill-to-value'>{billTo.name}</div>
           <BillToBlockedWarning order={order} />
-          <PayerMissingHint missing={payerMissingFields(order.bill_to_customer)} />
         </>
       )}
+      {/* AUT-4623: without a separate payer the ordering customer pays. */}
+      <PayerMissingHint missing={payerMissingFields(order.bill_to_customer_id ? order.bill_to_customer : order.customer)} />
       {editable && (
         <RegistryActionButton
           action={editAction}

@@ -40,6 +40,7 @@ import {
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
+import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -55,6 +56,8 @@ export interface ExecuteCreateOrderParams {
   domainEventStore: DomainEventStoreService;
   traceId?: string;
   billToCustomerId?: string | null;
+  /** AUT-4623: a payer named with a take-over; already checked against the tenant. */
+  takeOverBillToCustomerId?: string | null;
   afterPromoteScheduledOrder?: (
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -112,12 +115,30 @@ export function intakeCommitmentData(dto: CreateWorkshopOrderDto) {
   };
 }
 
+/** Like a payer change on the order: a new payer has given none of the old approval (AUT-4588). */
+async function changeTakenOverPayer(
+  tx: Prisma.TransactionClient,
+  where: { id: string; tenant_id: string; site_id: string },
+  billToCustomerId: string | null,
+): Promise<void> {
+  const stored = await tx.workshopOrder.findFirst({
+    where,
+    select: { bill_to_customer_id: true },
+  });
+  if (stored?.bill_to_customer_id === billToCustomerId) return;
+  await tx.workshopOrder.updateMany({
+    where,
+    data: payerUpdateData({ billToCustomerId }),
+  });
+}
+
 export async function tryPromoteScheduledOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
   dto: CreateWorkshopOrderDto,
   domainEventStore: DomainEventStoreService,
+  billToCustomerId?: string | null,
 ): Promise<WorkshopOrderWithRelations | null> {
   const target = await resolveScheduledOrderTarget(tx, tenantId, siteId, dto);
   if (!target) {
@@ -160,6 +181,14 @@ export async function tryPromoteScheduledOrder(
       throw vehicleHasActiveOrderConflict(live);
     }
     return null;
+  }
+
+  if (billToCustomerId !== undefined) {
+    await changeTakenOverPayer(
+      tx,
+      { id: target.id, tenant_id: tenantId, site_id: siteId },
+      billToCustomerId,
+    );
   }
 
   await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
@@ -398,6 +427,7 @@ export async function executeCreateOrder(
     domainEventStore,
     traceId,
     billToCustomerId,
+    takeOverBillToCustomerId,
     afterPromoteScheduledOrder,
   } = params;
 
@@ -417,6 +447,7 @@ export async function executeCreateOrder(
       siteId,
       dto,
       domainEventStore,
+      takeOverBillToCustomerId,
     );
     if (promoted) {
       await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);

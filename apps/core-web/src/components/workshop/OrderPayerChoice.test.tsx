@@ -140,6 +140,16 @@ describe('OrderPayerChoice (AUT-4623)', () => {
     )
   })
 
+  it('WHEN the paying company is the ordering customer THEN its missing data is still named', () => {
+    renderWith({
+      ...WITH_LEASING,
+      proposed_customer_id: 'driver',
+      vehicle_payer: { customer_id: 'driver', name: 'Fleet GmbH', missing_fields: ['vat_id'], role: 'BILL_TO' },
+    })
+
+    expect(screen.getByTestId('payer-missing')).toHaveTextContent(copy.missing.replace('{{fields}}', copy.missingVatId))
+  })
+
   it('WHEN the car has no payer THEN nothing is added to the screen', () => {
     const { container } = renderWith({
       proposed_customer_id: 'fleet',

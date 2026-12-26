@@ -150,7 +150,8 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({
     enum: PAYER_SOURCES,
     required: false,
-    description: 'Only in the answer to a create: where the payer came from.',
+    description:
+      'Only in the answer to a create: where the payer came from. Absent when a taken-over appointment keeps its payer.',
   })
   bill_to_source?: PayerSource;
 
