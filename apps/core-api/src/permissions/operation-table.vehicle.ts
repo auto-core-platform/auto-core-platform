@@ -441,6 +441,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'VehiclePayableController.payBank': op(
+    'purchase.invoice.pay',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'VehiclePayableController.cancelPayment': op(
     'purchase.invoice.pay',
     ADMINS_ACCOUNTING,
@@ -456,6 +462,43 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   'VehiclePayableController.downloadContract': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  // AUT-4601: open financing; rights follow the purchase, paying the bank is a payment.
+  'VehicleLoanController.view': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleLoanController.downloadLetter': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleLoanController.save': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehicleLoanController.remove': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehicleLoanController.papers': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleLoanController.uploadLetter': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
     'site',
     ['document_site'],
   ),

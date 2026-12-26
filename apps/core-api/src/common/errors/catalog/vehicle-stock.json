@@ -489,5 +489,70 @@
     "en": "A reason is required for an exemption.",
     "de": "Für eine Befreiung ist eine Begründung erforderlich.",
     "public": true
+  },
+  "VEHICLE_PAYABLE_LOAN_AMOUNT_UNKNOWN": {
+    "en": "The bank has not named the loan amount yet.",
+    "de": "Die Bank hat den Ablösebetrag noch nicht genannt.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_LOAN_NOT_RECORDED": {
+    "en": "Record the open financing with its amount first.",
+    "de": "Erfassen Sie zuerst die offene Finanzierung mit Betrag.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_BANK_ALREADY_PAID": {
+    "en": "The bank is already paid.",
+    "de": "Die Bank ist bereits bezahlt.",
+    "public": true
+  },
+  "VEHICLE_LOAN_ALREADY_PAID": {
+    "en": "The bank is already paid. Cancel that payment first.",
+    "de": "Die Bank ist bereits bezahlt. Stornieren Sie zuerst diese Zahlung.",
+    "public": true
+  },
+  "VEHICLE_LOAN_AMOUNT_REQUIRED": {
+    "en": "The amount is known and cannot be removed.",
+    "de": "Der Betrag ist bekannt und kann nicht entfernt werden.",
+    "public": true
+  },
+  "VEHICLE_LOAN_SELLER_OVERPAID": {
+    "en": "The seller was already paid more than their part.",
+    "de": "Der Verkäufer hat bereits mehr als seinen Anteil erhalten.",
+    "public": true
+  },
+  "VEHICLE_LOAN_PURCHASE_CANCELLED": {
+    "en": "The purchase is cancelled.",
+    "de": "Der Ankauf ist storniert.",
+    "public": true
+  },
+  "VEHICLE_LOAN_NOT_PAID": {
+    "en": "Pay the bank first; the papers follow.",
+    "de": "Zuerst die Bank bezahlen, dann kommen die Papiere.",
+    "public": true
+  },
+  "VEHICLE_LOAN_DATE_INVALID": {
+    "en": "The date must not be in the future.",
+    "de": "Das Datum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_LOAN_MISSING": {
+    "en": "Record the open financing first.",
+    "de": "Erfassen Sie zuerst die offene Finanzierung.",
+    "public": true
+  },
+  "VEHICLE_SALE_TRADE_IN_LOAN_AMOUNT_UNKNOWN": {
+    "en": "The loan amount of the trade-in car is not known yet.",
+    "de": "Der Ablösebetrag des Eintauschfahrzeugs ist noch nicht bekannt.",
+    "public": true
+  },
+  "VEHICLE_PURCHASE_REVERSAL_BANK_PAID": {
+    "en": "{{bank}} was paid {{amount}} on {{paidOn}}. Get it back and cancel that payment first.",
+    "de": "{{bank}} hat am {{paidOn}} {{amount}} erhalten. Zuerst zurückholen und die Zahlung stornieren.",
+    "public": true,
+    "params": [
+      "bank",
+      "amount",
+      "paidOn"
+    ]
   }
 }

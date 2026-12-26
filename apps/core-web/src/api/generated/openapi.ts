@@ -6429,6 +6429,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-purchase-payables/{id}/loan/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the payment to the bank; ACP moves no money (AUT-4601) */
+        post: operations["VehiclePayableController_payBank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
         parameters: {
             query?: never;
@@ -6455,6 +6472,55 @@ export interface paths {
         get: operations["VehiclePayableController_downloadContract"];
         put?: never;
         post: operations["VehiclePayableController_uploadContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/loan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open financing of the car (AUT-4601) */
+        get: operations["VehicleLoanController_view"];
+        put: operations["VehicleLoanController_save"];
+        post?: never;
+        delete: operations["VehicleLoanController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/loan/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleLoanController_papers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/loan/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleLoanController_downloadLetter"];
+        put?: never;
+        post: operations["VehicleLoanController_uploadLetter"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23222,13 +23288,22 @@ export interface components {
             /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
             confirm_stock_data_overwrite?: boolean;
         };
+        VehicleBankPaymentDto: {
+            bank: string;
+            /** @description Decimal string */
+            amount: string;
+            /** Format: date */
+            paidOn: string;
+        };
         VehiclePurchaseReversalStatusDto: {
             purchaseId: string;
             /** @enum {string} */
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | null;
+            /** @description Only when the bank was paid: that payment (AUT-4601) */
+            bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
             /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
             plateNotRestored?: string;
         };
@@ -23295,6 +23370,8 @@ export interface components {
             paid_amount: string;
             /** @description Decimal string */
             open_amount: string;
+            /** @description Decimal string: the part of the open amount owed to the seller (AUT-4601) */
+            seller_open_amount: string;
             /** @description Decimal string: paid on a cancelled purchase, to get back */
             refund_amount: string;
             /** Format: date */
@@ -23329,6 +23406,8 @@ export interface components {
             receipt_number: string | null;
             invoice_number: string | null;
             note: string | null;
+            /** @description Paid to the bank that financed the car */
+            to_bank: boolean;
             cancelled: boolean;
             cancel_reason: string | null;
         };
@@ -23339,9 +23418,22 @@ export interface components {
             outstanding: string;
         };
         VehiclePayableLoanDto: {
+            /** @description False: only declared in the contract */
+            recorded: boolean;
             bank: string | null;
+            contract_number: string | null;
+            /** Format: date */
+            valid_until: string | null;
             /** @description Decimal string */
             amount: string | null;
+            /** @description Decimal string: the seller part */
+            customer_share: string;
+            /** @description Decimal string: owed by the seller */
+            customer_owes: string;
+            /** Format: date */
+            bank_paid_on: string | null;
+            /** Format: date */
+            papers_received_on: string | null;
         };
         VehiclePayableDetailDto: {
             id: string;
@@ -23355,6 +23447,8 @@ export interface components {
             paid_amount: string;
             /** @description Decimal string */
             open_amount: string;
+            /** @description Decimal string: the part of the open amount owed to the seller (AUT-4601) */
+            seller_open_amount: string;
             /** @description Decimal string: paid on a cancelled purchase, to get back */
             refund_amount: string;
             /** Format: date */
@@ -23369,7 +23463,7 @@ export interface components {
             offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
             methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
             contract: components["schemas"]["VehiclePayableContractDto"] | null;
-            /** @description Loan on the car that the seller declared as open */
+            /** @description Open financing on the car (AUT-4601) */
             open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };
         RecordVehiclePayablePaymentDto: {
@@ -23384,8 +23478,70 @@ export interface components {
             invoiceId?: string;
             note?: string;
         };
+        PayVehicleLoanDto: {
+            /** @description Calendar day YYYY-MM-DD */
+            paidAt: string;
+        };
         CancelVehiclePayablePaymentDto: {
             reason: string;
+        };
+        VehicleLoanAmountDto: {
+            /** @description Decimal string */
+            amount: string;
+            /** Format: date */
+            valid_until: string | null;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        VehicleLoanRecordDto: {
+            bank: string;
+            contract_number: string;
+            /** @description Decimal string */
+            amount: string | null;
+            /** Format: date */
+            valid_until: string | null;
+            letter_filename: string | null;
+            /** Format: date */
+            papers_received_on: string | null;
+            amounts: components["schemas"]["VehicleLoanAmountDto"][];
+        };
+        VehicleLoanDeclaredDto: {
+            bank: string | null;
+            /** @description Decimal string */
+            amount: string | null;
+        };
+        VehicleLoanSplitDto: {
+            /** @description Decimal string */
+            bank_amount: string | null;
+            /** @description Decimal string: the seller part */
+            customer_share: string;
+            /** @description Decimal string: owed by the seller */
+            customer_owes: string;
+        };
+        VehicleLoanViewDto: {
+            /** @description Decimal string: purchase price */
+            value: string;
+            record: components["schemas"]["VehicleLoanRecordDto"] | null;
+            /** @description What the seller declared in the contract */
+            declared: components["schemas"]["VehicleLoanDeclaredDto"] | null;
+            split: components["schemas"]["VehicleLoanSplitDto"] | null;
+            /** @enum {string|null} */
+            state: "LETTER_REQUESTED" | "AMOUNT_KNOWN" | "PAID" | "PAPERS_RECEIVED" | null;
+            /** Format: date */
+            bank_paid_on: string | null;
+            cancelled: boolean;
+        };
+        SaveVehicleLoanDto: {
+            bank: string;
+            contract_number: string;
+            /** @description Missing while the letter is requested */
+            amount?: number;
+            /** @description Calendar day YYYY-MM-DD */
+            valid_until?: string;
+        };
+        ReceiveVehiclePapersDto: {
+            /** @description Calendar day YYYY-MM-DD */
+            receivedOn: string;
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -23490,7 +23646,9 @@ export interface components {
         VehicleSaleTradeInReturnDto: {
             vehicleLabel: string;
             /** @enum {string|null} */
-            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            /** @description Only when the bank was paid: that payment (AUT-4601) */
+            bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
         };
         VehicleSaleReversalStatusDto: {
             saleId: string;
@@ -44029,6 +44187,31 @@ export interface operations {
             };
         };
     };
+    VehiclePayableController_payBank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayVehicleLoanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
     VehiclePayableController_cancelPayment: {
         parameters: {
             query?: never;
@@ -44104,6 +44287,152 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleLoanController_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVehicleLoanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_papers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePapersDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_downloadLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    VehicleLoanController_uploadLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
             };
         };
     };

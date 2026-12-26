@@ -1,4 +1,5 @@
 import { VehicleSaleStatus } from '@prisma/client';
+import { splitLoan } from '../loan/vehicle-loan.split.js';
 import { summarizePayable } from './vehicle-payable.helpers.js';
 import type { PayablePurchase } from './vehicle-payable.queries.js';
 
@@ -29,6 +30,7 @@ export function toPayableRow(
     amount: purchase.purchase_price.toFixed(2),
     paid_amount: summary.paid.toFixed(2),
     open_amount: summary.open.toFixed(2),
+    seller_open_amount: summary.sellerOpen.toFixed(2),
     refund_amount: summary.refundDue.toFixed(2),
     due_date: purchase.payable_due_date.toISOString().slice(0, 10),
     status: summary.status,
@@ -47,16 +49,37 @@ export function toPayablePayments(purchase: PayablePurchase) {
     receipt_number: payment.receipt_number,
     invoice_number: payment.invoice_payment?.invoice.invoice_number ?? null,
     note: payment.note,
+    to_bank: payment.to_bank,
     cancelled: Boolean(payment.cancelled_at),
     cancel_reason: payment.cancel_reason,
   }));
 }
 
-/** The open loan the seller declared: accounting settles it before paying out (AUT-4509). */
+const isoDay = (date: Date | null | undefined) =>
+  date?.toISOString().slice(0, 10) ?? null;
+
+/**
+ * The open financing of the car: how the debt splits between bank and seller (AUT-4509, AUT-4601).
+ * A declared loan is shown even while bank or amount are still missing.
+ */
 export function toPayableLoan(purchase: PayablePurchase) {
-  const { loan_open: open, loan_bank: bank, loan_amount: amount } = purchase;
-  // A declared loan is shown even while bank or amount are still missing.
-  return open ? { bank, amount: amount?.toFixed(2) ?? null } : null;
+  const split = splitLoan(purchase.purchase_price, purchase);
+  if (!split) return null;
+  const { loan } = purchase;
+  const bankPayment = purchase.payments.find(
+    (payment) => payment.to_bank && !payment.cancelled_at,
+  );
+  return {
+    recorded: Boolean(loan),
+    bank: loan?.bank ?? purchase.loan_bank,
+    contract_number: loan?.contract_number ?? null,
+    valid_until: isoDay(loan?.valid_until),
+    amount: split.bankAmount?.toFixed(2) ?? null,
+    customer_share: split.customerShare.toFixed(2),
+    customer_owes: split.customerOwes.toFixed(2),
+    bank_paid_on: isoDay(bankPayment?.paid_at),
+    papers_received_on: isoDay(loan?.papers_received_on),
+  };
 }
 
 export function toPayableContract(

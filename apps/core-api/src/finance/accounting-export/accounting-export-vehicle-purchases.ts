@@ -52,6 +52,11 @@ const PURCHASE_SELECT = {
   customer: {
     select: { first_name: true, last_name: true, company_name: true },
   },
+  loan: { select: { amount: true } },
+  trade_in_sales: {
+    where: { status: { in: ['INVOICED', 'REVERSED'] } },
+    select: { invoice: { select: { snapshot: true } } },
+  },
 } satisfies Prisma.VehiclePurchaseSelect;
 
 export type ExportVehiclePurchase = Prisma.VehiclePurchaseGetPayload<{
@@ -154,8 +159,53 @@ function sellerAccountIssue(purchase: ExportVehiclePurchase): {
 }
 
 /**
- * RZL and BMD book no trade-in sale, so its car is entered by hand with it. With one account for both,
- * the sale invoice has already debited the stock account.
+ * AUT-4601: the part of a financed trade-in that goes to the bank, which the sale invoice does not book.
+ * The frozen offset of the invoice decides once there is one; until then the loan itself.
+ */
+function bankShare(purchase: ExportVehiclePurchase): Prisma.Decimal {
+  const price = purchase.purchase_price;
+  if (!purchase.loan) return new Prisma.Decimal(0);
+  const snapshot = purchase.trade_in_sales?.[0]?.invoice?.snapshot as
+    { in_kind_offset?: { amount: string } } | null | undefined;
+  return snapshot
+    ? price.minus(snapshot.in_kind_offset?.amount ?? 0)
+    : Prisma.Decimal.min(purchase.loan.amount ?? 0, price);
+}
+
+/** With one account for trade-ins and stock, the sale invoice has already debited the stock account. */
+function bookedByTheSale(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): boolean {
+  const taxed =
+    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
+  return (
+    isTradeIn(purchase) &&
+    !taxed &&
+    Boolean(rules.vehiclePurchaseStockAccount) &&
+    rules.marginScheme.tradeInAccount === rules.vehiclePurchaseStockAccount
+  );
+}
+
+/**
+ * Then only the bank share is missing on the stock account. It is owed like a private purchase, so it
+ * is booked against the account of private sellers, where the payment to the bank clears it.
+ */
+function toBookable(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): ExportVehiclePurchase {
+  if (!bookedByTheSale(purchase, rules)) return purchase;
+  return {
+    ...purchase,
+    acquisition_kind: 'DIRECT',
+    purchase_price: bankShare(purchase),
+    vendor: null,
+  };
+}
+
+/**
+ * RZL and BMD book no trade-in sale, so its car is entered by hand with it.
  */
 function booksPurchase(
   purchase: ExportVehiclePurchase,
@@ -163,13 +213,7 @@ function booksPurchase(
 ): boolean {
   if (!isTradeIn(purchase)) return true;
   if (!rules.marginScheme.switchable) return false;
-  const taxed =
-    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
-  return (
-    taxed ||
-    !rules.vehiclePurchaseStockAccount ||
-    rules.marginScheme.tradeInAccount !== rules.vehiclePurchaseStockAccount
-  );
+  return !bookedByTheSale(purchase, rules) || bankShare(purchase).gt(0);
 }
 
 const POLARITY_REVERSED = { S: 'H', H: 'S' } as const;
@@ -326,9 +370,10 @@ export function buildVehiclePurchaseCandidate(
   );
   const taxed =
     purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
+  const bookable = toBookable(purchase, rules);
   const candidate = taxed
-    ? taxedPurchaseCandidate(purchase, date, rules)
-    : untaxedPurchaseCandidate(purchase, date, rules);
+    ? taxedPurchaseCandidate(bookable, date, rules)
+    : untaxedPurchaseCandidate(bookable, date, rules);
   return isReversal ? asReversal(candidate) : candidate;
 }
 

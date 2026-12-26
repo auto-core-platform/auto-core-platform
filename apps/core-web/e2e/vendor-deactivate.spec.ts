@@ -4,7 +4,7 @@ import { DE_FINANCE } from './helpers/de-finance'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import { collectFlowErrors } from './helpers/flow-errors'
 import { deVehicleStock } from '../src/test/de-vehicleStock'
-import { draftPurchase } from './utils/vehicle-purchase-mocks'
+import { draftPurchase, NO_LOAN } from './utils/vehicle-purchase-mocks'
 import { mockVendorDetailApi } from './utils/vendor-detail-mocks'
 import { createMockListResponse, createMockVendor } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
@@ -164,6 +164,7 @@ for (const width of [1280, 375]) {
       rows[1].is_active = false
       await mockVendorDetailApi(page, rows, { deleteMode: 'refuse', hideInactive: true })
       await mockVehiclePurchaseBase(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/purchase-inactive/loan'), (route) => route.fulfill(json(NO_LOAN)))
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/purchase-inactive'), (route) =>
         route.fulfill(json(draftPurchase('purchase-inactive', { vin: 'WVWZZZ1JZXW000001', vendor_id: 'vendor-former' }))),
       )

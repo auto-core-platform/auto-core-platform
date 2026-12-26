@@ -419,7 +419,8 @@
             "inPrep": "Finish the preparation first.",
             "reserved": "Release the reservation first.",
             "periodLocked": "The period of the purchase is locked.",
-            "creditUsed": "Credit already paid out or offset."
+            "creditUsed": "Credit already paid out or offset.",
+            "bankPaid": "{{bank}} got {{amount}} on {{date}}. Cancel it first."
           }
         }
       },
@@ -2362,8 +2363,6 @@
     "showMore": "Show more"
   },
   "vehiclePayables": {
-    "loanUnknown": "unknown",
-    "openLoan": "Open loan: {{bank}}, {{amount}}. Settle it with the bank before paying out.",
     "type": "Vehicle purchase",
     "typeLabel": "Type of payable",
     "billsType": "Supplier bills",
@@ -2407,7 +2406,8 @@
       "recordPayment": "Record payment",
       "cancelPayment": "Cancel payment",
       "uploadContract": "Upload contract",
-      "openContract": "Open contract"
+      "openContract": "Open contract",
+      "payBank": "Record bank payment"
     },
     "form": {
       "method": "Payment type",
@@ -2431,6 +2431,23 @@
         "receipt": "Enter the receipt number",
         "cancelReason": "Enter a reason"
       }
+    },
+    "bankPayment": "Bank",
+    "loan": {
+      "title": "Open financing",
+      "declared": "Declared by seller, not recorded",
+      "bank": "Bank: {{bank}}",
+      "contract": "Contract {{number}}",
+      "bankAmount": "To the bank",
+      "customer": "Customer part",
+      "owes": "Customer owes",
+      "amountUnknown": "Amount open: no payout",
+      "paidOn": "Bank paid on {{date}}",
+      "date": "Payment date",
+      "save": "Record as paid",
+      "saved": "Bank payment recorded",
+      "info": "ACP moves no money. Pay it at your own bank.",
+      "infoLabel": "About the bank payment"
     }
   },
   "orderFiles": {

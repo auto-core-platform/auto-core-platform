@@ -21,6 +21,8 @@ export type VehicleSaleConfirmInput = {
   buyerIsConsumer: boolean
   garantieMonths: number | null
   tradeIn: TradeInSummary | null
+  /** AUT-4601: the loan of the trade-in car; it goes to the bank, not off the price. */
+  tradeInBank?: string | null
   /** Deposit paid on the reservation: listed with the rest; the invoice credits it. */
   deposit?: SaleDeposit | null
   /** An open recall or campaign: the confirmation warns, it does not block. */
@@ -53,6 +55,10 @@ function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null 
 
 function depositNotes(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
   return deposit ? [t('sale.deposit.creditedOnInvoice')] : []
+}
+
+function tradeInBankLines(t: TFunction<'vehicleStock'>, bank: string | null | undefined): string[] {
+  return bank ? [`${t('sale.confirm.tradeInBank')}: ${formatCurrency(Number(bank))}`] : []
 }
 
 /** The price, positions, buyer and trade-in of that summary, sent with the invoice request so the server can compare. */
@@ -91,6 +97,7 @@ export function buildVehicleSaleConfirmSummary(
         ? `${tradeIn.make} ${tradeIn.model}, ${formatCurrency(tradeIn.purchase_price)}`
         : none
     }`,
+    ...tradeInBankLines(t, input.tradeInBank),
     `${t('sale.confirm.warranty')}: ${
       input.garantieMonths
         ? t('sale.confirm.warrantyWithGuarantee', { months: input.garantieMonths })

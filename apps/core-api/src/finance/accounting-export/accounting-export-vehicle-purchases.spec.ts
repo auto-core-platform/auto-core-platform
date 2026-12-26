@@ -37,6 +37,8 @@ const purchase = (
   vendor_id: null,
   seller_invoice_number: null,
   vendor: null,
+  loan: null,
+  trade_in_sales: [],
   customer: {
     first_name: 'Private',
     last_name: 'Seller',
@@ -66,6 +68,38 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
     marginScheme: { ...rules.marginScheme, tradeInAccount: account },
   });
   const tradeIn = purchase({ acquisition_kind: 'TRADE_IN' });
+
+  const financed = (offset?: string) =>
+    purchase({
+      acquisition_kind: 'TRADE_IN',
+      loan: { amount: new Prisma.Decimal(900) },
+      trade_in_sales: offset
+        ? [{ invoice: { snapshot: { in_kind_offset: { amount: offset } } } }]
+        : [],
+    });
+
+  it.each([
+    ['the invoiced offset', financed('290.00'), '900.00'],
+    ['the loan before the sale is invoiced', financed(), '900.00'],
+    ['the frozen offset after the amount changed', financed('200.00'), '990.00'],
+  ])(
+    'AUT-4601: with one account for both, books the bank share from %s',
+    (_from, row, gross) => {
+      const candidate = buildVehiclePurchaseCandidate(
+        row,
+        false,
+        withTradeInAccount('3200'),
+      );
+      expect(candidate.blockers).toEqual([]);
+      expect(candidate.rows).toEqual([
+        expect.objectContaining({
+          gross,
+          debtorAccount: '3200',
+          revenueAccount: '70000',
+        }),
+      ]);
+    },
+  );
 
   it('posts a trade-in to the stock account against the trade-in account', () => {
     const candidate = buildVehiclePurchaseCandidate(

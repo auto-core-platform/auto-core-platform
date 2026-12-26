@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   EMPTY_TRADE_IN_DRAFT,
   buildTradeInInput,
+  tradeInCredit,
   tradeInDraftFromPurchase,
   type TradeInDraft,
 } from './vehicle-sale-trade-in'
@@ -160,5 +161,15 @@ describe('tradeInDraftFromPurchase', () => {
 
   it('returns an empty draft when there is no trade-in', () => {
     expect(tradeInDraftFromPurchase(null)).toEqual(EMPTY_TRADE_IN_DRAFT)
+  })
+})
+
+describe('tradeInCredit (AUT-4601)', () => {
+  it.each([
+    [15000, '9000.00', 6000],
+    [9000, '11000.00', 0],
+    [15000, null, 15000],
+  ])('takes %s with a loan of %s off the price as %s', (allowance, bank, credit) => {
+    expect(tradeInCredit(allowance, bank)).toBe(credit)
   })
 })

@@ -13,6 +13,7 @@ import {
   type VehicleSaleTradeInPurchase,
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
+import { tradeInCredit } from '@/lib/vehicle-sale-trade-in'
 import { TradeInVehicleLookup } from '@/components/vehicle-stock/TradeInVehicleLookup'
 import { useTradeInTakeover } from '@/components/vehicle-stock/use-trade-in-takeover'
 import { StockDataDiffDialog } from '@/pages/vehicle-stock/StockDataDiffDialog'
@@ -62,6 +63,8 @@ type VehicleSaleTradeInSectionProps = {
   salePrice: number
   purchase: VehicleSaleTradeInPurchase | null
   editable: boolean
+  /** AUT-4601: the loan on the trade-in car, which goes to the bank and not off the price. */
+  bankAmount?: string | null
   /** The buyer: their vehicles in the Fahrzeugakte are offered for the trade-in. */
   customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
@@ -91,6 +94,7 @@ export function VehicleSaleTradeInSection({
   purchase,
   editable,
   customer,
+  bankAmount,
   onCurrentChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
@@ -265,7 +269,7 @@ export function VehicleSaleTradeInSection({
   const canRemoveTradeIn = purchase !== null && editable
   const amountDue =
     result.status === 'valid' && Number.isFinite(salePrice) && salePrice > 0
-      ? formatCurrency(salePrice - result.input.allowance)
+      ? formatCurrency(salePrice - tradeInCredit(result.input.allowance, bankAmount))
       : null
 
   return (

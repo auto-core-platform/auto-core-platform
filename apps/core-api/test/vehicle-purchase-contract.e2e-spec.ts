@@ -154,9 +154,11 @@ describe('Vehicle purchase contract (e2e)', () => {
       `/vehicle-purchase-payables/${id}`,
     ).expect(200);
 
-    expect(payable.body.open_loan).toEqual({
+    expect(payable.body.open_loan).toMatchObject({
+      recorded: false,
       bank: 'Testbank',
       amount: '3000.00',
+      customer_share: '7000.00',
     });
     expect(payable.body.contract.filename).toBe('unterschrieben.pdf');
   });

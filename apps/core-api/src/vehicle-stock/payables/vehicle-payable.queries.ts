@@ -9,6 +9,15 @@ export const PAYABLE_INCLUDE = {
     select: { first_name: true, last_name: true, company_name: true },
   },
   trade_in_sales: { select: { sale_number: true, status: true } },
+  loan: {
+    select: {
+      amount: true,
+      bank: true,
+      contract_number: true,
+      papers_received_on: true,
+      valid_until: true,
+    },
+  },
   payments: {
     orderBy: [{ paid_at: 'asc' }, { createdAt: 'asc' }],
     include: {

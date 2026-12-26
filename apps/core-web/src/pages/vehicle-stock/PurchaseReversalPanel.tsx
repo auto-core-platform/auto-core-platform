@@ -21,14 +21,27 @@ import {
   type VehiclePurchaseReversalContext,
 } from '@/features/actions/vehicle-purchase-reversal-actions'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import { PurchaseReversalDialog, type PurchaseReversalRequest } from './PurchaseReversalDialog'
 
 const REASON_ID = 'purchase-reversal-blocked'
 
 type BlockedCode = NonNullable<VehiclePurchaseReversalStatus['blockedCode']>
 
-function blockedReason(t: TFunction<'vehicleStock'>, code: BlockedCode | null | undefined): string | null {
+function bankPaidReason(t: TFunction<'vehicleStock'>, payment: VehiclePurchaseReversalStatus['bankPayment']): string | null {
+  if (!payment) return null
+  return t('purchase.reversal.blocked.bankPaid', {
+    bank: payment.bank,
+    amount: formatCurrency(Number(payment.amount)),
+    date: formatIsoDateOnly(payment.paidOn),
+  })
+}
+
+function blockedReason(t: TFunction<'vehicleStock'>, status: VehiclePurchaseReversalStatus | undefined): string | null {
+  const code: BlockedCode | null | undefined = status?.blockedCode
   switch (code) {
+    case 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID':
+      return bankPaidReason(t, status?.bankPayment)
     case 'VEHICLE_PURCHASE_REVERSAL_TRADE_IN':
       return t('purchase.reversal.blocked.tradeIn')
     case 'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD':
@@ -108,7 +121,7 @@ export function PurchaseReversalPanel({ purchaseId, purchase, draft }: Props) {
   usePublishCurrentRecordActions('vehicle_purchase', record, definitions, runContext, access, t('purchase.title'))
 
   if (!visible) return null
-  const reason = statusFailed ? t('purchase.reversal.statusFailed') : blockedReason(t, status?.blockedCode)
+  const reason = statusFailed ? t('purchase.reversal.statusFailed') : blockedReason(t, status)
 
   return (
     <div className="mt-4 flex flex-col items-start gap-1">

@@ -10,7 +10,8 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePayableActions } from '@/features/actions/vehicle-payable-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { VehiclePayableFacts, VehiclePayableLoanNote } from './VehiclePayableFacts'
+import { VehiclePayableFacts } from './VehiclePayableFacts'
+import { VehicleBankPaymentForm, VehiclePayableLoan } from './VehiclePayableLoan'
 import { VehiclePayablePaymentForm } from './VehiclePayablePaymentForm'
 import { VehiclePayablePayments } from './VehiclePayablePayments'
 
@@ -25,23 +26,35 @@ async function openContractFile(id: string) {
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
+/** Who can still be paid: the seller their own part, the bank the recorded loan. */
+function paymentTargets(payable: VehiclePayableDetail) {
+    const loan = payable.open_loan
+    return {
+        sellerOpen: Number(payable.seller_open_amount) > 0,
+        bankPayable: payable.status === 'OPEN' && Boolean(loan?.recorded && loan.amount && !loan.bank_paid_on),
+    }
+}
+
 function VehiclePayableContent({ payable }: { payable: VehiclePayableDetail }) {
     const { t } = useTranslation('finance')
     const access = useAccess()
     const upload = useUploadVehicleContract(payable.id)
     const fileInput = useRef<HTMLInputElement>(null)
     const [paying, setPaying] = useState(false)
+    const [payingBank, setPayingBank] = useState(false)
     const [cancelTarget, setCancelTarget] = useState<string | null>(null)
     const actions = useMemo(() => createVehiclePayableActions(t), [t])
     const active = payable.payments.filter((payment) => !payment.cancelled)
     const latestPaymentId = active[active.length - 1]?.id ?? null
+    const { sellerOpen, bankPayable } = paymentTargets(payable)
     const record = useMemo(
-        () => ({ id: payable.id, status: payable.status, hasContract: payable.has_contract, activePaymentCount: active.length }),
-        [payable.id, payable.status, payable.has_contract, active.length],
+        () => ({ id: payable.id, status: payable.status, hasContract: payable.has_contract, activePaymentCount: active.length, sellerOpen, bankPayable }),
+        [payable.id, payable.status, payable.has_contract, active.length, sellerOpen, bankPayable],
     )
     const runContext = useMemo(
         () => ({
             openPayment: () => setPaying(true),
+            openBankPayment: () => setPayingBank(true),
             openCancel: () => setCancelTarget(latestPaymentId),
             pickContract: () => fileInput.current?.click(),
             openContract: () => {
@@ -56,10 +69,13 @@ function VehiclePayableContent({ payable }: { payable: VehiclePayableDetail }) {
     return (
         <div className="space-y-4">
             <VehiclePayableFacts payable={payable} />
-            <VehiclePayableLoanNote loan={payable.open_loan} />
+            <VehiclePayableLoan loan={payable.open_loan} />
             <div className="flex flex-wrap gap-2">
                 {!paying && (
                     <RegistryActionButton action={actions.record} record={record} runContext={runContext} access={access} variant="default" className="min-h-11" />
+                )}
+                {!payingBank && (
+                    <RegistryActionButton action={actions.payBank} record={record} runContext={runContext} access={access} className="min-h-11" />
                 )}
                 <RegistryActionButton action={actions.openContract} record={record} runContext={runContext} access={access} className="min-h-11" />
                 <RegistryActionButton action={actions.uploadContract} record={record} runContext={runContext} access={access} className="min-h-11" loading={upload.isPending} />
@@ -78,7 +94,10 @@ function VehiclePayableContent({ payable }: { payable: VehiclePayableDetail }) {
                 />
             </div>
             {upload.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(upload.error)}</p>}
-            {paying && payable.status === 'OPEN' && (
+            {payingBank && bankPayable && payable.open_loan && (
+                <VehicleBankPaymentForm payableId={payable.id} loan={payable.open_loan} onDone={() => setPayingBank(false)} />
+            )}
+            {paying && sellerOpen && (
                 <>
                     <VehiclePayablePaymentForm payable={payable} onDone={() => setPaying(false)} />
                     <Button type="button" variant="ghost" className="min-h-11" data-action-exempt="ui-state" onClick={() => setPaying(false)}>

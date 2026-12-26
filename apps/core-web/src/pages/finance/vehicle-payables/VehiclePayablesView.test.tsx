@@ -20,6 +20,7 @@ const row = {
     amount: '1000.00',
     paid_amount: '0.00',
     open_amount: '1000.00',
+    seller_open_amount: '1000.00',
     refund_amount: '0.00',
     due_date: '2031-01-01',
     status: 'OPEN',
@@ -73,17 +74,62 @@ afterEach(() => {
 })
 
 describe('vehicle purchase payables (AUT-4417)', () => {
-    it('tells accounting about an open loan before it pays (AUT-4509)', async () => {
-        serve(page([row]), { ...detail, open_loan: { bank: 'Testbank', amount: '2500.50' } })
+    const loan = {
+        recorded: true, bank: 'Testbank', contract_number: 'K-1', valid_until: null, amount: '9000.00',
+        customer_share: '6000.00', customer_owes: '0.00', bank_paid_on: null, papers_received_on: null,
+    }
+    const financed = { ...detail, amount: '15000.00', open_amount: '15000.00', seller_open_amount: '6000.00', offset_invoices: [], open_loan: loan }
+
+    it('splits the debt between bank and seller (AUT-4601)', async () => {
+        serve(page([row]), financed)
         open()
-        expect(await screen.findByRole('note')).toHaveTextContent(/Testbank.*2\.500,50/)
+        const section = await screen.findByRole('region', { name: 'Offene Finanzierung' })
+        expect(section).toHaveTextContent(/An die Bank€\s*9\.000,00/)
+        expect(section).toHaveTextContent(/Anteil Kunde€\s*6\.000,00/)
+        expect(section).not.toHaveTextContent('Kunde schuldet')
     })
 
-    it('shows no loan note for a car without an open loan (AUT-4509)', async () => {
+    it('shows what the seller owes when the loan is higher than the value (AUT-4601)', async () => {
+        const higher = { ...loan, amount: '11000.00', customer_share: '0.00', customer_owes: '2000.00' }
+        serve(page([row]), { ...financed, amount: '9000.00', seller_open_amount: '0.00', methods: [], open_loan: higher })
+        open()
+        const section = await screen.findByRole('region', { name: 'Offene Finanzierung' })
+        expect(section).toHaveTextContent(/Kunde schuldet€\s*2\.000,00/)
+        expect(screen.queryByRole('button', { name: 'Zahlung erfassen' })).toBeNull()
+    })
+
+    it('refuses a payout above the own part of the seller (AUT-4601)', async () => {
+        serve(page([row]), financed)
+        open()
+        await startPayment()
+        expect(screen.getByLabelText('Betrag (€)')).toHaveValue('6.000,00')
+        fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: '6000,01' } })
+        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+        expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Betrag ist höher als offen')
+    })
+
+    it('records the payment to the bank with its date (AUT-4601)', async () => {
+        serve(page([row]), financed)
+        open()
+        fireEvent.click(await screen.findByRole('button', { name: 'Bankzahlung erfassen' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Als bezahlt erfassen' }))
+        await waitFor(() => expect(posted()).toHaveLength(1))
+        expect(posted()[0][0]).toBe('/api/vehicle-purchase-payables/p1/loan/payment')
+        expect(JSON.parse(posted()[0][1].body).paidAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    })
+
+    it('offers no bank payment for a loan only declared by the seller (AUT-4601)', async () => {
+        serve(page([row]), { ...financed, open_loan: { ...loan, recorded: false, contract_number: null } })
+        open()
+        expect(await screen.findByText('Laut Verkäufer, noch nicht erfasst')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Bankzahlung erfassen' })).toBeNull()
+    })
+
+    it('shows no financing for a car without a loan', async () => {
         serve(page([row]), { ...detail, open_loan: null })
         open()
         await screen.findByRole('button', { name: 'Zahlung erfassen' })
-        expect(screen.queryByRole('note')).toBeNull()
+        expect(screen.queryByRole('region', { name: 'Offene Finanzierung' })).toBeNull()
     })
 
     it('lists seller, number, amount, state and the open total', async () => {

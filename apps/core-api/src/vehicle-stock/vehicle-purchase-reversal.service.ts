@@ -49,6 +49,10 @@ import {
 import { withoutReversed } from './vehicle-ledger-reversed.js';
 import { revertPurchaseNova } from './nova-status/vehicle-nova-status.helpers.js';
 import { postCostCounterEntries } from './vehicle-purchase-cost-reversal.js';
+import {
+  bankPaidException,
+  findBankPayment,
+} from './loan/vehicle-bank-payment.queries.js';
 import type { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
 
 const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
@@ -64,6 +68,7 @@ const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
   VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST:
     'Workshop costs were booked on the vehicle.',
   VEHICLE_PURCHASE_REVERSAL_MOVED: 'The vehicle was moved.',
+  VEHICLE_PURCHASE_REVERSAL_BANK_PAID: 'The bank was already paid.',
 };
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -120,6 +125,11 @@ export class VehiclePurchaseReversalService {
       status: purchase.status,
       eligible: blockedCode === null,
       blockedCode,
+      ...(blockedCode === VEHICLE_PURCHASE_REVERSAL_BLOCKED.bankPaid
+        ? {
+            bankPayment: await findBankPayment(this.prisma, tenantId, id),
+          }
+        : {}),
     };
   }
 
@@ -138,6 +148,12 @@ export class VehiclePurchaseReversalService {
         await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
         const purchase = await this.load(tx, id, tenantId, siteId);
         const blocked = await this.findRuleBlock(tx, purchase, tenantId);
+        if (blocked === VEHICLE_PURCHASE_REVERSAL_BLOCKED.bankPaid) {
+          throw bankPaidException(
+            blocked,
+            (await findBankPayment(tx, tenantId, id))!,
+          );
+        }
         if (blocked) {
           throw blockedException(blocked);
         }
@@ -186,7 +202,9 @@ export class VehiclePurchaseReversalService {
         received_at: purchase.received_at,
         vehicle: purchase.vehicle,
         salesSinceReceipt,
-      }) ?? (await this.findPeriodBlock(purchase))
+      }) ??
+      (await this.findBankBlock(db, purchase, tenantId)) ??
+      (await this.findPeriodBlock(purchase))
     );
   }
 
@@ -309,7 +327,7 @@ export class VehiclePurchaseReversalService {
       purchase,
       tenantId,
     );
-    return findPurchaseReversalBlock({
+    const block = findPurchaseReversalBlock({
       opening: isOpeningBalance(purchase)
         ? await this.openingFacts(db, purchase, tenantId)
         : undefined,
@@ -319,6 +337,18 @@ export class VehiclePurchaseReversalService {
       vehicle: purchase.vehicle,
       salesSinceReceipt,
     });
+    return block ?? (await this.findBankBlock(db, purchase, tenantId));
+  }
+
+  /** AUT-4601: the bank was paid for this car, so the payment has to come back first. */
+  private async findBankBlock(
+    db: Db,
+    purchase: LoadedPurchase,
+    tenantId: string,
+  ) {
+    return (await findBankPayment(db, tenantId, purchase.id))
+      ? VEHICLE_PURCHASE_REVERSAL_BLOCKED.bankPaid
+      : null;
   }
 
   private async countSalesSinceReceipt(

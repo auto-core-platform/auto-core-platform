@@ -136,29 +136,74 @@ describe('payment rules', () => {
   });
 });
 
-describe('toPayableLoan (AUT-4509)', () => {
-  const loan = (open: boolean | null) =>
-    toPayableLoan({
-      loan_open: open,
-      loan_bank: 'Testbank',
-      loan_amount: new Prisma.Decimal('2500.5'),
-    } as never);
+describe('toPayableLoan (AUT-4509, AUT-4601)', () => {
+  const money = (value: string) => new Prisma.Decimal(value);
+  const purchase = (facts: Record<string, unknown>) =>
+    ({
+      purchase_price: money('15000'),
+      payments: [],
+      loan: null,
+      loan_open: null,
+      loan_bank: null,
+      loan_amount: null,
+      ...facts,
+    }) as never;
+  const declared = (open: boolean | null) =>
+    toPayableLoan(
+      purchase({
+        loan_open: open,
+        loan_bank: 'Testbank',
+        loan_amount: money('2500.5'),
+      }),
+    );
 
-  it('shows bank and amount of an open loan to accounting', () => {
-    expect(loan(true)).toEqual({ bank: 'Testbank', amount: '2500.50' });
+  it('shows bank and amount of a loan declared in the contract to accounting', () => {
+    expect(declared(true)).toMatchObject({
+      recorded: false,
+      bank: 'Testbank',
+      amount: '2500.50',
+      customer_share: '12499.50',
+      customer_owes: '0.00',
+    });
   });
 
   it('shows a declared loan while bank and amount are still missing', () => {
-    expect(
-      toPayableLoan({
-        loan_open: true,
-        loan_bank: null,
-        loan_amount: null,
-      } as never),
-    ).toEqual({ bank: null, amount: null });
+    expect(toPayableLoan(purchase({ loan_open: true }))).toMatchObject({
+      bank: null,
+      amount: null,
+      customer_share: '0.00',
+    });
+  });
+
+  it('shows the recorded loan with the date the bank was paid', () => {
+    const view = toPayableLoan(
+      purchase({
+        loan: {
+          bank: 'Testbank',
+          contract_number: 'K-1',
+          amount: money('9000'),
+          valid_until: new Date('2030-03-31'),
+          papers_received_on: null,
+        },
+        payments: [
+          { to_bank: true, cancelled_at: null, paid_at: new Date('2030-03-02') },
+        ],
+      }),
+    );
+    expect(view).toEqual({
+      recorded: true,
+      bank: 'Testbank',
+      contract_number: 'K-1',
+      valid_until: '2030-03-31',
+      amount: '9000.00',
+      customer_share: '6000.00',
+      customer_owes: '0.00',
+      bank_paid_on: '2030-03-02',
+      papers_received_on: null,
+    });
   });
 
   it.each([false, null])('shows nothing when loan_open is %s', (open) => {
-    expect(loan(open)).toBeNull();
+    expect(declared(open)).toBeNull();
   });
 });

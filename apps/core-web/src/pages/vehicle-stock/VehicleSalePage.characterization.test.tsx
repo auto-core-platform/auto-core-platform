@@ -36,6 +36,8 @@ const {
 }))
 
 vi.mock('@/api/vehicle-stock')
+// The open financing has its own component tests (AUT-4601).
+vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ VehicleLoanSection: () => null }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
