@@ -179,7 +179,7 @@ export async function loadRunDocuments(
     kind: entry.kind,
     number: entry.number,
     date: entry.date,
-    grossTotal: amounts.get(entry.id) ?? null,
+    grossTotal: entry.bookedGross ?? amounts.get(entry.id) ?? null,
   }));
   return { documents, grossTotal: sumGross(documents) };
 }

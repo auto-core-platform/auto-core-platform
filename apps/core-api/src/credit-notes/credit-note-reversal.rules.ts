@@ -1,4 +1,6 @@
 import {
+  CostBearer,
+  InvoiceStatus,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -7,6 +9,7 @@ import {
   type CreditNote,
   type Invoice,
 } from '@prisma/client';
+import { hasCancelledDownPayment } from '../invoices/down-payment-settlement.js';
 import {
   billedInvoiceSelect,
   isCreditedInvoiceRebilled,
@@ -25,6 +28,10 @@ export const CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES = {
     'The workshop order has been billed again since this credit note.',
   CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED:
     'The workshop order is not completed.',
+  CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED:
+    'The order has had its final invoice without this down payment.',
+  CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED:
+    'A down payment of this invoice is cancelled or unpaid. Reverse its credit note and pay it first.',
 } as const;
 
 export type CreditNoteReversalBlockCode =
@@ -99,6 +106,34 @@ function isStructured(creditNote: {
   return !!creditNote.eInvoiceDocument || !!snapshot?.e_invoice;
 }
 
+/** AUT-3338: a restored down payment would be deducted nowhere once a final invoice of the order stands. */
+async function isDownPaymentOrderInvoiced(
+  db: Prisma.TransactionClient,
+  invoice: Invoice,
+): Promise<boolean> {
+  const link = await db.invoiceDownPayment.findFirst({
+    where: { tenant_id: invoice.tenant_id, invoice_id: invoice.id },
+  });
+  if (!link) return false;
+  const final = await db.invoice.findFirst({
+    where: {
+      tenant_id: invoice.tenant_id,
+      ...(link.sales_order_id
+        ? { sales_order_id: link.sales_order_id }
+        : link.workshop_order_id
+          ? { workshop_order_id: link.workshop_order_id }
+          : { vehicle_sale_id: link.vehicle_sale_id }),
+      id: { not: invoice.id },
+      down_payment: { is: null },
+      cost_bearer: CostBearer.CUSTOMER,
+      status: { notIn: [InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED] },
+      fully_credited_at: null,
+    },
+    select: { id: true },
+  });
+  return final !== null;
+}
+
 export async function findCreditNoteReversalBlock(
   db: Prisma.TransactionClient,
   creditNote: Pick<CreditNote, 'status' | 'snapshot'> & {
@@ -119,6 +154,16 @@ export async function findCreditNoteReversalBlock(
       invoice.vehicle_sale_id,
     );
     if (vehicle) return vehicle;
+  }
+  if (await isDownPaymentOrderInvoiced(db, invoice)) {
+    return 'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED';
+  }
+  // Only a fully credited final invoice counts again through the reversal.
+  if (
+    invoice.fully_credited_at &&
+    (await hasCancelledDownPayment(db, invoice.tenant_id, invoice.id))
+  ) {
+    return 'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED';
   }
   if (await isOrderRebilled(db, invoice)) {
     return 'CREDIT_NOTE_REVERSAL_ORDER_REBILLED';

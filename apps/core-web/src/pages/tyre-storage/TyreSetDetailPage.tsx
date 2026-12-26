@@ -21,6 +21,7 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { useTyreSetMediaList } from '@/api/tyre-measurements'
 import { TyreReport } from '@/features/tyre-report/TyreReport'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { viennaToday } from '@/lib/remaining-days'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
@@ -236,7 +237,7 @@ function latestEventDate(
       latest = event.occurredAt
     }
   }
-  return latest
+  return latest ? viennaToday(new Date(latest)) : latest
 }
 
 function OwnerChangeLine({ event }: { event: NonNullable<TyreSet['events']>[number] }) {

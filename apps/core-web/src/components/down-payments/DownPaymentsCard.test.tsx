@@ -1,0 +1,151 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import errors from '../../../../../locales/de/errors.json'
+import de from '../../../../../locales/de/sales.json'
+import { DownPaymentsCard } from './DownPaymentsCard'
+
+registerGermanUiForTests()
+
+const fetchWithAuth = vi.hoisted(() => vi.fn())
+const granted = vi.hoisted(() => ({ value: true }))
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  fetchWithAuth: (...args: unknown[]) => fetchWithAuth(...args),
+}))
+vi.mock('@/access/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/access/access')>()),
+  can: () => granted.value,
+}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ ready: true }) }))
+vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: () => ({ ready: true }) }))
+
+const copy = de.downPayments
+
+const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+const payment = (overrides: Record<string, unknown> = {}) => ({
+  id: 'dp-1',
+  invoiceId: 'invoice-1',
+  number: 'RE-1',
+  date: '2026-01-05',
+  net: '1250.00',
+  tax: '250.00',
+  gross: '1500.00',
+  status: 'OPEN',
+  deductedOnNumber: null,
+  ...overrides,
+})
+
+/** GET answers with `items`, POST with `created`. */
+function serve(items: unknown[], created: Response = respond(payment(), 201)) {
+  fetchWithAuth.mockImplementation((_url: string, init?: RequestInit) =>
+    Promise.resolve(init?.method === 'POST' ? created.clone() : respond({ items })),
+  )
+}
+
+const sentBody = () => {
+  const call = fetchWithAuth.mock.calls.find((args) => (args[1] as RequestInit | undefined)?.method === 'POST')
+  return JSON.parse((call![1] as RequestInit).body as string) as Record<string, unknown>
+}
+
+function renderCard(props: Partial<React.ComponentProps<typeof DownPaymentsCard>> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <DownPaymentsCard source={{ salesOrderId: 'order-1' }} canRequest {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const openDialog = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: copy.request }))
+  return screen.findByRole('dialog')
+}
+
+afterEach(() => {
+  cleanup()
+  fetchWithAuth.mockReset()
+  granted.value = true
+})
+
+describe('DownPaymentsCard (AUT-3338)', () => {
+  it('lists net, VAT and gross of each down payment and says what to do with an open one', async () => {
+    serve([payment(), payment({ id: 'dp-2', number: 'RE-2', status: 'DEDUCTED', deductedOnNumber: 'RE-9' })])
+    renderCard()
+
+    expect(await screen.findByRole('link', { name: 'RE-1' })).toBeInTheDocument()
+    expect(screen.getByText('Abgezogen auf RE-9')).toBeInTheDocument()
+    expect(screen.getByText(copy.openHint)).toBeInTheDocument()
+    expect(screen.getAllByText(/1\.500,00.*1\.250,00.*250,00/)).toHaveLength(2)
+  })
+
+  it.each([
+    ['amount', copy.amount, '1500,00', { salesOrderId: 'order-1', amount: 1500 }],
+    ['percent', copy.percent, '37,5', { salesOrderId: 'order-1', percent: 37.5 }],
+  ])('asks for a down payment by %s', async (_name, label, value, body) => {
+    serve([])
+    renderCard()
+    await screen.findByText(copy.empty)
+    await openDialog()
+    const submit = screen.getByRole('button', { name: copy.create })
+    expect(submit).toBeDisabled()
+    expect(screen.getByText(copy.reason)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    fireEvent.click(submit)
+
+    await waitFor(() => expect(sentBody()).toEqual(body))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('takes over the reservation deposit when both fields stay empty', async () => {
+    serve([])
+    renderCard({ source: { vehicleSaleId: 'sale-1' }, heldDeposit: '1000.00' })
+    await openDialog()
+
+    fireEvent.click(screen.getByRole('button', { name: copy.takeDeposit }))
+
+    await waitFor(() => expect(sentBody()).toEqual({ vehicleSaleId: 'sale-1' }))
+  })
+
+  it('keeps the dialog open and shows why the server refused', async () => {
+    serve([], respond({ code: 'DOWN_PAYMENT_EXCEEDS_TOTAL', message: 'too high' }, 422))
+    renderCard()
+    await openDialog()
+
+    fireEvent.change(screen.getByLabelText(copy.amount), { target: { value: '9000' } })
+    fireEvent.click(screen.getByRole('button', { name: copy.create }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(errors.codes.DOWN_PAYMENT_EXCEEDS_TOTAL)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('says so when the list cannot be loaded', async () => {
+    fetchWithAuth.mockResolvedValue(respond({}, 500))
+    renderCard()
+
+    expect(await screen.findByRole('alert')).not.toBeEmptyDOMElement()
+    expect(screen.queryByText(copy.empty)).not.toBeInTheDocument()
+  })
+
+  it('stays away when nothing was asked for and the order can take none', async () => {
+    serve([])
+    renderCard({ canRequest: false })
+
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByTestId('down-payments')).not.toBeInTheDocument())
+  })
+
+  it('shows nothing and asks nothing without the right to read invoices', () => {
+    granted.value = false
+    renderCard()
+
+    expect(screen.queryByTestId('down-payments')).not.toBeInTheDocument()
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+  })
+})

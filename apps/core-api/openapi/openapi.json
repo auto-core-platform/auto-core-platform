@@ -8338,6 +8338,84 @@
         ]
       }
     },
+    "/api/down-payments": {
+      "get": {
+        "operationId": "DownPaymentsController_list",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleSaleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshopOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownPaymentListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "DownPayments"
+        ]
+      },
+      "post": {
+        "operationId": "DownPaymentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDownPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "DownPayments"
+        ]
+      }
+    },
     "/api/customers": {
       "post": {
         "operationId": "CustomerController_create",
@@ -59459,6 +59537,96 @@
           "meta"
         ]
       },
+      "DownPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "net": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PAID",
+              "CANCELLED",
+              "DEDUCTED"
+            ]
+          },
+          "deductedOnNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "number",
+          "date",
+          "net",
+          "tax",
+          "gross",
+          "status",
+          "deductedOnNumber"
+        ]
+      },
+      "DownPaymentListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DownPaymentDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CreateDownPaymentDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleSaleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Gross amount. Without amount and percent the held reservation deposit of a vehicle sale is taken over."
+          },
+          "percent": {
+            "type": "number",
+            "description": "Share of the order total in percent."
+          }
+        }
+      },
       "CreateCustomerDto": {
         "type": "object",
         "properties": {
@@ -60453,6 +60621,11 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },
@@ -60484,6 +60657,11 @@
             "minimum": 0,
             "maximum": 9999999999.99,
             "description": "Credit limit, gross; null removes it."
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },
@@ -89165,7 +89343,9 @@
               "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
               "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
               "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
-              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED"
+              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED",
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED",
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED"
             ]
           },
           "paidOutAmount": {

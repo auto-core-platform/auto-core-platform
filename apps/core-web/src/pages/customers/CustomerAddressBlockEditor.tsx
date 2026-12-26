@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import { describeAddressFieldError } from './customer-address-error'
 import { describeCustomerFieldError } from './customer-field-error'
+import { toastCustomerSaved } from '@/components/customers/customer-values'
 import type { CustomerDetailResponse } from './customer-detail-model'
 
 const ADDRESS_FIELDS = ['address_street', 'address_zip', 'address_city', 'address_country'] as const
@@ -32,6 +33,8 @@ export function CustomerAddressBlockEditor({ customer }: { customer: CustomerDet
   const companyCountry = useCompanyCountry()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>(() => toDraft(customer))
+  // The values the block was opened with: only changes against these are sent, and they are what the user saw.
+  const [seen, setSeen] = useState<Draft>(() => toDraft(customer))
   const [errors, setErrors] = useState<Errors>({})
   const fields = customer.type === 'COMPANY' ? COMPANY_FIELDS : ADDRESS_FIELDS
 
@@ -56,12 +59,11 @@ export function CustomerAddressBlockEditor({ customer }: { customer: CustomerDet
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    const stored = toDraft(customer)
-    const data = Object.fromEntries(fields.filter((field) => draft[field] !== stored[field]).map((field) => [field, draft[field]]))
+    const data = Object.fromEntries(fields.filter((field) => draft[field] !== seen[field]).map((field) => [field, draft[field]]))
     if (Object.keys(data).length === 0) return setOpen(false)
     try {
-      await updateCustomer.mutateAsync({ id: customer.id, data })
-      toast.success(t('detail.updated'))
+      const result = await updateCustomer.mutateAsync({ id: customer.id, data, seen })
+      toastCustomerSaved(result, t('detail.updated'), t('conflict.kept'))
       setErrors({})
       setOpen(false)
     } catch (error) {
@@ -82,6 +84,7 @@ export function CustomerAddressBlockEditor({ customer }: { customer: CustomerDet
         data-testid='customer-address-block-open'
         onClick={() => {
           setDraft(toDraft(customer))
+          setSeen(toDraft(customer))
           setErrors({})
           setOpen(true)
         }}

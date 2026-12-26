@@ -61,6 +61,13 @@ import {
   type FinalizeSale,
 } from './vehicle-sale.finalize.js';
 import {
+  applyDownPayments,
+  DOWN_PAYMENT_MISMATCH,
+  withDownPayments,
+  DOWN_PAYMENT_EXCEEDS_TOTAL,
+  type AppliedDownPayments,
+} from '../invoices/down-payment-settlement.js';
+import {
   type EInvoicePreflight,
   openEInvoiceCommit,
 } from '../e-invoice/e-invoice-commit.js';
@@ -94,6 +101,45 @@ type LockedSale = {
   /** Read before the row lock, whose no-op write bumps the sale's version. */
   draftUpdatedAt: Date;
 };
+
+/** What is left after the down payments; a trade-in worth more than that is not netted. */
+function saleAmountDue(
+  amountDue: Prisma.Decimal,
+  invoice: { total_gross: Prisma.Decimal },
+  billed: { total_gross: Prisma.Decimal },
+): Prisma.Decimal {
+  const rest = amountDue.sub(invoice.total_gross.sub(billed.total_gross));
+  if (rest.lt(0)) {
+    throw new ConflictException({
+      code: DOWN_PAYMENT_EXCEEDS_TOTAL,
+      message:
+        'Down payments and trade-in are higher than the price. Cancel a down payment first.',
+    });
+  }
+  return rest;
+}
+
+/** The margin VAT the down payments carried is not declared a second time. */
+export function remainingMargin<T extends { margin_tax: string } | undefined>(
+  margin: T,
+  downPayments: AppliedDownPayments | null,
+) {
+  if (margin && downPayments?.marginTax.gt(margin.margin_tax)) {
+    throw new ConflictException({
+      code: DOWN_PAYMENT_MISMATCH,
+      message:
+        'The down payments already carry more VAT than the sale. Cancel them first.',
+    });
+  }
+  return margin && downPayments
+    ? {
+        ...margin,
+        margin_tax: new Prisma.Decimal(margin.margin_tax)
+          .sub(downPayments.marginTax)
+          .toFixed(2),
+      }
+    : margin;
+}
 
 /** Completes a draft sale: writes the invoice, retires the vehicle from stock and posts the SALE ledger row. */
 @Injectable()
@@ -379,11 +425,19 @@ export class VehicleSaleFinalizeService {
     });
 
     await this.snapshotCommit.lockInvoiceRow(tx, tenantId, invoice.id);
+    const downPayments = await applyDownPayments(tx, tenantId, {
+      source: { vehicle_sale_id: sale.id },
+      invoice,
+      eInvoice: preflight !== null,
+    });
+    const billed = withDownPayments(invoice, downPayments);
+    const stillOwed = saleAmountDue(amountDue, invoice, billed);
     const prepared = await this.snapshotCommit.prepareV2Snapshot({
       tx,
       tenantId,
-      invoice,
-      margin: figures.margin,
+      invoice: billed,
+      margin: remainingMargin(figures.margin, downPayments),
+      downPayments: downPayments?.deducted,
       commitmentContext,
       lockInvoiceRow: false,
       inKindOffset:
@@ -403,7 +457,7 @@ export class VehicleSaleFinalizeService {
       sourceId: sale.id,
       draftUpdatedAt: locked.draftUpdatedAt,
       // The invoice row is new in this transaction, so it has no draft overrides.
-      invoice: { ...invoice, id: null },
+      invoice: { ...billed, id: null },
       prepared,
       preflight,
     });
@@ -439,7 +493,7 @@ export class VehicleSaleFinalizeService {
         tradeInPurchaseId: tradeIn.id,
         allowance: tradeIn.purchase_price,
         salePrice: sale.sale_price,
-        amountDue,
+        amountDue: stillOwed,
       });
     }
     const status = await settleSalePartPayments(tx, {
@@ -447,13 +501,13 @@ export class VehicleSaleFinalizeService {
       invoice,
       ownership: commitmentContext.ownership,
       deposit,
-      hasTradeIn: credit !== null,
-      amountDue,
+      hasPartPayment: credit !== null || !!downPayments,
+      amountDue: stillOwed,
     });
 
     return {
       posted,
-      invoice: { ...invoice, status },
+      invoice: { ...billed, status },
       invoiceNumber,
       prepared,
     };

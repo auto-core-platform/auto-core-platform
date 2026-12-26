@@ -45,11 +45,13 @@ export function withoutUnpermittedPaymentTerms<T extends PaymentTerms>(
 /**
  * AUT-4520: setting own days without naming how the customer pays means "auf Rechnung", as on a create.
  * Otherwise the days would be stored on a "sofort" customer and have no effect.
+ * Not for an editor that sends `expected_values` (AUT-4447): it names the mode itself and leaves it out only so that
+ * another person's choice stays; an implied one would not be conflict-checked.
  */
-export function withImpliedPaymentMode<T extends PaymentTerms>(
-  write: T,
-  stored: PaymentTerms,
-): T {
+export function withImpliedPaymentMode<
+  T extends PaymentTerms & { expected_values?: unknown },
+>(write: T, stored: PaymentTerms): T {
+  if (write.expected_values !== undefined) return write;
   const setsDays =
     typeof write.payment_terms_days === 'number' &&
     write.payment_terms_days !== daysOf(stored);

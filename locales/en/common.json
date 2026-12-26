@@ -758,7 +758,8 @@
       "from": "From",
       "to": "To"
     },
-    "retiredOption": "{{value}} (no longer selectable)"
+    "retiredOption": "{{value}} (no longer selectable)",
+    "kept": "Not overwritten."
   },
   "legacyHistory": {
     "banner": "Legacy document from previous system, not created in ACP",

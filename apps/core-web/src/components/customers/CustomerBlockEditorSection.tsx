@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canEditCustomerBlock } from '@/access/legacy-roles'
 import { getErrorMessage } from '@/lib/error-utils'
+import { toastCustomerSaved } from './customer-values'
 import { CustomerBlockBadge, type CustomerBlockLevelValue } from './CustomerBlockBadge'
 
 export function CustomerBlockEditorSection({
@@ -47,14 +48,15 @@ export function CustomerBlockEditorSection({
 
   const handleSave = async () => {
     try {
-      await updateCustomer.mutateAsync({
+      const result = await updateCustomer.mutateAsync({
         id: customerId,
         data: {
           block_level: level,
           block_reason: level === 'NONE' ? null : reason.trim() || null,
         },
+        seen: { block_level: blockLevel ?? 'NONE', block_reason: blockReason ?? null },
       })
-      toast.success(t('detail.updated'))
+      toastCustomerSaved(result, t('detail.updated'), t('conflict.kept'))
     } catch (error) {
       toast.error(getErrorMessage(error, t('detail.updateFailed')))
     }

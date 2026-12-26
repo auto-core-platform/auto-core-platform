@@ -41,7 +41,7 @@ export function VendorOwnCustomerNumber({
         <div className='min-w-0 flex-1'>
           <InlineEdit
             value={value}
-            onSave={onSave}
+            onSave={(nextValue) => onSave(nextValue)}
             schema={schema}
             maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
             placeholder={t('vendors.detail.ownCustomerNumber.placeholder')}

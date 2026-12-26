@@ -254,6 +254,25 @@ describe('TyreStorageService', () => {
       });
       expect(persisted?.status).toBe('IN_STORAGE');
     });
+
+    it('stores the local day when a set is created at 00:30 on the first of a month (AUT-4469)', async () => {
+      clock.setOverride(new Date('2026-06-30T22:30:00.000Z'));
+
+      await service.create({
+        customerId,
+        label: 'Night',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'B-1',
+      });
+
+      expect(mockPrisma.tyreSet.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          stored_since: new Date('2026-07-01T00:00:00.000Z'),
+        }),
+      });
+      clock.setOverride(null);
+    });
   });
 
   describe('coded 422 answers (AUT-2477)', () => {

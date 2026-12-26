@@ -17,6 +17,7 @@ export type JournalScope = {
   siteIds: string[];
   legalEntityId?: string;
   method?: PaymentMethod;
+  invoiceIds?: string[];
 };
 
 const utcMidnight = (day: string) => new Date(`${day}T00:00:00.000Z`);
@@ -55,6 +56,7 @@ export function loadJournalSources(
       status: { in: [...JOURNAL_STATUSES] },
       ...(scope.method ? { method: scope.method } : {}),
       ...(scope.legalEntityId ? { legal_entity_id: scope.legalEntityId } : {}),
+      ...(scope.invoiceIds ? { invoice_id: { in: scope.invoiceIds } } : {}),
       OR: periodWhere(period),
     },
     select: {

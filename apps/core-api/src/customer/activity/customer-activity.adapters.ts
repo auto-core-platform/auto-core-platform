@@ -2,6 +2,8 @@ import { NotificationChannel, NotificationRecipientKind } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { findErasedCustomerIds } from '../../audit/audit-erased-customers.js';
 import { createDunningNoticeAdapter } from './customer-activity.dunning.js';
+import { customerChangesForAuditDiff } from '../customer-field-changes.js';
+import { withPayerNames } from './customer-activity.payer-names.js';
 import {
   buildErasedAuditSummary,
   buildRedactedAuditSummary,
@@ -515,7 +517,20 @@ function createAuditLogAdapter(
       const erased =
         (await findErasedCustomerIds(prisma, ctx.tenantId, [ctx.customerId]))
           .size > 0;
-      return rows.map((row) => ({
+      const history = erased
+        ? null
+        : (
+            await prisma.customer.findFirst({
+              where: { id: ctx.customerId, tenant_id: ctx.tenantId },
+              select: { field_history: true },
+            })
+          )?.field_history;
+      const values = await withPayerNames(
+        prisma,
+        ctx.tenantId,
+        rows.map((row) => customerChangesForAuditDiff(history, row.diff)),
+      );
+      return rows.map((row, index) => ({
         id: row.id,
         type: 'audit',
         occurred_at: row.occurred_at.toISOString(),
@@ -524,7 +539,10 @@ function createAuditLogAdapter(
         ref_link: null,
         summary: erased
           ? buildErasedAuditSummary(row)
-          : buildRedactedAuditSummary(row),
+          : {
+              ...buildRedactedAuditSummary(row),
+              values: values[index],
+            },
       }));
     },
   };
