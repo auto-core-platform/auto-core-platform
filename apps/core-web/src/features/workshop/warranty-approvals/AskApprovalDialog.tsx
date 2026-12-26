@@ -9,11 +9,10 @@ import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
-import { readAmount } from '@/lib/amount-input'
 import { formatEur, TEXTAREA_CLASS_NAME } from '../warranty-claims/warranty-claim-form'
 import { WarrantyClaimTypeField } from '../warranty-claims/WarrantyClaimTypeField'
 import { ApprovalDialogFooter } from './ApprovalDialogFooter'
-import type { ApprovalLineOption } from './approval-form'
+import { askGap, askPayload, type ApprovalLineOption } from './approval-form'
 
 type AskApprovalDialogProps = {
   lines: ApprovalLineOption[]
@@ -37,28 +36,14 @@ export function AskApprovalDialog({ lines, previous, isSubmitting, onClose, onCr
   const [amount, setAmount] = useState('')
   const [askedOn, setAskedOn] = useState('')
 
-  const chosen = lines.filter((line) => selected.includes(line.id))
-  const planned = readAmount(amount)
-  const blocked =
-    reason.trim() === ''
-      ? t('warranty.approval.ask.needReason')
-      : chosen.length === 0
-        ? t('warranty.approval.ask.needLines')
-        : planned === undefined
-          ? t('warranty.approval.ask.badAmount')
-          : undefined
+  const draft = { type, reason, lineItemIds: lines.map((line) => line.id).filter((id) => selected.includes(id)), amount, askedOn }
+  const gap = askGap(draft)
+  const blocked = gap ? t(`warranty.approval.ask.${gap}`) : undefined
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (blocked || isSubmitting) return
-    onCreate({
-      type,
-      reason: reason.trim(),
-      lineItemIds: chosen.map((line) => line.id),
-      ...(planned === null || planned === undefined ? {} : { plannedAmountNet: planned }),
-      ...(askedOn ? { askedOn } : {}),
-      ...(previous ? { previousRequestId: previous.id } : {}),
-    })
+    onCreate(askPayload(draft, previous))
   }
 
   return (

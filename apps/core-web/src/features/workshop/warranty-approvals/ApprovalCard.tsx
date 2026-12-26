@@ -21,7 +21,7 @@ import { formatDate } from '@/lib/format'
 import { formatEur, warrantyClaimTypeLabel } from '../warranty-claims/warranty-claim-form'
 import { ApprovalSummary } from './ApprovalSummary'
 
-type ApprovalCardProps = {
+export type ApprovalCardProps = {
   approval: WarrantyApproval
   previous: WarrantyApproval | undefined
   record: WarrantyApprovalsActionRecord

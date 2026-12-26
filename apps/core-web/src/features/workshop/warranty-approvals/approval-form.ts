@@ -1,4 +1,4 @@
-import type { WarrantyApproval, WorkshopTask } from '@/api/types'
+import type { CreateWarrantyApprovalPayload, WarrantyApproval, WarrantyClaimType, WorkshopTask } from '@/api/types'
 import { readAmount } from '@/lib/amount-input'
 
 export type ApprovalLineOption = {
@@ -18,6 +18,33 @@ export function approvalLineOptions(tasks: readonly WorkshopTask[]): ApprovalLin
         netAmount: Number(line.qty) * Number(line.unitPrice),
       })),
   )
+}
+
+export type AskDraft = {
+  type: WarrantyClaimType
+  reason: string
+  lineItemIds: string[]
+  amount: string
+  askedOn: string
+}
+
+/** Why the request cannot be saved yet: a key below `warranty.approval.ask`, or `null`. */
+export function askGap(draft: AskDraft): 'needReason' | 'needLines' | 'badAmount' | null {
+  if (draft.reason.trim() === '') return 'needReason'
+  if (draft.lineItemIds.length === 0) return 'needLines'
+  return readAmount(draft.amount) === undefined ? 'badAmount' : null
+}
+
+export function askPayload(draft: AskDraft, previous: WarrantyApproval | null): CreateWarrantyApprovalPayload {
+  const planned = readAmount(draft.amount) ?? null
+  return {
+    type: draft.type,
+    reason: draft.reason.trim(),
+    lineItemIds: draft.lineItemIds,
+    ...(planned === null ? {} : { plannedAmountNet: planned }),
+    ...(draft.askedOn ? { askedOn: draft.askedOn } : {}),
+    ...(previous ? { previousRequestId: previous.id } : {}),
+  }
 }
 
 export type AnswerStatus = 'APPROVED' | 'APPROVED_IN_PART' | 'REFUSED'

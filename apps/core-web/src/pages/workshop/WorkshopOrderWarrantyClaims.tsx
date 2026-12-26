@@ -67,9 +67,8 @@ export function WorkshopOrderWarrantyClaims() {
     );
   };
 
-  const createFlow = useCreateWarrantyClaimFlow(id, (claimId) =>
-    updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: claimId }),
-  );
+  const showClaim = (claimId: string) => updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: claimId });
+  const createFlow = useCreateWarrantyClaimFlow(id, showClaim);
 
   const access = useActionAccess();
 
@@ -123,11 +122,7 @@ export function WorkshopOrderWarrantyClaims() {
         }
       />
 
-      <ApprovalsSection
-        order={order}
-        access={access}
-        onClaimCreated={(claimId) => updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: claimId })}
-      />
+      <ApprovalsSection order={order} access={access} onClaimCreated={showClaim} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-1">
