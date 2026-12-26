@@ -127,6 +127,26 @@ describe('LoanerReturnDialog return time (AUT-4628)', () => {
     expect(sent('/b1/return')).toMatchObject({ returnedAt: friday, timeReason: 'KEY_BOX' })
   })
 
+  it('asks for the reason when the 15 minutes pass while the form is open', async () => {
+    await open()
+    const entered = ago(10 * 60_000)
+    type('return-time', toLoanerTimeInput(entered))
+    await waitFor(() => expect(field('return-cost-amount').value).toBe('39,00'))
+    expect(screen.queryByRole('combobox', { name: 'Grund *' })).toBeNull()
+
+    const later = Date.now() + 6 * 60_000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
+    click('Rückgabe speichern')
+    expect(screen.getByText('Grund wählen', { selector: '[role="alert"]' })).toBeInTheDocument()
+    expect(callTo('/b1/return')).toBeUndefined()
+
+    await chooseReason('Schlüsselbox')
+    click('Rückgabe speichern')
+    await waitFor(() => expect(callTo('/b1/return')).toBeDefined())
+    expect(sent('/b1/return')).toMatchObject({ returnedAt: entered, timeReason: 'KEY_BOX' })
+    clock.mockRestore()
+  })
+
   it.each([
     ['a time in the future', () => ago(-2 * HOUR), 'Liegt in der Zukunft'],
     ['a time before the hand-over', () => ago(120 * HOUR), 'Liegt vor der Übergabe'],
@@ -178,6 +198,14 @@ describe('LoanerReturnCorrectionDialog times (AUT-4628)', () => {
     expect(notice).toHaveTextContent('Verrechnet: Rechnung bleibt unverändert')
     expect(notice.textContent).toMatch(/Differenz: -.*78,00/)
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('names only the days when there is no price to compare', async () => {
+    await correct({ outcome: 'MANUAL', oldDays: 3, newDays: 1, oldCents: 10000, newCents: null })
+    const notice = await screen.findByTestId('loaner-fee-difference')
+    expect(notice).toHaveTextContent('Betrag von Hand: bleibt unverändert')
+    expect(notice).toHaveTextContent('Tage 3 → 1')
+    expect(notice.textContent).not.toMatch(/Differenz|€/)
   })
 
   it('closes after an open cost was recalculated', async () => {

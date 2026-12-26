@@ -81,7 +81,7 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
   function reportSaved(fee: LoanerFeeCorrection | undefined) {
     const updated = fee?.outcome === 'UPDATED' ? fee : undefined
     toast.success(t('loaner.correction.success'), {
-      description: updated && t('loaner.correction.fee.updated', { amount: formatCurrency(updated.newCents / 100) }),
+      description: updated && t('loaner.correction.fee.updated', { amount: formatCurrency((updated.newCents ?? 0) / 100) }),
     })
     if (fee && !updated) setKeptFee(fee)
     else onClose()

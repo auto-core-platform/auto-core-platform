@@ -2620,6 +2620,7 @@
         "billed": "Verrechnet: Rechnung bleibt unverändert",
         "manual": "Betrag von Hand: bleibt unverändert",
         "line": "Tage {{oldDays}} → {{newDays}}: {{oldAmount}} → {{newAmount}}",
+        "daysOnly": "Tage {{oldDays}} → {{newDays}}",
         "difference": "Differenz: {{amount}}",
         "close": "Schließen"
       }

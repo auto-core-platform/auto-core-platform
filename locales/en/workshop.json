@@ -2620,6 +2620,7 @@
         "billed": "Billed: invoice stays unchanged",
         "manual": "Typed amount: stays unchanged",
         "line": "Days {{oldDays}} → {{newDays}}: {{oldAmount}} → {{newAmount}}",
+        "daysOnly": "Days {{oldDays}} → {{newDays}}",
         "difference": "Difference: {{amount}}",
         "close": "Close"
       }

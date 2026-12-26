@@ -1,4 +1,5 @@
 import { CostBearer, type Prisma, SalesOrderStatus } from '@prisma/client';
+import { findBilledLineIds } from '../workshop/workshop-billed-line.guard.js';
 import { resolveLoanerFeeQuantityDays } from '../workshop/workshop-loaner-fee.helpers.js';
 import { isWorkshopOrderBilled } from './loaner-fee.helpers.js';
 
@@ -8,7 +9,8 @@ export type LoanerFeeCorrection = {
   oldDays: number;
   newDays: number;
   oldCents: number;
-  newCents: number;
+  /** Null when there is no daily rate to calculate a new price from. */
+  newCents: number | null;
 };
 
 export type LoanerFeeBooking = {
@@ -23,6 +25,9 @@ export type LoanerFeeBooking = {
 };
 
 type Period = { from: Date; to: Date };
+
+const newPriceCents = (newDays: number, unitCents: number | null) =>
+  unitCents ? newDays * unitCents : null;
 
 const days = (period: Period) =>
   resolveLoanerFeeQuantityDays(
@@ -70,6 +75,9 @@ async function isLoanerFeeBilled(
     }
   }
   if (!line) return false;
+  // A line on an issued invoice stays billed, also after the order was reopened for more work.
+  const billedLines = await findBilledLineIds(tx, tenantId, [line.id]);
+  if (billedLines.has(line.id)) return true;
   const order = line.workshop_task.workshop_order;
   return isWorkshopOrderBilled(tx, {
     tenantId,
@@ -120,7 +128,7 @@ export async function applyLoanerFeeCorrection(
     oldDays,
     newDays,
     oldCents: quantity * unit,
-    newCents: newDays * (calculated ? unit : (rate ?? 0)),
+    newCents: newPriceCents(newDays, calculated ? unit : rate),
   };
   if (await isLoanerFeeBilled(tx, tenantId, params.siteId, booking, line)) {
     return { outcome: 'BILLED', ...amounts };

@@ -1,4 +1,5 @@
-import { createE2eApp } from './helpers/e2e-suite.js';
+import { createE2eApp, deleteDocumentBrandRows } from './helpers/e2e-suite.js';
+import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -26,6 +27,10 @@ import {
   seedTestTenantMember,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import {
+  seedInvoiceReadyCustomer,
+  seedReadySellerAndAccountingProfile,
+} from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 /** New bookings may not end in the past (AUT-2006): create the Oct-Dec 2026 fixtures at a clock before them. */
@@ -50,6 +55,8 @@ describe('Loaner vehicles (e2e)', () => {
 
   beforeAll(async () => {
     app = await createE2eApp();
+    // Issuing an invoice archives it.
+    installFakeInvoiceArchiveStorage(app);
 
     basePrisma = app.get(PrismaService);
     authService = app.get(AuthService);
@@ -231,6 +238,7 @@ describe('Loaner vehicles (e2e)', () => {
   afterEach(async () => {
     setLoanerNowForTests(undefined);
     if (tenant?.tenantId) {
+      await deleteDocumentBrandRows(basePrisma, prisma, tenant.tenantId);
       await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(
         () => undefined,
       );
@@ -1596,6 +1604,97 @@ describe('Loaner vehicles (e2e)', () => {
       });
       expect(await items()).toEqual(billed);
       expect((await stored(booking.id)).fee_quantity_days).toBe(3);
+    });
+
+    /** A 3-day loan whose cost sits as a line on a finished workshop order of the customer. */
+    async function returnOntoOrder() {
+      await setRate();
+      await seedReadySellerAndAccountingProfile(basePrisma, tenant.tenantId);
+      const payer = await seedInvoiceReadyCustomer(basePrisma, tenant.tenantId);
+      const car = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vin: 'LOANERVIN00004628',
+          make: 'VW',
+          model: 'Golf',
+          year: 2022,
+          customer_id: payer.id,
+        },
+      });
+      const asAdmin = (method: 'post' | 'patch', path: string) =>
+        request(app.getHttpServer())
+          [method](`/api/${path}`)
+          .set('Authorization', `Bearer ${authToken}`);
+      const order = await asAdmin('post', 'workshop/orders')
+        .send({
+          customerId: payer.id,
+          vehicleId: car.id,
+          odometer: 1000,
+          fuelLevel: 50,
+        })
+        .expect(201);
+      const orderId = order.body.id as string;
+      const booking = await lend({
+        ...period,
+        customerId: payer.id,
+        workshopOrderId: orderId,
+      });
+      setLoanerNowForTests(MONDAY);
+      await post(`${booking.id}/return`, back).expect(201);
+      const line = () =>
+        prisma.workshopTaskLineItem.findFirstOrThrow({
+          where: {
+            tenant_id: tenant.tenantId,
+            workshop_task: { workshop_order_id: orderId },
+          },
+        });
+      const correctToFriday = () =>
+        post(`${booking.id}/return-correction`, {
+          ...back,
+          returnedAt: FRIDAY,
+          reason: 'Schlüsselbox',
+        }).expect(201);
+      return { orderId, asAdmin, line, correctToFriday };
+    }
+
+    it('recalculates the loaner line of an order that is not billed yet', async () => {
+      const { line, correctToFriday } = await returnOntoOrder();
+      expect(Number((await line()).quantity)).toBe(3);
+
+      const response = await correctToFriday();
+
+      expect(response.body.feeCorrection).toMatchObject({ outcome: 'UPDATED' });
+      expect(Number((await line()).quantity)).toBe(1);
+    });
+
+    it('keeps an invoiced loaner line after supplementary billing was started', async () => {
+      const { orderId, asAdmin, line, correctToFriday } =
+        await returnOntoOrder();
+      const billed = await line();
+      await asAdmin(
+        'patch',
+        `workshop/orders/${orderId}/tasks/${billed.workshop_task_id}`,
+      )
+        .send({ status: 'DONE' })
+        .expect(200);
+      const draft = await asAdmin(
+        'post',
+        `workshop/orders/${orderId}/create-invoice`,
+      ).expect(201);
+      await asAdmin('patch', `invoices/${draft.body.id}/issue`).expect(200);
+      await asAdmin(
+        'post',
+        `workshop/orders/${orderId}/supplementary-billing`,
+      ).expect(200);
+
+      const response = await correctToFriday();
+
+      expect(response.body.feeCorrection).toMatchObject({
+        outcome: 'BILLED',
+        oldCents: 11700,
+        newCents: 3900,
+      });
+      expect(Number((await line()).quantity)).toBe(3);
     });
 
     it('answers 403 to the mechanic for a backdated return and a time correction', async () => {

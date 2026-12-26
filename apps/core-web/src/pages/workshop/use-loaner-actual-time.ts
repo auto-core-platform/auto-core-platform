@@ -25,8 +25,11 @@ export function useLoanerActualTime({ initial, notBefore, withReason = true }: O
   // The time of the last entry; the API checks again when it saves.
   const [now, setNow] = useState(openedAt)
   const iso = entered === null ? null : fromLoanerTimeInput(entered)
-  const issue = entered === null ? null : loanerTimeIssue(iso, now, notBefore)
-  const needsReason = withReason && iso !== null && !issue && loanerTimeNeedsReason(iso, now)
+  const assess = (at: number) => {
+    const issue = entered === null ? null : loanerTimeIssue(iso, at, notBefore)
+    return { issue, needsReason: withReason && iso !== null && !issue && loanerTimeNeedsReason(iso, at) }
+  }
+  const { issue, needsReason } = assess(now)
 
   return {
     value: entered ?? toLoanerTimeInput(initial ?? openedAt),
@@ -44,9 +47,13 @@ export function useLoanerActualTime({ initial, notBefore, withReason = true }: O
     /** The instant to save, or undefined while untouched or unusable. */
     iso: issue ? undefined : (iso ?? undefined),
     timeReason: needsReason ? reason || undefined : undefined,
+    // The 15 minutes count from the moment of saving, so the reason field can appear only now.
     validate: () => {
+      const savedAt = Date.now()
+      const current = assess(savedAt)
+      setNow(savedAt)
       setShowReasonError(true)
-      return !issue && !(needsReason && !reason)
+      return !current.issue && !(current.needsReason && !reason)
     },
   }
 }

@@ -74970,7 +74970,8 @@
           },
           "newCents": {
             "type": "number",
-            "description": "Incl. VAT."
+            "nullable": true,
+            "description": "Incl. VAT. Null without a daily rate."
           }
         },
         "required": [

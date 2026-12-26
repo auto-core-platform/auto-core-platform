@@ -23533,8 +23533,8 @@ export interface components {
             newDays: number;
             /** @description Incl. VAT. */
             oldCents: number;
-            /** @description Incl. VAT. */
-            newCents: number;
+            /** @description Incl. VAT. Null without a daily rate. */
+            newCents: number | null;
         };
         LoanerBookingCustomerSummaryDto: {
             id: string;

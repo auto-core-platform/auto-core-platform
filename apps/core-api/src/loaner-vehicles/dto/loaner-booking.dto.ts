@@ -306,8 +306,12 @@ export class LoanerFeeCorrectionDto {
   @ApiProperty({ description: 'Incl. VAT.' })
   oldCents!: number;
 
-  @ApiProperty({ description: 'Incl. VAT.' })
-  newCents!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Incl. VAT. Null without a daily rate.',
+  })
+  newCents!: number | null;
 }
 
 export class LoanerReturnCostPreviewDto {
