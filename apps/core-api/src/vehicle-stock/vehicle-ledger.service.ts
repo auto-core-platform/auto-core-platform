@@ -255,7 +255,27 @@ export class VehicleLedgerService {
         tx,
       );
     }
-    // External cost of the car, one row per fee line so it carries the line's text (AUT-4682).
+    await this.bookFeeCosts(tx, order, feeCosts);
+
+    const restoreStatus = order.vehicle?.reserved_for_customer_id
+      ? VehicleStockStatus.RESERVED
+      : VehicleStockStatus.IN_STOCK;
+    await tx.vehicle.updateMany({
+      where: {
+        id: order.vehicle_id,
+        tenant_id: tenantId,
+        stock_status: VehicleStockStatus.IN_PREP,
+      },
+      data: { stock_status: restoreStatus },
+    });
+  }
+
+  /** External cost of the car, one row per fee line so it carries the line's text (AUT-4682). */
+  private async bookFeeCosts(
+    tx: Prisma.TransactionClient,
+    order: { id: string; vehicle_id: string },
+    feeCosts: ReturnType<typeof resolveFeeCosts>,
+  ): Promise<void> {
     for (const fee of feeCosts) {
       await this.append(
         {
@@ -269,17 +289,5 @@ export class VehicleLedgerService {
         tx,
       );
     }
-
-    const restoreStatus = order.vehicle?.reserved_for_customer_id
-      ? VehicleStockStatus.RESERVED
-      : VehicleStockStatus.IN_STOCK;
-    await tx.vehicle.updateMany({
-      where: {
-        id: order.vehicle_id,
-        tenant_id: tenantId,
-        stock_status: VehicleStockStatus.IN_PREP,
-      },
-      data: { stock_status: restoreStatus },
-    });
   }
 }
