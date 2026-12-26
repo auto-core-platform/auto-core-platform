@@ -24663,6 +24663,8 @@ export interface components {
             reason: string;
             photo_count: number;
             signed: boolean;
+            /** @description Booked against the issued invoice; only then is there a statement. */
+            invoiced: boolean;
             created_at: string;
             applied_at: string | null;
             loan_split: components["schemas"]["TradeInLoanSplitDto"] | null;

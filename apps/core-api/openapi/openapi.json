@@ -78745,6 +78745,10 @@
           "signed": {
             "type": "boolean"
           },
+          "invoiced": {
+            "type": "boolean",
+            "description": "Booked against the issued invoice; only then is there a statement."
+          },
           "created_at": {
             "type": "string"
           },
@@ -78772,6 +78776,7 @@
           "reason",
           "photo_count",
           "signed",
+          "invoiced",
           "created_at",
           "applied_at",
           "loan_split"

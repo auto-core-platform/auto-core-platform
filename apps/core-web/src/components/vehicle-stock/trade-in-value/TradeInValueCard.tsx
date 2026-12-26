@@ -78,8 +78,9 @@ function CurrentTradeIn({ saleId, state, ...apply }: { saleId: string; state: Tr
 }
 
 function Statement({ saleId, state }: { saleId: string; state: TradeInValueState }) {
-  const changed = state.revaluations.some((entry) => entry.status === 'APPLIED')
-  if (state.sale_status !== 'INVOICED' || state.invoice_number === null || !changed) return null
+  // A value agreed before the invoice is already printed on it: there is nothing to state.
+  const booked = state.revaluations.some((entry) => entry.status === 'APPLIED' && entry.invoiced)
+  if (state.sale_status !== 'INVOICED' || state.invoice_number === null || !booked) return null
   return <TradeInStatement saleId={saleId} invoiceNumber={state.invoice_number} openAmount={state.open_amount} />
 }
 

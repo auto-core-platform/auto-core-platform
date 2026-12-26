@@ -81,6 +81,7 @@ export class TradeInRevaluationService {
         reason: row.reason,
         photo_count: photosOf(row).length,
         signed: Boolean(row.signature_key),
+        invoiced: row.invoiced,
         created_at: row.createdAt.toISOString(),
         applied_at: row.applied_at?.toISOString() ?? null,
         loan_split: state.purchase

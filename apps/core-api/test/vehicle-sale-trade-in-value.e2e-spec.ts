@@ -368,7 +368,12 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
 
     expect(signed.body.open_amount).toBeNull();
     expect(signed.body.revaluations).toEqual([
-      expect.objectContaining({ status: 'APPLIED', old_value: '8000.00' }),
+      // Agreed before the invoice: the card offers no statement for it (AUT-4602).
+      expect.objectContaining({
+        status: 'APPLIED',
+        old_value: '8000.00',
+        invoiced: false,
+      }),
     ]);
     const sale = await get(`/vehicle-sales/${draft.saleId}`).expect(200);
     expect(Number(sale.body.amount_due_preview)).toBe(13200);

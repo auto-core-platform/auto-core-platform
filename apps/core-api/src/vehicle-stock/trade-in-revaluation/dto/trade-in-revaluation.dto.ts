@@ -137,6 +137,12 @@ export class TradeInRevaluationDto {
   @ApiProperty()
   signed!: boolean;
 
+  @ApiProperty({
+    description:
+      'Booked against the issued invoice; only then is there a statement.',
+  })
+  invoiced!: boolean;
+
   @ApiProperty()
   created_at!: string;
 

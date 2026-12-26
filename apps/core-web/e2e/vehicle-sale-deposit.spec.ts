@@ -168,7 +168,7 @@ test.describe('Trade-in value at the handover (375)', () => {
     const proposal = {
       id: 'reval-1', kind: 'NEW_VALUE', status: 'PROPOSED', old_value: '8000.00', new_value: '6800.00',
       difference: '1200.00', reason: 'Hagelschaden', photo_count: 2, signed: false,
-      created_at: '2026-01-08T09:00:00.000Z', applied_at: null, loan_split: null,
+      created_at: '2026-01-08T09:00:00.000Z', applied_at: null, invoiced: false, loan_split: null,
     };
     let signed = false;
     const state = () => ({
@@ -180,7 +180,7 @@ test.describe('Trade-in value at the handover (375)', () => {
         loan_split: null,
       },
       revaluations: [
-        signed ? { ...proposal, status: 'APPLIED', signed: true, applied_at: '2026-01-08T10:00:00.000Z' } : proposal,
+        signed ? { ...proposal, status: 'APPLIED', signed: true, invoiced: true, applied_at: '2026-01-08T10:00:00.000Z' } : proposal,
       ],
     });
     await mockSale(

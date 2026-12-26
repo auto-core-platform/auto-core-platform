@@ -37,6 +37,7 @@ const revaluation = {
   reason: 'Hagelschaden',
   photo_count: 1,
   signed: false,
+  invoiced: false,
   created_at: '2026-01-01T10:00:00.000Z',
   applied_at: null,
   loan_split: null,
@@ -146,12 +147,22 @@ describe('TradeInValueCard', () => {
   it('WHEN a value was agreed after the invoice THEN the open amount and the statement are offered', () => {
     show({
       open_amount: '18200.00',
-      revaluations: [{ ...revaluation, status: 'APPLIED', signed: true, applied_at: '2026-01-02T10:00:00.000Z' }],
+      revaluations: [
+        { ...revaluation, status: 'APPLIED', signed: true, invoiced: true, applied_at: '2026-01-02T10:00:00.000Z' },
+      ],
     })
     expect(screen.getByTestId('trade-in-open-amount').textContent).toContain('RE-2026-0001')
     expect(screen.getByTestId('trade-in-open-amount').textContent).toContain('18.200,00')
     fireEvent.click(button(/Aufstellung offener Betrag/))
     expect(api.downloadTradeInStatement).toHaveBeenCalledWith('sale-1', 'aufstellung-RE_2026_0001')
+  })
+
+  it('WHEN a value was agreed before the invoice THEN no statement is offered once it is issued', () => {
+    show({
+      revaluations: [{ ...revaluation, status: 'APPLIED', signed: true, applied_at: '2026-01-02T10:00:00.000Z' }],
+    })
+    expect(screen.queryByTestId('trade-in-open-amount')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Aufstellung offener Betrag/ })).toBeNull()
   })
 
   it('WHEN there is no agreement THEN the trade-in is taken out after a confirmation', async () => {
