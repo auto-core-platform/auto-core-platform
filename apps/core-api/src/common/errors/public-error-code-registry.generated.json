@@ -2564,6 +2564,12 @@
         "orderNumber"
       ]
     },
+    "IMPORT_ORDER_PAYER_INFERRED": {
+      "public": true,
+      "params": [
+        "payerName"
+      ]
+    },
     "IMPORT_ORDER_PAYER_MISMATCH": {
       "public": true,
       "params": []

@@ -26,7 +26,7 @@ function RememberPayer({ state }: { state: OrderPayerChoiceState }) {
   if (!canManageVehicleParties(access)) return null
   return (
     <label className='flex min-h-11 cursor-pointer items-center gap-2 text-sm'>
-      <Checkbox checked={state.forFuture} onCheckedChange={(checked) => state.setForFuture(checked === true)} />
+      <Checkbox style={{ minHeight: 0 }} checked={state.forFuture} onCheckedChange={(checked) => state.setForFuture(checked === true)} />
       {t('payer.forFuture')}
     </label>
   )

@@ -17,7 +17,6 @@ export class CreateRegistrationIntakeOrderDto extends PickType(
     'pickupPromisedAt',
     'callbackPhone',
     'approvalLimitCents',
-    'billToCustomerId',
     'scheduledStartAt',
     'scheduledEndAt',
     'scheduledOrderId',

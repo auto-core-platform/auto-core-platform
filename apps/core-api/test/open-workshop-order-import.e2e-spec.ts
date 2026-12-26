@@ -49,6 +49,7 @@ describe('Open workshop order import (e2e)', () => {
     entityId,
     loadOrder,
     getOrder,
+    customerId,
     seedStock,
   } = setupOpenOrderImportSuite('aut631-open-orders');
 
@@ -159,6 +160,64 @@ describe('Open workshop order import (e2e)', () => {
     expect(await loadOrder('O001')).toMatchObject({
       bill_to_customer_id: customerId,
     });
+  });
+
+  it('AUT-4623: WHEN the preview names the payer ACP would take THEN naming the ordering customer lets the three files in', async () => {
+    const [alpha, beta] = [await customerId('C001'), await customerId('C002')];
+    // Alpha has a default payer; the second car is leased to Alpha.
+    await suite.prisma.customer.update({
+      where: { id: alpha },
+      data: { default_bill_to_customer_id: beta },
+    });
+    await suite.prisma.vehicleParty.create({
+      data: {
+        ...tenant(),
+        vehicle_id: (await vehicles.mappings())[1].entity_id,
+        customer_id: alpha,
+        role: 'LEASING',
+      },
+    });
+    const second = {
+      external_id: 'O002',
+      original_order_no: 'OLD-W02',
+      customer_external_id: 'C002',
+      vehicle_external_id: 'V002',
+    };
+
+    const unnamed = await orders.dryRun([orderCells(), orderCells(second)]);
+    const planned = await orders.rowsOf(unnamed.id);
+    expect(
+      planned.map((row) =>
+        row.warnings.map((issue) => [issue.code, issue.params]),
+      ),
+    ).toEqual([
+      [['IMPORT_ORDER_PAYER_INFERRED', { payerName: 'Beta Leasing GmbH' }]],
+      [['IMPORT_ORDER_PAYER_INFERRED', { payerName: 'Alpha GmbH' }]],
+    ]);
+
+    await run(orders, [
+      orderCells({ bill_to_external_id: 'C001' }),
+      orderCells({ ...second, bill_to_external_id: 'C002' }),
+    ]);
+    await run(tasks, [
+      taskCells(),
+      taskCells({ external_id: 'T002', order_external_id: 'O002' }),
+    ]);
+    const lineRun = await run(lines, [
+      laborCells(),
+      laborCells({
+        external_id: 'L002',
+        task_external_id: 'T002',
+        payer_customer_external_id: 'C002',
+      }),
+    ]);
+
+    expect(lineRun.planned.map((row) => codes(row).errors)).toEqual([[], []]);
+    for (const externalId of ['O001', 'O002']) {
+      const order = await loadOrder(externalId);
+      expect(order.bill_to_customer_id).toBeNull();
+      expect(order.tasks[0].line_items).toHaveLength(1);
+    }
   });
 
   it('WHEN parts were issued before the cutover THEN they count as issued and stock does not move', async () => {

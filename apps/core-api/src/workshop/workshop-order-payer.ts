@@ -58,7 +58,16 @@ export async function resolveOrderPayer(
       role: { in: PAYER_PARTY_ROLES },
     },
   });
-  const suggested = suggestBillTo(parties.map(toPartyInterval), today);
+  return pickStoredPayer(parties.map(toPartyInterval), customer, today);
+}
+
+/** The stored part of the payer rule, for callers that read the parties of many vehicles at once. */
+export function pickStoredPayer(
+  parties: Parameters<typeof suggestBillTo>[0],
+  customer: PayerCustomer,
+  today: string = viennaIsoDay(new Date()),
+): OrderPayer {
+  const suggested = suggestBillTo(parties, today);
   if (suggested) {
     return {
       billToCustomerId: asSeparatePayer(suggested.customer_id, customer.id),
