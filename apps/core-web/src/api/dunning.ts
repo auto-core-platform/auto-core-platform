@@ -9,7 +9,6 @@ import { receivablesKeys } from './receivables'
 type Schemas = components['schemas']
 export type DunningProposal = Schemas['DunningProposalDto']
 export type DunningProposalNotice = Schemas['DunningProposalNoticeDto']
-export type DunningProposalPosition = Schemas['DunningProposalPositionDto']
 export type DunningApproval = Schemas['DunningApprovalDto']
 export type DunningNotice = Schemas['DunningNoticeRecordDto']
 export type DunningChannel = Schemas['SendDunningNoticeDto']['channel']

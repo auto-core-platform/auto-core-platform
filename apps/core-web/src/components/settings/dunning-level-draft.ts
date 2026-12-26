@@ -33,24 +33,27 @@ function wholeDays(text: string): number | undefined {
   return /^\d{1,4}$/.test(text.trim()) ? Number(text.trim()) : undefined
 }
 
+/** The reminder (level 0) is always free, and a consumer fee needs the confirmed agreement. */
+function consumerCharges(draft: LevelDraft) {
+  const confirmed = draft.level > 0 && draft.agbConfirmed
+  const fee = confirmed ? readAmount(draft.fee) : 0
+  const postage = readAmount(draft.postage)
+  if (fee === undefined || postage === undefined) return undefined
+  return { fee_amount_private: fee ?? 0, postage_amount_private: postage, consumer_fee_agb_confirmed: confirmed }
+}
+
 function levelInput(draft: LevelDraft): DunningSettingsInput['levels'][number] | undefined {
   const days = wholeDays(draft.daysAfterDue)
   const deadline = wholeDays(draft.deadlineDays)
   const minAmount = readAmount(draft.minAmount)
-  // The reminder (level 0) is always free, and a consumer fee needs the confirmed agreement.
-  const feeAllowed = draft.level > 0 && draft.agbConfirmed
-  const fee = feeAllowed ? readAmount(draft.fee) : 0
-  const postage = readAmount(draft.postage)
-  if (days === undefined || deadline === undefined || minAmount === undefined) return undefined
-  if (fee === undefined || postage === undefined) return undefined
+  const charges = consumerCharges(draft)
+  if (days === undefined || deadline === undefined || minAmount === undefined || !charges) return undefined
   return {
     level: draft.level,
     days_after_due: days,
     payment_deadline_days: deadline,
     min_amount: minAmount ?? 0,
-    fee_amount_private: fee ?? 0,
-    postage_amount_private: postage,
-    consumer_fee_agb_confirmed: feeAllowed,
+    ...charges,
     fee_amount_company: null,
     text_de: draft.textDe,
     text_en: draft.textEn,

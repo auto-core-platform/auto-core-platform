@@ -18,6 +18,10 @@ const MEMBER_GRANTED_OPERATIONS: ReadonlySet<string> = new Set([
   'DunningNoticePdfController.generate',
 ]);
 
+function mayWrite(key: string, operation: OperationEntry): boolean {
+  return MEMBER_GRANTED_OPERATIONS.has(key) || isAccountingAdmitted(operation);
+}
+
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Whether the operation table admits ACCOUNTING; other route kinds keep their own policy. */
@@ -61,10 +65,7 @@ export class AccountingWriteGuard implements CanActivate {
     const operation = Object.hasOwn(OPERATION_TABLE, key)
       ? OPERATION_TABLE[key]
       : undefined;
-    if (
-      !operation ||
-      (!isAccountingAdmitted(operation) && !MEMBER_GRANTED_OPERATIONS.has(key))
-    ) {
+    if (!operation || !mayWrite(key, operation)) {
       throw forbiddenPermission();
     }
     return true;

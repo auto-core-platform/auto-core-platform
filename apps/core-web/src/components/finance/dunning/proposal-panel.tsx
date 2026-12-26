@@ -23,6 +23,43 @@ function approveReason(t: (key: 'dunning.approve.noneSelected' | 'dunning.approv
   return selected > MAX_APPROVAL_POSITIONS ? t('dunning.approve.tooMany') : null
 }
 
+/** What the last approval wrote, with the undo next to it. */
+function ApprovalResult({ approval }: { approval: ReturnType<typeof useDunningApproval> }) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  const actions = useMemo(() => createDunningActions(t), [t])
+  if (!approval.result) return null
+  const { notices, dropped } = approval.result
+  return (
+    <div role='status' className='space-y-2 rounded-lg border p-3 text-sm'>
+      <p>{t('dunning.approve.done', { count: notices.length })}</p>
+      {dropped.length > 0 ? <p>{t('dunning.approve.dropped', { count: dropped.length })}</p> : null}
+      {notices.length > 0 ? (
+        <RegistryActionButton
+          className='min-h-11'
+          action={actions.undoApproval}
+          record={{}}
+          runContext={{ undo: approval.undo }}
+          access={access}
+          disabled={approval.busy}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function ProposalError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation('finance')
+  return (
+    <div role='alert' className='space-y-2 text-sm'>
+      <p>{getErrorMessage(error, t('dunning.proposal.loadFailed'))}</p>
+      <Button variant='outline' className='min-h-11' data-action-exempt='ui-state' onClick={onRetry}>
+        {t('dunning.retry')}
+      </Button>
+    </div>
+  )
+}
+
 export function ProposalPanel({ legalEntityId }: { legalEntityId: string }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
@@ -79,32 +116,8 @@ export function ProposalPanel({ legalEntityId }: { legalEntityId: string }) {
         aria-describedby={entityReason ? ENTITY_REASON_ID : undefined}
       />
       <DisabledReason id={ENTITY_REASON_ID} reason={entityReason} />
-      {approval.result ? (
-        <div role='status' className='space-y-2 rounded-lg border p-3 text-sm'>
-          <p>{t('dunning.approve.done', { count: approval.result.notices.length })}</p>
-          {approval.result.dropped.length > 0 ? (
-            <p>{t('dunning.approve.dropped', { count: approval.result.dropped.length })}</p>
-          ) : null}
-          {approval.result.notices.length > 0 ? (
-            <RegistryActionButton
-              className='min-h-11'
-              action={actions.undoApproval}
-              record={{}}
-              runContext={{ undo: approval.undo }}
-              access={access}
-              disabled={approval.busy}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      {query.isError ? (
-        <div role='alert' className='space-y-2 text-sm'>
-          <p>{getErrorMessage(query.error, t('dunning.proposal.loadFailed'))}</p>
-          <Button variant='outline' className='min-h-11' data-action-exempt='ui-state' onClick={() => void query.refetch()}>
-            {t('dunning.retry')}
-          </Button>
-        </div>
-      ) : null}
+      <ApprovalResult approval={approval} />
+      {query.isError ? <ProposalError error={query.error} onRetry={() => void query.refetch()} /> : null}
       {requested && query.isPending && !query.isError ? <Skeleton className='h-24 w-full' /> : null}
       {query.data ? <ProposalList proposal={query.data} deselected={deselected} onToggle={toggle} /> : null}
       {query.data?.notices.length ? (

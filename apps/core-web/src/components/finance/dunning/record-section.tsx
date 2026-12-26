@@ -96,3 +96,8 @@ export function DunningRecordSection({ kind, id }: DunningSubject) {
   if (!visible) return null
   return <DunningCard subject={{ kind, id }} />
 }
+
+/** A draft cannot be dunned or blocked yet. */
+export function InvoiceDunningSection({ invoice }: { invoice: { id: string; status: string } }) {
+  return invoice.status === 'DRAFT' ? null : <DunningRecordSection kind='invoice' id={invoice.id} />
+}
