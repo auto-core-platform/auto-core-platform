@@ -205,4 +205,92 @@ describe('EmployeeDeactivateDialog', () => {
     fireEvent.click(confirmButton())
     expect(onConfirm).toHaveBeenCalledWith('e1', 'e2')
   })
+
+  it('AUT-3050: asks for the handover on a role change and leaves the login alone', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'IN_PROGRESS' }] },
+    })
+    const onConfirm = vi.fn()
+    render(
+      <EmployeeDeactivateDialog
+        roleChange
+        employee={{ ...employee, userId: 'u-sales', userEmail: 'sales@firma.at', loginActive: true }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lukas Hofer: Rolle ändern?')
+    expect(screen.getByText('A-1')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.roleChangeDialog.confirm }))
+    expect(onConfirm).toHaveBeenCalledWith('e1', null)
+  })
+
+  const twoSites = {
+    isLoading: false,
+    isError: false,
+    data: {
+      count: 2,
+      orders: [
+        { id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED', siteId: 'wien' },
+        { id: 'o2', orderNumber: 'A-2', status: 'INTAKE', siteId: 'graz' },
+      ],
+      sites: [
+        { siteId: 'graz', name: 'Graz', mechanicIds: ['g'] },
+        { siteId: 'wien', name: 'Wien', mechanicIds: ['e2'] },
+      ],
+    },
+  }
+  const mechanics = [employee, other, { ...other, id: 'g', name: 'Stefan Wallner' }]
+  const optionNames = (combobox: HTMLElement) => {
+    fireEvent.keyDown(combobox, { key: 'Enter' })
+    const names = screen.getAllByRole('option').map((option) => option.textContent)
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
+    return names
+  }
+
+  it('AUT-3044: offers only mechanics of the site of the orders', () => {
+    mockQueries({
+      ...twoSites,
+      data: { count: 1, orders: [twoSites.data.orders[0]], sites: [twoSites.data.sites[1]] },
+    })
+    vi.mocked(useEmployees).mockReturnValue({ data: { data: mechanics } } as ReturnType<typeof useEmployees>)
+    renderDialog()
+
+    expect(optionNames(screen.getByRole('combobox'))).toEqual([
+      deHr.employees.deactivateDialog.unassign,
+      'Mia Mechanikerin',
+    ])
+  })
+
+  it('AUT-3044: picks one mechanic per site when the orders are at several sites', () => {
+    mockQueries(twoSites)
+    vi.mocked(useEmployees).mockReturnValue({ data: { data: mechanics } } as ReturnType<typeof useEmployees>)
+    const { onConfirm } = renderDialog()
+
+    const graz = screen.getByRole('combobox', { name: 'Übergeben an – Graz (1)' })
+    const wien = screen.getByRole('combobox', { name: 'Übergeben an – Wien (1)' })
+    expect(optionNames(graz)).not.toContain('Mia Mechanikerin')
+    fireEvent.keyDown(wien, { key: 'Enter' })
+    fireEvent.click(screen.getByRole('option', { name: 'Mia Mechanikerin' }))
+    fireEvent.click(confirmButton())
+
+    expect(onConfirm).toHaveBeenCalledWith('e1', [
+      { siteId: 'graz', mechanicId: null },
+      { siteId: 'wien', mechanicId: 'e2' },
+    ])
+  })
+
+  it('AUT-3044: says so when a site has no mechanic', () => {
+    mockQueries({
+      ...twoSites,
+      data: { count: 1, orders: [twoSites.data.orders[0]], sites: [{ siteId: 'wien', name: 'Wien', mechanicIds: [] }] },
+    })
+    renderDialog()
+
+    expect(screen.getByText(deHr.employees.deactivateDialog.noSiteMechanic)).toBeInTheDocument()
+  })
 })

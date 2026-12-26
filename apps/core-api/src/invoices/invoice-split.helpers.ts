@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { discountedLineNet } from './line-net.js';
-import { CostBearer, Prisma } from '@prisma/client';
+import { CostBearer, InvoiceLineKind, Prisma } from '@prisma/client';
+import { altteilCoreValue } from './core-lines.js';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
 import type { LinePayerChoice } from './payer/third-party-payer.js';
 
@@ -123,9 +124,38 @@ export function splitGoodwillLine<T extends SplitSourceLine>(
       customer_share_pct: null,
     };
   };
-  return {
+  return withSharedCoreValue(line, fraction, {
     customer: part(customerNet, CostBearer.CUSTOMER),
     goodwill: part(goodwillNet, CostBearer.GOODWILL),
+  });
+}
+
+/**
+ * AUT-644: the Altteil base belongs to the whole part line, so it is worked out once and split by the same
+ * share; the goodwill part takes the remainder.
+ */
+function withSharedCoreValue<T extends SplitSourceLine>(
+  line: T,
+  fraction: Prisma.Decimal,
+  parts: { customer: T | null; goodwill: T | null },
+): { customer: T | null; goodwill: T | null } {
+  const { customer, goodwill } = parts;
+  if (line.line_kind !== InvoiceLineKind.PART_EXCHANGE) return parts;
+  if (!customer || !goodwill) return parts;
+  const { coreValue } = altteilCoreValue({
+    actualCoreValue:
+      line.core_value_net == null
+        ? null
+        : new Prisma.Decimal(line.core_value_net),
+    listUnitPrice:
+      line.catalog_item?.retail_price ??
+      new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0),
+    quantity: new Prisma.Decimal(line.quantity),
+  });
+  const share = coreValue.mul(fraction).toDecimalPlaces(CENTS, ROUND);
+  return {
+    customer: { ...customer, core_value_net: share },
+    goodwill: { ...goodwill, core_value_net: coreValue.sub(share) },
   };
 }
 

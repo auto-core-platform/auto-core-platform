@@ -28,8 +28,15 @@ const employee = {
 
 async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
   let current = { ...employee }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [current], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
+  // AUT-3050: the handover dialog lists the other mechanics and the open orders.
+  const successor = { ...employee, id: 'e2', name: 'Mia Huber' }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
+    const mechanicsOnly = new URL(route.request().url()).searchParams.get('role') === 'MECHANIC'
+    const data = mechanicsOnly ? [current, successor] : [current]
+    return route.fulfill(json({ data, meta: { total: data.length, page: 1, limit: 100, totalPages: 1 } }))
+  })
+  await page.route(/\/api\/employees\/e1\/open-orders$/, (route) =>
+    route.fulfill(json({ count: 1, orders: [{ id: 'o1', orderNumber: 'A-2026-001', status: 'SCHEDULED' }] })),
   )
   await mockEmployeeSideEndpoints(page, 'e1')
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
@@ -44,7 +51,7 @@ async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
   })
 }
 
-for (const [label, width] of [['de-1280', 1280]] as const) {
+for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
   test.describe(`Employee list read-only ${label}`, () => {
     test.use({ viewport: { width, height: 812 } })
 
@@ -61,9 +68,19 @@ for (const [label, width] of [['de-1280', 1280]] as const) {
       await testInfo.attach(`employee-detail-role-changed-unsaved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
+      // AUT-3050: leaving the mechanic role asks what happens to the open orders first.
+      const dialog = page.getByTestId('employee-role-change-dialog')
+      await expect(dialog.getByText('A-2026-001')).toBeVisible()
+      expect(calls).toEqual([])
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: 'Mia Huber' }).click()
+      await testInfo.attach(`employee-role-change-handover-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Rolle ändern' }).click()
+
       await expect.poll(() => calls.length).toBe(1)
       expect(calls[0]).toContain('PATCH')
       expect(calls[0]).toContain('"role":"PARTS_CLERK"')
+      expect(calls[0]).toContain('"reassignOpenOrdersTo":"e2"')
       // THEN state: saved, form clean, header shows the new role
       await expect(page.getByRole('button', { name: 'Stammdaten speichern' })).toBeDisabled()
       await expect(page.getByTestId('employee-detail-sheet').getByText('Teiledienst / Lager', { exact: true }).first()).toBeVisible()

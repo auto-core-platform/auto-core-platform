@@ -31,6 +31,7 @@ import type { AddWorkshopTaskPackageResponseDto } from './dto/add-workshop-task-
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import { assertNewLineNotBilled } from './workshop-billed-lines.js';
+import { proposeCoreLines } from './workshop-core-lines.js';
 
 const MAX_ATTEMPTS = 2;
 
@@ -209,6 +210,12 @@ export class WorkshopPackageLineService {
         }),
       );
     }
+    await proposeCoreLines(tx, {
+      tenantId,
+      lineIds: created
+        .filter((line) => line.catalog_item_id)
+        .map((line) => line.id),
+    });
     await reserveNewPartLines(
       tx,
       this.atp,

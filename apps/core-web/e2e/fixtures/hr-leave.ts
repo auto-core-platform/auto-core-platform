@@ -109,6 +109,8 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
     return route.fulfill(json({ year: Number(ownStart.slice(0, 4)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: remaining(), bookings }))
   })
   await mockLeaveApprovalDefaults(page)
+  // AUT-3104: the edit form previews like the booking dialog; specs may register their own preview afterwards.
+  await mockBookablePreview(page)
   await page.route(new RegExp(`/api/hr/employees/${ME_ID}/work-schedule`), (route) =>
     route.fulfill(json({ current: null, history: [] })),
   )

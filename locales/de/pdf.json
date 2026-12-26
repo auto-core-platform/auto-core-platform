@@ -41,6 +41,7 @@
   "invoice": {
     "title": "Rechnung",
     "creditTitle": "Rechnungskorrektur",
+    "creditAltteilReturnTitle": "Rechnungskorrektur – Altteilrückgabe",
     "creditReversalTitle": "Storno der Gutschrift",
     "reversedCreditNoteLabel": "Stornierte Gutschrift",
     "creditAgainst": "zu Rechnung {{number}}",

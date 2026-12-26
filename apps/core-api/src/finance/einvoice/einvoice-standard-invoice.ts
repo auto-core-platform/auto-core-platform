@@ -184,6 +184,9 @@ const billedLine = (
       ? null
       : new Prisma.Decimal(item.line_discount_value),
   lineDiscountGross: discountGross ? new Prisma.Decimal(discountGross) : null,
+  coreValueNet: item.core_value_net
+    ? new Prisma.Decimal(item.core_value_net)
+    : null,
 });
 
 export function mismatch(what: string): never {
@@ -403,6 +406,64 @@ function line(
   };
 }
 
+/**
+ * AUT-644: VAT on an old part (UStAE 10.5 Abs. 3) is written as the value taxed at the line's rate plus the
+ * same amount as a negative line without tax (category Z), so the net stays and only the VAT remains.
+ */
+function coreValueLines(item: InvoiceSnapshotV2Item): EInvoiceLine[] {
+  const value = new Prisma.Decimal(item.core_value_net!).abs().toFixed(2);
+  const half = (count: 1 | -1, taxRate: string): EInvoiceLine => ({
+    ...resolveEInvoiceQuantity(
+      new Prisma.Decimal(count),
+      { unit: 'c62' },
+      item.id,
+    ),
+    id: '',
+    sourceLineId: item.id,
+    name: item.description,
+    unitPrice: value,
+    allowance: '0.00',
+    net: new Prisma.Decimal(value).mul(count).toFixed(2),
+    taxRate,
+  });
+  return [half(1, item.tax_rate), half(-1, '0.00')];
+}
+
+function documentLines({
+  snapshot,
+  facts,
+}: EInvoiceStandardInvoiceInput): EInvoiceLine[] {
+  return snapshot.items
+    .flatMap((item, index) =>
+      item.core_value_net ? coreValueLines(item) : [line(item, index, facts)],
+    )
+    .map((entry, index) => ({ ...entry, id: String(index + 1) }));
+}
+
+/** The VAT buckets as the lines above add up: the old part's value joins its rate and leaves at 0 %. */
+function documentTaxes({
+  items,
+  tax_breakdown,
+}: EInvoiceSnapshot): EInvoiceDocument['taxes'] {
+  const coreValue = (rate?: string) =>
+    items
+      .filter((item) => !rate || item.tax_rate === rate)
+      .reduce(
+        (sum, item) =>
+          sum.add(new Prisma.Decimal(item.core_value_net ?? 0).abs()),
+        new Prisma.Decimal(0),
+      );
+  const taxes = tax_breakdown.map(({ rate, net, tax }) => ({
+    rate,
+    net: new Prisma.Decimal(net).add(coreValue(rate)).toFixed(2),
+    tax,
+  }));
+  const total = coreValue();
+  return total.isZero()
+    ? taxes
+    : [...taxes, { rate: '0.00', net: total.neg().toFixed(2), tax: '0.00' }];
+}
+
 /** The public facts of a document whose amounts the caller has already confirmed. */
 export function projectDocument(
   input: EInvoiceStandardInvoiceInput,
@@ -433,12 +494,8 @@ export function projectDocument(
         : null,
       bic: transfer ? text(snapshot.seller.bic) : null,
     },
-    lines: snapshot.items.map((item, index) => line(item, index, facts)),
-    taxes: snapshot.tax_breakdown.map(({ rate, net, tax }) => ({
-      rate,
-      net,
-      tax,
-    })),
+    lines: documentLines(input),
+    taxes: documentTaxes(snapshot),
     totals: {
       net: snapshot.total_net,
       tax: snapshot.total_tax,

@@ -79,6 +79,11 @@ import {
 } from './workshop-task-line-items.helpers.js';
 import { applyDeductionLines } from './workshop-deduction-line.js';
 import {
+  proposeCoreLines,
+  syncLinkedCoreLines,
+  withoutOrphanedCoreLines,
+} from './workshop-core-lines.js';
+import {
   markEditedLinesManual,
   priceNewTaskLines,
 } from './workshop-line-pricing.js';
@@ -704,10 +709,20 @@ export async function executeLineItemReplacement(
         siteId,
         taskId,
       },
-      items,
+      withoutOrphanedCoreLines(existingItems, submittedIds, items),
       new Map(existingItems.map((item) => [item.id, item.unit_price])),
       tax,
     );
+    // AUT-644: exchange parts and batteries bring their deposit line; kept in step on edits.
+    if (existingItems.some((item) => item.line_kind)) {
+      await syncLinkedCoreLines(tx, tenantId, taskId);
+    }
+    await proposeCoreLines(tx, {
+      tenantId,
+      lineIds: createdLines
+        .filter((line) => line.catalog_item_id)
+        .map((line) => line.id),
+    });
   });
   if (atp) {
     await reserveNewPartLines(

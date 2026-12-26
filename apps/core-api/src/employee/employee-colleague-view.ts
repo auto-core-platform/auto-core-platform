@@ -4,6 +4,8 @@ const HIDDEN_COLLEAGUE_FIELDS = {
   userEmail: null,
   userDisplayName: null,
   loginActive: null,
+  homeSiteId: null,
+  homeSiteName: null,
   motherLanguageCode: null,
   hiredOn: null,
   leaveServiceFrom: null,

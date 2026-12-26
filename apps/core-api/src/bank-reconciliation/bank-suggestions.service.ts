@@ -18,6 +18,7 @@ import {
   loadBankInvoices,
   loadBankTransaction,
   invoiceDays,
+  invoiceDocumentRefs,
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
@@ -26,6 +27,7 @@ import { isAllocatableCredit } from './bank-outstanding.js';
 import { BankPayableService, isSupplierDebit } from './bank-payable.service.js';
 import { limitSuggestions } from './bank-suggestion-limit.js';
 import { loadRecordedTransfers } from './bank-recorded-transfers.js';
+import { loadShortReferences } from './bank-short-reference.js';
 
 const CANDIDATE_PAGE_SIZE = 200;
 
@@ -123,6 +125,11 @@ export async function invoiceMatchEvidence(
     siteIds,
     customerIds,
   });
+  const shortReference = await loadShortReferences(
+    db,
+    { transfer, access: { tenantId: transfer.tenant_id, userId: '', siteIds } },
+    [transfer],
+  );
 
   return new Map(
     invoices.map((invoice) => [
@@ -134,6 +141,11 @@ export async function invoiceMatchEvidence(
           name: names.get(invoice.customer_id) ?? '',
           outstanding: outstanding(invoice),
           contractNumber: invoice.vehicle_sale?.financing?.contract_number,
+          shortReference: shortReference(
+            transfer.reference_text,
+            invoice.invoice_number ?? '',
+          ),
+          ...invoiceDocumentRefs(invoice),
         },
         priorCustomers.has(invoice.customer_id),
       ),

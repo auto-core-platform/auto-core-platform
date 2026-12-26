@@ -132,6 +132,11 @@ export function transformInventoryListItem(
     brand_id: item.brand_id,
     revenue_group_id: item.revenue_group_id,
     ...(brandVendors ? { brand_vendors: brandVendors } : {}),
+    ...(item.is_exchange_part ? { is_exchange_part: true } : {}),
+    ...(item.core_charge_net != null
+      ? { core_charge_net: item.core_charge_net.toString() }
+      : {}),
+    ...(item.is_starter_battery ? { is_starter_battery: true } : {}),
     price: Number(item.retail_price),
     cost_price: item.cost_price == null ? null : Number(item.cost_price),
     vendor_costs: toVendorCosts(item.vendorArticles),

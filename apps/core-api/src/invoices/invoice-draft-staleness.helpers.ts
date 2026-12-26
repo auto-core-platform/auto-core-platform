@@ -14,7 +14,7 @@ import {
 } from '@prisma/client';
 import {
   assertOrderInvoiceable,
-  buildDraftInvoiceLineItem,
+  buildDraftInvoiceItems,
   calculateInvoiceTotals,
   loadAndLockWorkshopOrderForInvoice,
   type DraftInvoiceLineItemInput,
@@ -49,6 +49,7 @@ type DraftItemRow = {
   tax_rate: Prisma.Decimal | number | string;
   tax_reason?: string | null;
   is_shop_supplies: boolean;
+  core_value_net?: Prisma.Decimal | number | string | null;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
   discount_overridden?: boolean;
@@ -90,6 +91,7 @@ function fingerprint(
     tax_rate?: Prisma.Decimal | number | string;
     tax_reason?: string | null;
     line_discount_value?: Prisma.Decimal | number | string | null;
+    core_value_net?: Prisma.Decimal | number | string | null;
   },
   withDiscount: boolean,
 ): string {
@@ -105,6 +107,7 @@ function fingerprint(
     withDiscount
       ? new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2)
       : '',
+    new Prisma.Decimal(row.core_value_net ?? 0).toFixed(2),
   ].join('|');
 }
 
@@ -412,9 +415,7 @@ export async function executeRegenerateDraftInvoice(
       total_tax: totals.totalTax,
       total_gross: totals.totalGross,
       items: {
-        create: withDiscounts.map((line, index) =>
-          buildDraftInvoiceLineItem(line, index, tenantId, defaults),
-        ),
+        create: buildDraftInvoiceItems(withDiscounts, tenantId, defaults),
       },
     },
   });

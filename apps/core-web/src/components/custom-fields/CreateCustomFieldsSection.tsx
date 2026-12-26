@@ -199,7 +199,7 @@ function CreateCustomFieldsContent({ entity, value, onChange }: SectionProps) {
   const { data: definitions = [] } = useCustomFieldDefinitions(entity, { enabled: true })
   const [raw, setRaw] = useState<CustomFieldValues>(() => ({ ...value }))
   const [seen, setSeen] = useState(value)
-  const active = definitions.filter((def) => !def.archived)
+  const active = definitions.filter((def) => !def.archived && !def.reserved_key)
 
   // The form owns the values: when it changes them from outside (a refused create reopened with its draft),
   // the inputs follow; our own edits come back equal and are left alone.
