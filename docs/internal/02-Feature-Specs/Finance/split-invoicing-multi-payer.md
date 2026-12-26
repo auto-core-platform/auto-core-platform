@@ -129,7 +129,7 @@ The cost bearer says why, the payer says who. Code asks `apps/core-api/src/invoi
 | Fixed payer | Internal | nobody, no invoice | `INTERNAL` |
 | Loan car fee without an order | Customer | the customer of the booking | `BOOKING_CUSTOMER` |
 
-A line has no payer of its own: its cost bearer (else the task's) picks the row. Price list, block check, credit limit and invoice draft use the order's fixed payer. Payment terms come from the invoice's customer. The payer of an issued invoice is read from the invoice and never calculated again. A line ACP adds by itself states its cost bearer: storage fee and booking loan car `CUSTOMER`, loan car return cost the booking's bearer, shop supplies the customer group; a standard fee follows the task of its trigger.
+A line has no payer of its own: its cost bearer (else the task's) picks the row. Price list, block check, credit limit and invoice draft use the order's fixed payer; one exception is older than this rule: creating an estimate checks the block of the order's customer only, not of its payer. Payment terms come from the invoice's customer. The payer of an issued invoice is read from the invoice and never calculated again. A line ACP adds by itself states its cost bearer: storage fee and booking loan car `CUSTOMER`, loan car return cost the booking's bearer, shop supplies the customer group; a standard fee follows the task of its trigger.
 
 ## Database Impact
 
