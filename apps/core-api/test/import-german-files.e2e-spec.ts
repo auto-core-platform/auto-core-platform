@@ -69,8 +69,8 @@ describe('German export files (AUT-3481, e2e)', () => {
       Artikelnummer: 'MU-1',
       Bezeichnung: 'Ölfilter',
       Einheit: 'Stk',
-      Einkaufspreis: '12,50',
-      Verkaufspreis: '1.234,56',
+      'Einkaufspreis netto': '12,50',
+      'Verkaufspreis netto': '1.234,56',
     };
     const job = await parts.dryRun([
       part,
@@ -79,13 +79,13 @@ describe('German export files (AUT-3481, e2e)', () => {
         'Teile-Nr': 'T-2',
         Artikelnummer: 'MU-2',
         Einheit: 'Liter',
-        Verkaufspreis: '1.200',
+        'Verkaufspreis netto': '1.200',
       },
       {
         ...part,
         'Teile-Nr': 'T-3',
         Artikelnummer: 'MU-3',
-        Verkaufspreis: 'auf Anfrage',
+        'Verkaufspreis netto': 'auf Anfrage',
       },
     ]);
     expect(job.totals).toMatchObject({ create: 2, error: 1 });
