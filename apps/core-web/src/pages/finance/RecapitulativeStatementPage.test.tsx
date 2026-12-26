@@ -9,9 +9,12 @@ import { previousMonth } from './recapitulative-statement-month'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/auth/use-scope-context-digest', () => ({
-  useScopeContextDigest: () => 'scope',
+  // No digest: the offset read does not compare it with a scope client that this test does not start.
+  useScopeContextDigest: () => undefined,
   useScopeContextReady: () => true,
   useScopeContextQuarantined: () => false,
+  useScopeExplicitRefreshRequired: () => false,
+  useScopeHandshakeBlocking: () => false,
 }))
 
 const TEXT = deFinance.recapitulativeStatement
