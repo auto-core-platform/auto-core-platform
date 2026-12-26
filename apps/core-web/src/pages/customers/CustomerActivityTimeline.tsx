@@ -8,14 +8,17 @@ import {
   History,
   ListTodo,
   Mail,
+  MailWarning,
   Receipt,
   ShieldCheck,
   ShoppingBag,
   StickyNote,
   Wrench,
 } from 'lucide-react'
+import { can } from '@/access/access'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
+import { useAuthSession } from '@/api/auth-session'
 import {
   customerKeys,
   useCustomerActivity,
@@ -36,6 +39,7 @@ import { cn } from '@/lib/utils'
 import {
   ACTIVITY_FILTER_CHIPS,
   buildActivitySummaryParts,
+  dunningSummaryParts,
   isChipSelected,
   parseActivityTypesParam,
   toggleActivityChip,
@@ -54,6 +58,7 @@ const ACTIVITY_TYPE_KEYS = {
   loaner_booking: 'activity.types.loaner_booking',
   customer_note: 'activity.types.customer_note',
   task: 'activity.types.task',
+  dunning_notice: 'activity.types.dunning_notice',
   audit: 'activity.types.audit',
 } as const satisfies Record<CustomerActivityType, string>
 
@@ -66,6 +71,7 @@ const ACTIVITY_FILTER_KEYS = {
   loanerBookings: 'activity.filters.loanerBookings',
   notes: 'activity.filters.notes',
   tasks: 'activity.filters.tasks',
+  dunning: 'activity.filters.dunning',
   audit: 'activity.filters.audit',
 } as const
 
@@ -80,6 +86,7 @@ const TYPE_ICONS: Record<CustomerActivityType, typeof Wrench> = {
   loaner_booking: Car,
   customer_note: StickyNote,
   task: ListTodo,
+  dunning_notice: MailWarning,
   audit: History,
 }
 
@@ -99,7 +106,15 @@ function ActivityStatusBadge({ type, status }: { type: CustomerActivityItem['typ
 function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
   const { t } = useTranslation('customers')
   useTranslation('enums')
-  const parts =
+  const dunningParts =
+    item.type === 'dunning_notice'
+      ? dunningSummaryParts(
+          item.summary,
+          (level) => (level === 0 ? t('activity.dunningReminder') : t('activity.dunningLevel', { level })),
+          (channel) => translateEnumWithGenericFallback('dunningSendChannel', channel),
+        )
+      : []
+  const ownParts =
     item.type === 'audit'
       ? auditChangedFieldNames(item.summary).map((field) => t(AUDIT_FIELD_LABEL_KEYS[field]))
       : buildActivitySummaryParts(
@@ -107,6 +122,7 @@ function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
           formatCurrency,
           (templateId) => translateEnumWithGenericFallback('emailTemplate', templateId),
         )
+  const parts = [...dunningParts, ...ownParts]
   if (parts.length === 0) {
     return null
   }
@@ -329,7 +345,12 @@ export function CustomerActivityTimeline({ customerId }: { customerId: string })
   const { t } = useTranslation('customers')
   const access = useAccess()
   const showNotesChip = canReadCustomerNotes(access)
-  const visibleChips = ACTIVITY_FILTER_CHIPS.filter((chip) => chip.key !== 'notes' || showNotesChip)
+  const dunningEnabled = useAuthSession().data?.dunningEnabled === true
+  const chipVisible = {
+    notes: showNotesChip,
+    dunning: dunningEnabled && can(access, 'finance.dunning.run'),
+  }
+  const visibleChips = ACTIVITY_FILTER_CHIPS.filter((chip) => chipVisible[chip.key as keyof typeof chipVisible] ?? true)
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedTypes = parseActivityTypesParam(searchParams.get('types'))
   const queryKey = customerKeys.activity(customerId, selectedTypes)

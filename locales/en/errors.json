@@ -335,6 +335,8 @@
     "DRY_RUN_FLAG_INVALID": "Dry run flag invalid.",
     "DRY_RUN_NOT_SUPPORTED": "Dry run not supported.",
     "DUNNING_BLOCK_REASON_REQUIRED": "A dunning block requires a reason.",
+    "DUNNING_NOTICE_ALREADY_SENT": "This dunning notice is already marked as sent.",
+    "DUNNING_NOTICE_CANCELLED": "This dunning notice is cancelled.",
     "DUPLICATE_CUSTOMER": "A customer with this VAT ID already exists.",
     "DUPLICATE_VEHICLE": "A vehicle with this VIN already exists.",
     "DURATION_REQUIRED": "A duration is required for this service.",

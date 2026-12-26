@@ -1401,6 +1401,14 @@
       "public": true,
       "params": []
     },
+    "DUNNING_NOTICE_ALREADY_SENT": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_CANCELLED": {
+      "public": true,
+      "params": []
+    },
     "DUPLICATE_CUSTOMER": {
       "public": true,
       "params": []

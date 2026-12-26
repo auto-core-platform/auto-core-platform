@@ -3538,6 +3538,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningNoticeStatusController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/dunning/notices/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningNoticeStatusController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/dunning/notices/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningNoticeStatusController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -19163,7 +19211,7 @@ export interface components {
             /** @description Stable item identifier within its source */
             id: string;
             /** @enum {string} */
-            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "audit";
+            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "dunning_notice" | "audit";
             /** Format: date-time */
             occurred_at: string;
             title: string;
@@ -20140,6 +20188,42 @@ export interface components {
             notices: components["schemas"]["DunningNoticeDto"][];
             /** @description Approved positions left out because they changed meanwhile. */
             dropped: components["schemas"]["DunningDroppedPositionDto"][];
+        };
+        DunningNoticeRecordDto: {
+            id: string;
+            /** @description MA-YYYY-NNNN. */
+            noticeNumber: string;
+            customerId: string;
+            level: number;
+            /** @description YYYY-MM-DD (Europe/Vienna). */
+            noticeDate: string;
+            /** @description YYYY-MM-DD. */
+            newDeadline: string;
+            /** @description YYYY-MM-DD. */
+            retainUntil: string;
+            /** @enum {string} */
+            language: "de" | "en";
+            outstandingTotal: string;
+            fee: string | null;
+            /** @description Outstanding plus fee. */
+            total: string;
+            positions: components["schemas"]["DunningNoticePositionDto"][];
+            /** @enum {string} */
+            status: "APPROVED" | "SENT" | "CANCELLED";
+            /** Format: date-time */
+            sentAt: string | null;
+            /** @enum {string|null} */
+            sentChannel: "POST" | "IN_PERSON" | "EXTERNAL_EMAIL" | "ACP_EMAIL" | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelReason: string | null;
+        };
+        SendDunningNoticeDto: {
+            /** @enum {string} */
+            channel: "POST" | "IN_PERSON" | "EXTERNAL_EMAIL" | "ACP_EMAIL";
+        };
+        CancelDunningNoticeDto: {
+            reason: string;
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -41428,6 +41512,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningApprovalDto"];
+                };
+            };
+        };
+    };
+    DunningNoticeStatusController_history: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                invoiceId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticeRecordDto"][];
+                };
+            };
+        };
+    };
+    DunningNoticeStatusController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendDunningNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticeRecordDto"];
+                };
+            };
+        };
+    };
+    DunningNoticeStatusController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDunningNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticeRecordDto"];
                 };
             };
         };

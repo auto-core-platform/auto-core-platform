@@ -335,6 +335,8 @@
     "DRY_RUN_FLAG_INVALID": "Ungültiger Testlauf-Parameter.",
     "DRY_RUN_NOT_SUPPORTED": "Testlauf wird nicht unterstützt.",
     "DUNNING_BLOCK_REASON_REQUIRED": "Für eine Mahnsperre ist ein Grund erforderlich.",
+    "DUNNING_NOTICE_ALREADY_SENT": "Diese Mahnung ist bereits als versendet markiert.",
+    "DUNNING_NOTICE_CANCELLED": "Diese Mahnung ist storniert.",
     "DUPLICATE_CUSTOMER": "Ein Kunde mit derselben UID existiert bereits.",
     "DUPLICATE_VEHICLE": "Ein Fahrzeug mit derselben FIN existiert bereits.",
     "DURATION_REQUIRED": "Für diese Leistung ist eine Dauer erforderlich.",

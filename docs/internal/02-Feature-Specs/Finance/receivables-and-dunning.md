@@ -105,6 +105,14 @@ Dunning state, level and block live in a separate table (e.g. `InvoiceDunningSta
 - The notice snapshot is immutable; DB triggers refuse deletes until `retain_until` (end of year + 7 AT, + 8 DE). Cancellation (AUT-1083) sets `cancelled_at` and keeps the record.
 - `InvoiceDunningState.current_level` is not changed here (AUT-1083).
 
+## Notice status and level progression (AUT-1083)
+
+Status is `APPROVED` → `SENT` (channel: post, in person, external email, ACP email) → `CANCELLED` (reason required; also possible from `APPROVED`). `POST /finance/dunning/notices/{id}/send` and `/cancel` need `finance.dunning.approve`; `GET /finance/dunning/notices?customerId=|invoiceId=` (history, cancelled included) needs `finance.dunning.run`.
+
+- `InvoiceDunningState.current_level` is raised when a notice is marked sent and falls back to the highest other sent notice on cancellation. `Invoice` is not written.
+- While a notice is not sent, or through the last day of its `new_deadline` (Vienna), the invoice is not proposed. After a notice only the next level follows, once its `days_after_due` is reached.
+- Sent notices appear in the customer timeline (`dunning_notice`), only while dunning is on.
+
 ## Fees and interest
 
 Fees and interest appear only on the dunning letter. **Never booked, never in the accounting export, never in the OP balance** (decision 9).

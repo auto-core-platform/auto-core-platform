@@ -13,6 +13,9 @@ import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
+const session = vi.hoisted(() => ({ dunningEnabled: false }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: session }) }))
+
 registerGermanUiForTests()
 
 const REFRESH = 'Liste aktualisieren'
@@ -95,5 +98,45 @@ describe('CustomerActivityTimeline auto-load (AUT-2837)', () => {
     renderTimeline([item], true)
     await screen.findByRole('button', { name: deCustomers.activity.loadMore })
     expect(observe).toHaveBeenCalledTimes(observed)
+  })
+})
+
+describe('CustomerActivityTimeline dunning notices (AUT-1083)', () => {
+  afterEach(() => {
+    session.dunningEnabled = false
+  })
+
+  const dunning = {
+    ...item,
+    type: 'dunning_notice',
+    title: 'MA-2026-0001',
+    ref_link: null,
+    summary: { status: 'SENT', level: 1, channel: 'POST', total_gross: 100 },
+  }
+
+  it('shows number, level, way of sending and status of a sent notice', async () => {
+    renderTimeline([dunning])
+
+    expect(await screen.findByText('MA-2026-0001')).toBeInTheDocument()
+    expect(screen.getByText('Mahnung')).toBeInTheDocument()
+    expect(screen.getByText(/Mahnstufe 1 · Post/)).toBeInTheDocument()
+  })
+
+  it('names level 0 a payment reminder and shows the cancel reason', async () => {
+    renderTimeline([{ ...dunning, summary: { status: 'CANCELLED', level: 0, reason: 'Falsche Adresse' } }])
+
+    expect(await screen.findByText(/Zahlungserinnerung · Falsche Adresse/)).toBeInTheDocument()
+    expect(screen.getByText('Storniert')).toBeInTheDocument()
+  })
+
+  it('offers the "Mahnungen" filter only while dunning is on', async () => {
+    renderTimeline([])
+    await screen.findByText(deCustomers.activity.empty)
+    expect(screen.queryByRole('button', { name: 'Mahnungen' })).not.toBeInTheDocument()
+    cleanup()
+
+    session.dunningEnabled = true
+    renderTimeline([])
+    expect(await screen.findByRole('button', { name: 'Mahnungen' })).toBeInTheDocument()
   })
 })

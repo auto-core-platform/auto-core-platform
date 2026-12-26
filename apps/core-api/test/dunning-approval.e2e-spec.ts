@@ -436,8 +436,24 @@ describe('Dunning approval (e2e)', () => {
       },
     });
 
-    const second = (await approved([{ invoiceId: row.id, level: 2 }]))
-      .notices[0];
+    // AUT-1083: level 2 follows only after level 1 is sent and its deadline has passed.
+    await request(app.getHttpServer())
+      .post(`/api/finance/dunning/notices/${first.id}/send`)
+      .set('Authorization', admin)
+      .send({ channel: 'POST' })
+      .expect(200);
+    const second = (
+      await runWithTenantContext(tenantId, () =>
+        app.get(DunningApprovalService).approve(
+          {
+            legalEntityId: fixture.ownership.legal_entity_id,
+            positions: [{ invoiceId: row.id, level: 2 }],
+          },
+          randomUUID(),
+          new Date(`${addDays(today, 9)}T12:00:00.000Z`),
+        ),
+      )
+    ).notices[0];
     expect(second.fee).toBeNull();
     expect(second.total).toBe('100.00');
     // The database refuses a second holder, whatever the service does.
