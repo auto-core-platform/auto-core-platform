@@ -33016,8 +33016,9 @@ export interface components {
             prepareLeadWorkingDays: number;
             storageFeeCents: number | null;
             storageFeeDescription: string | null;
+            storageFeeGraceWeeks: number;
             /**
-             * @description Storage season a fee billed today belongs to; null while no fee is configured.
+             * @description Storage season a check-in today is billed for; null while no fee is configured.
              * @example 2026-W
              */
             storageFeeCurrentPeriod: string | null;
@@ -33043,6 +33044,8 @@ export interface components {
             storageFeeCents?: number | null;
             /** @description Text of the fee position on the order. */
             storageFeeDescription?: string | null;
+            /** @description Weeks after a swap day before the next fee of a still stored set is open. Omission keeps the saved value. */
+            storageFeeGraceWeeks?: number;
         };
         /**
          * @description Null: nobody said. NONE: tyres only.
@@ -33207,6 +33210,8 @@ export interface components {
              * @example 2026-W
              */
             storageFeePeriod?: string | null;
+            /** @description A fee billed now is due: for the current stay of a stored set, else for a check-in today. */
+            storageFeeOpen?: boolean;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Set detail only: a disposal consent record exists (GET :id/disposal). */
             hasDisposalRecord?: boolean;

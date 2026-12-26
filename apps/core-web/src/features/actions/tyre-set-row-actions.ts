@@ -130,10 +130,9 @@ export function createTyreSetDetailActions(
 
 export type TyreSetBillFeeContext = { billFee: (tyreSet: TyreSet) => void }
 
-/** AUT-4159: offered for a stored set whose fee is open in the current season (a configured fee gives the season). */
+/** AUT-4159: offered for a stored set whose fee is open (the API says so only while a fee is configured). */
 export function createTyreSetBillFeeAction(
   t: TFunction<'inventory'>,
-  currentPeriod: string | null | undefined,
 ): EntityActionDefinition<TyreSet, TyreSetBillFeeContext> {
   return {
     id: ENTITY_ACTION_IDS.tyreSetBillStorageFee,
@@ -141,8 +140,7 @@ export function createTyreSetBillFeeAction(
     label: t('tyreStorage.fee.bill'),
     icon: Receipt,
     isAllowed: canBillTyreStorageFee,
-    isEnabled: (record) =>
-      Boolean(currentPeriod) && record.status === 'IN_STORAGE' && record.storageFeePeriod !== currentPeriod,
+    isEnabled: (record) => record.status === 'IN_STORAGE' && record.storageFeeOpen === true,
     run: (record, context) => {
       context.billFee(record)
     },

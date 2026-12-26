@@ -105418,11 +105418,16 @@
             "type": "string",
             "nullable": true
           },
+          "storageFeeGraceWeeks": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 26
+          },
           "storageFeeCurrentPeriod": {
             "type": "string",
             "nullable": true,
             "example": "2026-W",
-            "description": "Storage season a fee billed today belongs to; null while no fee is configured."
+            "description": "Storage season a check-in today is billed for; null while no fee is configured."
           }
         },
         "required": [
@@ -105438,6 +105443,7 @@
           "prepareLeadWorkingDays",
           "storageFeeCents",
           "storageFeeDescription",
+          "storageFeeGraceWeeks",
           "storageFeeCurrentPeriod"
         ]
       },
@@ -105514,6 +105520,12 @@
             "nullable": true,
             "maxLength": 120,
             "description": "Text of the fee position on the order."
+          },
+          "storageFeeGraceWeeks": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 26,
+            "description": "Weeks after a swap day before the next fee of a still stored set is open. Omission keeps the saved value."
           }
         },
         "required": [
@@ -106142,6 +106154,10 @@
             "nullable": true,
             "example": "2026-W",
             "description": "Storage season the fee was put on an order for."
+          },
+          "storageFeeOpen": {
+            "type": "boolean",
+            "description": "A fee billed now is due: for the current stay of a stored set, else for a check-in today."
           },
           "events": {
             "type": "array",

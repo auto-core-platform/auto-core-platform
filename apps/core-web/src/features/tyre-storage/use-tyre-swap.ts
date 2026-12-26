@@ -95,7 +95,7 @@ function useSwapChecks(order: SwapOrder, sets: readonly TyreSet[], draft: SwapDr
   const bin = useBinOccupancyGate({ locationId: draft.locationId, binLabel: draft.binLabel, excludeSetId: draft.outgoingId || undefined })
   const incoming = sets.find((set) => set.id === draft.incomingId)
   const { warning, check } = useOutgoingWarning(draft.outgoingId)
-  const { feeCents, billFee } = useStorageFeeChoice(true, order.id, incoming?.storageFeePeriod, draft.billStorageFee)
+  const { feeCents, billFee } = useStorageFeeChoice(true, order.id, incoming?.storageFeeOpen, draft.billStorageFee)
   const owners = useSwapOwners(sets, order.customerId, draft)
   return { bin, incoming, warning, check, feeCents, billFee, ...owners }
 }

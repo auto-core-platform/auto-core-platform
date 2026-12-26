@@ -3683,9 +3683,10 @@
     "winterMonth": "Winter: Monat",
     "fee": {
       "title": "Einlagerungsgebühr",
-      "info": "Netto je Saison. Leer = keine Gebühr. Mit dem Einlagern wird die Gebühr als Position auf den gewählten Auftrag gesetzt, abwählbar.",
+      "info": "Netto je Einlagerung bis zum nächsten Wechsel. Leer = keine Gebühr. Mit dem Einlagern wird die Gebühr als Position auf den gewählten Auftrag gesetzt, abwählbar. Liegt der Satz nach dem Wechseltermin länger als die Nachfrist im Lager, ist die nächste Gebühr offen.",
       "amount": "Betrag netto (€)",
-      "text": "Text der Position"
+      "text": "Text der Position",
+      "grace": "Nachfrist nach Wechsel (Wochen)"
     }
   },
   "webhooks": {
