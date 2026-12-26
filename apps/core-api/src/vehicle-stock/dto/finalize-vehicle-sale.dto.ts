@@ -1,10 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   ValidateIf,
   ValidateNested,
@@ -21,6 +24,27 @@ export class ConfirmedTradeInDto {
   @IsNumber()
   @MaxVehiclePrice()
   allowance!: number;
+}
+
+export class ConfirmedSaleLineDto {
+  @ApiProperty()
+  @IsUUID()
+  id!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(200)
+  description!: string;
+
+  @ApiProperty()
+  @IsNumber()
+  @Max(99_999)
+  quantity!: number;
+
+  @ApiProperty()
+  @IsNumber()
+  @MaxVehiclePrice()
+  total_gross!: number;
 }
 
 export class ConfirmedVehicleSaleDto {
@@ -42,6 +66,18 @@ export class ConfirmedVehicleSaleDto {
   @ValidateNested()
   @Type(() => ConfirmedTradeInDto)
   trade_in!: ConfirmedTradeInDto | null;
+
+  @ApiPropertyOptional({
+    type: [ConfirmedSaleLineDto],
+    description:
+      'The confirmed positions besides the car. Omitted: a sale without any.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => ConfirmedSaleLineDto)
+  lines?: ConfirmedSaleLineDto[];
 }
 
 export class FinalizeVehicleSaleDto {

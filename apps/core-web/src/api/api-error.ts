@@ -109,7 +109,7 @@ const NUMBER_PARAMS = ['minOdometer', 'maxOdometer', 'drivenKm']
 const LIMIT_PARAMS = ['min', 'max', 'maxMiB', 'quantity']
 
 /** Amounts ("15759.36") that come with their `currency`; shown like every other price. */
-const MONEY_PARAMS = ['totalAmount', 'totalCredit']
+const MONEY_PARAMS = ['totalAmount', 'totalCredit', 'limit', 'used', 'documentAmount']
 
 function formatMoneyParams(params: Record<string, string>): Record<string, string> {
   const { currency } = params

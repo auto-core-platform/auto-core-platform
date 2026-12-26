@@ -2,6 +2,7 @@ import { Page, expect, Locator } from "@playwright/test";
 import { mockDetailPageSections } from "../utils/detail-page-defaults";
 import { ensureDefaultScopeContextHandshake } from "../utils/scope-context-handshake";
 import { NO_VENDOR_CREDITS } from "../utils/vendor-credit-mock";
+import { EMPTY_PURCHASE_CONTRACT } from "../utils/purchase-contract-mock";
 
 /**
  * AutoCorePage encapsulates the "Golden Rules" of the Auto Core Platform UI.
@@ -68,6 +69,18 @@ export class AutoCorePage {
           contentType: "application/json",
           body: "[]",
         }),
+    );
+    // AUT-4509: every saved direct purchase reads its contract card; specs not about it get an empty one.
+    await this.page.context().route(
+      /\/api\/vehicle-purchases\/[^/]+\/purchase-contract$/,
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: JSON.stringify(EMPTY_PURCHASE_CONTRACT),
+            })
+          : route.fallback(),
     );
     // AUT-3001: every expanded task row lists its clocked entries; specs not about task time get an empty list, not a 502.
     await this.page.context().route(

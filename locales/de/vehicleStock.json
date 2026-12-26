@@ -302,6 +302,38 @@
     "totalsLine_other": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
   },
   "sale": {
+    "lines": {
+      "add": "Position",
+      "edit": "Position ändern",
+      "remove": "Position entfernen",
+      "editAria": "{{name}} ändern",
+      "removeWithDiscount": "Der Rabatt auf diese Position wird mit entfernt.",
+      "removeAria": "{{name}} entfernen",
+      "addTitle": "Position hinzufügen",
+      "editTitle": "Position ändern",
+      "type": "Art",
+      "target": "Rabatt auf",
+      "name": "Bezeichnung",
+      "quantity": "Menge",
+      "price": "Einzelpreis (brutto)",
+      "discountAmount": "Rabatt (brutto)",
+      "vatRule": "USt. wie beim Fahrzeug",
+      "incomplete": "Bezeichnung und Betrag eingeben",
+      "save": "Speichern",
+      "saveFirst": "Zuerst Käufer und Preis wählen",
+      "failed": "Position konnte nicht gespeichert werden",
+      "total": "Gesamt (brutto)",
+      "notInContract": "Der Kaufvertrag führt diese Positionen nicht auf.",
+      "discountOn": "auf {{name}}",
+      "types": {
+        "VEHICLE": "Fahrzeug",
+        "ACCESSORY": "Zubehör",
+        "FITTING": "Montage",
+        "TRANSFER": "Überstellung",
+        "OTHER": "Sonstiges",
+        "DISCOUNT": "Rabatt"
+      }
+    },
     "title": "Fahrzeugverkauf",
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
@@ -871,5 +903,52 @@
   "tax": {
     "margin": "Differenzbesteuerung",
     "standard": "Regelbesteuerung"
+  },
+  "purchaseContract": {
+    "title": "Ankaufvertrag",
+    "paymentWay": "Zahlungsart",
+    "choose": "Bitte wählen",
+    "BANK_TRANSFER": "Überweisung",
+    "CASH": "Barzahlung",
+    "loan": "Offener Kredit",
+    "loanNo": "Nein",
+    "loanYes": "Ja",
+    "loanBank": "Kreditgeber",
+    "loanAmount": "Offener Betrag",
+    "accidents": "Bekannte Unfallschäden",
+    "defects": "Bekannte Mängel",
+    "emptyMeansNone": "Leer = keine bekannt",
+    "keyCount": "Anzahl Schlüssel",
+    "documents": "Übergebene Papiere",
+    "create": "Vertrag erstellen",
+    "created": "Vertrag erstellt",
+    "saveFailed": "Angaben nicht gespeichert",
+    "createFailed": "Vertrag nicht erstellt",
+    "loadFailed": "Vertrag nicht ladbar",
+    "retry": "Erneut laden",
+    "empty": "Noch kein Vertrag erstellt.",
+    "version": "Version {{version}} · {{date}}",
+    "download": "PDF",
+    "downloadFailed": "Download fehlgeschlagen",
+    "signed": {
+      "title": "Unterschriebene Kopie",
+      "none": "Noch keine Kopie gespeichert.",
+      "stored": "{{name}} · {{date}}",
+      "upload": "Kopie hochladen",
+      "download": "Kopie laden",
+      "file": "Unterschriebener Vertrag",
+      "saved": "Kopie gespeichert",
+      "uploadFailed": "Kopie nicht gespeichert",
+      "missingWarning": "Unterschriebener Ankaufvertrag fehlt.",
+      "receivedWithout": "Ohne unterschriebenen Ankaufvertrag übernommen"
+    },
+    "outdated": "Seit Version {{version}} geändert.",
+    "missing": {
+      "paymentWay": "Zahlungsart fehlt",
+      "loan": "Angabe zum Kredit fehlt",
+      "loanDetails": "Kreditgeber und Betrag fehlen",
+      "keyCount": "Anzahl Schlüssel fehlt",
+      "mileage": "Kilometerstand fehlt"
+    }
   }
 }

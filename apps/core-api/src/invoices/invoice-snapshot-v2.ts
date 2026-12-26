@@ -28,10 +28,25 @@ import {
 export const INVOICE_PAYMENT_TERMS_MISSING_CODE =
   'INVOICE_PAYMENT_TERMS_MISSING';
 
+/** AUT-4520: "sofort". NULL (customers from before the setting) is on account. */
+export function paysImmediately(
+  customer: Partial<Pick<Customer, 'payment_mode'>> | null | undefined,
+): boolean {
+  return customer?.payment_mode === 'IMMEDIATE';
+}
+
+const IMMEDIATE_PAYMENT_TERMS_TEXT: Record<DisplayLanguage, string> = {
+  de: 'Zahlbar sofort ohne Abzug.',
+  en: 'Payable immediately without deduction.',
+};
+
 export function resolveInvoicePaymentTermsDays(
-  customer: Pick<Customer, 'payment_terms_days'>,
+  customer: Pick<Customer, 'payment_terms_days'> &
+    Partial<Pick<Customer, 'payment_mode'>>,
   seller: { payment_terms_days?: number | null },
 ): number {
+  // AUT-4520: "sofort" is due on the invoice day, whatever days are stored.
+  if (paysImmediately(customer)) return 0;
   const days = customer.payment_terms_days ?? seller.payment_terms_days;
   if (
     days === null ||
@@ -50,11 +65,18 @@ export function resolveInvoicePaymentTermsDays(
 }
 
 export function resolveInvoicePaymentTermsText(
-  customer: Pick<Customer, 'payment_terms_text'>,
+  customer: Pick<Customer, 'payment_terms_text'> &
+    Partial<Pick<Customer, 'payment_mode'>>,
   seller: { payment_terms_text?: string | null },
+  documentLocale: DisplayLanguage = DEFAULT_DISPLAY_LANGUAGE,
 ): string {
   const customerText = customer.payment_terms_text?.trim();
-  return customerText || (seller.payment_terms_text ?? '');
+  if (customerText) return customerText;
+  // The company text usually names a payment period, which "sofort" does not have.
+  if (paysImmediately(customer)) {
+    return IMMEDIATE_PAYMENT_TERMS_TEXT[documentLocale];
+  }
+  return seller.payment_terms_text ?? '';
 }
 
 export const INVOICE_SNAPSHOT_SCHEMA_VERSION = 2;
@@ -198,6 +220,8 @@ export type InvoiceSnapshotV2 = {
   tax_breakdown: InvoiceSnapshotV2TaxBucket[];
   vat_calculation?: 'PER_RATE';
   rounding_amount?: string;
+  /** AUT-4354: printed documents show net unit prices instead of the discount. */
+  hide_parts_discount?: true;
   margin?: InvoiceSnapshotV2Margin;
   /** AUT-3583: trade-in car taken as part payment: it lowers the amount to pay, not `total_gross`. */
   in_kind_offset?: { description: string; amount: string };
@@ -304,6 +328,8 @@ export type InvoiceBilledLineInput = {
   taxRate: Prisma.Decimal;
   lineDiscountType: DiscountType | null;
   lineDiscountValue: Prisma.Decimal | null;
+  /** AUT-4545: agreed gross discount of a vehicle sale line; the rounding takes it instead of the net one. */
+  lineDiscountGross?: Prisma.Decimal | null;
 };
 
 export type InvoiceBilledLineAmounts = {
@@ -342,7 +368,10 @@ function computeGrossPriceRounding(
       .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
     const netDiscount = originalNet.sub(net);
     targetGross = targetGross.add(
-      gross.sub(netDiscount).sub(halfUpTax(netDiscount, line.taxRate)),
+      gross.sub(
+        line.lineDiscountGross ??
+          netDiscount.add(halfUpTax(netDiscount, line.taxRate)),
+      ),
     );
     grossPricedNets.push({ taxRate: line.taxRate, net });
   }
@@ -794,7 +823,11 @@ export function buildInvoiceSnapshotV2(
     supply_date_to: calendarDateInTimeZone(supplyTo, timeZone),
     payment_terms: {
       days: paymentDays,
-      text: resolveInvoicePaymentTermsText(invoice.customer, seller),
+      text: resolveInvoicePaymentTermsText(
+        invoice.customer,
+        seller,
+        documentLocale,
+      ),
     },
     items: snapshotItems,
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
@@ -805,5 +838,8 @@ export function buildInvoiceSnapshotV2(
     tax_mode: invoice.tax_mode,
     snapshot_created_at: committedAt.toISOString(),
     ...(branding ? { branding } : {}),
+    ...(invoice.show_parts_discount === false
+      ? { hide_parts_discount: true as const }
+      : {}),
   };
 }

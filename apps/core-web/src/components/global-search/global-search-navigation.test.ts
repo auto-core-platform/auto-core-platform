@@ -55,6 +55,18 @@ describe('global search navigation targets', () => {
     expect(entry?.label).toBe('Agentenüberwachung')
   })
 
+  it('finds the parts price groups by their German and English words (AUT-4354)', async () => {
+    const entry = () =>
+      getSettingsSection(context('ADMIN'), getNavigationSection(context('ADMIN'))).items.find(
+        (item) => item.href === '/settings/margin-rules#parts-price-groups',
+      )
+
+    expect(entry()).toMatchObject({ label: 'Teilepreisgruppen', keywords: expect.stringContaining('Preisgruppe') })
+    await changeUiLanguage('en')
+    expect(entry()?.keywords).toContain('price group')
+    await changeUiLanguage('de')
+  })
+
   it('deep links settings tabs and hides the admin-only ones from other roles', () => {
     const admin = hrefs(getSettingsSection(context('ADMIN'), getNavigationSection(context('ADMIN'))))
     const sales = hrefs(getSettingsSection(context('SALES'), getNavigationSection(context('SALES'))))

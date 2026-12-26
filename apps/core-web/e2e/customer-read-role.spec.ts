@@ -14,6 +14,7 @@ const CUSTOMER = createMockCustomer({ id: ID, first_name: 'Rosa', last_name: 'Le
 /** Endpoints the accounting role has no permission for: the pages must not call them at all. */
 const FORBIDDEN_FOR_ACCOUNTING = [
   '/api/labor/price-groups',
+  '/api/parts-price-groups',
   '/communication-preferences',
   '/communication-history',
   '/privacy-declarations',
@@ -58,7 +59,7 @@ const attach = async (page: Page, name: string, fullPage = false) => {
 
 async function openPalette(page: Page, query: string) {
   await page.keyboard.press('ControlOrMeta+k')
-  const input = page.getByRole('combobox').last()
+  const input = page.getByRole('dialog').getByRole('combobox')
   await expect(input).toBeVisible()
   await input.fill(query)
 }

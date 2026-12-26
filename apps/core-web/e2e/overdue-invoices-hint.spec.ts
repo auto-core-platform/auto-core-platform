@@ -12,6 +12,7 @@ import {
   createMockSalesOrder,
 } from './utils/mock-factories'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+import { mockPartPrices } from './utils/mock-part-prices'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
@@ -43,6 +44,7 @@ async function setup(page: Page, options: { role?: Role; overdue?: boolean; lang
 
   await ensureDefaultScopeContextHandshake(page)
   await mockNoLegacyDocuments(page)
+  await mockPartPrices(page)
   await empty('/api/me/sites')
   await empty('/api/saved-views')
   // AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.

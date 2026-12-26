@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import {
   NotFoundException,
+  UnprocessableEntityException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { Readable } from 'node:stream';
@@ -17,8 +18,12 @@ function setup(found: object | null = stored) {
   const updateMany = jest.fn(async (args: { data: object }) => args);
   const publish = jest.fn(async (args: { key: string }) => args);
   const stream = Readable.from(['%PDF']);
+  const findFirst = jest.fn(async (args: { where: object }) => {
+    void args;
+    return found;
+  });
   const service = new VehiclePayableContractService(
-    { vehiclePurchase: { findFirst: async () => found, updateMany } } as never,
+    { vehiclePurchase: { findFirst, updateMany } } as never,
     { getTenantId: async () => 't1' } as never,
     { listAuthorizedSiteIds: async () => ['s1'] } as never,
     {
@@ -26,7 +31,7 @@ function setup(found: object | null = stored) {
       getPdfStream: async () => ({ stream }),
     } as never,
   );
-  return { service, updateMany, publish, stream };
+  return { service, findFirst, updateMany, publish, stream };
 }
 
 const pdf = {
@@ -67,6 +72,31 @@ describe('signed vehicle purchase contract (AUT-4417)', () => {
       service.upload('p1', { buffer: Buffer.from('hello') }),
     ).rejects.toThrow(UnsupportedMediaTypeException);
     expect(publish).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { acquisition_kind: 'TRADE_IN', status: 'DRAFT' },
+    { acquisition_kind: 'DIRECT', status: 'CANCELLED' },
+  ])('stores no signed copy on a purchase that is %o', async (found) => {
+    const { service, publish } = setup(found);
+    await expect(service.upload('p1', pdf, 'purchase')).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('asks for a received car only on the payable side (AUT-4509)', async () => {
+    const { service, findFirst } = setup({
+      acquisition_kind: 'DIRECT',
+      status: 'DRAFT',
+    });
+    await service.upload('p1', pdf, 'purchase');
+    await service.upload('p1', pdf);
+    const [fromPurchase, fromPayable] = findFirst.mock.calls.map(
+      ([args]) => args.where,
+    );
+    expect(fromPurchase).not.toHaveProperty('payable_due_date');
+    expect(fromPayable).toHaveProperty('payable_due_date');
   });
 
   it('answers not found without a contract or outside the sites', async () => {

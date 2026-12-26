@@ -217,11 +217,36 @@
     "public": true,
     "note": "AUT-3573: a buyer blocked for invoicing gets no vehicle invoice."
   },
+  "VEHICLE_SALE_DISCOUNT_EXISTS": {
+    "en": "This position already has a discount.",
+    "de": "Diese Position hat schon einen Rabatt.",
+    "public": true
+  },
+  "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
+    "en": "The discount cannot be higher than its position.",
+    "de": "Der Rabatt darf nicht höher als die Position sein.",
+    "public": true
+  },
   "VEHICLE_SALE_DRAFT_CHANGED": {
     "en": "The sale was changed. Check the values and confirm again.",
     "de": "Der Verkauf wurde geändert. Bitte Werte prüfen und erneut bestätigen.",
     "public": true,
     "note": "AUT-4398: the draft differs from what the user confirmed; the sale page reloads it."
+  },
+  "VEHICLE_SALE_LINES_STANDARD_ONLY": {
+    "en": "An extra with its own VAT, or money paid for the customer, needs a separate order.",
+    "de": "Eine Zusatzleistung mit eigener USt oder durchlaufendes Geld braucht einen eigenen Auftrag.",
+    "public": true
+  },
+  "VEHICLE_SALE_LINE_INVALID": {
+    "en": "The position is invalid.",
+    "de": "Die Position ist ungültig.",
+    "public": true
+  },
+  "VEHICLE_SALE_LINE_NOT_FOUND": {
+    "en": "Position not found.",
+    "de": "Die Position wurde nicht gefunden.",
+    "public": true
   },
   "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
     "en": "Vehicle sale margin waiver not applicable.",
@@ -242,6 +267,11 @@
       "customerName",
       "returnDate"
     ]
+  },
+  "VEHICLE_SALE_PRICE_FROM_LINES": {
+    "en": "This sale has several positions. Reload the page and change prices there.",
+    "de": "Dieser Verkauf hat mehrere Positionen. Seite neu laden und Preise dort ändern.",
+    "public": true
   },
   "VEHICLE_SALE_PRICE_INVALID": {
     "en": "Sale price must be a number.",
@@ -298,6 +328,11 @@
     "public": true,
     "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
   },
+  "VEHICLE_SALE_TOTAL_INVALID": {
+    "en": "The amount is out of range.",
+    "de": "Der Betrag liegt außerhalb des zulässigen Bereichs.",
+    "public": true
+  },
   "VEHICLE_SALE_TRADE_IN_CREDIT_USED": {
     "en": "The trade-in value was already paid out or offset. Keep the car.",
     "de": "Der Wert der Inzahlungnahme wurde schon ausgezahlt oder verrechnet. Fahrzeug behalten.",
@@ -329,6 +364,46 @@
       "lines"
     ],
     "note": "AUT-4413: stock preparation names the lines that lack a cost."
+  },
+  "PURCHASE_CONTRACT_UNAVAILABLE": {
+    "en": "A contract is only available for a direct purchase that is not cancelled.",
+    "de": "Ein Vertrag ist nur für einen direkten, nicht stornierten Ankauf möglich.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_COUNTRY_UNSUPPORTED": {
+    "en": "Purchase contracts exist only for Austria and Germany.",
+    "de": "Ankaufverträge gibt es nur für Österreich und Deutschland.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_SELLER_REQUIRED": {
+    "en": "Choose the seller first.",
+    "de": "Zuerst den Verkäufer wählen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_VIN_REQUIRED": {
+    "en": "Enter the VIN first.",
+    "de": "Zuerst die FIN eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_MILEAGE_REQUIRED": {
+    "en": "Enter the mileage first.",
+    "de": "Zuerst den Kilometerstand eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_DETAILS_REQUIRED": {
+    "en": "Enter way of payment, loan and number of keys first.",
+    "de": "Zuerst Zahlungsart, Kredit und Schlüsselanzahl eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_LOAN_INCOMPLETE": {
+    "en": "An open loan needs the bank and the amount.",
+    "de": "Ein offener Kredit braucht Bank und Betrag.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_ACCOUNT_NUMBER": {
+    "en": "Do not enter a bank account number.",
+    "de": "Bitte keine Kontonummer eintragen.",
+    "public": true
   },
   "VEHICLE_PAYABLE_NOT_PAYABLE": {
     "en": "This purchase has no open amount.",

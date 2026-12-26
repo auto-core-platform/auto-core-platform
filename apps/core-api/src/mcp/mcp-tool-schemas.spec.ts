@@ -463,6 +463,7 @@ describe('MCP tool input schemas', () => {
     'AgentPolicyRule',
     'CustomerDunningBlock',
     'InvoiceDunningState',
+    'DunningNotice',
     'VehicleParty',
     'LaborOperation',
     'TyreSet',
@@ -720,7 +721,13 @@ describe('proposeLineItemInputSchema caps (AUT-2495)', () => {
   };
   const line = (quantity: number, unit_price_cents: number) => ({
     ...base,
-    line_item: { type: 'PART', item_no: 'X', description: 'X', quantity, unit_price_cents },
+    line_item: {
+      type: 'PART',
+      item_no: 'X',
+      description: 'X',
+      quantity,
+      unit_price_cents,
+    },
   });
 
   it.each([
@@ -728,6 +735,8 @@ describe('proposeLineItemInputSchema caps (AUT-2495)', () => {
     ['unit_price_cents of 1e13', 1, 1e13, false],
     ['the column maximum', 9_999_999.999, 9_999_999_999, true],
   ])('%s -> valid=%s', (_name, quantity, cents, valid) => {
-    expect(proposeLineItemInputSchema.safeParse(line(quantity, cents)).success).toBe(valid);
+    expect(
+      proposeLineItemInputSchema.safeParse(line(quantity, cents)).success,
+    ).toBe(valid);
   });
 });

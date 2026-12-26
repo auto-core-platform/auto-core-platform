@@ -6,6 +6,10 @@ export const DEFAULT_REVENUE_GROUP_SOURCES = [
   'labor',
   'fee',
   'vehicle_margin',
+  // AUT-4545: lines of a standard-VAT vehicle sale.
+  'vehicle_standard',
+  'accessory',
+  'transfer',
   'manual',
 ] as const;
 export type DefaultRevenueGroupSource =
@@ -15,6 +19,9 @@ export const DEFAULT_REVENUE_GROUP_SETTING_KEYS = {
   labor: 'default_revenue_group_labor_id',
   fee: 'default_revenue_group_fee_id',
   vehicle_margin: 'default_revenue_group_vehicle_margin_id',
+  vehicle_standard: 'default_revenue_group_vehicle_standard_id',
+  accessory: 'default_revenue_group_accessory_id',
+  transfer: 'default_revenue_group_transfer_id',
   manual: 'default_revenue_group_manual_id',
 } as const satisfies Record<DefaultRevenueGroupSource, string>;
 
@@ -47,6 +54,9 @@ export async function loadDefaultRevenueGroups(
       default_revenue_group_labor_id: true,
       default_revenue_group_fee_id: true,
       default_revenue_group_vehicle_margin_id: true,
+      default_revenue_group_vehicle_standard_id: true,
+      default_revenue_group_accessory_id: true,
+      default_revenue_group_transfer_id: true,
       default_revenue_group_manual_id: true,
     },
   });

@@ -34,6 +34,7 @@ function foundSalesOrder(
     customer_id: 'cust-1',
     vehicle_id: null,
     status: SalesOrderStatus.DRAFT,
+    show_parts_discount: null,
     total_amount: new Prisma.Decimal(20),
     notes: null,
     cancel_reason: null,
@@ -69,8 +70,12 @@ function foundSalesOrder(
       letter_salutation: null,
       payment_terms_days: null,
       payment_terms_text: null,
+      payment_mode: null,
+      credit_limit: null,
       default_bill_to_customer_id: null,
       labor_price_group_id: null,
+      parts_price_group_id: null,
+      show_parts_discount: true,
       erasure_requested_at: null,
       erasure_requested_by_user_id: null,
       erasure_response_due_at: null,
@@ -88,6 +93,9 @@ function foundSalesOrder(
 
 describe('SalesOrderService', () => {
   let service: SalesOrderService;
+
+  /** AUT-4520: the create-invoice step reads the limit of the payer; none is set here. */
+  const withoutCreditLimit = async () => ({ customer: { credit_limit: null } });
 
   const mockPrisma = {
     $transaction: jest.fn(),
@@ -143,6 +151,10 @@ describe('SalesOrderService', () => {
       create: jest.fn(),
       updateMany: jest.fn(),
       findFirst: jest.fn(),
+      // AUT-4520: the credit limit check reads the order with the limit of its payer.
+      findFirstOrThrow: jest
+        .fn()
+        .mockResolvedValue({ customer: { credit_limit: null } }),
       deleteMany: jest.fn(),
     },
     salesOrderItem: {
@@ -649,6 +661,11 @@ describe('SalesOrderService', () => {
             tax_rate: new Prisma.Decimal(20),
             line_discount_type: null,
             line_discount_value: null,
+            price_source: null,
+            price_group_code: null,
+            price_rule_id: null,
+            price_rule_name: null,
+            priced_at: null,
             total: new Prisma.Decimal(10),
             position: 0,
             createdAt: new Date(),
@@ -667,6 +684,7 @@ describe('SalesOrderService', () => {
       ...revenueGroupDb,
       salesOrder: {
         findFirst: jest.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -711,6 +729,11 @@ describe('SalesOrderService', () => {
       tax_rate: new Prisma.Decimal(20),
       line_discount_type: null,
       line_discount_value: null,
+      price_source: null,
+      price_group_code: null,
+      price_rule_id: null,
+      price_rule_name: null,
+      priced_at: null,
       total: new Prisma.Decimal('10.00'),
       position,
       createdAt: new Date('2026-12-06T02:25:59.844Z'),
@@ -728,6 +751,7 @@ describe('SalesOrderService', () => {
       ...revenueGroupDb,
       salesOrder: {
         findFirst: jest.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -767,6 +791,11 @@ describe('SalesOrderService', () => {
       tax_rate: new Prisma.Decimal(20),
       line_discount_type: null,
       line_discount_value: null,
+      price_source: null,
+      price_group_code: null,
+      price_rule_id: null,
+      price_rule_name: null,
+      priced_at: null,
       total: new Prisma.Decimal('10.00'),
       position: 0,
       createdAt: new Date('2026-12-06T02:25:59.844Z'),
@@ -784,6 +813,7 @@ describe('SalesOrderService', () => {
       ...revenueGroupDb,
       salesOrder: {
         findFirst: jest.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -826,6 +856,11 @@ describe('SalesOrderService', () => {
             tax_rate: new Prisma.Decimal(20),
             line_discount_type: null,
             line_discount_value: null,
+            price_source: null,
+            price_group_code: null,
+            price_rule_id: null,
+            price_rule_name: null,
+            priced_at: null,
             total: new Prisma.Decimal('12.38'),
             position: 0,
             createdAt: new Date(),
@@ -844,6 +879,11 @@ describe('SalesOrderService', () => {
             tax_rate: new Prisma.Decimal(20),
             line_discount_type: null,
             line_discount_value: null,
+            price_source: null,
+            price_group_code: null,
+            price_rule_id: null,
+            price_rule_name: null,
+            priced_at: null,
             total: new Prisma.Decimal('12.38'),
             position: 0,
             createdAt: new Date(),
@@ -862,6 +902,7 @@ describe('SalesOrderService', () => {
       ...revenueGroupDb,
       salesOrder: {
         findFirst: jest.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -905,6 +946,11 @@ describe('SalesOrderService', () => {
             tax_rate: new Prisma.Decimal(20),
             line_discount_type: DiscountType.PERCENTAGE,
             line_discount_value: new Prisma.Decimal('10.00'),
+            price_source: null,
+            price_group_code: null,
+            price_rule_id: null,
+            price_rule_name: null,
+            priced_at: null,
             total: new Prisma.Decimal('90.00'),
             position: 0,
             createdAt: new Date(),
@@ -922,6 +968,7 @@ describe('SalesOrderService', () => {
       ...revenueGroupDb,
       salesOrder: {
         findFirst: jest.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -946,6 +993,11 @@ describe('SalesOrderService', () => {
               expect.objectContaining({
                 line_discount_type: DiscountType.PERCENTAGE,
                 line_discount_value: new Prisma.Decimal('10.00'),
+                price_source: null,
+                price_group_code: null,
+                price_rule_id: null,
+                price_rule_name: null,
+                priced_at: null,
                 line_total: new Prisma.Decimal('100.00'),
               }),
             ],
@@ -969,6 +1021,11 @@ describe('SalesOrderService', () => {
       tax_rate: new Prisma.Decimal(20),
       line_discount_type: null,
       line_discount_value: null,
+      price_source: null,
+      price_group_code: null,
+      price_rule_id: null,
+      price_rule_name: null,
+      priced_at: null,
       total: new Prisma.Decimal(10),
       position: 0,
       createdAt: new Date(),
@@ -997,6 +1054,7 @@ describe('SalesOrderService', () => {
       ...revenueGroupDb,
       salesOrder: {
         findFirst: jest.fn().mockImplementation(readLockedOrder),
+        findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -1051,6 +1109,11 @@ describe('SalesOrderService', () => {
         tax_rate: new Prisma.Decimal(20),
         line_discount_type: null,
         line_discount_value: null,
+        price_source: null,
+        price_group_code: null,
+        price_rule_id: null,
+        price_rule_name: null,
+        priced_at: null,
         total: new Prisma.Decimal(price),
         position: 0,
         createdAt: new Date(),
@@ -1072,6 +1135,7 @@ describe('SalesOrderService', () => {
         ...revenueGroupDb,
         salesOrder: {
           findFirst: jest.fn().mockImplementation(readLockedOrder),
+          findFirstOrThrow: jest.fn().mockImplementation(withoutCreditLimit),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         invoice: {

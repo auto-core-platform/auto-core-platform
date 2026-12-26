@@ -9332,6 +9332,46 @@
         ]
       }
     },
+    "/api/finance/dunning/approve": {
+      "post": {
+        "operationId": "DunningApprovalController_approve",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDunningDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningApprovalDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -13152,6 +13192,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesOrderInvoiceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -19598,6 +19648,257 @@
         ]
       }
     },
+    "/api/vehicle-purchase-contract-text": {
+      "get": {
+        "operationId": "AnkaufvertragController_getText",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseContractTextDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/purchase-contract": {
+      "get": {
+        "operationId": "AnkaufvertragController_getState",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseContractStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/purchase-contract/details": {
+      "put": {
+        "operationId": "AnkaufvertragController_saveDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePurchaseContractDetailsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseContractStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/purchase-contract/versions": {
+      "post": {
+        "operationId": "AnkaufvertragController_createVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseContractStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/purchase-contract/versions/{version}/pdf": {
+      "get": {
+        "operationId": "AnkaufvertragController_getVersionPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/purchase-contract/signed-copy": {
+      "post": {
+        "operationId": "AnkaufvertragController_uploadSignedCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseContractStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "get": {
+        "operationId": "AnkaufvertragController_downloadSignedCopy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
     "/api/vehicle-purchase-payables": {
       "get": {
         "operationId": "VehiclePayableController_list",
@@ -19919,6 +20220,109 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/lines": {
+      "post": {
+        "operationId": "VehicleSaleController_addLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleSaleLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/lines/{lineId}": {
+      "patch": {
+        "operationId": "VehicleSaleController_updateLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchVehicleSaleLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleSaleController_removeLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -25447,6 +25851,421 @@
         "summary": "Add the lines of a labor package to a task",
         "tags": [
           "Workshop"
+        ]
+      }
+    },
+    "/api/parts-prices/resolve": {
+      "post": {
+        "operationId": "PartsPricingController_resolve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolvePartsPricesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvePartsPricesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-groups": {
+      "get": {
+        "operationId": "PartsPricingController_listGroups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceGroupResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "PartsPricingController_createGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-groups/preview": {
+      "post": {
+        "operationId": "PartsPricingController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPartsPriceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewPartsPriceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-groups/{id}": {
+      "patch": {
+        "operationId": "PartsPricingController_updateGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-groups": {
+      "get": {
+        "operationId": "PartsPricingController_listPartGroups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NamedCodeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "PartsPricingController_createPartGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedCodeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-groups/{id}": {
+      "patch": {
+        "operationId": "PartsPricingController_updatePartGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedCodeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-lists": {
+      "get": {
+        "operationId": "PartsPricingController_listPriceLists",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceListResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "PartsPricingController_createPriceList",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-lists/{id}": {
+      "patch": {
+        "operationId": "PartsPricingController_updatePriceList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-import": {
+      "post": {
+        "operationId": "PriceImportController_run",
+        "parameters": [
+          {
+            "name": "apply",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parts_groups": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_lists": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_list_items": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_groups": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_rules": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "customers": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceImportResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
         ]
       }
     },
@@ -40911,6 +41730,75 @@
         ]
       }
     },
+    "/api/finance/gross-profit": {
+      "get": {
+        "operationId": "GrossProfitController_getReport",
+        "parameters": [
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "description": "Month (YYYY-MM); default: the current month at the site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "month",
+                "ytd"
+              ]
+            }
+          },
+          {
+            "name": "row",
+            "required": false,
+            "in": "query",
+            "description": "Also return the documents behind this row.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "labour",
+                "parts_workshop",
+                "parts_counter",
+                "external",
+                "cars",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "site_id",
+            "required": false,
+            "in": "query",
+            "description": "A site of the signed-in user, or ALL (default: active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrossProfitReportDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "GrossProfit"
+        ]
+      }
+    },
     "/api/imports/canonical-migration/validate": {
       "post": {
         "operationId": "CanonicalMigrationImportController_validateCanonicalMigration",
@@ -48377,6 +49265,24 @@
           "confirmation"
         ]
       },
+      "PriceSource": {
+        "type": "string",
+        "enum": [
+          "MANUAL",
+          "PACKAGE",
+          "GROUP_RULE",
+          "COMMON_PRICE"
+        ],
+        "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server."
+      },
+      "DiscountType": {
+        "type": "string",
+        "enum": [
+          "PERCENTAGE",
+          "FLAT_AMOUNT"
+        ],
+        "description": "Line discount as shown to the user; null means none. Omitted keeps the stored one."
+      },
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
@@ -48399,6 +49305,27 @@
           "workshopTaskLineItemId": {
             "type": "string",
             "format": "uuid"
+          },
+          "priceSource": {
+            "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "lineDiscountType": {
+            "nullable": true,
+            "description": "Line discount as shown to the user; null means none. Omitted keeps the stored one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "lineDiscountValue": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -48516,6 +49443,13 @@
           "ALL"
         ]
       },
+      "CustomerPaymentMode": {
+        "type": "string",
+        "enum": [
+          "IMMEDIATE",
+          "ON_ACCOUNT"
+        ]
+      },
       "CustomerSalutation": {
         "type": "string",
         "enum": [
@@ -48590,6 +49524,13 @@
             "type": "string",
             "nullable": true
           },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "show_parts_discount": {
+            "type": "boolean"
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -48630,6 +49571,18 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
             "type": "string",
             "nullable": true
           },
@@ -49532,13 +50485,6 @@
           "MARGIN_SCHEME"
         ]
       },
-      "DiscountType": {
-        "type": "string",
-        "enum": [
-          "PERCENTAGE",
-          "FLAT_AMOUNT"
-        ]
-      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -49586,6 +50532,22 @@
             ]
           },
           "line_discount_value": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_name": {
             "type": "string",
             "nullable": true
           },
@@ -51437,6 +52399,21 @@
             "nullable": true,
             "maxLength": 1000
           },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "format": "uuid",
@@ -51448,6 +52425,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "Labor price group (hourly rate); null clears it."
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Parts price group; null clears it. A new customer without the field gets the default group."
+          },
+          "show_parts_discount": {
+            "type": "boolean",
+            "description": "Whether parts discounts are printed on documents."
           },
           "custom_fields": {
             "type": "object",
@@ -52059,6 +53046,18 @@
             "type": "string",
             "nullable": true
           },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "nullable": true
@@ -52075,6 +53074,13 @@
           "labor_price_group_id": {
             "type": "string",
             "nullable": true
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "show_parts_discount": {
+            "type": "boolean"
           },
           "custom_fields": {
             "type": "object",
@@ -52198,6 +53204,21 @@
             "nullable": true,
             "maxLength": 1000
           },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "format": "uuid",
@@ -52209,6 +53230,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "Labor price group (hourly rate); null clears it."
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Parts price group; null clears it. A new customer without the field gets the default group."
+          },
+          "show_parts_discount": {
+            "type": "boolean",
+            "description": "Whether parts discounts are printed on documents."
           },
           "custom_fields": {
             "type": "object",
@@ -52233,6 +53264,21 @@
             "type": "string",
             "nullable": true,
             "maxLength": 1000
+          },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
           }
         }
       },
@@ -52508,6 +53554,18 @@
             "type": "string",
             "nullable": true
           },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "preferred_language": {
             "nullable": true,
             "allOf": [
@@ -52532,6 +53590,8 @@
           "vat_id",
           "payment_terms_days",
           "payment_terms_text",
+          "payment_mode",
+          "credit_limit",
           "preferred_language"
         ]
       },
@@ -53849,6 +54909,13 @@
           "inventory_count_four_eyes": {
             "type": "boolean"
           },
+          "default_customer_payment_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
           "default_revenue_group_labor_id": {
             "type": "number",
             "nullable": true
@@ -53858,6 +54925,18 @@
             "nullable": true
           },
           "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_vehicle_standard_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_accessory_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_transfer_id": {
             "type": "number",
             "nullable": true
           },
@@ -53888,9 +54967,13 @@
           "write_off_skonto_percent_limit",
           "dunning_enabled",
           "inventory_count_four_eyes",
+          "default_customer_payment_mode",
           "default_revenue_group_labor_id",
           "default_revenue_group_fee_id",
           "default_revenue_group_vehicle_margin_id",
+          "default_revenue_group_vehicle_standard_id",
+          "default_revenue_group_accessory_id",
+          "default_revenue_group_transfer_id",
           "default_revenue_group_manual_id"
         ]
       },
@@ -53946,6 +55029,14 @@
             "type": "boolean",
             "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
           },
+          "default_customer_payment_mode": {
+            "description": "AUT-4520: payment mode of new customers.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
           "default_revenue_group_labor_id": {
             "type": "number",
             "nullable": true,
@@ -53960,6 +55051,21 @@
             "type": "number",
             "nullable": true,
             "description": "Default revenue group (AUT-2595) for vehicle margin sales; null clears it."
+          },
+          "default_revenue_group_vehicle_standard_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for the car on a standard-VAT vehicle sale; null clears it."
+          },
+          "default_revenue_group_accessory_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for accessories on a vehicle sale; null clears it."
+          },
+          "default_revenue_group_transfer_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for the transfer on a vehicle sale; null clears it."
           },
           "default_revenue_group_manual_id": {
             "type": "number",
@@ -54023,6 +55129,10 @@
           "labor_price_group_id": {
             "type": "string",
             "nullable": true
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -54031,7 +55141,8 @@
           "brand_id",
           "payer_customer_id",
           "payer_name",
-          "labor_price_group_id"
+          "labor_price_group_id",
+          "parts_price_group_id"
         ]
       },
       "UpsertCostBearerPayerDto": {
@@ -54057,6 +55168,11 @@
             "type": "string",
             "nullable": true,
             "description": "Labor price group (e.g. warranty rate) applied to the lines."
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Parts price group applied to the lines; omitted keeps the stored one."
           }
         },
         "required": [
@@ -54630,6 +55746,194 @@
           "noticeCount",
           "invoiceCount",
           "outstandingTotal"
+        ]
+      },
+      "ApproveDunningPositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number",
+            "description": "Level the proposal showed for this invoice."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "level"
+        ]
+      },
+      "ApproveDunningDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApproveDunningPositionDto"
+            }
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "positions"
+        ]
+      },
+      "DunningNoticePositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "level": {
+            "type": "number"
+          },
+          "outstanding": {
+            "type": "string",
+            "description": "Decimal string, EUR."
+          },
+          "fee": {
+            "type": "string",
+            "nullable": true,
+            "description": "No VAT."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "level",
+          "outstanding",
+          "fee"
+        ]
+      },
+      "DunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "noticeNumber": {
+            "type": "string",
+            "description": "MA-YYYY-NNNN."
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number"
+          },
+          "noticeDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "newDeadline": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "retainUntil": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "outstandingTotal": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string",
+            "nullable": true
+          },
+          "total": {
+            "type": "string",
+            "description": "Outstanding plus fee."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticePositionDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "noticeNumber",
+          "customerId",
+          "level",
+          "noticeDate",
+          "newDeadline",
+          "retainUntil",
+          "language",
+          "outstandingTotal",
+          "fee",
+          "total",
+          "positions"
+        ]
+      },
+      "DunningDroppedPositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "BLOCKED",
+              "PAYMENT_PENDING",
+              "ALREADY_NOTICED",
+              "LEVEL_CHANGED",
+              "NOT_ELIGIBLE"
+            ]
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason"
+        ]
+      },
+      "DunningApprovalDto": {
+        "type": "object",
+        "properties": {
+          "approvalId": {
+            "type": "string"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticeDto"
+            }
+          },
+          "dropped": {
+            "description": "Approved positions left out because they changed meanwhile.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningDroppedPositionDto"
+            }
+          }
+        },
+        "required": [
+          "approvalId",
+          "notices",
+          "dropped"
         ]
       },
       "ReceivableBucket": {
@@ -58891,6 +60195,14 @@
             "type": "number",
             "nullable": true,
             "description": "Line discount: percent (0-100) or flat amount up to the line value."
+          },
+          "price_source": {
+            "description": "Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
           }
         },
         "required": [
@@ -58993,6 +60305,22 @@
             "nullable": true,
             "example": "10.00"
           },
+          "price_source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_name": {
+            "type": "string",
+            "nullable": true
+          },
           "picked_quantity": {
             "type": "string",
             "example": "0.000",
@@ -59056,6 +60384,10 @@
                 "$ref": "#/components/schemas/VehicleResponseDto"
               }
             ]
+          },
+          "price_changed": {
+            "type": "boolean",
+            "description": "A server price differs from the one the client sent."
           },
           "id": {
             "type": "string"
@@ -59210,6 +60542,14 @@
             "nullable": true,
             "description": "Line discount: percent (0-100) or flat amount up to the line value."
           },
+          "price_source": {
+            "description": "Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -59248,6 +60588,11 @@
             "items": {
               "$ref": "#/components/schemas/UpdateSalesOrderItemDto"
             }
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged."
           },
           "status": {
             "allOf": [
@@ -59305,6 +60650,15 @@
         "required": [
           "released_quantity"
         ]
+      },
+      "CreateSalesOrderInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "creditLimitReason": {
+            "type": "string",
+            "description": "AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged."
+          }
+        }
       },
       "CounterDemandLineDto": {
         "type": "object",
@@ -62297,6 +63651,13 @@
             "type": "string",
             "nullable": true
           },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "show_parts_discount": {
+            "type": "boolean"
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -62337,6 +63698,18 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
             "type": "string",
             "nullable": true
           },
@@ -62682,6 +64055,10 @@
           },
           "unitPrice": {
             "type": "number"
+          },
+          "lineDiscountPercent": {
+            "type": "number",
+            "description": "Line discount in percent (AUT-4354); absent without one."
           },
           "partExecutionStatus": {
             "type": "string",
@@ -63430,6 +64807,26 @@
           },
           "unitPrice": {
             "type": "number"
+          },
+          "lineDiscountPercent": {
+            "type": "number",
+            "description": "Line discount in percent (AUT-4354); absent without one."
+          },
+          "priceSource": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "priceGroupCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the parts price group that set the price."
+          },
+          "priceRuleName": {
+            "type": "string",
+            "description": "Name of the rule that set the price; absent without one."
           },
           "belowCost": {
             "type": "boolean",
@@ -65583,6 +66980,21 @@
             "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
+          },
+          "lineDiscountPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Line discount in percent; 0 or null removes it, omit to keep it."
+          },
+          "priceSource": {
+            "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
           },
           "taxRate": {
             "type": "number",
@@ -70596,6 +72008,197 @@
           "reason"
         ]
       },
+      "PurchaseContractTextDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "lawyer_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "lawyer_confirmed"
+        ]
+      },
+      "PurchaseContractDetailsDto": {
+        "type": "object",
+        "properties": {
+          "payment_way": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
+            ],
+            "nullable": true
+          },
+          "loan_open": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "loan_bank": {
+            "type": "string",
+            "nullable": true
+          },
+          "loan_amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "known_accidents": {
+            "type": "string",
+            "nullable": true
+          },
+          "known_defects": {
+            "type": "string",
+            "nullable": true
+          },
+          "key_count": {
+            "type": "number",
+            "nullable": true
+          },
+          "handed_over_documents": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "payment_way",
+          "loan_open",
+          "loan_bank",
+          "loan_amount",
+          "known_accidents",
+          "known_defects",
+          "key_count",
+          "handed_over_documents"
+        ]
+      },
+      "PurchaseContractVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "text_version": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "version",
+          "text_version",
+          "created_at"
+        ]
+      },
+      "VehiclePayableContractDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "filename",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
+      "PurchaseContractStateDto": {
+        "type": "object",
+        "properties": {
+          "details": {
+            "$ref": "#/components/schemas/PurchaseContractDetailsDto"
+          },
+          "versions": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseContractVersionDto"
+            }
+          },
+          "up_to_date": {
+            "type": "boolean",
+            "description": "The newest version shows the purchase as it is now."
+          },
+          "signed_copy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePayableContractDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "details",
+          "versions",
+          "up_to_date",
+          "signed_copy"
+        ]
+      },
+      "SavePurchaseContractDetailsDto": {
+        "type": "object",
+        "properties": {
+          "payment_way": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
+            ],
+            "nullable": true
+          },
+          "loan_open": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "loan_bank": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "loan_amount": {
+            "type": "number",
+            "nullable": true
+          },
+          "known_accidents": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "known_defects": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "key_count": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 20
+          },
+          "handed_over_documents": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        }
+      },
       "VehiclePayableRowDto": {
         "type": "object",
         "properties": {
@@ -70792,28 +72395,22 @@
           "outstanding"
         ]
       },
-      "VehiclePayableContractDto": {
+      "VehiclePayableLoanDto": {
         "type": "object",
         "properties": {
-          "filename": {
-            "type": "string"
-          },
-          "contentType": {
-            "type": "string"
-          },
-          "sizeBytes": {
-            "type": "number"
-          },
-          "uploadedAt": {
+          "bank": {
             "type": "string",
-            "format": "date-time"
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
           }
         },
         "required": [
-          "filename",
-          "contentType",
-          "sizeBytes",
-          "uploadedAt"
+          "bank",
+          "amount"
         ]
       },
       "VehiclePayableDetailDto": {
@@ -70908,6 +72505,16 @@
                 "$ref": "#/components/schemas/VehiclePayableContractDto"
               }
             ]
+          },
+          "open_loan": {
+            "nullable": true,
+            "description": "Loan on the car that the seller declared as open",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePayableLoanDto"
+              }
+            ]
           }
         },
         "required": [
@@ -70927,7 +72534,8 @@
           "payments",
           "offset_invoices",
           "methods",
-          "contract"
+          "contract",
+          "open_loan"
         ]
       },
       "RecordVehiclePayablePaymentDto": {
@@ -71094,6 +72702,58 @@
           }
         }
       },
+      "CreateVehicleSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "line_type": {
+            "type": "string",
+            "enum": [
+              "ACCESSORY",
+              "FITTING",
+              "TRANSFER",
+              "OTHER",
+              "DISCOUNT"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number",
+            "default": 1
+          },
+          "unit_price_gross": {
+            "type": "number",
+            "description": "Gross unit price. A discount is entered as a positive amount."
+          },
+          "discount_target_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Discount only. Omitted: the vehicle line."
+          }
+        },
+        "required": [
+          "line_type",
+          "description",
+          "unit_price_gross"
+        ]
+      },
+      "PatchVehicleSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price_gross": {
+            "type": "number"
+          }
+        }
+      },
       "SetVehicleSaleMarginWaiverDto": {
         "type": "object",
         "properties": {
@@ -71122,6 +72782,29 @@
           "allowance"
         ]
       },
+      "ConfirmedSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "total_gross": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "quantity",
+          "total_gross"
+        ]
+      },
       "ConfirmedVehicleSaleDto": {
         "type": "object",
         "properties": {
@@ -71140,6 +72823,13 @@
                 "$ref": "#/components/schemas/ConfirmedTradeInDto"
               }
             ]
+          },
+          "lines": {
+            "description": "The confirmed positions besides the car. Omitted: a sale without any.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedSaleLineDto"
+            }
           }
         },
         "required": [
@@ -77653,6 +79343,731 @@
           "packageGroupId",
           "lines",
           "lineItemsVersion"
+        ]
+      },
+      "ResolvePartsPricesDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "bill_to_customer_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bill-to customer of the document; decides before customer_id."
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Needed for the payer of warranty and internal lines."
+          },
+          "cost_bearer": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "part_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "part_ids"
+        ]
+      },
+      "ResolvedPartsPriceDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string",
+            "description": "Unit price before the line discount."
+          },
+          "discount_percent": {
+            "type": "string",
+            "description": "Line discount in percent; 0 = none."
+          },
+          "price_source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "below_cost": {
+            "type": "boolean",
+            "description": "Net price per piece is below the part cost."
+          },
+          "no_price": {
+            "type": "boolean",
+            "description": "The part has no price at all."
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "unit_price",
+          "discount_percent",
+          "price_source",
+          "price_group_code",
+          "price_rule_id",
+          "rule_name",
+          "below_cost",
+          "no_price"
+        ]
+      },
+      "ResolvePartsPricesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedPartsPriceDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "PartsPriceRangeBasis": {
+        "type": "string",
+        "enum": [
+          "COST",
+          "SALES_PRICE"
+        ]
+      },
+      "PartsPriceBasis": {
+        "type": "string",
+        "enum": [
+          "SALES_PRICE",
+          "COST",
+          "PRICE_LIST"
+        ]
+      },
+      "PriceRuleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing rule; omit for a new one."
+          },
+          "sequence": {
+            "type": "number",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "parts_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_basis": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceRangeBasis"
+              }
+            ]
+          },
+          "range_min": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_max": {
+            "type": "number",
+            "nullable": true
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "basis": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceBasis"
+              }
+            ]
+          },
+          "price_list_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "markup_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "discount_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "sequence",
+          "name",
+          "basis"
+        ]
+      },
+      "RuleOverlapDto": {
+        "type": "object",
+        "properties": {
+          "first_sequence": {
+            "type": "number"
+          },
+          "second_sequence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "first_sequence",
+          "second_sequence"
+        ]
+      },
+      "PriceGroupResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "customer_count": {
+            "type": "number"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleResponseDto"
+            }
+          },
+          "overlaps": {
+            "description": "Rules that can match the same part; a warning, not an error.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleOverlapDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active",
+          "is_default",
+          "customer_count",
+          "rules",
+          "overlaps"
+        ]
+      },
+      "PriceRuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing rule; omit for a new one."
+          },
+          "sequence": {
+            "type": "number",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "parts_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_basis": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceRangeBasis"
+              }
+            ]
+          },
+          "range_min": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_max": {
+            "type": "number",
+            "nullable": true
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "basis": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceBasis"
+              }
+            ]
+          },
+          "price_list_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "markup_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "discount_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "sequence",
+          "name",
+          "basis"
+        ]
+      },
+      "CreatePriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Group given to new customers."
+          },
+          "rules": {
+            "description": "The whole ordered rule list; replaces the stored one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "PreviewPartsPriceDto": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string",
+            "description": "Article number (SKU) of the part to test."
+          },
+          "day": {
+            "type": "string",
+            "description": "Day to test, YYYY-MM-DD."
+          }
+        },
+        "required": [
+          "group_id",
+          "sku"
+        ]
+      },
+      "SkippedRuleDto": {
+        "type": "object",
+        "properties": {
+          "rule_name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NO_COST",
+              "NO_LIST_PRICE",
+              "NO_SALES_PRICE"
+            ]
+          }
+        },
+        "required": [
+          "rule_name",
+          "reason"
+        ]
+      },
+      "PreviewPartsPriceResponseDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string",
+            "description": "Unit price before the line discount."
+          },
+          "discount_percent": {
+            "type": "string",
+            "description": "Line discount in percent; 0 = none."
+          },
+          "price_source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "below_cost": {
+            "type": "boolean",
+            "description": "Net price per piece is below the part cost."
+          },
+          "no_price": {
+            "type": "boolean",
+            "description": "The part has no price at all."
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedRuleDto"
+            }
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "unit_price",
+          "discount_percent",
+          "price_source",
+          "price_group_code",
+          "price_rule_id",
+          "rule_name",
+          "below_cost",
+          "no_price",
+          "skipped"
+        ]
+      },
+      "UpdatePriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Group given to new customers."
+          },
+          "rules": {
+            "description": "The whole ordered rule list; replaces the stored one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleDto"
+            }
+          }
+        }
+      },
+      "NamedCodeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active"
+        ]
+      },
+      "CreateNamedCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "UpdateNamedCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PriceListResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "newest_price_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "Newest valid_from of the prices in this list (YYYY-MM-DD)."
+          },
+          "price_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active",
+          "newest_price_date",
+          "price_count"
+        ]
+      },
+      "PriceImportCountsDto": {
+        "type": "object",
+        "properties": {
+          "part_groups": {
+            "type": "number"
+          },
+          "price_lists": {
+            "type": "number"
+          },
+          "list_prices": {
+            "type": "number"
+          },
+          "groups": {
+            "type": "number"
+          },
+          "rules": {
+            "type": "number"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "customers": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "part_groups",
+          "price_lists",
+          "list_prices",
+          "groups",
+          "rules",
+          "parts",
+          "customers"
+        ]
+      },
+      "PriceImportIssueDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "File name without .csv."
+          },
+          "row": {
+            "type": "number",
+            "description": "Line in the file, the header being line 1."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "row",
+          "reason",
+          "value"
+        ]
+      },
+      "PriceImportOverlapDto": {
+        "type": "object",
+        "properties": {
+          "group_code": {
+            "type": "string"
+          },
+          "first_sequence": {
+            "type": "number"
+          },
+          "second_sequence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "group_code",
+          "first_sequence",
+          "second_sequence"
+        ]
+      },
+      "PriceImportGroupCustomersDto": {
+        "type": "object",
+        "properties": {
+          "group_code": {
+            "type": "string"
+          },
+          "customer_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "group_code",
+          "customer_count"
+        ]
+      },
+      "PriceImportResultDto": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview or when a row failed."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PriceImportCountsDto"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportIssueDto"
+            }
+          },
+          "expired_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportIssueDto"
+            }
+          },
+          "overlaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportOverlapDto"
+            }
+          },
+          "customers_per_group": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportGroupCustomersDto"
+            }
+          }
+        },
+        "required": [
+          "applied",
+          "counts",
+          "errors",
+          "expired_rules",
+          "overlaps",
+          "customers_per_group"
         ]
       },
       "CatalogExternalPartsItemDto": {
@@ -97722,6 +100137,221 @@
         },
         "required": [
           "ok"
+        ]
+      },
+      "GrossProfitPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "GrossProfitFiguresDto": {
+        "type": "object",
+        "properties": {
+          "revenue": {
+            "type": "string",
+            "description": "Net revenue (same rules as revenue report)."
+          },
+          "cost": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross_profit": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the revenue with a known cost."
+          },
+          "revenue_without_cost": {
+            "type": "string",
+            "description": "Revenue whose cost is unknown."
+          },
+          "sold_hours": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "revenue",
+          "cost",
+          "gross_profit",
+          "percent",
+          "revenue_without_cost",
+          "sold_hours"
+        ]
+      },
+      "GrossProfitRowDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "string",
+            "enum": [
+              "labour",
+              "parts_workshop",
+              "parts_counter",
+              "external",
+              "cars",
+              "other"
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          }
+        },
+        "required": [
+          "row",
+          "current",
+          "previous"
+        ]
+      },
+      "GrossProfitTotalDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "GrossProfitImportedDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "number",
+            "description": "Invoices and credit memos of the previous system; they carry no cost and are not in any figure."
+          },
+          "previous": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "GrossProfitDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit_note",
+              "credit_note_reversal"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Document day (YYYY-MM-DD)."
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross_profit": {
+            "type": "string"
+          },
+          "revenue_without_cost": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "date",
+          "customer_name",
+          "revenue",
+          "cost",
+          "gross_profit",
+          "revenue_without_cost"
+        ]
+      },
+      "GrossProfitReportDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string",
+            "enum": [
+              "month",
+              "ytd"
+            ]
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "null: all sites"
+          },
+          "period": {
+            "$ref": "#/components/schemas/GrossProfitPeriodDto"
+          },
+          "previous_period": {
+            "$ref": "#/components/schemas/GrossProfitPeriodDto"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrossProfitRowDto"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/GrossProfitTotalDto"
+          },
+          "imported": {
+            "$ref": "#/components/schemas/GrossProfitImportedDto"
+          },
+          "documents": {
+            "description": "Documents of the current period behind `row`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrossProfitDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "range",
+          "site_id",
+          "period",
+          "previous_period",
+          "rows",
+          "total",
+          "imported"
         ]
       },
       "CanonicalMigrationValidationIssueDto": {
