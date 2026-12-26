@@ -9,6 +9,15 @@ import type { WarrantyClaim, WorkshopOrder, WorkshopTask } from "@/api/types";
 import { toast } from "sonner";
 import { deWorkshop } from "@/test/de-workshop";
 import { WarrantyClaimEditor } from "./WarrantyClaimEditor";
+import { claimFixture, jsonResponse } from "./claim-fixtures.testUtils";
+
+export { claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtils";
+
+// The brand fields of AUT-4583 have their own tests; these editor tests count the claim's own requests.
+vi.mock("@/api/warranty-brands", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/warranty-brands")>()),
+  useWarrantyClaimFields: () => ({ data: undefined }),
+}));
 
 export const we = deWorkshop.warranty.editor;
 export const wd = deWorkshop.warranty.decisionDialog;
@@ -18,41 +27,6 @@ export const kulanzLineClaimLabel = `${wt.KULANZ} claim`;
 
 export const fetchMock = vi.mocked(fetchWithAuth);
 export const toastMock = vi.mocked(toast);
-
-export function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyClaim {
-  return {
-    id: "claim-1",
-    workshopOrderId: "order-1",
-    type: "GARANTIE",
-    status: "DRAFT",
-    complaint: "Kupplung rutscht",
-    causeCorrection: null,
-    claimedAmountNet: "250.00",
-    linesNetAmount: "250.00",
-    externalReference: null,
-    decisionDate: null,
-    decisionNote: null,
-    decisionOutcome: null,
-    submittedAt: null,
-    closedAt: null,
-    createdAt: "2026-10-10T08:00:00.000Z",
-    updatedAt: "2026-10-10T08:00:00.000Z",
-    pdfGenerationError: null,
-    lines: [
-      {
-        id: "wcl-1",
-        workshopTaskLineItemId: "item-labor",
-        lineType: "LABOR",
-        itemNo: "LAB-1",
-        description: "Kupplung entlüften",
-        quantity: "2.500",
-        unitPrice: "100.00",
-        netAmount: "250.00",
-      },
-    ],
-    ...overrides,
-  };
-}
 
 export const tasks = [
   {
@@ -119,18 +93,6 @@ export function renderEditor(
     />,
     { wrapper: queryClientWrapper(queryClient) },
   );
-}
-
-export function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-export function payloadOf(call: unknown[] | undefined): Record<string, unknown> {
-  const init = (call?.[1] ?? {}) as { body?: unknown };
-  return init.body ? JSON.parse(String(init.body)) : {};
 }
 
 /** Fails every save that carries the field, with the message; other saves answer with the claim as sent. */

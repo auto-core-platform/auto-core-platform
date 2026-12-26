@@ -13,6 +13,7 @@ export function normalizePurchaseOrderDecimals(po: PurchaseOrder): PurchaseOrder
       ...item,
       quantity: toQuantity(item.quantity),
       quantity_received: toQuantity(item.quantity_received),
+      quantity_replaced: toQuantity(item.quantity_replaced),
     })),
   };
 }

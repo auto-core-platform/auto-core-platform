@@ -50,6 +50,7 @@ import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 /** Top-right header actions: create the invoice draft, or the disabled "invoiced" marker. */
 export function SalesOrderHeaderActions({
@@ -244,6 +245,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
 
       <SalesOrderShortageAlert order={order} />
       <SalesOrderCounterParts orderId={order.id} />
+
+      <RecordTasksCard type="sales_order" id={order.id} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">

@@ -38,6 +38,7 @@ import { registerGermanUiForTests } from "@/test/german-ui";
 
 registerGermanUiForTests();
 
+vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock("@/api/client", () => ({
   API_BASE_URL: "http://127.0.0.1:3000",
   fetchWithAuth: vi.fn(),
@@ -374,6 +375,27 @@ describe("WorkshopOrderDetails Characterization", () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  describe("warranty claim check before the handover (AUT-4583)", () => {
+    afterEach(() => {
+      asMock(fetchWithAuth).mockReset();
+    });
+
+    it("shows what the claim still lacks while billing is closed", async () => {
+      asMock(fetchWithAuth).mockImplementation(async (url: string) =>
+        url.endsWith("/warranty-readiness")
+          ? new Response(JSON.stringify({ data: [{ claimId: "claim-1", missing: ["faultCode"] }] }))
+          : new Response(JSON.stringify({ data: [] })),
+      );
+
+      renderComponent();
+
+      expect(await screen.findByTestId("warranty-readiness")).toHaveTextContent(
+        `Für den Garantieantrag fehlt: ${deWorkshop.warranty.field.faultCode}`,
+      );
+      expect(screen.queryByRole("button", { name: checkoutSummaryCopy.issue })).not.toBeInTheDocument();
+    });
   });
 
   describe("change history link", () => {

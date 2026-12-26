@@ -127,6 +127,7 @@ describe('InvoicesController', () => {
       expect(invoicesService.createDraftInvoice).toHaveBeenCalledWith(
         'wo-456',
         undefined,
+        undefined,
       );
     });
   });

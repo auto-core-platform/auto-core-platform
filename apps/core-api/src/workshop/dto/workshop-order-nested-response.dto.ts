@@ -141,6 +141,24 @@ export class WorkshopTaskLineItemResponseDto {
   })
   requestedText?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Part number this line was ordered as before the supplier replaced it.',
+  })
+  replacesItemNo?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'List price of the replacement while the customer price stayed as agreed.',
+  })
+  replacementListPrice?: string | null;
+
   @ApiProperty()
   qty!: number;
 
@@ -361,6 +379,13 @@ export class WorkshopTaskResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   warranty_claim_id?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'AUT-4590: created from a recall or service campaign, so the manufacturer normally pays.',
+  })
+  from_recall?: boolean;
 
   @ApiProperty({ type: [WorkshopTaskLineItemResponseDto], required: false })
   line_items?: WorkshopTaskLineItemResponseDto[];

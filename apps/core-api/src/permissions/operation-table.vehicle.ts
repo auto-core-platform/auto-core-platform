@@ -502,6 +502,52 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'VehicleOrderController.findAll': op(
+    'vehicle_order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'VehicleOrderController.findOne': op(
+    'vehicle_order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleOrderController.create': op(
+    'vehicle_order.create',
+    BACK_OFFICE,
+    'site',
+  ),
+  'VehicleOrderController.copy': op(
+    'vehicle_order.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleOrderController.update': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.markOrdered': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.changeDate': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.cancel': op(
+    'vehicle_order.cancel',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehiclePurchaseController.create': op(
     'vehicle_purchase.create',
     BACK_OFFICE,
@@ -601,6 +647,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'VehicleSaleController.removeLine': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleSaleController.searchAccessories': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleSaleController.createInternalOrder': op(
     'vehicle_sale.update',
     BACK_OFFICE,
     'site',

@@ -43,6 +43,10 @@ import { writeVehicleLine } from './lines/vehicle-sale-line.store.js';
 import { toSaleLineResponses } from './lines/vehicle-sale-line.response.js';
 import { buildSaleLineInvoice } from './lines/vehicle-sale-line.invoice.js';
 import { extraLines, type SaleLine } from './lines/vehicle-sale-line.rules.js';
+import {
+  INTERNAL_ORDER_LINK_INCLUDE,
+  openStockPrepWhere,
+} from './lines/vehicle-sale-internal-order.js';
 
 /** Net and VAT of a sale with further positions; null for the car alone or without a rate. */
 function previewLineTotals(
@@ -197,7 +201,10 @@ export class VehicleSaleService {
         vehicle: true,
         customer: true,
         invoice: true,
-        lines: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
+        lines: {
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          include: INTERNAL_ORDER_LINK_INCLUDE,
+        },
       },
     });
     if (!sale) {
@@ -223,6 +230,7 @@ export class VehicleSaleService {
       trade_in_purchase: tradeIn,
       ...figures,
       lines: toSaleLineResponses(sale),
+      open_internal_order: await this.findOpenInternalOrder(sale, tenantId),
       total_gross: sale.total_gross ?? sale.sale_price,
       reservation_deposit: saleReservationDeposit(sale),
       // AUT-4601: with a loan only the seller's part of the trade-in comes off the price.
@@ -237,6 +245,26 @@ export class VehicleSaleService {
         sale.vehicle_id,
       ),
     };
+  }
+
+  /** The internal order a draft's car is in preparation for: it blocks the invoice. */
+  private async findOpenInternalOrder(
+    sale: {
+      status: VehicleSaleStatus;
+      site_id: string | null;
+      vehicle_id: string;
+    },
+    tenantId: string,
+  ) {
+    if (sale.status !== VehicleSaleStatus.DRAFT || !sale.site_id) return null;
+    return this.prisma.workshopOrder.findFirst({
+      where: openStockPrepWhere({
+        tenantId,
+        siteId: sale.site_id,
+        vehicleId: sale.vehicle_id,
+      }),
+      select: { id: true, order_number: true },
+    });
   }
 
   /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
@@ -321,6 +349,8 @@ export class VehicleSaleService {
     vehicleId: string,
     buyerId: string,
     tx?: Prisma.TransactionClient,
+    /** Saving a draft also works while the car is in preparation; the invoice does not. */
+    options: { allowPreparation?: boolean } = {},
   ) {
     const db = tx ?? this.prisma;
     const vehicle = await db.vehicle.findFirst({
@@ -334,8 +364,11 @@ export class VehicleSaleService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
-    assertVehicleIsSellable(vehicle, buyerId);
-    if (await this.hasOpenStockPrep(vehicleId, tx)) {
+    assertVehicleIsSellable(vehicle, buyerId, options);
+    if (
+      !options.allowPreparation &&
+      (await this.hasOpenStockPrep(vehicleId, tx))
+    ) {
       throw new ConflictException(
         'Vehicle has an open stock-prep workshop order',
       );

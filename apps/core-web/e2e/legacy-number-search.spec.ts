@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
       body = customer;
     } else if (url.pathname === `/api/vehicles/${vehicle.id}`) {
       body = vehicle;
-    } else if (url.pathname === '/api/inspection-source-connections') {
+    } else if (url.pathname === '/api/inspection-source-connections' || url.pathname === '/api/tasks') {
       body = { data: [] };
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

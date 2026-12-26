@@ -348,6 +348,26 @@
         "TRANSFER": "Überstellung",
         "OTHER": "Sonstiges",
         "DISCOUNT": "Rabatt"
+      },
+      "accessory": {
+        "search": "Artikel aus dem Lager suchen",
+        "none": "Kein Artikel gefunden",
+        "failed": "Artikel konnten nicht geladen werden",
+        "detail": "{{sku}} · frei: {{stock}} · {{price}}"
+      },
+      "internalOrder": {
+        "create": "Internen Auftrag anlegen",
+        "addTo": "In den internen Auftrag übernehmen",
+        "taskTitle": "Zubehör und Montage {{saleNumber}}",
+        "created": "Interner Auftrag {{number}}",
+        "failed": "Interner Auftrag konnte nicht angelegt werden",
+        "onOrder": "Auftrag {{number}} offen",
+        "done": "Auftrag {{number}}",
+        "question": "Was passiert im Auftrag {{number}}?",
+        "remove": "Aus dem Auftrag entfernen",
+        "keep": "Am Fahrzeug behalten",
+        "choose": "Bitte für den internen Auftrag wählen",
+        "finalizeBlocked": "Interner Auftrag {{number}} ist noch offen"
       }
     },
     "title": "Fahrzeugverkauf",
@@ -1048,6 +1068,119 @@
       "papers": "Papiere erhalten",
       "uploadLetter": "Schreiben hochladen",
       "openLetter": "Schreiben öffnen"
+    }
+  },
+  "orders": {
+    "title": "Fahrzeugbestellungen",
+    "createTitle": "Neue Bestellung",
+    "create": "Neue Bestellung",
+    "back": "Zurück zu Bestellungen",
+    "markOrdered": "Bestellt",
+    "copy": "Kopieren",
+    "copied": "Kopie {{number}} angelegt",
+    "cancel": "Stornieren",
+    "keep": "Zurück",
+    "retry": "Erneut versuchen",
+    "search": "Nummer, Fahrzeug, Lieferant",
+    "empty": "Keine Bestellungen",
+    "loadFailed": "Bestellungen konnten nicht geladen werden",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "viewLabel": "Ansicht",
+    "noDate": "Kein Termin",
+    "forStock": "Lager",
+    "atRisk": "Gefährdet",
+    "vendorMissing": "Bitte zuerst einen Lieferanten wählen",
+    "cancelledBecause": "Storniert: {{reason}}",
+    "views": {
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "arrives_this_month": "Diesen Monat",
+      "cancelled": "Storniert",
+      "all": "Alle"
+    },
+    "status": {
+      "DRAFT": "Entwurf",
+      "ORDERED": "Bestellt",
+      "VIN_ASSIGNED": "VIN bekannt",
+      "RECEIVED": "Erhalten",
+      "CANCELLED": "Storniert"
+    },
+    "overdue": {
+      "EXPECTED": "Liefertermin überfällig",
+      "PROMISED": "Zusage überfällig"
+    },
+    "save": {
+      "saving": "Wird gespeichert…",
+      "saved": "Gespeichert",
+      "error": "Nicht gespeichert",
+      "incomplete": "Nicht gespeichert: Angaben prüfen"
+    },
+    "columns": {
+      "number": "Nummer",
+      "car": "Fahrzeug",
+      "customer": "Kunde",
+      "vendor": "Lieferant",
+      "supplierNumber": "Lieferanten-Nr.",
+      "promised": "Zugesagt",
+      "expected": "Erwartet",
+      "status": "Status"
+    },
+    "sections": {
+      "car": "Fahrzeug",
+      "supplier": "Lieferant",
+      "dates": "Termine"
+    },
+    "fields": {
+      "make": "Marke",
+      "model": "Modell",
+      "variant": "Variante",
+      "color": "Farbe",
+      "interior": "Innenausstattung",
+      "modelYear": "Modelljahr",
+      "role": "Art",
+      "listPrice": "Listenpreis netto",
+      "vendor": "Lieferant",
+      "supplierNumber": "Bestellnummer Lieferant",
+      "expectedPrice": "Erwarteter Einkauf netto",
+      "taxBasis": "Steuer im Einkauf"
+    },
+    "roles": {
+      "NEW": "Neuwagen",
+      "DEMO": "Vorführwagen"
+    },
+    "taxBasis": {
+      "VAT_SHOWN": "Umsatzsteuer ausgewiesen",
+      "EU_TAX_FREE": "EU steuerfrei"
+    },
+    "options": {
+      "title": "Sonderausstattung",
+      "empty": "Keine Ausstattung erfasst",
+      "add": "Zeile hinzufügen",
+      "codeShort": "Code",
+      "textShort": "Bezeichnung",
+      "priceShort": "Netto",
+      "code": "Code Zeile {{number}}",
+      "text": "Bezeichnung Zeile {{number}}",
+      "price": "Listenpreis netto Zeile {{number}}",
+      "remove": "Zeile {{number}} entfernen"
+    },
+    "dates": {
+      "PROMISED": "Zugesagt",
+      "EXPECTED": "Erwartet",
+      "change": "Ändern",
+      "date": "Datum",
+      "reason": "Grund",
+      "save": "Termin speichern",
+      "dateMissing": "Datum fehlt",
+      "reasonMissing": "Grund fehlt",
+      "noHistory": "Noch keine Änderungen",
+      "afterSave": "Termine nach dem ersten Speichern"
+    },
+    "cancelDialog": {
+      "title": "Bestellung stornieren",
+      "reason": "Grund",
+      "submit": "Endgültig stornieren",
+      "description": "Die Stornierung ist endgültig."
     }
   }
 }

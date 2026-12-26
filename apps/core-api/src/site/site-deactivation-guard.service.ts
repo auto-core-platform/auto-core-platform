@@ -103,6 +103,9 @@ export class SiteDeactivationGuardService {
       client.vehiclePurchase.count({
         where: { ...where, status: { notIn: ['RECEIVED', 'CANCELLED'] } },
       }),
+      client.vehicleOrder.count({
+        where: { ...where, status: { notIn: ['RECEIVED', 'CANCELLED'] } },
+      }),
       client.vehicleSale.count({
         where: { ...where, status: { notIn: ['INVOICED', 'CANCELLED'] } },
       }),

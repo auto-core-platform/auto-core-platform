@@ -43,6 +43,7 @@ import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialo
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
+import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadinessNotice";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
@@ -56,6 +57,7 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths";
 import { RecordPickerlDialog } from "@/components/vehicles/RecordPickerlDialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useWorkOrderDetailActionBinding } from "./hooks/useWorkOrderDetailActionBinding";
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 export function WorkshopOrderTyreSetsEmbed({ vehicleId, swapOrder }: { vehicleId: string; swapOrder?: SwapOrder }) {
   return (
@@ -175,6 +177,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
@@ -279,6 +282,7 @@ function OrderContextColumn({
 function OrderBelowSections({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
   return (
     <>
+      <RecordTasksCard type="workshop_order" id={order.id} />
       <VehicleIdentityBanner vehicleId={order.vehicle.id} />
       <OrderMeasurementsGroup
         orderId={order.id}

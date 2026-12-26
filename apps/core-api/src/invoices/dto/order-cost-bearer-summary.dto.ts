@@ -36,4 +36,11 @@ export class OrderCostBearerSummaryDto {
     description: 'Net value of internal work: no invoice.',
   })
   internal_net!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'AUT-4590: recall tasks whose cost bearer has no payer set up.',
+  })
+  recall_tasks_without_payer!: string[];
 }

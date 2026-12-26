@@ -233,6 +233,21 @@
     "public": true,
     "note": "AUT-4398: the draft differs from what the user confirmed; the sale page reloads it."
   },
+  "VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED": {
+    "en": "This position is in an open internal order. Remove it there or keep it on the car.",
+    "de": "Diese Position steht in einem offenen internen Auftrag. Dort entfernen oder am Fahrzeug behalten.",
+    "public": true
+  },
+  "VEHICLE_SALE_INTERNAL_ORDER_NOTHING": {
+    "en": "No accessory or fitting position is waiting for an internal order.",
+    "de": "Kein Zubehör und keine Montage wartet auf einen internen Auftrag.",
+    "public": true
+  },
+  "VEHICLE_SALE_LINE_IN_INTERNAL_ORDER": {
+    "en": "This position is in the internal order. To change the quantity, remove it and add it again.",
+    "de": "Diese Position steht im internen Auftrag. Zum Ändern der Menge entfernen und neu anlegen.",
+    "public": true
+  },
   "VEHICLE_SALE_LINES_STANDARD_ONLY": {
     "en": "An extra with its own VAT, or money paid for the customer, needs a separate order.",
     "de": "Eine Zusatzleistung mit eigener USt oder durchlaufendes Geld braucht einen eigenen Auftrag.",
@@ -448,6 +463,36 @@
   "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
     "en": "The payment is already cancelled.",
     "de": "Die Zahlung ist bereits storniert.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CHANGED": {
+    "en": "The order was changed in the meantime. Please reload.",
+    "de": "Die Bestellung wurde inzwischen geändert. Bitte neu laden.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CLOSED": {
+    "en": "A cancelled or received order cannot be changed.",
+    "de": "Eine stornierte oder erhaltene Bestellung ist nicht änderbar.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DATE_INVALID": {
+    "en": "Please enter a valid date.",
+    "de": "Bitte ein gültiges Datum eingeben.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DATE_REASON_REQUIRED": {
+    "en": "Changing the promised date needs a reason.",
+    "de": "Eine Änderung des zugesagten Termins braucht einen Grund.",
+    "public": true
+  },
+  "VEHICLE_ORDER_SUPPLIER_NUMBER_TAKEN": {
+    "en": "This order number is already used for this supplier and brand.",
+    "de": "Diese Bestellnummer ist für Lieferant und Marke schon vergeben.",
+    "public": true
+  },
+  "VEHICLE_ORDER_VENDOR_REQUIRED": {
+    "en": "Please choose a supplier first.",
+    "de": "Bitte zuerst einen Lieferanten wählen.",
     "public": true
   },
   "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {

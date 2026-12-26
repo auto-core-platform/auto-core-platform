@@ -129,6 +129,8 @@ const SNAPSHOT_MARGIN_KEYS: ReadonlySet<string> = new Set([
 function isRawCost(keepDraftPrice: boolean): KeyRule {
   return (key, owner, ownerKey) => {
     if (ownerKey === 'margin' && SNAPSHOT_MARGIN_KEYS.has(key)) return true;
+    // AUT-4544: the expected price of a vehicle order is for whoever records purchases, too.
+    if (key === 'expected_purchase_price_net') return !keepDraftPrice;
     if (key !== 'purchase_price') {
       return EINSTAND_KEYS.has(key) || LABOR_RATE_KEYS.has(key);
     }

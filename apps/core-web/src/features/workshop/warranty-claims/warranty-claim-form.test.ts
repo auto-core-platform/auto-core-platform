@@ -41,6 +41,10 @@ function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyClaim {
     causeCorrection: null,
     claimedAmountNet: "1250.00",
     linesNetAmount: "250.00",
+    data: {},
+    causingPartLineItemId: null,
+    mainLabourLineItemId: null,
+    approvedAmountNet: null,
     externalReference: null,
     decisionDate: null,
     decisionNote: null,
@@ -65,6 +69,10 @@ function draftFixture(overrides: Partial<WarrantyClaimDraft> = {}): WarrantyClai
     externalReference: "",
     decisionDate: "",
     decisionNote: "",
+    data: {},
+    causingPartLineItemId: "",
+    mainLabourLineItemId: "",
+    approvedAmount: "",
     ...overrides,
   };
 }
@@ -124,6 +132,10 @@ describe("warranty claim form helpers", () => {
         externalReference: "",
         decisionDate: "",
         decisionNote: "",
+        data: {},
+        causingPartLineItemId: "",
+        mainLabourLineItemId: "",
+        approvedAmount: "",
       });
     });
   });

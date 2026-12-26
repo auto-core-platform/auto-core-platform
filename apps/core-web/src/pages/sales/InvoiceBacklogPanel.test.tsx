@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { deSales } from '@/test/de-sales'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { billableOrdersKey } from '@/api/invoice-backlog'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 
 registerGermanUiForTests()
@@ -87,6 +89,29 @@ describe('InvoiceBacklogPanel (AUT-1594)', () => {
         fetchMock.mock.calls.filter(([requested]) => String(requested) === '/api/sales/invoices/billable-orders').length,
       ).toBeGreaterThanOrEqual(2),
     )
+  })
+
+  it('shows no error when the recall question is cancelled (AUT-4590)', async () => {
+    fetchMock.mockImplementation((requested) =>
+      String(requested).includes('create-invoice')
+        ? json({ code: 'RECALL_BILLING_CONFIRMATION_REQUIRED' }, 409)
+        : json(backlog),
+    )
+    const toastError = vi.spyOn(toast, 'error')
+    renderPanel()
+    render(<EntityActionConfirmHost />)
+    const row = await screen.findByTestId('invoice-backlog-row-WO-2026-0005')
+    const button = row.querySelector('button') as HTMLButtonElement
+    fireEvent.click(button)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Abbrechen' }))
+
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(button).toHaveTextContent(copy.createInvoice)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(toastError).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.filter(([requested]) => String(requested).includes('create-invoice'))).toHaveLength(1)
   })
 
   it('renders nothing when no order is waiting for an invoice', async () => {
