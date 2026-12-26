@@ -193,7 +193,7 @@ export function LeaveBookingEditForm({ booking, employeeName, averageWorkdayMinu
 
   const endBeforeStart = Boolean(startOn && endOn && endOn < startOn)
   const splits = canSplit && splitLeaveRangeByYear(startOn, endOn).length > 1
-  const { conflicts } = useLeavePlannedOrders(booking.employeeId, startOn, endOn, timezone, !endBeforeStart)
+  const planned = useLeavePlannedOrders(booking.employeeId, startOn, endOn, timezone, !endBeforeStart)
   const saveLabel = t(saveLabelKey(isPending, splits))
   const previewState = useLeaveBookingPreview(
     { employeeId: booking.employeeId, startOn, endOn, leaveType: leaveType ?? 'ABSENT', dayPart },
@@ -226,7 +226,7 @@ export function LeaveBookingEditForm({ booking, employeeName, averageWorkdayMinu
       <LeaveBookingPreview state={previewState} />
       <LeaveYearSplitHint startOn={startOn} endOn={endOn} />
       <MissingHolidaysHint startOn={startOn} endOn={endOn} />
-      <LeavePlannedOrdersHint conflicts={conflicts} />
+      <LeavePlannedOrdersHint name={employeeName} state={planned} />
       <LeaveEditNoteField note={note} onChange={setNote} t={t} />
       <LeaveEditError message={errorMessage} />
       <LeaveEditActions

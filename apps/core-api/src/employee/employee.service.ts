@@ -5,7 +5,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { Employee, EmployeeRole, Prisma } from '@prisma/client';
+import { Employee, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -28,12 +28,17 @@ import {
 } from './employee-handover.js';
 import {
   assertCanDeactivate,
-  assertCanLeaveMechanicRole,
-  leavesMechanicRole,
+  assertCanLeavePlanning,
 } from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
 import { recordRoleChange } from './employee-productivity.js';
+import {
+  isPlannable,
+  leavesPlanning,
+  PLANNABLE_WHERE,
+  plannableChange,
+} from './employee-plannable.js';
 import { EmployeeLeaveService } from './employee-leave.service.js';
 import {
   buildEmployeeUpdateData,
@@ -178,6 +183,7 @@ export class EmployeeService {
             tenant_id: tenantId,
             name: dto.name.trim(),
             role: dto.role,
+            plannable: dto.plannable,
             is_active: dto.isActive ?? true,
             sort_order: dto.sortOrder ?? 0,
             annual_leave_minutes: 0,
@@ -238,8 +244,8 @@ export class EmployeeService {
       await assertCanDeactivate(this.prisma, tenantId, existing);
     }
     await this.assertReassignTarget(tenantId, existing, dto);
-    if (leavesMechanicRole(existing.role, dto.role)) {
-      await assertCanLeaveMechanicRole(
+    if (leavesPlanning(existing, dto)) {
+      await assertCanLeavePlanning(
         this.prisma,
         tenantId,
         existing,
@@ -258,7 +264,10 @@ export class EmployeeService {
     const roleChange = await this.roleChangeFor(tenantId, existing, dto);
 
     try {
-      const updateData = buildEmployeeUpdateData(dto);
+      const updateData = {
+        ...buildEmployeeUpdateData(dto),
+        ...plannableChange(existing, dto),
+      };
       let saved: Awaited<ReturnType<typeof this.saveEmployeeUpdate>>;
       let afterCommit: (() => Promise<void>) | undefined;
 
@@ -462,13 +471,9 @@ export class EmployeeService {
     if (!dto.restoreOrderIds?.length) {
       return;
     }
-    if (
-      dto.isActive !== true ||
-      existing.is_active ||
-      existing.role !== EmployeeRole.MECHANIC
-    ) {
+    if (dto.isActive !== true || existing.is_active || !isPlannable(existing)) {
       throw new BadRequestException(
-        'restoreOrderIds requires reactivating an inactive mechanic.',
+        'restoreOrderIds requires reactivating an inactive plannable employee.',
       );
     }
     if (
@@ -498,12 +503,9 @@ export class EmployeeService {
     if (!isHandover(dto)) {
       return;
     }
-    if (
-      dto.isActive !== false &&
-      !leavesMechanicRole(existing.role, dto.role)
-    ) {
+    if (dto.isActive !== false && !leavesPlanning(existing, dto)) {
       throw new BadRequestException(
-        'reassignOpenOrdersTo requires isActive=false or a role change away from MECHANIC.',
+        'reassignOpenOrdersTo requires isActive=false or a change that ends plannability.',
       );
     }
     if (
@@ -536,13 +538,13 @@ export class EmployeeService {
               id: targetId,
               tenant_id: tenantId,
               is_active: true,
-              role: EmployeeRole.MECHANIC,
+              ...PLANNABLE_WHERE,
             },
             select: { id: true },
           });
     if (!target) {
       throw new BadRequestException(
-        'reassignOpenOrdersTo must be another active mechanic.',
+        'reassignOpenOrdersTo must be another active plannable employee.',
       );
     }
   }

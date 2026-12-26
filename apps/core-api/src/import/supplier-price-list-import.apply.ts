@@ -10,7 +10,10 @@ import {
   vendorArticleSnapshotsJson,
   type VendorArticleSnapshot,
 } from './supplier-price-list-snapshot.js';
-import { isSupplierOnly } from './supplier-price-list-main-supplier.js';
+import {
+  isSupplierOnly,
+  samePrice,
+} from './supplier-price-list-main-supplier.js';
 import {
   applyRowBrand,
   pickSupplierLink,
@@ -20,7 +23,10 @@ import {
   type SupplierLink,
   type SupplierLinkWrite,
 } from './supplier-link.js';
-import type { ImportJobTotals } from './import.types.js';
+import type {
+  ImportJobTotals,
+  SupplierPriceListPreviewRow,
+} from './import.types.js';
 
 export type SupplierApplyContext = {
   tenantId: string;
@@ -68,38 +74,69 @@ function readSupplierPrices(payload: Record<string, unknown>): SupplierPrices {
   };
 }
 
+/** True when the catalog no longer holds the previewed price, nor already the new one. */
+function changedSincePreview(
+  current: number | null,
+  previewed: number | null | undefined,
+  next: number,
+): boolean {
+  // Undefined: the stored preview does not record this price.
+  return (
+    previewed !== undefined &&
+    !samePrice(current, previewed) &&
+    !samePrice(current, next)
+  );
+}
+
+/** Another row of the same file can have set the price of this part; that is no outside change. */
+async function isPriceWrittenByThisJob(
+  tx: Prisma.TransactionClient,
+  ctx: SupplierApplyContext,
+  item: CatalogPriceFields,
+): Promise<boolean> {
+  const own = await tx.catalogPriceHistory.findFirst({
+    where: {
+      tenant_id: ctx.tenantId,
+      import_job_id: ctx.jobId,
+      catalog_item_id: item.id,
+      new_cost: currentCostOf(item),
+      new_retail: Number(item.retail_price),
+    },
+    select: { id: true },
+  });
+  return own != null;
+}
+
 /** Refuses to overwrite a price that changed in the catalog after the preview was taken. */
-function assertCatalogPricesUnchanged(
+async function assertCatalogPricesUnchanged(
+  tx: Prisma.TransactionClient,
+  ctx: SupplierApplyContext,
   item: CatalogPriceFields,
   payload: Record<string, unknown>,
   prices: SupplierPrices,
-): void {
-  const currentCost = currentCostOf(item);
-  const currentRetail = Number(item.retail_price);
-  const snapshotOldCost =
-    payload.old_cost != null ? Number(payload.old_cost) : null;
-  const snapshotOldRetail =
-    payload.old_retail != null ? Number(payload.old_retail) : null;
-
+): Promise<void> {
+  const preview = payload as Partial<SupplierPriceListPreviewRow>;
+  const costChanged = changedSincePreview(
+    currentCostOf(item),
+    preview.old_cost_price,
+    prices.newCost,
+  );
+  const retailChanged = changedSincePreview(
+    Number(item.retail_price),
+    preview.old_retail_price,
+    prices.newRetail,
+  );
   if (
-    snapshotOldCost != null &&
-    currentCost != null &&
-    Math.abs(currentCost - snapshotOldCost) >= PRICE_EPSILON &&
-    Math.abs(currentCost - prices.newCost) >= PRICE_EPSILON
+    (!costChanged && !retailChanged) ||
+    (await isPriceWrittenByThisJob(tx, ctx, item))
   ) {
-    throw new ApplyRowStaleError(
-      'Einkaufspreis wurde seit der Vorschau im Katalog geändert',
-    );
+    return;
   }
-  if (
-    snapshotOldRetail != null &&
-    Math.abs(currentRetail - snapshotOldRetail) >= PRICE_EPSILON &&
-    Math.abs(currentRetail - prices.newRetail) >= PRICE_EPSILON
-  ) {
-    throw new ApplyRowStaleError(
-      'Verkaufspreis wurde seit der Vorschau im Katalog geändert',
-    );
-  }
+  throw new ApplyRowStaleError(
+    costChanged
+      ? 'Einkaufspreis wurde seit der Vorschau im Katalog geändert'
+      : 'Verkaufspreis wurde seit der Vorschau im Katalog geändert',
+  );
 }
 
 /** Writes new prices to the catalog item and a price history row, only when a price moved. */
@@ -165,7 +202,7 @@ async function writePartPrices(
     });
     return;
   }
-  assertCatalogPricesUnchanged(item, payload, prices);
+  await assertCatalogPricesUnchanged(tx, ctx, item, payload, prices);
   await updateCatalogPricesIfChanged(tx, ctx, item, prices);
 }
 
@@ -459,7 +496,13 @@ async function loadSupplierChunkLookups(
     }
     item.brand_id = await applyRowBrand(tx, ctx.tenantId, item, entry.payload);
     if (!isSupplierOnly(entry.payload)) {
-      assertCatalogPricesUnchanged(item, entry.payload, entry.prices);
+      await assertCatalogPricesUnchanged(
+        tx,
+        ctx,
+        item,
+        entry.payload,
+        entry.prices,
+      );
     }
   }
 

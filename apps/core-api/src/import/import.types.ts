@@ -1,3 +1,4 @@
+import type { ImportPriceCheck } from './import-price-check.js';
 import type { CustomerTermsFields } from './customer-import.terms.js';
 import type { ImportEntityType, ImportRowAction } from '@prisma/client';
 
@@ -257,12 +258,28 @@ export type NormalizedSupplierPriceListRow = {
   cost_price: number;
   rrp: number | null;
   unit: string;
-  calculated_retail_price?: number | null;
-  price_jump_flagged?: boolean;
-  cost_change_percent?: number | null;
-  retail_change_percent?: number | null;
-  old_cost_price?: number | null;
-  old_retail_price?: number | null;
+};
+
+/**
+ * A preview row of a supplier price list as stored on the job row. The preview writes it and
+ * the apply reads it, so both use the same field names.
+ */
+export type SupplierPriceListPreviewRow = Omit<
+  NormalizedSupplierPriceListRow,
+  'rrp'
+> & {
+  brand_id: number | null;
+  retail_price: number;
+  rrp: number | null;
+  /** Catalog prices at preview time; null means the part had none. */
+  old_cost_price: number | null;
+  old_retail_price: number | null;
+  cost_change_percent: number | null;
+  retail_change_percent: number | null;
+  price_jump_flagged: boolean;
+  price_scope: 'PART' | 'SUPPLIER_ONLY';
+  match_method: 'EAN' | 'VENDOR_ARTICLE_NO' | 'SKU' | null;
+  price_check: ImportPriceCheck | null;
 };
 
 export type DryRunRowResult = {

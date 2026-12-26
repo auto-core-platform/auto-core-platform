@@ -405,6 +405,18 @@ export class WorkshopTaskLineItemResponseDto {
     description: 'Standard fee behind a fee line.',
   })
   standardFeeId?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Reason of a deduction line (negative price).',
+  })
+  deductionReason?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Revenue account (group name) of a deduction line.',
+  })
+  revenueAccountName?: string;
 }
 
 export class WorkshopTaskResponseDto {

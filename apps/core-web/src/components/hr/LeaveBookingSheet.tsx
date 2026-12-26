@@ -178,6 +178,10 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
+function leaveEmployeeName(employeeId: string, employee: LeaveEmployee, employees: LeaveEmployee[]): string {
+  return employees.find((candidate) => candidate.id === employeeId)?.name ?? employee.name
+}
+
 function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee, employees: LeaveEmployee[]): number {
   const owner = [employee, ...employees].find((candidate) => candidate.id === booking.employeeId)
   return owner?.averageWorkdayMinutes ?? 0
@@ -404,7 +408,8 @@ function LeaveBookingForm({
   minStartOn,
   endBeforeStart,
   previewState,
-  conflicts,
+  planned,
+  employeeName,
   errorMessage,
   onSubmit: handleSubmit,
   t,
@@ -416,7 +421,8 @@ function LeaveBookingForm({
   minStartOn?: string
   endBeforeStart: boolean
   previewState: ReturnType<typeof useLeaveBookingPreview>
-  conflicts: ReturnType<typeof useLeavePlannedOrders>['conflicts']
+  planned: ReturnType<typeof useLeavePlannedOrders>
+  employeeName: string
   errorMessage: string | null
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
   t: TFunction<'hr'>
@@ -474,7 +480,7 @@ function LeaveBookingForm({
 
       <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
       <MissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
-      <LeavePlannedOrdersHint conflicts={conflicts} />
+      <LeavePlannedOrdersHint name={employeeName} state={planned} />
 
       <div className='space-y-2'>
         <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>
@@ -592,7 +598,8 @@ export function LeaveBookingSheet({
             minStartOn={minStartOn}
             endBeforeStart={endBeforeStart}
             previewState={previewState}
-            conflicts={planned.conflicts}
+            planned={planned}
+            employeeName={leaveEmployeeName(formState.employeeId, employee, employees)}
             errorMessage={errorMessage}
             onSubmit={handleSubmit}
             t={t}

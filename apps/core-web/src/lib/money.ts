@@ -68,7 +68,8 @@ function discountAmount(
   type: DiscountType | null | undefined,
   value: number | null | undefined,
 ): number {
-  if (!type || value === null || value === undefined || !(value > 0)) return 0
+  // AUT-4378: a deduction (negative) has nothing to discount.
+  if (!(base > 0) || !type || value === null || value === undefined || !(value > 0)) return 0
   if (type === 'PERCENTAGE') return Math.min(base, roundMoney((base * value) / 100))
   return Math.min(base, value)
 }
@@ -81,7 +82,7 @@ export function lineGrossAmount(line: Pick<MoneyLineInput, 'quantity' | 'unitPri
 /** Line net after the line discount, not yet rounded and before the global discount. */
 export function lineNetBeforeGlobalDiscount(line: MoneyLineInput): number {
   const base = lineGrossAmount(line)
-  return Math.max(0, base - discountAmount(base, line.discountType, line.discountValue))
+  return base - discountAmount(base, line.discountType, line.discountValue)
 }
 
 /** Splits the global discount over the lines by share; leftover cents go to the largest remainders. */

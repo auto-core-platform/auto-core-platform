@@ -172,6 +172,29 @@ describe('add package registry action', () => {
   })
 })
 
+describe('add deduction registry action (AUT-4378)', () => {
+  const childId = `${ENTITY_ACTION_IDS.workOrderAddDeduction}.task1`
+
+  it('opens the dialog of the task on the page and via ?action from Cmd+K', () => {
+    const navigate = vi.fn()
+    const openDeductionDialog = vi.fn()
+    const record = order()
+    const pageContext: WorkOrderDetailActionContext = { navigate, page: { openDeductionDialog } }
+    findEntityActionById(definitions, childId, record, pageContext)?.run(record, pageContext)
+    expect(openDeductionDialog).toHaveBeenCalledWith('task-1')
+
+    const paletteContext: WorkOrderDetailActionContext = { navigate }
+    findEntityActionById(definitions, childId, record, paletteContext)?.run(record, paletteContext)
+    expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.addDeduction.task1')
+  })
+
+  it('is back office only and hidden once the order is invoiced', () => {
+    expect(visibleIds('TECH', order())).not.toContain(ENTITY_ACTION_IDS.workOrderAddDeduction)
+    expect(visibleIds('ADMIN', order())).toContain(ENTITY_ACTION_IDS.workOrderAddDeduction)
+    expect(visibleIds('ADMIN', order({ status: 'INVOICED' }))).not.toContain(ENTITY_ACTION_IDS.workOrderAddDeduction)
+  })
+})
+
 describe('work order cancel action (AUT-2499)', () => {
   const cancel = ENTITY_ACTION_IDS.workOrderCancel
 

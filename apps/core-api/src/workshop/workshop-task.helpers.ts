@@ -77,6 +77,7 @@ import {
   updateExistingTaskLineItems,
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
+import { applyDeductionLines } from './workshop-deduction-line.js';
 import {
   proposeCoreLines,
   syncLinkedCoreLines,
@@ -626,6 +627,12 @@ export async function executeLineItemReplacement(
   );
   assertSubmittedQuantitiesPositive(dto);
   assertEmptyItemNoUnchanged(existingItems, dto);
+  const items = await applyDeductionLines(
+    tx,
+    tenantId,
+    existingItems,
+    dto.items,
+  );
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_task_line_items',
@@ -679,22 +686,22 @@ export async function executeLineItemReplacement(
     await assertSplitInvoicingAllowedFor(
       tx,
       tenantId,
-      dto.items.map((item) => item.costBearer),
+      items.map((item) => item.costBearer),
     );
     // Only a gross price needs a VAT rate: the net price is worked back from it.
-    const tax = dto.items.some((item) => item.grossUnitPrice != null)
+    const tax = items.some((item) => item.grossUnitPrice != null)
       ? await loadLineTaxContext(tx, tenantId, siteId)
       : undefined;
     createdLines = await createNewTaskLineItems(
       tx,
       tenantId,
       taskId,
-      await priceNewTaskLines(tx, { tenantId, siteId, taskId }, dto.items),
+      await priceNewTaskLines(tx, { tenantId, siteId, taskId }, items),
       tax,
       siteId,
     );
-    await markEditedLinesManual(tx, tenantId, existingItems, dto.items);
-    await markTouchedStandardFeeLines(tx, tenantId, existingItems, dto.items);
+    await markEditedLinesManual(tx, tenantId, existingItems, items);
+    await markTouchedStandardFeeLines(tx, tenantId, existingItems, items);
     await updateExistingTaskLineItems(
       {
         tx,
@@ -702,7 +709,7 @@ export async function executeLineItemReplacement(
         siteId,
         taskId,
       },
-      withoutOrphanedCoreLines(existingItems, submittedIds, dto.items),
+      withoutOrphanedCoreLines(existingItems, submittedIds, items),
       new Map(existingItems.map((item) => [item.id, item.unit_price])),
       tax,
     );

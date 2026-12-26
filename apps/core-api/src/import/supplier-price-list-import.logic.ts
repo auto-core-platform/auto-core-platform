@@ -39,6 +39,7 @@ import type {
   ImportJobOptions,
   ImportRowIssue,
   NormalizedSupplierPriceListRow,
+  SupplierPriceListPreviewRow,
 } from './import.types.js';
 
 export type SupplierPriceListCatalogItem = {
@@ -511,7 +512,7 @@ export function planSupplierPriceListDryRunRow(
   );
   rowWarnings.push(...priceAssessment.warnings);
 
-  const normalized = {
+  const normalized: SupplierPriceListPreviewRow = {
     supplier_article_no: row.supplier_article_no,
     ean: row.ean,
     description: row.description,

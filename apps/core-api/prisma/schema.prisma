@@ -330,6 +330,7 @@ model Tenant {
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
+  cash_receipt_events              CashReceiptEvent[]
   cash_closings                    CashClosing[]
   register_outages                 RegisterOutage[]
   standard_fees          StandardFee[]
@@ -781,6 +782,14 @@ enum CashBusinessCase {
 enum CashTenderKind {
   CASH
   CARD
+}
+
+enum CashReceiptEventKind {
+  PRINTED
+  NOT_TAKEN
+  SCREEN
+  EMAIL
+  PRINTER_BROKEN
 }
 
 enum CashClosingExportState {
@@ -1468,6 +1477,7 @@ model CashMovement {
   lines                 CashMovementLine[]
   tenders               CashMovementTender[]
   payments              Payment[]
+  receipt_events        CashReceiptEvent[]
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -1527,6 +1537,23 @@ model CashMovementTender {
 }
 
 /// AUT-4488: daily closing. Only the export state changes after it was written.
+/// AUT-4489: every print and electronic offer of a register receipt, with user and time.
+model CashReceiptEvent {
+  id          String               @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  movement_id String
+  movement    CashMovement         @relation(fields: [tenant_id, site_id, movement_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  kind        CashReceiptEventKind
+  user_id     String
+  user_name   String?
+  createdAt   DateTime             @default(now())
+
+  @@index([tenant_id, movement_id])
+  @@map("cash_receipt_events")
+}
+
 model CashClosing {
   id              String                 @id @default(uuid())
   tenant_id       String
@@ -6842,6 +6869,8 @@ model Employee {
   phonetic_codes String[] @default([])
 
   role                       EmployeeRole
+  /// AUT-3066: plannable in the workshop; null = role default (mechanics only).
+  plannable                  Boolean?
   is_active                  Boolean                     @default(true)
   sort_order                 Int                         @default(0)
   mother_language_code       String?
@@ -8655,6 +8684,8 @@ model WorkshopTaskLineItem {
   tax_rate                  Decimal?                         @db.Decimal(5, 2)
   /// AUT-4368: why the line has 0 % VAT; printed on the invoice.
   tax_reason                String?
+  /// AUT-4378: why a deduction line (free text, negative price) is given; set = deduction line.
+  deduction_reason          String?
   catalog_item_id           String?
   catalog_item              CatalogItem?                     @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   source_system             String?

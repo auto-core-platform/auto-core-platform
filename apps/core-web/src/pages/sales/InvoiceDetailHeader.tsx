@@ -212,6 +212,7 @@ function InvoiceDetailActions({
             invoiceId={invoice.id}
             invoiceStatus={invoice.status}
             access={access}
+            siteId={site.siteId}
           />
         ) : null}
         <AuditHistoryLink record="invoice" id={invoice.id} />

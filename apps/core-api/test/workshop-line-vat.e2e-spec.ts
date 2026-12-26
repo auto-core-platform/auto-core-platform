@@ -15,6 +15,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { workshopOrderRequests } from './workshop-order-test-utils.js';
 
 const REASON = 'Nicht steuerbarer Innenumsatz (Organschaft)';
 
@@ -28,67 +29,21 @@ describe('VAT rate per workshop order line (AUT-4368, e2e)', () => {
   let partId: string;
   const writerFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
 
-  const api = () => request(app.getHttpServer());
-  const asAdmin = (req: request.Test) =>
-    req.set('Authorization', `Bearer ${token}`);
-
-  /** An order with one task and no lines yet. */
-  async function orderWithTask() {
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenantId,
-        vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
-        make: 'VW',
-        model: 'Golf',
-        year: 2022,
-        customer_id: customerId,
-      },
-    });
-    const order = await asAdmin(api().post('/api/workshop/orders'))
-      .send({
-        customerId,
-        vehicleId: vehicle.id,
-        odometer: 1000,
-        fuelLevel: 50,
-      })
-      .expect(201);
-    const orderId = order.body.id as string;
-    const task = await asAdmin(
-      api().post(`/api/workshop/orders/${orderId}/tasks`),
-    )
-      .send({ title: 'Service' })
-      .expect(201);
-    return { orderId, taskId: task.body.id as string };
-  }
-
-  const patchLines = (
-    orderId: string,
-    taskId: string,
-    expectedLineItemsVersion: number,
-    items: unknown[],
-  ) =>
-    asAdmin(
-      api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`),
-    ).send({ expectedLineItemsVersion, items });
-
-  const storedLines = (taskId: string) =>
-    prisma.workshopTaskLineItem.findMany({
-      where: { workshop_task_id: taskId },
-      orderBy: { item_no: 'asc' },
-    });
-
-  /** No stock in this suite: the part counts as issued, so the task can be completed. */
-  const completeTask = async (orderId: string, taskId: string) => {
-    await prisma.workshopTaskLineItem.updateMany({
-      where: { workshop_task_id: taskId, type: 'PART' },
-      data: { part_execution_status: 'CONSUMED' },
-    });
-    await asAdmin(
-      api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`),
-    )
-      .send({ status: 'DONE', estimateOverrideReason: 'Synthetic approval' })
-      .expect(200);
-  };
+  const {
+    api,
+    asAdmin,
+    orderWithTask,
+    patchLines,
+    storedLines,
+    completeTask,
+    createDraft,
+  } = workshopOrderRequests(() => ({
+    app,
+    prisma,
+    tenantId,
+    token,
+    customerId,
+  }));
 
   const part = () => ({
     type: 'PART',
@@ -147,11 +102,6 @@ describe('VAT rate per workshop order line (AUT-4368, e2e)', () => {
     await completeTask(orderId, taskId);
     return { orderId, taskId };
   }
-
-  const createDraft = (orderId: string) =>
-    asAdmin(api().post('/api/invoices/drafts')).send({
-      workshopOrderId: orderId,
-    });
 
   beforeAll(async () => {
     process.env.INVOICE_BRANDING_WRITER_ENABLED = 'true';

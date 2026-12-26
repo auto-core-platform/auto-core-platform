@@ -375,6 +375,7 @@ describe('InvoiceDetailPage characterization: settlement', () => {
       invoiceId: 'inv-1',
       invoiceStatus: status,
       access: accessForRole(mockRole).permissionsVersion,
+      siteId: null,
     })
     expect(JSON.parse(screen.getByTestId('settlement-panel').textContent ?? '')).toEqual({
       outstanding: 120,

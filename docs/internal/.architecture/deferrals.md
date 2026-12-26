@@ -33,10 +33,12 @@ Existing active items: single-tenant restore (ADR-0013 / AUT-154) plus vehicle s
 
 ### Extension architecture (ADR-0053)
 
-**Status:** Deferred under proposed [ADR-0053](../01-ADR/2026-12-22-extension-architecture.md), 2026-12-22.
+**Status:** Deferred under [ADR-0053](../01-ADR/2026-12-22-extension-architecture.md), accepted on 2026-12-26.
 
 | Deferred capability | Reason / cost of waiting | Re-entry trigger |
 |---|---|---|
+| Draft, preview and restore for custom field definitions | A saved change applies at once. Issued documents are frozen and the audit log keeps the history. | Dealers report wrong labels going live, or a policy starts to depend on field definitions. Migrate the current definition as revision 1. |
+| Partner webhook endpoints | Endpoints serve the tenant's own systems. The link to an API key is not built. | A real partner needs events. Build the link, joint revocation and filtering by scope and site first. |
 | Site-specific field activation and stricter local policies | Tenant-wide defaults keep access and precedence clear. | A multi-site rollout requires different visibility or stricter thresholds. Specify inheritance and test that sites cannot weaken mandatory rules. |
 | Embedded external views | Declarative slots limit app UI to ACP controls. | A private integration needs an interactive view that slots cannot express. Review iframe isolation and the message protocol first. |
 | Public app marketplace | Private installations avoid operating public review, distribution and support. | Repeated partner demand across tenants justifies an app review, support and revocation process. |

@@ -9,6 +9,7 @@ import type {
   ImportJobOptions,
   ImportRowIssue,
   NormalizedSupplierPriceListRow,
+  SupplierPriceListPreviewRow,
 } from './import.types.js';
 
 /**
@@ -104,7 +105,7 @@ export function indexSupplierOffers(
   return offers;
 }
 
-function samePrice(a: number | null, b: number | null): boolean {
+export function samePrice(a: number | null, b: number | null): boolean {
   if (a === null || b === null) {
     return a === b;
   }
@@ -148,6 +149,25 @@ export function planSupplierOfferRow(
     last_cost: cost,
     last_rrp: rrp.gross,
   });
+  const normalized: SupplierPriceListPreviewRow = {
+    supplier_article_no: row.supplier_article_no,
+    ean: row.ean,
+    description: row.description,
+    brand: row.brand,
+    brand_id: item.brand_id ?? null,
+    cost_price: cost,
+    retail_price: item.retail_price,
+    rrp: rrp.gross,
+    unit: row.unit,
+    old_cost_price: item.cost_price,
+    old_retail_price: item.retail_price,
+    cost_change_percent: null,
+    retail_change_percent: null,
+    price_jump_flagged: false,
+    price_scope: SUPPLIER_ONLY_SCOPE,
+    match_method: match.matchMethod,
+    price_check: null,
+  };
   return {
     row_no: match.rowNo,
     external_id: row.supplier_article_no,
@@ -155,24 +175,6 @@ export function planSupplierOfferRow(
     entity_id: item.id,
     errors: [],
     warnings,
-    normalized: {
-      supplier_article_no: row.supplier_article_no,
-      ean: row.ean,
-      description: row.description,
-      brand: row.brand,
-      brand_id: item.brand_id ?? null,
-      cost_price: cost,
-      retail_price: item.retail_price,
-      rrp: rrp.gross,
-      unit: row.unit,
-      old_cost_price: item.cost_price,
-      old_retail_price: item.retail_price,
-      cost_change_percent: null,
-      retail_change_percent: null,
-      price_jump_flagged: false,
-      price_scope: SUPPLIER_ONLY_SCOPE,
-      match_method: match.matchMethod,
-      price_check: null,
-    },
+    normalized,
   };
 }
