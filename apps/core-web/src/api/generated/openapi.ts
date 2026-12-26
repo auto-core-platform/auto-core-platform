@@ -15941,6 +15941,8 @@ export interface components {
             invoice_number?: string | null;
             /** @example RE-D-1042 */
             draft_number?: string;
+            /** @description Only on the detail read. */
+            has_e_invoice?: boolean;
             status: components["schemas"]["InvoiceStatus"];
             /**
              * Format: date-time
@@ -16122,6 +16124,8 @@ export interface components {
             invoice_number?: string | null;
             /** @example RE-D-1042 */
             draft_number?: string;
+            /** @description Only on the detail read. */
+            has_e_invoice?: boolean;
             status: components["schemas"]["InvoiceStatus"];
             /**
              * Format: date-time
@@ -16258,6 +16262,8 @@ export interface components {
             invoice_number?: string | null;
             /** @example RE-D-1042 */
             draft_number?: string;
+            /** @description Only on the detail read. */
+            has_e_invoice?: boolean;
             status: components["schemas"]["InvoiceStatus"];
             /**
              * Format: date-time
@@ -23813,6 +23819,8 @@ export interface components {
         };
         CreditNoteResponseDto: {
             id: string;
+            /** @description Only on the detail read. */
+            hasEInvoice?: boolean;
             originalInvoiceId: string;
             status: components["schemas"]["CreditNoteStatus"];
             creditNumber: string | null;

@@ -235,6 +235,7 @@ export class SalesService {
         site: { select: { name: true } },
         sales_order: { select: { order_number: true } },
         workshop_order: { select: { order_number: true } },
+        eInvoiceDocument: { select: { id: true } },
         credit_notes,
         payments,
         write_offs,
@@ -251,8 +252,11 @@ export class SalesService {
     if (!invoice) {
       throw new NotFoundException(`Invoice with ID ${id} not found`);
     }
+    const { eInvoiceDocument, ...ordered } = orderItemsBySnapshot(invoice);
     return omitInvoiceSnapshot({
-      ...orderItemsBySnapshot(invoice),
+      ...ordered,
+      // AUT-4300: only a structured document has an e-invoice to show.
+      has_e_invoice: Boolean(eInvoiceDocument),
       // Part number of the catalog item, shown once next to the name-only description (AUT-1636).
       items: orderItemsBySnapshot(invoice).items.map(
         ({ catalog_item, ...item }) => ({

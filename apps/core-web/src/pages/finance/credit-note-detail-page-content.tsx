@@ -162,9 +162,9 @@ function CreditNoteHeaderActions({
   )
 }
 
-/** A draft has no archived e-invoice yet. */
+/** Only a structured credit note has an archived e-invoice. */
 function CreditNoteEInvoice({ creditNote }: { creditNote: CreditNoteResponseDto }) {
-  if (creditNote.status === 'DRAFT') return null
+  if (!creditNote.hasEInvoice) return null
   return <EInvoiceDocumentCard parent="credit-notes" id={creditNote.id} number={creditNote.creditNumber ?? creditNote.id} />
 }
 

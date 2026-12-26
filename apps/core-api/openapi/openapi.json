@@ -50168,6 +50168,10 @@
             "type": "string",
             "example": "RE-D-1042"
           },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
+          },
           "status": {
             "allOf": [
               {
@@ -50627,6 +50631,10 @@
             "type": "string",
             "example": "RE-D-1042"
           },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
+          },
           "status": {
             "allOf": [
               {
@@ -50992,6 +51000,10 @@
           "draft_number": {
             "type": "string",
             "example": "RE-D-1042"
+          },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "status": {
             "allOf": [
@@ -76687,6 +76699,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "hasEInvoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "originalInvoiceId": {
             "type": "string"

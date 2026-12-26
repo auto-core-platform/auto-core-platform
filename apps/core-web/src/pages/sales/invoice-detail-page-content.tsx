@@ -246,7 +246,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
 
       <InvoiceHandoverCard invoice={invoice} />
 
-      {invoice.status !== 'DRAFT' ? (
+      {invoice.has_e_invoice ? (
         <EInvoiceDocumentCard parent="invoices" id={invoice.id} number={invoice.invoice_number ?? invoice.id} />
       ) : null}
 
