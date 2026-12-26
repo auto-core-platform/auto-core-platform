@@ -7,8 +7,8 @@ import {
   buildRzlAccountingExportFilename,
   formatRzlAmount,
   formatRzlDate,
-  formatRzlTimestampUtc,
   resolveRzlSteuercode,
+  rzlOpNumber,
   serializeRzlFibuImport,
 } from './rzl-fibu-import.serializer.js';
 
@@ -87,15 +87,18 @@ describe('rzl-fibu-import serializer', () => {
     expect(() => formatRzlAmount('1,00')).toThrow('Invalid RZL amount');
   });
 
-  it('formats dates as DD.MM.YYYY and rejects other shapes', () => {
-    expect(formatRzlDate('2026-01-10')).toBe('10.01.2026');
+  it('formats dates as TTMMJJJJ and rejects other shapes', () => {
+    expect(formatRzlDate('2026-01-10')).toBe('10012026');
     expect(() => formatRzlDate('10.01.2026')).toThrow('Invalid ISO date');
   });
 
-  it('formats the creation timestamp as UTC YYYYMMDDHHMMSS', () => {
-    expect(formatRzlTimestampUtc(new Date('2026-01-15T10:04:04.999Z'))).toBe(
-      '20260115100404',
-    );
+  it.each([
+    ['RE-2026-0001', '20260001'],
+    ['0042', '42'],
+    ['LR-ABC', ''],
+    ['A12345678901234567890', '5678901234567890'],
+  ])('derives the numeric OP number of %s', (number, expected) => {
+    expect(rzlOpNumber(number)).toBe(expected);
   });
 
   it('resolves Steuercodes only for the standard rates', () => {
@@ -110,26 +113,33 @@ describe('rzl-fibu-import serializer', () => {
     );
   });
 
-  it('writes CRLF-terminated Windows-1252 bytes without a BOM', () => {
+  it('writes CRLF-terminated rows of 41 fields, no header row and no BOM', () => {
     const result = serialize([row()]);
+    const lines = result.csvText.split('\r\n');
 
-    expect(result.bytes.subarray(0, 2).toString('latin1')).toBe('K;');
-    expect(result.bytes.subarray(-2).toString('latin1')).toBe('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[2]).toBe('');
+    expect(lines.slice(0, 2).map((line) => line.split(';').length)).toEqual([
+      41, 41,
+    ]);
+    expect(result.csvText.startsWith('2000;8400;20260001;10012026;;EUR;')).toBe(
+      true,
+    );
     expect(result.byteLength).toBe(result.bytes.length);
-    expect(result.csvText.split('\r\n')).toHaveLength(4);
+  });
+
+  it('writes no quotes and keeps 40 characters per booking text line', () => {
+    const text = `Rechnung ${'x'.repeat(50)}`;
+    const fields = serialize([row({ bookingText: text })]).csvText.split(';');
+
+    expect(fields[23]).toBe(text.slice(0, 40));
+    expect(fields[24]).toBe(text.slice(40));
   });
 
   it('encodes umlauts as Windows-1252 single bytes', () => {
     const result = serialize([row({ bookingText: 'Rückgabe Ö' })]);
-    const bookingLine = result.bytes
-      .toString('latin1')
-      .split('\r\n')
-      .find((line) => line.startsWith('B;'));
 
-    expect(bookingLine).toContain('"Rückgabe Ö"');
-    expect(bookingLine).toContain(
-      Buffer.from('ü', 'latin1').toString('latin1'),
-    );
+    expect(result.bytes.toString('latin1')).toContain(';Rückgabe Ö;');
   });
 
   it('is deterministic for identical frozen inputs', () => {
@@ -159,18 +169,16 @@ describe('rzl-fibu-import serializer', () => {
     }
   });
 
-  it('requires the firm number, chart and pinned format version', () => {
+  it('refuses a profile that is not pinned to the Euro-Version layout', () => {
     expect(() =>
-      serialize([row()], {
-        serializerParams: { rzl: { steuercodes: {} } },
-      }),
-    ).toThrow('RZL firm number is required');
-    expect(() => serialize([row()], { chart: null })).toThrow(
-      'RZL chart is required',
-    );
-    expect(() =>
-      serialize([row()], { formatVersion: 'RZL-FIBU-IMPORT-PENDING' }),
+      serialize([row()], { formatVersion: 'RZL-FIBU-IMPORT-ACP-DRAFT-1' }),
     ).toThrow('not the pinned layout');
+  });
+
+  it('refuses a row whose account is missing', () => {
+    expect(() => serialize([row({ debtorAccount: '' })])).toThrow(
+      'RZL account must be 1 to 9 digits',
+    );
   });
 
   it('requires polarity to match the document kind', () => {
@@ -198,37 +206,39 @@ describe('rzl-fibu-import serializer', () => {
     ).toThrow('RZL credit rows require the original invoice number');
   });
 
-  it('writes an incoming bill as an ER credit on the creditor with the Steuercode of its rate (AUT-2430)', () => {
-    const result = serialize([
+  it('marks a customer payment as settling the open item (Sondercode 99)', () => {
+    const [account, counter] = serialize([
       row({
-        documentKind: 'PURCHASE_INVOICE',
-        documentNumber: 'ER-2026-0001',
+        documentKind: 'CUSTOMER_PAYMENT',
         polarity: 'H',
-        debtorAccount: '70001',
-        revenueAccount: '3400',
-        bookingText: 'ER ER-2026-0001',
+        tax: '0.00',
+        taxRate: '0.00',
+        net: '120.00',
+        revenueAccount: '2800',
       }),
-    ]);
-    const booking = result.csvText.split('\r\n')[2].split(';');
-    expect(booking).toEqual([
-      'B',
-      'ER',
-      '10.01.2026',
-      '"ER-2026-0001"',
-      'H',
-      '120,00',
-      '"70001"',
-      '"3400"',
-      '20',
-      '"ER ER-2026-0001"',
-      '"ER-2026-0001"',
-      'E',
+    ])
+      .csvText.split('\r\n')
+      .map((line) => line.split(';'));
+
+    // Belegkreis BA; no USt-Schluessel; Sondercode 99 on both lines.
+    expect(account.slice(13, 20)).toEqual([
+      'BA',
+      'RE-2026-0001',
+      '1',
       '',
+      '',
+      '99',
+      '1',
+    ]);
+    expect([counter[0], counter[6], counter[18]]).toEqual([
+      '2800',
+      '120,00',
+      '99',
     ]);
   });
 
-  it('AUT-2596: writes a stock booking with KONTO and GEGENKONTO filled and a German reason', () => {
-    const result = serialize([
+  it('writes a stock booking without tax or open item (AUT-2596)', () => {
+    const [account] = serialize([
       row({
         documentKind: 'STOCK_ADJUSTMENT',
         documentNumber: 'BV-62',
@@ -241,13 +251,51 @@ describe('rzl-fibu-import serializer', () => {
         revenueAccount: '3200',
         bookingText: 'Bestand OF-1007-MAH Bruch',
       }),
-    ]);
+    ])
+      .csvText.split('\r\n')
+      .map((line) => line.split(';'));
 
-    const line = result.csvText.split('\r\n').find((l) => l.includes('BV-62'));
-    expect(line).toContain('"1100"');
-    expect(line).toContain('"3200"');
-    expect(line).toContain('"Bestand OF-1007-MAH Bruch"');
-    expect(line).not.toMatch(/BREAKAGE|[0-9a-f]{8}/);
+    expect([account[0], account[1], account[2], account[7]]).toEqual([
+      '1100',
+      '3200',
+      '',
+      '18,50',
+    ]);
+    expect([account[13], account[16], account[17]]).toEqual(['BV', '', '']);
+  });
+
+  it('keeps the last 15 characters of a long document number', () => {
+    const [account] = serialize([
+      row({ documentNumber: 'RE-STANDORT-2026-0001' }),
+    ]).csvText.split('\r\n');
+
+    expect(account.split(';')[14]).toBe('NDORT-2026-0001');
+  });
+
+  it('splits a document with different rates and zeroes the total line keys', () => {
+    const lines = serialize([
+      row(),
+      row({
+        lineId: 'line-2',
+        net: '100.00',
+        tax: '10.00',
+        taxRate: '10.00',
+        gross: '110.00',
+        revenueAccount: '8200',
+      }),
+    ])
+      .csvText.trimEnd()
+      .split('\r\n')
+      .map((line) => line.split(';'));
+
+    // Gegenkonto, Soll, USt-Schluessel, USt-Code, Buchungsart.
+    expect(
+      lines.map((f) => [f[1], f[6], f[16], f[17], f[19]]),
+    ).toEqual([
+      ['0', '230,00', '0', '0', '4'],
+      ['2000', '0,00', '20', '2', '3'],
+      ['2000', '0,00', '10', '2', '3'],
+    ]);
   });
 
   it('builds the legacy-free RZL run filename from server identifiers', () => {

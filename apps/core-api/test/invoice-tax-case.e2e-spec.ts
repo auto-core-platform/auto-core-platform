@@ -395,10 +395,19 @@ describe('Invoice tax case (e2e)', () => {
       .set('Authorization', auth())
       .responseType('blob')
       .expect(200);
+    const lines = (csv.body as Buffer)
+      .toString('latin1')
+      .split('\r\n')
+      .map((line) => line.split(';'));
     for (const entry of CASES) {
-      expect((csv.body as Buffer).toString('latin1')).toContain(
-        `S;100,00;"2000";"${entry.account}";${entry.steuercode};`,
-      );
+      // Counter line: account, Habenbetrag, USt-Schluessel; EU cases carry the buyer's VAT ID.
+      const line = lines.find((fields) => fields[0] === entry.account);
+      expect([line?.[1], line?.[7], line?.[16]]).toEqual([
+        '2000',
+        '100,00',
+        entry.steuercode,
+      ]);
+      expect(Boolean(line?.[25])).toBe(entry.customer === 'euCompany');
     }
 
     const monthKey = month.invoiceDay.slice(0, 7);

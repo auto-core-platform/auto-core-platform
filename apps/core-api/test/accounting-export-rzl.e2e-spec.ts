@@ -467,12 +467,24 @@ describe('RZL accounting export (e2e)', () => {
     ).toBe(generated.body.sha256);
 
     const csv = (first.body as Buffer).toString('latin1');
-    expect(csv.startsWith('K;"RZL-FIBU-IMPORT-ACP-DRAFT-1";"FN-AT-1";')).toBe(
-      true,
-    );
-    expect(csv).toContain('B;AR;');
-    expect(csv).toContain('S;120,00;"2000";"8400";20;');
+    // Euro-Version: no header row, a debtor line and a counter line of 41 fields.
+    const [debtor, revenue] = csv.split('\r\n').map((line) => line.split(';'));
+    expect([debtor.length, revenue.length]).toEqual([41, 41]);
+    expect([debtor[0], debtor[1], debtor[6], debtor[19]]).toEqual([
+      '2000',
+      '8400',
+      '120,00',
+      '1',
+    ]);
+    expect([revenue[0], revenue[7], revenue[8], revenue[16]]).toEqual([
+      '8400',
+      '100,00',
+      '20,00',
+      '20',
+    ]);
     expect(csv.endsWith('\r\n')).toBe(true);
+    // Belegkreis of the sales ledger on both lines.
+    expect([debtor[13], revenue[13]]).toEqual(['AR', 'AR']);
 
     await tenantPrisma.legalEntityAccountingProfile.update({
       where: profileWhere(),
@@ -689,9 +701,18 @@ describe('RZL accounting export (e2e)', () => {
     const csv = (
       (await downloadRun(generated.body.id)).body as Buffer
     ).toString('latin1');
-    expect(csv).toContain('S;120,00;"2000";"8400";20;');
-    expect(csv).toContain('S;0,01;"2000";"4900";0;');
-    expect(csv).toContain('H;0,01;"2000";"4900";0;');
+    const lines = csv.split('\r\n').map((line) => line.split(';'));
+    // Rounding lines of the split bookings: Soll, Haben and USt-Schluessel on account 4900.
+    expect(
+      lines
+        .filter((fields) => fields[0] === '4900')
+        .map((fields) => [fields[6], fields[7], fields[16]])
+        .sort(),
+    ).toEqual([
+      ['0,00', '0,01', '0'],
+      ['0,01', '0,00', '0'],
+    ]);
+    expect(lines.some((f) => f[0] === '8400' && f[8] === '20,00')).toBe(true);
 
     await tenantPrisma.legalEntityAccountingProfile.update({
       where: profileWhere(),
@@ -1025,9 +1046,14 @@ describe('RZL accounting export (e2e)', () => {
       .toString('latin1')
       .split('\r\n')
       .filter((row) => row.includes('MIETE-3274'));
-    expect(rows).toHaveLength(3);
-    for (const account of ['"7400"', '"7200"', '"5000"']) {
-      expect(rows.filter((row) => row.includes(account))).toHaveLength(1);
-    }
+    // Split booking: the creditor total, then one line per expense account.
+    const fields = rows.map((row) => row.split(';'));
+    expect(fields.map((f) => f[19])).toEqual(['4', '3', '3', '3']);
+    expect(
+      fields
+        .slice(1)
+        .map((f) => f[0])
+        .sort(),
+    ).toEqual(['5000', '7200', '7400']);
   });
 });

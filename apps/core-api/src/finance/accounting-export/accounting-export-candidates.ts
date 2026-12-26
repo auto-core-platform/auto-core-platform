@@ -1194,7 +1194,7 @@ export async function loadAccountingExportCandidates(
     buildWriteOffCandidate(entry, rules),
   );
 
-  return [
+  const candidates = [
     ...invoiceCandidates,
     ...downPaymentCandidates,
     ...creditCandidates,
@@ -1208,7 +1208,11 @@ export async function loadAccountingExportCandidates(
     ...[...purchaseCandidates, ...vendorCreditCandidates].map((candidate) =>
       withPurchaseNumberBlocker(candidate, rules),
     ),
-  ].sort((left, right) => {
+  ];
+  const checked = rules.candidateCheck
+    ? candidates.map((candidate) => rules.candidateCheck!(candidate))
+    : candidates;
+  return checked.sort((left, right) => {
     if (left.date !== right.date) {
       return left.date < right.date ? -1 : 1;
     }

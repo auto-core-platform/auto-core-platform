@@ -634,14 +634,18 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         createdAt: new Date('2026-04-01T00:00:00.000Z'),
         rows: rowsFor(RZL_MIXED_RULES),
       });
-      const bookings = result.csvText
+      const lines = result.csvText
         .trimEnd()
         .split('\r\n')
-        .slice(2)
         .map((line) => line.split(';'));
-      expect(bookings.map((fields) => [fields[4], fields[5]])).toEqual([
-        ['S', '33,00'],
-        ['H', '240,00'],
+      // Split booking: the creditor total (240 - 33), then one line per rate.
+      // Columns: 7 Soll, 8 Haben, 9 Steuer, 20 Buchungsart.
+      expect(
+        lines.map((fields) => [fields[6], fields[7], fields[8], fields[19]]),
+      ).toEqual([
+        ['0,00', '207,00', '0,00', '4'],
+        ['0,00', '30,00', '-3,00', '3'],
+        ['200,00', '0,00', '40,00', '3'],
       ]);
     });
 

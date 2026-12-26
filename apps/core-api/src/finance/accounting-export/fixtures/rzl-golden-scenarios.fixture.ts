@@ -64,54 +64,30 @@ function creditLine(
   });
 }
 
-export const rzlGoldenRate20Rows: AccountingExportBookingRow[] = [
-  invoiceLine({ lineId: 'line-20', taxRate: '20.00', gross: '120.00' }),
-  creditLine({ lineId: 'credit-20', taxRate: '20.00', gross: '120.00' }),
-];
-
-export const rzlGoldenRate13Rows: AccountingExportBookingRow[] = [
-  invoiceLine({
-    lineId: 'line-13',
-    taxRate: '13.00',
-    gross: '113.00',
-    revenueAccount: '8400',
-  }),
-  creditLine({ lineId: 'credit-13', taxRate: '13.00', gross: '113.00' }),
-];
-
-export const rzlGoldenRate10Rows: AccountingExportBookingRow[] = [
-  invoiceLine({
-    lineId: 'line-10',
-    taxRate: '10.00',
-    gross: '110.00',
-    revenueAccount: '8400',
-  }),
-  creditLine({
-    lineId: 'credit-10',
-    taxRate: '10.00',
-    gross: '110.00',
-    revenueAccount: '8400',
-  }),
-];
-
 export const rzlGoldenMixedRows: AccountingExportBookingRow[] = [
   invoiceLine({ lineId: 'l-20', taxRate: '20.00', gross: '120.00' }),
   invoiceLine({
     lineId: 'l-13',
     taxRate: '13.00',
     gross: '56.50',
+    net: '50.00',
+    tax: '6.50',
     revenueAccount: '8300',
   }),
   invoiceLine({
     lineId: 'l-10',
     taxRate: '10.00',
     gross: '33.00',
+    net: '30.00',
+    tax: '3.00',
     revenueAccount: '8200',
   }),
   creditLine({
     lineId: 'c-13',
     taxRate: '13.00',
     gross: '22.60',
+    net: '20.00',
+    tax: '2.60',
     revenueAccount: '8300',
   }),
 ];
