@@ -505,6 +505,21 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningNoticeStatusController.history': op(
+    'finance.dunning.run',
+    ADMINS,
+    'tenant',
+  ),
+  'DunningNoticeStatusController.send': op(
+    'finance.dunning.approve',
+    ADMINS,
+    'tenant',
+  ),
+  'DunningNoticeStatusController.cancel': op(
+    'finance.dunning.approve',
+    ADMINS,
+    'tenant',
+  ),
   'DunningProposalController.dueSummary': op(
     'finance.dunning.read',
     ADMINS_ACCOUNTING,

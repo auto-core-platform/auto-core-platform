@@ -2160,6 +2160,14 @@ model DunningApproval {
   @@map("dunning_approvals")
 }
 
+/// AUT-1083: how a notice reached the customer.
+enum DunningSendChannel {
+  POST
+  IN_PERSON
+  EXTERNAL_EMAIL
+  ACP_EMAIL
+}
+
 /// AUT-1082: an approved dunning letter. The snapshot is immutable and the row delete-protected until
 /// `retain_until` (DB triggers in the migration). Fees are only shown here, never booked.
 model DunningNotice {
@@ -2177,8 +2185,14 @@ model DunningNotice {
   notice_date         DateTime                @db.Date
   snapshot            Json
   retain_until        DateTime                @db.Date
+  /// Set once when the letter is marked sent (AUT-1083); only then does its level count.
+  sent_at             DateTime?
+  sent_channel        DunningSendChannel?
+  sent_by_user_id     String?
   /// Set by cancellation (AUT-1083); the record stays.
   cancelled_at        DateTime?
+  cancel_reason       String?                 @db.VarChar(500)
+  cancelled_by_user_id String?
   approved_by_user_id String?
   positions           DunningNoticePosition[]
   createdAt           DateTime                @default(now())

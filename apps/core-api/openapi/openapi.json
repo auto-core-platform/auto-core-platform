@@ -10534,6 +10534,129 @@
         ]
       }
     },
+    "/api/finance/dunning/notices": {
+      "get": {
+        "operationId": "DunningNoticeStatusController_history",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
+    "/api/finance/dunning/notices/{id}/send": {
+      "post": {
+        "operationId": "DunningNoticeStatusController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendDunningNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
+    "/api/finance/dunning/notices/{id}/cancel": {
+      "post": {
+        "operationId": "DunningNoticeStatusController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDunningNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -59885,6 +60008,7 @@
               "loaner_booking",
               "customer_note",
               "task",
+              "dunning_notice",
               "audit"
             ]
           },
@@ -63357,6 +63481,140 @@
           "approvalId",
           "notices",
           "dropped"
+        ]
+      },
+      "DunningNoticeRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "noticeNumber": {
+            "type": "string",
+            "description": "MA-YYYY-NNNN."
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number"
+          },
+          "noticeDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "newDeadline": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "retainUntil": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "outstandingTotal": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string",
+            "nullable": true
+          },
+          "total": {
+            "type": "string",
+            "description": "Outstanding plus fee."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticePositionDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "SENT",
+              "CANCELLED"
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "sentChannel": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "POST",
+              "IN_PERSON",
+              "EXTERNAL_EMAIL",
+              "ACP_EMAIL"
+            ]
+          },
+          "cancelledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "noticeNumber",
+          "customerId",
+          "level",
+          "noticeDate",
+          "newDeadline",
+          "retainUntil",
+          "language",
+          "outstandingTotal",
+          "fee",
+          "total",
+          "positions",
+          "status",
+          "sentAt",
+          "sentChannel",
+          "cancelledAt",
+          "cancelReason"
+        ]
+      },
+      "SendDunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "POST",
+              "IN_PERSON",
+              "EXTERNAL_EMAIL",
+              "ACP_EMAIL"
+            ]
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "CancelDunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "ReceivableBucket": {

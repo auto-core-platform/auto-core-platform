@@ -1,4 +1,11 @@
 {
+  "dunningSendChannel": {
+    "generic": "Unbekannt",
+    "POST": "Post",
+    "IN_PERSON": "Persönlich",
+    "EXTERNAL_EMAIL": "E-Mail (extern)",
+    "ACP_EMAIL": "E-Mail aus ACP"
+  },
   "status": {
     "SIGNATURE_PREPARING": "Vorbereitung",
     "SIGNATURE_SENT": "Zur Unterschrift gesendet",

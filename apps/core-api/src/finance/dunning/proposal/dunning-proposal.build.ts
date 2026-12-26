@@ -8,6 +8,10 @@ import {
 } from '../../../vehicle-stock/financing/vehicle-sale-financing.rules.js';
 import { daysOverdue } from '../../receivables/receivables-bucket.js';
 import {
+  awaitsEarlierNotice,
+  type NoticedPosition,
+} from './dunning-proposal.history.js';
+import {
   companyPositionFee,
   dateDay,
   hasValidDueDay,
@@ -36,6 +40,7 @@ export type ProposalInvoiceRow = FinancedInvoiceInput & {
     blocked: boolean;
     block_until: Date | null;
   } | null;
+  dunningPositions?: readonly NoticedPosition[];
 };
 
 export type ProposalPosition = {
@@ -117,12 +122,21 @@ function toPosition(
   ctx: ProposalContext,
 ): Evaluation {
   const overdue = daysOverdue(days.dueDay, ctx.today);
+  const history = row.dunningPositions ?? [];
   const level = proposedLevel(
     ctx.levels,
     overdue,
-    row.dunning_state?.current_level ?? 0,
+    Math.max(
+      row.dunning_state?.current_level ?? 0,
+      ...history.map((entry) => entry.level),
+    ),
+    history.length > 0,
   );
-  if (!level || balance.outstanding.lt(level.min_amount)) {
+  if (
+    !level ||
+    awaitsEarlierNotice(history, ctx.today) ||
+    balance.outstanding.lt(level.min_amount)
+  ) {
     return { kind: 'skip' };
   }
   return {
