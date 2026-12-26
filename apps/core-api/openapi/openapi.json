@@ -43624,6 +43624,37 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/tax-report": {
+      "get": {
+        "operationId": "CashRegisterController_getTseTaxReport",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TseTaxReportDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: data for the notification of TSE and registers to the tax office (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers/{registerId}/setup": {
       "post": {
         "operationId": "CashRegisterController_setUpCashRegister",
@@ -43657,7 +43688,7 @@
             }
           }
         },
-        "summary": "Austria: set up the register at the provider and check the start receipt; safe to repeat (OWNER/ADMIN)",
+        "summary": "Set up the register at the signing provider (Austria: with the start receipt check; Germany: TSE and client); safe to repeat (OWNER/ADMIN)",
         "tags": [
           "cash-registers"
         ]
@@ -43696,7 +43727,7 @@
             }
           }
         },
-        "summary": "Austria: take a register out of use for good (OWNER/ADMIN)",
+        "summary": "Take a register out of use for good; safe to repeat (OWNER/ADMIN)",
         "tags": [
           "cash-registers"
         ]
@@ -110307,6 +110338,24 @@
           "exportFailedAt"
         ]
       },
+      "RegisterTseDto": {
+        "type": "object",
+        "properties": {
+          "serialNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Serial number of the TSE, null until it is initialized."
+          },
+          "endPending": {
+            "type": "boolean",
+            "description": "The register is out of use, but the TSE still has to be ended or its export stored."
+          }
+        },
+        "required": [
+          "serialNumber",
+          "endPending"
+        ]
+      },
       "CashRegisterDto": {
         "type": "object",
         "properties": {
@@ -110358,6 +110407,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/RegisterDutiesDto"
+              }
+            ]
+          },
+          "tse": {
+            "description": "Germany: present once the setup at the TSE has started.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RegisterTseDto"
               }
             ]
           }
@@ -110481,6 +110538,110 @@
         },
         "required": [
           "verifiedAt"
+        ]
+      },
+      "TseTaxReportUnitDto": {
+        "type": "object",
+        "properties": {
+          "serialNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "certificationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "acquiredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "serialNumber",
+          "certificationId",
+          "acquiredAt",
+          "endedAt"
+        ]
+      },
+      "TseTaxReportRegisterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "acquiredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "serialNumber",
+          "acquiredAt",
+          "endedAt"
+        ]
+      },
+      "TseTaxReportDto": {
+        "type": "object",
+        "properties": {
+          "companyName": {
+            "type": "string"
+          },
+          "taxNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "vatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "companyAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "siteAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TseTaxReportUnitDto"
+            }
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TseTaxReportRegisterDto"
+            }
+          }
+        },
+        "required": [
+          "companyName",
+          "taxNumber",
+          "vatId",
+          "companyAddress",
+          "siteName",
+          "siteAddress",
+          "units",
+          "registers"
         ]
       },
       "RegisterReceiptDto": {

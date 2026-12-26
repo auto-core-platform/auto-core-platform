@@ -14117,6 +14117,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers/tax-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Germany: data for the notification of TSE and registers to the tax office (OWNER/ADMIN) */
+        get: operations["CashRegisterController_getTseTaxReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites/{siteId}/cash-registers/{registerId}/setup": {
         parameters: {
             query?: never;
@@ -14126,7 +14143,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Austria: set up the register at the provider and check the start receipt; safe to repeat (OWNER/ADMIN) */
+        /** Set up the register at the signing provider (Austria: with the start receipt check; Germany: TSE and client); safe to repeat (OWNER/ADMIN) */
         post: operations["CashRegisterController_setUpCashRegister"];
         delete?: never;
         options?: never;
@@ -14143,7 +14160,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Austria: take a register out of use for good (OWNER/ADMIN) */
+        /** Take a register out of use for good; safe to repeat (OWNER/ADMIN) */
         post: operations["CashRegisterController_decommissionCashRegister"];
         delete?: never;
         options?: never;
@@ -34703,6 +34720,12 @@ export interface components {
             /** Format: date-time */
             exportFailedAt: string | null;
         };
+        RegisterTseDto: {
+            /** @description Serial number of the TSE, null until it is initialized. */
+            serialNumber: string | null;
+            /** @description The register is out of use, but the TSE still has to be ended or its export stored. */
+            endPending: boolean;
+        };
         CashRegisterDto: {
             id: string;
             name: string;
@@ -34720,6 +34743,8 @@ export interface components {
             startCheck: "PENDING" | "OK" | "FAILED" | null;
             /** @description Austria: period receipts and archive of a register in use. */
             duties?: components["schemas"]["RegisterDutiesDto"];
+            /** @description Germany: present once the setup at the TSE has started. */
+            tse?: components["schemas"]["RegisterTseDto"];
         };
         CashLimitsDto: {
             /** @example 100 */
@@ -34758,6 +34783,32 @@ export interface components {
         FinanzOnlineStatusDto: {
             /** Format: date-time */
             verifiedAt: string | null;
+        };
+        TseTaxReportUnitDto: {
+            serialNumber: string | null;
+            certificationId: string | null;
+            /** Format: date-time */
+            acquiredAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+        };
+        TseTaxReportRegisterDto: {
+            name: string;
+            serialNumber: string | null;
+            /** Format: date-time */
+            acquiredAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+        };
+        TseTaxReportDto: {
+            companyName: string;
+            taxNumber: string | null;
+            vatId: string | null;
+            companyAddress: string | null;
+            siteName: string;
+            siteAddress: string | null;
+            units: components["schemas"]["TseTaxReportUnitDto"][];
+            registers: components["schemas"]["TseTaxReportRegisterDto"][];
         };
         RegisterReceiptDto: {
             id: string;
@@ -62311,6 +62362,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanzOnlineStatusDto"];
+                };
+            };
+        };
+    };
+    CashRegisterController_getTseTaxReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TseTaxReportDto"];
                 };
             };
         };

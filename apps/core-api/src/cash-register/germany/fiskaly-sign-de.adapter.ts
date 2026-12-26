@@ -27,6 +27,7 @@ import {
   type TseRegisterRef,
   type TseSetup,
   type TseTransaction,
+  type TseUnitInfo,
 } from './german-tse.types.js';
 
 /** Fixed on purpose: API keys are only ever sent to this host. TEST and LIVE differ by key. */
@@ -250,19 +251,86 @@ export class FiskalySignDeAdapter implements GermanTseProvider {
     return adminPuk;
   }
 
-  /** A new TSS hands out its PUK; the caller has it stored before anything else happens. */
+  /**
+   * A new TSS hands out its PUK; the caller has it stored before anything else happens. While the
+   * TSS is still CREATED the same request can be repeated and answers with the PUK again, so a lost
+   * answer never needs a second TSS.
+   */
   private async findOrCreateTss(
     register: TseRegisterRef,
     setup: TseSetup,
   ): Promise<{ tss: Body; adminPuk?: string }> {
     const path = tssPath(register);
     const known = await this.read('setUp', register, path);
-    if (known) return { tss: known, adminPuk: setup.adminPuk };
+    if (known && (known.state !== 'CREATED' || setup.adminPuk)) {
+      return { tss: known, adminPuk: setup.adminPuk };
+    }
     const tss = (await this.setupCall(register, 'PUT', path, {})).body ?? {};
     assertEnv('setUp', register, tss);
     const adminPuk = text(tss.admin_puk) ?? undefined;
     if (adminPuk) await setup.keepAdminPuk(adminPuk);
     return { tss, adminPuk };
+  }
+
+  async readUnit(register: TseRegisterRef): Promise<TseUnitInfo> {
+    const tss = await this.read('readUnit', register, tssPath(register));
+    assertEnv('readUnit', register, tss ?? {});
+    return {
+      serialNumber: text(tss?.serial_number),
+      certificationId: text(tss?.bsi_certification_id),
+    };
+  }
+
+  async deregisterClient(register: TseRegisterRef, adminPin: string) {
+    const step: Step = 'deregisterClient';
+    const client = await this.read(step, register, clientPath(register));
+    if (!client || client.state === 'DEREGISTERED') return;
+    assertEnv(step, register, client);
+    await this.asAdmin(step, register, adminPin, clientPath(register), {
+      state: 'DEREGISTERED',
+    });
+  }
+
+  async disableUnit(register: TseRegisterRef, adminPin: string) {
+    const step: Step = 'disableUnit';
+    const tss = await this.read(step, register, tssPath(register));
+    // A TSS that was never created, or only reserved, has nothing to end.
+    if (!tss || tss.state === 'CREATED' || tss.state === 'DISABLED') return;
+    assertEnv(step, register, tss);
+    await this.asAdmin(step, register, adminPin, tssPath(register), {
+      state: 'DISABLED',
+    });
+  }
+
+  /** One change that needs the admin login; the answer must show the new state. */
+  private async asAdmin(
+    step: Step,
+    register: TseRegisterRef,
+    adminPin: string,
+    path: string,
+    body: Body,
+  ): Promise<void> {
+    try {
+      await this.setupCall(
+        register,
+        'POST',
+        `${tssPath(register)}/admin/auth`,
+        { admin_pin: adminPin },
+        step,
+      );
+      const answer = await this.setupCall(register, 'PATCH', path, body, step);
+      if (answer.body?.state !== body.state) {
+        throw new TseProviderError('unavailable', step);
+      }
+    } finally {
+      await this.setupCall(
+        register,
+        'POST',
+        `${tssPath(register)}/admin/logout`,
+        undefined,
+        step,
+      ).catch(() => undefined);
+    }
   }
 
   private assertRegistered(register: TseRegisterRef, client: Body | null) {
@@ -300,8 +368,8 @@ export class FiskalySignDeAdapter implements GermanTseProvider {
     method: Call['method'],
     path: string,
     body?: Body,
+    step: Step = 'setUp',
   ) {
-    const step: Step = 'setUp';
     return ok(
       step,
       await this.send(

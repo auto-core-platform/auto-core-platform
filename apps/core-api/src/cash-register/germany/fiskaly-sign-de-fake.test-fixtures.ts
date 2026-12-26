@@ -54,6 +54,8 @@ export function createFakeSignDe() {
     } | null,
     signatureCounter: 0,
     logins: 0,
+    /** The PIN that ACP chose; before that the synthetic PIN counts. */
+    adminPin: undefined as string | undefined,
   };
 
   const resource = (type: string, id: string, extra: Row): Row => ({
@@ -112,8 +114,15 @@ export function createFakeSignDe() {
   function tssRoute(method: string, tssId: string, body: Row): Response {
     const unit = tss.get(tssId);
     if (method === 'PUT') {
-      if (unit) return refusal(409, 'E_TSS_CONFLICT');
-      const created = resource('TSS', tssId, { state: 'CREATED' });
+      // While CREATED the request can be repeated and shows the PUK again.
+      if (unit && unit.state !== 'CREATED') {
+        return refusal(409, 'E_TSS_CONFLICT');
+      }
+      const created = resource('TSS', tssId, {
+        state: 'CREATED',
+        serial_number: 'synthetic-tss-serial',
+        bsi_certification_id: 'BSI-K-TR-0000-SYNTHETIC',
+      });
       tss.set(tssId, created);
       return answer(200, { ...created, admin_puk: SIGN_DE_SECRETS.adminPuk });
     }
@@ -125,7 +134,11 @@ export function createFakeSignDe() {
   function adminRoute(method: string, action: string, body: Row): Response {
     const wrong =
       (method === 'PATCH' && body.admin_puk !== SIGN_DE_SECRETS.adminPuk) ||
-      (action === 'auth' && body.admin_pin !== SIGN_DE_SECRETS.adminPin);
+      (action === 'auth' &&
+        body.admin_pin !== (state.adminPin ?? SIGN_DE_SECRETS.adminPin));
+    // Only a PIN in the form ACP chooses replaces the synthetic one.
+    const chosen = String(body.new_admin_pin);
+    if (!wrong && /^\d{10}$/.test(chosen)) state.adminPin = chosen;
     return wrong
       ? refusal(
           401,
@@ -141,6 +154,8 @@ export function createFakeSignDe() {
     id: string,
     body: Row,
   ): Response {
+    const existing = clients.get(id);
+    if (method === 'PATCH' && existing) existing.state = body.state;
     if (method === 'PUT') {
       const client = resource('CLIENT', id, {
         serial_number: body.serial_number,
@@ -157,7 +172,10 @@ export function createFakeSignDe() {
       return new Response(new Uint8Array([0x54, 0x41, 0x52]), { status: 200 });
     }
     if (method === 'PUT') {
-      exportJobs.set(id, resource('EXPORT', id, { state: 'PENDING' }));
+      exportJobs.set(
+        id,
+        exportJobs.get(id) ?? resource('EXPORT', id, { state: 'PENDING' }),
+      );
     }
     return found(exportJobs.get(id), 'E_EXPORT_NOT_FOUND');
   }

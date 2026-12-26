@@ -4105,7 +4105,7 @@
     "blockedMode": "Betriebsart des Rechtsträgers ist nicht „ACP mit TSE“.",
     "openLegalEntities": "Rechtsträger öffnen",
     "hintLabel": "Info zu Kassen",
-    "info": "Eine neue Kasse ist noch nicht bei der TSE eingerichtet und nimmt keine Zahlungen an. Testkassen erzeugen keine gültigen Belege.",
+    "info": "Eine neue Kasse nimmt erst nach der Einrichtung Zahlungen an. Testkassen erzeugen keine gültigen Belege.",
     "state": {
       "PENDING_SETUP": "Nicht eingerichtet",
       "ACTIVE": "Aktiv",
@@ -4234,6 +4234,37 @@
       "saved": "Benutzer gespeichert",
       "saveFailed": "Benutzer konnten nicht gespeichert werden",
       "loadFailed": "Benutzer konnten nicht geladen werden"
+    },
+    "tse": {
+      "serial": "TSE-Seriennummer",
+      "running": "Einrichtung läuft, bitte warten.",
+      "unfinished": "Einrichtung unterbrochen: keine Zahlung möglich.",
+      "continueSetup": "Weiter einrichten",
+      "endPending": "TSE-Abschluss offen.",
+      "continueEnd": "Abschluss fortsetzen",
+      "decommissionText": "Die Kasse nimmt dann keine Zahlungen mehr an. Mit der letzten Kasse endet auch die TSE, nach dem Export. Nicht rückgängig zu machen."
+    },
+    "taxReport": {
+      "open": "Daten fürs Finanzamt",
+      "title": "Daten fürs Finanzamt",
+      "hintLabel": "Info zur Meldung",
+      "info": "Kassen und TSE sind dem Finanzamt innerhalb eines Monats zu melden (§ 146a Abs. 4 AO). Die Meldung reichen Sie selbst ein, ACP sendet nichts.",
+      "loadFailed": "Daten konnten nicht geladen werden",
+      "company": "Unternehmen",
+      "taxNumber": "Steuernummer",
+      "vatId": "USt-IdNr.",
+      "address": "Anschrift",
+      "site": "Betriebsstätte",
+      "tse": "TSE",
+      "tseKind": "Art",
+      "tseKindValue": "Cloud-TSE (fiskaly SIGN DE)",
+      "certification": "Zertifizierungs-ID",
+      "serial": "Seriennummer",
+      "acquired": "Angeschafft",
+      "ended": "Außer Betrieb",
+      "registers": "Kassen ({{count}})",
+      "registerKind": "Art: Software-Kasse ACP",
+      "noTse": "Noch keine TSE eingerichtet."
     }
   },
   "purchaseContractText": {
