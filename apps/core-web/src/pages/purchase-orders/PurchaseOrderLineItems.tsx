@@ -1,3 +1,4 @@
+import { hasReplacement, isEmptiedLine } from "@/features/actions/purchase-replacement-predicates";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
@@ -56,7 +57,7 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
           item={item}
           popped={popped}
           editing={editing}
-          editable={editable}
+          editable={editable && !hasReplacement(item)}
         />
       </TableCell>
       <TableCell className="text-right text-success font-medium">
@@ -75,7 +76,7 @@ function LineItemRow({ orderId, item, highlighted, popped, editing, editable, on
         <DeleteItemButton
           itemId={item.id}
           label={`${sku} ${name}`}
-          disabled={isReceived || !editable}
+          disabled={isReceived || !editable || hasReplacement(item)}
           isReceived={isReceived || hasReceipts}
           onDelete={onDelete}
         />
@@ -181,7 +182,7 @@ export function LineItemsTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {po.items.map((item: PurchaseOrderItem) => (
+          {po.items.filter((item) => !isEmptiedLine(item)).map((item: PurchaseOrderItem) => (
             <LineItemRow
               key={item.id}
               orderId={po.id}

@@ -22,7 +22,6 @@ const READABLE: readonly PurchaseOrderStatus[] = [
 ];
 const MAX_CONTAINERS = 200;
 const FINISHED_WINDOW_MS = 7 * 24 * 60 * 60_000;
-const MAX_SUCCESSOR_HOPS = 5;
 
 const orderSelect = {
   id: true,
@@ -31,6 +30,10 @@ const orderSelect = {
   createdAt: true,
   vendor: { select: { name: true, account_number: true } },
   items: {
+    // AUT-4581: a line whose whole quantity went to a replacement part has nothing to show.
+    where: {
+      OR: [{ quantity: { gt: 0 } }, { quantity_received: { gt: 0 } }],
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: {
       id: true,
@@ -196,8 +199,8 @@ export class ScannerAcceptingReadService {
   }
 
   /**
-   * Ids of the lines of an order that an article reference stands for: the line's article itself, or one its
-   * supersession chain leads to (a scanned successor resolves to the ordered line). `lineIds` narrows the
+   * Ids of the lines of an order that an article reference stands for. Only the line's own article: a successor
+   * number counts once the replacement is confirmed and has its own line (AUT-4581). `lineIds` narrows the
    * candidates to the lines the scanner picked.
    */
   async matchingLineIds(
@@ -224,45 +227,15 @@ export class ScannerAcceptingReadService {
       where: {
         purchase_order_id: orderId,
         ...(lineIds.length > 0 ? { id: { in: [...lineIds] } } : {}),
+        // An emptied line (replaced, or a replacement taken back) takes no goods.
+        OR: [{ quantity: { gt: 0 } }, { quantity_received: { gt: 0 } }],
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, catalog_item_id: true },
     });
-    const chains = await this.successorChains(
-      items.map((i) => i.catalog_item_id),
-    );
     return items
-      .filter((item) =>
-        (chains.get(item.catalog_item_id) ?? [item.catalog_item_id]).some(
-          (id) => scannedIds.has(id),
-        ),
-      )
+      .filter((item) => scannedIds.has(item.catalog_item_id))
       .map((item) => item.id);
-  }
-
-  /** Each article followed along `superseded_by` to its end, itself first. */
-  private async successorChains(
-    itemIds: readonly string[],
-  ): Promise<Map<string, string[]>> {
-    const chains = new Map<string, string[]>(itemIds.map((id) => [id, [id]]));
-    const open = new Map<string, string>(itemIds.map((id) => [id, id]));
-    for (let hop = 0; hop < MAX_SUCCESSOR_HOPS && open.size > 0; hop += 1) {
-      const rows = await this.prisma.catalogItem.findMany({
-        where: { id: { in: [...new Set(open.values())] } },
-        select: { id: true, superseded_by_id: true },
-      });
-      const next = new Map(rows.map((r) => [r.id, r.superseded_by_id]));
-      for (const [start, current] of [...open]) {
-        const successor = next.get(current);
-        if (successor) {
-          chains.get(start)?.push(successor);
-          open.set(start, successor);
-        } else {
-          open.delete(start);
-        }
-      }
-    }
-    return chains;
   }
 
   private async list(

@@ -116,7 +116,8 @@
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests",
     "accountingExportSettings": "Accounting export",
-    "revenueGroups": "Revenue groups"
+    "revenueGroups": "Revenue groups",
+    "vehicleOrders": "Vehicle orders"
   },
   "navReportActions": {
     "age": "Open stock age report",
@@ -333,6 +334,10 @@
         "label": "Find a tyre set",
         "description": "Plate, bin or TS number"
       },
+      "receiveWithoutOrder": {
+        "label": "Goods without an order",
+        "description": "Book a delivery note directly"
+      },
       "createTask": {
         "label": "New task",
         "description": "Create a task for yourself or a colleague.",
@@ -374,7 +379,10 @@
     "tyrePrepare": "Prepare tyres",
     "mechanicLeave": "My leave",
     "mechanicTimes": "My times",
-    "workshopLoanerWhoHad": "Who had the car?"
+    "workshopLoanerWhoHad": "Who had the car?",
+    "purchaseOrderWithoutOrder": "Goods without an order",
+    "vehicleOrderNew": "New vehicle order",
+    "vehicleOrderDetail": "Vehicle order"
   },
   "tenantContextMismatch": {
     "title": "Different dealership active",

@@ -27,6 +27,17 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'DirectReceiptController.create': op(
+    ['purchase.order.create', 'purchase.order.receive'],
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'DirectReceiptController.check': op(
+    ['purchase.order.create', 'purchase.order.receive'],
+    BACK_OFFICE,
+    'site',
+  ),
   'PurchaseController.receiveItems': op(
     'purchase.order.receive',
     BACK_OFFICE,
@@ -40,6 +51,23 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'PurchaseController.correctReceipt': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseReplacementController.preview': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PurchaseReplacementController.replace': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'PurchaseReplacementController.undo': op(
     'purchase.order.receive',
     BACK_OFFICE,
     'site',

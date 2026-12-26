@@ -11,6 +11,7 @@ import { readOffsetPage } from './cursor-recovery'
 import { buildDataTableUrl, resolveListSearch } from './data-table-query'
 import type { components } from './generated/openapi'
 import { vehicleKeys } from './vehicles'
+import type { VehicleSaleFinancing } from './vehicle-sale-financing'
 import { isVehicleStockPatchOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
@@ -60,6 +61,7 @@ export const vehicleStockKeys = {
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
   purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
   sale: (id: string) => [...vehicleStockKeys.all, 'sales', id] as const,
+  saleAccessories: (saleId: string, search: string) => [...vehicleStockKeys.sale(saleId), 'accessories', search] as const,
   saleReversal: (id: string) => [...vehicleStockKeys.all, 'sales', id, 'reversal'] as const,
   stockAgeReport: (filters: VehicleStockAgeReportFilters) =>
     [...vehicleStockKeys.all, 'reports', 'stock-age', filters] as const,
@@ -466,6 +468,10 @@ export type VehicleSaleLine = {
   unit_price_gross: string | number
   total_gross: string | number
   discount_target_line_id: string | null
+  /** Set on an accessory picked from the parts store (AUT-4551). */
+  catalog_item_id?: string | null
+  /** The internal order this position was put on; `open` until the order is finished. */
+  internal_order?: { id: string; order_number: string; open: boolean } | null
 }
 
 export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFields> & SaleWarrantyResponseFields & {
@@ -480,6 +486,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   cancelled_at?: string | null
   lines?: VehicleSaleLine[]
   total_gross?: string | number
+  /** The car's internal order that still has to be finished before invoicing (AUT-4551); drafts only. */
+  open_internal_order?: { id: string; order_number: string } | null
   /** Responsible salesperson (employee); null for sales without one. */
   seller_employee_id?: string | null
   cost_basis_preview?: string | number
@@ -504,6 +512,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  /** AUT-4600: loan or leasing; null when the customer pays with own money. */
+  financing?: VehicleSaleFinancing | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
   vehicle?: VehicleSaleVehicle | null
   invoice?: { id: string; invoice_number: string | null; tax_mode: string }
@@ -1023,7 +1033,10 @@ export function useCancelVehicleSale() {
 export type VehicleSaleLineChange =
   | { type: 'add'; data: components['schemas']['CreateVehicleSaleLineDto'] }
   | { type: 'update'; lineId: string; data: components['schemas']['PatchVehicleSaleLineDto'] }
-  | { type: 'remove'; lineId: string }
+  | { type: 'remove'; lineId: string; internalOrder?: InternalOrderResolution }
+
+/** What happens to a position on an open internal order when it leaves the sale. */
+export type InternalOrderResolution = 'remove' | 'keep'
 
 /** One literal call per method, so the API route check can read them. */
 function sendVehicleSaleLine(saleId: string, change: VehicleSaleLineChange): Promise<Response> {
@@ -1034,7 +1047,8 @@ function sendVehicleSaleLine(saleId: string, change: VehicleSaleLineChange): Pro
   if (change.type === 'update') {
     return fetchWithAuth(`/api/vehicle-sales/${saleId}/lines/${change.lineId}`, { method: 'PATCH', headers, body: JSON.stringify(change.data) })
   }
-  return fetchWithAuth(`/api/vehicle-sales/${saleId}/lines/${change.lineId}`, { method: 'DELETE' })
+  const query = change.internalOrder ? `?internal_order=${change.internalOrder}` : ''
+  return fetchWithAuth(`/api/vehicle-sales/${saleId}/lines/${change.lineId}${query}`, { method: 'DELETE' })
 }
 
 /** Adds, changes or removes a position of a draft sale; the answer is the sale with its new totals. */
@@ -1051,6 +1065,43 @@ export function useChangeVehicleSaleLine(saleId: string) {
     mutationFn: (change: VehicleSaleLineChange) => requestVehicleSaleLine(saleId, change),
     onSuccess: async (sale) => {
       // A reload still running from the save before would put the old positions back.
+      await queryClient.cancelQueries({ queryKey: vehicleStockKeys.sale(saleId) })
+      queryClient.setQueryData(vehicleStockKeys.sale(saleId), sale)
+      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
+    },
+  })
+}
+
+export type VehicleSaleAccessory = components['schemas']['VehicleSaleAccessoryDto']
+
+/** Articles of the parts store with free stock and the gross price for this sale's buyer. */
+export function useVehicleSaleAccessories(saleId: string, search: string) {
+  return useQuery({
+    queryKey: vehicleStockKeys.saleAccessories(saleId, search),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${saleId}/accessories?search=${encodeURIComponent(search)}`)
+      if (!response.ok) await parseError(response, 'Failed to load the articles')
+      return response.json() as Promise<VehicleSaleAccessory[]>
+    },
+    enabled: saleId !== '' && search !== '',
+  })
+}
+
+/** Puts the accessories and fitting of the sale on the car's internal order; the answer is the sale. */
+export function useCreateVehicleSaleInternalOrder(saleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'internal-order'],
+    mutationFn: async (input: components['schemas']['CreateVehicleSaleInternalOrderDto']) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${saleId}/internal-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!response.ok) await parseError(response, 'Failed to create the internal order')
+      return response.json() as Promise<VehicleSale>
+    },
+    onSuccess: async (sale) => {
       await queryClient.cancelQueries({ queryKey: vehicleStockKeys.sale(saleId) })
       queryClient.setQueryData(vehicleStockKeys.sale(saleId), sale)
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })

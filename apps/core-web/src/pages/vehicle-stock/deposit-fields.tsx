@@ -11,7 +11,7 @@ import type { DepositDraft } from './stock-reservation'
 const METHODS: DepositMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER']
 const RESOLUTIONS: DepositResolution[] = ['PAID_BACK', 'CUSTOMER_CREDIT']
 
-function ChoiceField<T extends string>({
+export function ChoiceField<T extends string>({
   name,
   legend,
   options,

@@ -2,9 +2,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
 import { useDeletePOItem, useDeletePurchaseOrder, useMarkPOSent } from '@/api/purchase-orders'
+import { useUndoReplacement } from '@/api/purchase-replacements'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   openPurchaseOrderDialogParam,
+  purchaseOrderReplacePartActionId,
   runPurchaseOrderDetailMarkSent,
   type PurchaseOrderActionContext,
   type PurchaseOrderDetailActionRecord,
@@ -20,6 +22,7 @@ export function usePurchaseOrderPaletteRunContext(tFinance: TFunction<'finance'>
   const markAsSent = useMarkPOSent()
   const deletePurchaseOrder = useDeletePurchaseOrder()
   const deletePOItem = useDeletePOItem()
+  const undoReplacement = useUndoReplacement()
   const onViewPdf = usePurchaseOrderPdfView()
   return {
     navigate,
@@ -62,6 +65,17 @@ export function usePurchaseOrderPaletteRunContext(tFinance: TFunction<'finance'>
         }
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, tFinance('purchaseOrders.list.deleteFailed')))
+      }
+    },
+    onReplacePart: (orderId: string, itemId: string) => {
+      openPurchaseOrderDialogParam(navigate, orderId, purchaseOrderReplacePartActionId(itemId), location.pathname)
+    },
+    onUndoReplacement: async (orderId: string, replacementId: string) => {
+      try {
+        await undoReplacement.mutateAsync({ orderId, replacementId })
+        toast.success(tFinance('purchaseOrders.replacement.undone'))
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, tFinance('purchaseOrders.replacement.undoFailed')))
       }
     },
     onDeleteItem: async (orderId: string, itemId: string) => {

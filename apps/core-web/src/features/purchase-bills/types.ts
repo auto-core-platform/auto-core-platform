@@ -34,6 +34,10 @@ export interface ReceiptSummary {
   pendingAmount: number
   /** Distinct catalog units of the receipt's open lines, sorted. */
   units: string[]
+  /** Supplier delivery notes booked on the order. */
+  deliveryNoteNumbers: string[]
+  /** A line was received without a price: its cost is an estimate until the bill sets it. */
+  priceEstimated: boolean
 }
 
 export interface StagedBillItem {

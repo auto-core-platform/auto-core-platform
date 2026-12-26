@@ -139,6 +139,9 @@ export function AppRoutes() {
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['vehicleStock', 'vehicles']} />}>
                 <Route path={APP_ROUTE_PATHS.vehicleStock} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleOrders} element={<RequirePermission anyOf={['vehicle_order.read']}><Lazy.VehicleOrderList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleOrderNew} element={<RequirePermission anyOf={['vehicle_order.create']}><Lazy.VehicleOrderPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleOrderDetail} element={<RequirePermission anyOf={['vehicle_order.read']}><Lazy.VehicleOrderPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockReports} element={<RequirePermission anyOf={['vehicle_stock.report.read']}><Lazy.VehicleStockReportsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseNew} element={<RequirePermission anyOf={['vehicle_purchase.create']}><Lazy.VehiclePurchasePage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseDetail} element={<RequirePermission anyOf={['vehicle_purchase.read']}><Lazy.VehiclePurchasePage /></RequirePermission>} />
@@ -182,6 +185,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.vendorDetail} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrders} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderNew} element={<RequirePermission anyOf={['purchase.order.create']}><Lazy.PurchaseOrderCreate /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.purchaseOrderWithoutOrder} element={<RequirePermission anyOf={['purchase.order.create']}><RequirePermission anyOf={['purchase.order.receive']}><Lazy.DirectReceiptPage /></RequirePermission></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderShortages} element={<RequirePermission anyOf={['parts.requisition.purchase']}><Lazy.PartsShortageQueue /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderDetail} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseBills} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PurchaseBillsPage /></RequirePermission>} />

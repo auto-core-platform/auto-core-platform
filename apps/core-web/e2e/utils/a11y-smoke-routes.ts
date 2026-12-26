@@ -33,6 +33,7 @@ import {
   createMockWorkshopOrder,
 } from './mock-factories';
 import { REVENUE_STATEMENT } from './revenue-mock';
+import { mockVehicleOrders } from './vehicle-order-mocks';
 import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
 
 /**
@@ -389,6 +390,16 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: titleReady(),
   },
   {
+    name: 'goods without order',
+    path: A11Y_SMOKE_PATHS_BY_NAME['goods without order'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/vendors', createMockListResponse([createMockVendor({ id: VENDOR_ID })]));
+      await mockApi(page, '/api/inventory/locations', []);
+    },
+    ready: titleReady(),
+  },
+  {
     name: 'parts shortage queue',
     path: A11Y_SMOKE_PATHS_BY_NAME['parts shortage queue'],
     mock: async (page) => {
@@ -420,6 +431,24 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockApi(page, '/api/vehicle-stock', createMockListResponse([]));
     },
     ready: titleReady(),
+  },
+  {
+    name: 'vehicle order list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['vehicle order list'],
+    mock: mockVehicleOrders,
+    ready: titleReady(),
+  },
+  {
+    name: 'vehicle order new',
+    path: A11Y_SMOKE_PATHS_BY_NAME['vehicle order new'],
+    mock: mockVehicleOrders,
+    ready: titleReady(),
+  },
+  {
+    name: 'vehicle order detail',
+    path: A11Y_SMOKE_PATHS_BY_NAME['vehicle order detail'],
+    mock: mockVehicleOrders,
+    ready: titleReady('VO-2026-0001'),
   },
   {
     name: 'vendors list',

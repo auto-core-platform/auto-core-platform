@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2, Wrench } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -17,6 +17,7 @@ export type VehicleSaleLineRunContext = {
   openAdd: () => void
   openEdit: (lineId: string) => void
   remove: (lineId: string) => void
+  createInternalOrder: () => void
 }
 
 type Definition = EntityActionDefinition<VehicleSaleLineActionRecord, VehicleSaleLineRunContext>
@@ -61,5 +62,15 @@ export function createVehicleSaleLineActions(t: TFunction<'vehicleStock'>) {
         : null,
     run: (record, context) => context.remove(record.id),
   }
-  return { add, edit, remove }
+  // AUT-4551: one internal order for all accessories and fitting of the car.
+  const createInternalOrder: Definition = {
+    ...shared,
+    id: ENTITY_ACTION_IDS.vehicleSaleCreateInternalOrder,
+    kind: 'run',
+    label: t('sale.lines.internalOrder.create'),
+    searchKeywords: 'werkstatt montage zubehör workshop fitting accessories',
+    icon: Wrench,
+    run: (_record, context) => context.createInternalOrder(),
+  }
+  return { add, edit, remove, createInternalOrder }
 }

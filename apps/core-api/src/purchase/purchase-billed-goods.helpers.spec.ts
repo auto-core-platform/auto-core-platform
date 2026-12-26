@@ -71,6 +71,14 @@ describe('billed goods (AUT-4594)', () => {
     ).toEqual([]);
   });
 
+  it('does not compare the bill price with an estimated cost', () => {
+    const estimated = { ...item(10, 10), cost_estimated: true };
+
+    expect(findBillDifferences([line('a', 10, 11)], items(estimated))).toEqual(
+      [],
+    );
+  });
+
   it('does not count what another bill already billed as delivered', () => {
     const [difference] = findBillDifferences(
       [line('a', 4)],

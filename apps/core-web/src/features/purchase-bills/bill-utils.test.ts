@@ -148,6 +148,8 @@ describe('groupReceiptSummaries', () => {
         quantityAwaited: 0,
         lastUnitCost: 10,
         unit: 'pcs',
+        priceEstimated: false,
+        deliveryNoteNumbers: [],
       },
       {
         purchaseOrderItemId: 'poi-1',
@@ -162,6 +164,8 @@ describe('groupReceiptSummaries', () => {
         quantityAwaited: 0,
         lastUnitCost: 5,
         unit: 'l',
+        priceEstimated: false,
+        deliveryNoteNumbers: [],
       },
       {
         purchaseOrderItemId: 'poi-3',
@@ -176,6 +180,8 @@ describe('groupReceiptSummaries', () => {
         quantityAwaited: 0,
         lastUnitCost: 4,
         unit: 'pcs',
+        priceEstimated: false,
+        deliveryNoteNumbers: [],
       },
     ]
 
@@ -188,6 +194,8 @@ describe('groupReceiptSummaries', () => {
         pendingQuantity: 3,
         pendingAmount: 13,
         units: ['l', 'pcs'],
+        deliveryNoteNumbers: [],
+        priceEstimated: false,
       },
       {
         id: 'po-b',
@@ -197,6 +205,8 @@ describe('groupReceiptSummaries', () => {
         pendingQuantity: 2,
         pendingAmount: 20,
         units: ['pcs'],
+        deliveryNoteNumbers: [],
+        priceEstimated: false,
       },
     ])
   })
@@ -571,5 +581,29 @@ describe('amount input (AUT-3252)', () => {
     expect(unitCostInputValue({ ...manualLine, unitCostText: '2.500' })).toBe('2.500')
     expect(unitCostInputValue({ ...manualLine, unitCost: 17 })).toBe('17')
     expect(unitCostInputValue({ ...manualLine, unitCost: 0 })).toBe('')
+  })
+})
+
+describe('groupReceiptSummaries delivery notes (AUT-4595)', () => {
+  const line = (purchaseOrderItemId: string, deliveryNoteNumbers: string[]): UnbilledReceiptItem => ({
+    purchaseOrderItemId,
+    purchaseOrderId: 'po-a',
+    purchaseOrderNumber: 'PO-1',
+    siteName: null,
+    quantityAwaited: 0,
+    catalogItemId: `cat-${purchaseOrderItemId}`,
+    catalogItemName: 'Hose',
+    quantityReceived: 1,
+    quantityInvoiced: 0,
+    quantityPending: 1,
+    lastUnitCost: 5,
+    unit: 'pcs',
+    priceEstimated: false,
+    deliveryNoteNumbers,
+  })
+
+  it('collects the delivery notes of all lines of an order once', () => {
+    const [summary] = groupReceiptSummaries([line('1', ['LS-A']), line('2', ['LS-B', 'LS-A'])])
+    expect(summary.deliveryNoteNumbers).toEqual(['LS-A', 'LS-B'])
   })
 })

@@ -593,6 +593,11 @@
     }
   },
   "settlement": {
+    "reversalDate": {
+      "label": "Reversal date",
+      "hintLabel": "About the reversal date",
+      "ruleHint": "Booking day of the reversal: not before the payment and not in a locked period. The payment stays unchanged."
+    },
     "writeOff": {
       "reasonSkonto": "Cash discount",
       "reasonSmallAmount": "Small amount",
@@ -990,6 +995,98 @@
       "failed": "Could not save the delivery date",
       "filterOverdue": "Overdue",
       "notSent": "Not sent yet"
+    },
+    "withoutOrder": {
+      "title": "Goods without an order",
+      "badge": "Without order",
+      "estimated": "estimated",
+      "vendor": "Supplier",
+      "deliveryNote": "Delivery note no.",
+      "date": "Delivery date",
+      "job": "Workshop order (optional)",
+      "jobSearch": "Number, customer or plate",
+      "noJob": "No open order found",
+      "removeJob": "Remove workshop order",
+      "addPart": "Add part",
+      "partSearch": "Name or part number",
+      "noPart": "No matching part",
+      "removePart": "Remove {{name}}",
+      "quantity": "Quantity",
+      "price": "Net cost, optional",
+      "submit": "Book goods",
+      "booked": "Booked: {{number}}",
+      "failed": "Goods could not be booked",
+      "reason": {
+        "vendor": "Choose a supplier",
+        "deliveryNote": "Enter the delivery note number",
+        "lines": "Add a part",
+        "lineValues": "Check quantity or price",
+        "warehouse": "Choose a warehouse"
+      },
+      "match": {
+        "title": "Does this belong to an order?",
+        "duplicateTitle": "Delivery note already booked?",
+        "duplicate": "This delivery note number was booked to {{number}} on {{date}}.",
+        "order": "{{number}} · open {{qty}}",
+        "forJob": "for job {{number}}",
+        "newOrder": "New order",
+        "notReserved": "Will not be reserved for the job",
+        "forCustomerOrder": "customer order {{number}}",
+        "orderPrice": "The order price {{price}} applies"
+      }
+    },
+    "replacement": {
+      "title": "Replace part",
+      "undo": "Undo replacement",
+      "undoConfirm": "Order, job and stock go back to the old part.",
+      "undone": "Replacement undone",
+      "saved": "Replacement saved",
+      "saveFailed": "Replacement not saved",
+      "undoFailed": "Undo not possible",
+      "loadFailed": "Part data not loaded",
+      "replaces": "Replaces {{sku}}",
+      "replacedBy": "Replaced by {{sku}} ({{quantity}})",
+      "successor": "Successor in the catalog: {{sku}} · {{name}}",
+      "apply": "Use {{sku}}",
+      "number": "New part number",
+      "match": "In the catalog: {{name}} · {{price}}",
+      "kindQuestion": "Replacement for {{part}}?",
+      "kinds": {
+        "replacement": "Yes, replacement",
+        "wrong": "Wrong delivery"
+      },
+      "wrongHint": "Do not book it as {{part}}; send it back. The line stays open.",
+      "units": "Quantity of {{part}} replaced",
+      "perUnit": "Pieces per old part",
+      "unitCost": "Purchase price",
+      "newArticle": "New article",
+      "name": "Name",
+      "listPrice": "List price",
+      "salesPrice": "Sales price",
+      "addPart": "Another part",
+      "alsoReplaces": "Also replaces",
+      "unitsOf": "Quantity of {{part}}",
+      "source": "Source",
+      "sources": {
+        "SUPPLIER_CONFIRMATION": "Supplier confirmation",
+        "GOODS_RECEIPT": "Goods receipt",
+        "MANUAL": "By hand"
+      },
+      "remember": "Applies always?",
+      "approvedPrice": "Approved: customer price {{price}} stays ({{document}}).",
+      "priceQuestion": "The new part costs more. Customer price?",
+      "keepPrice": "Keep {{price}}",
+      "newPrice": "Charge {{price}}",
+      "submit": "Save replacement",
+      "reasons": {
+        "numberRequired": "New part number missing",
+        "checking": "Checking part number",
+        "kindRequired": "Replacement or wrong delivery?",
+        "quantityInvalid": "Check the quantity",
+        "samePart": "That is the ordered part",
+        "priceInvalid": "Check the price",
+        "salesPriceRequired": "Sales or list price missing"
+      }
     }
   },
   "purchaseBills": {
@@ -1149,7 +1246,9 @@
           "percentTooHigh": "At most 100%",
           "totalNotPositive": "Total must be greater than 0"
         }
-      }
+      },
+      "receiptDeliveryNotes": "Delivery note {{numbers}}",
+      "receiptPriceEstimated": "Estimated price – enter the billed one"
     },
     "payment": {
       "title": "Record payment",
@@ -1310,6 +1409,8 @@
       "linkPurchaseInvoices_other": "{{count}} bills",
       "linkVehiclePurchases_one": "{{count}} vehicle purchase",
       "linkVehiclePurchases_other": "{{count}} vehicle purchases",
+      "linkVehicleOrders_one": "{{count}} vehicle order",
+      "linkVehicleOrders_other": "{{count}} vehicle orders",
       "linkVendorArticles_one": "{{count}} article mapping",
       "linkVendorArticles_other": "{{count}} article mappings",
       "deleteBlockedLinks": "Cannot delete: {{links}}. Remove links first.",
@@ -1663,6 +1764,7 @@
     "tiedSuggestions": "{{count}} invoices match equally well – pick one",
     "reasons": {
       "AMOUNT_EXACT": "Amount {{value}}",
+      "CONTRACT_NO_IN_REFERENCE": "Contract {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",

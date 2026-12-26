@@ -19,6 +19,24 @@ const UNIT_KEYS: Record<string, string> = {
   set: 'shared.unitShort.set',
 }
 
+/** AUT-4595: the delivery notes to match against the supplier's bill, and whether a cost is still an estimate. */
+function ReceiptMarks({ receipt }: { receipt: ReceiptSummary }) {
+  const { t } = useTranslation('finance')
+  const notes = receipt.deliveryNoteNumbers.join(', ')
+  return (
+    <>
+      {notes ? (
+        <span className="break-words text-xs text-muted-foreground">
+          {t('purchaseBills.form.receiptDeliveryNotes', { numbers: notes })}
+        </span>
+      ) : null}
+      {receipt.priceEstimated ? (
+        <span className="text-xs text-warning">{t('purchaseBills.form.receiptPriceEstimated')}</span>
+      ) : null}
+    </>
+  )
+}
+
 export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   useEffect(() => {
@@ -101,6 +119,7 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
                     <span className="text-xs text-muted-foreground">
                       {describeReceipt(receipt, inBill)}
                     </span>
+                    <ReceiptMarks receipt={receipt} />
                     {receipt.siteName ? (
                       <span className="text-xs text-muted-foreground">{receipt.siteName}</span>
                     ) : (

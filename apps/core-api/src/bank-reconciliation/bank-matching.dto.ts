@@ -6,6 +6,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -178,6 +179,17 @@ export class UndoBankTransactionDto extends BankTransactionVersionDto {
   @IsOptional()
   @IsUUID()
   allocationId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-12-14',
+    description:
+      'AUT-4612: booking day of the reversal of an invoice payment, today if omitted. Not before the payment, not in the future, not in a locked period.',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  reversalDate?: string;
 }
 
 export class FileBankLegacyItemDto extends BankTransactionVersionDto {

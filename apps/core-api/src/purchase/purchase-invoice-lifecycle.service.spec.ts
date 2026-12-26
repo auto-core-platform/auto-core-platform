@@ -664,10 +664,17 @@ describe('PurchaseInvoiceLifecycleService', () => {
     it('cancels a posted bill with reason, user and time and releases the order quantities', async () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(0);
-      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([
-        { purchase_order_item_id: 'poi-1', quantity: 4 },
-        { purchase_order_item_id: null, quantity: 1 },
-      ]);
+      // The AUT-4595 price query (order lines received without a price) finds none here.
+      mockPrisma.purchaseInvoiceLine.findMany.mockImplementation(({ where }: { where: Record<string, unknown> }) =>
+        Promise.resolve(
+          where.purchase_order_item
+            ? []
+            : [
+                { purchase_order_item_id: 'poi-1', quantity: 4 },
+                { purchase_order_item_id: null, quantity: 1 },
+              ],
+        ),
+      );
 
       await service.cancel('t-1', 'u-1', 'inv-1', '  Zahlendreher  ', now);
 

@@ -136,6 +136,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.purchaseInvoiceSequence.deleteMany(),
   },
   {
+    table: 'purchase_order_replacement_lines',
+    clean: (p) => p.purchaseOrderReplacementLine.deleteMany(),
+  },
+  {
+    table: 'purchase_order_replacements',
+    clean: (p) => p.purchaseOrderReplacement.deleteMany(),
+  },
+  {
     table: 'purchase_order_items',
     clean: (p) => p.purchaseOrderItem.deleteMany(),
   },
@@ -520,6 +528,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.warrantyClaimLine.deleteMany(),
   },
   {
+    table: 'vehicle_sale_lines',
+    clean: (p) => p.vehicleSaleLine.deleteMany(),
+  },
+  {
     table: 'workshop_task_line_items',
     clean: (p) => p.workshopTaskLineItem.deleteMany(),
   },
@@ -551,6 +563,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'parts_price_lists',
     clean: (p) => p.partsPriceList.deleteMany(),
+  },
+  {
+    table: 'warranty_brand_settings',
+    clean: (p) => p.warrantyBrandSetting.deleteMany(),
   },
   {
     table: 'cost_bearer_payers',
@@ -693,8 +709,8 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     },
   },
   {
-    table: 'vehicle_sale_lines',
-    clean: (p) => p.vehicleSaleLine.deleteMany(),
+    table: 'vehicle_sale_financings',
+    clean: (p) => p.vehicleSaleFinancing.deleteMany(),
   },
   {
     // ON DELETE RESTRICT on trade_in_purchase_id, vehicle_id and customer_id:
@@ -751,6 +767,15 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inspectionReportIdentity.deleteMany(),
   },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
+  {
+    table: 'vehicle_order_date_changes',
+    clean: (p) => p.vehicleOrderDateChange.deleteMany(),
+  },
+  {
+    table: 'vehicle_order_options',
+    clean: (p) => p.vehicleOrderOption.deleteMany(),
+  },
+  { table: 'vehicle_orders', clean: (p) => p.vehicleOrder.deleteMany() },
   {
     table: 'vehicle_purchase_contract_versions',
     clean: (p) => p.vehiclePurchaseContractVersion.deleteMany(),

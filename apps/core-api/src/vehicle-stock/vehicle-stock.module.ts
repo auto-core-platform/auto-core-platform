@@ -18,11 +18,17 @@ import { AnkaufvertragController } from './ankaufvertrag/ankaufvertrag.controlle
 import { AnkaufvertragService } from './ankaufvertrag/ankaufvertrag.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { VehicleOrderController } from './orders/vehicle-order.controller.js';
+import { VehicleOrderService } from './orders/vehicle-order.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
+import { VehicleSaleFinancingService } from './financing/vehicle-sale-financing.service.js';
+import { VehicleSaleInternalOrderService } from './lines/vehicle-sale-internal-order.service.js';
+import { VehicleSaleAccessoryService } from './lines/vehicle-sale-accessory.service.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
 import { VehicleSaleLineService } from './lines/vehicle-sale-line.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
@@ -70,9 +76,11 @@ import {
     DocumentBrandingModule,
     Autoscout24DmsModule,
     CustomerConsentModule,
+    InventoryModule,
   ],
   controllers: [
     VehiclePurchaseController,
+    VehicleOrderController,
     AnkaufvertragController,
     VehiclePayableController,
     VehicleSaleController,
@@ -86,6 +94,7 @@ import {
     VehicleLedgerService,
     VehicleCostService,
     VehiclePurchaseService,
+    VehicleOrderService,
     VehiclePurchaseReversalService,
     VehiclePurchaseTaxService,
     VehiclePurchaseOpeningService,
@@ -94,6 +103,9 @@ import {
     VehicleNovaStatusService,
     VehicleSaleTaxService,
     VehicleSaleLineService,
+    VehicleSaleFinancingService,
+    VehicleSaleInternalOrderService,
+    VehicleSaleAccessoryService,
     VehicleSaleService,
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,

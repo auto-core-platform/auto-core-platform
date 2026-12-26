@@ -26,6 +26,8 @@ export type JournalSource = PaymentDaySource & {
   updatedAt: Date;
   reversed_at: Date | null;
   bank_reversed_at: Date | null;
+  /** AUT-4612: booking day of the reversal; null for older reversals. */
+  reversed_on: Date | null;
   /** Signed RKSV Storno receipts; the only trace of when such a payment was cancelled. */
   fiscal_receipts: { createdAt: Date }[];
 };
@@ -62,8 +64,8 @@ function reversalInstant(payment: JournalSource): Date {
 }
 
 /**
- * One row per booking; a reversed payment keeps its booking and gets a second, negative one on the day it was reversed
- * (a reversal has no value date of its own).
+ * One row per booking; a reversed payment keeps its booking and gets a second, negative one. Its value day is the
+ * booking day of the reversal (AUT-4612), for older rows the day it was reversed.
  */
 function entriesOf(
   payment: JournalSource,
@@ -103,7 +105,8 @@ function entriesOf(
     entry(
       'REVERSAL',
       reversedAt,
-      viennaToday(reversedAt),
+      payment.reversed_on?.toISOString().slice(0, 10) ??
+        viennaToday(reversedAt),
       payment.amount.negated(),
     ),
   ];

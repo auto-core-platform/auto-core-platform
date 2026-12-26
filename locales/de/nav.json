@@ -116,7 +116,8 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen",
     "accountingExportSettings": "Buchhaltungsexport",
-    "revenueGroups": "Erlösgruppen"
+    "revenueGroups": "Erlösgruppen",
+    "vehicleOrders": "Fahrzeugbestellungen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
@@ -333,6 +334,10 @@
         "label": "Reifensatz suchen",
         "description": "Kennzeichen, Fach oder TS-Nummer"
       },
+      "receiveWithoutOrder": {
+        "label": "Ware ohne Bestellung",
+        "description": "Lieferschein direkt buchen"
+      },
       "createTask": {
         "label": "Neue Aufgabe",
         "description": "Aufgabe für sich oder Kollegen anlegen.",
@@ -374,7 +379,10 @@
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub",
     "mechanicTimes": "Meine Zeiten",
-    "workshopLoanerWhoHad": "Wer hatte den Wagen?"
+    "workshopLoanerWhoHad": "Wer hatte den Wagen?",
+    "purchaseOrderWithoutOrder": "Ware ohne Bestellung",
+    "vehicleOrderNew": "Neue Fahrzeugbestellung",
+    "vehicleOrderDetail": "Fahrzeugbestellung"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

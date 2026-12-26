@@ -5,7 +5,7 @@ import {
   parseIdempotencyKey,
 } from '../customer/customer-create-idempotency.service.js';
 
-const PURCHASE_RECEIPT_IDEMPOTENCY_SCOPE = 'purchase-orders.receive';
+export const PURCHASE_RECEIPT_IDEMPOTENCY_SCOPE = 'purchase-orders.receive';
 const TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface ReceiptRequestKey {

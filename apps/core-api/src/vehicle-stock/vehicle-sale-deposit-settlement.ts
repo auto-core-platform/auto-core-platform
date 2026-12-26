@@ -12,6 +12,7 @@ import {
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
 import { depositMethodRequired, findHeldDeposit } from './vehicle-deposit.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 
 export type SaleDepositCredit = VehicleDeposit & { method: PaymentMethod };
 
@@ -22,10 +23,15 @@ export type SaleDepositCredit = VehicleDeposit & { method: PaymentMethod };
 export async function loadSaleDeposit(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  sale: { vehicle_id: string; customer_id: string },
+  sale: {
+    vehicle_id: string;
+    customer_id: string;
+    financing?: { driver_customer_id: string | null } | null;
+  },
 ): Promise<SaleDepositCredit | null> {
   const held = await findHeldDeposit(tx, tenantId, sale.vehicle_id);
-  if (!held || held.customer_id !== sale.customer_id) return null;
+  // On a leasing sale the deposit is the driver's: it settles the customer's part.
+  if (!held || held.customer_id !== privatePartyId(sale)) return null;
   if (!held.method) throw depositMethodRequired();
   return { ...held, method: held.method };
 }

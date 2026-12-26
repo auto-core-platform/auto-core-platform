@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Calculator, CheckCircle2, Lock, Printer, Receipt, Send, Trash2, XCircle } from 'lucide-react'
+import { Calculator, CheckCircle2, Download, Lock, Printer, Receipt, Send, Trash2, Upload, XCircle } from 'lucide-react'
 
 import type { CostBearer, WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
 import { payerOptions } from '@/features/workshop/warranty-claims/claim-billing'
@@ -46,6 +46,9 @@ export type WarrantyClaimPageHandlers = {
   payWarranty?: () => void
   payGoodwill?: () => void
   payInternal?: () => void
+  /** AUT-4583: the claim as a file for the manufacturer's portal, and the manufacturer's answer file. */
+  transferFile?: () => void
+  importAnswer?: () => void
 }
 
 export type WarrantyClaimActionContext = {
@@ -197,6 +200,22 @@ export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyCl
       icon: Calculator,
       handler: 'useLinesTotal',
       isAvailable: (claim) => isWarrantyClaimContentEditable(claim.status),
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimTransferFile,
+      kind: 'run',
+      label: t('registryActions.warrantyTransferFile'),
+      icon: Download,
+      handler: 'transferFile',
+      isAvailable: () => true,
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimImportAnswer,
+      kind: 'dialog',
+      label: t('registryActions.warrantyImportAnswer'),
+      icon: Upload,
+      handler: 'importAnswer',
+      isAvailable: () => true,
     }),
     ...payerActions(t),
   ]

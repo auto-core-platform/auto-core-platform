@@ -176,6 +176,9 @@ function addToSummary(summary: ReceiptSummary, item: UnbilledReceiptItem): void 
   else summary.lineCount += 1
   summary.pendingQuantity += item.quantityPending
   summary.pendingAmount += item.quantityPending * (item.lastUnitCost ?? 0)
+  summary.priceEstimated ||= Boolean(item.priceEstimated)
+  // Lines of one order can arrive on different delivery notes.
+  summary.deliveryNoteNumbers = [...new Set([...summary.deliveryNoteNumbers, ...(item.deliveryNoteNumbers ?? [])])]
   if (!summary.units.includes(item.unit)) summary.units = [...summary.units, item.unit].sort()
 }
 
@@ -191,6 +194,8 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
       pendingQuantity: 0,
       pendingAmount: 0,
       units: [],
+      deliveryNoteNumbers: [],
+      priceEstimated: false,
     }
     addToSummary(summary, item)
     grouped.set(item.purchaseOrderId, summary)

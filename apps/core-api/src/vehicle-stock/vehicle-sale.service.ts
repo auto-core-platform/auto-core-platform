@@ -33,11 +33,16 @@ import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
 import { taxPurchasePrice } from './vehicle-cost.js';
+import { loadFinancingView } from './financing/vehicle-sale-financing.view.js';
 import { buildSalePreview, type PreviewSale } from './vehicle-sale-preview.js';
 import { writeVehicleLine } from './lines/vehicle-sale-line.store.js';
 import { toSaleLineResponses } from './lines/vehicle-sale-line.response.js';
 import { buildSaleLineInvoice } from './lines/vehicle-sale-line.invoice.js';
 import { extraLines, type SaleLine } from './lines/vehicle-sale-line.rules.js';
+import {
+  INTERNAL_ORDER_LINK_INCLUDE,
+  openStockPrepWhere,
+} from './lines/vehicle-sale-internal-order.js';
 
 /** Net and VAT of a sale with further positions; null for the car alone or without a rate. */
 function previewLineTotals(
@@ -192,7 +197,11 @@ export class VehicleSaleService {
         vehicle: true,
         customer: true,
         invoice: true,
-        lines: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
+        financing: { include: { driver: true } },
+        lines: {
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          include: INTERNAL_ORDER_LINK_INCLUDE,
+        },
       },
     });
     if (!sale) {
@@ -204,6 +213,7 @@ export class VehicleSaleService {
       authorizedSiteIds,
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
+    const financing = await this.financingView(sale, tenantId, tradeIn);
     const figures = await this.previewFigures(sale, tenantId, entries);
     return {
       ...omitKaufvertragArchiveInternals(sale),
@@ -212,7 +222,9 @@ export class VehicleSaleService {
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
       ...figures,
+      financing,
       lines: toSaleLineResponses(sale),
+      open_internal_order: await this.findOpenInternalOrder(sale, tenantId),
       total_gross: sale.total_gross ?? sale.sale_price,
       reservation_deposit: saleReservationDeposit(sale),
       amount_due_preview: netAmountDue(
@@ -220,6 +232,44 @@ export class VehicleSaleService {
         tradeIn?.purchase_price ?? null,
       ),
     };
+  }
+
+  /** AUT-4600: before the invoice, the trade-in and the deposit settle the customer's part. */
+  private financingView(
+    sale: Parameters<typeof loadFinancingView>[2] &
+      Parameters<typeof saleReservationDeposit>[0] & {
+        total_gross: Prisma.Decimal | null;
+        sale_price: Prisma.Decimal;
+      },
+    tenantId: string,
+    tradeIn: { purchase_price: Prisma.Decimal } | null,
+  ) {
+    return loadFinancingView(this.prisma, tenantId, sale, {
+      total: sale.total_gross ?? sale.sale_price,
+      settled: new Prisma.Decimal(saleReservationDeposit(sale) ?? 0).plus(
+        tradeIn?.purchase_price ?? 0,
+      ),
+    });
+  }
+
+  /** The internal order a draft's car is in preparation for: it blocks the invoice. */
+  private async findOpenInternalOrder(
+    sale: {
+      status: VehicleSaleStatus;
+      site_id: string | null;
+      vehicle_id: string;
+    },
+    tenantId: string,
+  ) {
+    if (sale.status !== VehicleSaleStatus.DRAFT || !sale.site_id) return null;
+    return this.prisma.workshopOrder.findFirst({
+      where: openStockPrepWhere({
+        tenantId,
+        siteId: sale.site_id,
+        vehicleId: sale.vehicle_id,
+      }),
+      select: { id: true, order_number: true },
+    });
   }
 
   /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
@@ -304,6 +354,11 @@ export class VehicleSaleService {
     vehicleId: string,
     buyerId: string,
     tx?: Prisma.TransactionClient,
+    /**
+     * Saving a draft also works while the car is in preparation; the invoice does not. AUT-4600: a reservation
+     * for the driver of a leasing sale counts for the company.
+     */
+    options: { allowPreparation?: boolean; driverId?: string | null } = {},
   ) {
     const db = tx ?? this.prisma;
     const vehicle = await db.vehicle.findFirst({
@@ -317,8 +372,11 @@ export class VehicleSaleService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
-    assertVehicleIsSellable(vehicle, buyerId);
-    if (await this.hasOpenStockPrep(vehicleId, tx)) {
+    assertVehicleIsSellable(vehicle, buyerId, options);
+    if (
+      !options.allowPreparation &&
+      (await this.hasOpenStockPrep(vehicleId, tx))
+    ) {
       throw new ConflictException(
         'Vehicle has an open stock-prep workshop order',
       );

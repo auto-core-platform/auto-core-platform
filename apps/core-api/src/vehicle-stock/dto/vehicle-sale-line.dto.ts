@@ -50,6 +50,14 @@ export class CreateVehicleSaleLineDto {
 
   @ApiPropertyOptional({
     format: 'uuid',
+    description: 'Accessory only: the article of the parts store.',
+  })
+  @IsOptional()
+  @IsUUID()
+  catalog_item_id?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
     description: 'Discount only. Omitted: the vehicle line.',
   })
   @IsOptional()

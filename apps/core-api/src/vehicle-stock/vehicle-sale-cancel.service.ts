@@ -10,6 +10,15 @@ import {
   VehicleStockStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AtpService } from '../inventory/atp.service.js';
+import { LedgerService } from '../inventory/ledger.service.js';
+import {
+  internalOrderDecisionRequired,
+  internalOrderOf,
+  removeFromInternalOrder,
+  type InternalOrderResolution,
+} from './lines/vehicle-sale-internal-order.js';
+import { findSaleLines } from './lines/vehicle-sale-line.store.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -21,6 +30,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { syncVehicleListingContentHashWhenStockCycleExists } from '../vehicle/listing/vehicle-listing-hash-sync.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import {
   deleteDraftTradeInPurchase,
@@ -49,11 +59,13 @@ type DraftSale = {
   vehicle_id: string;
   customer_id: string;
   trade_in_purchase_id: string | null;
+  financing?: { driver_customer_id: string | null } | null;
 };
 
 /**
  * Cancels a DRAFT vehicle sale (AUT-4543). In one transaction the buyer's reservation ends and the
- * draft trade-in is removed. A stored contract PDF and open internal orders on the car stay.
+ * draft trade-in is removed. A stored contract PDF and open internal orders on the car stay; the sale's own
+ * positions on such an order are removed there or kept on the car, as the user says (AUT-4551).
  * A held deposit needs the decision what happens to the money (AUT-4444).
  */
 @Injectable()
@@ -65,12 +77,15 @@ export class VehicleSaleCancelService {
     private readonly sales: VehicleSaleService,
     private readonly auditService: AuditService,
     private readonly requestContext: RequestContextService,
+    private readonly atp: AtpService,
+    private readonly ledger: LedgerService,
   ) {}
 
   async cancel(
     id: string,
     reason: string,
     depositResolution?: DepositResolution,
+    internalOrder?: InternalOrderResolution,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const sale = await this.findDraftSale(tenantId, id);
@@ -89,6 +104,7 @@ export class VehicleSaleCancelService {
       const scope = { tenantId, siteId, actorUserId };
       // The sale row first, as at finalize: a save or an invoice cannot slip in between.
       await this.markCancelled(tx, scope, sale, reason);
+      await this.letGoOfInternalOrder(tx, scope, sale, internalOrder);
       const tradeIn = await this.removeTradeIn(tx, scope, sale);
       await this.releaseReservation(tx, scope, sale, depositResolution);
       await this.auditService.recordTenantMutation(
@@ -120,6 +136,7 @@ export class VehicleSaleCancelService {
           is: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
         },
       },
+      include: { financing: true },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${id} not found`);
@@ -161,6 +178,26 @@ export class VehicleSaleCancelService {
     }
   }
 
+  private async letGoOfInternalOrder(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId }: CancelScope,
+    sale: DraftSale,
+    resolution: InternalOrderResolution | undefined,
+  ): Promise<void> {
+    const lines = await findSaleLines(tx, tenantId, sale.id);
+    const onOpenOrder = lines
+      .map((line) => line.workshop_task_line_item)
+      .filter((link) => internalOrderOf(link)?.open);
+    if (onOpenOrder.length === 0) return;
+    // Refusing rolls the whole cancellation back.
+    if (!resolution) throw internalOrderDecisionRequired();
+    if (resolution === 'keep') return;
+    await removeFromInternalOrder(
+      { tx, tenantId, siteId, atp: this.atp, ledger: this.ledger },
+      onOpenOrder,
+    );
+  }
+
   /** Returns what the removed trade-in was, for the audit log. */
   private async removeTradeIn(
     tx: Prisma.TransactionClient,
@@ -183,11 +220,13 @@ export class VehicleSaleCancelService {
     sale: DraftSale,
     resolution: DepositResolution | undefined,
   ): Promise<void> {
+    // A leasing sale's reservation is usually the driver's.
+    const buyerIds = [...new Set([sale.customer_id, privatePartyId(sale)])];
     const reserved = await tx.vehicle.findFirst({
       where: {
         id: sale.vehicle_id,
         tenant_id: tenantId,
-        reserved_for_customer_id: sale.customer_id,
+        reserved_for_customer_id: { in: buyerIds },
       },
     });
     if (!reserved) return;
@@ -203,7 +242,7 @@ export class VehicleSaleCancelService {
       where: {
         id: reserved.id,
         tenant_id: tenantId,
-        reserved_for_customer_id: sale.customer_id,
+        reserved_for_customer_id: reserved.reserved_for_customer_id,
         stock_status: reserved.stock_status,
       },
       data,

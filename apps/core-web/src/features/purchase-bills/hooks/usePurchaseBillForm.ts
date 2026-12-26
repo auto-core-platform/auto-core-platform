@@ -166,6 +166,7 @@ type ReceiptItem = {
   quantityPending: number
   quantityAwaited?: number
   lastUnitCost: number | null
+  priceEstimated?: boolean
   unit: string
 }
 
@@ -178,6 +179,8 @@ function appendReceiptItems(
   const existingIds = new Set(currentLines.map((line) => line.purchaseOrderItemId).filter(Boolean))
   const added = items
     .filter((item) => quantityOf(item) > 0 && !existingIds.has(item.purchaseOrderItemId))
+    // An estimate is not a price of the order: the field stays empty so the bill's price is typed in.
+    .map((item) => ({ ...item, lastUnitCost: item.priceEstimated ? null : item.lastUnitCost }))
     .map((item) => ({
       tempId: generateId(),
       source: 'receipt' as const,

@@ -5,6 +5,7 @@ import {
   IsArray,
   IsEnum,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -144,6 +145,46 @@ export class UpdateWarrantyClaimDto {
   @IsUUID('all', { each: true })
   lineItemIds?: string[];
 
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description:
+      "Values of the brand's claim fields. Replaces the stored values.",
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsObject()
+  data?: Record<string, string>;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The part line of this claim that caused the damage. One only.',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  causingPartLineItemId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'The main labour line of this damage case.',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  mainLabourLineItemId?: string | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Amount the manufacturer approved, EUR net.',
+  })
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(WARRANTY_CLAIM_MAX_AMOUNT_EUR)
+  approvedAmountNet?: number | null;
+
   @ApiPropertyOptional({ enum: WarrantyClaimStatus })
   @IsOptional()
   @IsEnum(WarrantyClaimStatus)
@@ -219,6 +260,17 @@ export class WarrantyClaimResponseDto {
     description: 'EUR, net',
   })
   claimedAmountNet!: string | null;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+  })
+  data!: Record<string, string>;
+  @ApiProperty({ nullable: true, type: String }) causingPartLineItemId!:
+    string | null;
+  @ApiProperty({ nullable: true, type: String }) mainLabourLineItemId!:
+    string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'EUR, net' })
+  approvedAmountNet!: string | null;
   @ApiProperty({
     example: '1250.00',
     description: 'EUR, net; sum of the affected lines',

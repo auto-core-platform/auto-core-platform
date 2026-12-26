@@ -1,0 +1,68 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Prisma, VehicleSaleStatus } from '@prisma/client';
+import {
+  assertPersistedSiteId,
+  lockSitesAndAssertActive,
+} from '../../site/document-retarget.helpers.js';
+import { SALE_STATE_CHANGED_MESSAGE } from '../vehicle-sale.guards.js';
+import { isStandardSale } from '../vehicle-sale-tax.js';
+import { findSaleLines, writeVehicleLine } from './vehicle-sale-line.store.js';
+
+export type LockedDraft = Awaited<ReturnType<typeof lockSaleDraft>>;
+
+/** A draft sale of the caller's sites, under its row lock, with its lines (the car's line is written if missing). */
+export async function lockSaleDraft(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteIds: string[],
+  saleId: string,
+) {
+  const where = {
+    id: saleId,
+    tenant_id: tenantId,
+    site_id: { in: siteIds },
+    vehicle: { is: { tenant_id: tenantId, site_id: { in: siteIds } } },
+  };
+  const found = await tx.vehicleSale.findFirst({ where });
+  if (!found) {
+    throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+  }
+  const siteId = assertPersistedSiteId(
+    found.site_id,
+    'Vehicle sale site ownership is required',
+  );
+  // Same order as finalize and the trade-in: site first, then the sale row.
+  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  const locked = await tx.vehicleSale.updateMany({
+    where: {
+      id: saleId,
+      tenant_id: tenantId,
+      site_id: siteId,
+      status: VehicleSaleStatus.DRAFT,
+    },
+    data: { status: VehicleSaleStatus.DRAFT },
+  });
+  if (locked.count === 0) {
+    throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+  }
+  const sale = await tx.vehicleSale.findFirstOrThrow({
+    where: { id: saleId, tenant_id: tenantId },
+    include: { vehicle: true },
+  });
+  let lines = await findSaleLines(tx, tenantId, saleId);
+  if (lines.length === 0) {
+    await writeVehicleLine(tx, { tenantId, saleId, siteId }, sale.sale_price);
+    lines = await findSaleLines(tx, tenantId, saleId);
+  }
+  return {
+    tx,
+    tenantId,
+    saleId,
+    saleNumber: sale.sale_number,
+    siteId,
+    vehicle: sale.vehicle,
+    standard: isStandardSale(sale.vehicle, sale.margin_waived),
+    tradeInPurchaseId: sale.trade_in_purchase_id,
+    lines,
+  };
+}

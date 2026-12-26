@@ -328,6 +328,17 @@ function customerRefChecks(
       (ids) =>
         client.vehicleSale.findMany({ where: customerWhere(ids), select }),
     ),
+    // A leasing sale's driver.
+    refCheck(
+      'vehicleSale',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_SALE,
+      ['driver_customer_id'],
+      (ids) =>
+        client.vehicleSaleFinancing.findMany({
+          where: { tenant_id: tenantId, driver_customer_id: { in: ids } },
+          select: { id: true, driver_customer_id: true },
+        }),
+    ),
     byCustomer(
       'vehiclePurchase',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_PURCHASE,
@@ -534,6 +545,15 @@ function catalogItemRefChecks(
         client.inventoryTransaction.findMany({
           where: { tenant_id: tenantId, item_id: { in: ids } },
           select: { id: true, item_id: true },
+        }),
+    ),
+    byCatalogItem(
+      'vehicleSaleLine',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_SALES_ORDER,
+      (ids) =>
+        client.vehicleSaleLine.findMany({
+          where: catalogItemWhere(ids),
+          select,
         }),
     ),
     byCatalogItem(

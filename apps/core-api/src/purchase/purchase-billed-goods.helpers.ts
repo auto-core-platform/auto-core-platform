@@ -49,6 +49,7 @@ export type DifferenceOrderItem = {
   /** Includes the bill being checked. */
   quantity_invoiced: Decimal;
   unit_cost: Decimal | null;
+  cost_estimated?: boolean;
   purchase_order: { status: PurchaseOrderStatus };
 };
 
@@ -96,6 +97,10 @@ function linesByOrderItem<T extends { purchase_order_item_id: string | null }>(
 const priceAbove = (line: DifferenceLine, cost: Decimal | null): Decimal =>
   cost === null ? zero() : positive(line.unit_price.minus(cost));
 
+/** An estimated cost (receipt without an order, AUT-4595) is not a price of the order. */
+const orderPrice = (item: DifferenceOrderItem): Decimal | null =>
+  item.cost_estimated ? null : item.unit_cost;
+
 function differenceOf(
   item: DifferenceOrderItem,
   lines: DifferenceLine[],
@@ -109,7 +114,7 @@ function differenceOf(
   const priceExcess = money(
     lines.reduce(
       (sum, line) =>
-        sum.plus(priceAbove(line, item.unit_cost).times(line.quantity)),
+        sum.plus(priceAbove(line, orderPrice(item)).times(line.quantity)),
       zero(),
     ),
   );
@@ -221,7 +226,7 @@ function updatesForItem(
   return [...lines].reverse().map((line) => {
     const shortage = Decimal.min(open, line.quantity);
     open = open.minus(shortage);
-    return lineUpdate(line, shortage, item.unit_cost, choice);
+    return lineUpdate(line, shortage, orderPrice(item), choice);
   });
 }
 

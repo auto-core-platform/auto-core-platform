@@ -81,7 +81,10 @@ type UnbilledOrderItem = Prisma.PurchaseOrderItemGetPayload<{
     purchase_order: { include: { site: { select: { name: true } } } };
     catalog_item: true;
   };
-}> & { purchase_invoice_lines?: Array<{ quantity: Prisma.Decimal }> };
+}> & {
+  purchase_invoice_lines?: Array<{ quantity: Prisma.Decimal }>;
+  receipt_lines?: Array<{ receipt: { delivery_note_number: string | null } }>;
+};
 
 function toUnbilledReceiptItem(item: UnbilledOrderItem, invoiceId?: string) {
   const own = invoiceId ? (item.purchase_invoice_lines ?? []) : [];
@@ -108,9 +111,21 @@ function toUnbilledReceiptItem(item: UnbilledOrderItem, invoiceId?: string) {
     quantityPending: Math.max(0, pending.toNumber()),
     quantityAwaited: Math.max(0, awaited.toNumber()),
     lastUnitCost: item.unit_cost === null ? null : Number(item.unit_cost),
+    priceEstimated: item.cost_estimated,
+    deliveryNoteNumbers: deliveryNoteNumbers(item.receipt_lines),
     unit: item.catalog_item.unit,
     onCurrentInvoice: own.length > 0,
   };
+}
+
+function deliveryNoteNumbers(
+  lines: Array<{ receipt: { delivery_note_number: string | null } }> = [],
+): string[] {
+  return [
+    ...new Set(
+      lines.flatMap((line) => line.receipt.delivery_note_number ?? []),
+    ),
+  ];
 }
 
 @Injectable()
@@ -219,6 +234,10 @@ export class PurchaseInvoiceService {
       include: {
         purchase_order: { include: { site: { select: { name: true } } } },
         catalog_item: true,
+        receipt_lines: {
+          where: { tenant_id: tenantId, receipt: { reversed_at: null } },
+          select: { receipt: { select: { delivery_note_number: true } } },
+        },
         ...(invoiceId && {
           purchase_invoice_lines: {
             where: {
@@ -249,6 +268,8 @@ export class PurchaseInvoiceService {
         quantityPending: row.quantityPending,
         quantityAwaited: row.quantityAwaited,
         lastUnitCost: row.lastUnitCost,
+        priceEstimated: row.priceEstimated,
+        deliveryNoteNumbers: row.deliveryNoteNumbers,
         unit: row.unit,
       }));
   }

@@ -28,6 +28,7 @@ export type GlobalSearchRecordRef =
   /** A focused row of the vehicle stock list (a draft purchase id, or a stock vehicle id). */
   | { entity: 'vehicle_stock_list'; id: string }
   | { entity: 'vehicle_purchase'; id: string }
+  | { entity: 'vehicle_order'; id: string }
   | { entity: 'vehicle_listing'; id: string }
   | { entity: 'vehicle_sale'; id: string }
   /** A focused leave booking on the leave page. */
@@ -55,13 +56,17 @@ const RESERVED_SALES_ORDER_DETAIL_SEGMENTS = new Set([
 
 const RESERVED_VEHICLE_STOCK_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.vehicleStockReports.replace(`${APP_ROUTE_PATHS.vehicleStock}/`, ''),
+  APP_ROUTE_PATHS.vehicleOrders.replace(`${APP_ROUTE_PATHS.vehicleStock}/`, ''),
 ])
+
+const RESERVED_VEHICLE_ORDER_SEGMENTS = new Set(['new'])
 
 const RESERVED_VEHICLE_PURCHASE_SEGMENTS = new Set(['new'])
 const RESERVED_VEHICLE_SALE_SEGMENTS = new Set(['new'])
 
 const RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.purchaseOrderNew.replace(`${APP_ROUTE_PATHS.purchaseOrders}/`, ''),
+  APP_ROUTE_PATHS.purchaseOrderWithoutOrder.replace(`${APP_ROUTE_PATHS.purchaseOrders}/`, ''),
 ])
 
 const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
@@ -83,6 +88,7 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   { path: APP_ROUTE_PATHS.vehicleDetail, entity: 'vehicle', reservedSegments: RESERVED_VEHICLE_DETAIL_SEGMENTS },
   { path: APP_ROUTE_PATHS.creditNoteDetail, entity: 'credit_note' },
   { path: APP_ROUTE_PATHS.salesOrderDetail, entity: 'sales_order', reservedSegments: RESERVED_SALES_ORDER_DETAIL_SEGMENTS },
+  { path: APP_ROUTE_PATHS.vehicleOrderDetail, entity: 'vehicle_order', reservedSegments: RESERVED_VEHICLE_ORDER_SEGMENTS },
   { path: APP_ROUTE_PATHS.vehicleStockPurchaseDetail, entity: 'vehicle_purchase', reservedSegments: RESERVED_VEHICLE_PURCHASE_SEGMENTS },
   { path: APP_ROUTE_PATHS.vehicleStockSaleDetail, entity: 'vehicle_sale', reservedSegments: RESERVED_VEHICLE_SALE_SEGMENTS },
   { path: APP_ROUTE_PATHS.purchaseOrderDetail, entity: 'purchase_order', reservedSegments: RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS },

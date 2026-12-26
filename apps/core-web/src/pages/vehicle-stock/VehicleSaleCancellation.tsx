@@ -3,7 +3,12 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useCancelVehicleSale, type DepositResolution, type VehicleSale } from '@/api/vehicle-stock'
+import {
+  useCancelVehicleSale,
+  type DepositResolution,
+  type InternalOrderResolution,
+  type VehicleSale,
+} from '@/api/vehicle-stock'
 import type { VehicleSaleTradeInHandle } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -17,10 +22,16 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDate } from '@/lib/format'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { DepositResolutionField } from './deposit-fields'
+import { InternalOrderChoice } from './InternalOrderChoice'
+import { openOrderNumber } from './vehicle-sale-lines'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 
 const REASON_MAX = 500
-const STALE_SALE_CODES = ['VEHICLE_SALE_NOT_DRAFT', 'RESERVATION_DEPOSIT_RESOLUTION_REQUIRED']
+const STALE_SALE_CODES = [
+  'VEHICLE_SALE_NOT_DRAFT',
+  'RESERVATION_DEPOSIT_RESOLUTION_REQUIRED',
+  'VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED',
+]
 
 type Props = {
   sale: VehicleSale | undefined
@@ -44,12 +55,38 @@ async function settleSaves({ draft, tradeInRef }: Pick<Props, 'draft' | 'tradeIn
   await tradeInRef.current?.flush().catch(() => undefined)
 }
 
+/** What the dialog still needs before it can cancel. */
 function cancelBlockReason(
   t: TFunction<'vehicleStock'>,
-  { reason, deposit, resolution }: { reason: string; deposit: string | null; resolution: DepositResolution | null },
+  {
+    reason,
+    deposit,
+    resolution,
+    orderNumber,
+    internalOrder,
+  }: {
+    reason: string
+    deposit: string | null
+    resolution: DepositResolution | null
+    orderNumber: string | null
+    internalOrder: InternalOrderResolution | null
+  },
 ) {
   if (deposit && !resolution) return t('reservation.blocked.resolution')
+  if (orderNumber && !internalOrder) return t('sale.lines.internalOrder.choose')
   return reason.trim() === '' ? t('sale.cancel.reasonRequired') : null
+}
+
+/** The answers the request needs beyond the reason. */
+function cancelAnswers(
+  deposit: string | null,
+  resolution: DepositResolution | null,
+  internalOrder: InternalOrderResolution | null,
+) {
+  return {
+    ...(deposit && resolution ? { reservation_deposit_resolution: resolution } : {}),
+    ...(internalOrder ? { internal_order_resolution: internalOrder } : {}),
+  }
 }
 
 /** Mounted only while the dialog is open, so the reason starts empty each time. */
@@ -59,10 +96,12 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
   const reasonHintId = useId()
   const [reason, setReason] = useState('')
   const [resolution, setResolution] = useState<DepositResolution | null>(null)
+  const [internalOrder, setInternalOrder] = useState<InternalOrderResolution | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const cancel = useCancelVehicleSale()
   const deposit = Number(sale.reservation_deposit ?? 0) > 0 ? String(sale.reservation_deposit) : null
-  const blockedReason = cancelBlockReason(t, { reason, deposit, resolution })
+  const orderNumber = openOrderNumber(sale.lines)
+  const blockedReason = cancelBlockReason(t, { reason, deposit, resolution, orderNumber, internalOrder })
 
   const finish = () => {
     onOpenChange(false)
@@ -76,7 +115,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
       await cancel.mutateAsync({
         id: sale.id,
         reason: reason.trim(),
-        ...(deposit && resolution ? { reservation_deposit_resolution: resolution } : {}),
+        ...cancelAnswers(deposit, resolution, internalOrder),
       })
       toast.success(t('sale.cancel.done'))
       finish()
@@ -102,6 +141,9 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
         <div data-testid="vehicle-sale-cancel-deposit">
           <DepositResolutionField amount={deposit} value={resolution} onChange={setResolution} />
         </div>
+      ) : null}
+      {orderNumber ? (
+        <InternalOrderChoice orderNumber={orderNumber} value={internalOrder} onChange={setInternalOrder} />
       ) : null}
       <div className="space-y-2">
         <Label htmlFor={reasonId} className={REQUIRED_LABEL_CLASS}>

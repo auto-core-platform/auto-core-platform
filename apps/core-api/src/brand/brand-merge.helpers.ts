@@ -62,6 +62,7 @@ export async function moveBrandReferences(
     ).count,
   };
 
+  await tx.vehicleOrder.updateMany(brandRef('make_brand_id'));
   await moveOemConcernMake(tx, tenantId, sourceId, targetId);
   await moveCostBearerPayers(tx, tenantId, sourceId, targetId);
   return moved;
