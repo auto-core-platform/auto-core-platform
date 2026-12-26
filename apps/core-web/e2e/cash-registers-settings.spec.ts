@@ -231,4 +231,66 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       contentType: 'image/png',
     })
   })
+
+  test('WHEN a register owes its annual receipt THEN the card warns and the export of a period downloads the data log', async ({
+    page,
+  }, testInfo) => {
+    const register = {
+      id: 'register-1',
+      name: 'Kassa Werkstatt',
+      country: 'AT',
+      env: 'TEST',
+      state: 'ACTIVE',
+      serialNumber: 'ACP-0f8b1c2d3e4f5a6b7c8d9e0f1a2b3c4d',
+      startCheck: 'OK',
+      duties: {
+        annualReceipt: { year: 2026, check: 'PENDING', overdue: true },
+        missingMonths: ['2026-05'],
+        receiptFailure: null,
+        receiptFailedAt: null,
+        exportFailure: 'PROVIDER',
+        exportFailedAt: '2027-01-16T08:00:00.000Z',
+      },
+    }
+    await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+      route.fulfill({ json: [{ ...SITE, legal_entity: { ...SITE.legal_entity, country_iso: 'AT' } }] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
+      route.fulfill({
+        json: {
+          registers: [register],
+          blocker: null,
+          country: 'AT',
+          finanzOnlineVerifiedAt: '2026-12-01T10:00:00.000Z',
+          limits: { smallExpense: 100, countDifference: 10 },
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/data-export'), (route) =>
+      route.fulfill({
+        body: '{"Belege-Gruppe":[]}',
+        contentType: 'application/json',
+        headers: { 'Content-Disposition': 'attachment; filename="dep-test.json"' },
+      }),
+    )
+
+    await new AutoCorePage(page, '').navigate('/settings/cash-registers')
+    await expect(page.getByRole('alert')).toContainText('05.2026')
+    await testInfo.attach('cash-register-duty-warnings-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: t.export.open, exact: true }).tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: t.export.log })).toBeEnabled()
+    await testInfo.attach('register-export-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    const download = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: t.export.log }).tap()
+    expect((await download).suggestedFilename()).toBe('dep-test.json')
+  })
 })

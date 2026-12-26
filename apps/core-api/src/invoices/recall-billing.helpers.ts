@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
-import { loadPayerBook } from './warranty-payer.helpers.js';
+import { loadPayerBook } from './payer/third-party-payer.js';
 
 export const RECALL_BILLING_CONFIRMATION_REQUIRED_CODE =
   'RECALL_BILLING_CONFIRMATION_REQUIRED';

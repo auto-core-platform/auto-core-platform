@@ -17,6 +17,7 @@ import {
   vatInGross,
   vehicleTaxScheme,
 } from './vehicle-tax.js';
+import { isTaxFreeCase } from '../invoices/tax-case/tax-case.js';
 import {
   isStandardSale,
   isTaxUnconfirmed,
@@ -71,6 +72,18 @@ function frozenPreview(sale: PreviewSale, costBasis: Prisma.Decimal) {
   };
 }
 
+/** Net and VAT of a standard sale; a tax-free case (AUT-3330) has no VAT, so the price is the net. */
+function standardFigures(
+  sale: PreviewSale,
+  vatRate: Prisma.Decimal,
+  lineTotals: NetAndVat | null | undefined,
+): NetAndVat {
+  if (isTaxFreeCase(sale.tax_case)) {
+    return singlePriceFigures(sale.sale_price, new Prisma.Decimal(0));
+  }
+  return lineTotals ?? singlePriceFigures(sale.sale_price, vatRate);
+}
+
 /**
  * Figures of the sale page. A draft reads the current stock cycle: margin stock deducts the purchase price
  * from the VAT base (AUT-3568), a standard-VAT sale shows net, VAT and gross (AUT-3579). Profit is net
@@ -105,9 +118,7 @@ export function buildSalePreview(input: {
         )
       : null;
   const invoiced =
-    standard && vatRate
-      ? (lineTotals ?? singlePriceFigures(sale.sale_price, vatRate))
-      : null;
+    standard && vatRate ? standardFigures(sale, vatRate, lineTotals) : null;
   const netSale =
     invoiced?.totalNet ?? (marginVat ? sale.sale_price.sub(marginVat) : null);
   return {

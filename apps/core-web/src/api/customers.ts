@@ -9,6 +9,7 @@ import type {
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { throwApiResponseError } from './api-error'
+import { saveWithConflictChoice } from './customer-conflict'
 import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
@@ -186,7 +187,39 @@ export function useCreateCustomer() {
     })
 }
 
-type UpdateCustomerVariables = { id: string; data: Partial<Customer> }
+type UpdateCustomerVariables = {
+    id: string
+    data: Partial<Customer>
+    /** AUT-4447: the record as the editor showed it; a field changed meanwhile then asks instead of overwriting. */
+    seen?: object
+    shown?: Record<string, string>
+}
+
+/** One customer write; with `seen` it names the old values and offers the choice on a refusal. */
+async function patchCustomer(path: string, id: string, failure: string, { data, seen, shown }: Omit<UpdateCustomerVariables, 'id' | 'data'> & { data: object }) {
+    const send = async (body: object) => {
+        const response = await fetchWithAuth(path, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        })
+        if (!response.ok) await throwApiResponseError(response, failure)
+        return response.json()
+    }
+    if (!seen) return send(data)
+    return saveWithConflictChoice({
+        data,
+        seen,
+        shown,
+        send,
+        // Read past the query cache, so no open editor loses what was typed.
+        readCurrent: async () => {
+            const response = await fetchWithAuth(`/api/customers/${id}`)
+            if (!response.ok) await throwApiResponseError(response, failure)
+            return response.json()
+        },
+    })
+}
 
 // Descriptive fields only (see the predicate); list pages and the detail are patched together.
 const updateCustomerOptimistic = optimisticMutationOptions<unknown, UpdateCustomerVariables>({
@@ -221,15 +254,8 @@ export function useUpdateCustomer() {
 
     return useMutation({
         ...updateCustomerOptimistic,
-        mutationFn: async ({ id, data }: UpdateCustomerVariables) => {
-            const response = await fetchWithAuth(`/api/customers/${id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
-            })
-            if (!response.ok) await throwApiResponseError(response, 'Failed to update customer')
-            return response.json()
-        },
+        mutationFn: ({ id, ...variables }: UpdateCustomerVariables) =>
+            patchCustomer(`/api/customers/${id}`, id, 'Failed to update customer', variables),
         // An optimistic edit is reconciled by the helper on settle; a server-confirmed one (e-mail, tax id, type) refetches here.
         onSuccess: (_data, variables) => {
             if (isCustomerUpdateOptimisticEligible(variables)) return
@@ -256,15 +282,8 @@ export function useUpdateCustomerPaymentTerms() {
 
     return useMutation({
         mutationKey: [...customerKeys.all, 'payment-terms'],
-        mutationFn: async ({ id, data }: { id: string; data: PaymentTermsWrite }) => {
-            const response = await fetchWithAuth(`/api/customers/${id}/payment-terms`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
-            })
-            if (!response.ok) await throwApiResponseError(response, 'Failed to update payment terms')
-            return response.json()
-        },
+        mutationFn: ({ id, ...variables }: { id: string; data: PaymentTermsWrite; seen?: object }) =>
+            patchCustomer(`/api/customers/${id}/payment-terms`, id, 'Failed to update payment terms', variables),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all }),
     })
 }
@@ -302,6 +321,7 @@ export type CustomerActivityType =
     | 'loaner_booking'
     | 'customer_note'
     | 'task'
+    | 'dunning_notice'
     | 'audit'
 
 export type CustomerActivityItem = {

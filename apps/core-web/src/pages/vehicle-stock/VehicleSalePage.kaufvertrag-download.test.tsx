@@ -1,4 +1,7 @@
+// The tax case card has its own test (components/tax-case).
+vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
+vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),

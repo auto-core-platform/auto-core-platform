@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useMarkReceiptPrinted, useRegisterReceipts, type RegisterReceipt } from '@/api/cash-registers'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { SettlementReceiptQr } from '@/components/finance/SettlementReceiptQr'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Button } from '@/components/ui/button'
@@ -50,6 +52,7 @@ function ReceiptList({ siteId, registerId }: { siteId: string; registerId: strin
   const { t } = useTranslation('settings')
   const { data, error, isLoading } = useRegisterReceipts(siteId, registerId, true)
   const markPrinted = useMarkReceiptPrinted(siteId, registerId)
+  const canRecordPrint = can(useAccess(), 'cash_register.manage')
   const [printing, setPrinting] = React.useState<RegisterReceipt | null>(null)
 
   if (isLoading) return <SettingsTabLoadingState className="min-h-[120px]" />
@@ -62,6 +65,7 @@ function ReceiptList({ siteId, registerId }: { siteId: string; registerId: strin
     // The sheet has to be in the document before the print dialog reads it.
     flushSync(() => setPrinting(receipt))
     window.print()
+    if (!canRecordPrint) return
     markPrinted.mutate(receipt.id, {
       onError: (failure) => toast.error(getErrorMessage(failure, t('cashRegisters.receipt.printFailed'))),
     })

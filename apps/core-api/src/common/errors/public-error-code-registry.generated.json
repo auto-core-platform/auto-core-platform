@@ -1021,6 +1021,14 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -1165,6 +1173,10 @@
       "params": []
     },
     "CUSTOMER_ERASURE_REPLY_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_FIELD_CONFLICT": {
       "public": true,
       "params": []
     },
@@ -1389,6 +1401,40 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_ALREADY_DEDUCTED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_EXCEEDS_TOTAL": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_E_INVOICE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_UNPAID": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
     "DRY_RUN_FLAG_INVALID": {
       "public": true,
       "params": []
@@ -1398,6 +1444,18 @@
       "params": []
     },
     "DUNNING_BLOCK_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_ALREADY_SENT": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_HAS_LATER": {
       "public": true,
       "params": []
     },
@@ -1418,6 +1476,16 @@
       "params": [
         "employeeName"
       ]
+    },
+    "EMPLOYEE_HANDOVER_MECHANIC_NOT_AT_SITE": {
+      "public": true,
+      "params": [
+        "siteName"
+      ]
+    },
+    "EMPLOYEE_HANDOVER_SITES_CHANGED": {
+      "public": true,
+      "params": []
     },
     "EMPLOYEE_HAS_HR_RECORDS": {
       "public": true,
@@ -1447,9 +1515,22 @@
         "count"
       ]
     },
+    "EMPLOYEE_LABOR_RUNNING": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
+    },
     "EMPLOYEE_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
     },
     "EMPLOYEE_USER_ALREADY_LINKED": {
       "public": true,
@@ -1920,6 +2001,10 @@
       "public": true,
       "params": []
     },
+    "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": {
+      "public": true,
+      "params": []
+    },
     "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": {
       "public": true,
       "params": []
@@ -2073,6 +2158,10 @@
       "params": []
     },
     "IMPLAUSIBLE_MEASUREMENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT": {
       "public": true,
       "params": []
     },
@@ -2287,6 +2376,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_INVALID_FIXED_PRICE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_INVALID_HOURLY_RATE": {
       "public": true,
       "params": []
@@ -2422,6 +2515,10 @@
       "params": [
         "date"
       ]
+    },
+    "IMPORT_OPEN_ITEM_NO_DUE_DATE": {
+      "public": true,
+      "params": []
     },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -2823,6 +2920,10 @@
       "params": []
     },
     "IMPORT_UNKNOWN_BRAND": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_CORRECTED_DOCUMENT": {
       "public": true,
       "params": []
     },
@@ -3293,6 +3394,14 @@
       "public": true,
       "params": []
     },
+    "INVOICE_TAX_CASE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_TAX_CASE_VIES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_TOTAL_NEGATIVE": {
       "public": true,
       "params": []
@@ -3320,6 +3429,10 @@
       "params": []
     },
     "LABOR_FITMENT_STANDARD_AW_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_FIXED_PRICE_DIFFERS": {
       "public": false,
       "params": []
     },
@@ -7870,6 +7983,10 @@
       "params": [
         "mechanicName"
       ]
+    },
+    "WORKSHOP_TASK_NOTES_STALE": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TASK_ORDER_INVOICED": {
       "public": true,

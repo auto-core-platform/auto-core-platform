@@ -73,7 +73,7 @@ for (const viewport of VIEWPORTS) {
       await first.press('Enter');
 
       await expect(card.getByRole('button', { name: 'Eva', exact: true })).toBeVisible();
-      expect(patches).toEqual([{ first_name: 'Eva' }]);
+      expect(patches).toEqual([{ first_name: 'Eva', expected_values: { first_name: '' } }]);
       await testInfo.attach(`customer-company-contact-added-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

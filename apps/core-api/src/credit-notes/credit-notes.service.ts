@@ -18,6 +18,10 @@ import {
 } from '@prisma/client';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { releaseFullyCreditedInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
+import {
+  assertDownPaymentNotDeducted,
+  carriesDownPayments,
+} from '../invoices/down-payment-settlement.js';
 import { recordCreditNoteAudit } from './credit-note-audit.js';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
 import {
@@ -96,6 +100,7 @@ import {
 } from './credit-note-snapshot.js';
 import {
   assertCreditRefundsMoney,
+  isFullyPrepaid,
   assertCreditWithinInvoiceTotals,
   assertCreditLeavesWriteOff,
 } from './credit-note-limits.js';
@@ -185,6 +190,9 @@ export class CreditNotesService {
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
     await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
     const originalSnapshot = this.assertCreditableOriginal(invoice);
+    if (originalSnapshot.down_payment) {
+      await assertDownPaymentNotDeducted(this.prisma, tenantId, invoiceId);
+    }
     return { tenantId, invoice, originalSnapshot };
   }
 
@@ -869,6 +877,10 @@ export class CreditNotesService {
         },
       });
       const originalSnapshot = this.requireV2Snapshot(invoice);
+      // Under the lock on the invoice: a final invoice may have deducted it since the draft.
+      if (originalSnapshot.down_payment) {
+        await assertDownPaymentNotDeducted(tx, tenantId, invoice.id);
+      }
       await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
       const siteTimeZone = await resolveSiteTimeZone(
         tx,
@@ -1041,7 +1053,9 @@ export class CreditNotesService {
     originalSnapshot: InvoiceSnapshotV2,
     creditedAt: Date,
   ) {
-    if (!invoice.workshop_order_id) return;
+    // AUT-3338: a credited down payment or final invoice stops counting, whatever order it has.
+    const downPayments = carriesDownPayments(originalSnapshot);
+    if (!invoice.workshop_order_id && !downPayments) return;
     const credits = await this.loadPriorCredits(
       invoice.tenant_id,
       invoice.id,
@@ -1052,6 +1066,13 @@ export class CreditNotesService {
       credits,
     );
     if (coverage !== 'FULLY_CREDITED') return;
+    if (!invoice.workshop_order_id) {
+      await tx.invoice.updateMany({
+        where: { id: invoice.id, tenant_id: invoice.tenant_id },
+        data: { fully_credited_at: creditedAt },
+      });
+      return;
+    }
     await releaseFullyCreditedInvoice(tx, this.domainEventStore, {
       tenantId: invoice.tenant_id,
       invoiceId: invoice.id,
@@ -1529,10 +1550,13 @@ export class CreditNotesService {
       isFullCredit: input.isFullCredit,
       priorCreditTaxBuckets: input.priorCreditTaxBuckets,
     });
-    assertCreditRefundsMoney({
-      net: summary.totalNet,
-      gross: summary.totalGross,
-    });
+    // AUT-3338: cancelling a fully prepaid invoice moves no money, but frees its down payments.
+    if (!(input.isFullCredit && isFullyPrepaid(input.originalSnapshot))) {
+      assertCreditRefundsMoney({
+        net: summary.totalNet,
+        gross: summary.totalGross,
+      });
+    }
     assertCreditWithinInvoiceTotals({
       originalSnapshot: input.originalSnapshot,
       taxBreakdown: summary.taxBreakdown,

@@ -16,7 +16,7 @@ export function useReportOrderFieldConflict(order: Pick<WorkshopOrder, 'id' | 'o
     if (isOrderOnScreen(order.id)) return
     const field = t(`orderDetail.fieldLabels.${conflict.field}`)
     toast.error(t('orderDetail.conflict.unsaved', { record: order.order_number, field }), {
-      id: `order-conflict-${order.id}-${conflict.field}`,
+      id: `order-conflict-${order.id}-${conflict.field}-${conflict.taskId ?? ''}`,
       duration: Infinity,
       action: {
         label: t('orderDetail.conflict.open'),

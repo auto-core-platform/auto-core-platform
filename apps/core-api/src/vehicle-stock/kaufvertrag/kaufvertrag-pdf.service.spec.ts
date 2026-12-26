@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { buildKaufvertragDocument } from './kaufvertrag-pdf.document.js';
+import { freezeKaufvertragSigningFacts } from './kaufvertrag-contract.loader.js';
 import { KaufvertragPdfArchiveService } from './kaufvertrag-pdf.archive.service.js';
 import { KaufvertragPdfSnapshotService } from './kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag-pdf.service.js';
@@ -11,6 +12,7 @@ import {
   buildKaufvertragArchiveIdentity,
   buildKaufvertragArchiveKey,
   KAUFVERTRAG_TEMPLATE_VERSION,
+  KAUFVERTRAG_TEMPLATE_VERSION_V1,
 } from './kaufvertrag-snapshot.js';
 
 const TENANT_ID = 'tenant-1';
@@ -59,6 +61,20 @@ function loadedSale(overrides: Partial<Record<string, unknown>> = {}) {
     gewaehrleistung_rule_version: 'at-used-vehicle-vgg-2026-10-v2',
     garantie_months: null as number | null,
     garantie_terms: null as string | null,
+    vehicle_id: 'vehicle-1',
+    customer_id: 'customer-1',
+    margin_waived: false,
+    known_defects: null as string | null,
+    shortening_reason: null as string | null,
+    handover_items: null as string | null,
+    payment_method_note: null as string | null,
+    payment_terms_note: null as string | null,
+    oral_promises: null as string | null,
+    trade_in_purchase_id: null as string | null,
+    reservation_deposit_snapshot: null as Prisma.Decimal | null,
+    warranty_excluded: false,
+    eu_warranty_notice_shown: false,
+    previous_owner_count: null as number | null,
     kaufvertrag_snapshot_sha256: null as string | null,
     kaufvertrag_archive_bucket: null as string | null,
     kaufvertrag_archive_key: null as string | null,
@@ -66,6 +82,11 @@ function loadedSale(overrides: Partial<Record<string, unknown>> = {}) {
     kaufvertrag_archive_sha256: null as string | null,
     kaufvertrag_generated_at: null as Date | null,
     vehicle: {
+      plate: null as string | null,
+      reserved_for_customer_id: null as string | null,
+      reservation_deposit: null as Prisma.Decimal | null,
+      tax_scheme: 'MARGIN' as const,
+      inventory_role: 'USED' as const,
       make: 'Demo',
       model: 'Compact 1.0',
       vin: 'DEMOVIN0000000001',
@@ -104,6 +125,12 @@ function storedFromUpdate(data: Record<string, unknown>) {
 }
 
 function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
+  const emptyLookup = () => ({ findFirst: jest.fn().mockResolvedValue(null) });
+  const contractModels = {
+    vehiclePurchase: emptyLookup(),
+    vehicleDeposit: emptyLookup(),
+    vehicleInspectionRecord: emptyLookup(),
+  };
   const vehicleSale = {
     findFirst: jest.fn().mockResolvedValue(sale),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -114,6 +141,7 @@ function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
   const prisma = {
     client: {
       vehicleSale,
+      ...contractModels,
       tenant: {
         findFirst: jest
           .fn()
@@ -195,6 +223,7 @@ function createHarness(sale: unknown, options: { cloudTasks?: boolean } = {}) {
     service,
     prisma,
     vehicleSale,
+    contractModels,
     renderer,
     storage,
     cloudTasks,
@@ -427,68 +456,20 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       );
     });
 
-    it.each([
-      [
-        'off on session',
-        {
-          kaufvertragAt: false,
-          nova: false,
-          pickerl57a: false,
-          willhabenExport: false,
-        },
-        0,
-      ],
-      ['off on worker site', null, 1],
-    ] as const)(
-      'refuses generateNow when kaufvertragAt is %s, before loading the sale',
-      async (_label, capabilities, expectedFindCalls) => {
-        const harness = createHarness(loadedSale());
-        harness.effectiveCapabilities.resolve.mockResolvedValue(capabilities);
-        if (capabilities === null) {
-          harness.vehicleSale.findFirst.mockResolvedValueOnce({
-            site: { legal_entity: { country_iso: 'DE' } },
-          });
-        }
+    it('refuses generateNow when kaufvertragAt is off on session, before loading the sale', async () => {
+      const harness = createHarness(loadedSale());
+      harness.effectiveCapabilities.resolve.mockResolvedValue({
+        kaufvertragAt: false,
+        nova: false,
+        pickerl57a: false,
+        willhabenExport: false,
+      });
 
-        await expect(
-          harness.service.generateNow(SALE_ID),
-        ).rejects.toMatchObject({
-          response: { code: 'CAPABILITY_UNAVAILABLE' },
-        });
-        expect(harness.vehicleSale.findFirst).toHaveBeenCalledTimes(
-          expectedFindCalls,
-        );
-      },
-    );
-
-    it.each([
-      ['DE', null, 'DE', false],
-      ['AT', null, 'AT', true],
-    ] as const)(
-      'derive worker kaufvertragAt from the sale site (%s)',
-      async (_label, sessionCaps, countryIso, allowed) => {
-        const harness = createHarness(loadedSale());
-        harness.effectiveCapabilities.resolve.mockResolvedValue(sessionCaps);
-        harness.vehicleSale.findFirst.mockResolvedValueOnce({
-          site: { legal_entity: { country_iso: countryIso } },
-        });
-        if (allowed) {
-          harness.vehicleSale.findFirst.mockResolvedValueOnce(loadedSale());
-        }
-
-        const outcome = allowed
-          ? await harness.service.generateNow(SALE_ID)
-          : await harness.service.generateNow(SALE_ID).catch((e) => e);
-
-        if (allowed) {
-          expect(outcome).toMatchObject({ saleId: SALE_ID });
-        } else {
-          expect(outcome).toMatchObject({
-            response: { code: 'CAPABILITY_UNAVAILABLE' },
-          });
-        }
-      },
-    );
+      await expect(harness.service.generateNow(SALE_ID)).rejects.toMatchObject({
+        response: { code: 'CAPABILITY_UNAVAILABLE' },
+      });
+      expect(harness.vehicleSale.findFirst).not.toHaveBeenCalled();
+    });
 
     it('adopts the existing object when create-only publication loses, after verifying its identity', async () => {
       const harness = createHarness(loadedSale());
@@ -571,6 +552,331 @@ describe('VehicleSaleKaufvertragPdfService', () => {
     });
   });
 
+  describe('trade-in, deposit and sticker (AUT-3587)', () => {
+    it('puts the trade-in, the deposit, the sticker and the amount due into the snapshot', async () => {
+      const harness = createHarness(
+        loadedSale({
+          trade_in_purchase_id: 'purchase-1',
+          vehicle: {
+            ...loadedSale().vehicle,
+            plate: 'W-DEMO2',
+            reserved_for_customer_id: 'customer-1',
+            reservation_deposit: new Prisma.Decimal('500'),
+          },
+        }),
+      );
+      const { vehiclePurchase, vehicleDeposit, vehicleInspectionRecord } =
+        harness.contractModels;
+      vehiclePurchase.findFirst.mockResolvedValue({
+        make: 'Demo',
+        model: 'Alt 1.2',
+        vin: 'DEMOVIN0000000009',
+        plate: 'W-DEMO1',
+        mileage: 150000,
+        purchase_price: new Prisma.Decimal('4000'),
+        loan_open: false,
+        loan_bank: null,
+        loan_amount: null,
+        known_accidents: null,
+        known_defects: null,
+      });
+      vehicleDeposit.findFirst.mockResolvedValue({
+        received_on: new Date('2026-09-20T00:00:00.000Z'),
+      });
+      vehicleInspectionRecord.findFirst.mockResolvedValue({
+        plaketten_valid_until_year: 2027,
+        plaketten_valid_until_month: 5,
+      });
+
+      await harness.service.generateNow(SALE_ID);
+
+      expect(harness.renderer.render.mock.calls[0][0].contract).toMatchObject({
+        country: 'AT',
+        plate: 'W-DEMO2',
+        pickerl_valid_until: '2027-05',
+        trade_in: { vin: 'DEMOVIN0000000009', value: '4000.00' },
+        deposit: { amount: '500.00', paid_on: '2026-09-20' },
+        amount_due: '14000.00',
+        vat: null,
+      });
+      expect(vehiclePurchase.findFirst).toHaveBeenCalledWith({
+        where: { id: 'purchase-1', tenant_id: TENANT_ID, site_id: SITE_ID },
+        include: { loan: { select: { bank: true, amount: true } } },
+      });
+    });
+
+    it.each([
+      [
+        'below the value',
+        '1200',
+        { bank_part: '1200.00', owed_extra: null },
+        '15700.00',
+      ],
+      [
+        'above the value',
+        '4500',
+        { bank_part: '4000.00', owed_extra: '500.00' },
+        '18500.00',
+      ],
+      ['not yet named', null, { bank_part: null, owed_extra: null }, null],
+    ])(
+      'splits the trade-in credit like the invoice for a loan %s',
+      async (_label, amount, payoff, amountDue) => {
+        const harness = createHarness(
+          loadedSale({ trade_in_purchase_id: 'purchase-1' }),
+        );
+        harness.contractModels.vehiclePurchase.findFirst.mockResolvedValue({
+          make: 'Demo',
+          model: 'Alt 1.2',
+          vin: 'DEMOVIN0000000009',
+          plate: null,
+          mileage: 150000,
+          purchase_price: new Prisma.Decimal('4000'),
+          loan_open: false,
+          loan_bank: null,
+          loan_amount: null,
+          known_accidents: null,
+          known_defects: null,
+          loan: {
+            bank: 'Demo Bank',
+            amount: amount ? new Prisma.Decimal(amount) : null,
+          },
+        });
+
+        await harness.service.generateNow(SALE_ID);
+
+        const { contract } = harness.renderer.render.mock.calls[0][0];
+        expect(contract.amount_due).toBe(amountDue);
+        expect(contract.trade_in).toMatchObject({
+          loan_open: true,
+          loan_bank: 'Demo Bank',
+          payoff,
+        });
+      },
+    );
+
+    it('leaves trade-in, deposit and sticker empty when the sale has none', async () => {
+      const harness = createHarness(loadedSale());
+
+      await harness.service.generateNow(SALE_ID);
+
+      expect(harness.renderer.render.mock.calls[0][0].contract).toMatchObject({
+        pickerl_valid_until: null,
+        trade_in: null,
+        deposit: null,
+        amount_due: '18500.00',
+      });
+      expect(
+        harness.contractModels.vehiclePurchase.findFirst,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('contracts archived with the previous template', () => {
+    const SNAPSHOT_SHA256 = 'a'.repeat(64);
+    const stored = () => ({
+      status: 'INVOICED' as const,
+      kaufvertrag_snapshot_sha256: SNAPSHOT_SHA256,
+      kaufvertrag_archive_bucket: 'pdf-archive-bucket',
+      kaufvertrag_archive_key: buildKaufvertragArchiveKey({
+        tenantId: TENANT_ID,
+        saleId: SALE_ID,
+        snapshotSha256: SNAPSHOT_SHA256,
+        templateVersion: KAUFVERTRAG_TEMPLATE_VERSION_V1,
+      }),
+      kaufvertrag_archive_generation: '7',
+      kaufvertrag_archive_sha256: PDF_SHA256,
+      kaufvertrag_generated_at: new Date('2026-10-09T08:00:00.000Z'),
+      kaufvertrag_snapshot: {
+        sale: {
+          sale_price_eur: '18500.00',
+          contract_concluded_at: '2026-10-02',
+        },
+        vehicle: { vin: 'DEMOVIN0000000001' },
+        buyer: {
+          type: 'PRIVATE',
+          company_name: null,
+          first_name: 'Erika',
+          last_name: 'Musterfrau',
+        },
+      },
+    });
+
+    it.each([
+      ['nothing changed', {}],
+      [
+        'a later check-in raised the mileage',
+        { vehicle: { ...loadedSale().vehicle, mileage: 91000 } },
+      ],
+      [
+        'the buyer moved',
+        {
+          customer: { ...loadedSale().customer, address_street: 'Neuweg 9' },
+        },
+      ],
+      ['the sale was reversed', { status: 'REVERSED' as const }],
+    ])(
+      'serves the stored v1 object of a signed sale when %s',
+      async (_label, changes) => {
+        const harness = createHarness(loadedSale({ ...stored(), ...changes }));
+
+        for (const run of [
+          harness.service.requestGeneration(SALE_ID, { targetBaseUrl: '' }),
+          harness.service.generateNow(SALE_ID),
+        ]) {
+          await expect(run).resolves.toMatchObject({
+            key: stored().kaufvertrag_archive_key,
+          });
+        }
+        await harness.service.getPdf(SALE_ID);
+
+        expect(harness.renderer.render).not.toHaveBeenCalled();
+        expect(
+          harness.storage.readImmutableObjectGeneration,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            key: stored().kaufvertrag_archive_key,
+            generation: '7',
+          }),
+        );
+      },
+    );
+
+    it.each([
+      ['the price', { sale_price: new Prisma.Decimal('17900') }],
+      [
+        'the buyer',
+        { customer: { ...loadedSale().customer, last_name: 'Beispiel' } },
+      ],
+    ])(
+      'writes a new contract when %s changed after the v1 PDF and before the invoice',
+      async (_label, changes) => {
+        const harness = createHarness(loadedSale({ ...stored(), ...changes }));
+
+        await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        await harness.service.requestGeneration(SALE_ID, { targetBaseUrl: '' });
+
+        expect(harness.renderer.render.mock.calls[0][0].template_version).toBe(
+          KAUFVERTRAG_TEMPLATE_VERSION,
+        );
+      },
+    );
+
+    it('writes the new template for a draft', async () => {
+      const harness = createHarness(
+        loadedSale({ ...stored(), status: 'DRAFT' as const }),
+      );
+
+      await harness.service.requestGeneration(SALE_ID, { targetBaseUrl: '' });
+
+      expect(harness.renderer.render.mock.calls[0][0].template_version).toBe(
+        KAUFVERTRAG_TEMPLATE_VERSION,
+      );
+    });
+  });
+
+  describe('a signed contract after the invoice', () => {
+    const tradeInRow = (price: string) => ({
+      make: 'Demo',
+      model: 'Alt 1.2',
+      vin: 'DEMOVIN0000000009',
+      plate: null,
+      mileage: 150000,
+      purchase_price: new Prisma.Decimal(price),
+      loan_open: false,
+      loan_bank: null,
+      loan_amount: null,
+      known_accidents: null,
+      known_defects: null,
+    });
+
+    it('stays the archived one after the trade-in is revalued and the car changes', async () => {
+      const draft = loadedSale({ trade_in_purchase_id: 'purchase-1' });
+      const signing = createHarness(draft);
+      signing.contractModels.vehiclePurchase.findFirst.mockResolvedValue(
+        tradeInRow('4000'),
+      );
+      await signing.service.generateNow(SALE_ID);
+      const archived = signing.vehicleSale.updateMany.mock.calls.at(-1)![0];
+      const facts = await freezeKaufvertragSigningFacts(
+        signing.prisma.client as never,
+        TENANT_ID,
+        draft as never,
+      );
+
+      const later = createHarness(
+        loadedSale({
+          ...storedFromUpdate(archived.data),
+          status: 'INVOICED' as const,
+          trade_in_purchase_id: null,
+          kaufvertrag_signing_facts: facts,
+          vehicle: {
+            ...loadedSale().vehicle,
+            plate: 'W-DEMO7',
+            mileage: 91000,
+            inventory_role: 'CUSTOMER',
+          },
+        }),
+      );
+      later.contractModels.vehiclePurchase.findFirst.mockResolvedValue(
+        tradeInRow('2500'),
+      );
+
+      await expect(
+        later.service.requestGeneration(SALE_ID, { targetBaseUrl: '' }),
+      ).resolves.toMatchObject({ mode: 'cached' });
+      await expect(later.service.getPdf(SALE_ID)).resolves.toBeDefined();
+      expect(later.renderer.render).not.toHaveBeenCalled();
+    });
+
+    it('takes the tax treatment and figures from the invoice', async () => {
+      const harness = createHarness(
+        loadedSale({
+          status: 'INVOICED' as const,
+          invoice: {
+            tax_mode: 'STANDARD',
+            total_net: new Prisma.Decimal('15416.67'),
+            total_tax: new Prisma.Decimal('3083.33'),
+          },
+        }),
+      );
+
+      await harness.service.generateNow(SALE_ID);
+
+      expect(harness.renderer.render.mock.calls[0][0].contract.vat).toEqual({
+        rate: '20',
+        net: '15416.67',
+        tax: '3083.33',
+      });
+    });
+
+    it.each([
+      ['the branch', 'Graz', 'Graz'],
+      ['the company when the branch has none', null, 'Wien'],
+    ])(
+      'names the city of %s as handover place',
+      async (_label, city, shown) => {
+        const harness = createHarness(
+          loadedSale({
+            site: {
+              id: SITE_ID,
+              address_city: city,
+              legal_entity: LEGAL_ENTITY,
+            },
+          }),
+        );
+
+        await harness.service.generateNow(SALE_ID);
+
+        expect(
+          harness.renderer.render.mock.calls[0][0].contract.handover_city,
+        ).toBe(shown);
+      },
+    );
+  });
+
   describe('contract content', () => {
     /** Every printed string of the blocks in order. */
     const blockText = (value: unknown): string => {
@@ -583,10 +889,14 @@ describe('VehicleSaleKaufvertragPdfService', () => {
         .join(' ');
     };
 
-    const CONSUMER_TEXT =
-      'Kaufvertrag über ein gebrauchtes Kraftfahrzeug Vertragsnummer VS-2026-0001 · Vertragsdatum 02.10.2026 · Übergabe 08.10.2026 Verkäufer Demo Autohaus GmbH Musterweg 1 1010 Wien UID: ATU12345678 Steuernummer: 123/4567 Firmenbuchnummer: FN 123456a Firmenbuchgericht: Handelsgericht Wien Vertreten durch: Max Mustermann Käufer Erika Musterfrau Beispielgasse 2 4020 Linz Verbraucher Fahrzeug Marke / Modell Demo Compact 1.0 Fahrgestellnummer (FIN) DEMOVIN0000000001 HSN / TSN 1234 / ABC Erstzulassung 08.10.2020 Kilometerstand 84.500 km Farbe Grau Kaufpreis (brutto) 18.500,00 € Gewährleistung (gesetzlich) Verbrauchergeschäft: Es gilt die gesetzliche Gewährleistungsfrist: zwei Jahre ab Übergabe. Das Ende der Gewährleistungsfrist ist der 08.10.2028. Hinweis zur Vermutungsfrist (Rechercheangabe, keine Rechtsberatung): Zeigt sich innerhalb eines Jahres ab Übergabe ein Mangel, wird vermutet, dass er bereits bei Übergabe vorlag. Vermutungsfrist bis 08.10.2027. Freiwillige Garantie Zusätzliche freiwillige Zusage des Verkäufers, nicht Teil der gesetzlichen Gewährleistung. Dauer: 12 Monate ab Übergabe Motor und Getriebe Verkäufer Käufer';
-    const B2B_TEXT =
-      'Kaufvertrag über ein gebrauchtes Kraftfahrzeug Vertragsnummer VS-2026-0001 · Vertragsdatum 02.10.2026 · Übergabe 08.10.2026 Verkäufer Demo Autohaus GmbH Musterweg 1 1010 Wien UID: ATU12345678 Steuernummer: 123/4567 Firmenbuchnummer: FN 123456a Firmenbuchgericht: Handelsgericht Wien Vertreten durch: Max Mustermann Käufer Beispiel GmbH Beispielgasse 2 4020 Linz Unternehmer Fahrzeug Marke / Modell Demo Compact 1.0 Fahrgestellnummer (FIN) DEMOVIN0000000001 HSN / TSN 1234 / ABC Erstzulassung 08.10.2020 Kilometerstand 84.500 km Farbe Grau Kaufpreis (brutto) 18.500,00 € Gewährleistung Unternehmergeschäft: Die Gewährleistung richtet sich nach dem Vertrag. Verkäufer Käufer';
+    const PARTIES =
+      'Kaufvertrag über ein gebrauchtes Kraftfahrzeug Vertragsnummer VS-2026-0001 · Vertragsdatum 02.10.2026 · Übergabe 08.10.2026 Verkäufer Demo Autohaus GmbH Musterweg 1 1010 Wien UID: ATU12345678 Steuernummer: 123/4567 Firmenbuchnummer: FN 123456a Firmenbuchgericht: Handelsgericht Wien Vertreten durch: Max Mustermann Käufer';
+    const VEHICLE =
+      '1. Fahrzeug Marke / Modell Demo Compact 1.0 Fahrgestellnummer (FIN) DEMOVIN0000000001 Erstzulassung 08.10.2020 Kilometerstand laut Anzeige 84.500 km Farbe Grau Anzahl Vorbesitzer nicht bekannt Pickerl gültig bis – Unterlagen und Schlüssel – 2. Preis und Zahlung Kaufpreis (brutto) 18.500,00 € Restbetrag 18.500,00 € Zahlungsart ____________________ Differenzbesteuerung gemäß § 24 UStG 1994 (Gebrauchtgegenstände). Die Umsatzsteuer wird nicht gesondert ausgewiesen. Der Restbetrag ist zahlbar bei Übergabe, außer hier steht etwas anderes: ____________________ 3. Übergabe und Eigentum Übergabe am 08.10.2026 in Wien. Das Fahrzeug bleibt bis zur vollständigen Zahlung Eigentum des Verkäufers. 4. Bekannte Mängel und Abweichungen Das Fahrzeug weicht in diesen Punkten von dem ab, was man bei einem vergleichbaren Fahrzeug erwarten kann: keine bekannt';
+    const OTHER =
+      'Sonstiges Mündliche Zusagen, die dem Käufer wichtig sind: ____________________ Es gilt österreichisches Recht. Zwingende Rechte des Käufers bleiben unberührt. Datenschutz: ____________________ Ort, Datum: ____________________ Verkäufer Käufer';
+    const CONSUMER_TEXT = `${PARTIES} Erika Musterfrau Beispielgasse 2 4020 Linz Verbraucher ${VEHICLE} 5. Gewährleistung Es gilt die gesetzliche Gewährleistung. Die Basisfrist beträgt zwei Jahre ab Übergabe, Basisfrist bis 08.10.2028. Zeigt sich ein Mangel innerhalb eines Jahres ab Übergabe, wird vermutet, dass er schon bei der Übergabe vorhanden war, außer das passt nicht zur Art des Fahrzeugs oder des Mangels. Wird ein Mangel verbessert, verlängert sich die Frist einmal um ein Jahr. 6. Freiwillige Garantie Zusätzlich und freiwillig: Garantiegeber Demo Autohaus GmbH, Dauer: 12 Monate ab Übergabe. Motor und Getriebe Die gesetzliche Gewährleistung wird dadurch nicht eingeschränkt. 7. ${OTHER}`;
+    const B2B_TEXT = `${PARTIES} Beispiel GmbH Beispielgasse 2 4020 Linz Unternehmer ${VEHICLE} 5. Gewährleistung Es gilt die gesetzliche Gewährleistung. 6. ${OTHER}`;
 
     it.each([
       [

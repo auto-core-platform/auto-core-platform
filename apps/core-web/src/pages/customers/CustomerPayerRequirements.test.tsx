@@ -37,6 +37,7 @@ describe('payer requirements of a customer (AUT-4588)', () => {
       expect(mutateAsync).toHaveBeenCalledWith({
         id: 'cust-2',
         data: { requires_order_number: true, requires_approval: false },
+        seen: expect.any(Object),
       }),
     )
     expect(toast.success).toHaveBeenCalledWith(texts.saved)

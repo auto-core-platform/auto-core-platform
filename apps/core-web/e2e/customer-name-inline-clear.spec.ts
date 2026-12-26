@@ -97,7 +97,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole('alert').filter({ hasText: DE_CUSTOMERS.dialog.errors.namesRequired })).toBeVisible();
       await expect(page.getByRole('button', { name: /Erneut/ })).toHaveCount(0);
       await expect(last).toBeFocused();
-      expect(patches).toEqual([{ last_name: 'Neu' }]);
+      expect(patches).toEqual([expect.objectContaining({ last_name: 'Neu' })]);
       await testInfo.attach(`customer-name-4xx-at-field-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

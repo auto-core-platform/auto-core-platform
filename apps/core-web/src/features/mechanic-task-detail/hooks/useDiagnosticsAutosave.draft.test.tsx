@@ -59,7 +59,7 @@ describe('mechanic notes draft (reload and offline)', () => {
     const second = renderNotes('Pads checked')
 
     await waitFor(() => expect(second.result.current.notesValue).toBe('Pads checked. Rear brake line leaks.'))
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID, payload: { mechanicNotes: 'Pads checked. Rear brake line leaks.' } }), { timeout: 3000 })
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID, payload: { mechanicNotes: 'Pads checked. Rear brake line leaks.', expectedMechanicNotes: 'Pads checked' } }), { timeout: 3000 })
     await waitFor(async () => expect(await loadMechanicNoteDraft(draftKey)).toBeNull())
   })
 
@@ -86,16 +86,19 @@ describe('mechanic notes draft (reload and offline)', () => {
     await waitFor(async () => expect(await loadMechanicNoteDraft(draftKey)).toBeNull())
   })
 
-  it('drops a draft typed on notes the server has since changed (another device)', async () => {
+  it('offers a draft typed on notes the server has since changed next to them (AUT-4382)', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ taskId: TASK_ID })
     asMock(mechanicApi.useSaveDiagnostics).mockReturnValue({ mutateAsync })
     await saveMechanicNoteDraft(draftKey, 'Old local text', 'Old server notes')
 
     const { result } = renderNotes('Newer notes from another device')
 
-    await waitFor(async () => expect(await loadMechanicNoteDraft(draftKey)).toBeNull())
-    expect(result.current.notesValue).toBe('Newer notes from another device')
-    expect(mutateAsync).not.toHaveBeenCalled()
+    await waitFor(() => expect(result.current.notesValue).toBe('Old local text'))
+    expect(result.current.notesConflict).toEqual({ base: 'Old server notes', theirs: 'Newer notes from another device' })
+    expect(mutateAsync).not.toHaveBeenCalledWith(
+      expect.objectContaining({ payload: expect.objectContaining({ expectedMechanicNotes: 'Newer notes from another device' }) }),
+    )
+    expect(await loadMechanicNoteDraft(draftKey)).toMatchObject({ text: 'Old local text' })
   })
 
   it('does not restore over text the mechanic typed while the draft was loading', async () => {

@@ -15,6 +15,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { partCostMissing, resolveLaborCostRates } from './stock-prep-cost.js';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
 const DEALER_INVENTORY_ROLES = new Set<VehicleInventoryRole>([
   VehicleInventoryRole.USED,
@@ -222,7 +223,7 @@ export class VehicleLedgerService {
       )
       .add(
         ratedLines.reduce((sum, line) => {
-          const hours = line.actual_hours ?? line.quantity;
+          const hours = line.actual_hours ?? laborLineHours(line);
           return sum.add(hours.mul(line.internal_cost_rate));
         }, new Prisma.Decimal(0)),
       );

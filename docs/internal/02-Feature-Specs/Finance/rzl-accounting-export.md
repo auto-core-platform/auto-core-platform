@@ -147,6 +147,8 @@ These codes are ACP draft labels. S1 uses `Belegkreis` `AR` on sales invoice **a
 
 Reasons: ADR-0023 forbids inferring an exempt, reverse-charge or intra-community treatment from a zero tax amount or from the country. Mapping 0% to codes `01`, `02` or `03` needs an approved treatment decision for the specific case. Until one exists, ACP does not guess a code: the document is left out and reported, never posted wrongly. It is not dropped silently (see "Documents left out of the file"). AUT-368 confirms or changes this decision.
 
+**Confirmed tax case (AUT-3330):** a 0 % line of an invoice with a Steuerfall (`IC_SUPPLY`, `REVERSE_CHARGE`, `EXPORT`, `THIRD_COUNTRY_SERVICE`) is booked, not left out. It uses the revenue account mapped for `tax_case:<CASE>` and the Steuercode configured for that case (`serializerParams.rzl.steuercodes.icSupply/reverseCharge/export/thirdCountryService`, BMD likewise). No value is stored by default; without it the document is blocked with `ACCOUNTING_MAPPING_INCOMPLETE`. Which codes to use is the accountant's decision.
+
 ## Documents left out of the file (AUT-2876)
 
 Documents the profile cannot book however it is configured do not block the run. They are left out of the file and reported with the run:

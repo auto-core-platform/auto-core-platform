@@ -11,6 +11,10 @@ import {
   type LegacyImportEntityType,
 } from './legacy-document-import.logic.js';
 import {
+  loadCorrectedInvoices,
+  type CorrectedInvoiceFileIndex,
+} from './legacy-document-import.corrections.js';
+import {
   planLegacyDocumentRow,
   planLegacyLineRow,
   type LegacyExistingDocument,
@@ -146,11 +150,12 @@ async function buildContext(
   input: ImportDryRunInput,
   entityType: LegacyImportEntityType,
   parsed: ParsedCsv,
+  fileIndex: CorrectedInvoiceFileIndex,
 ): Promise<LegacyPlanContext> {
   const records = parsed.rows.map((row) => rowToRecord(parsed.headers, row));
   const lines = isLegacyLinesMapping(input.mapping);
   const idField = lines ? 'document_external_id' : 'external_id';
-  const [documents, links] = await Promise.all([
+  const [documents, links, correctedInvoices] = await Promise.all([
     loadDocuments(
       prisma,
       input,
@@ -166,12 +171,16 @@ async function buildContext(
           soleLegalEntityId: null,
         })
       : loadLinks(prisma, input, records),
+    lines
+      ? Promise.resolve(new Map<string, Set<string>>())
+      : loadCorrectedInvoices(prisma, input, parsed, fileIndex),
   ]);
   return {
     entityType,
     cutoverDate: input.options.cutover_date,
     documents,
     ...links,
+    correctedInvoices,
     seenExternalIds: new Map(),
     seenLineKeys: new Map(),
   };
@@ -183,8 +192,9 @@ export async function planLegacyDocumentDryRun(
   entityType: LegacyImportEntityType,
   input: ImportDryRunInput,
   parsed: ParsedCsv,
+  fileIndex: CorrectedInvoiceFileIndex,
 ): Promise<DryRunRowResult[]> {
-  const ctx = await buildContext(prisma, input, entityType, parsed);
+  const ctx = await buildContext(prisma, input, entityType, parsed, fileIndex);
   const plan = isLegacyLinesMapping(input.mapping)
     ? planLegacyLineRow
     : planLegacyDocumentRow;

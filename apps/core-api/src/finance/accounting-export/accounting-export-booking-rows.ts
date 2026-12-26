@@ -1,3 +1,4 @@
+import { taxCaseOfSourceCategoryKey } from '../accounting-profile/accounting-profile.types.js';
 import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot-v2.js';
@@ -8,7 +9,11 @@ import type {
   AccountingExportAllocationRules,
   AccountingExportRuleIssue,
 } from './accounting-export-allocation-rules.js';
-import { buildMarginBookingRows } from './accounting-export-margin.js';
+import {
+  isCreditedDownPaymentLine,
+  buildMarginBookingRows,
+  isDownPaymentLine,
+} from './accounting-export-margin.js';
 import { buildTradeInOffsetRows } from './accounting-export-trade-in.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 
@@ -69,6 +74,11 @@ export function passThroughIssue(
         message:
           'The export profile is missing the account for money paid for customers (pass-through account).',
       };
+}
+
+function rowTaxCase(allocation: ResolvedAccountingAllocation) {
+  const taxCase = taxCaseOfSourceCategoryKey(allocation.sourceCategoryKey);
+  return taxCase ? { taxCase } : {};
 }
 
 function buildBookingText(input: {
@@ -218,6 +228,33 @@ export function buildInvoiceRows(
       continue;
     }
 
+    // AUT-3338: the margin VAT of a down payment was booked with its receipt; only its sale is taken back.
+    if (
+      snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME &&
+      isDownPaymentLine(snapshot, item.id)
+    ) {
+      rows.push({
+        documentId: invoice.id,
+        documentKind: 'INVOICE',
+        documentNumber: invoice.invoice_number,
+        documentDate,
+        lineId: item.id,
+        polarity: 'S',
+        net: gross,
+        tax: '0.00',
+        taxRate: '0.00',
+        gross,
+        debtorAccount: allocation.debtorAccount,
+        revenueAccount: allocation.revenueAccount,
+        buKey: null,
+        bookingText: buildBookingText({
+          documentKind: 'INVOICE',
+          documentNumber: invoice.invoice_number,
+        }),
+      });
+      continue;
+    }
+
     if (snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) {
       rows.push(
         ...buildMarginBookingRows({
@@ -258,6 +295,7 @@ export function buildInvoiceRows(
       debtorAccount: allocation.debtorAccount,
       ...contraAccount(allocation, rules),
       buKey: allocation.taxTreatment === 'manual_bu' ? allocation.buKey : null,
+      ...rowTaxCase(allocation),
       bookingText: buildBookingText({
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
@@ -279,81 +317,83 @@ export function buildInvoiceRows(
   ];
 }
 
+function creditLineRows(
+  creditNote: {
+    id: string;
+    number: string;
+    original_invoice?: { snapshot?: unknown } | null;
+  },
+  snapshot: CreditNoteSnapshotV2,
+  item: CreditNoteSnapshotV2['items'][number],
+  rules: AccountingExportAllocationRules,
+): AccountingExportBookingRow[] {
+  const allocation = parseAllocation(item.accounting_allocation);
+  if (!allocation || item.gross === '0.00') {
+    return [];
+  }
+
+  const base = {
+    documentId: creditNote.id,
+    documentKind: 'CREDIT_NOTE' as const,
+    documentNumber: creditNote.number,
+    documentDate: snapshot.date,
+    lineId: item.id,
+    bookingText: buildBookingText({
+      documentKind: 'CREDIT_NOTE',
+      documentNumber: creditNote.number,
+      originalInvoiceNumber: snapshot.original_document.number,
+    }),
+    originalInvoiceNumber: snapshot.original_document.number,
+  };
+  // AUT-3338: taking back a deduction reverses its row only; it carried no margin VAT of its own.
+  const margin = snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
+  if (margin && !isCreditedDownPaymentLine(creditNote, item)) {
+    return buildMarginBookingRows({
+      base,
+      polarity: 'H',
+      gross: item.gross,
+      margin: snapshot.margin,
+      revenueAccount: allocation.revenueAccount,
+      debtorAccount: allocation.debtorAccount,
+      vatAccount: rules.marginScheme.vatAccount,
+      tradeInAccount: rules.marginScheme.tradeInAccount,
+    });
+  }
+
+  const manualBu = !margin && allocation.taxTreatment === 'manual_bu';
+  return [
+    {
+      ...base,
+      polarity: 'H',
+      net: margin ? item.gross : item.net,
+      tax: margin ? '0.00' : item.tax,
+      taxRate: margin ? '0.00' : allocation.taxRate,
+      gross: item.gross,
+      debtorAccount: allocation.debtorAccount,
+      ...contraAccount(allocation, rules),
+      buKey: manualBu ? allocation.buKey : null,
+      ...(margin ? {} : rowTaxCase(allocation)),
+    },
+  ];
+}
+
 export function buildCreditRows(
   creditNote: {
     id: string;
     credit_number: string | null;
     snapshot: unknown;
+    original_invoice?: { snapshot?: unknown } | null;
   },
   rules: AccountingExportAllocationRules,
 ): AccountingExportBookingRow[] {
-  if (
-    !isCreditNoteSnapshotV2(creditNote.snapshot) ||
-    !creditNote.credit_number
-  ) {
+  const { snapshot, credit_number: number } = creditNote;
+  if (!isCreditNoteSnapshotV2(snapshot) || !number) {
     return [];
   }
 
-  const snapshot = creditNote.snapshot;
-  const rows: AccountingExportBookingRow[] = [];
-
-  for (const item of snapshot.items) {
-    const allocation = parseAllocation(item.accounting_allocation);
-    if (!allocation || item.gross === '0.00') {
-      continue;
-    }
-
-    if (snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) {
-      rows.push(
-        ...buildMarginBookingRows({
-          base: {
-            documentId: creditNote.id,
-            documentKind: 'CREDIT_NOTE',
-            documentNumber: creditNote.credit_number,
-            documentDate: snapshot.date,
-            lineId: item.id,
-            bookingText: buildBookingText({
-              documentKind: 'CREDIT_NOTE',
-              documentNumber: creditNote.credit_number,
-              originalInvoiceNumber: snapshot.original_document.number,
-            }),
-            originalInvoiceNumber: snapshot.original_document.number,
-          },
-          polarity: 'H',
-          gross: item.gross,
-          margin: snapshot.margin,
-          revenueAccount: allocation.revenueAccount,
-          debtorAccount: allocation.debtorAccount,
-          vatAccount: rules.marginScheme.vatAccount,
-          tradeInAccount: rules.marginScheme.tradeInAccount,
-        }),
-      );
-      continue;
-    }
-
-    rows.push({
-      documentId: creditNote.id,
-      documentKind: 'CREDIT_NOTE',
-      documentNumber: creditNote.credit_number,
-      documentDate: snapshot.date,
-      lineId: item.id,
-      polarity: 'H',
-      net: item.net,
-      tax: item.tax,
-      taxRate: allocation.taxRate,
-      gross: item.gross,
-      debtorAccount: allocation.debtorAccount,
-      ...contraAccount(allocation, rules),
-      buKey: allocation.taxTreatment === 'manual_bu' ? allocation.buKey : null,
-      bookingText: buildBookingText({
-        documentKind: 'CREDIT_NOTE',
-        documentNumber: creditNote.credit_number,
-        originalInvoiceNumber: snapshot.original_document.number,
-      }),
-      originalInvoiceNumber: snapshot.original_document.number,
-    });
-  }
-
+  const rows = snapshot.items.flatMap((item) =>
+    creditLineRows({ ...creditNote, number }, snapshot, item, rules),
+  );
   return finalizeRows(rows, snapshot);
 }
 

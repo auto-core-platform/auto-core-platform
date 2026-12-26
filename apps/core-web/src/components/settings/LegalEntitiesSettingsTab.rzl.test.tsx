@@ -92,7 +92,7 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     expect(screen.getByLabelText(rzl.firmNumber)).toHaveValue('FN-1')
     expect(screen.getByLabelText(rzl.steuercode20)).toHaveValue('20')
     expect(screen.getByLabelText(rzl.steuercode13)).toHaveValue('')
-    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: '' })).toBeDisabled()
     expect(screen.getByText(rzl.notReleased)).toBeInTheDocument()
     expect(
       screen.getByText(
@@ -321,7 +321,7 @@ describe('LegalEntityAccountingProfileForm (RZL)', () => {
     })
     render(<LegalEntityAccountingProfileForm entity={atEntity} />)
 
-    expect(screen.getByRole('checkbox')).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: '' })).toBeEnabled()
     expect(screen.queryByText(rzl.notReleased)).not.toBeInTheDocument()
     expect(screen.queryByText(/Wird nur vom RZL-CSV-Export|In dieser Umgebung freigegeben/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Für den Export fehlt/)).not.toBeInTheDocument()

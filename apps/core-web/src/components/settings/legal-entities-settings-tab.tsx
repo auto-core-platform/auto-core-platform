@@ -7,6 +7,7 @@ import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { LegalEntityDeactivateDialog } from './legal-entity-deactivate-dialog'
 import { RZL_PROFILE_CODE } from './accounting-export-target-label'
 import { DatevPurchaseTaxSettings } from './datev-purchase-tax-settings'
+import { BookingRowsSetting } from './booking-rows-setting'
 import { DatevSupplyPeriodSetting } from './datev-supply-period-setting'
 import {
   type AccountingMappingRule,
@@ -379,6 +380,14 @@ export function LegalEntityAccountingProfileForm({
           />
         </>
       ) : null}
+
+      <BookingRowsSetting
+        profileCode={form.profileCode}
+        checked={form.bookingRowsPerLine}
+        onChange={(bookingRowsPerLine) =>
+          updateForm((current) => ({ ...current, bookingRowsPerLine }))
+        }
+      />
 
       <RoundingAccountFields
         systemCountry={findAccountingSystem(form.profileCode)?.country}

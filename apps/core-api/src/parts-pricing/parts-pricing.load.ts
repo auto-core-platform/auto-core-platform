@@ -2,7 +2,7 @@ import { CostBearer, Prisma, PriceSource } from '@prisma/client';
 import { toIsoDate } from '../labor/labor-price-group-rate.helpers.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { mostExactPayerRows } from '../invoices/invoice-split.helpers.js';
+import { mostExactPayerRows } from '../invoices/payer/third-party-payer.js';
 import {
   resolvePartsPrice,
   type PriceGroup,

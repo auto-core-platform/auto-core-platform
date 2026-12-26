@@ -109,6 +109,25 @@
     ],
     "note": "AUT-2589: the request field that makes the shift too long."
   },
+  "EMPLOYEE_LABOR_RUNNING": {
+    "en": "{{employeeName}} is working on an order, please stop the labor time first.",
+    "de": "{{employeeName}} arbeitet gerade an einem Auftrag, bitte zuerst die Arbeitszeit stoppen.",
+    "public": true,
+    "params": [
+      "employeeName"
+    ],
+    "note": "AUT-3050: role change away from MECHANIC while labor time is running."
+  },
+  "EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED": {
+    "en": "{{employeeName}} has open orders ({{count}}): hand them over or remove the assignment.",
+    "de": "{{employeeName}} hat offene Aufträge ({{count}}): bitte übergeben oder Zuordnung entfernen.",
+    "public": true,
+    "params": [
+      "employeeName",
+      "count"
+    ],
+    "note": "AUT-3050: role change away from MECHANIC without reassignOpenOrdersTo."
+  },
   "EMPLOYEE_CLOCKED_IN": {
     "en": "{{employeeName}} is clocked in, please clock out first.",
     "de": "{{employeeName}} ist eingestempelt, bitte zuerst ausstempeln.",
@@ -117,6 +136,21 @@
       "employeeName"
     ],
     "note": "Employee delete conflicts (AUT-1399): name and number of blocking records."
+  },
+  "EMPLOYEE_HANDOVER_MECHANIC_NOT_AT_SITE": {
+    "en": "This mechanic does not work at the {{siteName}} site.",
+    "de": "Dieser Mechaniker arbeitet nicht am Standort {{siteName}}.",
+    "public": true,
+    "params": [
+      "siteName"
+    ],
+    "note": "AUT-3044: handover of open orders on deactivation; same site rule as the workshop board."
+  },
+  "EMPLOYEE_HANDOVER_SITES_CHANGED": {
+    "en": "The open orders have changed. Please deactivate again.",
+    "de": "Die offenen Aufträge haben sich geändert. Bitte erneut deaktivieren.",
+    "public": true,
+    "note": "AUT-3044: the per-site handover does not cover every site of the open orders."
   },
   "EMPLOYEE_HAS_HR_RECORDS": {
     "en": "{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.",

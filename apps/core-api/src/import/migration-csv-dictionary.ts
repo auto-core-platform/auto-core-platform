@@ -191,6 +191,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('internal_cost', false),
       col('category_name', false),
       col('is_active', false),
+      { ...col('fixed_price_net', false), omittable: true },
     ],
   },
   'labor_standard_times.csv': {
@@ -450,6 +451,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('summary_text', false),
       col('pdf_asset_name', false),
       col('legal_hold', true),
+      { ...col('corrected_doc_no', false), omittable: true },
     ],
   },
   'legacy_document_lines.csv': {

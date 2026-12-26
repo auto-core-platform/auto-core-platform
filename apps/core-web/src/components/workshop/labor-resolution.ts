@@ -79,8 +79,22 @@ export function needsLaborTimeChoice(draft: StagedLaborTime | null): boolean {
   return !!draft?.timeCandidates && draft.standardAw == null
 }
 
+type LaborPriceResult = { hourlyRate: number; fixedPriceNet?: number | null }
+
+/** AUT-4352: a fixed price wins over the hourly rate; 0 is free of charge. */
+export function stagedLaborPrice({ hourlyRate, fixedPriceNet }: LaborPriceResult) {
+  const isFixedPrice = fixedPriceNet != null
+  return { unitPrice: isFixedPrice ? fixedPriceNet : hourlyRate, isFixedPrice }
+}
+
+/** Quantity of a staged labor line: a fixed price is billed once, else the hours. */
+export function stagedLaborQtyText(result: { standardHours: number | null; fixedPriceNet?: number | null }): string {
+  return laborQtyText(result.fixedPriceNet != null ? 1 : result.standardHours)
+}
+
 export interface ResolvableLaborDraft extends StagedLaborTime {
   unitPrice: number
+  isFixedPrice?: boolean
   hint?: LaborResolvedHint | null
 }
 
@@ -91,7 +105,7 @@ export function applyResolvedLabor<T extends ResolvableLaborDraft>(
 ): T {
   return {
     ...draft,
-    unitPrice: resolved.hourlyRate,
+    ...stagedLaborPrice(resolved),
     ...stagedLaborTime(resolved),
     hint: laborResolvedHint(resolved),
   }
@@ -121,7 +135,10 @@ export function laborStandardHours(item: {
   laborOperationId?: string | null
   standardAw?: number | null
   qty: number
+  isFixedPrice?: boolean
 }): number | null {
   if (item.standardAw == null) return null
+  // A fixed-price line stores the hours of one unit.
+  if (item.isFixedPrice) return item.standardAw * item.qty
   return item.laborOperationId ? item.standardAw : item.qty
 }

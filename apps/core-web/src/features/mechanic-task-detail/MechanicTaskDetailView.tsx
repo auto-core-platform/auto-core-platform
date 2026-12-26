@@ -9,6 +9,7 @@ import type { MechanicTaskDetail } from "@/api/mechanic";
 import { DiagnosticsSection } from "./components/DiagnosticsSection";
 import { LaborItemsCard } from "./components/LaborItemsCard";
 import { MediaSection } from "./components/MediaSection";
+import { NotesConflictDialog } from "./components/NotesConflictDialog";
 import { PartsSection } from "./components/PartsSection";
 import { TaskCompleteDialog } from "./components/ChecklistCompleteTaskDialog";
 import { hasInspectionChecklist } from "./completion-gate";
@@ -187,6 +188,12 @@ export function MechanicTaskDetailView({
         submitFindingPending={submitFinding.submitFindingPending}
         sentFinding={submitFinding.sentFinding}
         onSubmitFinding={() => void submitFinding.submitFinding()}
+      />
+
+      <NotesConflictDialog
+        conflict={diagnostics.notesConflict}
+        mine={diagnostics.notesValue}
+        onResolve={diagnostics.resolveConflict}
       />
 
       <LaborItemsCard laborItems={laborItems} />

@@ -76,11 +76,12 @@ export function workshopLineQuantityText(
 export function formatCheckInTimestamp(
   iso: string,
   documentLocale: DisplayLanguage,
+  timeZone = 'Europe/Vienna',
 ): string {
   return new Intl.DateTimeFormat(documentLocale === 'de' ? 'de-AT' : 'en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: 'UTC',
+    timeZone,
   }).format(new Date(iso));
 }
 

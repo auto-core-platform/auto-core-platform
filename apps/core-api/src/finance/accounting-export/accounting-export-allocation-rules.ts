@@ -2,6 +2,7 @@ import { isRzlProfileCode } from '../accounting-profile/accounting-profile.codes
 import {
   DEFAULT_DATEV_PURCHASE_TAX_KEYS,
   parseAccountingProfileSerializerParams,
+  STEUERCODE_KEY_BY_TAX_CASE,
   parseMarginSchemeSerializerParams,
   parseRoundingSerializerParams,
   resolveDatevPurchaseTaxKeys,
@@ -18,7 +19,11 @@ import { isBmdProfileCode } from '../accounting-profile/bmd-profile.codes.js';
 import { isBmdSafeText } from '../accounting-profile/bmd-text-rules.js';
 import { isRzlSafeText } from '../accounting-profile/rzl-text-rules.js';
 import type { AccountingExportBlockerCode } from './accounting-export.types.js';
-import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
+import {
+  TAX_CASE_CATEGORY_LABELS,
+  taxCaseOfSourceCategoryKey,
+  type ResolvedAccountingAllocation,
+} from '../accounting-profile/accounting-profile.types.js';
 import { BMD_STEUERCODE_KEY_BY_TAX_RATE } from './bmd-format.constants.js';
 import { RZL_STEUERCODE_KEY_BY_TAX_RATE } from './rzl-format.constants.js';
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
@@ -86,7 +91,11 @@ export type AccountingExportAllocationRules = {
   datevPurchaseTaxKeys?: Record<keyof DatevPurchaseTaxKeys, string | null>;
   /** DATEV expense account for third-country (Drittland) incoming bills (AUT-2885). */
   thirdCountryExpenseAccount?: string | null;
-  taxRateIssue(taxRate: string): AccountingExportRuleIssue | null;
+  /** `sourceCategoryKey` of the allocation names the tax case of a tax-free line (AUT-3330). */
+  taxRateIssue(
+    taxRate: string,
+    sourceCategoryKey?: string,
+  ): AccountingExportRuleIssue | null;
   /** Whether the profile can book the input tax of an incoming bill at this rate (DATEV: 19/7/0 %; RZL: configured Steuercode). */
   purchaseTaxRateSupported(taxRate: string): boolean;
   /** Whether the profile's file can carry this booking-row text (document number, booking text). */
@@ -204,8 +213,17 @@ function buildAtStandardVatRules(
       const key = profile.steuercodeKeyByRate.get(Number(taxRate).toFixed(2));
       return Boolean(key && steuercodes[key]?.trim());
     },
-    taxRateIssue(taxRate) {
+    taxRateIssue(taxRate, sourceCategoryKey) {
       const normalized = Number(taxRate).toFixed(2);
+      const taxCase = taxCaseOfSourceCategoryKey(sourceCategoryKey ?? '');
+      if (taxCase) {
+        return steuercodes[STEUERCODE_KEY_BY_TAX_CASE[taxCase]]?.trim()
+          ? null
+          : {
+              code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+              message: `The ${name} Steuercode for ${TAX_CASE_CATEGORY_LABELS[taxCase]} is not configured.`,
+            };
+      }
       if (normalized === '0.00') {
         return {
           code: 'UNSUPPORTED_EXPORT_TAX_MODE',

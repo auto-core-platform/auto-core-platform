@@ -13,12 +13,27 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import { storedSaleSerialized, type VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { carLineWithExtras } from './vehicle-sale-lines'
+import type { VehicleSaleContractFacts } from './vehicle-sale-contract-form'
 import { scheduleWhenDatesValid } from '@/components/ui/date-guard'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
 type CreateSale = ReturnType<typeof useCreateVehicleSale>['mutateAsync']
 type UpdateSale = ReturnType<typeof useUpdateVehicleSale>['mutateAsync']
+
+function pickContractFacts(facts: VehicleSaleDraftFacts): VehicleSaleContractFacts {
+  return {
+    known_defects: facts.known_defects,
+    shortening_reason: facts.shortening_reason,
+    warranty_excluded: facts.warranty_excluded,
+    eu_warranty_notice_shown: facts.eu_warranty_notice_shown,
+    previous_owner_count: facts.previous_owner_count,
+    handover_items: facts.handover_items,
+    payment_method_note: facts.payment_method_note,
+    payment_terms_note: facts.payment_terms_note,
+    oral_promises: facts.oral_promises,
+  }
+}
 
 /** Creates the sale on its first save and updates it afterwards. Returns the id of a sale it created. */
 async function saveSaleFacts(
@@ -43,6 +58,7 @@ async function saveSaleFacts(
       gewaehrleistung_note: saleFacts.gewaehrleistung_note,
       garantie_months: saleFacts.garantie_months,
       garantie_terms: saleFacts.garantie_terms,
+      ...pickContractFacts(saleFacts),
     })
     return created.id
   }
@@ -68,6 +84,7 @@ async function saveSaleFacts(
       gewaehrleistung_note: saleFacts.gewaehrleistung_note,
       garantie_months: saleFacts.garantie_months,
       garantie_terms: saleFacts.garantie_terms,
+      ...pickContractFacts(saleFacts),
     },
   })
   return null

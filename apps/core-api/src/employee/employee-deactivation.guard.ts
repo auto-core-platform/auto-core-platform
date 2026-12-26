@@ -1,9 +1,61 @@
 import { ConflictException } from '@nestjs/common';
-import { AttendanceEventType } from '@prisma/client';
+import { AttendanceEventType, EmployeeRole } from '@prisma/client';
 import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { OPEN_ORDER_STATUSES } from './employee-handover.js';
 
 export const EMPLOYEE_CLOCKED_IN_CODE = 'EMPLOYEE_CLOCKED_IN';
+export const EMPLOYEE_LABOR_RUNNING_CODE = 'EMPLOYEE_LABOR_RUNNING';
+export const EMPLOYEE_OPEN_ORDERS_DECISION_CODE =
+  'EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED';
+
+export function leavesMechanicRole(
+  from: EmployeeRole,
+  to: EmployeeRole | undefined,
+): boolean {
+  return from === EmployeeRole.MECHANIC && !!to && to !== from;
+}
+
+/**
+ * AUT-3050: leaving the mechanic role takes the person off the board. Running labor time
+ * must be stopped first, and open orders need the same decision as on deactivation
+ * (one mechanic, one per site, or `null` to clear the assignment).
+ */
+export async function assertCanLeaveMechanicRole(
+  prisma: PrismaService,
+  tenantId: string,
+  employee: { id: string; name: string },
+  hasHandoverDecision: boolean,
+): Promise<void> {
+  const [openLabor, openOrders] = await Promise.all([
+    prisma.laborEntry.count({
+      where: { tenant_id: tenantId, employee_id: employee.id, ended_at: null },
+    }),
+    // site-scope-exempt: orders of every site and without a site count
+    prisma.workshopOrder.count({
+      where: {
+        tenant_id: tenantId,
+        mechanic_id: employee.id,
+        status: { in: [...OPEN_ORDER_STATUSES] },
+      },
+    }),
+  ]);
+  if (openLabor > 0) {
+    throw new ConflictException({
+      code: EMPLOYEE_LABOR_RUNNING_CODE,
+      message: 'Arbeitszeit läuft, bitte zuerst stoppen',
+      employeeName: employee.name,
+    });
+  }
+  if (openOrders > 0 && !hasHandoverDecision) {
+    throw new ConflictException({
+      code: EMPLOYEE_OPEN_ORDERS_DECISION_CODE,
+      message: 'Offene Aufträge: bitte übergeben oder Zuordnung entfernen',
+      employeeName: employee.name,
+      count: String(openOrders),
+    });
+  }
+}
 
 /**
  * AUT-2590: an employee can only be deactivated once the shift is over

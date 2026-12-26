@@ -32,7 +32,9 @@
       "statusInactive": "Inaktiv",
       "statusAll": "Alle",
       "role": "Rolle",
-      "roleAll": "Alle Rollen"
+      "roleAll": "Alle Rollen",
+      "site": "Standort",
+      "siteAll": "Alle Standorte"
     },
     "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
@@ -48,6 +50,7 @@
     "columns": {
       "name": "Name",
       "role": "Rolle",
+      "site": "Standort",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
       "sortOrder": "Position im Planer",
@@ -61,6 +64,7 @@
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
+      "site": "Standort",
       "sortOrder": "Position im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
@@ -163,6 +167,9 @@
       "loading": "Aufträge werden geladen …",
       "loadFailed": "Offene Aufträge konnten nicht geladen werden.",
       "handover": "Aufträge übergeben an",
+      "handoverSite": "Übergeben an – {{site}} ({{count}})",
+      "noSite": "Ohne Standort",
+      "noSiteMechanic": "Kein Mechaniker an diesem Standort.",
       "unassign": "Zuordnung entfernen",
       "confirm": "Deaktivieren",
       "lockLogin": "Zugang von {{email}} auch sperren",
@@ -177,6 +184,10 @@
         "INTAKE": "Annahme",
         "IN_PROGRESS": "In Arbeit"
       }
+    },
+    "roleChangeDialog": {
+      "title": "{{name}}: Rolle ändern?",
+      "confirm": "Rolle ändern"
     },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
@@ -576,6 +587,20 @@
       "rejectReasonPlaceholder": "z. B. Besetzung Werkstatt",
       "palette": "Urlaubsantrag",
       "sectionLabel": "Urlaubsfreigabe",
+      "away": "Gleichzeitig weg: {{names}}",
+      "alsoRequested": "Ebenfalls beantragt: {{names}}",
+      "nobodyAway": "Sonst niemand weg",
+      "absencesFailed": "Abwesenheiten nicht geladen",
+      "orders_one": "{{count}} geplanter Auftrag",
+      "orders_other": "{{count}} geplante Aufträge",
+      "noOrders": "Keine Aufträge geplant",
+      "ordersHere_one": "{{count}} geplanter Auftrag an diesem Standort",
+      "ordersHere_other": "{{count}} geplante Aufträge an diesem Standort",
+      "noOrdersHere": "Keine Aufträge an diesem Standort",
+      "ordersFailed": "Aufträge nicht geladen",
+      "restAfter": "Rest danach: {{amount}}",
+      "restFailed": "Rest nicht geladen",
+      "showInCalendar": "{{period}} im Teamkalender zeigen",
       "reserved": "Vorgemerkt: {{amount}}"
     },
     "dashboard": {

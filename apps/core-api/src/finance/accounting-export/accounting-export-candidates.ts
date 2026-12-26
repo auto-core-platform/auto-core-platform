@@ -1,3 +1,10 @@
+import {
+  loadDownPaymentBookings,
+  loadDownPaymentInvoices,
+  type CreditShare,
+  type DownPaymentBookings,
+  rowsForReceipt,
+} from './accounting-export-down-payments.js';
 import { orderItemsBySnapshot } from '../../sales/helpers/invoice-item-snapshot-order.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
 import {
@@ -26,6 +33,7 @@ import type { ResolvedAccountingAllocation } from '../accounting-profile/account
 import { readSnapshotDocumentFacts as documentFacts } from './accounting-export-document-facts.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import {
+  isCreditedDownPaymentLine,
   invoiceLineGrosses,
   marginDocumentIssue,
   marginLineIssue,
@@ -230,7 +238,7 @@ function lineRateIssues(
   const issues = isPassThroughAllocation(allocation)
     ? [passThroughIssue(rules)]
     : [
-        rules.taxRateIssue(allocation.taxRate),
+        rules.taxRateIssue(allocation.taxRate, allocation.sourceCategoryKey),
         rules.allocationIssue?.(allocation) ?? null,
       ];
   return issues.filter((issue) => issue !== null);
@@ -391,6 +399,7 @@ export function collectBlockersForCreditNote(
     id: string;
     credit_number: string | null;
     snapshot: unknown;
+    original_invoice?: { snapshot?: unknown } | null;
   },
   rules: AccountingExportAllocationRules,
 ): AccountingExportBlocker[] {
@@ -417,7 +426,9 @@ export function collectBlockersForCreditNote(
     notSupportedMessage:
       'Margin-scheme credits are not supported by the active export profile.',
     margin: snapshot.margin,
-    lineGrosses: snapshot.items.map((line) => line.gross),
+    lineGrosses: snapshot.items
+      .filter((line) => !isCreditedDownPaymentLine(creditNote, line))
+      .map((line) => line.gross),
     tradeInAccount: rules.marginScheme.tradeInAccount,
   });
   if (marginIssue) {
@@ -488,6 +499,13 @@ export function collectBlockersForCreditNote(
   }
 
   return blockers;
+}
+
+/** The gross a down payment invoice asked for, as its frozen snapshot states it. */
+function invoiceGross(invoice: { snapshot: unknown }): Prisma.Decimal {
+  return new Prisma.Decimal(
+    (invoice.snapshot as { total_gross: string }).total_gross,
+  );
 }
 
 function addSignedMoney(
@@ -755,6 +773,14 @@ type ExportCreditNote = {
   reversal_number: string | null;
   reversal_date: Date | null;
   reversal_snapshot: unknown;
+  original_invoice_id: string;
+  total_gross: Prisma.Decimal;
+  original_invoice?: { snapshot?: unknown } | null;
+};
+
+const NOTHING_BOOKED: CreditShare = {
+  taken: new Prisma.Decimal(0),
+  restored: new Prisma.Decimal(0),
 };
 
 function buildCreditCandidate(
@@ -798,16 +824,38 @@ function buildCreditNoteCandidates(
   dateFrom: Date,
   dateTo: Date,
   rules: AccountingExportAllocationRules,
+  /** AUT-3338: by credit note of a down payment, the part that is booked. */
+  downPaymentShares: Map<string, CreditShare> = new Map(),
 ): AccountingExportCandidate[] {
   const { gte, lt } = buildExportDocumentDateFilter(dateFrom, dateTo);
   const inPeriod = (date: Date) => date >= gte && date < lt;
   return creditNotes.flatMap((creditNote) => {
-    const candidate = buildCreditCandidate(creditNote, rules);
+    const share = downPaymentShares.get(creditNote.id);
+    const full = buildCreditCandidate(creditNote, rules);
+    const booked = (amount: Prisma.Decimal | undefined, sign: 1 | -1) =>
+      amount
+        ? {
+            ...full,
+            grossTotal: amount.mul(sign).toFixed(2),
+            bookedGross: amount.mul(sign).toFixed(2),
+            rows: rowsForReceipt(full.rows, creditNote.total_gross, amount),
+          }
+        : full;
     const { reversal_date: reversalDate } = creditNote;
     return [
-      ...(inPeriod(creditNote.date) ? [candidate] : []),
-      ...(reversalDate && inPeriod(reversalDate)
-        ? [toReversalCandidate(candidate, creditNote, reversalDate)]
+      // A down payment credit that books nothing is left out of the file.
+      ...(inPeriod(creditNote.date) && !share?.taken.isZero()
+        ? [booked(share?.taken, -1)]
+        : []),
+      ...(reversalDate && inPeriod(reversalDate) && !share?.restored.isZero()
+        ? [
+            toReversalCandidate(
+              booked(share?.restored, -1),
+              creditNote,
+              reversalDate,
+              share?.restored,
+            ),
+          ]
         : []),
     ];
   });
@@ -817,6 +865,7 @@ function toReversalCandidate(
   credit: AccountingExportCandidate,
   creditNote: ExportCreditNote,
   reversalDate: Date,
+  restored?: Prisma.Decimal,
 ): AccountingExportCandidate {
   const id = `${creditNote.id}${REVERSAL_SUFFIX}`;
   const number = creditNote.reversal_number!;
@@ -831,6 +880,9 @@ function toReversalCandidate(
     snapshotHash: computeSnapshotHash(creditNote.reversal_snapshot),
     // The credit note counts negative, so its counter document shows the same amount positive.
     ...documentFacts(creditNote.snapshot, 1),
+    ...(restored
+      ? { grossTotal: restored.toFixed(2), bookedGross: restored.toFixed(2) }
+      : {}),
     rows: credit.rows.map((row) => ({
       ...row,
       documentId: id,
@@ -884,6 +936,8 @@ export async function loadAccountingExportCandidates(
         status: {
           in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
         },
+        // AUT-3338: a down payment invoice is booked with its receipt, not with its date.
+        down_payment: null,
       },
       include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
       orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
@@ -897,7 +951,15 @@ export async function loadAccountingExportCandidates(
           { status: 'REVERSED', reversal_date: dateFilter },
         ],
       },
-      include: { items: true },
+      include: {
+        items: true,
+        original_invoice: {
+          select: {
+            snapshot: true,
+            down_payment: { select: { id: true } },
+          },
+        },
+      },
       orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
     }),
     prisma.inventoryTransaction.findMany({
@@ -970,44 +1032,107 @@ export async function loadAccountingExportCandidates(
     ),
   ]);
 
-  const invoiceCandidates = invoices
-    .map(orderItemsBySnapshot)
-    .map((invoice) => {
-      const blockers = collectBlockersForInvoice(invoice, rules);
-      const documentDate = invoice.date.toISOString().slice(0, 10);
-      const rows =
-        blockers.length > 0
-          ? []
-          : buildInvoiceRows(invoice, documentDate, rules);
+  const toCandidate = (
+    invoice: Parameters<typeof collectBlockersForInvoice>[0] &
+      Parameters<typeof buildInvoiceRows>[0],
+    documentDate: string,
+    /** A down payment is taxed when the money arrives, not on its supply date. */
+    taxDay?: string,
+  ): AccountingExportCandidate => {
+    const blockers = collectBlockersForInvoice(invoice, rules);
+    const rows =
+      blockers.length > 0 ? [] : buildInvoiceRows(invoice, documentDate, rules);
 
-      return withDocumentRounding(
-        withRowAmountBlocker(
-          withRowTextBlocker(
-            {
-              id: invoice.id,
-              kind: 'INVOICE' as const,
-              number: invoice.invoice_number,
-              date: documentDate,
-              siteId: invoice.site_id ?? '',
-              snapshotHash: computeSnapshotHash(invoice.snapshot),
-              rows: withSupplyPeriod(rows, invoice.snapshot),
-              blockers,
-              ...documentFacts(invoice.snapshot, 1),
-            },
-            rules,
-          ),
-          rules,
-        ),
+    return withRowAmountBlocker(
+      withRowTextBlocker(
+        {
+          id: invoice.id,
+          kind: 'INVOICE' as const,
+          number: invoice.invoice_number,
+          date: documentDate,
+          siteId: invoice.site_id ?? '',
+          snapshotHash: computeSnapshotHash(invoice.snapshot),
+          rows: withSupplyPeriod(rows, invoice.snapshot, taxDay),
+          blockers,
+          ...documentFacts(invoice.snapshot, 1),
+        },
+        rules,
+      ),
+      rules,
+    );
+  };
+
+  /** AUT-3338: one entry per invoice and receipt day, so each month gets its own money. */
+  const buildDownPaymentCandidates = async (
+    receipts: DownPaymentBookings['receipts'],
+  ): Promise<AccountingExportCandidate[]> => {
+    const [from, to] = [dateFrom, dateTo].map((day) =>
+      day.toISOString().slice(0, 10),
+    );
+    const inPeriod = receipts.filter(
+      (receipt) => receipt.day >= from && receipt.day <= to,
+    );
+    const loaded = await loadDownPaymentInvoices(prisma, tenantId, [
+      ...new Set(inPeriod.map((receipt) => receipt.invoiceId)),
+    ]);
+    const byId = new Map(loaded.map((invoice) => [invoice.id, invoice]));
+    return inPeriod.flatMap(({ invoiceId, day, amount }) => {
+      const invoice = byId.get(invoiceId);
+      if (!invoice) return [];
+      const full = withDocumentRounding(
+        toCandidate(invoice, day, day),
         invoice.snapshot,
         rules,
       );
+      return [
+        {
+          ...full,
+          part: day,
+          snapshotHash: computeSnapshotHash({
+            invoice: full.snapshotHash,
+            received: amount.toFixed(2),
+          }),
+          grossTotal: amount.toFixed(2),
+          bookedGross: amount.toFixed(2),
+          rows: rowsForReceipt(full.rows, invoiceGross(invoice), amount),
+        },
+      ];
     });
+  };
 
+  const bookings = await loadDownPaymentBookings(
+    prisma,
+    tenantId,
+    legalEntityId,
+  );
+  const downPaymentCandidates = await buildDownPaymentCandidates(
+    bookings.receipts,
+  );
+
+  const invoiceCandidates = invoices
+    .map(orderItemsBySnapshot)
+    .map((invoice) =>
+      withDocumentRounding(
+        toCandidate(invoice, invoice.date.toISOString().slice(0, 10)),
+        invoice.snapshot,
+        rules,
+      ),
+    );
+
+  const creditShares = new Map(
+    creditNotes
+      .filter((note) => note.original_invoice?.down_payment)
+      .map((note) => [
+        note.id,
+        bookings.credits.get(note.id) ?? NOTHING_BOOKED,
+      ]),
+  );
   const creditCandidates = buildCreditNoteCandidates(
     creditNotes,
     dateFrom,
     dateTo,
     rules,
+    creditShares,
   );
 
   // Acknowledged overlap re-exports the full period. Do not drop adjustments
@@ -1071,6 +1196,7 @@ export async function loadAccountingExportCandidates(
 
   return [
     ...invoiceCandidates,
+    ...downPaymentCandidates,
     ...creditCandidates,
     ...writeOffCandidates,
     ...[
@@ -1132,6 +1258,8 @@ export function buildManifestDocuments(
     date: candidate.date,
     siteId: candidate.siteId,
     snapshotHash: candidate.snapshotHash,
+    ...(candidate.part ? { part: candidate.part } : {}),
+    ...(candidate.bookedGross ? { bookedGross: candidate.bookedGross } : {}),
     // A margin line books two rows, so its line id appears once in the manifest.
     lineIds: [...new Set(candidate.rows.map((row) => row.lineId))],
   }));

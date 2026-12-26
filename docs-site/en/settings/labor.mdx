@@ -51,6 +51,10 @@ Load individual AW codes and fitments through [Data import](/en/settings/data-im
 When you add a labor operation to an order with a vehicle and customer, the line uses the fitment time for that vehicle's make, model and year, and the hourly rate of the customer's active price group. Otherwise the operation's own time and rate apply. A short hint shows when a fitment time or price group was used. Existing lines are never repriced.
 </Accordion>
 
+## Fixed price per labor operation
+
+An operation can have a **Fixed net price**; `0` means free of charge, empty means time × hourly rate. Estimate, order and invoice use the fixed price and say so on the line. The time still counts for planning and key figures. A price group changes a fixed price only with **Price group overrides fixed price** (then time × group rate, if a time is stored). **Change hourly rate** leaves fixed prices alone and says how many.
+
 ## Price groups
 
 **Price groups** → **Add** opens **Add price group**. Fields **Code**, **Name**, **Hourly rate (€)**, **Active**. **Save** (toast **Price group saved**). **Edit price group** changes the same fields. Clearing **Active** marks the group **Inactive**; there is no delete. Empty: **No price groups**.

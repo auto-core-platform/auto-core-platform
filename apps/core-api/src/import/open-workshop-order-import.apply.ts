@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
-import { resolveOrderPayer } from '../workshop/workshop-order-payer.js';
+import { resolveOrderPayer } from '../invoices/payer/order-payer.js';
 import {
+  ImportEntityType,
   ImportRowAction,
   WorkshopOrderPurpose,
   type Prisma,
@@ -63,22 +64,61 @@ export function orderNotes(payload: OpenOrderPayload): string {
   ].join('\n');
 }
 
-/** One live order per vehicle, with the message of the preview: it names the order, and says when it has no lines. */
-async function assertVehicleFree(
+/** The orders of the vehicle this job has written itself: both orders of a file are taken over. */
+async function ordersOfThisJob(
   tx: Prisma.TransactionClient,
-  tenantId: string,
+  ctx: OpenOrderApplyContext,
+  siteId: string,
+  vehicleId: string,
+): Promise<string[]> {
+  const orders = await tx.workshopOrder.findMany({
+    where: { tenant_id: ctx.tenantId, site_id: siteId, vehicle_id: vehicleId },
+    select: { id: true },
+  });
+  const own = await tx.externalIdMapping.findMany({
+    where: {
+      tenant_id: ctx.tenantId,
+      entity_type: ImportEntityType.OPEN_WORKSHOP_ORDER,
+      first_seen_import_job_id: ctx.job.id,
+      entity_id: { in: orders.map((order) => order.id) },
+    },
+    select: { entity_id: true },
+  });
+  return own.map((mapping) => mapping.entity_id);
+}
+
+/**
+ * AUT-4395: a second open order is fine when the preview named the first one. One that was opened in ACP since
+ * still stops the row, so the same job is not entered twice unnoticed. The message is the one of the preview.
+ */
+async function assertNoUnseenOrder(
+  tx: Prisma.TransactionClient,
+  ctx: OpenOrderApplyContext,
   payload: OpenOrderPayload,
 ): Promise<void> {
+  const { tenantId } = ctx;
   const { site_id: siteId, vehicle_id: vehicleId } = payload;
+  const confirmed = [
+    ...(payload.accepted_order_ids ?? []),
+    ...(await ordersOfThisJob(tx, ctx, siteId, vehicleId)),
+  ];
   try {
     if (payload.kind === 'SCHEDULED') {
       await assertNoLiveOrderOnDays(tx, tenantId, siteId, {
         vehicleId,
         scheduledStartAt: payload.planned_start_at ?? undefined,
         scheduledEndAt: payload.planned_end_at ?? undefined,
+        confirmedOpenOrderIds: confirmed,
       });
     } else {
-      await assertNoLiveOrderForVehicle(tx, tenantId, siteId, vehicleId, true);
+      await assertNoLiveOrderForVehicle(
+        tx,
+        tenantId,
+        siteId,
+        vehicleId,
+        true,
+        confirmed,
+      );
     }
   } catch (error) {
     if (!(error instanceof ConflictException)) throw error;
@@ -99,9 +139,10 @@ async function assertVehicleFree(
 /** The checks of a new order, repeated because the data can have changed since the preview. */
 async function assertOrderAllowed(
   tx: Prisma.TransactionClient,
-  tenantId: string,
+  ctx: OpenOrderApplyContext,
   payload: OpenOrderPayload,
 ): Promise<void> {
+  const { tenantId } = ctx;
   const { site_id: siteId } = payload;
   await lockSitesAndAssertActive(tx, tenantId, [siteId]);
   const customer = await tx.customer.findFirst({
@@ -115,7 +156,7 @@ async function assertOrderAllowed(
     targetEntityType: 'WorkshopOrder',
     targetEntityId: customer.id,
   });
-  await assertVehicleFree(tx, tenantId, payload);
+  await assertNoUnseenOrder(tx, ctx, payload);
 }
 
 /** Keeps the vehicle record at the highest reading; an old order never sets it back. */
@@ -190,7 +231,7 @@ async function applyOpenOrder(
 ): Promise<void> {
   const { tenantId } = ctx;
   const { site_id: siteId } = payload;
-  await assertOrderAllowed(tx, tenantId, payload);
+  await assertOrderAllowed(tx, ctx, payload);
   const billToCustomerId = await importedPayer(tx, tenantId, payload);
   // AUT-4624: the payer that will be billed, also one taken from the vehicle or the customer.
   await checkPayerBlock({

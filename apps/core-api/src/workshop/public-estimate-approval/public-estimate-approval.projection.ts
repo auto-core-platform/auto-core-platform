@@ -95,6 +95,8 @@ export type PublicEstimateView = {
     unit_price: string;
     /** AUT-4354: absent without a discount and for customers who do not get it shown. */
     discount_percent?: string;
+    /** AUT-4352: absent unless the line is a fixed price. */
+    is_fixed_price?: boolean;
     tax_rate: string;
     net: string;
     tax: string;
@@ -211,6 +213,7 @@ export function projectPublicEstimate(
       description: line.description,
       quantity: line.quantity,
       ...publicLinePrice(line, snapshot.hide_parts_discount),
+      ...(line.is_fixed_price ? { is_fixed_price: true } : {}),
       tax_rate: line.tax_rate,
       net: line.net,
       tax: line.tax,

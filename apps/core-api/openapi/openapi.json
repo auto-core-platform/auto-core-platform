@@ -7435,6 +7435,74 @@
         ]
       }
     },
+    "/api/invoices/{id}/tax-case": {
+      "get": {
+        "operationId": "InvoicesController_getTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      },
+      "put": {
+        "operationId": "InvoicesController_setTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInvoiceTaxCaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/{id}/regenerate": {
       "patch": {
         "operationId": "InvoicesController_regenerate",
@@ -8335,6 +8403,84 @@
         "summary": "List committed domain events (OWNER/ADMIN)",
         "tags": [
           "Agent domain events"
+        ]
+      }
+    },
+    "/api/down-payments": {
+      "get": {
+        "operationId": "DownPaymentsController_list",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleSaleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshopOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownPaymentListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "DownPayments"
+        ]
+      },
+      "post": {
+        "operationId": "DownPaymentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDownPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "DownPayments"
         ]
       }
     },
@@ -10456,6 +10602,129 @@
         ]
       }
     },
+    "/api/finance/dunning/notices": {
+      "get": {
+        "operationId": "DunningNoticeStatusController_history",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoiceId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
+    "/api/finance/dunning/notices/{id}/send": {
+      "post": {
+        "operationId": "DunningNoticeStatusController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendDunningNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
+    "/api/finance/dunning/notices/{id}/cancel": {
+      "post": {
+        "operationId": "DunningNoticeStatusController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDunningNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -11332,6 +11601,46 @@
         ]
       }
     },
+    "/api/finance/recapitulative-statement": {
+      "get": {
+        "operationId": "RecapitulativeStatementController_list",
+        "parameters": [
+          {
+            "name": "fromMonth",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2027-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "toMonth",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2027-03",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapitulativeStatementDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/accounting-exports/preview": {
       "post": {
         "operationId": "AccountingExportController_preview",
@@ -12112,6 +12421,15 @@
             }
           },
           {
+            "name": "noDueDate",
+            "required": false,
+            "in": "query",
+            "description": "Only receivables without a due date (no credits, payments or settled items)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -12239,6 +12557,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "noDueDate",
+            "required": false,
+            "in": "query",
+            "description": "Only receivables without a due date (no credits, payments or settled items)",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -12420,6 +12747,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "noDueDate",
+            "required": false,
+            "in": "query",
+            "description": "Only receivables without a due date (no credits, payments or settled items)",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -17849,6 +18185,46 @@
         ]
       }
     },
+    "/api/workshop/estimates/quote-target": {
+      "get": {
+        "operationId": "WorkshopEstimateController_quoteTarget",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateQuoteTargetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/estimates": {
       "post": {
         "operationId": "WorkshopEstimateController_create",
@@ -22841,6 +23217,74 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/tax-case": {
+      "get": {
+        "operationId": "VehicleSaleController_getTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleSaleController_setTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInvoiceTaxCaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -42365,6 +42809,79 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/{registerId}/data-export": {
+      "get": {
+        "operationId": "CashRegisterController_downloadRegisterExport",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "required": true,
+            "in": "query",
+            "description": "The data log (DEP), or the receipt contents with line texts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "log",
+                "receipts"
+              ]
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-03-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: data log or receipt contents of a period, for an auditor (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers/{registerId}/receipts/{receiptId}/printed": {
       "post": {
         "operationId": "CashRegisterController_markRegisterReceiptPrinted",
@@ -53696,6 +54213,26 @@
       "RzlSteuercodesDto": {
         "type": "object",
         "properties": {
+          "icSupply": {
+            "type": "string",
+            "description": "Steuercode for intra-community supply (1 to 4 digits).",
+            "nullable": true
+          },
+          "reverseCharge": {
+            "type": "string",
+            "description": "Steuercode for reverse charge (1 to 4 digits).",
+            "nullable": true
+          },
+          "export": {
+            "type": "string",
+            "description": "Steuercode for export to a third country (1 to 4 digits).",
+            "nullable": true
+          },
+          "thirdCountryService": {
+            "type": "string",
+            "description": "Steuercode for service to a third-country business (1 to 4 digits).",
+            "nullable": true
+          },
           "vat20": {
             "type": "string",
             "nullable": true,
@@ -53738,6 +54275,26 @@
       "BmdSteuercodesDto": {
         "type": "object",
         "properties": {
+          "icSupply": {
+            "type": "string",
+            "description": "Steuercode for intra-community supply (1 to 4 digits).",
+            "nullable": true
+          },
+          "reverseCharge": {
+            "type": "string",
+            "description": "Steuercode for reverse charge (1 to 4 digits).",
+            "nullable": true
+          },
+          "export": {
+            "type": "string",
+            "description": "Steuercode for export to a third country (1 to 4 digits).",
+            "nullable": true
+          },
+          "thirdCountryService": {
+            "type": "string",
+            "description": "Steuercode for service to a third-country business (1 to 4 digits).",
+            "nullable": true
+          },
           "vat20": {
             "type": "string",
             "nullable": true,
@@ -53910,6 +54467,11 @@
             "type": "string",
             "nullable": true,
             "description": "Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits."
+          },
+          "bookingRowsPerLine": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Export one booking row per document line instead of one per account and tax code (AUT-2904). Off by default."
           },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
@@ -57396,6 +57958,16 @@
           "MARGIN_SCHEME"
         ]
       },
+      "InvoiceTaxCase": {
+        "type": "string",
+        "enum": [
+          "DOMESTIC",
+          "IC_SUPPLY",
+          "REVERSE_CHARGE",
+          "EXPORT",
+          "THIRD_COUNTRY_SERVICE"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -57698,6 +58270,13 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/InvoiceTaxMode"
+              }
+            ]
+          },
+          "tax_case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
               }
             ]
           },
@@ -58161,6 +58740,13 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/InvoiceTaxMode"
+              }
+            ]
+          },
+          "tax_case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
               }
             ]
           },
@@ -58649,6 +59235,13 @@
               }
             ]
           },
+          "tax_case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
           "global_discount_type": {
             "nullable": true,
             "allOf": [
@@ -58765,6 +59358,138 @@
             }
           }
         }
+      },
+      "TaxCaseOptionDto": {
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "missing": {
+            "description": "Unmet conditions",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "taxCase",
+          "missing"
+        ]
+      },
+      "InvoiceTaxCaseViewDto": {
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "suggestion": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCaseOptionDto"
+            }
+          },
+          "sellerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "viesResult": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "VALID",
+              "INVALID"
+            ]
+          },
+          "viesCheckedOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "viesMissingConfirmed": {
+            "type": "boolean"
+          },
+          "proofPresent": {
+            "type": "boolean"
+          },
+          "draftUpdatedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Invoice drafts only: the version of the draft after this read or save."
+          }
+        },
+        "required": [
+          "taxCase",
+          "suggestion",
+          "options",
+          "sellerVatId",
+          "customerVatId",
+          "viesResult",
+          "viesCheckedOn",
+          "viesMissingConfirmed",
+          "proofPresent",
+          "draftUpdatedAt"
+        ]
+      },
+      "SetInvoiceTaxCaseDto": {
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "viesResult": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "INVALID"
+            ],
+            "nullable": true
+          },
+          "viesCheckedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "viesMissingConfirmed": {
+            "type": "boolean"
+          },
+          "proofPresent": {
+            "type": "boolean"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Invoice drafts only: `updatedAt` of the edited draft. A newer draft is refused with 409 INVOICE_DRAFT_VERSION_STALE."
+          }
+        },
+        "required": [
+          "taxCase"
+        ]
       },
       "ConfirmRecallBillingDto": {
         "type": "object",
@@ -59342,6 +60067,96 @@
           "meta"
         ]
       },
+      "DownPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "net": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PAID",
+              "CANCELLED",
+              "DEDUCTED"
+            ]
+          },
+          "deductedOnNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "number",
+          "date",
+          "net",
+          "tax",
+          "gross",
+          "status",
+          "deductedOnNumber"
+        ]
+      },
+      "DownPaymentListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DownPaymentDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CreateDownPaymentDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleSaleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Gross amount. Without amount and percent the held reservation deposit of a vehicle sale is taken over."
+          },
+          "percent": {
+            "type": "number",
+            "description": "Share of the order total in percent."
+          }
+        }
+      },
       "CreateCustomerDto": {
         "type": "object",
         "properties": {
@@ -59578,6 +60393,7 @@
               "loaner_booking",
               "customer_note",
               "task",
+              "dunning_notice",
               "audit"
             ]
           },
@@ -60335,6 +61151,11 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },
@@ -60366,6 +61187,11 @@
             "minimum": 0,
             "maximum": 9999999999.99,
             "description": "Credit limit, gross; null removes it."
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },
@@ -63042,6 +63868,140 @@
           "dropped"
         ]
       },
+      "DunningNoticeRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "noticeNumber": {
+            "type": "string",
+            "description": "MA-YYYY-NNNN."
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number"
+          },
+          "noticeDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "newDeadline": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "retainUntil": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "outstandingTotal": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string",
+            "nullable": true
+          },
+          "total": {
+            "type": "string",
+            "description": "Outstanding plus fee."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningNoticePositionDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "SENT",
+              "CANCELLED"
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "sentChannel": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "POST",
+              "IN_PERSON",
+              "EXTERNAL_EMAIL",
+              "ACP_EMAIL"
+            ]
+          },
+          "cancelledAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "noticeNumber",
+          "customerId",
+          "level",
+          "noticeDate",
+          "newDeadline",
+          "retainUntil",
+          "language",
+          "outstandingTotal",
+          "fee",
+          "total",
+          "positions",
+          "status",
+          "sentAt",
+          "sentChannel",
+          "cancelledAt",
+          "cancelReason"
+        ]
+      },
+      "SendDunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "POST",
+              "IN_PERSON",
+              "EXTERNAL_EMAIL",
+              "ACP_EMAIL"
+            ]
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "CancelDunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "ReceivableBucket": {
         "type": "string",
         "enum": [
@@ -63760,6 +64720,54 @@
           "entryCount",
           "totals",
           "sites"
+        ]
+      },
+      "RecapitulativeStatementRowDto": {
+        "type": "object",
+        "properties": {
+          "sellerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerVatId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SUPPLY",
+              "SERVICE"
+            ],
+            "description": "Kind: supply of goods (L) or service (S)"
+          },
+          "netAmount": {
+            "type": "string",
+            "description": "Net amount in EUR, two decimals"
+          }
+        },
+        "required": [
+          "sellerVatId",
+          "customerVatId",
+          "customerName",
+          "kind",
+          "netAmount"
+        ]
+      },
+      "RecapitulativeStatementDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecapitulativeStatementRowDto"
+            }
+          }
+        },
+        "required": [
+          "rows"
         ]
       },
       "PreviewAccountingExportDto": {
@@ -65324,7 +66332,8 @@
           },
           "due_date": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Earliest open instalment, else the due date of the item"
           },
           "currency": {
             "type": "string"
@@ -65476,6 +66485,10 @@
           },
           "aging": {
             "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
+          },
+          "no_due_date_count": {
+            "type": "number",
+            "description": "Receivables without a due date for customer, legal entity and search"
           }
         },
         "required": [
@@ -65487,7 +66500,8 @@
           "total",
           "items",
           "totals",
-          "aging"
+          "aging",
+          "no_due_date_count"
         ]
       },
       "LegacyOpenItemCustomerTotalDto": {
@@ -65558,6 +66572,10 @@
           },
           "aging": {
             "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
+          },
+          "no_due_date_count": {
+            "type": "number",
+            "description": "Receivables without a due date for customer, legal entity and search"
           }
         },
         "required": [
@@ -65569,7 +66587,8 @@
           "page_size",
           "total",
           "totals",
-          "aging"
+          "aging",
+          "no_due_date_count"
         ]
       },
       "LegacyOpenItemCustomerOptionDto": {
@@ -65727,6 +66746,9 @@
               "AMOUNT_EXACT",
               "INVOICE_NO_IN_REFERENCE",
               "CONTRACT_NO_IN_REFERENCE",
+              "INVOICE_NO_AMBIGUOUS",
+              "PLATE_IN_REFERENCE",
+              "ORDER_NO_IN_REFERENCE",
               "IBAN_SEEN_BEFORE",
               "NAME_SIMILAR",
               "IBAN_MATCHES_VENDOR",
@@ -70703,6 +71725,13 @@
               }
             ]
           },
+          "active_orders": {
+            "description": "All live orders of the vehicle, `active_order` first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+            }
+          },
           "last_visit": {
             "nullable": true,
             "type": "object",
@@ -70720,6 +71749,7 @@
           "year",
           "customer",
           "active_order",
+          "active_orders",
           "last_visit"
         ]
       },
@@ -70985,6 +72015,13 @@
               }
             ]
           },
+          "active_orders": {
+            "description": "All live orders of the vehicle, `active_order` first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+            }
+          },
           "last_visit": {
             "nullable": true,
             "type": "object",
@@ -71001,6 +72038,7 @@
           "model",
           "year",
           "active_order",
+          "active_orders",
           "last_visit"
         ]
       },
@@ -71985,6 +73023,14 @@
             "type": "boolean",
             "description": "Intake only: create a new order and leave the scheduled appointments of the vehicle untouched."
           },
+          "confirmedOpenOrderIds": {
+            "description": "Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "allowPastStart": {
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
@@ -72377,6 +73423,10 @@
           "standardAw": {
             "type": "number",
             "nullable": true
+          },
+          "isFixedPrice": {
+            "type": "boolean",
+            "description": "LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit."
           },
           "standardTimeSource": {
             "type": "string",
@@ -74528,6 +75578,11 @@
       "UpdateWorkshopTaskDto": {
         "type": "object",
         "properties": {
+          "expectedMechanicNotes": {
+            "type": "string",
+            "nullable": true,
+            "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
+          },
           "costBearer": {
             "type": "string",
             "enum": [
@@ -74810,6 +75865,10 @@
           "laborOperationId": {
             "type": "string",
             "format": "uuid"
+          },
+          "isFixedPrice": {
+            "type": "boolean",
+            "description": "LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it."
           },
           "catalogItemId": {
             "type": "string",
@@ -75728,6 +76787,10 @@
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
           },
+          "estimateCreated": {
+            "type": "boolean",
+            "description": "False when the open order already had an estimate, which is returned unchanged (AUT-2843)."
+          },
           "warnings": {
             "type": "array",
             "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
@@ -75748,7 +76811,34 @@
           "versionId",
           "version",
           "reused",
+          "estimateCreated",
           "warnings"
+        ]
+      },
+      "WorkshopEstimateQuoteTargetResponseDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "NEW_ORDER",
+              "OPEN_ORDER",
+              "EXISTING_ESTIMATE",
+              "ORDER_CONFLICT"
+            ],
+            "description": "NEW_ORDER: a new intake order is created. OPEN_ORDER: a new estimate on the open order. EXISTING_ESTIMATE: the estimate of the open order is opened, nothing is created. ORDER_CONFLICT: the live order cannot be reused (409)."
+          },
+          "orderNumber": {
+            "type": "string",
+            "description": "Number of the live order."
+          },
+          "estimateNumber": {
+            "type": "string",
+            "description": "Set for EXISTING_ESTIMATE."
+          }
+        },
+        "required": [
+          "target"
         ]
       },
       "CustomerBlockOverrideDto": {
@@ -81858,6 +82948,49 @@
       "CreateVehicleSaleDto": {
         "type": "object",
         "properties": {
+          "known_defects": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "shortening_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "warranty_excluded": {
+            "type": "boolean",
+            "description": "Only for a business buyer."
+          },
+          "eu_warranty_notice_shown": {
+            "type": "boolean"
+          },
+          "previous_owner_count": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "handover_items": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "payment_method_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "payment_terms_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "oral_promises": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
           "vehicle_id": {
             "type": "string"
           },
@@ -81914,6 +83047,49 @@
       "PatchVehicleSaleDto": {
         "type": "object",
         "properties": {
+          "known_defects": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "shortening_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "warranty_excluded": {
+            "type": "boolean",
+            "description": "Only for a business buyer."
+          },
+          "eu_warranty_notice_shown": {
+            "type": "boolean"
+          },
+          "previous_owner_count": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "handover_items": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "payment_method_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "payment_terms_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "oral_promises": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
           "customer_id": {
             "type": "string"
           },
@@ -84440,6 +85616,14 @@
           "createSeparate": {
             "type": "boolean",
             "description": "Intake only: create a new order and leave the scheduled appointments of the vehicle untouched."
+          },
+          "confirmedOpenOrderIds": {
+            "description": "Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -85966,6 +87150,10 @@
           "qty": {
             "type": "number"
           },
+          "plannedHours": {
+            "type": "number",
+            "description": "Planned hours of a labor line (AUT-4352)."
+          },
           "partExecutionStatus": {
             "type": "string",
             "enum": [
@@ -86266,6 +87454,11 @@
             "type": "string",
             "nullable": true,
             "description": "Free-text mechanic diagnostic notes saved to the task."
+          },
+          "expectedMechanicNotes": {
+            "type": "string",
+            "nullable": true,
+            "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
           },
           "voiceNoteDraftId": {
             "type": "string",
@@ -88854,7 +90047,9 @@
               "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
               "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
               "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
-              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED"
+              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED",
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED",
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED"
             ]
           },
           "paidOutAmount": {
@@ -88971,6 +90166,10 @@
           },
           "hourlyRate": {
             "type": "number"
+          },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Fixed price of the operation; absent without one"
           },
           "categoryName": {
             "type": "string",
@@ -89091,6 +90290,14 @@
             "type": "object",
             "nullable": true
           },
+          "fixedPriceNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null = no fixed price, 0 = free of charge"
+          },
+          "fixedPriceFollowsPriceGroup": {
+            "type": "boolean"
+          },
           "categoryId": {
             "type": "object",
             "format": "uuid",
@@ -89129,6 +90336,8 @@
           "description",
           "standardAw",
           "hourlyRate",
+          "fixedPriceNet",
+          "fixedPriceFollowsPriceGroup",
           "isActive",
           "fitments",
           "createdAt",
@@ -89238,6 +90447,10 @@
           "hourlyRate": {
             "type": "number"
           },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Fixed price that applies to this customer; absent when time x rate applies"
+          },
           "timeSource": {
             "type": "string",
             "enum": [
@@ -89330,6 +90543,15 @@
             "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
             "nullable": true
           },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Net fixed price of the operation instead of time x rate; 0 = free of charge, null = no fixed price",
+            "nullable": true
+          },
+          "fixedPriceFollowsPriceGroup": {
+            "type": "boolean",
+            "description": "A customer with an active price group pays time x group rate instead of the fixed price; default false"
+          },
           "categoryId": {
             "type": "string",
             "description": "Category ID",
@@ -89393,6 +90615,10 @@
             "type": "number",
             "description": "Operations whose rate differs from the new rate"
           },
+          "skippedFixedPriceCount": {
+            "type": "number",
+            "description": "Matched operations with a fixed price; they are left alone"
+          },
           "applied": {
             "type": "boolean",
             "description": "False for a preview"
@@ -89401,6 +90627,7 @@
         "required": [
           "count",
           "changedCount",
+          "skippedFixedPriceCount",
           "applied"
         ]
       },
@@ -89429,6 +90656,15 @@
             "type": "number",
             "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
             "nullable": true
+          },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Net fixed price of the operation instead of time x rate; 0 = free of charge, null = no fixed price",
+            "nullable": true
+          },
+          "fixedPriceFollowsPriceGroup": {
+            "type": "boolean",
+            "description": "A customer with an active price group pays time x group rate instead of the fixed price; default false"
           },
           "categoryId": {
             "type": "string",
@@ -91161,6 +92397,10 @@
           },
           "hourlyRate": {
             "type": "number"
+          },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Fixed price of the operation; absent without one"
           },
           "categoryName": {
             "type": "string",
@@ -93586,6 +94826,22 @@
           "next_cursor"
         ]
       },
+      "LegacyDocumentLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_no": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_no"
+        ]
+      },
       "LegacyDocumentVatBucketDto": {
         "type": "object",
         "properties": {
@@ -93818,6 +95074,26 @@
           "legal_hold": {
             "type": "boolean"
           },
+          "corrected_doc_no": {
+            "type": "string",
+            "nullable": true,
+            "description": "Number of the invoice a credit memo corrects, as imported"
+          },
+          "corrected_document": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+              }
+            ]
+          },
+          "credited_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+            }
+          },
           "bill_to_customer_id": {
             "type": "string",
             "nullable": true,
@@ -93874,6 +95150,9 @@
           "summary_text",
           "has_pdf",
           "legal_hold",
+          "corrected_doc_no",
+          "corrected_document",
+          "credited_by",
           "bill_to_customer_id",
           "due_date",
           "source_system",
@@ -94978,6 +96257,16 @@
           "sortOrder": {
             "type": "number"
           },
+          "homeSiteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Site of the work schedule version in force today (else the first upcoming one). Null without a site and for a colleague without employee.details.read."
+          },
+          "homeSiteName": {
+            "type": "string",
+            "nullable": true
+          },
           "userId": {
             "type": "object",
             "format": "uuid",
@@ -95158,12 +96447,43 @@
               "INTAKE",
               "IN_PROGRESS"
             ]
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "orderNumber",
-          "status"
+          "status",
+          "siteId"
+        ]
+      },
+      "EmployeeHandoverSiteDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mechanicIds": {
+            "description": "Active mechanics who work at this site today.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "siteId",
+          "name",
+          "mechanicIds"
         ]
       },
       "EmployeeOpenOrdersResponseDto": {
@@ -95177,11 +96497,19 @@
             "items": {
               "$ref": "#/components/schemas/EmployeeOpenOrderDto"
             }
+          },
+          "sites": {
+            "description": "Sites of the open orders; orders without a site add none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeHandoverSiteDto"
+            }
           }
         },
         "required": [
           "count",
-          "orders"
+          "orders",
+          "sites"
         ]
       },
       "CreateEmployeeDto": {
@@ -95210,6 +96538,11 @@
             "nullable": true,
             "description": "Link this employee to a User account by User.id (Postgres UUID). Required for mechanics so resolveMechanic() can identify them from the session."
           },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Home site of the initial work schedule; the caller must be a member of it. Without it: the active site."
+          },
           "motherLanguageCode": {
             "type": "string",
             "description": "Preferred source language for this employee voice notes (BCP-47).",
@@ -95236,6 +96569,27 @@
           "role"
         ]
       },
+      "EmployeeSiteHandoverDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Site of the orders, or null for orders without a site."
+          },
+          "mechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Mechanic for these orders, or null to leave them unassigned."
+          }
+        },
+        "required": [
+          "siteId",
+          "mechanicId"
+        ]
+      },
       "UpdateEmployeeDto": {
         "type": "object",
         "properties": {
@@ -95256,7 +96610,14 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
+            "description": "Only with isActive=false or a role change away from MECHANIC: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment. Required for such a role change while open orders exist."
+          },
+          "reassignOpenOrdersBySite": {
+            "description": "Only with isActive=false or a role change away from MECHANIC, instead of reassignOpenOrdersTo: one mechanic per site of the open orders.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeSiteHandoverDto"
+            }
           },
           "restoreOrderIds": {
             "description": "Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId.",
@@ -95271,6 +96632,13 @@
             "format": "uuid",
             "nullable": true,
             "description": "Mechanic the orders were handed to on deactivation (null: they were left unassigned)."
+          },
+          "restoreFromBySite": {
+            "description": "Undo of reassignOpenOrdersBySite, instead of restoreFromMechanicId: the same entries.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeSiteHandoverDto"
+            }
           },
           "sortOrder": {
             "type": "number",
@@ -106248,6 +107616,100 @@
           "idempotencyKey"
         ]
       },
+      "AnnualReceiptDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "MISSING",
+              "PENDING",
+              "FAILED",
+              "OK"
+            ],
+            "description": "The receipt and its FinanzOnline check."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "From 15 January until the check is positive."
+          }
+        },
+        "required": [
+          "year",
+          "check",
+          "overdue"
+        ]
+      },
+      "RegisterDutiesDto": {
+        "type": "object",
+        "properties": {
+          "annualReceipt": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnnualReceiptDto"
+              }
+            ]
+          },
+          "missingMonths": {
+            "example": [
+              "2026-03"
+            ],
+            "description": "Past months without a monthly receipt.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "receiptFailure": {
+            "type": "string",
+            "enum": [
+              "PROVIDER",
+              "REJECTED",
+              "OUTAGE",
+              "WAITING",
+              "NO_CLOSE",
+              "MISMATCH"
+            ],
+            "nullable": true
+          },
+          "receiptFailedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "exportFailure": {
+            "type": "string",
+            "enum": [
+              "PROVIDER",
+              "REJECTED",
+              "OUTAGE",
+              "WAITING",
+              "NO_CLOSE",
+              "MISMATCH"
+            ],
+            "nullable": true
+          },
+          "exportFailedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "annualReceipt",
+          "missingMonths",
+          "receiptFailure",
+          "receiptFailedAt",
+          "exportFailure",
+          "exportFailedAt"
+        ]
+      },
       "CashRegisterDto": {
         "type": "object",
         "properties": {
@@ -106293,6 +107755,14 @@
             ],
             "nullable": true,
             "description": "Austria: FinanzOnline check of the start receipt; null before it exists."
+          },
+          "duties": {
+            "description": "Austria: period receipts and archive of a register in use.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RegisterDutiesDto"
+              }
+            ]
           }
         },
         "required": [

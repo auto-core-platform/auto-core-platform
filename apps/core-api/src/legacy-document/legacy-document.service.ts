@@ -20,6 +20,7 @@ import type {
   ListLegacyDocumentsQueryDto,
   SetLegacyDocumentHoldDto,
 } from './legacy-document.dto.js';
+import { loadLegacyCorrectionLinks } from './legacy-document-links.js';
 import { toLegacyDetail, toLegacySummary } from './legacy-document.mapper.js';
 
 const DEFAULT_LIMIT = 50;
@@ -124,7 +125,10 @@ export class LegacyDocumentService {
     if (!row) {
       throw new NotFoundException('Legacy document not found');
     }
-    return toLegacyDetail(row, row.lines);
+    return {
+      ...toLegacyDetail(row, row.lines),
+      ...(await loadLegacyCorrectionLinks(this.prisma, row)),
+    };
   }
 
   async getPdf(id: string): Promise<StreamableFile> {

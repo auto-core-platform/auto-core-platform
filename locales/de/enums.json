@@ -1,4 +1,11 @@
 {
+  "dunningSendChannel": {
+    "generic": "Unbekannt",
+    "POST": "Post",
+    "IN_PERSON": "Persönlich",
+    "EXTERNAL_EMAIL": "E-Mail (extern)",
+    "ACP_EMAIL": "E-Mail aus ACP"
+  },
   "status": {
     "SIGNATURE_PREPARING": "Vorbereitung",
     "SIGNATURE_SENT": "Zur Unterschrift gesendet",
@@ -313,6 +320,7 @@
       "description": "Beschreibung",
       "standard_aw": "Vorgabezeit (Std.)",
       "hourly_rate": "Stundensatz",
+      "fixed_price_net": "Festpreis netto",
       "internal_cost": "Interner Kostensatz",
       "category_name": "Kategorie",
       "fitment_make": "Marke",

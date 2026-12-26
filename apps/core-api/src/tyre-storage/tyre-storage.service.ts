@@ -102,6 +102,7 @@ import type {
   TyreStorageSettingsResponseDto,
 } from './dto/tyre-set.dto.js';
 import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dto.js';
+import { siteDayDate } from '../common/i18n/vienna-date-time.js';
 
 type LocationEventType =
   | 'CHECK_IN'
@@ -578,7 +579,7 @@ export class TyreStorageService {
           : {
               ...setData,
               number,
-              ...(dto.locationId ? { stored_since: now } : {}),
+              ...(dto.locationId ? { stored_since: siteDayDate(now) } : {}),
             },
       });
       if (measured) {

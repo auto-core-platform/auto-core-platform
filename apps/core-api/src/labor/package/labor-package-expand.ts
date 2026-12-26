@@ -18,6 +18,7 @@ export type PackageItemSource = {
     code: string;
     description: string;
     hourly_rate: Prisma.Decimal;
+    fixed_price_net?: Prisma.Decimal | null;
     internal_cost: Prisma.Decimal | null;
     category_id: string | null;
   } | null;
@@ -51,21 +52,28 @@ function firstSet<T>(fallback: T, ...values: Array<T | null | undefined>): T {
 
 function laborLine(item: PackageItemSource, base: Base): PackageLineData {
   const op = item.labor_operation;
+  // AUT-4352: a price on the package item wins; else the operation's fixed price is billed once.
+  const fixedPrice =
+    item.unit_price === null && op ? (op.fixed_price_net ?? null) : null;
   const rate = firstSet(
     new Prisma.Decimal(0),
     item.unit_price,
+    fixedPrice,
     op?.hourly_rate,
   );
   return {
     type: WorkshopLineItemType.LABOR,
     item_no: firstSet('LABOR', op?.code),
     description: firstSet(base.packageName, item.description, op?.description),
-    quantity: item.quantity,
+    quantity: fixedPrice === null ? item.quantity : new Prisma.Decimal(1),
+    ...(fixedPrice === null
+      ? {}
+      : { is_fixed_price: true, standard_aw: item.quantity }),
     unit_price: rate,
     external_operation_code: op?.code ?? null,
     labor_operation_id: op?.id ?? null,
     labor_category_id: op?.category_id ?? null,
-    hourly_rate_snapshot: rate,
+    hourly_rate_snapshot: fixedPrice === null ? rate : null,
     internal_cost_rate: op?.internal_cost ?? null,
     package_version_id: base.packageVersionId,
     package_group_id: base.packageGroupId,
@@ -147,7 +155,7 @@ export function expandPackageItems(
           ...(line.type === WorkshopLineItemType.PART
             ? { price_source: PriceSource.PACKAGE }
             : {}),
-          ...(line.type === WorkshopLineItemType.LABOR
+          ...(line.type === WorkshopLineItemType.LABOR && !line.is_fixed_price
             ? { hourly_rate_snapshot: unitPrices[index] }
             : {}),
         },

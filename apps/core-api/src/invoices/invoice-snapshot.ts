@@ -29,6 +29,8 @@ export type InvoiceSnapshot = {
   rounding_amount?: string;
   /** AUT-4354: the customer sees net unit prices only; e-invoice data keeps price and discount. */
   hide_parts_discount?: true;
+  /** AUT-3330: mandatory wording of a tax-free or not taxable document. */
+  tax_case?: { legal_text: string };
   notes: string | null;
   tax_mode?: InvoiceTaxMode;
 
@@ -57,12 +59,17 @@ export type InvoiceSnapshot = {
 
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
   payer_reference?: InvoicePayerReference;
+  /** AUT-4423 */
+  order_number?: string;
+  mileage?: number;
+  first_registration_date?: string;
 
   /** AUT-3583: trade-in car taken as part payment, printed below the total. */
   in_kind_offset?: { description: string; amount: string };
 
   /** AUT-4444: money already received as deposit, printed below the total. */
   deposit_paid?: { amount: string; received_on: string };
+  down_payment?: true;
 
   items: Array<{
     description: string;
@@ -73,6 +80,10 @@ export type InvoiceSnapshot = {
     line_discount_value: string | null;
     line_total: string | null;
     revenue_group_name: string | null;
+    /** AUT-4352: the line is a fixed price; absent otherwise. */
+    is_fixed_price?: boolean;
+    unit?: string;
+    part_number?: string;
   }>;
 
   snapshot_created_at: string;
@@ -191,6 +202,7 @@ export const buildInvoiceSnapshot = (
       line_discount_value: optionalDecimalToString(item.line_discount_value),
       line_total: optionalDecimalToString(item.line_total),
       revenue_group_name: item.revenue_group_name ?? null,
+      ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
     })),
 
     snapshot_created_at: new Date().toISOString(),

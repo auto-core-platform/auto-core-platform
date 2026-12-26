@@ -7,6 +7,7 @@ import type { InvoicePreviewService } from '../invoices/invoice-preview.service.
 import type { WarrantyPayerOptionsService } from '../invoices/warranty-payer-options.service.js';
 import type { OrderCostBearerSummaryService } from '../invoices/order-cost-bearer-summary.service.js';
 import type { InvoicesService } from '../invoices/invoices.service.js';
+import type { InvoiceTaxCaseService } from '../invoices/tax-case/invoice-tax-case.service.js';
 import type { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
 import type { WarrantyClaimService } from './warranty-claim.service.js';
@@ -61,6 +62,7 @@ describe('WarrantyClaimController', () => {
       {} as unknown as OrderCostBearerSummaryService,
       {} as unknown as WarrantyPayerOptionsService,
       {} as unknown as EInvoiceArchiveReader,
+      {} as unknown as InvoiceTaxCaseService,
     );
     const warrantyHeaders = Reflect.getMetadata(
       HEADERS_METADATA,

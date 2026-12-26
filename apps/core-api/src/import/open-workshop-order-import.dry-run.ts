@@ -164,7 +164,12 @@ async function loadLiveOrders(
     );
     for (const { id, vehicle_id: vehicleId, ...order } of orders) {
       const list = live.get(vehicleId) ?? [];
-      list.push({ ...order, from_file: false, empty_import: empty.has(id) });
+      list.push({
+        id,
+        ...order,
+        from_file: false,
+        empty_import: empty.has(id),
+      });
       live.set(vehicleId, list);
     }
   }

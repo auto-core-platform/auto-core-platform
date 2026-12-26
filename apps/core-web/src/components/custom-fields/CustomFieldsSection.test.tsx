@@ -87,7 +87,7 @@ describe('CustomFieldsSection', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     await waitFor(() => {
-      expect(onSaveField).toHaveBeenCalledWith('flottennummer', 'FL-99')
+      expect(onSaveField.mock.calls.at(-1)?.slice(0, 2)).toEqual(['flottennummer', 'FL-99'])
     })
   })
 
@@ -115,7 +115,7 @@ describe('CustomFieldsSection', () => {
     const input = screen.getByRole('textbox', { name: 'Leasing-Ende' })
     expect(input).toHaveValue('01.06.2026')
     fireEvent.change(input, { target: { value: '31.12.2027' } })
-    await waitFor(() => expect(onSaveField).toHaveBeenCalledWith('leasing_ende', '2027-12-31'))
+    await waitFor(() => expect(onSaveField.mock.calls.at(-1)?.slice(0, 2)).toEqual(['leasing_ende', '2027-12-31']))
   })
 
   it('marks an invalid DATE as field error and does not save it', () => {
@@ -140,7 +140,7 @@ describe('CustomFieldsSection', () => {
     renderSection({ values: { leasing_ende: '2026-06-01' }, onSaveField })
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Leasing-Ende' }), { target: { value: '' } })
-    await waitFor(() => expect(onSaveField).toHaveBeenCalledWith('leasing_ende', null))
+    await waitFor(() => expect(onSaveField.mock.calls.at(-1)?.slice(0, 2)).toEqual(['leasing_ende', null]))
   })
 
   it('renders nothing for ACCOUNTING although the flag is ON (AUT-2748)', () => {
@@ -175,7 +175,7 @@ describe('CustomFieldsSection', () => {
     ['1 200', 1200],
   ])('saves "%s" in a NUMBER field as %d', async (typed, expected) => {
     const { onSaveField } = await editNumber(undefined, typed)
-    await waitFor(() => expect(onSaveField).toHaveBeenCalledWith('laenge', expected))
+    await waitFor(() => expect(onSaveField.mock.calls.at(-1)?.slice(0, 2)).toEqual(['laenge', expected]))
   })
 
   it('refuses text in a NUMBER field with the field name and an example', async () => {
@@ -199,7 +199,7 @@ describe('CustomFieldsSection', () => {
 
   it('clears a NUMBER field by saving null', async () => {
     const { onSaveField } = await editNumber(12.5, ' ')
-    await waitFor(() => expect(onSaveField).toHaveBeenCalledWith('laenge', null))
+    await waitFor(() => expect(onSaveField.mock.calls.at(-1)?.slice(0, 2)).toEqual(['laenge', null]))
   })
 
   it('shows a stored NUMBER in German format and edits it without grouping', async () => {

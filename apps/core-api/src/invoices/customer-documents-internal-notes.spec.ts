@@ -130,6 +130,8 @@ async function invoiceRowCreatedFromOrder(
     show_parts_discount: null,
     non_revenue_total: new Prisma.Decimal(0),
     fully_credited_at: null,
+    tax_case: 'DOMESTIC' as const,
+    tax_case_evidence: null,
     supply_date_from: null,
     supply_date_to: null,
     currency: 'EUR',

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useDecommissionCashRegister, useSetUpCashRegister, type CashRegisterRecord } from '@/api/cash-registers'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +19,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { getErrorMessage } from '@/lib/error-utils'
+import { RegisterDutyWarnings } from './register-duty-warnings'
+import { RegisterExportDialog } from './register-export-dialog'
 import { RegisterReceiptsDialog } from './register-receipts-dialog'
 
 type Props = { siteId: string; register: CashRegisterRecord; userVerified: boolean }
@@ -93,19 +97,24 @@ export function AustrianRegisterActions(props: Props) {
   const { t } = useTranslation('settings')
   const { siteId, register } = props
   const pending = register.state === 'PENDING_SETUP'
+  const canManage = can(useAccess(), 'cash_register.manage')
   return (
     <div className="space-y-2">
+      {register.duties ? <RegisterDutyWarnings duties={register.duties} /> : null}
       {pending && register.startCheck ? (
         <p role="status" className="text-sm text-destructive">
           {t(`cashRegisters.startCheck.${register.startCheck === 'FAILED' ? 'failed' : 'pending'}`)}
         </p>
       ) : null}
       <div className="flex flex-wrap items-start gap-2 max-sm:flex-col max-sm:items-stretch">
-        {pending ? <SetUpButton {...props} /> : null}
+        {canManage && pending ? <SetUpButton {...props} /> : null}
         {register.startCheck ? (
           <RegisterReceiptsDialog siteId={siteId} registerId={register.id} registerName={register.name} />
         ) : null}
-        {register.state !== 'DECOMMISSIONED' ? <DecommissionButton {...props} /> : null}
+        {register.serialNumber ? (
+          <RegisterExportDialog siteId={siteId} registerId={register.id} registerName={register.name} />
+        ) : null}
+        {canManage && register.state !== 'DECOMMISSIONED' ? <DecommissionButton {...props} /> : null}
       </div>
     </div>
   )

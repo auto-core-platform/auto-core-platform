@@ -9,12 +9,12 @@ import { useSalesOrder } from "@/api/sales-orders"
 import { InvoiceFinalizeDialog } from "@/components/sales/InvoiceFinalizeDialog"
 import { InvoiceLineItemsTable } from "@/components/sales/InvoiceLineItemsTable"
 import { InvoicePartSearchDialog } from "@/components/sales/InvoicePartSearchDialog"
+import { DownPaymentsCard } from "@/components/down-payments/DownPaymentsCard"
 import { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { useDocumentTitle } from "@/hooks/useDocumentTitle"
 import { ensureNamespaceLoaded } from "@/lib/i18n"
 import { formatInvoiceNumber } from "@/lib/format/display"
 import { isSalesOrderFinalizeBlocked } from "@/lib/sales-order-invoice-eligibility"
-import { formatCurrency } from "@/lib/utils"
 import { getInvoiceDraftView } from "./invoice-draft-view"
 import { canEditInvoiceDraft, canIssueInvoice } from "@/features/actions/action-role-predicates"
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
@@ -35,6 +35,19 @@ import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
+import { InvoiceDraftTotals } from "./InvoiceDraftTotals"
+import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard"
+import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state"
+
+/** AUT-3338: the paid down payments of the order are deducted when the draft is issued. */
+function DraftDownPayments({ invoice }: { invoice: { sales_order_id?: string | null; workshop_order_id?: string | null } }) {
+  const source = invoice.sales_order_id
+    ? { salesOrderId: invoice.sales_order_id }
+    : invoice.workshop_order_id
+      ? { workshopOrderId: invoice.workshop_order_id }
+      : null
+  return source ? <DownPaymentsCard source={source} canRequest={false} /> : null
+}
 
 /** The draft from the route, its linked sales order and the editor state. */
 function useInvoiceDraftRecord(invoiceId: string | undefined) {
@@ -211,7 +224,16 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
       <DraftEditorFrame readOnly={readOnly}>
         <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
 
+        <TaxCaseCard
+          target={{ kind: "invoice", id: draft.invoice.id }}
+          version={draft.invoice.updatedAt}
+          disabled={readOnly}
+          relevant={mayNeedTaxCase(draft.invoice.customer, draft.invoice.tax_case)}
+        />
+
         <InvoiceEInvoiceCard invoiceId={draft.invoice.id} customerId={editor.customer?.id} />
+
+        <DraftDownPayments invoice={draft.invoice} />
 
         <InvoiceLineItemsTable
           items={editor.items}
@@ -239,22 +261,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
           coverUnsaved={autosave.coverUnsaved}
         />
 
-        <div className="flex justify-end border-t pt-8">
-          <div className="w-full space-y-3 @2xl:w-64">
-            <div className="flex justify-between text-sm text-muted-foreground">
-              <span>{t("invoices.draft.subtotal")}</span>
-              <span>{formatCurrency(editor.totals.subtotal)}</span>
-            </div>
-            <div className="flex justify-between text-sm text-muted-foreground">
-              <span>{t("invoices.draft.taxVat")}</span>
-              <span>{formatCurrency(editor.totals.taxTotal)}</span>
-            </div>
-            <div className="flex justify-between text-xl font-bold pt-3 border-t">
-              <span>{t("invoices.draft.total")}</span>
-              <span>{formatCurrency(editor.totals.total)}</span>
-            </div>
-          </div>
-        </div>
+        <InvoiceDraftTotals invoice={draft.invoice} totals={editor.totals} />
       </DraftEditorFrame>
 
       <InvoiceFinalizeDialog

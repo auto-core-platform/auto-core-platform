@@ -13,6 +13,9 @@ import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
+const session = vi.hoisted(() => ({ dunningEnabled: false }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: session }) }))
+
 registerGermanUiForTests()
 
 const REFRESH = 'Liste aktualisieren'
@@ -95,5 +98,96 @@ describe('CustomerActivityTimeline auto-load (AUT-2837)', () => {
     renderTimeline([item], true)
     await screen.findByRole('button', { name: deCustomers.activity.loadMore })
     expect(observe).toHaveBeenCalledTimes(observed)
+  })
+})
+
+describe('CustomerActivityTimeline dunning notices (AUT-1083)', () => {
+  afterEach(() => {
+    session.dunningEnabled = false
+  })
+
+  const dunning = {
+    ...item,
+    type: 'dunning_notice',
+    title: 'MA-2026-0001',
+    ref_link: null,
+    summary: { status: 'SENT', level: 1, channel: 'POST', total_gross: 100 },
+  }
+
+  it('shows number, level, way of sending and status of a sent notice', async () => {
+    renderTimeline([dunning])
+
+    expect(await screen.findByText('MA-2026-0001')).toBeInTheDocument()
+    expect(screen.getByText('Mahnung')).toBeInTheDocument()
+    expect(screen.getByText(/Mahnstufe 1 · Post/)).toBeInTheDocument()
+    expect(screen.getByText('Gesendet')).toBeInTheDocument()
+  })
+
+  it('names level 0 a payment reminder and shows the cancel reason', async () => {
+    renderTimeline([{ ...dunning, summary: { status: 'CANCELLED', level: 0, reason: 'Falsche Adresse' } }])
+
+    expect(await screen.findByText(/Zahlungserinnerung · Falsche Adresse/)).toBeInTheDocument()
+    expect(screen.getByText('Storniert')).toBeInTheDocument()
+  })
+
+  it('offers the "Mahnungen" filter only while dunning is on', async () => {
+    renderTimeline([])
+    await screen.findByText(deCustomers.activity.empty)
+    expect(screen.queryByRole('button', { name: 'Mahnungen' })).not.toBeInTheDocument()
+    cleanup()
+
+    session.dunningEnabled = true
+    renderTimeline([])
+    expect(await screen.findByRole('button', { name: 'Mahnungen' })).toBeInTheDocument()
+  })
+})
+
+describe('CustomerActivityTimeline old and new value (AUT-4447)', () => {
+  const change = (summary: Record<string, unknown>) => ({
+    ...item,
+    id: 'audit-1',
+    type: 'audit',
+    title: 'UPDATE',
+    ref_link: null,
+    summary: { action: 'UPDATE', ...summary },
+  })
+
+  it('shows old and new value of a changed field and only the name where none is kept', async () => {
+    renderTimeline([
+      change({
+        changed_fields: ['phone', 'contact_email_ok', 'custom_fields'],
+        values: { phone: { from: '0664 1', to: '0664 2' }, contact_email_ok: { from: false, to: true } },
+      }),
+    ])
+
+    const line = await screen.findByText(/0664 2/)
+    expect(line).toHaveTextContent(`${deCustomers.detail.fieldLabels.phone}: 0664 1 → 0664 2`)
+    expect(line).toHaveTextContent(`${deCustomers.detail.fieldLabels.contact_email_ok}: Nein → Ja`)
+    expect(line).toHaveTextContent(deCustomers.detail.fieldLabels.custom_fields)
+  })
+
+  it('shows old and new value of the payer requirements and the default payer', async () => {
+    renderTimeline([
+      change({
+        changed_fields: ['requires_order_number', 'requires_approval', 'default_bill_to_customer_id'],
+        values: {
+          requires_order_number: { from: false, to: true },
+          requires_approval: { from: true, to: false },
+          default_bill_to_customer_id: { from: null, to: 'Leasing GmbH' },
+        },
+      }),
+    ])
+
+    const labels = deCustomers.detail.fieldLabels
+    const line = await screen.findByText(/Leasing GmbH/)
+    expect(line).toHaveTextContent(`${labels.requires_order_number}: Nein → Ja`)
+    expect(line).toHaveTextContent(`${labels.requires_approval}: Ja → Nein`)
+    expect(line).toHaveTextContent(`${labels.default_bill_to_customer_id}: — → Leasing GmbH`)
+  })
+
+  it('shows no value for an erased customer', async () => {
+    renderTimeline([change({ changed_fields: ['phone'] })])
+
+    expect(await screen.findByText(deCustomers.detail.fieldLabels.phone)).not.toHaveTextContent('→')
   })
 })

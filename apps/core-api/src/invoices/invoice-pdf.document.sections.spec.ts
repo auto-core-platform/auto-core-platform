@@ -180,6 +180,14 @@ describe('invoice document sections', () => {
     expect(invoiceText(createV2Snapshot())).not.toContain('Bestellnummer');
   });
 
+  it('prints the mandatory text of the tax case and none on a domestic invoice (AUT-3330)', () => {
+    const snapshot = createV2Snapshot();
+    snapshot.tax_case = { legal_text: 'Steuerfreie Ausfuhrlieferung' };
+
+    expect(invoiceText(snapshot)).toContain('Steuerfreie Ausfuhrlieferung');
+    expect(invoiceText(createV2Snapshot())).not.toContain('Ausfuhrlieferung');
+  });
+
   it('treats only schema 2 snapshots with a seller as DACH invoices', () => {
     expect(isDachRechnungSnapshot(createV2Snapshot())).toBe(true);
     expect(isDachRechnungSnapshot(createSnapshot())).toBe(false);
@@ -434,6 +442,8 @@ describe('invoice document sections', () => {
         due_date_manual: false,
         billing_round: 0,
         fully_credited_at: null,
+        tax_case: 'DOMESTIC',
+        tax_case_evidence: null,
         supply_date_from: new Date('2026-09-20T00:00:00.000Z'),
         supply_date_to: new Date('2026-09-20T00:00:00.000Z'),
         currency: 'EUR',

@@ -71,12 +71,14 @@ export class HrWorkScheduleService {
     tenantId: string,
     employeeId: string,
     effectiveFrom: Date,
+    siteId?: string,
   ): Promise<ScheduleWithDays> {
     return this.seeder.seedInitialSchedule(
       transaction,
       tenantId,
       employeeId,
       effectiveFrom,
+      siteId,
     );
   }
 

@@ -131,6 +131,16 @@ export async function assertCreditLeavesWriteOff(
   }
 }
 
+/** AUT-3338: the down payments covered the whole invoice, so nothing is left to pay on it. */
+export function isFullyPrepaid(
+  snapshot: Pick<InvoiceSnapshotV2, 'down_payments' | 'total_gross'>,
+): boolean {
+  return (
+    !!snapshot.down_payments?.length &&
+    new Prisma.Decimal(snapshot.total_gross).isZero()
+  );
+}
+
 /** A credit note must refund money: a selection that only holds negative lines would charge the customer. */
 export function assertCreditRefundsMoney(totals: {
   net: Prisma.Decimal;

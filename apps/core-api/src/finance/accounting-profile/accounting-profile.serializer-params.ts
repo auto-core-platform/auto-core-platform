@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { TaxFreeCase } from './accounting-profile.types.js';
 import type { PurchaseCostType } from '@prisma/client';
 import { PURCHASE_COST_TYPES } from '../../purchase/purchase-cost-type.js';
 
@@ -7,6 +8,23 @@ export type SteuercodesByRate = {
   vat20?: string | null;
   vat13?: string | null;
   vat10?: string | null;
+} & TaxCaseSteuercodes;
+
+/** AUT-3330: Steuercode per tax-free or not taxable case. Without one the document stays blocked. */
+export type TaxCaseSteuercodes = {
+  icSupply?: string | null;
+  reverseCharge?: string | null;
+  export?: string | null;
+  thirdCountryService?: string | null;
+};
+
+export const STEUERCODE_KEY_BY_TAX_CASE: Readonly<
+  Record<TaxFreeCase, keyof TaxCaseSteuercodes>
+> = {
+  IC_SUPPLY: 'icSupply',
+  REVERSE_CHARGE: 'reverseCharge',
+  EXPORT: 'export',
+  THIRD_COUNTRY_SERVICE: 'thirdCountryService',
 };
 
 /** RZL Steuercode per standard Austrian VAT rate. */
@@ -89,6 +107,8 @@ export type AccountingProfileSerializerParams = {
   customerPaymentSource?: CustomerPaymentSource;
   customerPaymentAccount?: string;
   customerOffsetAccount?: string;
+  /** AUT-2904: one booking row per document line. Off by default (rows are grouped), stored only when on. */
+  bookingRowsPerLine?: boolean;
 };
 
 export type PurchaseCostTypeAccounts = Partial<
@@ -116,6 +136,7 @@ export type AccountingProfileSerializerParamsInput = {
   customerPaymentSource?: CustomerPaymentSource | null;
   customerPaymentAccount?: string | null;
   customerOffsetAccount?: string | null;
+  bookingRowsPerLine?: boolean | null;
 };
 
 const STEUERCODE_PATTERN = /^[0-9]{1,4}$/;
@@ -153,6 +174,7 @@ export function parseRoundingSerializerParams(
   | 'customerPaymentSource'
   | 'customerPaymentAccount'
   | 'customerOffsetAccount'
+  | 'bookingRowsPerLine'
 > {
   if (!isPlainObject(value)) return {};
   const roundingAccount = parseOptionalAccountDigitParam(
@@ -213,7 +235,24 @@ export function parseRoundingSerializerParams(
     ...(vehicleExternalCostAccount ? { vehicleExternalCostAccount } : {}),
     ...(vehicleCostOfSaleAccount ? { vehicleCostOfSaleAccount } : {}),
     ...parseCustomerPaymentParams(value),
+    ...parseBookingRowsPerLineSwitch(value.bookingRowsPerLine),
   };
+}
+
+function parseBookingRowsPerLineSwitch(
+  raw: unknown,
+): Pick<AccountingProfileSerializerParams, 'bookingRowsPerLine'> {
+  if (raw !== undefined && raw !== null && typeof raw !== 'boolean') {
+    throw new BadRequestException(
+      'serializerParams.bookingRowsPerLine must be a boolean',
+    );
+  }
+  return raw === true ? { bookingRowsPerLine: true } : {};
+}
+
+/** Reads only the switch, so a broken block elsewhere never affects the rows. */
+export function isBookingRowsPerLine(value: unknown): boolean {
+  return isPlainObject(value) && value.bookingRowsPerLine === true;
 }
 
 function parseCustomerPaymentParams(
@@ -344,10 +383,7 @@ function parseSteuercodeValue(raw: unknown, path: string): string | null {
   return trimmed;
 }
 
-function parseSteuercodes(
-  value: unknown,
-  path: string,
-): Required<SteuercodesByRate> {
+function parseSteuercodes(value: unknown, path: string): SteuercodesByRate {
   if (value === undefined || value === null) {
     return { vat20: null, vat13: null, vat10: null };
   }
@@ -358,7 +394,21 @@ function parseSteuercodes(
     vat20: parseSteuercodeValue(value.vat20, `${path}.vat20`),
     vat13: parseSteuercodeValue(value.vat13, `${path}.vat13`),
     vat10: parseSteuercodeValue(value.vat10, `${path}.vat10`),
+    ...parseTaxCaseSteuercodes(value, path),
   };
+}
+
+/** Only configured cases are stored, so profiles without tax-free invoices keep their stored shape. */
+function parseTaxCaseSteuercodes(
+  value: Record<string, unknown>,
+  path: string,
+): TaxCaseSteuercodes {
+  const codes: TaxCaseSteuercodes = {};
+  for (const key of Object.values(STEUERCODE_KEY_BY_TAX_CASE)) {
+    const code = parseSteuercodeValue(value[key], `${path}.${key}`);
+    if (code !== null) codes[key] = code;
+  }
+  return codes;
 }
 
 function assertFirmNumberLength(firmNumber: string | null): void {
@@ -696,6 +746,7 @@ function mergeAccountAndRoundingFields(
     'customerPaymentSource',
     'customerPaymentAccount',
     'customerOffsetAccount',
+    'bookingRowsPerLine',
   ] as const;
   const result: Record<string, unknown> = {};
   for (const key of keys) {

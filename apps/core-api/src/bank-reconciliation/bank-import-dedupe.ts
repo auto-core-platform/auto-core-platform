@@ -1,3 +1,8 @@
+import {
+  POSITION_REF_PREFIX,
+  storedUnderPositionKey,
+  type PositionKeyRow,
+} from './bank-fallback-ref.js';
 import type { ParsedCamt053Entry } from './camt053.parser.js';
 
 /** What identifies the same booking besides its bank reference. */
@@ -6,13 +11,7 @@ type BookingContent = Pick<
   'bookingDate' | 'isCredit' | 'amount' | 'currency'
 >;
 
-export interface ExistingBankBooking {
-  bank_ref: string;
-  booking_date: Date;
-  is_credit: boolean;
-  amount: { toFixed(digits: number): string };
-  currency: string;
-}
+export type ExistingBankBooking = PositionKeyRow;
 
 export interface DedupedEntries {
   entries: ParsedCamt053Entry[];
@@ -41,7 +40,7 @@ export function contentScopedBankRef(
   return `${bankRef}#${contentKey(booking)}`;
 }
 
-export function bankRefLookupKeys(entries: ParsedCamt053Entry[]): string[] {
+function bankRefLookupKeys(entries: ParsedCamt053Entry[]): string[] {
   return [
     ...new Set(
       entries.flatMap((e) => [
@@ -58,6 +57,28 @@ export function bankRefLookupKeys(entries: ParsedCamt053Entry[]): string[] {
           : []),
       ]),
     ),
+  ];
+}
+
+/** Stored rows that may be one of the entries: by reference, or by content under an old position key. */
+export function bankRefLookupWhere(entries: ParsedCamt053Entry[]) {
+  const fallbackDays = [
+    ...new Set(
+      entries.filter((e) => e.hasFallbackRef).map((e) => e.bookingDate),
+    ),
+  ];
+  return [
+    { bank_ref: { in: bankRefLookupKeys(entries) } },
+    ...(fallbackDays.length > 0
+      ? [
+          {
+            bank_ref: { startsWith: POSITION_REF_PREFIX },
+            booking_date: {
+              in: fallbackDays.map((day) => new Date(`${day}T00:00:00.000Z`)),
+            },
+          },
+        ]
+      : []),
   ];
 }
 
@@ -105,9 +126,15 @@ export function dedupeBankEntries(
     );
   }
 
+  const storedByContent = storedUnderPositionKey(entries, existing);
   const accepted: ParsedCamt053Entry[] = [];
   for (const entry of entries) {
     const content = contentKey(entry);
+    if (storedByContent.has(entry)) {
+      // The same booking later in this file is a duplicate too.
+      remember(entry.bankRef, content);
+      continue;
+    }
     const scopedRef = contentScopedBankRef(entry.bankRef, entry);
     if (contentsByRef.get(entry.bankRef)?.has(content)) continue;
     if (storedAsCollective(entry, contentsByRef)) continue;

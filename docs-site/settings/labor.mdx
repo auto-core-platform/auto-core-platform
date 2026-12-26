@@ -51,6 +51,10 @@ Einzelne AW-Codes und Verwendbarkeiten laden Sie per [Datenimport](/settings/dat
 Fügen Sie einem Auftrag mit Fahrzeug und Kunde eine Arbeitsposition hinzu, übernimmt die Zeile die Fitment-Zeit für Marke, Modell und Baujahr des Fahrzeugs sowie den Stundensatz der aktiven Preisgruppe des Kunden. Sonst gelten Zeit und Satz der Position. Ein kurzer Hinweis zeigt, wenn eine Fitment-Zeit oder Preisgruppe gilt. Bestehende Zeilen werden nie neu bepreist.
 </Accordion>
 
+## Festpreis je Arbeitswert
+
+Ein Arbeitswert kann einen **Festpreis netto** haben; `0` heißt kostenlos, leer heißt Zeit × Stundensatz. Kostenvoranschlag, Auftrag und Rechnung übernehmen den Festpreis und weisen ihn auf der Zeile aus. Die Zeit zählt weiter für Planung und Kennzahlen. Eine Preisgruppe ändert den Festpreis nur mit **Preisgruppe gilt statt Festpreis** (dann Zeit × Gruppensatz, sofern eine Zeit hinterlegt ist). **Stundensatz ändern** lässt Festpreise aus und nennt die Anzahl.
+
 ## Preisgruppen
 
 **Preisgruppen** → **Hinzufügen** öffnet **Preisgruppe anlegen**. Felder **Code**, **Name**, **Stundensatz (€)**, **Aktiv**. **Speichern** (Toast **Preisgruppe gespeichert**). **Preisgruppe bearbeiten** ändert dieselben Felder. **Aktiv** abwählen setzt die Gruppe auf **Inaktiv**; es gibt kein Löschen. Leer: **Keine Preisgruppen**.

@@ -1,4 +1,9 @@
 {
+  "IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT": {
+    "en": "Several invoices have this number. The number is kept without a link.",
+    "de": "Mehrere Rechnungen haben diese Nummer. Die Nummer wird ohne Verknüpfung gespeichert.",
+    "public": true
+  },
   "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
     "en": "Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.",
     "de": "Zahlenformat unklar: „{{value}}“ in Spalte „{{column}}“. Bitte wählen Sie die Bedeutung.",
@@ -474,6 +479,12 @@
     ],
     "note": "AUT-4482: opening stock row while an opening of another cutover date is still in stock."
   },
+  "IMPORT_OPEN_ITEM_NO_DUE_DATE": {
+    "en": "No due date. This invoice never counts as overdue.",
+    "de": "Keine Fälligkeit. Diese Rechnung gilt nie als überfällig.",
+    "public": true,
+    "note": "AUT-2990: dry-run warning for a receivable without due date or instalments."
+  },
   "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
     "en": "Possible duplicate document, see row {{row}}.",
     "de": "Möglicher Doppelbeleg, siehe Zeile {{row}}.",
@@ -688,6 +699,11 @@
   "IMPORT_UNKNOWN_BRAND": {
     "en": "The brand was not found. Check the spelling or create the brand first.",
     "de": "Die Marke wurde nicht gefunden. Bitte prüfen Sie die Schreibweise oder legen Sie die Marke zuerst an.",
+    "public": true
+  },
+  "IMPORT_UNKNOWN_CORRECTED_DOCUMENT": {
+    "en": "The corrected invoice was not found. The number is kept without a link.",
+    "de": "Die korrigierte Rechnung wurde nicht gefunden. Die Nummer wird ohne Verknüpfung gespeichert.",
     "public": true
   },
   "IMPORT_UNKNOWN_CUSTOMER": {
@@ -957,6 +973,16 @@
     "en": "The labor price group was not found. Check the code; the customer is imported without a group.",
     "de": "Die Arbeitspreisgruppe wurde nicht gefunden. Bitte prüfen Sie den Code; der Kunde wird ohne Preisgruppe importiert.",
     "public": false
+  },
+  "LABOR_FIXED_PRICE_DIFFERS": {
+    "en": "The fixed price differs by more than 25 % from time × hourly rate. Please check it.",
+    "de": "Der Festpreis weicht um mehr als 25 % von Zeit × Stundensatz ab. Bitte prüfen.",
+    "public": false
+  },
+  "IMPORT_INVALID_FIXED_PRICE": {
+    "en": "The fixed price is not a valid amount. Leave the field empty if there is none.",
+    "de": "Der Festpreis ist kein gültiger Betrag. Ohne Festpreis bitte leer lassen.",
+    "public": true
   },
   "LABOR_TIME_UNLIKELY": {
     "en": "Unusual time (under 0.05 h or over 20 h). Check the unit: hours, not AW.",

@@ -17,6 +17,16 @@ export class FiskalyTransportError extends Error {
   }
 }
 
+function transportError(error: unknown): FiskalyTransportError {
+  // Not `instanceof Error`: the abort reason is a DOMException, possibly of another realm.
+  const name = (error as { name?: unknown } | null)?.name;
+  return new FiskalyTransportError(
+    name === 'TimeoutError' || name === 'AbortError'
+      ? 'timeout'
+      : 'connection_lost',
+  );
+}
+
 function parseJsonObject(text: string): Record<string, unknown> | null {
   try {
     const value = JSON.parse(text) as unknown;
@@ -25,6 +35,29 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
       : null;
   } catch {
     return null;
+  }
+}
+
+/** A file answer (TSE export): the bytes of a 2xx answer, else only the status. */
+export async function fiskalyHttpFile(
+  fetchImpl: FiskalyFetch,
+  url: string,
+  accessToken: string,
+  timeoutMs: number,
+): Promise<FiskalyHttpResponse & { file?: Buffer }> {
+  try {
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const { status, ok } = response;
+    return ok
+      ? { status, body: null, file: Buffer.from(await response.arrayBuffer()) }
+      : { status, body: parseJsonObject(await response.text()) };
+  } catch (error) {
+    throw transportError(error);
   }
 }
 
@@ -52,12 +85,6 @@ export async function fiskalyHttp(
       requestId: response.headers.get('request-id') ?? undefined,
     };
   } catch (error) {
-    // Not `instanceof Error`: the abort reason is a DOMException, possibly of another realm.
-    const name = (error as { name?: unknown } | null)?.name;
-    throw new FiskalyTransportError(
-      name === 'TimeoutError' || name === 'AbortError'
-        ? 'timeout'
-        : 'connection_lost',
-    );
+    throw transportError(error);
   }
 }

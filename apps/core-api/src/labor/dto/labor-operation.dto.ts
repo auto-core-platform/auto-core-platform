@@ -105,6 +105,26 @@ export class CreateLaborOperationDto {
   @Max(99_999_999.99)
   internalCost?: number | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Net fixed price of the operation instead of time x rate; 0 = free of charge, null = no fixed price',
+    type: Number,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99_999_999.99)
+  fixedPriceNet?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'A customer with an active price group pays time x group rate instead of the fixed price; default false',
+  })
+  @IsOptional()
+  @IsBoolean()
+  fixedPriceFollowsPriceGroup?: boolean;
+
   @ApiPropertyOptional({ description: 'Category ID', format: 'uuid' })
   @IsOptional()
   @IsUUID()
@@ -231,6 +251,11 @@ export class BulkLaborOperationRateResponseDto {
   })
   changedCount!: number;
 
+  @ApiProperty({
+    description: 'Matched operations with a fixed price; they are left alone',
+  })
+  skippedFixedPriceCount!: number;
+
   @ApiProperty({ description: 'False for a preview' })
   applied!: boolean;
 }
@@ -283,6 +308,16 @@ export class LaborOperationResponseDto {
 
   @ApiPropertyOptional({ nullable: true })
   internalCost!: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null = no fixed price, 0 = free of charge',
+  })
+  fixedPriceNet!: number | null;
+
+  @ApiProperty()
+  fixedPriceFollowsPriceGroup!: boolean;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   categoryId!: string | null;
@@ -358,6 +393,11 @@ export class LaborOperationSearchItemDto {
   @ApiProperty()
   hourlyRate!: number;
 
+  @ApiPropertyOptional({
+    description: 'Fixed price of the operation; absent without one',
+  })
+  fixedPriceNet?: number;
+
   @ApiProperty({ type: String, nullable: true })
   categoryName!: string | null;
 }
@@ -410,6 +450,11 @@ export class ResolvedLaborOperationResponseDto {
   @ApiProperty({ type: Number, nullable: true })
   standardHours!: number | null;
   @ApiProperty() hourlyRate!: number;
+  @ApiPropertyOptional({
+    description:
+      'Fixed price that applies to this customer; absent when time x rate applies',
+  })
+  fixedPriceNet?: number;
   @ApiProperty({ enum: LABOR_TIME_SOURCES })
   timeSource!: LaborTimeSource;
   @ApiProperty({ enum: ['PRICE_GROUP', 'OPERATION'] })

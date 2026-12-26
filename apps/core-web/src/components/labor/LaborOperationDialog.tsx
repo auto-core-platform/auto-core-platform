@@ -13,7 +13,35 @@ import { useAccess } from '@/access/use-access'
 import { canSeeCostRates } from './cost-rate'
 import { buildOperationPayload, EMPTY_OPERATION_FORM, operationToForm, type OperationFormState } from './operation-form'
 
-type Invalid = 'code' | 'description' | 'aw' | 'rate' | 'internalCost' | 'duplicate'
+type Invalid = 'code' | 'description' | 'aw' | 'rate' | 'fixedPrice' | 'internalCost' | 'duplicate'
+
+/** AUT-4352: optional net fixed price; the price-group switch only exists with a price. */
+function FixedPriceFields({ form, onChange, error }: { form: OperationFormState; onChange: (form: OperationFormState) => void; error: React.ReactNode }) {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="labor-operation-fixed-price">{t('labor.workValues.fixedPrice')}</Label>
+      <Input
+        id="labor-operation-fixed-price"
+        inputMode="decimal"
+        className="max-sm:h-11"
+        value={form.fixedPrice ?? ''}
+        onChange={(event) => onChange({ ...form, fixedPrice: event.target.value })}
+      />
+      {error}
+      {form.fixedPrice?.trim() ? (
+        <div className="flex min-h-11 items-center gap-2">
+          <Checkbox
+            id="labor-operation-fixed-follows-group"
+            checked={form.fixedFollowsGroup === true}
+            onCheckedChange={(checked) => onChange({ ...form, fixedFollowsGroup: checked === true })}
+          />
+          <Label htmlFor="labor-operation-fixed-follows-group">{t('labor.workValues.fixedFollowsGroup')}</Label>
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 /** Create (operation null) or edit dialog for one labor operation. */
 export function LaborOperationDialog({ operation, open, onClose }: { operation: LaborOperation | null; open: boolean; onClose: () => void }) {
@@ -33,7 +61,11 @@ export function LaborOperationDialog({ operation, open, onClose }: { operation: 
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    const result = buildOperationPayload(form, typeof operation?.internalCost === 'number')
+    const result = buildOperationPayload(
+      form,
+      typeof operation?.internalCost === 'number',
+      typeof operation?.fixedPriceNet === 'number',
+    )
     if (!result.ok) {
       setInvalid(result.field)
       return
@@ -87,6 +119,7 @@ export function LaborOperationDialog({ operation, open, onClose }: { operation: 
               {fieldError('rate')}
             </div>
           </div>
+          <FixedPriceFields form={form} onChange={setForm} error={fieldError('fixedPrice')} />
           {showCost ? (
             <div className="space-y-1">
               <Label htmlFor="labor-operation-internal-cost">{t('labor.workValues.internalCost')}</Label>

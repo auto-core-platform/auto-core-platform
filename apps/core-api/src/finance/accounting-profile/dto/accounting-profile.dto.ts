@@ -18,7 +18,51 @@ import {
   type CustomerPaymentSource,
 } from '../accounting-profile.serializer-params.js';
 
-export class RzlSteuercodesDto {
+/** AUT-3330: Steuercodes of the tax-free and not taxable cases. */
+export class TaxCaseSteuercodesDto {
+  @ApiPropertyOptional({
+    description: 'Steuercode for intra-community supply (1 to 4 digits).',
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  icSupply?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Steuercode for reverse charge (1 to 4 digits).',
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  reverseCharge?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Steuercode for export to a third country (1 to 4 digits).',
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  export?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Steuercode for service to a third-country business (1 to 4 digits).',
+    nullable: true,
+    type: String,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,4}$/)
+  thirdCountryService?: string | null;
+}
+
+export class RzlSteuercodesDto extends TaxCaseSteuercodesDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
@@ -79,7 +123,7 @@ export class RzlSerializerParamsDto {
   steuercodes?: RzlSteuercodesDto;
 }
 
-export class BmdSteuercodesDto {
+export class BmdSteuercodesDto extends TaxCaseSteuercodesDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
@@ -410,6 +454,16 @@ export class AccountingProfileSerializerParamsDto {
   @IsString()
   @Matches(/^[0-9]{1,9}$/)
   customerOffsetAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Export one booking row per document line instead of one per account and tax code (AUT-2904). Off by default.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  bookingRowsPerLine?: boolean | null;
 
   @ApiPropertyOptional({ type: RzlSerializerParamsDto })
   @IsOptional()

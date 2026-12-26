@@ -16,6 +16,7 @@ const FABIA_ORDER = {
 }
 const vehicle = (id: string, make: string, model: string, plate: string, active_order: unknown) => ({
   id, year: 2021, make, model, vin: `VIN${id}`, plate, customer: OWNER, active_order,
+  active_orders: active_order ? [active_order] : [],
 })
 const HITS = [
   vehicle('veh-fabia', 'Skoda', 'Fabia', 'W-3301UA', FABIA_ORDER),

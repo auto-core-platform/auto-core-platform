@@ -15,6 +15,7 @@ Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker k
     **Fahrzeugeinkauf** erfasst Verkäufer, Einkaufspreis, NoVA-Klasse und Erwerbsdatum.
 
     Unter **Ankaufvertrag** tragen Sie Zahlungsart, offenen Kredit (mit Kreditgeber und Betrag), bekannte Unfallschäden und Mängel, Schlüssel und Papiere ein. **Vertrag erstellen** druckt den Vertrag für Österreich oder Deutschland. Nach einer Änderung entsteht eine neue Version; ältere Versionen bleiben abrufbar. Kontonummern und Ausweisnummern gehören nicht in den Vertrag. Die unterschriebene Kopie (PDF, JPG oder PNG) laden Sie unter **Unterschriebene Kopie** hoch. Fehlt sie beim Einbuchen, warnt die Seite, das Einbuchen bleibt möglich. Ein offener Kredit wird bei der Verbindlichkeit des Fahrzeugs angezeigt. Der Vertragstext ist noch nicht anwaltlich bestätigt: lassen Sie ihn vor der Verwendung prüfen.
+
   </Step>
   <Step title="Fahrzeug anreichern">
     Auf der Bestandsdetailseite Fotos, Ausstattung und Inseratstext ergänzen, bevor Sie inserieren. Fotos ziehen Sie auf die Fläche **Fotos** oder wählen sie aus (JPEG, PNG, WebP oder HEIC, bis 20 MB, HEIC bis 25 Megapixel); am Telefon auch direkt mit der Kamera. Das erste Foto ist immer das Titelbild: Beim Sortieren ändert es sich mit, und **Als Titelbild** stellt das Foto an den Anfang, auch im Inserat. Das Titelbild erscheint klein in der Bestandsliste.
@@ -25,11 +26,18 @@ Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker k
     Mit **Position** kommen bei Regelbesteuerung Zubehör, Montage, Überstellung, Zulassungsgebühr, Rabatt oder Sonstiges dazu. Alles steht auf derselben Rechnung. Das Preisfeld bleibt der Preis des Fahrzeugs; der Kaufvertrag führt die weiteren Positionen nicht auf. Zubehör lässt sich aus dem Lager wählen, mit freiem Bestand und Preis. **Internen Auftrag anlegen** bringt Zubehör und Montage auf einen Werkstattauftrag und reserviert die Teile. Verrechnet wird erst, wenn dieser Auftrag abgeschlossen ist; seine Kosten zählen dann zum Fahrzeug. Beim Entfernen einer Position oder beim Stornieren wählen Sie, ob sie aus dem Auftrag entfernt wird oder am Fahrzeug bleibt.
 
     Bei **Zulassungsgebühr** und **Sonstiges** wählen Sie unter **Umsatzsteuer** auch **Durchlaufend, ohne USt**: Geld, das Sie im Namen und auf Rechnung des Käufers bezahlen. Belegnummer und Bestätigung sind Pflicht. Der Betrag steht auf der Rechnung und im Zahlbetrag, zählt aber nicht zum Umsatz und nicht zur Marge. Für den Buchhaltungsexport braucht das Profil ein eigenes Konto. Käufer, die eine strukturierte E-Rechnung brauchen, bekommen solche Posten noch nicht; einen Rabatt darauf gibt es nicht.
+
+    Unter **Kaufvertrag** tragen Sie bekannte Mängel, Vorbesitzer, Unterlagen und Schlüssel, Zahlungsart, abweichende Zahlungsfrist und mündliche Zusagen ein. Inzahlungnahme, Anzahlung, Restbetrag, Kennzeichen und Pickerl übernimmt das PDF selbst. Haken Sie **EU-Mitteilung zur Gewährleistung gezeigt** an und legen Sie den amtlichen Text bei. **Gewährleistung ausgeschlossen** gibt es nur für Firmenkunden. Den Vertrag gibt es für Österreich und Deutschland. Der Vertragstext ist noch nicht anwaltlich bestätigt: lassen Sie ihn vor der Verwendung prüfen.
+
   </Step>
 </Steps>
 
 <CardGroup cols={2}>
-  <Card title="Inserate exportieren" icon="share-2" href="/workflows/listings-export">
+  <Card
+    title="Inserate exportieren"
+    icon="share-2"
+    href="/workflows/listings-export"
+  >
     CSV/XML nach mobile.de, willhaben oder AutoScout24.
   </Card>
   <Card title="NoVA" icon="calculator" href="/workflows/nova">
@@ -38,7 +46,9 @@ Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker k
 </CardGroup>
 
 <Tip>
-Berichte zu Standzeit und Marge finden Sie in der Bestandsbericht-Ansicht, wenn Ihr Mandant mehrstandortigen Bestand nutzt — im Kopfzeilen-Umschalter nach Standort filtern.
+  Berichte zu Standzeit und Marge finden Sie in der Bestandsbericht-Ansicht,
+  wenn Ihr Mandant mehrstandortigen Bestand nutzt — im Kopfzeilen-Umschalter
+  nach Standort filtern.
 </Tip>
 
 <AccordionGroup>
@@ -48,6 +58,7 @@ Berichte zu Standzeit und Marge finden Sie in der Bestandsbericht-Ansicht, wenn 
     Bei Schaden oder fehlendem Teil ist das Auto **Nicht auslieferbar** markiert. Die Markierung sperrt Verkauf und Übergabe nicht. Mit **Wieder auslieferbar** heben Sie sie auf. Bei einer Lieferung entsteht eine Reklamation unter **Offene Transportschäden**: Schäden gegen den Frachtführer, fehlende Teile gegen den Hersteller. Bei Inzahlungnahme und Fahrzeugen von einem anderen Standort entsteht keine Reklamation. Eine Erstattung vor dem Verkauf senkt die Fahrzeugkosten, danach steht sie separat bei der Reklamation.
 
     Ohne Netz bleiben Prüfung und Fotos in der offenen Seite und werden gesendet, sobald das Netz zurück ist. Schließen Sie die Seite vorher nicht.
+
   </Accordion>
   <Accordion title="Anzahlung bei Reservierung">
     Mit dem Betrag erfassen Sie **Zahlungsart** (Bar, Karte, Überweisung) und **Erhalten am**, bei Bar und Karte auch die Belegnummer der Kasse. Beim Ausstellen der Verkaufsrechnung wird die Anzahlung angerechnet; offen bleibt Preis minus Inzahlungnahme minus Anzahlung. Buchen Sie dieses Geld nicht ein zweites Mal als Zahlung. Heben Sie die Reservierung auf, wählen Sie **Zurückgezahlt** oder **Als Kundenguthaben behalten**. Ein behaltenes Guthaben zahlen Administratoren und Buchhaltung unter **Offene Posten → Anzahlungen ohne Verkauf** mit **Zurückzahlen** aus; erst dann kann der Kunde gelöscht werden (DSGVO).
@@ -59,6 +70,7 @@ Berichte zu Standzeit und Marge finden Sie in der Bestandsbericht-Ansicht, wenn 
     Jedes eingebuchte Ankaufsfahrzeug erscheint unter **Verbindlichkeiten → Fahrzeugankauf** mit Verkäufer, Betrag und Fälligkeit. Dort erfassen Administratoren und Buchhaltung Teil- oder Gesamtzahlungen: **Überweisung**, **Bar mit Beleg** (nicht an deutschen Standorten) oder, bei privaten Verkäufern, **Verrechnung** mit einer offenen Rechnung derselben Person. Eine Inzahlungnahme ohne offene Finanzierung gilt als mit dem Verkauf verrechnet. Wird ein bezahlter Ankauf storniert, zeigt die Liste den Betrag, den Sie zurückbekommen. Den unterschriebenen Vertrag können Sie beim Ankauf hochladen. Vor dieser Funktion eingebuchte Ankäufe erscheinen nicht. Ist ein Ankauf bezahlt oder exportiert, lässt sich dieselbe Lieferantenrechnung nicht mehr als Eingangsrechnung buchen.
 
     **Offene Finanzierung** (Ankauf und Inzahlungnahme): Erfassen Sie Bank, Vertragsnummer, Ablösebetrag, Gültigkeit und das Schreiben der Bank. Ankaufspreis und Marge bleiben gleich, nur die Schuld wird geteilt: der Ablösebetrag an die Bank, der Rest an den Verkäufer. Bei einer Inzahlungnahme mindert nur sein Anteil den offenen Betrag des neuen Fahrzeugs. Ist der Kredit höher als der Fahrzeugwert, schuldet der Kunde die Differenz; sie ist kein Umsatz. Solange der Betrag fehlt, gibt es keine Auszahlung und keine Rechnung mit dieser Inzahlungnahme. **Bankzahlung erfassen** unter **Verbindlichkeiten → Fahrzeugankauf** hält nur die Zahlung fest; ACP überweist nichts. Bis die Fahrzeugpapiere erfasst sind, warnt der Verkauf dieses Autos. Ist die Bank bezahlt, lässt sich der Ankauf erst nach Storno dieser Zahlung zurücknehmen.
+
   </Accordion>
   <Accordion title="Inzahlungnahme ist bei der Übergabe weniger wert">
     Halten Sie im Entwurf **Vereinbarter Zustand** und **Bewertung gültig bis** fest. Bei der Übergabe zeigt die Karte **Wert bei Übergabe** die Abweichung beim Kilometerstand. **Neuer Wert vereinbart** braucht Betrag und Grund, Fotos sind freiwillig; ohne Unterschrift des Kunden (am Bildschirm oder als PDF/PNG) bleibt es ein Vorschlag. Nach der Rechnung bleiben Verkaufspreis und USt. gleich, der Kunde schuldet die Differenz und das Ankaufsfahrzeug wird um denselben Betrag günstiger. Die **Aufstellung offener Betrag** nennt die Rechnung. Ohne Einigung nehmen Sie die Inzahlungnahme heraus. Ist der Wagen schon verkauft, verrechnen Sie die Differenz von Hand.
@@ -67,6 +79,7 @@ Berichte zu Standzeit und Marge finden Sie in der Bestandsbericht-Ansicht, wenn 
     Kommt die Rechnung eines Unternehmens erst nach dem Einbuchen, öffnen Sie den Ankauf unter **Verbindlichkeiten → Fahrzeugankauf** und wählen **Rechnung abgleichen**: Rechnungsnummer, Datum, Netto, USt und PDF. Administratoren und Buchhaltung dürfen das. Netto und USt sind aus dem Ankauf vorausgefüllt; USt ist nur bei Ankäufen mit ausgewiesener USt möglich. Bei gleichem Betrag genügt **Betrag bestätigen**. Bei einem Unterschied wählen Sie **Unterschied übernehmen** oder **Beanstanden**. Beanstanden lässt Preis und Schuld unverändert. Übernehmen ändert die Schuld und bucht den Unterschied zusätzlich; der Ankauf selbst bleibt unverändert.
 
     Steht das Auto im Bestand oder ist es reserviert, ändern sich seine Kosten und die Marge. Ist es schon verkauft, zählt der Unterschied im Ergebnis dieses Verkaufs im Monat der Rechnung; die Kundenrechnung bleibt gleich. Bei Ankäufen mit ausgewiesener USt zählt dort der Nettobetrag. War der Verkauf differenzbesteuert, bleibt seine Steuer unverändert und ACP zeigt **Steuer prüfen**. Liegt das Rechnungsdatum in einem gesperrten Monat, wird am ersten offenen Tag gebucht. **Ohne Rechnung** listet die eingebuchten Autos ohne Rechnung mit ihrem Alter. Eine abgeglichene Rechnung lässt sich nicht zusätzlich als Eingangsrechnung buchen.
+
   </Accordion>
   <Accordion title="Kundenfahrzeuge vs. Bestand">
     Das Modul **Fahrzeuge** sind kundeneigene Autos. **Fahrzeugbestand** ist Bestand zum Weiterverkauf. Eine Inzahlungnahme kann beide Datensätze auf dem Verkaufsbildschirm verknüpfen.

@@ -573,5 +573,67 @@
     },
     "lineCancelled": "Line cancelled",
     "requestCancellation": "Request cancellation"
+  },
+  "taxCase": {
+    "title": "Tax case",
+    "hintLabel": "About the tax case",
+    "info": "If a condition is missing, domestic with full VAT applies. Intra-community supply: issue the invoice by the 15th of the following month. Not tax advice.",
+    "failed": "The tax case could not be saved.",
+    "suggestion": "Suggested: {{name}}",
+    "invalid": "No longer possible: {{reason}}",
+    "blocked_one": "{{count}} case not available",
+    "blocked_other": "{{count}} cases not available",
+    "zeroRate": "Issued with 0% VAT.",
+    "uids": "VAT ID {{seller}} to {{customer}}.",
+    "viesResult": "VIES check",
+    "viesNone": "Not entered",
+    "viesValid": "Valid",
+    "viesInvalid": "Invalid",
+    "viesDate": "Checked on",
+    "viesWarning": "No VIES check entered.",
+    "viesConfirm": "Issue without check",
+    "proofPresent": "Proof is on file",
+    "proofTask": "Issuing creates the task \"Proof missing\".",
+    "cases": {
+      "DOMESTIC": "Domestic",
+      "IC_SUPPLY": "Intra-community supply",
+      "REVERSE_CHARGE": "Reverse charge",
+      "EXPORT": "Export to third country",
+      "THIRD_COUNTRY_SERVICE": "Service to third-country business"
+    },
+    "missing": {
+      "margin_scheme": "margin scheme",
+      "document_kind": "does not fit this document",
+      "customer_not_company": "customer is not a business",
+      "customer_uid": "valid EU VAT ID of the customer missing",
+      "customer_uid_not_other_eu": "VAT ID not from another EU country",
+      "seller_uid": "own VAT ID missing",
+      "customer_country_not_other_eu": "customer not in another EU country",
+      "customer_country_not_third": "customer not outside the EU",
+      "new_vehicle": "new vehicle: not supported yet",
+      "vies_invalid": "VIES: VAT ID invalid"
+    }
+  },
+  "downPayments": {
+    "title": "Down payments",
+    "request": "Request down payment",
+    "searchKeywords": "deposit advance payment invoice",
+    "amount": "Gross amount",
+    "percent": "Percent",
+    "create": "Create down payment invoice",
+    "takeDeposit": "Take over reservation deposit",
+    "depositHint": "Already received: {{amount}}. Empty fields take over this amount.",
+    "reason": "Enter an amount or a percentage (only one)",
+    "empty": "No down payment requested.",
+    "amounts": "{{gross}} gross · net {{net}} · VAT {{tax}}",
+    "openHint": "Pay or cancel an open down payment before the final invoice.",
+    "loadFailed": "Could not load down payments.",
+    "createFailed": "Could not create the down payment.",
+    "status": {
+      "OPEN": "Open",
+      "PAID": "Paid",
+      "CANCELLED": "Cancelled",
+      "DEDUCTED": "Deducted on {{number}}"
+    }
   }
 }

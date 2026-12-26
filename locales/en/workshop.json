@@ -364,6 +364,7 @@
       }
     },
     "taskDetail": {
+      "notesUnsaved": "Notes not saved. Open the task again.",
       "loading": "Loading task…",
       "notFound": "Task not found or access denied.",
       "backToQueue": "Back to Queue",
@@ -1584,7 +1585,8 @@
       "notes": "Internal notes",
       "reportedIssue": "Reported issue",
       "priority": "Priority",
-      "pickupPromisedAt": "Pickup promised"
+      "pickupPromisedAt": "Pickup promised",
+      "mechanicNotes": "Mechanic notes"
     },
     "undoNotes": {
       "action": "Undo"
@@ -2872,6 +2874,8 @@
       "LABOR": "Labor",
       "FEE": "Fee"
     },
+    "fixedPrice": "Fixed price",
+    "freeOfCharge": "Free of charge",
     "standardAw": "Planned {{hours}} h",
     "laborHours": "{{hours}} h",
     "actualHours": "Actual Hours",
@@ -3214,6 +3218,7 @@
     "toastCreateFailed": "Failed to create workshop order",
     "activeOrderConflict": "This vehicle already has an open workshop order ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "This vehicle already has an open workshop order.",
+    "createSecondOrder": "Create second order",
     "na": "N/A",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open.",
     "pickerlOtherSiteConfirm": "Create anyway",
@@ -3613,6 +3618,8 @@
     }
   },
   "publicEstimateApproval": {
+    "lineFixedPrice": "Fixed price",
+    "lineFreeOfCharge": "Free of charge",
     "pageTitle": "Estimate",
     "loadFailed": "The estimate could not be loaded. Please try again later.",
     "errors": {
@@ -4202,6 +4209,12 @@
     "defaultTaskTitle": "Estimate",
     "created": "Estimate {{number}} created",
     "reused": "Estimate {{number}} created in order {{order}}",
+    "intoOrder": "Goes into open order {{order}}",
+    "opensExisting": "Opens {{number}} in order {{order}}, no new estimate",
+    "orderConflict": "Vehicle already has order {{order}}",
+    "submitIntoOrder": "Create estimate",
+    "submitOpen": "Open estimate",
+    "opened": "Estimate {{number}} in order {{order}} opened",
     "failed": "Could not create the estimate.",
     "requestedByCustomer": "Requested by customer"
   },

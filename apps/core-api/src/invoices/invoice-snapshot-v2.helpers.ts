@@ -10,6 +10,7 @@ import {
   type CustomerSalutation,
   DiscountType,
   InvoiceItemNonRevenue,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -30,6 +31,8 @@ import {
 } from '../finance/accounting-profile/accounting-profile.resolver.js';
 import {
   FIXED_SOURCE_CATEGORY_KEYS,
+  TAX_CASE_CATEGORY_LABELS,
+  taxCaseSourceCategoryKey,
   type AccountingTaxMode,
   type ResolvedAccountingAllocation,
 } from '../finance/accounting-profile/accounting-profile.types.js';
@@ -43,6 +46,13 @@ import {
   type InvoiceSnapshotV2Seller,
   type InvoiceSnapshotV2TaxBucket,
 } from './invoice-snapshot-v2.js';
+import {
+  invoiceLineReferences,
+  isQuantityReplacedByGoodwillSplit,
+  loadSaleLineReferences,
+  type InvoiceLineReferences,
+  type SaleLineReference,
+} from './invoice-document-references.helpers.js';
 import type { ResolvedInvoiceOwnership } from './invoice-ownership.resolver.js';
 import {
   addCalendarDays,
@@ -790,6 +800,19 @@ export function resolveLineCategory(
       : 'STANDARD';
   const taxRate = params.item.tax_rate.toFixed(2);
 
+  // AUT-3330: one revenue account per tax case, whatever the revenue group of the line.
+  if (
+    params.invoice.tax_case &&
+    params.invoice.tax_case !== InvoiceTaxCase.DOMESTIC
+  ) {
+    return {
+      sourceCategoryKey: taxCaseSourceCategoryKey(params.invoice.tax_case),
+      sourceCategoryLabel: TAX_CASE_CATEGORY_LABELS[params.invoice.tax_case],
+      taxMode,
+      taxRate: '0.00',
+    };
+  }
+
   if (taxMode === 'MARGIN_SCHEME') {
     return {
       sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
@@ -883,11 +906,19 @@ export async function loadLineCategorySources(
     workshopLineIds.length > 0
       ? await tx.workshopTaskLineItem.findMany({
           where: { tenant_id: tenantId, id: { in: workshopLineIds } },
-          select: { id: true, type: true },
+          select: {
+            id: true,
+            type: true,
+            item_no: true,
+            description: true,
+            quantity: true,
+            cost_bearer: true,
+            workshop_task: { select: { cost_bearer: true } },
+          },
         })
       : [];
-  const workshopTypeById = new Map(
-    workshopLines.map((line) => [line.id, line.type]),
+  const workshopLineById = new Map(
+    workshopLines.map((line) => [line.id, line]),
   );
 
   return (item: InvoiceItem) => ({
@@ -895,8 +926,36 @@ export async function loadLineCategorySources(
       ? (catalogItemMap.get(item.catalog_item_id) ?? null)
       : null,
     workshopLineType: item.workshop_task_line_item_id
-      ? (workshopTypeById.get(item.workshop_task_line_item_id) ?? null)
+      ? (workshopLineById.get(item.workshop_task_line_item_id)?.type ?? null)
       : null,
+    workshopLine: item.workshop_task_line_item_id
+      ? (workshopLineById.get(item.workshop_task_line_item_id) ?? null)
+      : null,
+  });
+}
+
+type LineSources = ReturnType<
+  Awaited<ReturnType<typeof loadLineCategorySources>>
+>;
+
+/** AUT-4423: unit and part number of one invoice item. */
+function itemReferences(
+  item: InvoiceItem,
+  sources: LineSources,
+  saleLine: SaleLineReference | null,
+): InvoiceLineReferences {
+  const line = sources.workshopLine;
+  return invoiceLineReferences({
+    catalogItem: saleLine ? saleLine.catalogItem : sources.catalogItem,
+    workshopLineType: sources.workshopLineType,
+    workshopItemNo: line?.item_no ?? null,
+    workshopDescription: line?.description ?? null,
+    saleLineType: saleLine?.saleLineType ?? null,
+    shopSupplies: item.is_shop_supplies,
+    fixedPrice: item.is_fixed_price,
+    quantityReplaced: line
+      ? isQuantityReplacedByGoodwillSplit(item.quantity, line)
+      : false,
   });
 }
 
@@ -928,15 +987,23 @@ export async function resolveInvoiceLineAllocations(
     grossUnitPrice: Prisma.Decimal | null;
     taxRate: Prisma.Decimal;
     taxReason: string | null;
+    isFixedPrice?: boolean;
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
     lineDiscountGross: Prisma.Decimal | null;
     nonRevenue: InvoiceItemNonRevenue | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
+    references: InvoiceLineReferences;
   }>
 > {
   const sourcesOf = await loadLineCategorySources(tx, tenantId, invoice.items);
+
+  const saleLineAt = await loadSaleLineReferences(
+    tx,
+    tenantId,
+    invoice.vehicle_sale_id,
+  );
   const allocationOf = (item: InvoiceItem) =>
     resolveLineAllocation({
       invoice,
@@ -947,6 +1014,7 @@ export async function resolveInvoiceLineAllocations(
     });
 
   return invoice.items.map((item, index) => {
+    const sources = sourcesOf(item);
     const allocation = item.non_revenue
       ? nonRevenueAllocation(invoice.items, allocationOf)
       : allocationOf(item);
@@ -970,12 +1038,14 @@ export async function resolveInvoiceLineAllocations(
       grossUnitPrice: item.gross_unit_price,
       taxRate: item.tax_rate,
       taxReason: item.tax_reason,
+      ...(item.is_fixed_price ? { isFixedPrice: true } : {}),
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
       lineDiscountGross: item.line_discount_gross,
       nonRevenue: item.non_revenue,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
+      references: itemReferences(item, sources, saleLineAt(item.position)),
     };
   });
 }

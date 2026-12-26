@@ -27,18 +27,22 @@ export function LaborItemsCard({ laborItems }: { laborItems: LaborLine[] }) {
         <ul className="divide-y divide-border">
           {laborItems.map((lineItem) => {
             const code = manufacturerCode(lineItem)
+            // AUT-4352: a fixed-price line counts units; 0 planned hours means no time is stored.
+            const hours = lineItem.plannedHours ?? lineItem.qty
             return (
               <li key={lineItem.id} className="flex items-center justify-between py-3">
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">{lineItem.description}</span>
                   {code && <span className="block text-xs text-muted-foreground">{code}</span>}
                 </span>
-                <span className="text-sm text-muted-foreground ml-4 shrink-0">
-                  {t('mechanic.taskDetail.labor.hours', {
-                    count: lineItem.qty,
-                    hours: formatQuantityLocalized(lineItem.qty, i18n.language),
-                  })}
-                </span>
+                {hours > 0 && (
+                  <span className="text-sm text-muted-foreground ml-4 shrink-0">
+                    {t('mechanic.taskDetail.labor.hours', {
+                      count: hours,
+                      hours: formatQuantityLocalized(hours, i18n.language),
+                    })}
+                  </span>
+                )}
               </li>
             )
           })}

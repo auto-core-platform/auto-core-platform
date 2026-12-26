@@ -36,6 +36,8 @@ export type UpdateWorkshopTaskVariables = {
   title?: string
   status?: WorkshopTaskStatus
   mechanicNotes?: string
+  /** AUT-4382: the notes the edit started from; a save over newer ones is refused. */
+  expectedMechanicNotes?: string
   costBearer?: CostBearer
   /** AUT-4587: chosen payer of a warranty or goodwill task; null = the proposal. */
   payerCustomerId?: string | null
@@ -91,6 +93,11 @@ export const useUpdateWorkshopTask = () => {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
+        // AUT-4382: a refused notes save means the page shows old notes; reload them.
+        if (response.status === 409 && variables.expectedMechanicNotes !== undefined) {
+          void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+          void queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+        }
         throw await parseErrorResponse(response, 'Failed to update task')
       }
       const json = await response.json()
@@ -164,6 +171,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   standardTimeSource?: 'VEHICLE' | 'GENERAL' | 'CHOSEN'
   standardTimeFitmentId?: string
   standardFeeId?: string
+  isFixedPrice?: boolean
   taxRate?: number
   taxReason?: string | null
   lineDiscountPercent?: number

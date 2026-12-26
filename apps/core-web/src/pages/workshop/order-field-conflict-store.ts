@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
-import type { ConflictField, OrderFieldConflict } from './order-field-conflict'
+import type { OrderFieldConflict } from './order-field-conflict'
 
 /**
  * Refused saves waiting for a decision, kept outside the order page: the 409 can arrive after the user has left it
@@ -24,18 +24,24 @@ function subscribe(listener: () => void): () => void {
 
 const snapshot = () => entries
 
-const isSame = (entry: Entry, orderId: string, field: ConflictField) =>
-  entry.orderId === orderId && entry.field === field && entry.generation === getClientSessionGeneration()
+/** Which value of an order a refused save belongs to. */
+type ConflictKey = Pick<OrderFieldConflict, 'field' | 'taskId'>
+
+const isSame = (entry: Entry, orderId: string, key: ConflictKey) =>
+  entry.orderId === orderId &&
+  entry.field === key.field &&
+  entry.taskId === key.taskId &&
+  entry.generation === getClientSessionGeneration()
 
 /** A second refusal of a field keeps the first starting value, so merging keeps what both own edits added. */
 export function addOrderFieldConflict(orderId: string, conflict: OrderFieldConflict): void {
-  const earlier = entries.find((entry) => isSame(entry, orderId, conflict.field))
+  const earlier = entries.find((entry) => isSame(entry, orderId, conflict))
   const next = { ...conflict, base: earlier ? earlier.base : conflict.base, orderId, generation: getClientSessionGeneration() }
   replace([...entries.filter((entry) => entry !== earlier), next])
 }
 
-export function removeOrderFieldConflict(orderId: string, field: ConflictField): void {
-  replace(entries.filter((entry) => !isSame(entry, orderId, field)))
+export function removeOrderFieldConflict(orderId: string, key: ConflictKey): void {
+  replace(entries.filter((entry) => !isSame(entry, orderId, key)))
 }
 
 /** Marks the order's page as open until the returned function runs. */
@@ -52,5 +58,5 @@ export function useStoredOrderFieldConflicts(orderId: string): OrderFieldConflic
   const all = useSyncExternalStore(subscribe, snapshot, snapshot)
   return all
     .filter((entry) => entry.orderId === orderId && entry.generation === getClientSessionGeneration())
-    .map(({ field, base, mine, theirs }) => ({ field, base, mine, theirs }))
+    .map(({ field, taskId, base, mine, theirs }) => ({ field, taskId, base, mine, theirs }))
 }

@@ -3,7 +3,10 @@ import { Prisma, VehicleSaleStatus, type VehicleSale } from '@prisma/client';
 import type { CorrectGewaehrleistungSnapshotDto } from './dto/correct-gewaehrleistung-snapshot.dto.js';
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import type { PatchVehicleSaleDto } from './dto/patch-vehicle-sale.dto.js';
-import { computeGewaehrleistung } from './gewaehrleistung/compute-gewaehrleistung.js';
+import {
+  computeGewaehrleistung,
+  type GewaehrleistungSeller,
+} from './gewaehrleistung/compute-gewaehrleistung.js';
 import { resolveGewaehrleistungRuleSet } from './gewaehrleistung/gewaehrleistung-rule-sets.js';
 import {
   deriveGewaehrleistungStatus,
@@ -31,6 +34,7 @@ type WarrantySale = Pick<
 export function computeSaleWarrantySnapshot(
   input: WarrantyInput,
   firstRegistrationDate: Date | null,
+  seller?: GewaehrleistungSeller,
 ) {
   const ruleSet =
     input.contract_concluded_at && input.handed_over_at
@@ -42,6 +46,7 @@ export function computeSaleWarrantySnapshot(
     buyerIsConsumer: input.buyer_is_consumer,
     shortenedNegotiated: input.gewaehrleistung_shortened_negotiated,
     firstRegistrationDate,
+    seller,
   });
   if (result.error) {
     throw new UnprocessableEntityException(result.error);
@@ -50,6 +55,19 @@ export function computeSaleWarrantySnapshot(
     gewaehrleistung_ends_on: result.baseEndsOn,
     presumption_ends_on: result.presumptionEndsOn,
     gewaehrleistung_rule_version: ruleSet?.id ?? result.ruleVersion,
+  };
+}
+
+/** Who sells the car, as far as the shortening rule of the seller's country needs it. */
+export function saleWarrantySeller(sale: {
+  site?: { legal_entity: { country_iso: string } | null } | null;
+  inventory_role_snapshot?: string | null;
+  vehicle: { inventory_role?: string | null };
+}): GewaehrleistungSeller {
+  return {
+    countryIso: sale.site?.legal_entity?.country_iso,
+    inventoryRole:
+      sale.inventory_role_snapshot ?? sale.vehicle.inventory_role ?? null,
   };
 }
 

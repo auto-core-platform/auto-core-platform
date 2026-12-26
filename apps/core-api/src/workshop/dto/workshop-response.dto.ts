@@ -1,4 +1,7 @@
-import { PAYER_SOURCES, type PayerSource } from '../workshop-order-payer.js';
+import {
+  PAYER_SOURCES,
+  type PayerSource,
+} from '../../invoices/payer/order-payer.js';
 export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';

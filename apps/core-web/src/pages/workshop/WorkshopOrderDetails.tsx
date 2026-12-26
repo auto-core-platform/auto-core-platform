@@ -41,6 +41,8 @@ import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
+import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
 import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
@@ -58,6 +60,7 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths";
 import { RecordPickerlDialog } from "@/components/vehicles/RecordPickerlDialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useWorkOrderDetailActionBinding } from "./hooks/useWorkOrderDetailActionBinding";
+import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 export function WorkshopOrderTyreSetsEmbed({ vehicleId, swapOrder }: { vehicleId: string; swapOrder?: SwapOrder }) {
@@ -206,14 +209,19 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onTaskStatusChange={(taskId, status) => void taskActions.changeTaskStatus(taskId, status)}
             onExpandedTaskIdChange={setExpandedTaskId}
             onTaskLineItemsChange={(taskId, items, options) => void handleTaskLineItemsChange(taskId, items, options)}
-            onTaskMechanicNotesChange={(taskId, notes) => void taskActions.changeMechanicNotes(taskId, notes)}
+            onTaskMechanicNotesChange={orderActions.saveTaskNotes}
             onTaskDelete={taskActions.requestDeleteTask}
             canDeleteTask={taskActions.canDeleteTasks}
             isDeletingTask={taskActions.isDeletingTask}
             onSaveReportedIssue={(value, knownValue) => void orderActions.saveReportedIssue(value, knownValue)}
             onSavePriority={(value) => void orderActions.savePriority(value)}
             estimate={<OrderEstimatePanel order={order} isLocked={isLocked} />}
-            afterTasks={<OrderWaitingTasksPanel order={order} />}
+            afterTasks={
+              <>
+                <OrderWaitingTasksPanel order={order} />
+                <OrderTaxCase invoice={checkout.fetchedInvoice} canEdit={checkout.canIssueInvoiceInCheckout} />
+              </>
+            }
             onOpenFitmentSearch={taskWriteBlocked ? undefined : fitment.openFitmentSearch}
             actionBinding={actionBinding}
             newTaskInputRef={newTaskInputRef}
@@ -239,6 +247,19 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 
       <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} />
     </div>
+  );
+}
+
+/** AUT-3330: the Steuerfall of the order's invoice draft. */
+function OrderTaxCase({ invoice, canEdit }: { invoice: ReturnType<typeof useWorkshopCheckout>["fetchedInvoice"]; canEdit: boolean }) {
+  if (invoice?.status !== "DRAFT") return null;
+  return (
+    <TaxCaseCard
+      target={{ kind: "invoice", id: invoice.id }}
+      version={invoice.updatedAt}
+      disabled={!canEdit}
+      relevant={mayNeedTaxCase(invoice.customer, invoice.tax_case)}
+    />
   );
 }
 
@@ -284,6 +305,10 @@ function OrderContextColumn({
 function OrderBelowSections({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
   return (
     <>
+      <DownPaymentsCard
+        source={{ workshopOrderId: order.id }}
+        canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+      />
       <RecordTasksCard type="workshop_order" id={order.id} />
       <VehicleIdentityBanner vehicleId={order.vehicle.id} />
       <OrderMeasurementsGroup

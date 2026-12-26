@@ -9,6 +9,8 @@ import { PurchaseTaxSection } from './PurchaseTaxSection'
 import { VehicleSaleTaxControls } from './VehicleSaleTaxControls'
 import { emptyPurchaseTax } from './purchase-tax'
 
+// The tax case card has its own test (components/tax-case).
+vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/access/use-access', () => {
   const access = accessForRole('ADMIN')
   return { useAccess: () => access }

@@ -371,6 +371,7 @@ model Tenant {
 
   purchase_order_replacements      PurchaseOrderReplacement[]
   purchase_order_replacement_lines PurchaseOrderReplacementLine[]
+  down_payments InvoiceDownPayment[]
   @@map("tenants")
 }
 
@@ -1357,6 +1358,12 @@ model CashRegister {
   secret_ref           String?
   in_use_from          DateTime?
   in_use_until         DateTime?
+  /// AUT-4500: why the last attempt at a period receipt failed; cleared once it worked.
+  receipt_failure      String?
+  receipt_failed_at    DateTime?
+  /// AUT-4500: the same for the monthly archive of the data log.
+  export_failure       String?
+  export_failed_at     DateTime?
   /// AUT-4575: who may use the register. No row means: every user of the site with the right role.
   users                CashRegisterUser[]
   approvals            CashApproval[]
@@ -1614,7 +1621,8 @@ model RegisterReceipt {
   @@map("register_receipts")
 }
 
-/// AUT-4498: the data log (DEP) exported when a register was taken out of use.
+/// AUT-4498, AUT-4500: the archived data log (DEP), monthly and when a register is taken out of use.
+/// A database trigger keeps every row unchanged.
 model RegisterExport {
   id          String       @id @default(uuid())
   tenant_id   String
@@ -1622,12 +1630,17 @@ model RegisterExport {
   site_id     String
   register_id String
   register    CashRegister @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  /// The month "YYYY-MM" (Vienna) after which the export was made, or "FINAL".
+  period      String       @default("FINAL")
   content     String
   sha256      String
+  /// Receipt contents with line texts and the cash book; the data log has neither.
+  receipts_content String?
+  receipts_sha256  String?
   createdAt   DateTime     @default(now())
 
   @@unique([tenant_id, id])
-  @@unique([tenant_id, register_id])
+  @@unique([tenant_id, register_id, period])
   @@map("register_exports")
 }
 
@@ -2147,6 +2160,14 @@ model DunningApproval {
   @@map("dunning_approvals")
 }
 
+/// AUT-1083: how a notice reached the customer.
+enum DunningSendChannel {
+  POST
+  IN_PERSON
+  EXTERNAL_EMAIL
+  ACP_EMAIL
+}
+
 /// AUT-1082: an approved dunning letter. The snapshot is immutable and the row delete-protected until
 /// `retain_until` (DB triggers in the migration). Fees are only shown here, never booked.
 model DunningNotice {
@@ -2164,8 +2185,14 @@ model DunningNotice {
   notice_date         DateTime                @db.Date
   snapshot            Json
   retain_until        DateTime                @db.Date
+  /// Set once when the letter is marked sent (AUT-1083); only then does its level count.
+  sent_at             DateTime?
+  sent_channel        DunningSendChannel?
+  sent_by_user_id     String?
   /// Set by cancellation (AUT-1083); the record stays.
   cancelled_at        DateTime?
+  cancel_reason       String?                 @db.VarChar(500)
+  cancelled_by_user_id String?
   approved_by_user_id String?
   positions           DunningNoticePosition[]
   createdAt           DateTime                @default(now())
@@ -3881,6 +3908,8 @@ model Customer {
   erasure_requested_by_user_id  String?
   erasure_response_due_at       DateTime?
   erasure_response_completed_at DateTime?
+  /// AUT-4447: old and new values of the last saves, for the customer history. Cleared by an erasure.
+  field_history                 Json?
   custom_fields              Json                              @default("{}")
 
   createdAt DateTime @default(now())
@@ -4552,6 +4581,15 @@ enum InvoiceTaxMode {
   MARGIN_SCHEME
 }
 
+/// AUT-3330: Steuerfall of an outgoing invoice. Everything but DOMESTIC is billed without VAT.
+enum InvoiceTaxCase {
+  DOMESTIC
+  IC_SUPPLY
+  REVERSE_CHARGE
+  EXPORT
+  THIRD_COUNTRY_SERVICE
+}
+
 enum WorkshopOrderPurpose {
   CUSTOMER_REPAIR
   STOCK_PREP
@@ -4972,6 +5010,9 @@ model VehicleSale {
   margin_vat_snapshot                  Decimal?              @db.Decimal(12, 2)
   /// AUT-3579: the seller waived the margin scheme for this sale; the whole price is taxed.
   margin_waived                        Boolean               @default(false)
+  /// AUT-3330: copied to the sale's invoice at finalize.
+  tax_case                             InvoiceTaxCase        @default(DOMESTIC)
+  tax_case_evidence                    Json?
   /// AUT-3579: deductible input VAT of the purchase; `cost_basis_snapshot` is net of it.
   input_vat_snapshot                   Decimal?              @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
@@ -4986,6 +5027,19 @@ model VehicleSale {
   gewaehrleistung_rule_version         String?
   garantie_months                      Int?
   garantie_terms                       String?
+  /// AUT-3587: what the Kaufvertrag states beyond the sale facts; all entered on the sale page.
+  known_defects                        String?
+  shortening_reason                    String?
+  /// AUT-3587: only for a business buyer.
+  warranty_excluded                    Boolean               @default(false)
+  eu_warranty_notice_shown             Boolean               @default(false)
+  previous_owner_count                 Int?
+  handover_items                       String?
+  payment_method_note                  String?
+  payment_terms_note                   String?
+  oral_promises                        String?
+  /// AUT-3587: contract facts other records keep changing, frozen at finalize.
+  kaufvertrag_signing_facts            Json?
   kaufvertrag_snapshot                 Json?
   kaufvertrag_snapshot_sha256          String?
   kaufvertrag_archive_bucket           String?
@@ -5011,6 +5065,7 @@ model VehicleSale {
   updatedAt                            DateTime              @updatedAt
 
   follow_up_entries FollowUpEntry[]
+  down_payments InvoiceDownPayment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sale_number])
@@ -5958,6 +6013,7 @@ model SalesOrder {
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
+  down_payments InvoiceDownPayment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -6087,6 +6143,9 @@ model Invoice {
   legal_entity_id   String?
   legal_entity      LegalEntity?   @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   tax_mode          InvoiceTaxMode @default(STANDARD)
+  tax_case          InvoiceTaxCase @default(DOMESTIC)
+  /// AUT-3330: hand-entered VIES check and proof (`TaxCaseEvidence`).
+  tax_case_evidence Json?
   /// AUT-640: who bears the cost of the invoiced lines (CUSTOMER unless split invoicing is on).
   cost_bearer       CostBearer     @default(CUSTOMER)
   /// AUT-640: warranty claim shown on WARRANTY/GOODWILL invoices.
@@ -6149,6 +6208,10 @@ model Invoice {
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
+  /// AUT-3338: set on a down payment invoice.
+  down_payment          InvoiceDownPayment?  @relation("DownPaymentInvoice")
+  /// AUT-3338: down payments deducted on this invoice.
+  settled_down_payments InvoiceDownPayment[] @relation("DownPaymentSettledOn")
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -6169,6 +6232,34 @@ model Invoice {
   @@index([tenant_id, date_day, invoice_number, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_invoice_number_trgm_idx")
   @@map("invoices")
+}
+
+/// AUT-3338: a down payment invoice (Anzahlungsrechnung) of exactly one order. The invoice itself is an ordinary
+/// issued invoice without a source column, so it never takes the place of the order's final invoice.
+model InvoiceDownPayment {
+  id                 String         @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant         @relation(fields: [tenant_id], references: [id])
+  invoice_id         String
+  invoice            Invoice        @relation("DownPaymentInvoice", fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  sales_order_id     String?
+  sales_order        SalesOrder?    @relation(fields: [tenant_id, sales_order_id], references: [tenant_id, id], onDelete: Restrict)
+  workshop_order_id  String?
+  workshop_order     WorkshopOrder? @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle_sale_id    String?
+  vehicle_sale       VehicleSale?   @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Restrict)
+  /// The invoice that deducted it; a fully credited one frees the down payment again.
+  settled_invoice_id String?
+  settled_invoice    Invoice?       @relation("DownPaymentSettledOn", fields: [tenant_id, settled_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt          DateTime       @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, invoice_id])
+  @@index([tenant_id, sales_order_id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_sale_id])
+  @@index([tenant_id, settled_invoice_id])
+  @@map("invoice_down_payments")
 }
 
 model InvoiceBrandAssetReference {
@@ -6256,6 +6347,8 @@ model InvoiceItem {
   revenue_group_id    Int?
   revenue_group       RevenueGroup? @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
   accounting_snapshot Json?
+  /// AUT-4352: copied from the workshop line; documents mark the line as a fixed price.
+  is_fixed_price      Boolean       @default(false)
   is_shop_supplies    Boolean       @default(false)
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
   position            Int           @default(0)
@@ -7247,6 +7340,7 @@ model WorkshopOrder {
 
   signatureRequests SignatureRequest[]
   standard_fee_dismissals StandardFeeDismissal[]
+  down_payments InvoiceDownPayment[]
   arrival_checks                  VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
@@ -8556,6 +8650,8 @@ model WorkshopTaskLineItem {
   labor_category_id         String?                          @db.Uuid
   labor_category            LaborCategory?                   @relation(fields: [labor_category_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   hourly_rate_snapshot      Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4352: unit_price is the operation's fixed price; standard_aw keeps the hours of one unit.
+  is_fixed_price            Boolean                          @default(false)
   catalog_hit_jti           String?
   labor_operation_id        String?                          @db.Uuid
   labor_operation           LaborOperation?                  @relation(fields: [labor_operation_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -9061,6 +9157,10 @@ model LaborOperation {
   standard_aw     Decimal                @db.Decimal(10, 2)
   hourly_rate     Decimal                @db.Decimal(10, 2)
   internal_cost   Decimal?               @db.Decimal(10, 2)
+  /// AUT-4352: net fixed price of the operation; null = priced time x rate, 0 = free of charge.
+  fixed_price_net                 Decimal? @db.Decimal(10, 2)
+  /// AUT-4352: a customer with an active price group pays time x group rate instead of the fixed price.
+  fixed_price_follows_price_group Boolean  @default(false)
   category_id     String?                @db.Uuid
   category        LaborCategory?         @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   make_brand_id   Int?                   @map("make_brand_id")
@@ -9345,6 +9445,8 @@ model LegacyDocument {
   origin               LegacyDocumentOrigin
   doc_no               String
   doc_date             DateTime             @db.Date
+  /// Number of the invoice a credit memo corrects (AUT-4371); text, the link is resolved on read.
+  corrected_doc_no     String?
   order_no             String?
   customer_id          String?
   customer             Customer?            @relation("LegacyDocumentCustomer", fields: [tenant_id, customer_id], references: [tenant_id, id])
@@ -9381,6 +9483,8 @@ model LegacyDocument {
   @@index([tenant_id])
   @@index([tenant_id, source_system, doc_type, external_id])
   @@index([tenant_id, migration_run_id, external_id])
+  @@index([tenant_id, source_system, doc_no])
+  @@index([tenant_id, source_system, corrected_doc_no])
   @@map("legacy_documents")
 }
 

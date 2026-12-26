@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsUUID } from 'class-validator';
-import { PAYER_SOURCES, type PayerSource } from '../workshop-order-payer.js';
+import {
+  PAYER_SOURCES,
+  type PayerSource,
+} from '../../invoices/payer/order-payer.js';
 
 export class PayerProposalQueryDto {
   @ApiProperty({ format: 'uuid' })

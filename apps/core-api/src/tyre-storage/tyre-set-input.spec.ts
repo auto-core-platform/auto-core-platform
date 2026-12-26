@@ -61,3 +61,24 @@ describe('tyre set input validation', () => {
     ).toBeNull();
   });
 });
+
+describe('planned swap date against the local day (AUT-4469)', () => {
+  it.each([
+    ['winter, first of the month', '2026-01-31T23:30:00.000Z', '2026-02-01'],
+    ['summer, first of the month', '2026-06-30T22:30:00.000Z', '2026-07-01'],
+  ])(
+    'rejects yesterday and accepts today at 00:30 in %s',
+    (_name, at, today) => {
+      const now = new Date(at);
+      const yesterday = new Date(Date.parse(today) - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      expect(
+        codeOf(() => assertTyreSetInput({ plannedSwapOn: yesterday }, now)),
+      ).toBe('TYRE_SET_SWAP_DATE_PAST');
+      expect(
+        codeOf(() => assertTyreSetInput({ plannedSwapOn: today }, now)),
+      ).toBeNull();
+    },
+  );
+});

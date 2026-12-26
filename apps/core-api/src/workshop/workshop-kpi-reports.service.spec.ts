@@ -1488,6 +1488,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
                     quantity: true,
                     cost_bearer: true,
                     customer_share_pct: true,
+                    is_fixed_price: true,
+                    standard_aw: true,
                   },
                 },
               },
@@ -2652,6 +2654,53 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
       fees_net_revenue: '0.00',
       sold_hours: '0.00',
       closed_orders: 0,
+    });
+  });
+
+  it('counts the hours of a fixed-price line as sold hours (AUT-4352)', async () => {
+    const fixedOrder = {
+      ...order,
+      tasks: [
+        {
+          ...order.tasks[0],
+          line_items: [
+            {
+              ...line('LABOR', 'Service', '1.00'),
+              is_fixed_price: true,
+              standard_aw: new Prisma.Decimal('2.50'),
+            },
+          ],
+        },
+      ],
+    };
+    const { service } = reportService({
+      ...base,
+      invoices: [
+        {
+          ...invoice,
+          total_net: new Prisma.Decimal('49.00'),
+          workshop_order: fixedOrder,
+          items: [
+            {
+              id: 'item-labor',
+              ...invoiceItem(
+                '1.00',
+                '49.00',
+                '49.00',
+                lineId('LABOR', 'Service'),
+              ),
+            },
+          ],
+        },
+      ],
+      creditNotes: [],
+    });
+
+    const report = await service.getReport(query, { mechanicDetail: true });
+
+    expect(report.totals).toMatchObject({
+      sold_hours: '2.50',
+      labor_net_revenue: '49.00',
     });
   });
 

@@ -223,8 +223,11 @@ export class AccountingExportNotExportedService {
         dateTo,
       ),
     ]);
+    // Kind in front; a down payment's key also ends with its receipt day.
     const exportedIds = new Set(
-      [...exported.keys()].map((key) => key.slice(key.indexOf(':') + 1)),
+      [...exported.keys()].map((key) =>
+        key.slice(key.indexOf(':') + 1).replace(/:\d{4}-\d{2}-\d{2}$/, ''),
+      ),
     );
     const items = withoutExported(loaded.flat(), exportedIds);
     const used = new Set(items.map((item) => item.siteId));

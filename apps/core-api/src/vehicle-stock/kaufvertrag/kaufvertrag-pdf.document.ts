@@ -9,16 +9,13 @@ import {
 import {
   contractLetterhead,
   formatDeDay,
-  KAUFVERTRAG_GARANTIE_HEADING,
-  KAUFVERTRAG_GARANTIE_NOTE,
   kaufvertragBuyerLines,
-  kaufvertragGarantieDuration,
   kaufvertragSellerLines,
   kaufvertragVehicleRows,
-  kaufvertragWarrantyText,
   kaufvertragWording,
   type KaufvertragWording,
 } from './kaufvertrag-pdf.content.js';
+import { kaufvertragClauses } from './kaufvertrag-pdf.clauses.js';
 import type { KaufvertragSnapshot } from './kaufvertrag-snapshot.js';
 
 function partyColumn(heading: string, lines: string[]): TypstBlock[] {
@@ -30,52 +27,12 @@ function partyColumn(heading: string, lines: string[]): TypstBlock[] {
   ];
 }
 
-function warrantyBlocks(snapshot: KaufvertragSnapshot): TypstBlock[] {
-  const { heading, paragraphs, presumption } =
-    kaufvertragWarrantyText(snapshot);
-  const note: TypstBlock[] = presumption
-    ? [
-        {
-          type: 'box',
-          blocks: [
-            { type: 'text', text: presumption.heading, style: 'strong' },
-            { type: 'text', text: presumption.text, style: 'small' },
-          ],
-        },
-      ]
-    : [];
-  return [
-    {
-      type: 'keep',
-      blocks: [
-        { type: 'section', text: heading },
-        ...paragraphs.map((text): TypstBlock => ({ type: 'text', text })),
-        ...note,
-      ],
-    },
-  ];
-}
-
-function garantieBlocks(snapshot: KaufvertragSnapshot): TypstBlock[] {
-  const { garantie } = snapshot;
-  if (!garantie) return [];
-  const terms: TypstBlock[] = garantie.terms
-    ? [{ type: 'text', text: garantie.terms }]
-    : [];
-  return [
-    {
-      type: 'box',
-      blocks: [
-        { type: 'section', text: KAUFVERTRAG_GARANTIE_HEADING },
-        { type: 'text', text: KAUFVERTRAG_GARANTIE_NOTE, style: 'muted' },
-        {
-          type: 'text',
-          text: kaufvertragGarantieDuration(garantie.duration_months),
-        },
-        ...terms,
-      ],
-    },
-  ];
+/** Each clause under its running number; a clause stays together with its signature. */
+function clauseBlocks(snapshot: KaufvertragSnapshot): TypstBlock[] {
+  return kaufvertragClauses(snapshot).map(({ title, blocks }, index) => ({
+    type: 'keep',
+    blocks: [{ type: 'section', text: `${index + 2}. ${title}` }, ...blocks],
+  }));
 }
 
 function signatureBlock(
@@ -134,7 +91,7 @@ export function buildKaufvertragDocument(
       watermark: null,
       branding: contractLetterhead(snapshot.seller.name, snapshot),
       blocks: [
-        ...(t ? legalNoticeBlocks(snapshot) : []),
+        ...legalNoticeBlocks(snapshot),
         { type: 'title', text: label('titleFull') },
         { type: 'text', text: meta, style: 'muted' },
         {
@@ -150,14 +107,13 @@ export function buildKaufvertragDocument(
             ),
           ],
         },
-        { type: 'section', text: label('vehicleHeading') },
+        { type: 'section', text: `1. ${label('vehicleHeading')}` },
         {
           type: 'fields',
           rows: kaufvertragVehicleRows(snapshot, label),
           label_width_mm: 55,
         },
-        ...warrantyBlocks(snapshot),
-        ...garantieBlocks(snapshot),
+        ...clauseBlocks(snapshot),
         signatureBlock(snapshot, label),
       ],
     },

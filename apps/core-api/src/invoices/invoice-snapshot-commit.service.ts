@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import {
   InvoiceStatus,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -25,6 +26,7 @@ import {
 import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
+import { loadInvoiceDocumentReferences } from './invoice-document-references.helpers.js';
 import {
   payerReferenceOf,
   type PayerReferenceOrder,
@@ -35,9 +37,19 @@ import {
   type InvoiceSnapshotV2Margin,
 } from './invoice-snapshot-v2.js';
 import {
+  assertNoDownPaymentOnTaxCase,
+  assertViesConfirmed,
+  buildSnapshotTaxCase,
+  parseTaxCaseEvidence,
+  withTaxCaseRates,
+} from './tax-case/tax-case.js';
+import { loadTaxCaseContext } from './tax-case/tax-case-context.js';
+import { createMissingProofTask } from './tax-case/tax-case-proof-task.js';
+import {
   lockInvoiceSource,
   resolveInvoiceOwnershipFromSource,
 } from './invoice-ownership.resolver.js';
+import type { DeductedDownPayment } from './down-payment-settlement.js';
 import {
   loadTenantDefaultLocale,
   resolveCustomerDocumentLanguage,
@@ -88,6 +100,7 @@ export type PreparedInvoiceSnapshot = {
   supplyFrom: Date;
   supplyTo: Date;
   logoAssetId: string | null;
+  customerId: string;
 };
 
 export async function lockInvoiceRowForUpdate(
@@ -211,6 +224,10 @@ export class InvoiceSnapshotCommitService {
       inKindOffset?: { description: string; amount: Prisma.Decimal };
       /** Reservation deposit already received; frozen on the snapshot, the total stays. */
       depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
+      /** AUT-3338: the invoice is a down payment invoice. */
+      downPaymentDocument?: boolean;
+      /** AUT-3338: down payments its negative lines deduct. */
+      downPayments?: DeductedDownPayment[];
       /** False for read-only callers (the preview): the brand logo row is read, not locked. */
       lockLogo?: boolean;
       /** AUT-3315: issue the draft with today's date; ignored when `commitmentContext` is passed. */
@@ -261,6 +278,9 @@ export class InvoiceSnapshotCommitService {
       tenantId,
       ownership.legalEntityId,
     );
+    const taxCase = await resolveSnapshotTaxCase(tx, tenantId, invoice, seller);
+    assertNoDownPaymentOnTaxCase(taxCase, input.downPayments);
+    invoice = withTaxCaseRates(invoice, invoice.tax_case);
     const lineAllocations = await resolveInvoiceLineAllocations(
       tx,
       tenantId,
@@ -296,8 +316,15 @@ export class InvoiceSnapshotCommitService {
       tenantDefaultLocale,
     );
     const orderingCustomer = await loadOrderingCustomer(tx, tenantId, invoice);
+    const documentReferences = await loadInvoiceDocumentReferences(
+      tx,
+      tenantId,
+      commitmentContext.authorizedSiteIds,
+      invoice,
+    );
     const snapshot = buildInvoiceSnapshotV2({
       orderingCustomer,
+      documentReferences,
       payerReference: payerReferenceOf(invoice),
       invoice: {
         ...invoice,
@@ -313,10 +340,13 @@ export class InvoiceSnapshotCommitService {
       margin,
       inKindOffset,
       depositPaid: input.depositPaid,
+      downPaymentDocument: input.downPaymentDocument,
+      downPayments: input.downPayments,
       branding,
       committedAt,
       documentLocale,
       timeZone,
+      taxCase,
     });
 
     return {
@@ -326,6 +356,7 @@ export class InvoiceSnapshotCommitService {
       supplyFrom,
       supplyTo,
       logoAssetId: branding.logo?.asset_id ?? null,
+      customerId: invoice.customer_id,
     };
   }
 
@@ -336,6 +367,8 @@ export class InvoiceSnapshotCommitService {
     prepared: PreparedInvoiceSnapshot,
   ): Promise<void> {
     assertInvoiceTextRenderable(tenantId, invoiceId, prepared.snapshot);
+    const taxCase = prepared.snapshot.tax_case;
+    if (taxCase) assertViesConfirmed(taxCase);
     const isMarginScheme =
       prepared.snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
     await tx.invoice.updateMany({
@@ -372,7 +405,13 @@ export class InvoiceSnapshotCommitService {
           tenant_id: tenantId,
           invoice_id: invoiceId,
         },
-        data: { accounting_snapshot: items[0].accounting_allocation },
+        data: {
+          accounting_snapshot: items[0].accounting_allocation,
+          // AUT-3330: the draft lines keep the domestic rate until here.
+          ...(taxCase
+            ? { tax_rate: 0, tax_reason: null, gross_unit_price: null }
+            : {}),
+        },
       });
     }
 
@@ -384,6 +423,17 @@ export class InvoiceSnapshotCommitService {
           invoice_id: invoiceId,
           asset_id: prepared.logoAssetId,
         },
+      });
+    }
+
+    if (taxCase) {
+      await createMissingProofTask(tx, {
+        tenantId,
+        siteId: prepared.ownership.siteId,
+        invoiceId,
+        customerId: prepared.customerId,
+        supplyDate: prepared.supplyTo,
+        taxCase,
       });
     }
   }
@@ -400,6 +450,23 @@ export class InvoiceSnapshotCommitService {
     );
     return prepared.snapshot;
   }
+}
+
+/** The frozen tax-case block; refuses a case whose conditions are not met any more. */
+async function resolveSnapshotTaxCase(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: InvoiceWithRelations,
+  seller: Parameters<typeof loadTaxCaseContext>[3],
+) {
+  if (!invoice.tax_case || invoice.tax_case === InvoiceTaxCase.DOMESTIC) {
+    return undefined;
+  }
+  return buildSnapshotTaxCase(
+    invoice.tax_case,
+    await loadTaxCaseContext(tx, tenantId, invoice, seller, invoice.date),
+    parseTaxCaseEvidence(invoice.tax_case_evidence, invoice.customer.vat_id),
+  );
 }
 
 /**

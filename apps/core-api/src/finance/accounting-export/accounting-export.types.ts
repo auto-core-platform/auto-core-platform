@@ -1,3 +1,4 @@
+import type { TaxFreeCase } from '../accounting-profile/accounting-profile.types.js';
 export type AccountingExportDocumentKind =
   | 'INVOICE'
   | 'CREDIT_NOTE'
@@ -89,6 +90,10 @@ export type AccountingExportManifestDocument = {
   siteId: string;
   snapshotHash: string;
   lineIds: string[];
+  /** AUT-3338: one of several entries of the same document; the receipt day of a down payment. */
+  part?: string;
+  /** AUT-3338: the amount booked, where it is not the document's own total (down payments). */
+  bookedGross?: string;
 };
 
 export type AccountingExportBookingRow = {
@@ -108,6 +113,8 @@ export type AccountingExportBookingRow = {
   net: string;
   tax: string;
   taxRate: string;
+  /** AUT-3330: set on rows of a tax-free or not taxable document; picks its Steuercode. */
+  taxCase?: TaxFreeCase;
   /** Purchase tax code (DOMESTIC, INTRA_COMMUNITY, ...); only set on purchase invoice rows. */
   taxCode?: string;
   gross: string;
@@ -180,6 +187,10 @@ export type AccountingExportCandidate = {
   date: string;
   /** AUT-4613: day that puts the document into a period (posting date); set only when it differs from `date`. */
   periodDate?: string;
+  /** AUT-3338: set when a document has an entry per day; the receipt day of a down payment. */
+  part?: string;
+  /** AUT-3338: the amount booked, where it is not the document's own total (down payments). */
+  bookedGross?: string;
   siteId: string;
   // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
   inventoryItemId?: string;

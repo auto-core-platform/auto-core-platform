@@ -12,6 +12,10 @@ import {
   type InvoiceSnapshotV2Margin,
   type InvoiceSnapshotV2TaxBucket,
 } from '../invoices/invoice-snapshot-v2.js';
+import {
+  pickDocumentReferences,
+  pickLineReferences,
+} from '../invoices/invoice-document-references.helpers.js';
 import type { OriginalLineSnapshot } from './credit-note-allocation.js';
 import {
   buildDocumentSnapshotLocaleFields,
@@ -48,6 +52,8 @@ export type CreditNoteLineSnapshot = {
   tax_rate: string;
   revenue_group_name: string | null;
   accounting_allocation: unknown;
+  unit?: string;
+  part_number?: string;
   /** Set on amount-only credit lines (price reduction); absent on quantity credits. */
   credit_amount_net?: string;
   /** AUT-4550: the credited line is money that is not revenue. */
@@ -343,6 +349,7 @@ export function buildCreditNoteSnapshot(input: {
     seller,
     customer: input.originalSnapshot.customer,
     vehicle: input.originalSnapshot.vehicle,
+    ...pickDocumentReferences(input.originalSnapshot),
     date: calendarDateInTimeZone(input.creditDate, timeZone),
     due_date: calendarDateInTimeZone(input.creditDate, timeZone),
     supply_date_from: input.originalSnapshot.supply_date_from,
@@ -362,6 +369,7 @@ export function buildCreditNoteSnapshot(input: {
       revenue_group_name: line.revenue_group_name,
       accounting_allocation: line.accounting_allocation as never,
       ...(line.non_revenue ? { non_revenue: line.non_revenue } : {}),
+      ...pickLineReferences(line),
     })),
     // Margin-scheme documents carry no VAT buckets, mirroring the original snapshot (ADR-0023).
     tax_breakdown: taxBreakdown,
@@ -369,6 +377,9 @@ export function buildCreditNoteSnapshot(input: {
       ? { rounding_amount: input.originalSnapshot.rounding_amount }
       : {}),
     ...(margin ? { margin } : {}),
+    ...(input.originalSnapshot.tax_case
+      ? { tax_case: input.originalSnapshot.tax_case }
+      : {}),
     total_net: moneyString(totalNet),
     total_tax: moneyString(totalTax),
     total_gross: moneyString(totalGross),
@@ -413,6 +424,9 @@ export function buildCreditNoteLineSnapshot(input: {
       tax_rate: input.originalSnapshotItem.tax_rate,
       revenue_group_name: input.originalSnapshotItem.revenue_group_name,
       accounting_allocation: input.originalSnapshotItem.accounting_allocation,
+      ...pickLineReferences({
+        part_number: input.originalSnapshotItem.part_number,
+      }),
       credit_amount_net: moneyString(input.net),
       ...marker,
     };
@@ -431,6 +445,7 @@ export function buildCreditNoteLineSnapshot(input: {
     tax_rate: input.originalSnapshotItem.tax_rate,
     revenue_group_name: input.originalSnapshotItem.revenue_group_name,
     accounting_allocation: input.originalSnapshotItem.accounting_allocation,
+    ...pickLineReferences(input.originalSnapshotItem),
   };
 }
 

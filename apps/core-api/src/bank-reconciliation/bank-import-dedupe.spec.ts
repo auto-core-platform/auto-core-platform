@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
-  bankRefLookupKeys,
+  bankRefLookupWhere,
   dedupeBankEntries,
   type ExistingBankBooking,
 } from './bank-import-dedupe.js';
@@ -123,9 +123,8 @@ describe('dedupeBankEntries', () => {
   });
 
   it('looks up plain and content-scoped keys', () => {
-    expect(bankRefLookupKeys([entry()])).toEqual([
-      '1',
-      '1#2026-12-01:C:100.00:EUR',
+    expect(bankRefLookupWhere([entry()])).toEqual([
+      { bank_ref: { in: ['1', '1#2026-12-01:C:100.00:EUR'] } },
     ]);
   });
 
@@ -159,7 +158,9 @@ describe('dedupeBankEntries', () => {
     });
 
     it('looks up the parent reference too', () => {
-      expect(bankRefLookupKeys(parts)).toContain('S');
+      expect(bankRefLookupWhere(parts)[0].bank_ref).toMatchObject({
+        in: expect.arrayContaining(['S']),
+      });
     });
   });
 });

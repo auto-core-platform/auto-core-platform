@@ -6,7 +6,8 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
 import { usePatchVehicleStock, type VehicleSale, type VehicleStockDetail } from '@/api/vehicle-stock'
 import { toast } from 'sonner'
-import { gewaehrleistungStatusBadge, negotiatedShorteningBlockReason } from '@/lib/vehicle-sale-warranty'
+import { gewaehrleistungStatusBadge } from '@/lib/vehicle-sale-warranty'
+import { useShorteningRule } from './useShorteningRule'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
 import type { VehicleSaleForm } from './useVehicleSaleForm'
 import { Textarea } from '@/components/ui/textarea'
@@ -191,12 +192,7 @@ export function VehicleSaleWarrantySection({
   onFirstRegistrationSaved: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
-  const shorteningBlockReason = negotiatedShorteningBlockReason({
-    buyerIsConsumer: form.buyerIsConsumer,
-    firstRegistrationDate: vehicle?.first_registration_date ?? null,
-    handoverDate: form.handoverDate,
-  })
-  const registrationMissing = vehicle !== undefined && !vehicle.first_registration_date
+  const { blockReason: shorteningBlockReason, registrationMissing } = useShorteningRule(form, vehicle)
   const warrantyBadge = sale?.gewaehrleistung_status
     ? gewaehrleistungStatusBadge(sale.gewaehrleistung_status)
     : null
