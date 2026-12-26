@@ -48,3 +48,9 @@ tags:
 - The dry run also builds the anchor store: with `STORAGE_DRIVER=local`, `STORAGE_LOCAL_ROOT` must be set.
 - A second run without such a leftover changes nothing and adds no row.
 - QA run: record duration and row count (every row from the first change to the head is rewritten while the tenant lock is held; integrity checks wait) to plan the production window.
+
+## Migration: vehicle custom fields (AUT-4647)
+
+`20270104110000_aut4647_audit_vehicle_custom_fields` replaces stored `custom_fields` values of `Vehicle`/`VEHICLE` rows by the marker during the deploy. Tenants with a valid chain are re-chained from the first changed row, get one `AUDIT_HISTORY_REDACTION` row (counts, old head index and hash) and lose the stored integrity result, so the next check walks the whole chain. A chain that is already broken or truncated is cleaned but not re-chained.
+
+Where `AUDIT_ANCHOR_BUCKET` is configured, the old anchor of a re-chained tenant reports `MISMATCH` until the new head is anchored: `AUDIT_REDACTION_CONFIRM=<tenantId> npm run audit:redact-history -w core-api -- --tenant <id> --anchor-only --expect-head <index>:<hash>`, with index and hash of the maintenance row (`SELECT tenant_id, chain_index, hash FROM audit_logs WHERE "after" ->> 'migration' = 'aut4647'`). This has to be the tenant's first step after the deploy: an integrity check never advances a mismatching anchor.
