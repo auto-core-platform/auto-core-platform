@@ -73,6 +73,8 @@ export type InvoiceSnapshot = {
     line_discount_value: string | null;
     line_total: string | null;
     revenue_group_name: string | null;
+    /** AUT-4352: the line is a fixed price; absent otherwise. */
+    is_fixed_price?: boolean;
   }>;
 
   snapshot_created_at: string;
@@ -189,6 +191,7 @@ export const buildInvoiceSnapshot = (
       line_discount_value: optionalDecimalToString(item.line_discount_value),
       line_total: optionalDecimalToString(item.line_total),
       revenue_group_name: item.revenue_group_name ?? null,
+      ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
     })),
 
     snapshot_created_at: new Date().toISOString(),

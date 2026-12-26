@@ -269,6 +269,16 @@ function discountNote(percent: string, t: TFunction | null): string {
     : `${value} % Rabatt`;
 }
 
+function fixedPriceNote(
+  line: WorkshopEstimateLine,
+  t: TFunction | null,
+): string {
+  if (Number(line.unit_price) === 0) {
+    return t ? t('estimate.lineFreeOfCharge') : 'kostenlos';
+  }
+  return t ? t('estimate.lineFixedPrice') : 'Festpreis';
+}
+
 export function estimateLineValues(
   line: WorkshopEstimateLine,
   grossDisplay: boolean,
@@ -277,18 +287,24 @@ export function estimateLineValues(
 ): EstimateLineValues {
   const quantity = DECIMAL_FORMAT.format(Number(line.quantity));
   const hours = t ? t('estimate.hoursUnit') : 'Std.';
+  // AUT-4352: a fixed price counts units, not hours.
   const quantityText =
-    line.type === 'LABOR' ? `${quantity} ${hours}` : quantity;
+    line.type === 'LABOR' && !line.is_fixed_price
+      ? `${quantity} ${hours}`
+      : quantity;
   const rate = formatEstimateRate(line.tax_rate);
   return {
     itemNo: line.item_no,
     kind: t
       ? t(ESTIMATE_LINE_TYPE_KEY[line.type])
       : LEGACY_LINE_TYPE_LABEL[line.type],
-    description:
-      line.discount_percent && !hideDiscount
-        ? `${line.description}\n${discountNote(line.discount_percent, t)}`
-        : line.description,
+    description: [
+      line.description,
+      ...(line.is_fixed_price ? [fixedPriceNote(line, t)] : []),
+      ...(line.discount_percent && !hideDiscount
+        ? [discountNote(line.discount_percent, t)]
+        : []),
+    ].join('\n'),
     figures: grossDisplay
       ? [quantityText, rate, formatEstimateMoney(line.gross)]
       : [

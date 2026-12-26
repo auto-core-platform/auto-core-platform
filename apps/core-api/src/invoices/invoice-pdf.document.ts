@@ -297,6 +297,19 @@ function discountSuffix(
   return ` (${label})`;
 }
 
+/** AUT-4352: a fixed-price line says so, a free one that it is free of charge. */
+function fixedPriceSuffix(
+  { copy }: Parts,
+  item: InvoiceSnapshot['items'][number],
+): string {
+  if (!item.is_fixed_price) return '';
+  const key =
+    Number(item.unit_price) === 0
+      ? 'invoice.lineFreeOfCharge'
+      : 'invoice.lineFixedPrice';
+  return ` (${copy.t(key)})`;
+}
+
 function itemsTable(parts: Parts): TypstBlock {
   const { snapshot, copy, numbers } = parts;
   return {
@@ -317,7 +330,7 @@ function itemsTable(parts: Parts): TypstBlock {
     ],
     rows: snapshot.items.map((item) => ({
       cells: [
-        `${item.description}${discountSuffix(parts, item)}`,
+        `${item.description}${fixedPriceSuffix(parts, item)}${discountSuffix(parts, item)}`,
         numbers.formatQuantity(item.quantity),
         numbers.formatUnitPrice(item.unit_price),
         numbers.formatAmount(item.line_total),

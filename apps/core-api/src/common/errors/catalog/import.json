@@ -906,6 +906,16 @@
     "de": "Die Arbeitspreisgruppe wurde nicht gefunden. Bitte prüfen Sie den Code; der Kunde wird ohne Preisgruppe importiert.",
     "public": false
   },
+  "LABOR_FIXED_PRICE_DIFFERS": {
+    "en": "The fixed price differs by more than 25 % from time × hourly rate. Please check it.",
+    "de": "Der Festpreis weicht um mehr als 25 % von Zeit × Stundensatz ab. Bitte prüfen.",
+    "public": false
+  },
+  "IMPORT_INVALID_FIXED_PRICE": {
+    "en": "The fixed price is not a valid amount. Leave the field empty if there is none.",
+    "de": "Der Festpreis ist kein gültiger Betrag. Ohne Festpreis bitte leer lassen.",
+    "public": true
+  },
   "LABOR_TIME_UNLIKELY": {
     "en": "Unusual time (under 0.05 h or over 20 h). Check the unit: hours, not AW.",
     "de": "Ungewöhnliche Zeit (unter 0,05 oder über 20 Std.). Bitte Einheit prüfen: Stunden, nicht AW.",

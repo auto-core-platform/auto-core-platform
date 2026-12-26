@@ -6236,6 +6236,8 @@ model InvoiceItem {
   revenue_group_id    Int?
   revenue_group       RevenueGroup? @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
   accounting_snapshot Json?
+  /// AUT-4352: copied from the workshop line; documents mark the line as a fixed price.
+  is_fixed_price      Boolean       @default(false)
   is_shop_supplies    Boolean       @default(false)
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
   position            Int           @default(0)
@@ -8534,6 +8536,8 @@ model WorkshopTaskLineItem {
   labor_category_id         String?                          @db.Uuid
   labor_category            LaborCategory?                   @relation(fields: [labor_category_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   hourly_rate_snapshot      Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4352: unit_price is the operation's fixed price; standard_aw keeps the hours of one unit.
+  is_fixed_price            Boolean                          @default(false)
   catalog_hit_jti           String?
   labor_operation_id        String?                          @db.Uuid
   labor_operation           LaborOperation?                  @relation(fields: [labor_operation_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -9039,6 +9043,10 @@ model LaborOperation {
   standard_aw     Decimal                @db.Decimal(10, 2)
   hourly_rate     Decimal                @db.Decimal(10, 2)
   internal_cost   Decimal?               @db.Decimal(10, 2)
+  /// AUT-4352: net fixed price of the operation; null = priced time x rate, 0 = free of charge.
+  fixed_price_net                 Decimal? @db.Decimal(10, 2)
+  /// AUT-4352: a customer with an active price group pays time x group rate instead of the fixed price.
+  fixed_price_follows_price_group Boolean  @default(false)
   category_id     String?                @db.Uuid
   category        LaborCategory?         @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   make_brand_id   Int?                   @map("make_brand_id")

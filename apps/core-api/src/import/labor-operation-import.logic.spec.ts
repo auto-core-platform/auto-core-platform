@@ -261,3 +261,47 @@ describe('labor-operation-import.logic', () => {
     expect(result.row?.fitment).not.toHaveProperty('year_from');
   });
 });
+
+describe('labor import fixed price (AUT-4352)', () => {
+  const row = (fixed: string, hours = '1,0') =>
+    normalizeLaborOperationRow(
+      {
+        'Arbeitswert-Nr': 'AW-1',
+        'AW-Code': 'AU',
+        Beschreibung: 'Emissions test',
+        AW: hours,
+        Stundensatz: '100,00',
+        Festpreis: fixed,
+      },
+      { ...mapping, fixed_price_net: 'Festpreis' },
+      emptyContext(),
+    );
+  const codes = (result: ReturnType<typeof row>) =>
+    result.warnings.map((warning) => warning.code);
+
+  it('warns when the fixed price is far from time x rate', () => {
+    expect(codes(row('49,00'))).toContain('LABOR_FIXED_PRICE_DIFFERS');
+    expect(codes(row('110,00'))).not.toContain('LABOR_FIXED_PRICE_DIFFERS');
+  });
+
+  it('keeps free of charge apart from an empty field, without a warning', () => {
+    expect(row('0').row?.fixed_price_net).toBe(0);
+    expect(codes(row('0'))).not.toContain('LABOR_FIXED_PRICE_DIFFERS');
+    expect(row('').row).not.toHaveProperty('fixed_price_net');
+  });
+
+  it('accepts a fixed price without a time', () => {
+    const result = row('35,00', '');
+    expect(result.issues).toEqual([]);
+    expect(result.row).toMatchObject({
+      standard_hours: 0,
+      fixed_price_net: 35,
+    });
+  });
+
+  it('refuses an unreadable fixed price', () => {
+    expect(row('-1').issues.map((issue) => issue.code)).toContain(
+      'IMPORT_INVALID_FIXED_PRICE',
+    );
+  });
+});

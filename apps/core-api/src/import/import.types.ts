@@ -227,6 +227,7 @@ export type NormalizedLaborOperationRow = {
   standard_hours: number;
   hourly_rate: number;
   internal_cost: number | null;
+  fixed_price_net?: number;
   category_name: string | null;
   category_id: string | null;
   fitment: NormalizedLaborFitmentRow | null;

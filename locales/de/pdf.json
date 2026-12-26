@@ -81,6 +81,8 @@
     "originalReasonLabel": "Grund",
     "lineDiscountPercent": "Rabatt {{value}}%",
     "lineDiscountAmount": "Rabatt {{value}}",
+    "lineFixedPrice": "Festpreis",
+    "lineFreeOfCharge": "kostenlos",
     "uidLabel": "UID",
     "vatIdLabel": "USt-IdNr.",
     "taxNumberLabel": "Steuernummer"
@@ -104,6 +106,8 @@
     "taxNumberLine": "Steuernummer: {{value}}",
     "hoursUnit": "Std.",
     "lineDiscount": "{{percent}} % Rabatt",
+    "lineFixedPrice": "Festpreis",
+    "lineFreeOfCharge": "kostenlos",
     "lineTypeLabor": "Arbeitsleistung",
     "lineTypePart": "Ersatzteil",
     "lineTypeFee": "Nebenleistung",

@@ -233,6 +233,11 @@ export const LABOR_OPERATION_IMPORT_FIELDS: ImportFieldDefinition[] = [
     ],
   },
   {
+    key: 'fixed_price_net',
+    required: false,
+    headerAliases: ['festpreis netto', 'festpreis', 'fixed price', 'fixed_price_net'],
+  },
+  {
     key: 'category_name',
     required: false,
     headerAliases: ['kategorie', 'category', 'category name', 'category_name'],

@@ -102,6 +102,8 @@ export interface DraftInvoiceLineItemInput {
   price_rule_name?: string | null;
   priced_at?: Date | null;
   package_group_id?: string | null;
+  /** AUT-4352: LABOR priced with the operation's fixed price. */
+  is_fixed_price?: boolean;
   createdAt?: Date;
   tenant_id?: string;
 }
@@ -285,6 +287,7 @@ export function buildDraftInvoiceLineItem(
     ...priceReason(item),
     ...overriddenDiscount(item),
     line_total: net,
+    ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
     ...(explicitName
       ? namedGroupColumns(explicitName, defaults)
       : revenueGroupColumns(group)),

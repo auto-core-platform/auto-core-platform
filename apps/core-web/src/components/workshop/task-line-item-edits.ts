@@ -12,6 +12,7 @@ interface EditableLineItem {
   partExecutionStatus?: string | null;
   standardTimeSource?: string | null;
   standardFeeId?: string | null;
+  isFixedPrice?: boolean;
 }
 
 /**
@@ -31,6 +32,7 @@ export function mergeLineItem<T extends EditableLineItem>(
       item.partExecutionStatus !== 'CANCELLED' &&
       (!samePriceOnly || item.unitPrice === next.unitPrice) &&
       item.type === next.type &&
+      !!item.isFixedPrice === !!next.isFixedPrice &&
       // All standard fees share one item number, so each only adds up with itself.
       (item.standardFeeId ?? null) === (next.standardFeeId ?? null) &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
@@ -96,6 +98,7 @@ export function buildLaborMetadata(
     standardAw?: number | null;
     standardTimeSource?: LaborStandardTimeSource;
     standardTimeFitmentId?: string;
+    isFixedPrice?: boolean;
   },
   qty: number,
   internalCostRate: number | null,
@@ -103,7 +106,9 @@ export function buildLaborMetadata(
   if (staged.type !== "LABOR") return {};
   return {
     laborOperationId: staged.laborOperationId,
-    standardAw: staged.standardAw ?? qty,
+    // A fixed price without a time plans no hours.
+    standardAw: staged.standardAw ?? (staged.isFixedPrice ? 0 : qty),
+    ...(staged.isFixedPrice ? { isFixedPrice: true } : {}),
     standardTimeSource: staged.standardTimeSource,
     standardTimeFitmentId: staged.standardTimeFitmentId,
     actualHours: null,

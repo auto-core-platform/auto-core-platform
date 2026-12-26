@@ -1488,6 +1488,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
                     quantity: true,
                     cost_bearer: true,
                     customer_share_pct: true,
+                    is_fixed_price: true,
+                    standard_aw: true,
                   },
                 },
               },

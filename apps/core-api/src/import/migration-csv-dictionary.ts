@@ -6,6 +6,8 @@ export type MigrationCsvColumnSpec = {
   name: string;
   requiredValue: boolean;
   enumValues?: readonly string[];
+  /** The header itself may be left out; only for columns added after a version shipped. */
+  optionalHeader?: boolean;
 };
 
 export type MigrationCsvFileSpec = {
@@ -29,6 +31,12 @@ const enumCol = (
 const col = (name: string, requiredValue: boolean) => ({
   name,
   requiredValue,
+});
+
+const laterCol = (name: string) => ({
+  name,
+  requiredValue: false,
+  optionalHeader: true,
 });
 
 export const MIGRATION_CSV_V10_RESERVED_FILES: readonly MigrationCsvFileName[] =
@@ -189,6 +197,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('internal_cost', false),
       col('category_name', false),
       col('is_active', false),
+      laterCol('fixed_price_net'),
     ],
   },
   'labor_standard_times.csv': {
@@ -513,4 +522,14 @@ export function expectedHeadersForFile(
   return MIGRATION_CSV_FILE_SPECS[fileName].columns.map(
     (column) => column.name,
   );
+}
+
+/** The columns a file with these headers must have: optional headers count only when present. */
+export function headersRequiredOf(
+  fileName: MigrationCsvFileName,
+  headers: readonly string[],
+): string[] {
+  return MIGRATION_CSV_FILE_SPECS[fileName].columns
+    .filter((column) => !column.optionalHeader || headers.includes(column.name))
+    .map((column) => column.name);
 }

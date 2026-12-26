@@ -1743,7 +1743,8 @@
         "aw": "AW ab 0 angeben",
         "rate": "Stundensatz über 0 angeben",
         "duplicate": "Code bereits vergeben",
-        "internalCost": "Kostensatz ab 0 angeben"
+        "internalCost": "Kostensatz ab 0 angeben",
+        "fixedPrice": "Festpreis ungültig"
       },
       "bulk": {
         "open": "Stundensatz ändern",
@@ -1753,7 +1754,9 @@
         "apply": "Anwenden",
         "applied": "Stundensatz geändert",
         "note": "Gilt für aktive Werte im Filter. Bestehende Auftragspositionen behalten ihren Satz.",
-        "noteAria": "Hinweis zur Sammeländerung"
+        "noteAria": "Hinweis zur Sammeländerung",
+        "skippedFixed_one": "{{count}} Festpreis übersprungen",
+        "skippedFixed_other": "{{count}} Festpreise übersprungen"
       },
       "toast": {
         "saved": "Arbeitswert gespeichert",
@@ -1761,7 +1764,11 @@
         "loadFailed": "Arbeitswerte nicht geladen",
         "bulkFailed": "Stundensatz nicht geändert"
       },
-      "internalCost": "Interner Kostensatz (€/h)"
+      "internalCost": "Interner Kostensatz (€/h)",
+      "fixedPrice": "Festpreis netto (0 = kostenlos)",
+      "fixedFollowsGroup": "Preisgruppe gilt statt Festpreis",
+      "freeOfCharge": "Kostenlos",
+      "fixedPriceValue": "Festpreis {{price}}"
     },
     "priceGroups": {
       "title": "Preisgruppen",

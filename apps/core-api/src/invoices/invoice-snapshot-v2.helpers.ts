@@ -913,6 +913,7 @@ export async function resolveInvoiceLineAllocations(
     grossUnitPrice: Prisma.Decimal | null;
     taxRate: Prisma.Decimal;
     taxReason: string | null;
+    isFixedPrice?: boolean;
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
     lineDiscountGross: Prisma.Decimal | null;
@@ -950,6 +951,7 @@ export async function resolveInvoiceLineAllocations(
       grossUnitPrice: item.gross_unit_price,
       taxRate: item.tax_rate,
       taxReason: item.tax_reason,
+      ...(item.is_fixed_price ? { isFixedPrice: true } : {}),
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
       lineDiscountGross: item.line_discount_gross,

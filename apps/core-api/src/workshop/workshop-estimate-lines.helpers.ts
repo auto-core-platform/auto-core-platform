@@ -39,6 +39,8 @@ export type WorkshopEstimateLine = {
   gross_unit_price?: string | null;
   /** AUT-4354: the line's own discount in percent; absent without one. */
   discount_percent?: string;
+  /** AUT-4352: the line is a fixed price; absent otherwise. */
+  is_fixed_price?: boolean;
   tax_rate: string;
   net: string;
   tax: string;
@@ -61,6 +63,8 @@ export type EstimateSourceLine = {
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
   package_version_id: string | null;
+  /** AUT-4352: the line is the operation's fixed price; 0 then means free of charge. */
+  is_fixed_price?: boolean;
   /** AUT-640: null/omitted = the task's cost bearer. */
   cost_bearer?: CostBearer | null;
   customer_share_pct?: Prisma.Decimal | null;
@@ -150,7 +154,7 @@ export type EstimatePricing = {
   tax: LineTaxContext;
 };
 
-/** The gross price and the line discount, each only when the line has one. */
+/** The gross price, line discount and fixed-price mark, each only when the line has one. */
 function optionalLinePrices(line: EstimateSourceLine) {
   return {
     ...(line.gross_unit_price != null
@@ -161,6 +165,7 @@ function optionalLinePrices(line: EstimateSourceLine) {
     Number(line.line_discount_value)
       ? { discount_percent: moneyString(line.line_discount_value) }
       : {}),
+    ...(line.is_fixed_price ? { is_fixed_price: true } : {}),
   };
 }
 
@@ -282,6 +287,7 @@ function legacyEstimateLines(
       description: line.description,
       quantity: quantityString(quantity),
       unit_price: moneyString(unitPrice),
+      ...(line.is_fixed_price ? { is_fixed_price: true } : {}),
       tax_rate: moneyString(rate),
       net: moneyString(net),
       tax: moneyString(tax),
@@ -303,7 +309,12 @@ export function collectEstimateCustomerSendBlockers(
 ): EstimateCustomerSendBlocker[] {
   const blockers: EstimateCustomerSendBlocker[] = [];
   for (const line of sources) {
-    if (toMoney(line.unit_price).isZero() && !isPackageTextLine(line)) {
+    // AUT-4352: a free operation is priced 0 on purpose.
+    if (
+      toMoney(line.unit_price).isZero() &&
+      !line.is_fixed_price &&
+      !isPackageTextLine(line)
+    ) {
       blockers.push({
         code: 'ZERO_UNIT_PRICE',
         source_line_id: line.id,

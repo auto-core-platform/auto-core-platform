@@ -22922,6 +22922,8 @@ export interface components {
             blocksCompletion?: boolean;
             laborOperationId?: string | null;
             standardAw?: number | null;
+            /** @description LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit. */
+            isFixedPrice?: boolean;
             /**
              * @description Where the labor time came from (vehicle, general, chosen).
              * @enum {string|null}
@@ -23656,6 +23658,8 @@ export interface components {
             taxReason?: string | null;
             /** Format: uuid */
             laborOperationId?: string;
+            /** @description LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it. */
+            isFixedPrice?: boolean;
             /**
              * Format: uuid
              * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
@@ -27669,6 +27673,8 @@ export interface components {
             /** @description Standard time in hours: standardAw × minutes per AW / 60, the same conversion as catalog labor lines */
             standardHours: number;
             hourlyRate: number;
+            /** @description Fixed price of the operation; absent without one */
+            fixedPriceNet?: number;
             categoryName: string | null;
         };
         LaborOperationSearchMetaDto: {
@@ -27701,6 +27707,9 @@ export interface components {
             standardAw: number;
             hourlyRate: number;
             internalCost?: Record<string, never> | null;
+            /** @description Null = no fixed price, 0 = free of charge */
+            fixedPriceNet: number | null;
+            fixedPriceFollowsPriceGroup: boolean;
             /** Format: uuid */
             categoryId?: Record<string, never> | null;
             category?: components["schemas"]["LaborOperationCategoryDto"] | null;
@@ -27740,6 +27749,8 @@ export interface components {
             standardAw: number | null;
             standardHours: number | null;
             hourlyRate: number;
+            /** @description Fixed price that applies to this customer; absent when time x rate applies */
+            fixedPriceNet?: number;
             /** @enum {string} */
             timeSource: "FITMENT" | "OPERATION" | "AMBIGUOUS";
             /** @enum {string} */
@@ -27771,6 +27782,10 @@ export interface components {
             hourlyRate: number;
             /** @description Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
             internalCost?: number | null;
+            /** @description Net fixed price of the operation instead of time x rate; 0 = free of charge, null = no fixed price */
+            fixedPriceNet?: number | null;
+            /** @description A customer with an active price group pays time x group rate instead of the fixed price; default false */
+            fixedPriceFollowsPriceGroup?: boolean;
             /**
              * Format: uuid
              * @description Category ID
@@ -27805,6 +27820,8 @@ export interface components {
             count: number;
             /** @description Operations whose rate differs from the new rate */
             changedCount: number;
+            /** @description Matched operations with a fixed price; they are left alone */
+            skippedFixedPriceCount: number;
             /** @description False for a preview */
             applied: boolean;
         };
@@ -27819,6 +27836,10 @@ export interface components {
             hourlyRate?: number;
             /** @description Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set */
             internalCost?: number | null;
+            /** @description Net fixed price of the operation instead of time x rate; 0 = free of charge, null = no fixed price */
+            fixedPriceNet?: number | null;
+            /** @description A customer with an active price group pays time x group rate instead of the fixed price; default false */
+            fixedPriceFollowsPriceGroup?: boolean;
             /**
              * Format: uuid
              * @description Category ID
@@ -28336,6 +28357,8 @@ export interface components {
             ambiguityReason?: "SEVERAL_TIMES" | "ENGINE_CODE_MISSING";
             candidates?: components["schemas"]["LaborTimeCandidateDto"][];
             hourlyRate: number;
+            /** @description Fixed price of the operation; absent without one */
+            fixedPriceNet?: number;
             categoryName: string | null;
         };
         CatalogPartSearchItemDto: {

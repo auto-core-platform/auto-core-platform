@@ -274,8 +274,8 @@ describe('ImportService getTemplate (characterization)', () => {
       ],
       [
         ImportEntityType.LABOR_OPERATION,
-        'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\nAW-1;BR-VA;Bremsbeläge vorne erneuern;0,8;120,00;60,00;Bremsen;VW;Golf;2015;2020;\n',
-        12,
+        'Arbeitswert-Nr;AW-Code;Beschreibung;Vorgabezeit (Std.);Stundensatz;Interner Kostensatz;Festpreis netto;Kategorie;Marke;Modell;Baujahr von;Baujahr bis;Motorcode\nAW-1;BR-VA;Bremsbeläge vorne erneuern;0,8;120,00;60,00;;Bremsen;VW;Golf;2015;2020;\n',
+        13,
       ],
       [
         ImportEntityType.VEHICLE_PARTY,

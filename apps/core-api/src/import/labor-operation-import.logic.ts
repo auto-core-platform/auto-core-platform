@@ -25,6 +25,7 @@ export type LaborOperationSnapshot = {
   standard_aw: number;
   hourly_rate: number;
   internal_cost: number | null;
+  fixed_price_net?: number | null;
   category_id: string | null;
   fitments: NormalizedLaborFitmentRow[];
   make_brand_id?: number | null;
@@ -103,6 +104,69 @@ function parseRequiredDecimal(
     };
   }
   return { value: parsed, issues: [] };
+}
+
+/** Empty cell = no fixed price; 0 = free of charge. */
+function parseFixedPrice(raw: string): {
+  value: number | null;
+  issues: ImportRowIssue[];
+} {
+  if (!raw) return { value: null, issues: [] };
+  return parseRequiredDecimal(
+    raw,
+    'fixed_price_net',
+    IMPORT_ERROR_CODES.INVALID_FIXED_PRICE,
+    'fixed_price_net must be a non-negative number',
+  );
+}
+
+/** A fixed price this far from time x rate is likely a wrong column or unit. */
+const FIXED_PRICE_DEVIATION_LIMIT = 0.25;
+
+function fixedPriceDeviationWarnings(
+  fixedPrice: number | null,
+  hours: number,
+  hourlyRate: number,
+): ImportRowIssue[] {
+  const timePrice = hours * hourlyRate;
+  // Free of charge and a price without a time are meant that way.
+  if (!fixedPrice || timePrice <= 0) return [];
+  if (
+    Math.abs(fixedPrice - timePrice) <=
+    timePrice * FIXED_PRICE_DEVIATION_LIMIT
+  ) {
+    return [];
+  }
+  return [
+    {
+      code: 'LABOR_FIXED_PRICE_DIFFERS',
+      message: `Fixed price differs by more than ${FIXED_PRICE_DEVIATION_LIMIT * 100} % from time x rate (${timePrice.toFixed(2)})`,
+      field: 'fixed_price_net',
+    },
+  ];
+}
+
+/** AUT-4352: a fixed price needs no time, so an empty time cell then counts as 0. */
+function parseStandardHours(cell: string, fixedPrice: number | null) {
+  return parseRequiredDecimal(
+    fixedPrice !== null && !cell ? '0' : cell,
+    'standard_aw',
+    IMPORT_ERROR_CODES.INVALID_STANDARD_AW,
+    'standard_aw must be a non-negative number of hours',
+  );
+}
+
+function timeAndPriceWarnings(
+  fixedPrice: number | null,
+  hours: number,
+  hourlyRate: number,
+): ImportRowIssue[] {
+  const unlikely =
+    fixedPrice === null || hours > 0 ? unlikelyHoursWarnings(hours) : [];
+  return [
+    ...unlikely,
+    ...fixedPriceDeviationWarnings(fixedPrice, hours, hourlyRate),
+  ];
 }
 
 function normalizeFitment(
@@ -212,11 +276,12 @@ export function laborComparableForUpdate(
     standard_aw: payload.standard_aw,
     hourly_rate: payload.hourly_rate,
     internal_cost: payload.internal_cost,
+    fixed_price_net: payload.fixed_price_net,
     category_id: payload.category_id,
   };
   return Object.fromEntries(
     Object.entries(comparable).filter(
-      ([, value]) => value !== null && value !== '',
+      ([, value]) => value !== null && value !== undefined && value !== '',
     ),
   );
 }
@@ -299,6 +364,7 @@ export function laborRecordsEqual(
       standard_aw: existing.standard_aw,
       hourly_rate: existing.hourly_rate,
       internal_cost: existing.internal_cost,
+      fixed_price_net: existing.fixed_price_net ?? null,
       category_id: existing.category_id,
     },
     scalarDesired,
@@ -374,11 +440,15 @@ export function normalizeLaborOperationRow(
     return { row: null, issues, warnings };
   }
 
-  const standardHoursResult = parseRequiredDecimal(
+  const fixedPriceResult = parseFixedPrice(
+    cellValue(record, mapping, 'fixed_price_net'),
+  );
+  issues.push(...fixedPriceResult.issues);
+  const fixedPrice = fixedPriceResult.value;
+
+  const standardHoursResult = parseStandardHours(
     cellValue(record, mapping, 'standard_aw'),
-    'standard_aw',
-    IMPORT_ERROR_CODES.INVALID_STANDARD_AW,
-    'standard_aw must be a non-negative number of hours',
+    fixedPrice,
   );
   issues.push(...standardHoursResult.issues);
 
@@ -414,7 +484,13 @@ export function normalizeLaborOperationRow(
   }
 
   const standardHours = standardHoursResult.value as number;
-  warnings.push(...unlikelyHoursWarnings(standardHours));
+  warnings.push(
+    ...timeAndPriceWarnings(
+      fixedPrice,
+      standardHours,
+      hourlyRateResult.value as number,
+    ),
+  );
 
   const categoryName = cellValue(record, mapping, 'category_name') || null;
   const categoryId = resolveLaborCategoryId(categoryName, context, warnings);
@@ -426,6 +502,7 @@ export function normalizeLaborOperationRow(
     standard_hours: standardHours,
     hourly_rate: hourlyRateResult.value as number,
     internal_cost: internalCost,
+    ...(fixedPrice === null ? {} : { fixed_price_net: fixedPrice }),
     category_name: categoryName,
     category_id: categoryId,
     fitment: fitmentResult.fitment,
@@ -458,6 +535,9 @@ function buildNormalizedPayload(
     standard_hours: row.standard_hours,
     hourly_rate: row.hourly_rate,
     internal_cost: row.internal_cost,
+    ...(row.fixed_price_net === undefined
+      ? {}
+      : { fixed_price_net: row.fixed_price_net }),
     category_id: row.category_id,
     category_name: row.category_name,
     fitment: row.fitment,

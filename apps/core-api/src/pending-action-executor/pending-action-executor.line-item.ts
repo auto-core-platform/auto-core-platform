@@ -92,6 +92,22 @@ function proposedLinePricing(line: Record<string, unknown>): {
 }
 
 /** A proposed line changes the estimate lines, so an overrun is recorded once it is written (AUT-355). */
+/** AUT-4352: a proposed line carrying its operation's fixed price is stored as a fixed-price line. */
+async function fixedPriceColumns(
+  prisma: PrismaService,
+  tenantId: string,
+  laborOperationId: string | null,
+  unitPrice: number | string,
+) {
+  if (!laborOperationId) return {};
+  const operation = await prisma.laborOperation.findFirst({
+    where: { id: laborOperationId, tenant_id: tenantId },
+    select: { fixed_price_net: true, standard_aw: true },
+  });
+  if (!operation?.fixed_price_net?.equals(unitPrice)) return {};
+  return { is_fixed_price: true, standard_aw: operation.standard_aw };
+}
+
 export async function addLineItemWithoutSync(
   deps: {
     prisma: PrismaService;
@@ -202,6 +218,9 @@ export async function addLineItemWithoutSync(
   await assertNewLineNotBilled(prisma, tenantId, task.id);
   const lineType = resolveWorkshopLineItemType(String(line.type));
   const isLabor = lineType === WorkshopLineItemType.LABOR;
+  const laborOperationId = isLabor
+    ? ((line.labor_operation_id as string | undefined) ?? null)
+    : null;
   const created = await prisma.workshopTaskLineItem.create({
     data: {
       tenant_id: tenantId,
@@ -217,9 +236,13 @@ export async function addLineItemWithoutSync(
       unit_price: new Prisma.Decimal(unitPrice),
       // AUT-4354: the approved proposal's price is kept as it is.
       price_source: PriceSource.MANUAL,
-      labor_operation_id: isLabor
-        ? ((line.labor_operation_id as string | undefined) ?? null)
-        : null,
+      labor_operation_id: laborOperationId,
+      ...(await fixedPriceColumns(
+        prisma,
+        tenantId,
+        laborOperationId,
+        unitPrice,
+      )),
     },
     select: { id: true },
   });

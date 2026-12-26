@@ -1743,7 +1743,8 @@
         "aw": "Enter AW of 0 or more",
         "rate": "Enter a rate above 0",
         "duplicate": "Code already in use",
-        "internalCost": "Enter a cost rate of 0 or more"
+        "internalCost": "Enter a cost rate of 0 or more",
+        "fixedPrice": "Invalid fixed price"
       },
       "bulk": {
         "open": "Change hourly rate",
@@ -1753,7 +1754,9 @@
         "apply": "Apply",
         "applied": "Hourly rate changed",
         "note": "Active values in the filter only. Existing order lines keep their rate.",
-        "noteAria": "Note on bulk change"
+        "noteAria": "Note on bulk change",
+        "skippedFixed_one": "{{count}} fixed price skipped",
+        "skippedFixed_other": "{{count}} fixed prices skipped"
       },
       "toast": {
         "saved": "Labor value saved",
@@ -1761,7 +1764,11 @@
         "loadFailed": "Labor values not loaded",
         "bulkFailed": "Hourly rate not changed"
       },
-      "internalCost": "Internal cost rate (€/h)"
+      "internalCost": "Internal cost rate (€/h)",
+      "fixedPrice": "Fixed net price (0 = free)",
+      "fixedFollowsGroup": "Price group overrides fixed price",
+      "freeOfCharge": "Free of charge",
+      "fixedPriceValue": "Fixed price {{price}}"
     },
     "priceGroups": {
       "title": "Price groups",

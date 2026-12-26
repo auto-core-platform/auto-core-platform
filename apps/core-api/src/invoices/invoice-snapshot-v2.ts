@@ -145,6 +145,8 @@ export type InvoiceSnapshotV2Item = {
   tax_rate: string;
   /** AUT-4368: reason of a 0 % line; absent otherwise. */
   tax_reason?: string;
+  /** AUT-4352: the line is a fixed price; absent otherwise. */
+  is_fixed_price?: boolean;
   line_discount_type: string | null;
   line_discount_value: string | null;
   net: string;
@@ -257,6 +259,7 @@ type DecimalLike = Prisma.Decimal | number | string;
 type LineAllocationInput = InvoiceBilledLineInput & {
   description: string;
   taxReason?: string | null;
+  isFixedPrice?: boolean;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
 };
@@ -772,6 +775,7 @@ export function buildInvoiceSnapshotV2(
       return {
         id: line.id,
         ...(line.taxReason ? { tax_reason: line.taxReason } : {}),
+        ...(line.isFixedPrice ? { is_fixed_price: true } : {}),
         position: index,
         description: line.description,
         quantity: quantityString(line.quantity),

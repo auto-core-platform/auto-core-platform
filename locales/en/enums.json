@@ -313,6 +313,7 @@
       "description": "Description",
       "standard_aw": "Standard time (hours)",
       "hourly_rate": "Hourly rate",
+      "fixed_price_net": "Fixed net price",
       "internal_cost": "Internal cost rate",
       "category_name": "Category",
       "fitment_make": "Fitment make",
