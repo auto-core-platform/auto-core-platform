@@ -318,6 +318,16 @@ export type SalesOrderLineReleaseCallback = (
 export const noopSalesOrderLineRelease: SalesOrderLineReleaseCallback = () =>
   Promise.resolve();
 
+function isSameArticleAndKind(
+  stored: { catalog_item_id: string | null; is_labor: boolean },
+  next: SalesOrderItemCreateData,
+): boolean {
+  return (
+    stored.catalog_item_id === next.catalog_item_id &&
+    stored.is_labor === next.is_labor
+  );
+}
+
 function isUnchangedLine(
   stored: {
     catalog_item_id: string | null;
@@ -332,8 +342,7 @@ function isUnchangedLine(
   next: SalesOrderItemCreateData,
 ): boolean {
   return (
-    stored.catalog_item_id === next.catalog_item_id &&
-    stored.is_labor === next.is_labor &&
+    isSameArticleAndKind(stored, next) &&
     stored.description === next.description &&
     stored.quantity.equals(next.quantity) &&
     stored.unit_price.equals(next.unit_price) &&

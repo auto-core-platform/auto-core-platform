@@ -312,6 +312,7 @@ function keptManualRevenueGroup(
   matched: ExistingDraftItemDiscountSource | null,
   samePlace: ExistingDraftItemDiscountSource | undefined,
 ): RevenueGroupRef | null {
+  if (item.catalogItemId) return null;
   const renamed =
     samePlace &&
     !samePlace.catalog_item_id &&
@@ -409,14 +410,9 @@ export async function buildFormattedInvoiceItems(
       reason,
       matched,
     } = consumeMatchingItem(item, existingPool);
-    if (!item.catalogItemId) {
-      revenueGroup =
-        keptManualRevenueGroup(
-          item,
-          matched,
-          options?.existingItems?.[index],
-        ) ?? revenueGroup;
-    }
+    revenueGroup =
+      keptManualRevenueGroup(item, matched, options?.existingItems?.[index]) ??
+      revenueGroup;
 
     formattedItems.push({
       tenant_id: tenantId,
