@@ -17,19 +17,22 @@ export function TaskRecallPayerNote({ workshopOrderId, task }: Props) {
   return <RecallPayerNote workshopOrderId={workshopOrderId} task={task} />
 }
 
+/** Whether split invoicing has no payer for this task; `bearer` CUSTOMER asks nothing. */
+function useRecallPayerMissing(workshopOrderId: string, taskId: string, bearer: NonNullable<WorkshopTask['cost_bearer']>) {
+  const mayRead = can(useAccess(), 'invoice.read')
+  const needed = mayRead && bearer !== 'CUSTOMER'
+  const { data, isPlaceholderData } = useOrderCostBearers(workshopOrderId, `recall:${taskId}:${bearer}`, needed)
+  // The hook keeps the last answer of the order, even when disabled: that one belongs to another cost bearer.
+  if (!needed || isPlaceholderData) return false
+  return data?.recall_tasks_without_payer?.includes(taskId) === true
+}
+
 function RecallPayerNote({ workshopOrderId, task }: Props) {
   const { t } = useTranslation(['workshop', 'enums'])
   const { data: settings } = useFinanceSettings()
   const bearer = task.cost_bearer ?? 'CUSTOMER'
   const split = settings?.split_invoicing_enabled === true
-  const mayRead = can(useAccess(), 'invoice.read')
-  const { data: summary } = useOrderCostBearers(
-    workshopOrderId,
-    `recall:${task.id}:${bearer}`,
-    mayRead && split && bearer !== 'CUSTOMER',
-  )
-
-  const missing = summary?.recall_tasks_without_payer?.includes(task.id) === true
+  const missing = useRecallPayerMissing(workshopOrderId, task.id, split ? bearer : 'CUSTOMER')
   const text =
     settings && !split
       ? t('workshop:recallBilling.taskMark')

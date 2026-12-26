@@ -4259,8 +4259,7 @@
     "payerMissing": "No payer set up for {{bearer}}",
     "confirmTitle": "Bill recall to the customer?",
     "confirmText": "The manufacturer usually pays. Confirm only if the customer pays.",
-    "confirm": "Customer pays",
-    "cancelled": "No invoice created"
+    "confirm": "Customer pays"
   },
   "costBearers": {
     "customerPays": "Customer pays",

@@ -4,6 +4,14 @@ import { i18n } from '@/lib/i18n'
 
 export const RECALL_BILLING_CODE = 'RECALL_BILLING_CONFIRMATION_REQUIRED'
 
+/** The user said no to billing the customer: nothing failed, so callers show no error. */
+export class RecallBillingCancelled extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Recall billing was not confirmed', options)
+    this.name = 'RecallBillingCancelled'
+  }
+}
+
 function askToBillCustomer(): Promise<boolean> {
   return new Promise((resolve) => {
     const t = i18n.getFixedT(null, 'workshop')
@@ -24,7 +32,7 @@ export async function withRecallBillingConfirmation<T>(send: (confirmed: boolean
   } catch (error: unknown) {
     if (normalizeApiError(error)?.code !== RECALL_BILLING_CODE) throw error
     if (!(await askToBillCustomer())) {
-      throw new Error(i18n.t('recallBilling.cancelled', { ns: 'workshop' }), { cause: error })
+      throw new RecallBillingCancelled({ cause: error })
     }
     return send(true)
   }

@@ -4259,8 +4259,7 @@
     "payerMissing": "Kein Zahler für {{bearer}} hinterlegt",
     "confirmTitle": "Rückruf dem Kunden verrechnen?",
     "confirmText": "Normalerweise zahlt der Hersteller. Nur bestätigen, wenn der Kunde zahlt.",
-    "confirm": "Kunde zahlt",
-    "cancelled": "Keine Rechnung erstellt"
+    "confirm": "Kunde zahlt"
   },
   "costBearers": {
     "customerPays": "Kunde zahlt",

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { registerGermanUiForTests } from '@/test/german-ui'
-import { RECALL_BILLING_CODE, withRecallBillingConfirmation } from './recall-billing'
+import { RECALL_BILLING_CODE, RecallBillingCancelled, withRecallBillingConfirmation } from './recall-billing'
 
 registerGermanUiForTests()
 
@@ -39,7 +39,7 @@ describe('withRecallBillingConfirmation (AUT-4590)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abbrechen' }))
 
-    await expect(result).rejects.toThrow('Keine Rechnung erstellt')
+    await expect(result).rejects.toBeInstanceOf(RecallBillingCancelled)
     expect(send).toHaveBeenCalledTimes(1)
   })
 
