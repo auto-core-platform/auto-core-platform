@@ -679,6 +679,12 @@
       "serverConfirmedReason": "A sale position changes the price, VAT and discounts, which the server recalculates and checks."
     },
     {
+      "operationId": "vehicle-stock.sale.internal-order",
+      "owningHook": "useCreateVehicleSaleInternalOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating the internal order reserves stock (contested resource), assigns the order number and blocks the car."
+    },
+    {
       "operationId": "vehicle-stock.sale.margin-waiver",
       "owningHook": "useSetVehicleSaleMarginWaiver",
       "classification": "server-confirmed",
@@ -1879,6 +1885,41 @@
       "sourceFile": "api/useAccountingExportNotExported.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
+    },
+    {
+      "operationId": "staffTask.create",
+      "owningHook": "useCreateStaffTask",
+      "sourceFile": "api/staff-tasks.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating a task resolves assignee, site and linked record on the server and derives the customer; rows appear after the server confirmed."
+    },
+    {
+      "operationId": "staffTask.take",
+      "owningHook": "useTakeStaffTask",
+      "sourceFile": "api/staff-tasks.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Two members can press Take at once; only the server decides who gets the role task and answers the other with a 409."
+    },
+    {
+      "operationId": "staffTask.result",
+      "owningHook": "useStaffTaskResult",
+      "sourceFile": "api/staff-task-result.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A call result changes status, due time and attempt count and can take an unclaimed role task on the server."
+    },
+    {
+      "operationId": "staffTask.assign",
+      "owningHook": "useAssignStaffTask",
+      "sourceFile": "api/staff-tasks.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reassigning is checked on the server against the assignee membership and the right to reassign."
+    },
+    {
+      "operationId": "staffTask.readNotices",
+      "owningHook": "useReadStaffTaskNotices",
+      "sourceFile": "api/staff-tasks.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Marking notices read is a server-side per-member state; the badge follows the refetch."
     },
     {
       "operationId": "purchase-order.orderType.set",

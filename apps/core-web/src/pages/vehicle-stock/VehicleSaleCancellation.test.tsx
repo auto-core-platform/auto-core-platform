@@ -191,4 +191,18 @@ describe('VehicleSaleCancellation', () => {
 
     expect(cancel.isAllowed(accessForRole(role))).toBe(allowed)
   })
+
+  it('asks what happens to the open internal order before cancelling (AUT-4551)', async () => {
+    const lines = [{ internal_order: { id: 'wo-1', order_number: 'WO-1', open: true } }]
+    renderCancellation({ ...plainSale, lines } as unknown as VehicleSale)
+    typeReason('Kunde abgesprungen')
+    const button = screen.getByRole('button', { name: de.submit })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(deVehicleStock.sale.lines.internalOrder.choose)
+
+    fireEvent.click(screen.getByRole('radio', { name: deVehicleStock.sale.lines.internalOrder.keep }))
+    await submit()
+
+    expect(cancelSale).toHaveBeenCalledWith({ id: 'sale-1', reason: 'Kunde abgesprungen', internal_order_resolution: 'keep' })
+  })
 })

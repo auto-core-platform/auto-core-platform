@@ -24,6 +24,8 @@ export type FinalizeBlockers = {
   buyerBlocked: boolean
   purchasePriceMissing?: boolean
   taxBlock: 'unconfirmed' | null
+  /** Number of the car's internal order that is not finished yet (AUT-4551). */
+  openInternalOrder?: string
 }
 
 const SAVE_STATUS_CLASS: Record<Exclude<SaveStatus, 'idle'>, string> = {
@@ -109,12 +111,13 @@ export function VehicleSaleTitle({
 function finalizeBlockReason(
   t: TFunction<'vehicleStock'>,
   { isDraft, isCancelled }: { isDraft: boolean; isCancelled: boolean },
-  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock }: FinalizeBlockers,
+  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock, openInternalOrder }: FinalizeBlockers,
 ) {
   if (isCancelled) return t('sale.cancel.finalizeBlocked')
   if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
+  if (isDraft && openInternalOrder) return t('sale.lines.internalOrder.finalizeBlocked', { number: openInternalOrder })
   return taxBlock === 'unconfirmed' ? t('sale.blockedTaxUnconfirmed') : null
 }
 
@@ -133,7 +136,7 @@ function useSaleActionRecord({
   isFinalizing,
   isDownloading,
   confirmSummary,
-  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan },
+  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder },
 }: {
   saleId: string
   saveStatus: SaveStatus
@@ -145,6 +148,7 @@ function useSaleActionRecord({
   blockers: FinalizeBlockers
 }) {
   const taxBlocked = taxBlock !== null
+  const internalOrderOpen = Boolean(openInternalOrder)
   return useMemo(
     () => ({
       id: saleId,
@@ -159,8 +163,9 @@ function useSaleActionRecord({
       buyerBlocked,
       taxBlocked,
       vehicleOnLoan,
+      internalOrderOpen,
     }),
-    [buyerBlocked, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+    [buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
 }
 

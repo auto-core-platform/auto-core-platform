@@ -246,6 +246,11 @@
     "public": true,
     "note": "AUT-2621: API hardening answers."
   },
+  "STAFF_TASK_ALREADY_TAKEN": {
+    "en": "A colleague has already taken this task.",
+    "de": "Diese Aufgabe wurde schon übernommen.",
+    "public": true
+  },
   "UNSUPPORTED_MEDIA_TYPE": {
     "en": "Only JSON is accepted. Send Content-Type application/json.",
     "de": "Nur JSON wird angenommen. Bitte Content-Type application/json senden.",

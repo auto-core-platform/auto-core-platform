@@ -12,6 +12,7 @@ import * as salesApi from '@/api/sales'
 import * as invoicesApi from '@/api/invoices'
 import * as authSessionApi from '@/api/auth-session'
 
+vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/api/workshop', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop')>()
   return {

@@ -4800,6 +4800,10 @@
       "public": false,
       "params": []
     },
+    "RECALL_BILLING_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RECEIPT_GENERAL_BIN_CONFLICT": {
       "public": true,
       "params": []
@@ -5352,6 +5356,10 @@
       "params": []
     },
     "SPLIT_INVOICING_USE_APP": {
+      "public": true,
+      "params": []
+    },
+    "STAFF_TASK_ALREADY_TAKEN": {
       "public": true,
       "params": []
     },
@@ -6462,11 +6470,23 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_INTERNAL_ORDER_NOTHING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_LINES_STANDARD_ONLY": {
       "public": true,
       "params": []
     },
     "VEHICLE_SALE_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINE_IN_INTERNAL_ORDER": {
       "public": true,
       "params": []
     },

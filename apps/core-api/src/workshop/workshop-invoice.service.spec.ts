@@ -91,7 +91,11 @@ describe('WorkshopInvoiceService', () => {
 
     await service.createInvoiceFromOrder('wo-1');
 
-    expect(mockInvoices.createDraftInvoice).toHaveBeenCalledWith('wo-1');
+    expect(mockInvoices.createDraftInvoice).toHaveBeenCalledWith(
+      'wo-1',
+      undefined,
+      undefined,
+    );
   });
 
   it('rejects invoicing stock-prep workshop orders', async () => {
