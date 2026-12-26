@@ -7,6 +7,7 @@ import {
 } from './helpers/accounting-invoice-suite.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
+import { normalizeVendorInvoiceNumber } from '../src/purchase/purchase-invoice.helpers.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -388,8 +389,35 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
         orderBy: { total_amount: 'asc' },
       });
 
-    await file(11).expect(422);
+    const disallowed = await file(11).expect(400);
+    expect(disallowed.body.code).toBe('VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED');
     expect(await notes()).toHaveLength(0);
+
+    // The second note fails inside the transaction: the first one is rolled back with it.
+    const taken = await suite.tenantPrisma.vendorCreditNote.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        vendor_id: vendor.id,
+        legal_entity_id: bank.ownership.legal_entity_id,
+        credit_number: 'Q4-2 (10 %)',
+        credit_number_normalized: normalizeVendorInvoiceNumber('Q4-2 (10 %)'),
+        credit_date: new Date(viennaToday()),
+        total_amount: 1,
+        remaining_amount: 1,
+        tax_rate: 10,
+        document_storage_bucket: 'e2e',
+        document_storage_key: `e2e/${vendor.id}.pdf`,
+        document_sha256: 'e2e',
+        document_filename: 'bonus.pdf',
+        document_content_type: 'application/pdf',
+        document_size_bytes: 1,
+      },
+    });
+    await file(10).expect(409);
+    expect((await notes()).map((note) => note.id)).toEqual([taken.id]);
+    await suite.tenantPrisma.vendorCreditNote.deleteMany({
+      where: { id: taken.id, tenant_id: suite.tenant.tenantId },
+    });
 
     await file(10).expect(200);
     expect(
