@@ -84,9 +84,9 @@ import type {
   AdjustmentValuationResponseDto,
   InventoryTransactionResponseDto,
 } from './dto/inventory-response.dto.js';
+import { assertManualBookingLocation } from './picking-managed-location.js';
 
 import Decimal = Prisma.Decimal;
-import { assertManualBookingLocation } from './picking-managed-location.js';
 
 const MANUAL_RECEIPT_REFERENCE = 'manual-receipt';
 
