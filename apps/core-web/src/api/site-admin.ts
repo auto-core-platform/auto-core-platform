@@ -168,6 +168,8 @@ export type AccountingProfileReadiness = {
 export type AccountingSerializerParams = {
   /** Expense account for incoming bills (DATEV and RZL), 1 to 9 digits. */
   purchaseExpenseAccount?: string | null
+  /** AUT-3274: expense account per cost type of bill lines. */
+  purchaseCostTypeAccounts?: Partial<Record<string, string | null>> | null
   /** Vehicle stock account of purchased dealer vehicles, 1 to 9 digits (AUT-4417). */
   vehiclePurchaseStockAccount?: string | null
   vehicleWorkAccount?: string | null

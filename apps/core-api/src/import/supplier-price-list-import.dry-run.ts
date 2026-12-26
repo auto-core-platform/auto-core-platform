@@ -1,6 +1,10 @@
 import { ImportRowAction } from '@prisma/client';
 import { MARGIN_RULE_ORDER } from '../margin-rule/margin-rule.order.js';
 import { toMarginRuleItems } from '../margin-rule/margin-rule-items.js';
+import {
+  loadTaxRateResolver,
+  type TaxRateResolver,
+} from '../margin-rule/margin-tax-rate.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import {
@@ -177,6 +181,7 @@ function buildSupplierMatchContext(
   data: SupplierDryRunData,
   vendorId: string,
   options: ImportJobOptions,
+  taxRateFor: TaxRateResolver,
 ): SupplierPriceListMatchContext {
   const [marginRules, brands, financeSettings, catalogItems, vendorArticles] =
     data;
@@ -191,6 +196,7 @@ function buildSupplierMatchContext(
     catalogItemById: catalog.byId,
     brandByName: indexBrands(brands),
     marginRules: toMarginRuleItems(marginRules),
+    taxRateFor,
     priceJumpThresholdPercent: resolvePriceJumpThreshold(
       financeSettings,
       options,
@@ -245,6 +251,7 @@ export async function planSupplierPriceListRows(
     data,
     input.vendorId,
     input.options,
+    await loadTaxRateResolver(prisma, input.tenantId),
   );
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,

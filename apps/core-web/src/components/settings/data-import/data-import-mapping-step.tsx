@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { RrpBasisSelect } from './data-import-rrp-basis-select'
 import { Loader2, Save } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -221,6 +222,13 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
             label={t('dataImport.mapping.options.useAsPartPrice')}
             checked={props.options.use_as_part_price}
             onCheckedChange={(checked) => props.onOptionsChange({ use_as_part_price: checked })}
+          />
+        ) : null}
+        {props.entityType === 'SUPPLIER_PRICE_LIST' ? (
+          <RrpBasisSelect
+            id="import-opt-rrp-basis"
+            isNet={Boolean(props.options.rrp_is_net)}
+            onChange={(rrp_is_net) => props.onOptionsChange({ rrp_is_net })}
           />
         ) : null}
         {props.entityType === 'TYRE_SET' ? (

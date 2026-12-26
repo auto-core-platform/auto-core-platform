@@ -4,8 +4,8 @@ import {
   duplicateExternalIdIssue,
   errorRow,
   invalidIssue,
-  requiredIssue,
 } from './canonical-csv-cell.util.js';
+import { ISO_COUNTRY_CODES } from '../customer/customer-address.validation.js';
 import { recordsEqual } from './customer-import.logic.js';
 import { normalizeImportCountry } from './import-german-values.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
@@ -21,11 +21,27 @@ import {
   vendorNameChange,
   type VendorEmailHolder,
 } from './vendor-import.email-match.js';
+import {
+  checkVendorTextLimits,
+  readVendorMasterFields,
+  type VendorMasterFields,
+} from './vendor-import.fields.js';
+import {
+  mergeVendorContacts,
+  replacesStoredIban,
+  vendorRecordIssues,
+} from './vendor-import.merge.js';
+import {
+  indexVendorTwin,
+  vendorTwinWarnings,
+  type VendorTwinIndex,
+} from './vendor-import.warnings.js';
 
-export type NormalizedVendorRow = {
+export type NormalizedVendorRow = VendorMasterFields & {
+  /** Empty when the file has no supplier number. */
   external_id: string;
   name: string;
-  account_number: string;
+  account_number: string | null;
   email: string | null;
   address_street: string | null;
   address_zip: string | null;
@@ -44,6 +60,15 @@ export type VendorSnapshot = {
   address_city: string | null;
   address_country: string | null;
   brand_ids: number[];
+  phone?: string | null;
+  own_customer_number?: string | null;
+  vat_id?: string | null;
+  iban?: string | null;
+  bic?: string | null;
+  payment_term_days?: number | null;
+  skonto_days?: number | null;
+  skonto_percent?: number | null;
+  contacts?: unknown;
 };
 
 export type VendorMatchContext = {
@@ -56,6 +81,7 @@ export type VendorMatchContext = {
   brandByName: Map<string, { id: number; name: string }>;
   externalIdSeenInFile: Map<string, number>;
   accountNumberSeenInFile: Map<string, number>;
+  twins: VendorTwinIndex;
 };
 
 /** Account numbers compare like the unique index: trimmed and case-insensitive. */
@@ -86,7 +112,7 @@ export function claimNumberedVendors(
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const COUNTRY_PATTERN = /^[A-Z]{2}$/;
+const COUNTRY_CODES: ReadonlySet<string> = new Set(ISO_COUNTRY_CODES);
 
 /** "VW, Audi" or the JSON array of canonical files; null when the JSON is broken. */
 function readBrandEntries(raw: string): unknown[] | null {
@@ -182,10 +208,6 @@ export function normalizeVendorRow(
   const warnings: ImportRowIssue[] = [];
 
   const externalId = cell(record, mapping, 'external_id');
-  if (!externalId) {
-    issues.push(requiredIssue('external_id'));
-  }
-
   const name = cell(record, mapping, 'name');
   if (!name) {
     issues.push({
@@ -195,14 +217,9 @@ export function normalizeVendorRow(
     });
   }
 
-  const accountNumber = cell(record, mapping, 'account_number');
-  if (!accountNumber) {
-    issues.push({
-      code: IMPORT_ERROR_CODES.VENDOR_ACCOUNT_NUMBER_REQUIRED,
-      message: 'Vendor account_number is required',
-      field: 'account_number',
-    });
-  }
+  const accountNumber = cell(record, mapping, 'account_number') || null;
+  checkVendorTextLimits(record, mapping, issues);
+  const master = readVendorMasterFields(record, mapping, issues);
 
   const rawEmail = cell(record, mapping, 'email');
   const email = resolveVendorEmail(rawEmail, issues);
@@ -215,7 +232,7 @@ export function normalizeVendorRow(
       cell(record, mapping, 'address_country'),
     ).toUpperCase() || null;
 
-  if (addressCountry && !COUNTRY_PATTERN.test(addressCountry)) {
+  if (addressCountry && !COUNTRY_CODES.has(addressCountry)) {
     issues.push(
       invalidIssue(
         'address_country',
@@ -236,6 +253,7 @@ export function normalizeVendorRow(
 
   return {
     row: {
+      ...master,
       external_id: externalId,
       name,
       account_number: accountNumber,
@@ -264,6 +282,15 @@ function buildVendorPayload(row: NormalizedVendorRow): Record<string, unknown> {
     address_country: row.address_country,
     brand_ids: row.brand_ids,
     supported_brands: row.supported_brands,
+    phone: row.phone,
+    own_customer_number: row.own_customer_number,
+    vat_id: row.vat_id,
+    iban: row.iban,
+    bic: row.bic,
+    payment_term_days: row.payment_term_days,
+    skonto_days: row.skonto_days,
+    skonto_percent: row.skonto_percent,
+    contact: row.contact,
   };
 }
 
@@ -280,12 +307,23 @@ function areVendorRecordsEqual(
     address_zip: row.address_zip,
     address_city: row.address_city,
     address_country: row.address_country,
+    phone: row.phone,
+    own_customer_number: row.own_customer_number,
+    vat_id: row.vat_id,
+    iban: row.iban,
+    bic: row.bic,
+    payment_term_days: row.payment_term_days,
+    skonto_days: row.skonto_days,
+    skonto_percent: row.skonto_percent,
   };
   // Blank cells never overwrite, so they are no difference either.
   const filled = Object.fromEntries(
     Object.entries(desired).filter(([, value]) => value !== null),
   );
-  if (!recordsEqual(existing, filled, fillEmptyOnly)) {
+  if (
+    !recordsEqual(existing, filled, fillEmptyOnly) ||
+    mergeVendorContacts(existing.contacts, row.contact, fillEmptyOnly)
+  ) {
     return false;
   }
 
@@ -324,7 +362,7 @@ function resolveExistingVendorId(
       field: 'account_number',
       id:
         context.vendorByAccountNumber.get(
-          vendorAccountKey(row.account_number),
+          vendorAccountKey(row.account_number ?? ''),
         ) ?? null,
     },
   ];
@@ -362,49 +400,59 @@ function resolveExistingVendorId(
   return { entityId: firstId, conflictError: null, emailHolder: null };
 }
 
-export function planVendorDryRunRow(
+/** The row without bank details when it would replace a stored IBAN. */
+function withoutLockedBank(
+  row: NormalizedVendorRow,
+  existing: VendorSnapshot | undefined,
+  options: ImportJobOptions,
+  warnings: ImportRowIssue[],
+): NormalizedVendorRow {
+  if (!replacesStoredIban(existing, row.iban)) return row;
+  if (options.update_existing && !options.fill_empty_only) {
+    warnings.push({
+      code: IMPORT_ERROR_CODES.VENDOR_BANK_NOT_CHANGED,
+      message: 'The stored IBAN is only changed in the supplier record',
+      field: 'iban',
+    });
+  }
+  return { ...row, iban: null, bic: null };
+}
+
+/** Duplicate account numbers in one file are an error; supplier numbers likewise. */
+function duplicateInFileIssue(
   rowNo: number,
   row: NormalizedVendorRow,
   context: VendorMatchContext,
-  options: ImportJobOptions,
+): ImportRowIssue | null {
+  const dupExt = row.external_id
+    ? duplicateExternalIdIssue(
+        context.externalIdSeenInFile,
+        row.external_id,
+        rowNo,
+      )
+    : null;
+  if (dupExt || !row.account_number) return dupExt;
+
+  const key = vendorAccountKey(row.account_number);
+  const priorRow = context.accountNumberSeenInFile.get(key);
+  if (priorRow !== undefined && priorRow !== rowNo) {
+    return {
+      code: IMPORT_ERROR_CODES.DUPLICATE_ACCOUNT_NUMBER_IN_FILE,
+      message: `Duplicate account_number in file (first seen on row ${priorRow})`,
+      field: 'account_number',
+    };
+  }
+  context.accountNumberSeenInFile.set(key, rowNo);
+  return null;
+}
+
+/** The stored row data, with the e-mail choice and the targeted supplier. */
+function plannedPayload(
+  row: NormalizedVendorRow,
+  entityId: string | null,
+  emailHolder: VendorEmailHolder | null,
   warnings: ImportRowIssue[],
-): DryRunRowResult {
-  const dupExt = duplicateExternalIdIssue(
-    context.externalIdSeenInFile,
-    row.external_id,
-    rowNo,
-  );
-  if (dupExt) {
-    return errorRow(rowNo, row.external_id, [dupExt], warnings);
-  }
-
-  const priorAccountRow = context.accountNumberSeenInFile.get(
-    row.account_number,
-  );
-  if (priorAccountRow !== undefined && priorAccountRow !== rowNo) {
-    return errorRow(
-      rowNo,
-      row.external_id,
-      [
-        {
-          code: IMPORT_ERROR_CODES.DUPLICATE_ACCOUNT_NUMBER_IN_FILE,
-          message: `Duplicate account_number in file (first seen on row ${priorAccountRow})`,
-          field: 'account_number',
-        },
-      ],
-      warnings,
-    );
-  }
-  context.accountNumberSeenInFile.set(row.account_number, rowNo);
-
-  const { entityId, conflictError, emailHolder } = resolveExistingVendorId(
-    row,
-    context,
-  );
-  if (conflictError) {
-    return errorRow(rowNo, row.external_id, [conflictError], warnings);
-  }
-
+): Record<string, unknown> {
   const payload = buildVendorPayload(row);
   if (emailHolder && row.email) {
     warnings.push(vendorEmailInUseWarning());
@@ -413,69 +461,118 @@ export function planVendorDryRunRow(
       ...vendorNameChange(emailHolder.name, row.name),
     });
   }
-  if (entityId) {
-    context.claimedVendorIds.add(entityId);
-    // Connects the rows of one vendor across background dry-run batches.
-    Object.assign(payload, { target_vendor_id: entityId });
-  }
-  if (!entityId) {
-    return {
-      row_no: rowNo,
-      external_id: row.external_id,
-      action: ImportRowAction.CREATE,
-      entity_id: null,
-      errors: [],
-      warnings,
-      normalized: payload,
-    };
-  }
+  // Connects the rows of one vendor across background dry-run batches.
+  if (entityId) Object.assign(payload, { target_vendor_id: entityId });
+  return payload;
+}
 
-  const existing = context.vendorById.get(entityId);
-  if (!options.update_existing) {
+/** True when the matched supplier is not written: updates are off, or nothing differs. */
+function leavesStoredVendor(
+  existing: VendorSnapshot | undefined,
+  row: NormalizedVendorRow,
+  entityId: string | null,
+  options: ImportJobOptions,
+  warnings: ImportRowIssue[],
+): boolean {
+  if (entityId && !options.update_existing) {
     if (existing && !areVendorRecordsEqual(existing, row, false)) {
       warnings.push({
         code: 'IMPORT_EXISTING_NOT_UPDATED',
         message: 'Existing vendor matched but update_existing is false',
       });
     }
-    return {
-      row_no: rowNo,
-      external_id: row.external_id,
-      action: ImportRowAction.SKIP,
-      entity_id: entityId,
-      errors: [],
-      warnings,
-      normalized: payload,
-    };
+    return true;
   }
-
-  if (
+  return Boolean(
     existing &&
-    areVendorRecordsEqual(existing, row, options.fill_empty_only === true)
-  ) {
-    return {
-      row_no: rowNo,
-      external_id: row.external_id,
-      action: ImportRowAction.SKIP,
-      entity_id: entityId,
-      errors: [],
-      warnings,
-      normalized: payload,
-    };
+    areVendorRecordsEqual(existing, row, options.fill_empty_only === true),
+  );
+}
+
+/** Checks a row that will be written and warns about look-alike suppliers. */
+function checkWrittenRow(
+  rowNo: number,
+  row: NormalizedVendorRow,
+  entityId: string | null,
+  context: VendorMatchContext,
+  options: ImportJobOptions,
+  warnings: ImportRowIssue[],
+): ImportRowIssue[] {
+  const stored = entityId ? context.vendorById.get(entityId) : undefined;
+  const errors = vendorRecordIssues(
+    stored ?? {},
+    row,
+    options.fill_empty_only === true,
+  );
+  if (errors.length === 0) {
+    warnings.push(...vendorTwinWarnings(context.twins, row, entityId));
+    indexVendorTwin(context.twins, entityId ?? `row:${rowNo}`, row);
+  }
+  return errors;
+}
+
+export function planVendorDryRunRow(
+  rowNo: number,
+  input: NormalizedVendorRow,
+  context: VendorMatchContext,
+  options: ImportJobOptions,
+  warnings: ImportRowIssue[],
+): DryRunRowResult {
+  const externalId = input.external_id || null;
+  const duplicate = duplicateInFileIssue(rowNo, input, context);
+  if (duplicate) {
+    return errorRow(rowNo, externalId, [duplicate], warnings);
   }
 
-  return {
+  const { entityId, conflictError, emailHolder } = resolveExistingVendorId(
+    input,
+    context,
+  );
+  if (conflictError) {
+    return errorRow(rowNo, externalId, [conflictError], warnings);
+  }
+
+  const existing = entityId ? context.vendorById.get(entityId) : undefined;
+  const row = withoutLockedBank(input, existing, options, warnings);
+  const payload = plannedPayload(row, entityId, emailHolder, warnings);
+  if (entityId) {
+    context.claimedVendorIds.add(entityId);
+  }
+  const planned = (
+    action: ImportRowAction,
+    normalized: Record<string, unknown> = payload,
+  ): DryRunRowResult => ({
     row_no: rowNo,
-    external_id: row.external_id,
-    action: ImportRowAction.UPDATE,
+    external_id: externalId,
+    action,
     entity_id: entityId,
     errors: [],
     warnings,
-    normalized: {
-      ...payload,
-      ...(options.fill_empty_only === true
-        ? {}
-        : vendorNameChange(existing?.name, row.name)),
-    },
-  };
+    normalized,
+  });
+
+  if (leavesStoredVendor(existing, row, entityId, options, warnings)) {
+    return planned(ImportRowAction.SKIP);
+  }
+
+  const errors = checkWrittenRow(
+    rowNo,
+    row,
+    entityId,
+    context,
+    options,
+    warnings,
+  );
+  if (errors.length > 0) {
+    return errorRow(rowNo, externalId, errors, warnings);
+  }
+  if (!entityId) {
+    return planned(ImportRowAction.CREATE);
+  }
+  return planned(ImportRowAction.UPDATE, {
+    ...payload,
+    ...(options.fill_empty_only === true
+      ? {}
+      : vendorNameChange(existing?.name, row.name)),
+  });
 }

@@ -26,6 +26,10 @@ import {
   type OpenOrderRow,
 } from './open-workshop-order-import.types.js';
 import { planOrderDates } from './open-workshop-order-import.dates.js';
+import {
+  inferredPayerWarnings,
+  type StoredPayers,
+} from './open-workshop-order-import.inferred-payer.js';
 
 type OrderCustomer = Pick<
   Customer,
@@ -38,7 +42,10 @@ type OrderCustomer = Pick<
   | 'address_zip'
   | 'address_city'
   | 'address_country'
-> & { block_level: CustomerBlockLevel };
+> & {
+  block_level: CustomerBlockLevel;
+  default_bill_to_customer_id?: string | null;
+};
 
 type OrderVehicle = { id: string; vin: string | null; mileage: number | null };
 type OrderSite = { id: string; is_active: boolean; timezone: string };
@@ -65,6 +72,7 @@ export type OrderPlanContext = {
   sites: Map<string, OrderSite>;
   /** Live orders by vehicle id; planning adds the orders of the file. */
   liveOrders: Map<string, LiveOrder[]>;
+  storedPayers: StoredPayers;
   seenExternalIds: Map<string, number>;
 };
 
@@ -398,6 +406,9 @@ function planNewOrder(
       ...dates.warnings,
       ...intake.warnings,
       ...invoicingWarnings(refs),
+      ...(row.bill_to_external_id
+        ? []
+        : inferredPayerWarnings(ctx.storedPayers, vehicle.id, customer)),
     ],
     normalized: payload,
   };

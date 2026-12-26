@@ -926,6 +926,43 @@
     "de": "Stückpreis null.",
     "public": false
   },
+  "WORKSHOP_BRING_AFTER_START": {
+    "en": "The car must be brought before the work starts.",
+    "de": "Das Auto muss vor Arbeitsbeginn gebracht werden.",
+    "public": true
+  },
+  "WORKSHOP_BRING_DECISION_REQUIRED": {
+    "en": "The bring time was set by hand. Keep it or use the default?",
+    "de": "Die Bringzeit wurde von Hand gesetzt. Behalten oder Standard verwenden?",
+    "public": true,
+    "params": [
+      "bringAt",
+      "defaultBringAt",
+      "canKeep"
+    ],
+    "note": "AUT-4622: a move of an appointment with a hand-typed bring time."
+  },
+  "WORKSHOP_BRING_OUTSIDE_HOURS": {
+    "en": "Outside the opening hours only as a key drop.",
+    "de": "Außerhalb der Öffnungszeiten nur als Schlüsselabgabe.",
+    "public": true
+  },
+  "WORKSHOP_BRING_SLOT_FULL": {
+    "en": "No more cars can be received at this time.",
+    "de": "Zu dieser Zeit ist die Annahme voll.",
+    "public": true,
+    "params": [
+      "bringAt",
+      "nextBringAt",
+      "limit"
+    ],
+    "note": "AUT-4622: the limit per quarter hour of the site is reached."
+  },
+  "WORKSHOP_BRING_TOO_EARLY": {
+    "en": "The car can be brought at most 7 days before the work.",
+    "de": "Das Auto kann höchstens 7 Tage vor Arbeitsbeginn gebracht werden.",
+    "public": true
+  },
   "WORKSHOP_PAYER_APPROVAL_ORDER_CLOSED": {
     "en": "An invoiced or cancelled order takes no approval.",
     "de": "Ein abgerechneter oder stornierter Auftrag nimmt keine Freigabe an.",

@@ -263,6 +263,11 @@ test.describe('AUT-4120: take an accidental move back', () => {
     expectedBayId: move.bayId,
     expectedScheduledStartAt: move.scheduledStartAt,
     expectedScheduledEndAt: move.scheduledEndAt,
+    // AUT-4622: undo also puts the bring time back; this booking had none of its own.
+    restoreBringAt: null,
+    restoreBringManual: false,
+    customerWaits: false,
+    keyDrop: false,
   })
   const movedToast = (page: Page) =>
     page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /WO-2026-0011 verschoben:/ })

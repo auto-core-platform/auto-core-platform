@@ -43,6 +43,23 @@ const withBillTo = { bill_to_customer_id: 'cust-2', bill_to_customer: LEASING }
 describe('order parties (AUT-638)', () => {
   const mutateAsync = vi.fn()
 
+  it('WHEN a company payer lacks address and UID THEN the order says so (AUT-4623)', () => {
+    render(<OrderBillToField order={order(withBillTo)} />)
+
+    expect(screen.getByTestId('payer-missing')).toHaveTextContent(
+      deWorkshop.payer.missing.replace('{{fields}}', `${deWorkshop.payer.missingAddress}, ${deWorkshop.payer.missingVatId}`),
+    )
+  })
+
+  it('WHEN the ordering company pays and lacks the UID THEN the order says so (AUT-4623)', () => {
+    const company = { ...LEASING, id: 'cust-1', address_street: 'Teststraße 1', address_zip: '1010', address_city: 'Wien' }
+    render(<OrderBillToField order={order({ customer: company })} />)
+
+    expect(screen.getByTestId('payer-missing')).toHaveTextContent(
+      deWorkshop.payer.missing.replace('{{fields}}', deWorkshop.payer.missingVatId),
+    )
+  })
+
   beforeEach(async () => {
     vi.clearAllMocks()
     i18n.addResourceBundle('en', 'workshop', enWorkshop, true, true)

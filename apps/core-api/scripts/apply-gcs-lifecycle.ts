@@ -2,6 +2,9 @@
  * Applies the GCS lifecycle policy to the invoice PDF bucket.
  * Safe to run multiple times (idempotent — GCS replaces the full lifecycle config).
  *
+ * No rule may delete archived documents by age (ADR-0059): the statutory period depends on country
+ * and document type and can stay open longer. Only the ephemeral weekly reports expire.
+ *
  * Usage:
  *   npx tsx scripts/apply-gcs-lifecycle.ts
  *
@@ -19,10 +22,6 @@ export const LIFECYCLE_RULES = [
   {
     action: { type: 'SetStorageClass' as const, storageClass: 'COLDLINE' },
     condition: { age: 90 },
-  },
-  {
-    action: { type: 'Delete' as const },
-    condition: { age: 2555 },
   },
   WEEKLY_REPORT_EPHEMERAL_GCS_LIFECYCLE_RULE,
 ];
@@ -55,9 +54,7 @@ export async function applyGcsLifecycle(): Promise<void> {
 
   await bucket.setMetadata({ lifecycle: { rule: LIFECYCLE_RULES } });
 
-  console.log(
-    `Lifecycle policy applied to bucket "${bucketName}" with rules:`,
-  );
+  console.log(`Lifecycle policy applied to bucket "${bucketName}" with rules:`);
   LIFECYCLE_RULES.forEach((rule, i) => {
     console.log(
       `  [${i + 1}] action=${JSON.stringify(rule.action)}  condition=${JSON.stringify(rule.condition)}`,
@@ -76,7 +73,9 @@ if (
   applyGcsLifecycle()
     .then(() => process.exit(0))
     .catch((err: unknown) => {
-      console.error(err instanceof Error ? err.message : 'Unexpected error: ' + String(err));
+      console.error(
+        err instanceof Error ? err.message : 'Unexpected error: ' + String(err),
+      );
       process.exit(1);
     });
 }

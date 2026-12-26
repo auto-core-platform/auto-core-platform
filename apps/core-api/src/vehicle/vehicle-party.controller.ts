@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
@@ -19,6 +20,7 @@ import {
 import {
   CreateVehiclePartyDto,
   EndVehiclePartyDto,
+  SetVehiclePayerDto,
   VehiclePartiesResponseDto,
   VehiclePartyResponseDto,
 } from './dto/vehicle-party.dto.js';
@@ -50,6 +52,18 @@ export class VehiclePartyController {
     @Body() dto: CreateVehiclePartyDto,
   ) {
     return this.parties.add(vehicleId, dto);
+  }
+
+  @Put('payer')
+  @ApiOperation({
+    summary: 'Set the payer of the vehicle for all future orders',
+  })
+  @ApiOkResponse({ type: VehiclePartyResponseDto })
+  setPayer(
+    @Param('vehicleId', ResourceIdPipe) vehicleId: string,
+    @Body() dto: SetVehiclePayerDto,
+  ) {
+    return this.parties.setPayer(vehicleId, dto);
   }
 
   @Patch(':partyId')

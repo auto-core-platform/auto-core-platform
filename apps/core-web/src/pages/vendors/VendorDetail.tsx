@@ -19,6 +19,7 @@ import { VendorMoreMenu } from './VendorMoreMenu'
 import { useVendorDeleteFromDetail } from './useVendorDeleteFromDetail'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
+import { VendorCostTypeCard } from './VendorCostTypeCard'
 import { VendorHeaderSummary } from './VendorHeaderSummary'
 import { VendorInactiveBadge } from './VendorStatusControls'
 import {
@@ -133,6 +134,11 @@ export default function VendorDetail() {
           <VendorBankCard key={`bank:${vendor.id}`} vendor={vendor} canEdit={canManageVendorBank(access)} />
           <VendorPaymentTermsCard
             key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
+            vendor={vendor}
+            canEdit={canEdit}
+          />
+          <VendorCostTypeCard
+            key={`cost-type:${vendor.id}:${vendor.default_cost_type}`}
             vendor={vendor}
             canEdit={canEdit}
           />

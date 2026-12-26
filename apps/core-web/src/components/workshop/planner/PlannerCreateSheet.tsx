@@ -1,3 +1,4 @@
+import { OrderPayerChoice } from '@/components/workshop/OrderPayerChoice'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -32,6 +33,8 @@ import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerl
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
 import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
+import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
+import { useNewBookingInputs } from '@/features/workshop/bring-time/use-new-booking-inputs'
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
@@ -107,8 +110,9 @@ export function PlannerCreateSheet({
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
-  const [reportedIssue, setReportedIssue] = useState('')
-  const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const inputs = useNewBookingInputs()
+  const { reportedIssue, setReportedIssue } = inputs
+  const { createOrder, payerChoice, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
   const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({
@@ -122,7 +126,7 @@ export function PlannerCreateSheet({
   useEffect(() => {
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
-  }, [open, prefill, setBayId])
+  }, [open, prefill, setBayId, setReportedIssue])
   usePlannerFreeTimeSuggestion({ open, prefill, bayId, baysLoading, startAt, endAt, setStartAt, setEndAt })
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
@@ -143,9 +147,10 @@ export function PlannerCreateSheet({
     setMechanicId(null)
     setStartAt('')
     setEndAt('')
-    setReportedIssue('')
+    inputs.reset()
     setHeldBay(null)
     setScheduleError(null)
+    payerChoice.reset()
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -211,9 +216,12 @@ export function PlannerCreateSheet({
         scheduledEndAt: endAt,
         reportedIssue: reportedIssue || undefined,
         appointmentTypeId: typeSelection.payloadTypeId,
+        ...inputs.bringPayload,
         ...pickerl.payload,
+        ...payerChoice.payload,
         ...confirmation.payer.payload,
       })
+      await payerChoice.remember()
       pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
       await addPlannedNotice(order.id, selectedVehicle.id)
@@ -250,6 +258,8 @@ export function PlannerCreateSheet({
           />
           )}
 
+          <OrderPayerChoice state={payerChoice} />
+
           <PlannerResourceFields
             bays={bookablePlannerBays(bays)}
             mechanics={mechanics}
@@ -275,6 +285,7 @@ export function PlannerCreateSheet({
             onStartChange={setStartAt}
             onEndChange={setEndAt}
           />
+          <BringTimeFields hidden={!!scheduledOrderId} {...inputs.bringProps} startAt={startAt} timezone={timezone} />
           <PlannerScheduleNotes
             timeLocked={timeLocked}
             error={scheduleError}

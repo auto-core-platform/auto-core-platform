@@ -76,7 +76,6 @@ export type NormalizedLegacyDocument = {
   summary_text: string | null;
   pdf_asset_name: string | null;
   legal_hold: boolean;
-  retain_until: string;
   payload_sha256: string;
   source_row: Record<string, string>;
 };
@@ -119,11 +118,6 @@ export function hashSourceRow(source: Record<string, string>): string {
     a < b ? -1 : a > b ? 1 : 0,
   );
   return createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
-}
-
-/** 31 December of the document year plus seven years. */
-export function legacyRetainUntil(docDate: string): string {
-  return `${Number(docDate.slice(0, 4)) + 7}-12-31`;
 }
 
 function cellReader(
@@ -199,12 +193,10 @@ function parseMoneyField(
   raw: string,
   field: string,
   issues: ImportRowIssue[],
-  options: { signed: boolean },
 ): string {
-  const cents = moneyCents(raw);
   if (exceedsMoneyColumn(raw)) {
     issues.push(amountOutOfRangeIssue(field));
-  } else if (cents === null || (!options.signed && cents < 0n)) {
+  } else if (moneyCents(raw) === null) {
     issues.push(invalidIssue(field, `${field} must be an exact money amount`));
   }
   return raw;
@@ -379,16 +371,11 @@ export function normalizeLegacyDocumentRow(
   if (hold === null) {
     issues.push(invalidIssue('legal_hold', 'legal_hold must be true or false'));
   }
+  const money = (field: string) => parseMoneyField(text(field), field, issues);
   const totals = {
-    net_total: parseMoneyField(text('net_total'), 'net_total', issues, {
-      signed: false,
-    }),
-    vat_total: parseMoneyField(text('vat_total'), 'vat_total', issues, {
-      signed: false,
-    }),
-    gross_total: parseMoneyField(text('gross_total'), 'gross_total', issues, {
-      signed: false,
-    }),
+    net_total: money('net_total'),
+    vat_total: money('vat_total'),
+    gross_total: money('gross_total'),
   };
   const breakdown = parseBreakdown(text('vat_breakdown'), issues);
   checkTotals(totals, breakdown, docType, issues);
@@ -422,15 +409,10 @@ export function normalizeLegacyDocumentRow(
     summary_text: summaryText,
     pdf_asset_name: optional(record, mapping, 'pdf_asset_name'),
     legal_hold: hold === true,
-    retain_until: '',
     payload_sha256: hashSourceRow(source),
     source_row: source,
   };
-  if (issues.length > 0) {
-    return { row: null, issues };
-  }
-  row.retain_until = legacyRetainUntil(row.doc_date);
-  return { row, issues };
+  return { row: issues.length > 0 ? null : row, issues };
 }
 
 function isZeroMoney(raw: string): boolean {
@@ -531,8 +513,7 @@ export function normalizeLegacyLineRow(
 ): Normalized<NormalizedLegacyLine> {
   const issues: ImportRowIssue[] = [];
   const { text, required } = cellReader(record, mapping, issues);
-  const money = (field: string) =>
-    parseMoneyField(text(field), field, issues, { signed: true });
+  const money = (field: string) => parseMoneyField(text(field), field, issues);
   const source = sourceRow(record);
   const label = optional(record, mapping, 'cost_bearer_label');
   const row: NormalizedLegacyLine = {

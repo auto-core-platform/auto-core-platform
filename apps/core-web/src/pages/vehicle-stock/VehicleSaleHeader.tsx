@@ -26,6 +26,8 @@ export type FinalizeBlockers = {
   taxBlock: 'unconfirmed' | null
   /** Number of the car's internal order that is not finished yet (AUT-4551). */
   openInternalOrder?: string
+  /** The draft has no contract date (AUT-3582). */
+  contractDateMissing?: boolean
 }
 
 const SAVE_STATUS_CLASS: Record<Exclude<SaveStatus, 'idle'>, string> = {
@@ -121,6 +123,17 @@ function finalizeBlockReason(
   return taxBlock === 'unconfirmed' ? t('sale.blockedTaxUnconfirmed') : null
 }
 
+/** The missing contract date is named once nothing else blocks the invoice (AUT-3582). */
+function invoiceButtonReason(
+  t: TFunction<'vehicleStock'>,
+  status: { isDraft: boolean; isCancelled: boolean },
+  blockers: FinalizeBlockers,
+) {
+  const reason = finalizeBlockReason(t, status, blockers)
+  if (reason) return reason
+  return status.isDraft && blockers.contractDateMissing ? t('sale.contractDateMissing') : null
+}
+
 function SaveStatusLabel({ status }: { status: SaveStatus }) {
   const { t } = useTranslation('vehicleStock')
   if (status === 'idle') return null
@@ -136,7 +149,7 @@ function useSaleActionRecord({
   isFinalizing,
   isDownloading,
   confirmSummary,
-  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder },
+  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder, contractDateMissing },
 }: {
   saleId: string
   saveStatus: SaveStatus
@@ -164,8 +177,9 @@ function useSaleActionRecord({
       taxBlocked,
       vehicleOnLoan,
       internalOrderOpen,
+      contractDateMissing,
     }),
-    [buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+    [contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
 }
 
@@ -214,7 +228,7 @@ export function VehicleSaleActions({
     [navigate, onDownload, onFinalize, onCancel],
   )
   const reasonId = useId()
-  const reason = finalizeBlockReason(t, { isDraft, isCancelled }, blockers)
+  const reason = invoiceButtonReason(t, { isDraft, isCancelled }, blockers)
   return (
     <div className="flex flex-wrap items-start gap-3">
       <SaveStatusLabel status={saveStatus} />
