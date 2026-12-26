@@ -136,7 +136,7 @@ export async function handOverOpenOrders(
 ): Promise<string[]> {
   const where = openOrdersWhere(tenantId, employeeId, siteIds);
   const orders = await tx.workshopOrder.findMany({
-    where,
+    where: openOrdersWhere(tenantId, employeeId, siteIds),
     select: { id: true, site_id: true },
   });
   const orderSiteIds = [...new Set(orders.map((order) => order.site_id))];
