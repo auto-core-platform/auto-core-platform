@@ -12,6 +12,7 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
   let prisma: PrismaService;
   let fixture: Awaited<ReturnType<typeof bankFixture>>;
   let admin: string;
+  let invoiceId: string;
   const bank = '/api/bank-reconciliation';
   const list = '/api/finance/accounting-export-not-exported';
 
@@ -32,6 +33,7 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
       })),
       skipDuplicates: true,
     });
+    await seedCredits();
   });
 
   afterAll(async () => teardownTestApp(app, base));
@@ -108,13 +110,13 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
     });
   }
 
-  it('lists old open item, ignored credit and overpayment rest, and the control sum fits', async () => {
-    expect(await controlSums()).toEqual([]);
-
+  /** One credit of each kind: 80 booked with 40 left over, 450 for an old item, 30 ignored. */
+  async function seedCredits() {
     const invoice = await fixture.invoice('RE-4673-1', 80);
+    invoiceId = invoice.id;
     const paid = await fixture.transfer('RE-4673-1', 120);
     await post(`/transactions/${paid.id}/confirm`, {
-      invoiceId: invoice.id,
+      invoiceId,
       transactionVersion: 1,
     });
     const old = await legacyOpenItem('RE-A-4673');
@@ -128,34 +130,38 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
       expectedVersion: 1,
       reason: 'Private Einlage',
     });
+  }
 
-    // The allocation is not in a booking file yet: its 80 are the difference.
-    const sum = {
-      month: month(),
-      iban: fixture.receivingIban,
-      received: '600.00',
-      notExported: '520.00',
+  const sum = () => ({
+    month: month(),
+    iban: fixture.receivingIban,
+    received: '600.00',
+    notExported: '520.00',
+  });
+
+  it('shows no control total for a month without money received', async () => {
+    const year = fixture.date.getUTCFullYear() - 1;
+    const empty = {
+      ...period(),
+      dateFrom: `${year}-01-01`,
+      dateTo: `${year}-01-31`,
     };
-    expect(await controlSums()).toEqual([
-      { ...sum, exported: '0.00', difference: '80.00' },
-    ]);
-    await prisma.payment.updateMany({
-      where: { ...fixture.ownership, invoice_id: invoice.id },
-      data: { export_booked_at: new Date() },
-    });
-    expect(await controlSums()).toEqual([
-      { ...sum, exported: '80.00', difference: '0.00' },
-    ]);
 
-    const date = fixture.date.toISOString().slice(0, 10);
+    expect((await get('/control-sums', empty)).body).toEqual([]);
+  });
+
+  it('lists the payment of an old open item with customer, old number, date and amount', async () => {
     expect(await items('LEGACY_OPEN_ITEM_PAYMENT')).toEqual([
       expect.objectContaining({
-        date,
+        date: fixture.date.toISOString().slice(0, 10),
         reference: 'RE-A-4673',
         party: 'Franz Huber',
         amount: '450.00',
       }),
     ]);
+  });
+
+  it('lists the ignored credit with its reason and the overpayment rest', async () => {
     expect(await items('IGNORED_CREDIT')).toEqual([
       expect.objectContaining({
         reference: 'Privat',
@@ -165,6 +171,19 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
     ]);
     expect(await items('OVERPAYMENT_REST')).toEqual([
       expect.objectContaining({ reference: 'RE-4673-1', amount: '40.00' }),
+    ]);
+  });
+
+  it('shows the difference until the allocation is exported, then the control total fits', async () => {
+    expect(await controlSums()).toEqual([
+      { ...sum(), exported: '0.00', difference: '80.00' },
+    ]);
+    await prisma.payment.updateMany({
+      where: { ...fixture.ownership, invoice_id: invoiceId },
+      data: { export_booked_at: new Date() },
+    });
+    expect(await controlSums()).toEqual([
+      { ...sum(), exported: '80.00', difference: '0.00' },
     ]);
   });
 });
