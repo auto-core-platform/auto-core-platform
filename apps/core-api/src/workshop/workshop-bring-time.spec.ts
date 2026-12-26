@@ -29,6 +29,7 @@ const rule = (overrides: Partial<Parameters<typeof ruleBringAt>[0]> = {}) =>
     defaultTime: '09:00',
     customerWaits: false,
     calendar,
+    now: at('2027-01-01T00:00:00.000Z'),
     ...overrides,
   });
 
@@ -46,6 +47,11 @@ describe('workshop bring time rules (AUT-4622)', () => {
     expect(rule(overrides)).toBeNull();
   });
 
+  it('keeps the start of the work once the default of that day has passed', () => {
+    // 10:00 in Vienna, work at 11:00, default 09:00.
+    expect(rule({ now: at('2027-01-11T09:00:00.000Z') })).toBeNull();
+  });
+
   it('never proposes a time before the workshop opens', () => {
     expect(rule({ defaultTime: '06:00' })).toEqual(
       at('2027-01-11T07:00:00.000Z'),
@@ -58,9 +64,9 @@ describe('workshop bring time rules (AUT-4622)', () => {
       start: monday11,
       calendar,
     };
-    expect(() =>
-      assertBringAtAllowed({ ...sunday, keyDrop: false }),
-    ).toThrow('WORKSHOP_BRING_OUTSIDE_HOURS');
+    expect(() => assertBringAtAllowed({ ...sunday, keyDrop: false })).toThrow(
+      'WORKSHOP_BRING_OUTSIDE_HOURS',
+    );
     expect(() =>
       assertBringAtAllowed({ ...sunday, keyDrop: true }),
     ).not.toThrow();

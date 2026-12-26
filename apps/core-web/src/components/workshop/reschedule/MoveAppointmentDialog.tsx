@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { SavedTimes } from '@/components/workshop/planner/planner-reschedule-notice'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -37,7 +38,7 @@ function MoveWarnings({ check }: { check: MoveDayCheck | null }) {
 type FormProps = {
   target: MoveAppointmentTarget
   timezone: string
-  onMoved: (window: MoveWindow, saved?: { bring_at?: string | Date | null; scheduled_start_at?: string | Date | null }) => void
+  onMoved: (window: MoveWindow, saved?: SavedTimes) => void
   onConflict: () => void
 }
 
@@ -93,7 +94,7 @@ export function MoveAppointmentDialog({
   timezone: string
   onClose: () => void
   /** Called after the server accepted the move; the dialog closes itself. */
-  onMoved: (target: MoveAppointmentTarget, window: MoveWindow, saved?: { bring_at?: string | Date | null; scheduled_start_at?: string | Date | null }) => void
+  onMoved: (target: MoveAppointmentTarget, window: MoveWindow, saved?: SavedTimes) => void
 }) {
   const { t } = useTranslation('workshop')
   return (

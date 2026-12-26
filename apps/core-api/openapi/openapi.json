@@ -71214,6 +71214,15 @@
             "type": "boolean",
             "description": "Keeps a hand-typed bring time when the appointment moves."
           },
+          "restoreBringAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Undo of a move: the bring time from before (null = none), stored without rule, question or limit."
+          },
+          "restoreBringManual": {
+            "type": "boolean",
+            "description": "With restoreBringAt: the time had been typed by hand."
+          },
           "expectedReportedIssue": {
             "type": "string",
             "nullable": true

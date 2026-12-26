@@ -27,6 +27,18 @@ describe('BringTimeFields (AUT-4622)', () => {
     expect(sent()).toBe('{"bringAt":"2027-01-13T06:30:00.000Z"}')
   })
 
+  it('keeps a day chosen before the time is typed', () => {
+    render(<Harness />)
+    const date = screen.getByLabelText('Bringdatum')
+    fireEvent.change(date, { target: { value: '12.01.2027' } })
+    fireEvent.blur(date)
+    expect(sent()).toBe('{}')
+    fireEvent.change(screen.getByLabelText('Bringzeit'), { target: { value: '18:00' } })
+    fireEvent.blur(screen.getByLabelText('Bringzeit'))
+    expect(date).toHaveValue('12.01.2027')
+    expect(sent()).toBe('{"bringAt":"2027-01-12T17:00:00.000Z"}')
+  })
+
   it('hides the time for a waiting customer and marks a key drop', () => {
     render(<Harness />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Schlüsselabgabe' }))

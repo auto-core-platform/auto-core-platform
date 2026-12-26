@@ -119,6 +119,9 @@ export const useUpdateWorkshopOrder = () => {
       bringAt?: string | null
       customerWaits?: boolean
       keyDrop?: boolean
+      /** Undo of a move: the bring time from before, stored as it was. */
+      restoreBringAt?: string | null
+      restoreBringManual?: boolean
     }) =>
       withBringQuestions(async (answer) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {

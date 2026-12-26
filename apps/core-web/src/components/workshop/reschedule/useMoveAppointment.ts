@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { SavedTimes } from '@/components/workshop/planner/planner-reschedule-notice'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder, useWorkshopPlanner } from '@/api/workshop'
@@ -58,7 +59,7 @@ function blockedReason({ target, fields, window, invalidInput, check, loadFailed
 export function useMoveAppointment(input: {
   target: MoveAppointmentTarget
   timezone: string
-  onMoved: (window: MoveWindow, saved?: { bring_at?: string | Date | null; scheduled_start_at?: string | Date | null }) => void
+  onMoved: (window: MoveWindow, saved?: SavedTimes) => void
   /** Someone else changed the appointment: what the dialog shows is outdated. */
   onConflict: () => void
 }) {

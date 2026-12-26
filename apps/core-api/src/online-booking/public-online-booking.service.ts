@@ -123,6 +123,7 @@ export class PublicOnlineBookingService {
         start: slot.startAt,
         defaultTime: siteSettings.bring_time_default,
         customerWaits: false,
+        now,
         calendar: {
           timeZone: result.timezone,
           holidays,

@@ -359,6 +359,7 @@ export function assertExpectedSiteMatch(
 function hasBringUpdateFields(dto: UpdateWorkshopOrderDto): boolean {
   return (
     dto.bringAt !== undefined ||
+    dto.restoreBringAt !== undefined ||
     dto.customerWaits !== undefined ||
     dto.keyDrop !== undefined
   );

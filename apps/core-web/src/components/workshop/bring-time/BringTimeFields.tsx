@@ -32,6 +32,9 @@ export function BringTimeFields({ value, onChange, startAt, timezone, hidden }: 
   const id = React.useId()
   const [date, time] = splitLocal(value.bringAt, timezone)
   const [startDate] = splitLocal(startAt, timezone)
+  // A date chosen before the time has no instant yet, so it is kept here until a time is typed.
+  const [pickedDate, setPickedDate] = React.useState('')
+  const day = date || pickedDate || startDate
   const set = (nextDate: string, nextTime: string) =>
     onChange({ ...value, bringAt: nextDate && nextTime ? fromLocal(nextDate, nextTime, timezone) : '' })
   if (hidden) return null
@@ -44,14 +47,20 @@ export function BringTimeFields({ value, onChange, startAt, timezone, hidden }: 
             <DateField
               id={id}
               aria-label={t('bringTime.date')}
-              value={date || startDate}
-              onChange={(next) => set(next, time)}
+              value={day}
+              onChange={(next) => {
+                setPickedDate(next)
+                set(next, time)
+              }}
             />
             <TimeField
               aria-label={t('bringTime.time')}
               className="w-24 shrink-0"
               value={time}
-              onChange={(next) => set(date || startDate, next)}
+              onChange={(next) => {
+                setPickedDate(day)
+                set(day, next)
+              }}
             />
           </div>
           <p className="text-xs text-muted-foreground">{t('bringTime.emptyHint')}</p>

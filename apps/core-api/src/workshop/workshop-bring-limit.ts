@@ -54,10 +54,12 @@ async function receivedBetween(
   );
 }
 
-/** The next quarter hour with room up to the start of the work, else the nearest earlier one of that day. */
+type Wanted = { bringAt: Date; start: Date; limit: number; now: Date };
+
+/** The next quarter hour with room up to the start of the work, else the nearest earlier one of that day; never past. */
 async function nextFreeQuarter(
   input: LimitInput,
-  wanted: { bringAt: Date; start: Date; limit: number },
+  wanted: Wanted,
   calendar: BringCalendar,
 ): Promise<Date | null> {
   const window = openWindowOf(wanted.bringAt, calendar);
@@ -68,8 +70,9 @@ async function nextFreeQuarter(
     new Date(window.close.getTime() + QUARTER_MS),
   );
   const hasRoom = (slot: number) =>
+    slot >= wanted.now.getTime() &&
     taken.filter((at) => quarterOf(new Date(at)) === slot).length <
-    wanted.limit;
+      wanted.limit;
   const own = quarterOf(wanted.bringAt);
   const last = Math.min(wanted.start.getTime(), window.close.getTime());
   for (let slot = own + QUARTER_MS; slot <= last; slot += QUARTER_MS) {
@@ -105,7 +108,7 @@ async function lockBringQuarter(
  */
 export async function assertBringQuarterHasRoom(
   input: LimitInput,
-  wanted: { bringAt: Date; start: Date; limit: number },
+  wanted: Wanted,
   calendar: BringCalendar,
 ): Promise<void> {
   const slot = quarterOf(wanted.bringAt);

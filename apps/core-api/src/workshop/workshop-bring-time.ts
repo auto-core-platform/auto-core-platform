@@ -80,21 +80,22 @@ export function openWindowOf(
 
 /**
  * The site default for work that starts later that day, never before the workshop opens. Null means "same as the
- * work": no default, a waiting customer, or work that starts at or before the default.
+ * work": no default, a waiting customer, work that starts at or before the default, or a default that has passed.
  */
 export function ruleBringAt(input: {
   start: Date;
   defaultTime: string | null;
   customerWaits: boolean;
   calendar: BringCalendar;
+  now: Date;
 }): Date | null {
-  const { start, defaultTime, customerWaits, calendar } = input;
+  const { start, defaultTime, customerWaits, calendar, now } = input;
   if (customerWaits || !defaultTime) return null;
   const date = formatLocalDate(start, calendar.timeZone);
   const preferred = atLocalTime(date, defaultTime, calendar.timeZone);
   const window = openWindowOf(start, calendar);
   const at = window && window.open > preferred ? window.open : preferred;
-  return window && at < start ? at : null;
+  return window && at < start && at >= now ? at : null;
 }
 
 function refuse(code: string): never {

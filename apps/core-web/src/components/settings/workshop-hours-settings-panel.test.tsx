@@ -214,7 +214,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     ])
   })
 
-  it('saves the default bring time and the limit, and empty values as none', async () => {
+  it('saves the default bring time and the limit', async () => {
     mocks.updateSettingsMutateAsync.mockResolvedValue({ ...defaultSettings, leaveRecalc: { recalculated: 0 } })
     renderTab()
     const limit = screen.getByLabelText(deSettings.workshopHours.bringLimit)

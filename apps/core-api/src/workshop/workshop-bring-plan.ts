@@ -17,6 +17,9 @@ export const WORKSHOP_BRING_DECISION_REQUIRED_CODE =
 export type BringRequest = {
   /** A typed time; null goes back to the site default; undefined leaves it to the rule. */
   bringAt?: string | null;
+  /** Undo of a move: puts back the time from before (null = none) without rule, question or limit. */
+  restoreBringAt?: string | null;
+  restoreBringManual?: boolean;
   /** Answer to the question a move asks about a typed time. */
   keepBringAt?: boolean;
   customerWaits?: boolean;
@@ -138,11 +141,44 @@ function isUntouched(
   );
 }
 
+/** With the same start the customer keeps the time already told, also when only a mark changes. */
+function keepsToldTime(
+  request: BringRequest,
+  existing: BringExisting | null,
+  start: Date,
+): existing is BringExisting {
+  return (
+    request.bringAt === undefined &&
+    existing?.scheduled_start_at?.getTime() === start.getTime() &&
+    !existing.customer_waits
+  );
+}
+
+function restoredColumns(
+  restoreBringAt: string | null,
+  request: BringRequest,
+  start: Date,
+  calendar: BringCalendar,
+): BringColumns {
+  const bringAt = restoreBringAt ? new Date(restoreBringAt) : null;
+  // It was accepted before, so the opening hours are not asked again.
+  if (bringAt) {
+    assertBringAtAllowed({ bringAt, start, keyDrop: true, calendar });
+  }
+  return {
+    bring_at: bringAt,
+    bring_at_manual: Boolean(bringAt && request.restoreBringManual),
+    customer_waits: request.customerWaits ?? false,
+    key_drop: request.keyDrop ?? false,
+  };
+}
+
 function resolveColumns(
   request: BringRequest,
   existing: BringExisting | null,
   start: Date,
   site: BringSite,
+  now: Date,
 ): BringColumns {
   const { waits, keyDrop } = flagsOf(request, existing);
   const none = { bring_at: null, bring_at_manual: false, key_drop: false };
@@ -152,6 +188,7 @@ function resolveColumns(
     defaultTime: site.defaultTime,
     customerWaits: false,
     calendar: site,
+    now,
   });
   const typed = typedChoice(request, existing, {
     typed: movedTypedTime(existing, start, site.timeZone),
@@ -159,7 +196,10 @@ function resolveColumns(
     rule,
   });
   if (!typed?.bring_at) {
-    return { ...none, bring_at: rule, customer_waits: false };
+    const bring_at = keepsToldTime(request, existing, start)
+      ? existing.bring_at
+      : rule;
+    return { ...none, bring_at, customer_waits: false, key_drop: keyDrop };
   }
   assertBringAtAllowed({
     bringAt: typed.bring_at,
@@ -199,11 +239,19 @@ export async function planBringTime(input: {
   start: Date;
   existing: BringExisting | null;
   request: BringRequest;
+  now?: Date;
 }): Promise<BringColumns | Record<string, never>> {
   const { tx, tenantId, siteId, start, existing, request } = input;
-  if (isUntouched(request, existing, start)) return {};
+  const { restoreBringAt } = request;
+  if (restoreBringAt === undefined && isUntouched(request, existing, start)) {
+    return {};
+  }
   const site = await loadBringSite(tx, tenantId, siteId);
-  const columns = resolveColumns(request, existing, start, site);
+  if (restoreBringAt !== undefined) {
+    return restoredColumns(restoreBringAt, request, start, site);
+  }
+  const now = input.now ?? new Date();
+  const columns = resolveColumns(request, existing, start, site, now);
   if (
     site.limit !== null &&
     !request.allowBringOverLimit &&
@@ -219,6 +267,7 @@ export async function planBringTime(input: {
         }),
         start,
         limit: site.limit,
+        now,
       },
       site,
     );

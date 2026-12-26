@@ -25,3 +25,19 @@ export function changedBringPayload(booked: BringFields, fields: BringFields) {
     ...(fields.keyDrop !== booked.keyDrop && !fields.customerWaits ? { keyDrop: fields.keyDrop } : {}),
   }
 }
+
+/** What a stored order shows in the move dialog; the time only when it differs from the start of the work. */
+export function storedBringFields(
+  order: { bring_at?: string | Date | null; customer_waits?: boolean | null; key_drop?: boolean | null },
+  startIso: string,
+): BringFields {
+  const start = Date.parse(startIso)
+  const stored = order.bring_at ? new Date(order.bring_at).getTime() : start
+  const bringAt = Math.min(stored, start)
+  const keyDrop = order.key_drop ?? false
+  return {
+    bringAt: bringAt < start || keyDrop ? new Date(bringAt).toISOString() : '',
+    customerWaits: order.customer_waits ?? false,
+    keyDrop,
+  }
+}

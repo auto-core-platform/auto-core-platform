@@ -22512,6 +22512,10 @@ export interface components {
             allowPastStart?: boolean;
             /** @description Keeps a hand-typed bring time when the appointment moves. */
             keepBringAt?: boolean;
+            /** @description Undo of a move: the bring time from before (null = none), stored without rule, question or limit. */
+            restoreBringAt?: string | null;
+            /** @description With restoreBringAt: the time had been typed by hand. */
+            restoreBringManual?: boolean;
             expectedReportedIssue?: string | null;
             expectedNotes?: string | null;
             expectedPriority?: components["schemas"]["WorkshopOrderPriority"] | null;

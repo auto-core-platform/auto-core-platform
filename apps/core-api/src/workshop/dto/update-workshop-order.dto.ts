@@ -203,6 +203,23 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsBoolean()
   keepBringAt?: boolean;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      'Undo of a move: the bring time from before (null = none), stored without rule, question or limit.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  restoreBringAt?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'With restoreBringAt: the time had been typed by hand.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  restoreBringManual?: boolean;
+
   // AUT-4018: last known value per field; a different stored value answers 409 WORKSHOP_ORDER_FIELD_STALE.
   @ApiPropertyOptional({ nullable: true, type: String })
   @IsOptional()
