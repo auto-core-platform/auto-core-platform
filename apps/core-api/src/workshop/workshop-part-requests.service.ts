@@ -23,6 +23,7 @@ import { orderPartPriceColumns } from './workshop-line-pricing.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
+import { proposeCoreLines } from './workshop-core-lines.js';
 
 const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
@@ -245,6 +246,7 @@ export class WorkshopPartRequestsService {
           part_execution_status: true,
         },
       });
+      await proposeCoreLines(tx, { tenantId, lineIds: [line.id] });
       await tx.workshopTask.updateMany({
         where: { id: line.workshop_task_id, tenant_id: tenantId },
         data: { line_items_version: { increment: 1 } },

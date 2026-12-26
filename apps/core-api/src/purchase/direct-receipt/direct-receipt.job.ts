@@ -16,6 +16,7 @@ import {
 } from '../../workshop/workshop-line-total-cap.js';
 import { lockWorkshopTasks } from '../purchase-lock.helpers.js';
 import { PURCHASE_ERROR_CODES } from '../purchase.constants.js';
+import { proposeCoreLines } from '../../workshop/workshop-core-lines.js';
 
 export interface JobPart {
   purchaseOrderItemId: string;
@@ -129,6 +130,7 @@ async function createJobLine(
     data,
     select: { id: true },
   });
+  await proposeCoreLines(tx, { tenantId: scope.tenantId, lineIds: [line.id] });
   return line.id;
 }
 

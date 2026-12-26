@@ -27,7 +27,9 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
-import { settlementState, settlementVisibility } from './invoice-settlement-state'
+import { isSettleableStatus, settlementState, settlementVisibility } from './invoice-settlement-state'
+import { RegisterPaymentButton } from './register-payment/RegisterPaymentButton'
+import { useRegisterInvoice } from './register-payment/use-register-invoice'
 import { useRecordSettlementForm } from './useRecordSettlementForm'
 import { useSettlementToasts } from './useSettlementToasts'
 
@@ -35,6 +37,8 @@ type Props = {
   invoiceId: string
   invoiceStatus: string
   access: Access
+  /** The site of the invoice; needed for the German register. */
+  siteId?: string | null
 }
 
 function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm> }) {
@@ -321,6 +325,29 @@ function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
   )
 }
 
+/** AUT-4489: a German register with TSE has its own "Kassieren" dialog. */
+function takesAtRegister({
+  siteId,
+  rksvMode,
+  access,
+  invoiceStatus,
+  outstanding,
+}: {
+  siteId: string | null | undefined
+  rksvMode: string | undefined
+  access: Access
+  invoiceStatus: string
+  outstanding: string | undefined
+}) {
+  return (
+    Boolean(siteId) &&
+    rksvMode === 'REQUIRED_ACP_TSE' &&
+    can(access, 'cash_register.payment.take') &&
+    isSettleableStatus(invoiceStatus) &&
+    Number(outstanding) > 0
+  )
+}
+
 export function InvoiceSettlementActions(props: Props) {
   return (
     <FinanceLocaleGate>
@@ -329,16 +356,43 @@ export function InvoiceSettlementActions(props: Props) {
   )
 }
 
-function InvoiceSettlementActionsLoaded({
+/** The register button stays mounted: its dialog must outlive the open balance it settles. */
+function InvoiceSettlementActionsLoaded(props: Props) {
+  const { invoiceId, invoiceStatus, access, siteId } = props
+  const { t } = useTranslation('finance')
+  const { data } = useInvoiceSettlement(invoiceId)
+  const { rksvMode, outstanding } = useRegisterInvoice(siteId, invoiceId, access, data)
+  const canOpenBank = useCanOpenBank(access)
+  const atRegister = takesAtRegister({ siteId, rksvMode, access, invoiceStatus, outstanding })
+
+  return (
+    <>
+      {siteId ? (
+        <RegisterPaymentButton siteId={siteId} invoiceId={invoiceId} access={access} visible={atRegister}>
+          {canOpenBank ? <BankReconciliationLink label={t('settlement.fiscalOffNext')} outstanding={outstanding} /> : null}
+        </RegisterPaymentButton>
+      ) : null}
+      {atRegister ? null : <ManualSettlement {...{ invoiceId, invoiceStatus, access, data, rksvMode, outstanding, canOpenBank }} />}
+    </>
+  )
+}
+
+function ManualSettlement({
   invoiceId,
   invoiceStatus,
   access,
-}: Props) {
+  data,
+  rksvMode,
+  outstanding,
+  canOpenBank,
+}: Pick<Props, 'invoiceId' | 'invoiceStatus' | 'access'> & {
+  data: ReturnType<typeof useInvoiceSettlement>['data']
+  rksvMode: string | undefined
+  outstanding: string | undefined
+  canOpenBank: boolean
+}) {
   const { t } = useTranslation('finance')
-  const { data } = useInvoiceSettlement(invoiceId)
-  const rksvMode = data?.rksvMode
   const payment = data?.payment
-  const outstanding = data?.outstanding
   const needsExternalReceipt = rksvMode === 'REQUIRED_EXTERNAL_KASSE'
   const form = useRecordSettlementForm(invoiceId, needsExternalReceipt, outstanding)
   const { hasOpenReceipt, signedNormal, showRecord, showReconcile, showCancel } = settlementState(
@@ -346,8 +400,6 @@ function InvoiceSettlementActionsLoaded({
     payment,
     outstanding,
   )
-
-  const canOpenBank = useCanOpenBank(access)
   const visibility = settlementVisibility({
     canManage: can(access, 'invoice.settlement.record'),
     rksvMode,

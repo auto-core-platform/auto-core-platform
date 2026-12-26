@@ -6,6 +6,7 @@ import {
   CustomerType,
   type CustomerSalutation,
   DiscountType,
+  InvoiceLineKind,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -34,6 +35,7 @@ import {
   calendarDateInTimeZone,
   DEFAULT_INVOICE_TIME_ZONE,
 } from '../sales/helpers/invoice-number.helpers.js';
+import { CORE_VAT_LINE_KINDS } from './core-lines.js';
 
 export const INVOICE_PAYMENT_TERMS_MISSING_CODE =
   'INVOICE_PAYMENT_TERMS_MISSING';
@@ -160,6 +162,12 @@ export type InvoiceSnapshotV2Item = {
   gross: string;
   revenue_group_name: string | null;
   accounting_allocation: ResolvedAccountingAllocation;
+  /** AUT-644: absent on ordinary lines. */
+  line_kind?: InvoiceLineKind;
+  linked_line_id?: string;
+  core_value_net?: string;
+  /** AUT-644: deposit lines only: where a later refund is booked. */
+  refund_allocation?: ResolvedAccountingAllocation;
   /** AUT-4423: absent without a value and on older snapshots. */
   unit?: string;
   part_number?: string;
@@ -170,6 +178,8 @@ export type InvoiceSnapshotV2TaxBucket = {
   net: string;
   tax: string;
   gross: string;
+  /** AUT-644: part of `tax` charged on Altteil core values (not on `net`). */
+  core_tax?: string;
 };
 
 export type InvoiceSnapshotV2Margin = {
@@ -283,6 +293,9 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   isFixedPrice?: boolean;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
+  lineKind?: InvoiceLineKind | null;
+  linkedLineId?: string | null;
+  refundAllocation?: ResolvedAccountingAllocation;
   references?: InvoiceLineReferences;
 };
 
@@ -366,6 +379,8 @@ export type InvoiceBilledLineInput = {
   lineDiscountValue: Prisma.Decimal | null;
   /** AUT-4545: agreed gross discount of a vehicle sale line; the rounding takes it instead of the net one. */
   lineDiscountGross?: Prisma.Decimal | null;
+  /** AUT-644: taxable core value of an ALTTEIL_VAT line: taxed on top, not part of the net. */
+  coreValueNet?: Prisma.Decimal | null;
   /** AUT-3338: a down payment deduction is not discounted. */
   discountExempt?: boolean;
 };
@@ -466,10 +481,22 @@ export function computeStandardInvoiceBilledLineAmounts(
   const amounts = new Map<string, InvoiceBilledLineAmounts>();
   for (const line of lines) {
     const net = netByLine.get(line.id) ?? new Prisma.Decimal(0);
-    const tax = halfUpTax(net, line.taxRate);
+    const tax = halfUpTax(net, line.taxRate).add(
+      coreTax(line.coreValueNet, line.taxRate),
+    );
     amounts.set(line.id, { net, tax, gross: net.add(tax) });
   }
   return amounts;
+}
+
+/** AUT-644: VAT on the core value of an ALTTEIL_VAT line. */
+export function coreTax(
+  coreValueNet: Prisma.Decimal | number | string | null | undefined,
+  rate: Prisma.Decimal,
+): Prisma.Decimal {
+  return coreValueNet == null
+    ? new Prisma.Decimal(0)
+    : halfUpTax(new Prisma.Decimal(coreValueNet), rate);
 }
 
 function buildTaxBreakdownFromLineAmounts(
@@ -484,6 +511,7 @@ function buildTaxBreakdownFromLineAmounts(
         {
           taxRate: line.taxRate,
           net: entry.net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+          coreTax: coreTax(line.coreValueNet, line.taxRate),
         },
       ];
     }),
@@ -620,11 +648,20 @@ function buildTaxBreakdown(
   items: Array<{
     taxRate: Prisma.Decimal;
     net: Prisma.Decimal;
+    coreTax?: Prisma.Decimal;
   }>,
 ): InvoiceSnapshotV2TaxBucket[] {
   const netByRate = new Map<string, Prisma.Decimal>();
+  const coreTaxByRate = new Map<string, Prisma.Decimal>();
 
   for (const item of items) {
+    if (item.coreTax && !item.coreTax.isZero()) {
+      const key = moneyString(item.taxRate);
+      coreTaxByRate.set(
+        key,
+        (coreTaxByRate.get(key) ?? new Prisma.Decimal(0)).add(item.coreTax),
+      );
+    }
     const rate = moneyString(item.taxRate);
     netByRate.set(
       rate,
@@ -635,12 +672,14 @@ function buildTaxBreakdown(
   return [...netByRate.entries()]
     .sort(([left], [right]) => toMoney(left).comparedTo(toMoney(right)))
     .map(([rate, net]) => {
-      const tax = halfUpTax(net, toMoney(rate));
+      const altteilTax = coreTaxByRate.get(rate);
+      const tax = halfUpTax(net, toMoney(rate)).add(altteilTax ?? 0);
       return {
         rate,
         net: moneyString(net),
         tax: moneyString(tax),
         gross: moneyString(net.add(tax)),
+        ...(altteilTax ? { core_tax: moneyString(altteilTax) } : {}),
       };
     });
 }
@@ -732,6 +771,7 @@ function buildSnapshotAmounts(
     items.map((item) => ({
       taxRate: toMoney(item.tax_rate),
       net: toMoney(item.net),
+      coreTax: coreTax(item.core_value_net, toMoney(item.tax_rate)),
     })),
   );
   const totalNet = taxBreakdown.reduce(
@@ -783,6 +823,41 @@ function buildDepositPaidSnapshot(
     : {};
 }
 
+export const MARGIN_SCHEME_CORE_LINE_CODE = 'MARGIN_SCHEME_CORE_LINE';
+
+/** AUT-644: margin-scheme documents never show VAT on a core or deposit. */
+export function assertNoCoreLinesOnMarginScheme(
+  lines: ReadonlyArray<{ lineKind?: InvoiceLineKind | null }>,
+): void {
+  if (
+    lines.some(
+      (line) => line.lineKind && CORE_VAT_LINE_KINDS.has(line.lineKind),
+    )
+  ) {
+    throw new UnprocessableEntityException({
+      code: MARGIN_SCHEME_CORE_LINE_CODE,
+      message:
+        'A margin-scheme invoice cannot carry core charge, deposit or Altteil VAT lines.',
+    });
+  }
+}
+
+/** Only set on core lines, so ordinary snapshots (and their hashes) are unchanged. */
+function coreSnapshotFields(line: LineAllocationInput) {
+  return {
+    ...(line.lineKind && line.lineKind !== InvoiceLineKind.STANDARD
+      ? { line_kind: line.lineKind }
+      : {}),
+    ...(line.linkedLineId ? { linked_line_id: line.linkedLineId } : {}),
+    ...(line.coreValueNet != null
+      ? { core_value_net: moneyString(line.coreValueNet) }
+      : {}),
+    ...(line.refundAllocation
+      ? { refund_allocation: line.refundAllocation }
+      : {}),
+  };
+}
+
 /** The margin scheme or the tax case (AUT-3330) of the document; a domestic one has neither. */
 function buildTaxTreatmentSnapshot(
   margin: InvoiceSnapshotV2Margin | undefined,
@@ -821,6 +896,7 @@ export function buildInvoiceSnapshotV2(
   const isMarginScheme = invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
   if (isMarginScheme) {
     assertMarginSchemeSellerCountrySupported(seller.country_iso);
+    assertNoCoreLinesOnMarginScheme(lineAllocations);
   }
   const committedAt = input.committedAt ?? new Date();
   const deductions = new Set(input.downPayments?.map((part) => part.line_id));
@@ -839,7 +915,9 @@ export function buildInvoiceSnapshotV2(
 
       const tax = isMarginScheme
         ? new Prisma.Decimal(0)
-        : halfUpTax(net, line.taxRate);
+        : halfUpTax(net, line.taxRate).add(
+            coreTax(line.coreValueNet, line.taxRate),
+          );
       const gross = net.add(tax);
       return {
         id: line.id,
@@ -860,6 +938,7 @@ export function buildInvoiceSnapshotV2(
         gross: moneyString(gross),
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
+        ...coreSnapshotFields(line),
         ...line.references,
       };
     },

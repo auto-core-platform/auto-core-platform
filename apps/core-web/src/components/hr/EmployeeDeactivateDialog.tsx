@@ -27,6 +27,8 @@ type EmployeeDeactivateDialogProps = {
   loginAccess?: EmployeeLoginAccessContext
   /** AUT-3050: same open-orders handover, asked when the role changes away from mechanic. */
   roleChange?: boolean
+  /** AUT-3066: the save only switches "plannable" off (with `roleChange`). */
+  unplanOnly?: boolean
   onCancel: () => void
   /** `handover`: who gets the open orders, `null` to clear the assignment. */
   onConfirm: (id: string, handover: Handover | undefined, lockLogin?: boolean) => void
@@ -55,7 +57,18 @@ const DIALOG_VARIANTS = {
     button: 'default',
     testId: 'employee-role-change-dialog',
   },
+  unplan: {
+    title: 'employees.unplanDialog.title',
+    confirm: 'employees.unplanDialog.confirm',
+    button: 'default',
+    testId: 'employee-unplan-dialog',
+  },
 } as const
+
+function dialogVariant(roleChange?: boolean, unplanOnly?: boolean) {
+  if (!roleChange) return DIALOG_VARIANTS.deactivate
+  return unplanOnly ? DIALOG_VARIANTS.unplan : DIALOG_VARIANTS.roleChange
+}
 
 function LoginLockSection({
   lockState,
@@ -115,21 +128,22 @@ function DeactivateDialogContent({
   employee,
   loginAccess,
   roleChange,
+  unplanOnly,
   onCancel,
   onConfirm,
 }: EmployeeDeactivateDialogProps & { employee: Employee }) {
   const { t } = useTranslation(['hr', 'common'])
   const openOrdersQuery = useEmployeeOpenOrders(employee.id)
-  const mechanicsQuery = useEmployees({ role: 'MECHANIC', limit: 100, fetchAll: true })
+  const mechanicsQuery = useEmployees({ limit: 100, fetchAll: true })
   const [targets, setTargets] = React.useState<Record<string, string>>({})
   const [lockLogin, setLockLogin] = React.useState(true)
 
   const orders = openOrdersQuery.data?.orders ?? []
   const count = openOrdersQuery.data?.count ?? 0
-  const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.id !== employee.id)
+  const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.plannable && mechanic.id !== employee.id)
   const groups = handoverGroups(openOrdersQuery.data)
   const ready = !openOrdersQuery.isLoading && !openOrdersQuery.isError
-  const variant = DIALOG_VARIANTS[roleChange ? 'roleChange' : 'deactivate']
+  const variant = dialogVariant(roleChange, unplanOnly)
   // A role change leaves the login as it is.
   const lockState: EmployeeLoginLockState = roleChange
     ? { kind: 'none' }

@@ -20,7 +20,7 @@ import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
-import { LineTaxRatesContext } from '@/components/workshop/line-tax-rates-context'
+import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
@@ -150,7 +150,9 @@ export function TaskList({
       />
       {estimate}
       <LineTaxRatesContext.Provider value={sections.order.allowedTaxRates}>
-        <RepairTasksCard {...sections} actions={actions} />
+        <CoreLineSettingsContext.Provider value={sections.order.coreLineSettings}>
+          <RepairTasksCard {...sections} actions={actions} />
+        </CoreLineSettingsContext.Provider>
       </LineTaxRatesContext.Provider>
       {afterTasks}
     </>
@@ -655,8 +657,14 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     lineDiscountPercent: item.lineDiscountPercent,
     standardFeeId: item.standardFeeId,
     standardFeeAuto: item.standardFeeAuto,
+    deductionReason: item.deductionReason,
+    revenueAccountName: item.revenueAccountName,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
+    lineKind: item.lineKind,
+    linkedLineId: item.linkedLineId,
+    coreValueNet: item.coreValueNet,
+    starterBattery: item.starterBattery,
     partExecutionStatus: item.partExecutionStatus ?? null,
     blocksCompletion: item.blocksCompletion === true,
   }))
@@ -709,16 +717,24 @@ function TaskRowDetails({
         />
       ) : null}
 
-      <TaskLineItemEditor
+      <TaskCoreLinesContext.Provider value={lineItems}>
+        <TaskLineItemEditor
+          workshopOrderId={workshopOrderId}
+          laborContext={laborContext}
+          taskId={task.id}
+          taskCostBearer={task.cost_bearer}
+          lineItems={lineItems}
+          readOnly={isLocked}
+          onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}
+        />
+      </TaskCoreLinesContext.Provider>
+      <TaskLineItemsFooter
         workshopOrderId={workshopOrderId}
-        laborContext={laborContext}
         taskId={task.id}
-        taskCostBearer={task.cost_bearer}
-        lineItems={lineItems}
-        readOnly={isLocked}
-        onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}
+        vehicleId={laborContext.vehicleId}
+        locked={isLocked}
+        onAddDeduction={(line) => onTaskLineItemsChange(task.id, [...lineItems, line])}
       />
-      <TaskLineItemsFooter workshopOrderId={workshopOrderId} taskId={task.id} vehicleId={laborContext.vehicleId} locked={isLocked} />
 
       <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
 

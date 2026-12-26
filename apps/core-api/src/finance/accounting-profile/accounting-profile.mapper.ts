@@ -2,6 +2,7 @@ import type { LegalEntityAccountingProfile } from '@prisma/client';
 import {
   buildOptionalSourceCategories,
   buildRequiredSourceCategories,
+  type CoreCategoryNeeds,
   computeAccountingProfileReadiness,
 } from './accounting-profile-readiness.js';
 import { isAccountingExportReleased } from './accounting-export-release.js';
@@ -61,9 +62,13 @@ export function toAccountingProfileResponse(
     account_number: string;
   }[],
   defaultRevenueGroupIds: readonly number[] = [],
+  core?: CoreCategoryNeeds,
 ): AccountingProfileResponse {
   const mappingRules = parseMappingRules(profile.mapping_rules);
-  const requiredSourceCategories = buildRequiredSourceCategories(revenueGroups);
+  const requiredSourceCategories = buildRequiredSourceCategories(
+    revenueGroups,
+    core,
+  );
   const readiness = computeAccountingProfileReadiness({
     countryIso,
     profileCode: profile.profile_code,

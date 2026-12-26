@@ -4659,5 +4659,53 @@
     "overrideReason": "Grund, trotzdem auszustellen",
     "ownerAdminOnly": "Ohne Nummer nur Inhaber oder Admin",
     "issueDisabled": "Nummer des Rechnungsempfängers fehlt"
+  },
+  "deduction": {
+    "add": "Abzug hinzufügen",
+    "srPurpose": "Negative Zeile mit eigenem Text.",
+    "text": "Text",
+    "amount": "Betrag brutto (€)",
+    "reason": "Grund",
+    "account": "Erlöskonto",
+    "accountPlaceholder": "Konto wählen",
+    "accountsFailed": "Konten konnten nicht geladen werden.",
+    "noAccounts": "Keine Erlöskonten angelegt.",
+    "cancel": "Abbrechen",
+    "submit": "Hinzufügen",
+    "badge": "Abzug",
+    "reasonValue": "Grund: {{reason}}",
+    "accountValue": "Konto: {{account}}",
+    "grossValue": "Brutto: {{amount}}",
+    "missing": {
+      "text": "Bitte Text eingeben",
+      "amount": "Bitte Betrag über 0 eingeben",
+      "reason": "Bitte Grund eingeben",
+      "account": "Bitte Erlöskonto wählen"
+    }
+  },
+  "coreLines": {
+    "batteryOffer": "Keine Altbatterie zurück: Pfand 7,50 € berechnen",
+    "toggle": "Altteil / Pfand",
+    "toggleAria": "Altteil / Pfand: {{name}}",
+    "paletteLabel": "Altteil / Pfand: {{name}}",
+    "kind": "Art",
+    "kinds": {
+      "CORE_CHARGE": "Altteilpfand",
+      "BATTERY_DEPOSIT": "Batteriepfand",
+      "CORE_VALUE_AT": "Wert Altteil (Tausch)"
+    },
+    "amount": "Betrag netto (EUR)",
+    "add": "Zeile hinzufügen",
+    "amountInvalid": "Betrag ab 0 eingeben",
+    "amountMissing": "Betrag eingeben",
+    "coreValue": "Wert des Altteils netto (EUR)",
+    "coreValueDefault": "10 % Liste",
+    "saveValue": "Wert speichern",
+    "unchanged": "Keine Änderung",
+    "farmer": "§ 24: manuell mit Steuerberater klären",
+    "farmerHintLabel": "Hinweis zur Pauschalierung",
+    "farmerHint": "Für pauschalierende Landwirte (§ 24 UStG) wird keine Umsatzsteuer auf das Altteil automatisch berechnet.",
+    "returnedAtOnce": "Altteil sofort abgegeben? Zeile löschen.",
+    "failed": "Speichern fehlgeschlagen"
   }
 }

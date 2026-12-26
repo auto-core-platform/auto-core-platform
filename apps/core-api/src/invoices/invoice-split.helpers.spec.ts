@@ -108,6 +108,23 @@ describe('invoice-split.helpers', () => {
       expect(full.customer).not.toBeNull();
     });
 
+    it('works out the Altteil base once per part line and splits it by the share', () => {
+      const exchange = line('x', {
+        type: 'PART',
+        line_kind: 'PART_EXCHANGE',
+        cost_bearer: CostBearer.GOODWILL,
+        customer_share_pct: 30,
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal(400),
+        catalog_item: { retail_price: new Prisma.Decimal('500.00') },
+      }) as SplitLine;
+
+      const { customer, goodwill } = splitGoodwillLine(exchange);
+
+      expect(customer!.core_value_net?.toString()).toBe('15');
+      expect(goodwill!.core_value_net?.toString()).toBe('35');
+    });
+
     it('rejects a share outside 0..100', () => {
       expect(() =>
         splitGoodwillLine(line('g', { customer_share_pct: 101 }) as SplitLine),

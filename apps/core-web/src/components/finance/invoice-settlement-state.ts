@@ -48,7 +48,7 @@ export function settlementState(
   }
 }
 
-/** ACP with TSE takes no register payment until it can sign one (AUT-4489). */
+/** No manual cash/card record; ACP with TSE takes money in its register dialog instead (AUT-4489). */
 export function takesNoRegisterPayment(rksvMode: string | undefined): boolean {
   return rksvMode === 'OFF' || rksvMode === 'UNKNOWN' || rksvMode === 'REQUIRED_ACP_TSE'
 }

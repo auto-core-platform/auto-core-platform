@@ -41,6 +41,7 @@ export type LedgerReferenceLookups = {
 
 const FIXED_KINDS: Record<string, LedgerReferenceKind> = {
   'manual-receipt': 'MANUAL_RECEIPT',
+  'manual-receipt-reversal': 'MANUAL_REVERSAL',
   'manual-adjustment': 'MANUAL_ADJUSTMENT',
   'manual-adjustment-reversal': 'MANUAL_REVERSAL',
   'manual-adjustment-revaluation': 'REVALUATION',

@@ -14,7 +14,7 @@ import {
 } from '@prisma/client';
 import {
   assertOrderInvoiceable,
-  buildDraftInvoiceLineItem,
+  buildDraftInvoiceItems,
   calculateInvoiceTotals,
   loadAndLockWorkshopOrderForInvoice,
   type DraftInvoiceLineItemInput,
@@ -34,6 +34,7 @@ import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
+import { assertWorkshopInvoiceNotBelowZero } from '../workshop/workshop-deduction-line.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
 const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
@@ -49,6 +50,7 @@ type DraftItemRow = {
   tax_rate: Prisma.Decimal | number | string;
   tax_reason?: string | null;
   is_shop_supplies: boolean;
+  core_value_net?: Prisma.Decimal | number | string | null;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
   discount_overridden?: boolean;
@@ -91,6 +93,7 @@ function fingerprint(
     tax_rate?: Prisma.Decimal | number | string;
     tax_reason?: string | null;
     line_discount_value?: Prisma.Decimal | number | string | null;
+    core_value_net?: Prisma.Decimal | number | string | null;
   },
   withDiscount: boolean,
 ): string {
@@ -106,6 +109,7 @@ function fingerprint(
     withDiscount
       ? new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2)
       : '',
+    new Prisma.Decimal(row.core_value_net ?? 0).toFixed(2),
   ].join('|');
 }
 
@@ -403,11 +407,10 @@ export async function executeRegenerateDraftInvoice(
     draft.global_discount_type,
     draft.global_discount_value,
   );
+  assertWorkshopInvoiceNotBelowZero(totals.totalGross);
   const defaults = await loadDefaultRevenueGroups(tx, tenantId);
   const { items, warrantyClaimId } = withClaimLinks(
-    withDiscounts.map((line, index) =>
-      buildDraftInvoiceLineItem(line, index, tenantId, defaults),
-    ),
+    buildDraftInvoiceItems(withDiscounts, tenantId, defaults),
     await claimsOfInvoiceLines(tx, {
       tenantId,
       costBearer: draft.cost_bearer,

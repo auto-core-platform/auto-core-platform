@@ -24,6 +24,7 @@ const employee: Employee = {
   id: 'emp-1',
   name: 'Lukas Hofer',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
   sortOrder: 0,
   motherLanguageCode: null,

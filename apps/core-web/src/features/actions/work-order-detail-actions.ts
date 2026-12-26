@@ -4,6 +4,7 @@ import {
   FilePlus2,
   FileText,
   ListPlus,
+  MinusCircle,
   PackagePlus,
   Receipt,
   RefreshCw,
@@ -66,6 +67,7 @@ export type WorkOrderDetailPageHandlers = {
   addTask?: () => void
   openFitmentSearch?: (taskId: string) => void
   openPackagePicker?: (taskId: string) => void
+  openDeductionDialog?: (taskId: string) => void
   requestDeleteTask?: (taskId: string) => void
   createWarrantyClaim?: () => void
   askWarrantyApproval?: () => void
@@ -300,6 +302,19 @@ function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[
       children: (record) =>
         taskChildren(ENTITY_ACTION_IDS.workOrderAddPackage, record, (taskId, page) =>
           page.openPackagePicker?.(taskId),
+        ),
+      run: () => undefined,
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderAddDeduction,
+      kind: 'dialog',
+      label: t('deduction.add'),
+      icon: MinusCircle,
+      isAllowed: canOpenBackOfficeDetail,
+      isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
+      children: (record) =>
+        taskChildren(ENTITY_ACTION_IDS.workOrderAddDeduction, record, (taskId, page) =>
+          page.openDeductionDialog?.(taskId),
         ),
       run: () => undefined,
     },

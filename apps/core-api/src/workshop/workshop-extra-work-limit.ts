@@ -1,3 +1,4 @@
+import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { ConflictException } from '@nestjs/common';
 import {
   CostBearer,
@@ -207,6 +208,7 @@ async function limitTask(
     });
     await syncRestoredPartLine(ctx, row.line, row.data.quantity);
   }
+  await syncLinkedCoreLines(tx, tenantId, task.id);
   return task.line_items
     .filter((line) => removeIds.has(line.id))
     .map((line) => line.description);
