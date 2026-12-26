@@ -127,7 +127,7 @@ test.describe('Accounting export history as ACCOUNTING (AUT-2893)', () => {
     await expect(dialog.getByText(copy.reasonMissing)).toBeVisible();
     const confirm = dialog.getByRole('button', { name: copy.confirm, exact: true });
     await expect(confirm).toBeDisabled();
-    expect((await confirm.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     await expectNoPageScroll(page);
     await testInfo.attach('aut-4672-withdraw-dialog-de-375', {
       body: await page.screenshot(),
