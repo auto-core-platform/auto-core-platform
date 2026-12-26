@@ -48,8 +48,10 @@ export function readManifest(value: unknown): ManifestEntry[] {
 export function manifestKey(document: {
   kind: AccountingExportDocumentKind;
   id: string;
+  part?: string;
 }): string {
-  return `${document.kind}:${document.id}`;
+  const key = `${document.kind}:${document.id}`;
+  return document.part ? `${key}:${document.part}` : key;
 }
 
 function toRef(document: AccountingExportDocumentRef) {

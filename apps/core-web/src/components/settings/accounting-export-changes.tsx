@@ -61,7 +61,7 @@ export function ChangesDetail({ changes }: { changes: ExportChanges | null | und
           <p className="text-muted-foreground">{t(`accountingExport.changes.groups.${group}`)}</p>
           <ul className="list-disc pl-5">
             {changes[group].map((document) => (
-              <li key={`${document.kind}-${document.id}`} className="break-words">
+              <li key={`${document.kind}-${document.id}-${document.date}`} className="break-words">
                 {t(`accountingExport.leftOut.kind.${document.kind}`)}{' '}
                 <span className="font-mono text-xs">{document.number ?? t('accountingExport.leftOut.noNumber')}</span>
                 {' · '}

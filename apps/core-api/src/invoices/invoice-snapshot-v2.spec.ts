@@ -11,6 +11,7 @@ import {
   buildInvoiceSnapshotV2,
   computeStandardInvoiceTotals,
 } from './invoice-snapshot-v2.js';
+import { resolveInvoicePdfCopy } from './invoice-pdf-copy.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 import { customerRow } from './invoice-fixtures.spec.support.js';
 import type { ResolvedAccountingAllocation } from '../finance/accounting-profile/accounting-profile.types.js';
@@ -880,3 +881,82 @@ function buildLineAllocation(
     ...overrides,
   };
 }
+
+describe('down payments on the snapshot (AUT-3338)', () => {
+  const sellerParty = {
+    name: 'E2E GmbH',
+    country_iso: 'AT',
+    address_street: 'Hauptstraße 1',
+    address_zip: '1010',
+    address_city: 'Wien',
+    vat_id: 'ATU12345678',
+    payment_terms_days: 14,
+    payment_terms_text: null,
+  } as unknown as Parameters<typeof buildInvoiceSnapshotV2>[0]['seller'];
+  const build = (
+    extra: Partial<Parameters<typeof buildInvoiceSnapshotV2>[0]>,
+    lines = [buildLineAllocation()],
+    invoice = buildInvoice(),
+  ) =>
+    buildInvoiceSnapshotV2({
+      invoice,
+      seller: sellerParty,
+      siteId: 'site-1',
+      legalEntityId: 'le-1',
+      lineAllocations: lines,
+      ...extra,
+    });
+
+  it('takes a 10 % invoice discount off the goods only, not off the money already paid', () => {
+    const snapshot = build(
+      {
+        downPayments: [
+          {
+            line_id: 'dp',
+            number: 'RE-1',
+            date: '2026-09-01',
+            net: '1250.00',
+            tax: '250.00',
+          },
+        ],
+      },
+      [
+        buildLineAllocation({
+          unitPrice: new Prisma.Decimal('3333.33'),
+        }),
+        buildLineAllocation({
+          id: 'dp',
+          unitPrice: new Prisma.Decimal('-1250.00'),
+        }),
+      ],
+      buildInvoice({
+        global_discount_type: 'PERCENTAGE',
+        global_discount_value: new Prisma.Decimal(10),
+      }),
+    );
+
+    // 4000.00 gross less 10 % is 3600.00, less the 1500.00 paid.
+    expect(snapshot.items.map((item) => item.net)).toEqual([
+      '3000.00',
+      '-1250.00',
+    ]);
+    expect(snapshot.total_gross).toBe('2100.00');
+  });
+
+  it.each([
+    ['de', 'STANDARD', 'Anzahlungsrechnung'],
+    ['en', 'STANDARD', 'Down payment invoice'],
+    ['de', 'MARGIN_SCHEME', 'Anzahlung'],
+    ['en', 'MARGIN_SCHEME', 'Down payment'],
+  ] as const)(
+    'titles a down payment document in %s, %s',
+    (documentLocale, taxMode, title) => {
+      const snapshot = build({ downPaymentDocument: true, documentLocale });
+
+      expect(
+        resolveInvoicePdfCopy({ ...snapshot, tax_mode: taxMode } as never)
+          .title,
+      ).toBe(title);
+    },
+  );
+});

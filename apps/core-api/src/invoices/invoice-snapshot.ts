@@ -67,6 +67,7 @@ export type InvoiceSnapshot = {
 
   /** AUT-4444: money already received as deposit, printed below the total. */
   deposit_paid?: { amount: string; received_on: string };
+  down_payment?: true;
 
   items: Array<{
     description: string;

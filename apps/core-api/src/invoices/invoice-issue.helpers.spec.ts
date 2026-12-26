@@ -104,6 +104,7 @@ describe('invoice-issue.helpers', () => {
     };
 
     const mockTx = {
+      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: {
         count: jest.fn().mockResolvedValue(0),
         findFirst: jest.fn(),

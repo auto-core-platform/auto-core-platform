@@ -2833,6 +2833,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/down-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownPaymentsController_list"];
+        put?: never;
+        post: operations["DownPaymentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -19094,6 +19110,34 @@ export interface components {
             data: components["schemas"]["DomainEventEnvelopeResponseDto"][];
             meta: components["schemas"]["DomainEventFeedMetaDto"];
         };
+        DownPaymentDto: {
+            id: string;
+            invoiceId: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            net: string;
+            tax: string;
+            gross: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "CANCELLED" | "DEDUCTED";
+            deductedOnNumber: string | null;
+        };
+        DownPaymentListDto: {
+            items: components["schemas"]["DownPaymentDto"][];
+        };
+        CreateDownPaymentDto: {
+            /** Format: uuid */
+            salesOrderId?: string;
+            /** Format: uuid */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            vehicleSaleId?: string;
+            /** @description Gross amount. Without amount and percent the held reservation deposit of a vehicle sale is taken over. */
+            amount?: number;
+            /** @description Share of the order total in percent. */
+            percent?: number;
+        };
         CreateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
             company_name?: string;
@@ -27759,7 +27803,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -40130,6 +40174,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DomainEventFeedListResponseDto"];
+                };
+            };
+        };
+    };
+    DownPaymentsController_list: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+                vehicleSaleId?: string;
+                workshopOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentListDto"];
+                };
+            };
+        };
+    };
+    DownPaymentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDownPaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentDto"];
                 };
             };
         };
