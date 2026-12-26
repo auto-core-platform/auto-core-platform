@@ -44,6 +44,7 @@ import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
 import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
+import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadinessNotice";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
@@ -177,6 +178,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />

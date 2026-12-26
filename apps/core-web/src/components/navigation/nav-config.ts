@@ -6,6 +6,7 @@ import {
   Building2,
   Calendar,
   CalendarCheck,
+  CalendarClock,
   CalendarRange,
   Car,
   CarFront,
@@ -301,8 +302,18 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: Store,
         isVisible: (context) => hasPermission(context, 'vehicle_stock.read'),
         isActive: (pathname) =>
-          (pathname.startsWith('/vehicle-stock') && !pathname.startsWith('/vehicle-stock/reports')) ||
+          (pathname.startsWith('/vehicle-stock') &&
+            !pathname.startsWith('/vehicle-stock/reports') &&
+            !pathname.startsWith('/vehicle-stock/orders')) ||
           pathname.startsWith('/vehicles/stock'),
+      },
+      {
+        id: 'vehicle-orders',
+        labelKey: 'modules.vehicleOrders',
+        to: APP_ROUTE_PATHS.vehicleOrders,
+        icon: CalendarClock,
+        isVisible: (context) => hasPermission(context, 'vehicle_order.read'),
+        isActive: prefixMatch('/vehicle-stock/orders'),
       },
       {
         id: 'vehicle-stock-reports',

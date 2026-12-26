@@ -1,3 +1,4 @@
+import type { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
 import { jest } from '@jest/globals';
 import { ForbiddenException } from '@nestjs/common';
 import type { AuditService } from '../audit/audit.service.js';
@@ -54,6 +55,7 @@ describe('warranty claim access for technicians', () => {
     technician,
     untouched<SiteContextService>(),
     untouched<AuditService>(),
+    untouched<WarrantyClaimFieldsService>(),
   );
   const pdf = new WarrantyClaimPdfService(
     untouched<PrismaService>(),

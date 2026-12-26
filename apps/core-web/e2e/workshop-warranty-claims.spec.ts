@@ -443,6 +443,78 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     })
   }
 
+  const brandFields = {
+    fields: [
+      { key: 'vin', required: true },
+      { key: 'faultCode', required: true, codes: ['F100', 'F200'] },
+      { key: 'photo', required: true },
+      { key: 'originalInvoiceNumber', required: false },
+    ],
+    values: [
+      { key: 'vin', value: 'WVWZZZ1JZXW000001' },
+      { key: 'faultCode', value: '' },
+      { key: 'photo', value: '' },
+      { key: 'originalInvoiceNumber', value: '' },
+    ],
+    missing: ['faultCode', 'photo'],
+    warnings: [],
+    brandId: 7,
+    answerFile: true,
+  }
+
+  const labourLine = {
+    id: 'wcl-1',
+    workshopTaskLineItemId: 'item-labor',
+    lineType: 'LABOR',
+    itemNo: 'LAB-1',
+    description: 'Kupplung entlüften',
+    quantity: '2.500',
+    unitPrice: '100.00',
+    netAmount: '250.00',
+  }
+
+  test('shows the brand fields, the portal question and the answer import on a phone (DE 375px)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockClaimStore(page, [
+      { ...draftClaim(), lines: [labourLine], complaint: 'Kupplung rutscht', claimedAmountNet: '300.00' },
+    ])
+    await page.route(
+      (url) => url.pathname.endsWith('/warranty-claims/claim-new-1/fields'),
+      async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brandFields) })
+      },
+    )
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+    const missing = `${W.field.faultCode}, ${W.field.photo}`
+    await expect(page.getByText(W.brand.missing.replace('{{fields}}', missing))).toBeVisible()
+    await page.getByRole('heading', { name: W.brand.heading }).scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await testInfo.attach('aut-4583-brand-fields-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: W.editor.markSubmitted }).click()
+    const submitDialog = page.getByRole('dialog', { name: W.brand.submitTitle })
+    await expect(submitDialog.getByRole('button', { name: W.brand.confirmSubmitted })).toBeDisabled()
+    await testInfo.attach('aut-4583-portal-submitted-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.keyboard.press('Escape')
+    await expect(submitDialog).toBeHidden()
+
+    await page.getByRole('button', { name: W.brand.importAnswer }).click()
+    const importDialog = page.getByRole('dialog', { name: W.brand.importTitle })
+    await expect(importDialog).toBeVisible()
+    await testInfo.attach('aut-4583-answer-import-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('offers no delete for a submitted claim (DE)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
     await mockClaimStore(page, [createMockClaim()])

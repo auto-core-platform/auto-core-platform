@@ -510,6 +510,7 @@ describe('SiteService behavior', () => {
       ['salesOrder'],
       ['purchaseOrder'],
       ['vehiclePurchase'],
+      ['vehicleOrder'],
       ['vehicleSale'],
     ] as const)('blocks deactivation while a %s is not in its terminal state', async (model) => {
       harness.prisma.site.findFirst.mockResolvedValue({

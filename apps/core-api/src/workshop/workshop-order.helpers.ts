@@ -393,6 +393,9 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             itemNo: line.item_no,
             description: line.description,
             requestedText: line.requested_text ?? null,
+            replacesItemNo: line.replaces_item_no ?? null,
+            replacementListPrice:
+              line.replacement_list_price?.toString() ?? null,
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
             ...onOrderQuantityField(line as LineWithReservations),

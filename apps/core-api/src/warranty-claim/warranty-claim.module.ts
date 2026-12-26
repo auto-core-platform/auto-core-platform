@@ -6,6 +6,10 @@ import { DocumentBrandingModule } from '../document-branding/document-branding.m
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WarrantyApprovalController } from './warranty-approval.controller.js';
 import { WarrantyApprovalService } from './warranty-approval.service.js';
+import { WarrantyAnswerService } from './warranty-answer.service.js';
+import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
+import { WarrantyFieldsController } from './warranty-fields.controller.js';
+import { WarrantySettingService } from './warranty-setting.service.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
 import { WarrantyClaimPdfRenderer } from './warranty-claim-pdf.renderer.js';
 import { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
@@ -14,7 +18,11 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
 
 @Module({
   imports: [PrismaModule, AuditModule, CommonModule, DocumentBrandingModule],
-  controllers: [WarrantyClaimController, WarrantyApprovalController],
+  controllers: [
+    WarrantyClaimController,
+    WarrantyApprovalController,
+    WarrantyFieldsController,
+  ],
   providers: [
     CustomerCreateIdempotencyService,
     WarrantyApprovalService,
@@ -22,6 +30,9 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
     WarrantyClaimSiteListService,
     WarrantyClaimPdfService,
     WarrantyClaimPdfRenderer,
+    WarrantyClaimFieldsService,
+    WarrantySettingService,
+    WarrantyAnswerService,
   ],
   exports: [WarrantyClaimService, WarrantyClaimSiteListService],
 })

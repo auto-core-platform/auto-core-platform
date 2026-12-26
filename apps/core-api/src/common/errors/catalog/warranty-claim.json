@@ -103,5 +103,15 @@
     "en": "Warranty claim submission incomplete.",
     "de": "Einreichung des Garantieantrags unvollständig.",
     "public": true
+  },
+  "WARRANTY_CLAIM_DATA_INVALID": {
+    "en": "A claim field value is not valid for this brand.",
+    "de": "Ein Feldwert des Garantieantrags passt nicht zu dieser Marke.",
+    "public": true
+  },
+  "WARRANTY_ANSWER_FILE_INVALID": {
+    "en": "The answer file cannot be read with this brand's columns.",
+    "de": "Die Antwortdatei passt nicht zu den Spalten dieser Marke.",
+    "public": true
   }
 }

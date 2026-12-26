@@ -99,6 +99,10 @@ vi.mock("@/components/settings/accounting-export-settings-panel", () => ({
     />
   ),
 }));
+vi.mock("@/components/settings/warranty-brand-settings", () => ({
+  WarrantyBrandSettings: () => null,
+}));
+
 vi.mock("@/components/settings/split-invoicing-settings", () => ({
   SplitInvoicingSettings: () => <div data-testid="split-invoicing-settings" />,
 }));

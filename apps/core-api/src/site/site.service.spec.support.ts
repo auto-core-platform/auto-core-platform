@@ -67,6 +67,7 @@ export function createPrismaMock() {
     purchaseOrder: { count: jest.fn().mockResolvedValue(0) },
     vehiclePurchase: { count: jest.fn().mockResolvedValue(0) },
     vehicleSale: { count: jest.fn().mockResolvedValue(0) },
+    vehicleOrder: { count: jest.fn().mockResolvedValue(0) },
     stockTransfer: {
       count: jest.fn(),
     },
