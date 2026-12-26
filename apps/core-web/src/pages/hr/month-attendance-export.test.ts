@@ -57,7 +57,7 @@ describe('daily payroll CSV (AUT-3015)', () => {
       [calendarDay('2026-12-03')],
       ['2026-12-03'],
     )
-    expect(csv).toEqual([['', 'Anna Leiter', '2026-12-03', 'Donnerstag', '07:20', '17:00', '0,50', '9,17', '', '', '', 'nein', '0,00', '']])
+    expect(csv).toEqual([['', 'Anna Leiter', '2026-12-03', 'Donnerstag', '07:20', '17:00', '0,50', '9,17', '', '', '', 'nein', '0,00', '', '']])
   })
 
   it('names the absence type and hours and never a diagnosis', () => {
@@ -88,7 +88,7 @@ describe('daily payroll CSV (AUT-3015)', () => {
   it('writes a too short break into the note column and counts it in the totals (AUT-3009)', () => {
     const { csv, rows } = csvFor([], [{ ...total('2026-12-03', 600, 0, 1), breakMissing: true }], [], ['2026-12-03'])
     expect(csv[0][13]).toBe('Pause zu kurz: 0:01 von 0:30 h')
-    expect(buildMonthTotalCsvRows(rows, ['H'])[1].at(-1)).toBe('1')
+    expect(buildMonthTotalCsvRows(rows, ['H'])[1].at(-2)).toBe('1')
   })
 
   it('marks "Keine Buchung" only for past scheduled days', () => {
@@ -165,7 +165,7 @@ describe('monthly totals CSV', () => {
     const { rows } = csvFor([], [], calendar, ['2026-12-01', '2026-12-02', '2026-12-03'])
     expect(buildMonthTotalCsvRows(rows, ['H'])).toEqual([
       ['H'],
-      ['', 'Anna Leiter', '0,00', '0,00', '0,00', '0,00', '0,00', '12,00', '4,00', '0,00', '0,00', '0,00', '0,00', '0', '0'],
+      ['', 'Anna Leiter', '0,00', '0,00', '0,00', '0,00', '0,00', '12,00', '4,00', '0,00', '0,00', '0,00', '0,00', '0', '0', ''],
     ])
   })
 

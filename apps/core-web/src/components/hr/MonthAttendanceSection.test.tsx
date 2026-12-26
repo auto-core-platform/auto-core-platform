@@ -7,11 +7,13 @@ import { accessForRole } from '@/access/test-access'
 import { MonthAttendanceSection } from './MonthAttendanceSection'
 import { changeUiLanguage } from '@/lib/i18n'
 
-const api = vi.hoisted(() => ({ events: vi.fn(), totals: vi.fn(), calendar: vi.fn(), downloadCsv: vi.fn(), hints: vi.fn(() => [] as object[] | undefined) }))
+const api = vi.hoisted(() => ({ events: vi.fn(), totals: vi.fn(), calendar: vi.fn(), downloadCsv: vi.fn(), hints: vi.fn(() => [] as object[] | undefined), homeSites: vi.fn() }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'grz' } }) }))
 vi.mock('@/api/hr', () => ({
   useHrAttendance: () => ({ data: api.events(), isLoading: false, error: null }),
   useHrAttendanceDayTotals: () => ({ data: api.totals(), isLoading: false, error: null }),
   useHrAttendanceCalendar: () => api.calendar(),
+  useHrAttendanceHomeSites: () => api.homeSites(),
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/lib/csv', async (importOriginal) => ({
@@ -46,6 +48,7 @@ const calendarDay = (day: string, extra: object = {}) => ({ employeeId: 'anna', 
 beforeEach(() => {
   api.calendar.mockReturnValue(calendarResult([]))
   api.downloadCsv.mockReset()
+  api.homeSites.mockReturnValue({ data: { sites: [], employees: [] }, isLoading: false })
 })
 
 const dayTexts = () => screen.getAllByTestId('month-day').map((day) => day.textContent)
@@ -263,5 +266,68 @@ describe('MonthAttendanceSection payroll data (AUT-3015)', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(deHr.clock.attendanceUnavailable)
     expect(exportButton()).toBeDisabled()
+  })
+})
+
+describe('MonthAttendanceSection home site (AUT-3027)', () => {
+  const sites = [{ id: 'main', name: 'Wien' }, { id: 'grz', name: 'Graz' }]
+  const employees = [
+    { employeeId: 'anna', siteId: 'main', siteName: 'Wien' },
+    { employeeId: 'bernd', siteId: 'grz', siteName: 'Graz' },
+  ]
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+    api.events.mockReturnValue([])
+    api.totals.mockReturnValue([total('2026-08-03', 480), { ...total('2026-08-03', 480), employeeId: 'bernd' }])
+    api.homeSites.mockReturnValue({ data: { sites, employees }, isLoading: false })
+  })
+  afterEach(cleanup)
+
+  const person = (name: string) => screen.queryByRole('button', { name })
+  const exportButton = () => screen.getByRole('button', { name: deHr.clock.month.export })
+  const exportFiles = () => {
+    fireEvent.click(exportButton())
+    fireEvent.click(screen.getByRole('button', { name: deHr.clock.month.exportTotals }))
+    return api.downloadCsv.mock.calls.map((call) => (call[0] as string).trim().split('\r\n'))
+  }
+
+  it('WHEN a site is filtered THEN the table and both CSVs hold only its people, with the site', () => {
+    renderSection()
+
+    expect(screen.getByRole('combobox', { name: 'Standort' })).toHaveTextContent('Graz')
+    expect(person('Bernd Mechaniker')).toBeInTheDocument()
+    expect(person('Anna Leiter')).not.toBeInTheDocument()
+    for (const [header, ...lines] of exportFiles()) {
+      expect(header).toMatch(/;Standort$/)
+      expect(lines.length).toBeGreaterThan(0)
+      for (const line of lines) expect(line).toMatch(/;Bernd Mechaniker;.*;Graz$/)
+    }
+  })
+
+  it('WHEN all sites are chosen THEN everyone is listed and exported with their own site', () => {
+    renderSection(vi.fn(), '/hr/clock?view=month&month=2026-08&site=all')
+
+    expect(person('Anna Leiter')?.closest('tr')).toHaveTextContent('Wien')
+    expect(person('Bernd Mechaniker')?.closest('tr')).toHaveTextContent('Graz')
+    const totals = exportFiles()[1]
+    expect(totals[1]).toMatch(/;Anna Leiter;.*;Wien$/)
+    expect(totals[2]).toMatch(/;Bernd Mechaniker;.*;Graz$/)
+  })
+
+  it('WHEN the company has one site THEN there is no filter and nobody is hidden', () => {
+    api.homeSites.mockReturnValue({ data: { sites: [sites[0]], employees }, isLoading: false })
+    renderSection()
+
+    expect(screen.queryByRole('combobox', { name: 'Standort' })).not.toBeInTheDocument()
+    expect(person('Anna Leiter')).toBeInTheDocument()
+    expect(person('Bernd Mechaniker')).toBeInTheDocument()
+  })
+
+  it('WHEN the sites are missing THEN the CSV export waits', () => {
+    api.homeSites.mockReturnValue({ data: undefined, isLoading: false })
+    renderSection()
+
+    expect(exportButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: deHr.clock.month.exportTotals })).toBeDisabled()
   })
 })

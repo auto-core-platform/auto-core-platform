@@ -556,6 +556,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'VehicleSaleController.cancel': op(
+    'vehicle_sale.cancel',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehicleSaleController.getReversalStatus': op(
     'vehicle_sale.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

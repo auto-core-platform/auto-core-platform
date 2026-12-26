@@ -12,6 +12,7 @@ import { PurchaseController } from './purchase.controller.js';
 import { PurchaseReceiptReversalService } from './purchase-receipt-reversal.service.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { OrderFileService } from './order-file/order-file.service.js';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
@@ -48,6 +49,8 @@ describe('PurchaseController', () => {
     sent_at: null,
     cancelled_at: null,
     cancel_reason: null,
+    order_type: null,
+    back_order_allowed: true,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     vendor: {
@@ -110,6 +113,10 @@ describe('PurchaseController', () => {
         { provide: PurchaseOrderHistoryService, useValue: history },
         { provide: PermissionResolver, useValue: {} },
         { provide: PurchaseReceiptReversalService, useValue: {} },
+        {
+          provide: OrderFileService,
+          useValue: { assertClassicSendAllowed: jest.fn() },
+        },
       ],
     })
       .overrideGuard(PermissionGuard)

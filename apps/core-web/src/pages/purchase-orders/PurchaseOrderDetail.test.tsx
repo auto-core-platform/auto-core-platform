@@ -32,6 +32,8 @@ const navigateMock = vi.hoisted(() => vi.fn())
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' | 'TECH' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
+// AUT-4579: an e-mail supplier; the order file card has its own tests.
+vi.mock('@/api/order-files', () => ({ useOrderFiles: () => ({ data: undefined }) }))
 vi.mock('@/api/purchase-order-history', () => ({
   usePurchaseOrderHistory: () => ({ data: { pages: [{ data: [], nextCursor: null }] }, isLoading: false, isError: false, refetch: vi.fn() }),
 }))
