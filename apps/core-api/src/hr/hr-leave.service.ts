@@ -544,11 +544,14 @@ export class HrLeaveService {
     const myEmployeeId = canManageLeave
       ? null
       : await this.resolveOptionalEmployeeId(tenantId);
-    return rows.map((row) =>
-      toLeaveRequestDto(row, {
-        maskColleague: !canManageLeave && row.employee_id !== myEmployeeId,
-      }),
-    );
+    // A colleague's open or rejected request is no absence, and its status would give away vacation.
+    const isColleague = (row: (typeof rows)[number]) =>
+      !canManageLeave && row.employee_id !== myEmployeeId;
+    return rows
+      .filter((row) => !isColleague(row) || row.status === 'BOOKED')
+      .map((row) =>
+        toLeaveRequestDto(row, { maskColleague: isColleague(row) }),
+      );
   }
 
   async updateLeave(

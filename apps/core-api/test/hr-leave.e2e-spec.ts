@@ -672,7 +672,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(update?.after).toMatchObject({ note: '[OMITTED]' });
     });
 
-    it('books SICK leave that SALES sees only as ABSENT while OWNER sees the type (AUT-1433)', async () => {
+    it('books SICK leave whose type and note SALES sees on the own row, as OWNER does (AUT-1433)', async () => {
       const sickStart = addDays(bookingStart, 70);
       const sickEnd = addDays(sickStart, 1);
       const booked = await request(app.getHttpServer())
