@@ -33,7 +33,7 @@ import { BuyerBlockNotice } from './buyer-block'
 import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
 import { confirmedVehicleSale } from './vehicle-sale-confirm'
 import { tradeInCredit } from '@/lib/vehicle-sale-trade-in'
-import { VehicleLoanSection } from '@/components/vehicle-stock/loan/VehicleLoanSection'
+import { PurchaseLoanSection } from '@/components/vehicle-stock/loan/VehicleLoanSection'
 import { useVehicleSaleConfirmSummary } from './useVehicleSaleConfirmSummary'
 import { saleTax } from './sale-tax'
 import { saleTotal } from './vehicle-sale-lines'
@@ -203,9 +203,9 @@ function useConfirmedFinalize({
 }
 
 /** AUT-4601: until the bank sent the papers, selling this car carries a warning. */
-function VehicleSalePapersWarning({ show }: { show: boolean | undefined }) {
+function VehicleSalePapersWarning({ sale }: { sale: VehicleSale | undefined }) {
   const { t } = useTranslation('vehicleStock')
-  if (!show) return null
+  if (!sale?.loan_papers_missing) return null
   return (
     <Alert variant="destructive">
       <AlertDescription>{t('loan.papersMissing')}</AlertDescription>
@@ -214,6 +214,8 @@ function VehicleSalePapersWarning({ show }: { show: boolean | undefined }) {
 }
 
 /** What the trade-in takes off the price: the value less the bank's loan. */
+const tradeInBankAmount = (sale: VehicleSale | undefined) => sale?.trade_in_loan?.bank_amount
+
 function tradeInAllowanceAfterBank(tradeIn: TradeInSummary | null, sale: VehicleSale | undefined) {
   return tradeIn ? tradeInCredit(tradeIn.purchase_price, sale?.trade_in_loan?.bank_amount) : undefined
 }
@@ -288,7 +290,7 @@ function VehicleSaleView({
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle)
   const openInternalOrder = existing?.open_internal_order?.order_number
-  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: existing?.trade_in_loan?.bank_amount, deposit, openNotices, taxScheme, financing: existing?.financing })
+  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: tradeInBankAmount(existing), deposit, openNotices, taxScheme, financing: existing?.financing })
 
   useVehicleSaleRegistryActions({
     t,
@@ -356,7 +358,7 @@ function VehicleSaleView({
       <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
       <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
-      <VehicleSalePapersWarning show={existing?.loan_papers_missing} />
+      <VehicleSalePapersWarning sale={existing} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">
@@ -386,10 +388,10 @@ function VehicleSaleView({
             purchase={tradeInPurchase}
             editable={!locked}
             customer={person}
-            bankAmount={existing?.trade_in_loan?.bank_amount}
+            bankAmount={tradeInBankAmount(existing)}
             onCurrentChange={setCurrentTradeIn}
           />
-          <VehicleLoanSection purchaseId={tradeInPurchase?.id} />
+          <PurchaseLoanSection purchase={tradeInPurchase} />
         </div>
         <div className="space-y-4">
           <label className="block space-y-1 text-sm">

@@ -38,10 +38,12 @@ function bankPaidReason(t: TFunction<'vehicleStock'>, payment: VehiclePurchaseRe
 }
 
 function blockedReason(t: TFunction<'vehicleStock'>, status: VehiclePurchaseReversalStatus | undefined): string | null {
-  const code: BlockedCode | null | undefined = status?.blockedCode
+  if (status?.blockedCode === 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID') return bankPaidReason(t, status.bankPayment)
+  return codeReason(t, status?.blockedCode)
+}
+
+function codeReason(t: TFunction<'vehicleStock'>, code: BlockedCode | null | undefined): string | null {
   switch (code) {
-    case 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID':
-      return bankPaidReason(t, status?.bankPayment)
     case 'VEHICLE_PURCHASE_REVERSAL_TRADE_IN':
       return t('purchase.reversal.blocked.tradeIn')
     case 'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD':

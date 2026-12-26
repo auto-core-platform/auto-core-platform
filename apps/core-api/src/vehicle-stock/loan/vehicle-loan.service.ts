@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -12,9 +11,9 @@ import {
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { viennaToday } from '../../finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../../site/site.authorization.js';
+import { lockPurchaseRow } from '../payables/vehicle-payable.queries.js';
 import { vehiclePurchaseScope } from '../vehicle-purchase-scope.js';
 import type { SaveVehicleLoanDto } from './dto/vehicle-loan.dto.js';
 import {
@@ -151,6 +150,7 @@ export class VehicleLoanService {
     await resettleTradeInCredit(tx, {
       tenantId: purchase.tenant_id,
       purchaseId: purchase.id,
+      siteId: purchase.site_id!,
       credit: sellerShare(purchase.purchase_price, next),
       userId,
       now,
@@ -233,14 +233,7 @@ export class VehicleLoanService {
     );
     await this.prisma.$transaction(async (tx) => {
       const found = await this.load(tx, scope, id);
-      await lockSitesAndAssertActive(tx, scope.tenantId, [found.site_id!]);
-      const locked = await tx.vehiclePurchase.updateMany({
-        where: { id, tenant_id: scope.tenantId },
-        data: { updatedAt: now },
-      });
-      if (locked.count !== 1) {
-        throw new ConflictException('Vehicle purchase changed; please retry');
-      }
+      await lockPurchaseRow(tx, scope.tenantId, found, now);
       const purchase = await this.load(tx, scope, id);
       if (purchase.status === VehiclePurchaseStatus.CANCELLED) {
         reject(

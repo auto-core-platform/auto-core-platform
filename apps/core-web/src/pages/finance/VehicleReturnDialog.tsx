@@ -12,16 +12,22 @@ import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 type TradeIn = NonNullable<VehicleSaleReversalStatus['tradeIn']>
 
 function returnBlockedText(t: TFunction<'finance'>, tradeIn: TradeIn): string | null {
-  const { returnBlockedCode: code, bankPayment } = tradeIn
+  if (tradeIn.returnBlockedCode === 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID') return bankPaidText(t, tradeIn.bankPayment)
+  return codeText(t, tradeIn.returnBlockedCode)
+}
+
+function bankPaidText(t: TFunction<'finance'>, payment: TradeIn['bankPayment']): string {
+  return t('creditNotes.detail.vehicleReturn.tradeIn.blocked.bankPaid', {
+    bank: payment?.bank,
+    amount: formatCurrency(Number(payment?.amount)),
+    date: formatIsoDateOnly(payment?.paidOn ?? ''),
+  })
+}
+
+function codeText(t: TFunction<'finance'>, code: TradeIn['returnBlockedCode']): string | null {
   switch (code) {
     case null:
       return null
-    case 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID':
-      return t('creditNotes.detail.vehicleReturn.tradeIn.blocked.bankPaid', {
-        bank: bankPayment?.bank,
-        amount: formatCurrency(Number(bankPayment?.amount)),
-        date: formatIsoDateOnly(bankPayment?.paidOn ?? ''),
-      })
     case 'VEHICLE_PURCHASE_REVERSAL_IN_PREP':
       return t('creditNotes.detail.vehicleReturn.tradeIn.blocked.inPrep')
     case 'VEHICLE_PURCHASE_REVERSAL_RESERVED':

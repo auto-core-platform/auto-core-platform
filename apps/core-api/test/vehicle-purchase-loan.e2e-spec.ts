@@ -1,38 +1,15 @@
 import request from 'supertest';
-import { GlobalExceptionFilter } from '../src/common/index.js';
-import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
-import {
-  createSiteRoleBearers,
-  createVehicleStockSuite,
-  disposeVehicleStockSuite,
-  vin,
-  type VehicleStockSuite,
-} from './helpers/vehicle-stock-suite.js';
+import { vin, type VehicleStockSuite } from './helpers/vehicle-stock-suite.js';
+import { useVehiclePayablesSuite } from './helpers/vehicle-payables-suite.js';
 
 const ROLES = ['SALES', 'TECH', 'ACCOUNTING'] as const;
 
 /** AUT-4601: a car with a loan splits the debt between the bank and the seller. */
 describe('Vehicle purchase loan (e2e)', () => {
+  const { suite: current, bearers, today } = useVehiclePayablesSuite(ROLES);
   let suite: VehicleStockSuite;
-  const bearers = {} as Record<(typeof ROLES)[number], string>;
-  // Same clock as the API: the payment day is never in the future.
-  const today = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Vienna',
-  }).format(new Date());
-
-  beforeAll(async () => {
-    stubFirebaseAdminAuthForCustomClaimsE2e();
-    suite = await createVehicleStockSuite({
-      configureApp: (app) => app.useGlobalFilters(new GlobalExceptionFilter()),
-    });
-    Object.assign(bearers, await createSiteRoleBearers(suite, ROLES));
-  });
-
-  afterAll(async () => {
-    const where = { tenant_id: suite.tenantId };
-    await suite.prisma.vehiclePurchasePayment.deleteMany({ where });
-    await suite.prisma.payment.deleteMany({ where });
-    await disposeVehicleStockSuite(suite);
+  beforeAll(() => {
+    suite = current();
   });
 
   const http = () => suite.app.getHttpServer();

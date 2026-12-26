@@ -48,22 +48,31 @@ export async function loadTradeInLoanSplit(
   return splitLoan(tradeIn.purchase_price, { loan });
 }
 
-/** True while the bank still holds the papers of a car bought or traded in with a loan. */
+/**
+ * True while the bank still holds the papers of a car bought or traded in with a loan. Read through the
+ * car, across sites on purpose: the loan stays with the car when it moves away from the buying site.
+ */
 export async function hasMissingLoanPapers(
   db: Db,
   tenantId: string,
   vehicleId: string,
 ): Promise<boolean> {
-  const count = await db.vehiclePurchase.count({
-    where: {
-      tenant_id: tenantId,
-      vehicle_id: vehicleId,
-      status: VehiclePurchaseStatus.RECEIVED,
-      OR: [
-        { loan: { is: { papers_received_on: null } } },
-        { loan: { is: null }, loan_open: true },
-      ],
+  const vehicle = await db.vehicle.findFirst({
+    where: { id: vehicleId, tenant_id: tenantId },
+    select: {
+      purchases: {
+        where: {
+          tenant_id: tenantId,
+          status: VehiclePurchaseStatus.RECEIVED,
+          OR: [
+            { loan: { is: { papers_received_on: null } } },
+            { loan: { is: null }, loan_open: true },
+          ],
+        },
+        select: { id: true },
+        take: 1,
+      },
     },
   });
-  return count > 0;
+  return (vehicle?.purchases.length ?? 0) > 0;
 }

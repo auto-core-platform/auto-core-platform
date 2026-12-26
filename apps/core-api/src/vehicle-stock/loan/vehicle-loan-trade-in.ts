@@ -26,6 +26,8 @@ export async function resettleTradeInCredit(
   input: {
     tenantId: string;
     purchaseId: string;
+    /** A sale with a trade-in stays on the purchase's site: it cannot be retargeted. */
+    siteId: string;
     credit: Prisma.Decimal;
     userId: string | null;
     now: Date;
@@ -35,6 +37,7 @@ export async function resettleTradeInCredit(
   const sale = await tx.vehicleSale.findFirst({
     where: {
       tenant_id: tenantId,
+      site_id: input.siteId,
       trade_in_purchase_id: input.purchaseId,
       status: {
         in: [VehicleSaleStatus.INVOICED, VehicleSaleStatus.REVERSED],

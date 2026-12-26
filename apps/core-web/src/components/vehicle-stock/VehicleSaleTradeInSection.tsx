@@ -88,6 +88,12 @@ function useReportCurrentTradeIn(
   }, [make, model, vin, allowance, onCurrentChange])
 }
 
+/** What the buyer still pays after the trade-in; null until the form and the price are complete. */
+function formatAmountDue(result: ReturnType<typeof buildTradeInInput>, salePrice: number, bankAmount: string | null | undefined) {
+  if (result.status !== 'valid' || !Number.isFinite(salePrice) || salePrice <= 0) return null
+  return formatCurrency(salePrice - tradeInCredit(result.input.allowance, bankAmount))
+}
+
 export function VehicleSaleTradeInSection({
   saleId,
   salePrice,
@@ -267,10 +273,7 @@ export function VehicleSaleTradeInSection({
     'aria-describedby': invalidField === field ? VALIDATION_MESSAGE_ID : undefined,
   })
   const canRemoveTradeIn = purchase !== null && editable
-  const amountDue =
-    result.status === 'valid' && Number.isFinite(salePrice) && salePrice > 0
-      ? formatCurrency(salePrice - tradeInCredit(result.input.allowance, bankAmount))
-      : null
+  const amountDue = formatAmountDue(result, salePrice, bankAmount)
 
   return (
     <section aria-labelledby="trade-in-form-title" className="space-y-3 rounded-lg border p-4">

@@ -7,18 +7,8 @@ import { fetchLoanLetter, useReceiveLoanPapers, useRemoveVehicleLoan, type Vehic
 import { createVehicleLoanActions, type VehicleLoanRecord, type VehicleLoanRunContext } from '@/features/actions/vehicle-loan-actions'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { openBlobInNewTab } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
-
-async function openLetterFile(purchaseId: string) {
-    const url = URL.createObjectURL(await fetchLoanLetter(purchaseId))
-    const link = document.createElement('a')
-    link.href = url
-    link.target = '_blank'
-    link.rel = 'noopener'
-    link.click()
-    // The new tab needs a moment to read the file before the address is released.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
 
 function toRecord(purchaseId: string, view: VehicleLoanView | undefined): VehicleLoanRecord {
     return {
@@ -54,7 +44,7 @@ export function useVehicleLoanActions(purchaseId: string, view: VehicleLoanView 
                 }),
             pickLetter: () => letterInput.current?.click(),
             openLetter: () => {
-                openLetterFile(purchaseId).catch((error: unknown) => toast.error(getErrorMessage(error)))
+                fetchLoanLetter(purchaseId).then(openBlobInNewTab).catch((error: unknown) => toast.error(getErrorMessage(error)))
             },
         }),
         [purchaseId, receivePapers, t],

@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   AuditLogAction,
   Prisma,
@@ -15,7 +11,6 @@ import { lockFinanceSettingsAndAssertOpen } from '../../finance/fiscal-lock.help
 import { viennaToday } from '../../finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { requireCancelReason } from '../../purchase/purchase-invoice-payment.helpers.js';
-import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import {
@@ -42,6 +37,7 @@ import {
   isBookedAsBill,
   loadBilledSellerInvoiceKeys,
   loadPayablePurchases,
+  lockPurchaseRow,
   type PayablePurchase,
 } from './vehicle-payable.queries.js';
 
@@ -66,6 +62,35 @@ export class VehiclePayableService {
       this.siteContext.listAuthorizedSiteIds(),
     ]);
     return { tenantId, siteIds };
+  }
+
+  /** The scope of a write and the active user who does it. */
+  private async actor() {
+    const scope = await this.scope();
+    const { id: userId } = await requireActiveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      scope.tenantId,
+    );
+    return { scope, userId };
+  }
+
+  /** One write on a payable: a transaction that holds the lock of its purchase. */
+  private async writeLocked(
+    id: string,
+    now: Date,
+    apply: (write: {
+      tx: Prisma.TransactionClient;
+      scope: Scope;
+      userId: string;
+      purchase: PayablePurchase;
+    }) => Promise<void>,
+  ): Promise<void> {
+    const { scope, userId } = await this.actor();
+    await this.prisma.$transaction(async (tx) => {
+      const purchase = await this.lock(tx, scope, id, now);
+      await apply({ tx, scope, userId, purchase });
+    });
   }
 
   async list(
@@ -142,14 +167,7 @@ export class VehiclePayableService {
   }
 
   async record(id: string, request: PaymentRequest, now = new Date()) {
-    const scope = await this.scope();
-    const { id: userId } = await requireActiveCurrentUser(
-      this.prisma,
-      this.tenantContext,
-      scope.tenantId,
-    );
-    await this.prisma.$transaction(async (tx) => {
-      const purchase = await this.lock(tx, scope, id, now);
+    await this.writeLocked(id, now, async ({ tx, scope, userId, purchase }) => {
       const keys = await loadBilledSellerInvoiceKeys(tx, scope.tenantId, [
         purchase,
       ]);
@@ -216,14 +234,7 @@ export class VehiclePayableService {
 
   /** AUT-4601: the payment to the bank, entered by hand. ACP moves no money. */
   async payBank(id: string, paidAt: string, now = new Date()) {
-    const scope = await this.scope();
-    const { id: userId } = await requireActiveCurrentUser(
-      this.prisma,
-      this.tenantContext,
-      scope.tenantId,
-    );
-    await this.prisma.$transaction(async (tx) => {
-      const purchase = await this.lock(tx, scope, id, now);
+    await this.writeLocked(id, now, async ({ tx, scope, userId, purchase }) => {
       const { loan } = purchase;
       if (!loan?.amount) {
         rejectPayment(
@@ -288,12 +299,7 @@ export class VehiclePayableService {
     now = new Date(),
   ) {
     const trimmed = requireCancelReason(reason);
-    const scope = await this.scope();
-    const { id: userId } = await requireActiveCurrentUser(
-      this.prisma,
-      this.tenantContext,
-      scope.tenantId,
-    );
+    const { scope, userId } = await this.actor();
     await this.prisma.$transaction(async (tx) => {
       const purchase = await this.lock(tx, scope, id, now);
       const payment = purchase.payments.find((entry) => entry.id === paymentId);
@@ -357,14 +363,7 @@ export class VehiclePayableService {
     now: Date,
   ): Promise<PayablePurchase> {
     const found = await this.load(tx, scope, id);
-    await lockSitesAndAssertActive(tx, scope.tenantId, [found.site_id!]);
-    const locked = await tx.vehiclePurchase.updateMany({
-      where: { id, tenant_id: scope.tenantId },
-      data: { updatedAt: now },
-    });
-    if (locked.count !== 1) {
-      throw new ConflictException('Vehicle purchase changed; please retry');
-    }
+    await lockPurchaseRow(tx, scope.tenantId, found, now);
     return this.load(tx, scope, id);
   }
 

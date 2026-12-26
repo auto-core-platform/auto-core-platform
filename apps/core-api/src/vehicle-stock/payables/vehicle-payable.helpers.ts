@@ -81,19 +81,20 @@ export function paidAmount(payments: PayableFacts['payments']): Decimal {
 }
 
 /**
- * Who is still owed: the seller their own part, the bank the loan (AUT-4601). A loan the seller only
- * declared counts until the seller has been paid the whole price, so older payables stay settled.
+ * The split that still applies. A loan the seller only declared counts until the seller has been paid
+ * the whole price, so older payables stay settled.
  */
+function liveSplit(purchase: PayableFacts, sellerPaid: Decimal) {
+  if (!purchase.loan && sellerPaid.gte(purchase.purchase_price)) return null;
+  return splitLoan(purchase.purchase_price, purchase);
+}
+
+/** Who is still owed: the seller their own part, the bank the loan (AUT-4601). */
 function openParts(purchase: PayableFacts, paid: Decimal) {
   const bankPaid = paidAmount(
     purchase.payments.filter((payment) => payment.to_bank),
   );
-  const sellerPaid = paid.minus(bankPaid);
-  const declaredOnly = !purchase.loan;
-  const settledInFull = declaredOnly && sellerPaid.gte(purchase.purchase_price);
-  const split = settledInFull
-    ? null
-    : splitLoan(purchase.purchase_price, purchase);
+  const split = liveSplit(purchase, paid.minus(bankPaid));
   const zero = new Decimal(0);
   const sellerDue = split ? split.customerShare : purchase.purchase_price;
   const bankOpen = bankPaid.gt(0) ? zero : (split?.bankAmount ?? zero);
@@ -102,7 +103,7 @@ function openParts(purchase: PayableFacts, paid: Decimal) {
     sellerOpen:
       purchase.acquisition_kind === 'TRADE_IN'
         ? zero
-        : Decimal.max(sellerDue.minus(sellerPaid), zero),
+        : Decimal.max(sellerDue.minus(paid.minus(bankPaid)), zero),
     bankOpen,
     amountUnknown:
       split !== null && split.bankAmount === null && !bankPaid.gt(0),

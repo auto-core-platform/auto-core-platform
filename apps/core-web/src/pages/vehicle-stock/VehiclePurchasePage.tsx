@@ -50,7 +50,7 @@ import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseOpeningSection } from './PurchaseOpeningSection'
 import { PurchaseTaxSection } from './PurchaseTaxSection'
 import { PurchaseContractSection } from './PurchaseContractSection'
-import { VehicleLoanSection } from '@/components/vehicle-stock/loan/VehicleLoanSection'
+import { PurchaseLoanSection } from '@/components/vehicle-stock/loan/VehicleLoanSection'
 import { SignedCopyWarning } from './PurchaseContractSignedCopy'
 import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
@@ -477,7 +477,7 @@ export default function VehiclePurchasePage() {
         />
       </div>
       <PurchaseContractSection purchase={existing} settle={flush} declarations={declarations} />
-      <VehicleLoanSection purchaseId={existing?.id} />
+      <PurchaseLoanSection purchase={existing} />
       <PurchaseLeaveDialog
         open={leaveGuard.dialogOpen}
         reason={failureReason}

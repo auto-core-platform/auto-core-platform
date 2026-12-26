@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { can } from '@/access/access'
 import { useUploadLoanLetter, useVehicleLoan, type VehicleLoanView } from '@/api/vehicle-loans'
+import { HiddenFileInput } from '@/components/ui/hidden-file-input'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -52,14 +53,74 @@ function LoanFacts({ view, inForm }: { view: VehicleLoanView; inForm: boolean })
     )
 }
 
+function RemoveLoanDialog({
+    open,
+    onOpenChange,
+    actionId,
+    remove,
+}: {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    actionId: string
+    remove: ReturnType<typeof useVehicleLoanActions>['remove']
+}) {
+    const { t } = useTranslation('vehicleStock')
+    return (
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{t('loan.removeTitle')}</AlertDialogTitle>
+                    <AlertDialogDescription>{t('loan.removeText')}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel className="min-h-11">{t('loan.keep')}</AlertDialogCancel>
+                    <AlertDialogAction
+                        className="min-h-11"
+                        data-action-id={actionId}
+                        onClick={() =>
+                            remove.mutate(undefined, {
+                                onSuccess: () => toast.success(t('loan.removed')),
+                                onError: (error) => toast.error(getErrorMessage(error)),
+                            })
+                        }
+                    >
+                        {t('loan.actions.remove')}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
+
+function LoanButtons({
+    loan,
+    offerRecord,
+    uploading,
+}: {
+    loan: Omit<ReturnType<typeof useVehicleLoanActions>, 'letterInput'>
+    offerRecord: boolean
+    uploading: boolean
+}) {
+    const { actions, record, runContext, access, papers } = loan
+    const button = { record, runContext, access, className: 'min-h-11' }
+    return (
+        <div className="flex flex-wrap gap-2">
+            {offerRecord && <RegistryActionButton action={actions.record} {...button} />}
+            <RegistryActionButton action={actions.papers} {...button} variant="default" loading={papers.isPending} />
+            <RegistryActionButton action={actions.uploadLetter} {...button} variant="outline" loading={uploading} />
+            <RegistryActionButton action={actions.openLetter} {...button} variant="outline" />
+            <RegistryActionButton action={actions.remove} {...button} variant="ghost" />
+        </div>
+    )
+}
+
 function LoanContent({ purchaseId, view }: { purchaseId: string; view: VehicleLoanView }) {
     const { t } = useTranslation('vehicleStock')
     const { letterInput, ...loan } = useVehicleLoanActions(purchaseId, view)
     const upload = useUploadLoanLetter(purchaseId)
-    const { actions, record, runContext, access } = loan
+    const { actions, access } = loan
     const editable = can(access, 'vehicle_purchase.update') && !view.cancelled && !view.bank_paid_on
     const showForm = editable && (loan.editing || Boolean(view.record))
-    const button = { record, runContext, access, className: 'min-h-11' }
     return (
         <section aria-label={t('loan.title')} className="space-y-3 rounded-lg border p-4">
             <h2 className="font-medium">{t('loan.title')}</h2>
@@ -67,49 +128,17 @@ function LoanContent({ purchaseId, view }: { purchaseId: string; view: VehicleLo
             {showForm ? (
                 <VehicleLoanForm key={view.record?.amount ?? 'new'} purchaseId={purchaseId} view={view} onSaved={() => loan.setEditing(false)} />
             ) : null}
-            <div className="flex flex-wrap gap-2">
-                {!showForm && !view.cancelled && <RegistryActionButton action={actions.record} {...button} />}
-                <RegistryActionButton action={actions.papers} {...button} variant="default" loading={loan.papers.isPending} />
-                <RegistryActionButton action={actions.uploadLetter} {...button} variant="outline" loading={upload.isPending} />
-                <RegistryActionButton action={actions.openLetter} {...button} variant="outline" />
-                <RegistryActionButton action={actions.remove} {...button} variant="ghost" />
-            </div>
-            <input
-                ref={letterInput}
-                type="file"
-                accept="application/pdf,image/jpeg,image/png"
-                className="sr-only"
-                tabIndex={-1}
-                aria-label={t('loan.letterFile')}
-                onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    event.target.value = ''
-                    if (file) upload.mutate(file, { onSuccess: () => toast.success(t('loan.letterSaved')), onError: (error) => toast.error(getErrorMessage(error)) })
-                }}
+            <LoanButtons
+                loan={loan}
+                offerRecord={!showForm && !view.cancelled}
+                uploading={upload.isPending}
             />
-            <AlertDialog open={loan.removing} onOpenChange={loan.setRemoving}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('loan.removeTitle')}</AlertDialogTitle>
-                        <AlertDialogDescription>{t('loan.removeText')}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className="min-h-11">{t('loan.keep')}</AlertDialogCancel>
-                        <AlertDialogAction
-                            className="min-h-11"
-                            data-action-id={actions.remove.id}
-                            onClick={() =>
-                                loan.remove.mutate(undefined, {
-                                    onSuccess: () => toast.success(t('loan.removed')),
-                                    onError: (error) => toast.error(getErrorMessage(error)),
-                                })
-                            }
-                        >
-                            {t('loan.actions.remove')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <HiddenFileInput
+                ref={letterInput}
+                label={t('loan.letterFile')}
+                onFile={(file) => upload.mutate(file, { onSuccess: () => toast.success(t('loan.letterSaved')), onError: (error) => toast.error(getErrorMessage(error)) })}
+            />
+            <RemoveLoanDialog open={loan.removing} onOpenChange={loan.setRemoving} actionId={actions.remove.id} remove={loan.remove} />
         </section>
     )
 }
@@ -132,4 +161,9 @@ function LoadedLoan({ purchaseId }: { purchaseId: string }) {
     const view = query.data
     if (!view || (view.cancelled && !view.record)) return null
     return <LoanContent purchaseId={purchaseId} view={view} />
+}
+
+/** The loan of a stored purchase or trade-in; nothing before there is one. */
+export function PurchaseLoanSection({ purchase }: { purchase: { id: string } | null | undefined }) {
+    return <VehicleLoanSection purchaseId={purchase?.id} />
 }
