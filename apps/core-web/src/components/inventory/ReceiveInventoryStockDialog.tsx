@@ -176,13 +176,19 @@ async function runAfterReceive(
   }
 }
 
-function announceReceipt(message: string, print: { label: string; run: () => void } | null) {
-  if (!print) {
+/** The success message; where labels can be printed it offers them for the booked bin and quantity. */
+function announceReceipt(
+  message: string,
+  labelText: string,
+  onPrintLabel: ((request: PartLabelRequest) => void) | undefined,
+  booked: { binId: string; quantity: number },
+) {
+  if (!onPrintLabel) {
     toast.success(message)
     return
   }
   toast.success(message, {
-    action: { label: print.label, onClick: print.run },
+    action: { label: labelText, onClick: () => onPrintLabel({ binId: booked.binId, copies: labelCopiesFor(booked.quantity) }) },
     actionButtonStyle: { minHeight: 44 },
     duration: 10_000,
   })
@@ -255,12 +261,7 @@ function useReceiveSubmit({
         ...duplicate.confirmation,
         idempotencyKey,
       })
-      announceReceipt(
-        t('dialogs.receiveStock.success'),
-        onPrintLabel
-          ? { label: t('labels.print'), run: () => onPrintLabel({ binId: locationId, copies: labelCopiesFor(quantity) }) }
-          : null,
-      )
+      announceReceipt(t('dialogs.receiveStock.success'), t('labels.print'), onPrintLabel, { binId: locationId, quantity })
       await runAfterReceive(afterReceive, {
         applied: t('retailSuggestion.receiveApplied'),
         failed: t('retailSuggestion.receiveFailed'),
@@ -398,6 +399,9 @@ function useRepeatGuard(open: boolean, label: string) {
   return { idempotencyKey, duplicate, setReferenceText, submitLabel }
 }
 
+const titleKey = (creditNoteId: string | undefined) =>
+  creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title'
+
 export function ReceiveInventoryStockDialog({
   itemId,
   open,
@@ -442,7 +446,7 @@ export function ReceiveInventoryStockDialog({
       <DialogContent className="sm:max-w-[425px]">
         <form onSubmit={handleSubmit.submitOnce} noValidate>
           <DialogHeader>
-            <DialogTitle>{t(creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title')}</DialogTitle>
+            <DialogTitle>{t(titleKey(creditNoteId))}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <ReceiveBinField
