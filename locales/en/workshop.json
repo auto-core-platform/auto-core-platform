@@ -364,6 +364,7 @@
       }
     },
     "taskDetail": {
+      "notesUnsaved": "Notes not saved. Open the task again.",
       "loading": "Loading task…",
       "notFound": "Task not found or access denied.",
       "backToQueue": "Back to Queue",
@@ -1584,7 +1585,8 @@
       "notes": "Internal notes",
       "reportedIssue": "Reported issue",
       "priority": "Priority",
-      "pickupPromisedAt": "Pickup promised"
+      "pickupPromisedAt": "Pickup promised",
+      "mechanicNotes": "Mechanic notes"
     },
     "undoNotes": {
       "action": "Undo"
@@ -1711,11 +1713,7 @@
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway",
-      "emailNotSaved": "The email {{email}} already belongs to {{name}} and is not saved for the new customer.",
-      "otherEmail": "Other email (optional)",
-      "otherEmailInvalid": "Enter a valid email",
-      "createWithoutEmail": "Create without email",
-      "createWithEmail": "Create with new email",
+      "emailShared": "Address already used by {{name}}",
       "phoneReplace": "{{name}} has {{old}}. Save {{phone}} as phone?",
       "phoneAdd": "Save phone {{phone}} for {{name}}?",
       "phoneSave": "Save phone",
@@ -3218,6 +3216,7 @@
     "toastCreateFailed": "Failed to create workshop order",
     "activeOrderConflict": "This vehicle already has an open workshop order ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "This vehicle already has an open workshop order.",
+    "createSecondOrder": "Create second order",
     "na": "N/A",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open.",
     "pickerlOtherSiteConfirm": "Create anyway",
@@ -3815,6 +3814,22 @@
     "warrantyApprovalBillDealer": "Refusal: dealer pays",
     "warrantyApprovalCreateClaim": "Create claim from approval",
     "warrantyApprovalOption": "Request of {{date}}"
+  },
+  "payer": {
+    "title": "Payer",
+    "current": "Payer: {{name}}",
+    "customerPays": "Customer pays",
+    "sourceVehicle": "stored on the vehicle",
+    "sourceCustomer": "stored on the customer",
+    "sourceThisOrder": "for this order",
+    "forFuture": "For all future orders?",
+    "leasingExpired": "Lease ended {{date}}",
+    "billToExpired": "Payer {{name}} ended {{date}}",
+    "missing": "Payer lacks: {{fields}}",
+    "missingAddress": "address",
+    "missingVatId": "VAT number",
+    "loadFailed": "Payer not loaded",
+    "rememberFailed": "Payer not saved on the vehicle"
   },
   "orderBlock": {
     "customer": "Ordering customer blocked: {{name}}",

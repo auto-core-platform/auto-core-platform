@@ -24,6 +24,7 @@ import {
   type LiveOrder,
   type OrderPlanContext,
 } from './open-workshop-order-import.order-plan.js';
+import { loadStoredPayers } from './open-workshop-order-import.inferred-payer.js';
 import {
   byExternalId,
   chunked,
@@ -163,7 +164,12 @@ async function loadLiveOrders(
     );
     for (const { id, vehicle_id: vehicleId, ...order } of orders) {
       const list = live.get(vehicleId) ?? [];
-      list.push({ ...order, from_file: false, empty_import: empty.has(id) });
+      list.push({
+        id,
+        ...order,
+        from_file: false,
+        empty_import: empty.has(id),
+      });
       live.set(vehicleId, list);
     }
   }
@@ -199,6 +205,7 @@ async function loadOrderContext(slice: Slice): Promise<OrderPlanContext> {
       select: { id: true, code: true, is_active: true, timezone: true },
     }),
   ]);
+  const vehicleIds = [...vehicles.values()].map((vehicle) => vehicle.id);
   return {
     options: input.options,
     orderIds,
@@ -211,8 +218,11 @@ async function loadOrderContext(slice: Slice): Promise<OrderPlanContext> {
     liveOrders: await loadLiveOrders(
       slice,
       sites.map((site) => site.id),
-      [...vehicles.values()].map((vehicle) => vehicle.id),
+      vehicleIds,
     ),
+    storedPayers: await loadStoredPayers(prisma, tenant_id, vehicleIds, [
+      ...customers.values(),
+    ]),
     seenExternalIds: new Map(),
   };
 }

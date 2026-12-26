@@ -17,23 +17,34 @@ export function isScheduledOrder(order: IntakeActiveOrder | null | undefined): b
 }
 
 /** AUT-1954: "Termin 07.12.2026, 08:00 · WO-1" or "Annahme seit … · WO-9". */
-export function IntakeActiveOrderLine({ order }: { order: IntakeActiveOrder | null }) {
+function useActiveOrderText(order: IntakeActiveOrder): string {
   const { t } = useTranslation('workshop')
-  const statusLabel = useStatusLabel(order?.status ?? '')
-  if (!order) return null
+  const statusLabel = useStatusLabel(order.status)
   const scheduled = isScheduledOrder(order)
   const when = formatDateTime(scheduled ? order.scheduled_start_at : order.updated_at)
+  return scheduled
+    ? t('intakeDashboard.orderScheduled', { when, orderNumber: order.order_number })
+    : t('intakeDashboard.orderActive', { status: statusLabel, when, orderNumber: order.order_number })
+}
+
+function IntakeActiveOrderLine({ order, linked }: { order: IntakeActiveOrder; linked: boolean }) {
+  const text = useActiveOrderText(order)
   return (
     <div className="mt-1 text-sm font-medium" data-testid="intake-active-order">
-      {scheduled
-        ? t('intakeDashboard.orderScheduled', { when, orderNumber: order.order_number })
-        : t('intakeDashboard.orderActive', {
-            status: statusLabel,
-            when,
-            orderNumber: order.order_number,
-          })}
+      {linked ? (
+        <Link to={`/workshop/orders/${order.id}`} className="inline-flex min-h-11 items-center underline">
+          {text}
+        </Link>
+      ) : (
+        text
+      )}
     </div>
   )
+}
+
+/** AUT-4395: every open order of the vehicle; with more than one, each line opens its order. */
+export function IntakeActiveOrderLines({ orders }: { orders: IntakeActiveOrder[] | undefined }) {
+  return orders?.map((order) => <IntakeActiveOrderLine key={order.id} order={order} linked={orders.length > 1} />)
 }
 
 interface IntakeVehicleActionProps {

@@ -162,7 +162,7 @@ export class CounterPartsService {
     });
   }
 
-  /** The vendor must carry the brand of every article, the same rule as on a manual supplier order. */
+  /** The brand rule of a manual supplier order (AUT-4351): another brand needs the user's confirmation. */
   private async assertVendorCarries(
     scope: Scope,
     dto: CreateCounterSupplierOrderDto,
@@ -183,6 +183,8 @@ export class CounterPartsService {
       scope.tenantId,
       articles.map((catalogItemId) => ({ catalogItemId })),
       vendor,
+      undefined,
+      dto.confirmOtherBrands,
     );
   }
 

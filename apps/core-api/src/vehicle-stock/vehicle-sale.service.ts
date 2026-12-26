@@ -27,15 +27,24 @@ import { netAmountDue } from './vehicle-trade-in.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
+import {
+  contractFieldData,
+  warrantyExclusionData,
+} from './vehicle-sale.contract-fields.js';
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import { assertVehicleIsSellable } from './vehicle-sale.guards.js';
 import {
   buildCreateWarrantyFacts,
   computeSaleWarrantySnapshot,
+  saleWarrantySeller,
   toGewaehrleistungReadFields,
 } from './vehicle-sale.warranty.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
+import {
+  isActualValueCountry,
+  tradeInExcess,
+} from './trade-in-actual-value.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
 import { taxPurchasePrice } from './vehicle-cost.js';
 import { loadFinancingView } from './financing/vehicle-sale-financing.view.js';
@@ -101,7 +110,9 @@ export class VehicleSaleService {
     // Verify vehicle's lot belongs to the active site
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: dto.vehicle_id, tenant_id: tenantId },
-      include: { location: true },
+      include: {
+        location: { include: { site: { include: { legal_entity: true } } } },
+      },
     });
     if (!vehicle?.location || vehicle.location.site_id !== siteId) {
       throw new UnprocessableEntityException(
@@ -113,6 +124,7 @@ export class VehicleSaleService {
     const warrantySnapshot = computeSaleWarrantySnapshot(
       warrantyFacts,
       vehicle.first_registration_date,
+      saleWarrantySeller({ site: vehicle.location.site, vehicle }),
     );
     const garantie = resolveGarantieFacts({
       months: dto.garantie_months ?? null,
@@ -138,6 +150,13 @@ export class VehicleSaleService {
           sale_price: new Prisma.Decimal(dto.sale_price),
           total_gross: new Prisma.Decimal(dto.sale_price),
           ...garantie,
+          ...contractFieldData(dto),
+          ...warrantyExclusionData({
+            requested: dto.warranty_excluded,
+            stored: false,
+            buyerType: buyer.type,
+            buyerIsConsumer: warrantyFacts.buyer_is_consumer,
+          }),
           ...warrantyFacts,
           ...warrantySnapshot,
         },
@@ -219,7 +238,16 @@ export class VehicleSaleService {
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
     const financing = await this.financingView(sale, tenantId, tradeIn);
-    const figures = await this.previewFigures(sale, tenantId, entries);
+    const actualValueApplies = await this.tradeInActualValueApplies(
+      sale,
+      tenantId,
+    );
+    const figures = await this.previewFigures(
+      sale,
+      tenantId,
+      entries,
+      tradeInExcess(actualValueApplies ? tradeIn : null),
+    );
     const tradeInLoan = await loadTradeInLoanSplit(
       this.prisma,
       tenantId,
@@ -232,6 +260,7 @@ export class VehicleSaleService {
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
       ...figures,
+      trade_in_actual_value_applies: actualValueApplies,
       financing,
       lines: toSaleLineResponses(sale),
       open_internal_order: await this.findOpenInternalOrder(sale, tenantId),
@@ -289,11 +318,27 @@ export class VehicleSaleService {
     });
   }
 
+  /** AUT-4240: only an AT margin draft asks for the actual value of the trade-in. */
+  private async tradeInActualValueApplies(
+    sale: PreviewSale,
+    tenantId: string,
+  ): Promise<boolean> {
+    if (
+      sale.status !== VehicleSaleStatus.DRAFT ||
+      !sale.site_id ||
+      isStandardSale(sale.vehicle, sale.margin_waived)
+    ) {
+      return false;
+    }
+    return isActualValueCountry(this.prisma, tenantId, sale.site_id);
+  }
+
   /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
   private async previewFigures(
     sale: PreviewSale & { lines: SaleLine[] },
     tenantId: string,
     entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
+    excess: Prisma.Decimal,
   ) {
     const draft = sale.status === VehicleSaleStatus.DRAFT;
     const purchase =
@@ -318,6 +363,7 @@ export class VehicleSaleService {
       entries,
       purchase,
       vatRate,
+      tradeInExcess: excess,
       // A rate is only loaded for a draft, the only state with a computed total.
       lineTotals: previewLineTotals(sale.lines, vatRate),
     });

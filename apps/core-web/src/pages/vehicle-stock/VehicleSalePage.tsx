@@ -20,6 +20,7 @@ import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
 import { useSaleVehicle } from './sale-vehicle'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { VehicleSaleDownPayments } from '@/components/vehicle-stock/VehicleSaleDownPayments'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { SellerSelect } from './SellerSelect'
@@ -46,6 +47,7 @@ import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
+import { VehicleSaleContractSection } from './VehicleSaleContractSection'
 import { VehicleSaleFinancingSection } from './VehicleSaleFinancingSection'
 import { privateParty } from './vehicle-sale-financing-form'
 import { VehicleSaleCancellation, useCancelDialog } from './VehicleSaleCancellation'
@@ -395,6 +397,7 @@ function VehicleSaleView({
             editable={!locked}
             customer={person}
             bankAmount={tradeInBankAmount(existing)}
+            actualValueApplies={existing?.trade_in_actual_value_applies}
             onCurrentChange={setCurrentTradeIn}
           />
           <PurchaseLoanSection purchase={tradeInPurchase} />
@@ -418,6 +421,7 @@ function VehicleSaleView({
             beforeChange={draft.saveIfChanged}
           />
           <VehicleSaleDepositNotice deposit={deposit} />
+          <VehicleSaleDownPayments saleId={draft.saleId} isDraft={isDraft} deposit={deposit} />
           <VehicleSaleFinancingSection
             sale={existing}
             buyer={form.customer}
@@ -440,6 +444,9 @@ function VehicleSaleView({
               if (!hasInvalidDateText()) void draft.saveIfChanged().catch(() => undefined)
             }}
           />
+          <CapabilityGate capability="kaufvertragAt">
+            <VehicleSaleContractSection form={form} locked={locked} />
+          </CapabilityGate>
           <CapabilityGate capability="nova">
             <NovaUnknownHint vehicle={vehicle} isDraft={isDraft} />
             <VehicleSaleNovaPreview vehicle={vehicle} />

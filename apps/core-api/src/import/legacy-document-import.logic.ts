@@ -4,6 +4,7 @@ import {
   amountOutOfRangeIssue,
   cell,
   invalidIssue,
+  optionalDay,
   parseIsoDay,
   requiredIssue,
 } from './canonical-csv-cell.util.js';
@@ -59,6 +60,7 @@ export type NormalizedLegacyDocument = {
   origin: string;
   doc_no: string;
   doc_date: string;
+  due_date: string | null;
   order_no: string | null;
   legal_entity_code: string;
   site_code: string | null;
@@ -76,7 +78,8 @@ export type NormalizedLegacyDocument = {
   summary_text: string | null;
   pdf_asset_name: string | null;
   legal_hold: boolean;
-  retain_until: string;
+  /** Number of the invoice a credit memo corrects, as the source states it. */
+  corrected_doc_no: string | null;
   payload_sha256: string;
   source_row: Record<string, string>;
 };
@@ -119,11 +122,6 @@ export function hashSourceRow(source: Record<string, string>): string {
     a < b ? -1 : a > b ? 1 : 0,
   );
   return createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
-}
-
-/** 31 December of the document year plus seven years. */
-export function legacyRetainUntil(docDate: string): string {
-  return `${Number(docDate.slice(0, 4)) + 7}-12-31`;
 }
 
 function cellReader(
@@ -352,6 +350,41 @@ function checkDocDate(
   return day ?? raw;
 }
 
+/** Due date as the source states it; blank stays null, nothing is derived from payment terms. */
+function parseDueDate(
+  raw: string,
+  docType: string,
+  issues: ImportRowIssue[],
+): string | null {
+  const invoiceTypes: readonly string[] =
+    LEGACY_DOC_TYPES_BY_ENTITY[ImportEntityType.LEGACY_INVOICE];
+  if (raw !== '' && !invoiceTypes.includes(docType)) {
+    issues.push(
+      invalidIssue(
+        'due_date',
+        'due_date is only allowed for INVOICE and CREDIT_MEMO',
+      ),
+    );
+  }
+  return optionalDay(raw, 'due_date', issues);
+}
+
+function parseCorrectedDocNo(
+  raw: string,
+  docType: string,
+  issues: ImportRowIssue[],
+): string | null {
+  if (raw !== '' && docType !== 'CREDIT_MEMO') {
+    issues.push(
+      invalidIssue(
+        'corrected_doc_no',
+        'corrected_doc_no is only allowed for CREDIT_MEMO',
+      ),
+    );
+  }
+  return raw || null;
+}
+
 export function normalizeLegacyDocumentRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -396,6 +429,7 @@ export function normalizeLegacyDocumentRow(
     origin: parseEnum(text('origin'), LEGACY_ORIGINS, 'origin', issues),
     doc_no: required('doc_no'),
     doc_date: checkDocDate(text('doc_date'), options.cutoverDate, issues),
+    due_date: parseDueDate(text('due_date'), docType, issues),
     order_no: optional(record, mapping, 'order_no'),
     legal_entity_code: required('legal_entity_code'),
     site_code: optional(record, mapping, 'site_code'),
@@ -415,15 +449,15 @@ export function normalizeLegacyDocumentRow(
     summary_text: summaryText,
     pdf_asset_name: optional(record, mapping, 'pdf_asset_name'),
     legal_hold: hold === true,
-    retain_until: '',
+    corrected_doc_no: parseCorrectedDocNo(
+      text('corrected_doc_no'),
+      docType,
+      issues,
+    ),
     payload_sha256: hashSourceRow(source),
     source_row: source,
   };
-  if (issues.length > 0) {
-    return { row: null, issues };
-  }
-  row.retain_until = legacyRetainUntil(row.doc_date);
-  return { row, issues };
+  return { row: issues.length > 0 ? null : row, issues };
 }
 
 function isZeroMoney(raw: string): boolean {

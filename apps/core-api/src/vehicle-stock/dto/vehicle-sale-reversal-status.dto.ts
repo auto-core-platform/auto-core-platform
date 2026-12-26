@@ -31,6 +31,11 @@ export class VehicleSaleTradeInReturnDto {
     type: String,
   })
   returnBlockedCode!: VehicleSaleTradeInReturnBlockedCode | null;
+  @ApiProperty({
+    description:
+      'Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240)',
+  })
+  correctByHand!: boolean;
   @ApiPropertyOptional({
     type: () => VehicleBankPaymentDto,
     description: 'Only when the bank was paid: that payment (AUT-4601)',

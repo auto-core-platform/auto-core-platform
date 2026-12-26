@@ -26,6 +26,7 @@ const ctxPlan: LegacyPlanContext = {
   vehicleIds: new Map([['V001', 'veh-1']]),
   sites: new Map([['S1', { id: 'site-1', legal_entity_id: 'le-1' }]]),
   soleLegalEntityId: null,
+  correctedInvoices: new Map(),
   seenExternalIds: new Map(),
   seenLineKeys: new Map(),
 };
@@ -44,8 +45,11 @@ function toApplyRow(plan: {
   };
 }
 
-function fakeTx() {
+function fakeTx(country: 'AT' | 'DE' = 'AT') {
   return {
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue({ country_iso: country }),
+    },
     legacyDocument: {
       create: jest.fn().mockResolvedValue({ id: 'doc-new' }),
       findFirst: jest.fn().mockResolvedValue({ id: 'doc-1' }),
@@ -96,6 +100,36 @@ describe('applyLegacyDocumentImportRow', () => {
     expect(tx.externalIdMapping.create).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['DE', 'INVOICE', 'S1', '2034-12-31'],
+    ['DE', 'SERVICE_ORDER', 'S1', '2032-12-31'],
+    ['AT', 'SERVICE_ORDER', 'S1', '2033-12-31'],
+    // No legal entity: the longest period of both countries.
+    ['AT', 'INVOICE', '', '2034-12-31'],
+  ] as const)(
+    'retains a %s %s (site "%s") until %s',
+    async (country, docType, siteCode, until) => {
+      const tx = fakeTx(country);
+      const plan = planLegacyDocumentRow(
+        2,
+        legacyDocRecord({ doc_type: docType, site_code: siteCode }),
+        LEGACY_DOC_MAPPING,
+        {
+          ...ctxPlan,
+          entityType:
+            docType === 'INVOICE'
+              ? ImportEntityType.LEGACY_INVOICE
+              : ImportEntityType.LEGACY_SERVICE_ORDER,
+          documents: new Map(),
+          seenExternalIds: new Map(),
+        },
+      );
+      await apply(tx, toApplyRow(plan));
+      const data = tx.legacyDocument.create.mock.calls[0][0].data;
+      expect(data.retain_until.toISOString().slice(0, 10)).toBe(until);
+    },
+  );
+
   it('writes a line with its cost bearer under the parent', async () => {
     const tx = fakeTx();
     const plan = planLegacyLineRow(2, legacyLineRecord(), LEGACY_LINE_MAPPING, {
@@ -122,5 +156,28 @@ describe('applyLegacyDocumentImportRow', () => {
       }),
     );
     expect(tx.legacyDocument.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyLegacyDocumentImportRow due date (AUT-4370)', () => {
+  it.each([
+    ['2026-10-14', new Date('2026-10-14T00:00:00.000Z')],
+    ['', null],
+    [undefined, null],
+  ])('stores the column value %j', async (due_date, stored) => {
+    const tx = fakeTx();
+    const plan = planLegacyDocumentRow(
+      2,
+      legacyDocRecord(due_date === undefined ? {} : { due_date }),
+      {
+        ...LEGACY_DOC_MAPPING,
+        ...(due_date === undefined ? {} : { due_date: 'due_date' }),
+      },
+      { ...ctxPlan, documents: new Map(), seenExternalIds: new Map() },
+    );
+    await apply(tx, toApplyRow(plan));
+    expect(tx.legacyDocument.create.mock.calls[0][0].data.due_date).toEqual(
+      stored,
+    );
   });
 });

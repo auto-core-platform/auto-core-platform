@@ -57,14 +57,13 @@ function contextWithAnna(
   return {
     mappingByExternalId: new Map([['K1', anna.id], ...extraMappings]),
     externalIdByEntityId: new Map([[anna.id, 'K1']]),
-    customerByEmail: new Map([[EMAIL, anna]]),
+    customerByEmail: new Map([[EMAIL, [anna]]]),
     customerById: new Map([
       [anna.id, anna.record],
       [bernd.id, bernd.record],
     ]),
     duplicateNameKeys: new Set(),
     externalIdSeenInFile: new Map(),
-    emailSeenInFile: new Map(),
     emailHoldersInFile: new Map(),
   };
 }
@@ -86,7 +85,7 @@ describe('customer import shared e-mail (AUT-3476)', () => {
     ]);
     expect(planned.normalized).toMatchObject({
       first_name: 'Bernd',
-      email: null,
+      email: EMAIL,
       email_match: {
         name: 'Anna Mayr',
         external_id: 'K1',
@@ -97,10 +96,12 @@ describe('customer import shared e-mail (AUT-3476)', () => {
   });
 
   it('still adopts the customer when e-mail and name match', () => {
+    const context = contextWithAnna();
+    context.mappingByExternalId.clear();
     const planned = planCustomerDryRunRow(
       1,
       person('K2', 'Anna', { phone: '123' }),
-      contextWithAnna(),
+      { ...context, externalIdByEntityId: new Map() },
       { update_existing: true },
       [],
     );
@@ -111,6 +112,66 @@ describe('customer import shared e-mail (AUT-3476)', () => {
     });
     expect(planned.normalized).not.toHaveProperty('email_match');
     expect(planned.normalized).not.toHaveProperty('name_change');
+  });
+
+  it('AUT-4311: does not adopt a namesake known under another customer number', () => {
+    const planned = planCustomerDryRunRow(
+      1,
+      person('K2', 'Anna'),
+      contextWithAnna(),
+      { update_existing: true },
+      [],
+    );
+
+    expect(planned).toMatchObject({
+      action: ImportRowAction.CREATE,
+      entity_id: null,
+      normalized: { email: EMAIL },
+    });
+  });
+
+  it('AUT-4311: picks none of two namesakes on one address', () => {
+    const context = contextWithAnna();
+    context.mappingByExternalId.clear();
+    context.customerByEmail.set(EMAIL, [
+      record('cust-anna', 'Anna', EMAIL),
+      record('cust-anna-2', 'Anna', EMAIL),
+    ]);
+
+    const planned = planCustomerDryRunRow(
+      1,
+      person('K9', 'Anna'),
+      { ...context, externalIdByEntityId: new Map() },
+      { update_existing: true },
+      [],
+    );
+
+    expect(planned).toMatchObject({
+      action: ImportRowAction.ERROR,
+      entity_id: null,
+      errors: [{ code: 'IMPORT_CUSTOMER_MATCH_AMBIGUOUS' }],
+    });
+  });
+
+  it('AUT-4311: adopts the namesake among several holders and no second row takes it over', () => {
+    const context = contextWithAnna();
+    context.mappingByExternalId.clear();
+    context.customerByEmail.set(EMAIL, [
+      record('cust-anna', 'Anna', EMAIL),
+      record('cust-bernd', 'Bernd', EMAIL),
+    ]);
+    const plan = (rowNo: number, externalId: string) =>
+      planCustomerDryRunRow(
+        rowNo,
+        person(externalId, 'Anna', { phone: '1' }),
+        { ...context, externalIdByEntityId: new Map() },
+        { update_existing: true },
+        [],
+      );
+    context.matchedByEmailInFile = new Set();
+
+    expect(plan(1, 'K7')).toMatchObject({ entity_id: 'cust-anna' });
+    expect(plan(2, 'K8').action).toBe(ImportRowAction.ERROR);
   });
 
   it('reports old and new name when the customer number renames a customer', () => {
@@ -128,7 +189,7 @@ describe('customer import shared e-mail (AUT-3476)', () => {
     });
   });
 
-  it('keeps a mapped own customer unchanged on a re-import instead of taking the shared e-mail', () => {
+  it('AUT-4311: writes the shared e-mail to the mapped customer only', () => {
     const planned = planCustomerDryRunRow(
       1,
       person('K2', 'Bernd'),
@@ -138,10 +199,14 @@ describe('customer import shared e-mail (AUT-3476)', () => {
     );
 
     expect(planned).toMatchObject({
-      action: ImportRowAction.SKIP,
+      action: ImportRowAction.UPDATE,
       entity_id: 'cust-bernd',
-      normalized: { email: null, email_match: { selectable: false } },
+      normalized: { email: EMAIL },
     });
+    expect(planned.normalized).not.toHaveProperty('email_match');
+    expect(planned.warnings.map((w) => w.code)).toEqual([
+      'CUSTOMER_EMAIL_IN_USE',
+    ]);
   });
 
   it('names a company by its company name and leaves out name placeholders', () => {
@@ -158,22 +223,22 @@ describe('customer import: who claims an e-mail (AUT-3476)', () => {
   const FAMILY = 'neu@example.com';
 
   it.each([
-    ['update off, holder without e-mail', {}, null, FAMILY],
-    ['update off, holder with another e-mail', {}, 'alt@example.com', FAMILY],
+    ['update off, holder without e-mail', {}, null, false],
+    ['update off, holder with another e-mail', {}, 'alt@example.com', false],
     [
       'fill empty only, holder with another e-mail',
       { update_existing: true, fill_empty_only: true },
       'alt@example.com',
-      FAMILY,
+      false,
     ],
     [
       'fill empty only, holder without e-mail',
       { update_existing: true, fill_empty_only: true },
       null,
-      null,
+      true,
     ],
-    ['update on', { update_existing: true }, 'alt@example.com', null],
-  ])('%s', (_case, options, storedEmail, expectedEmail) => {
+    ['update on', { update_existing: true }, 'alt@example.com', true],
+  ])('%s', (_case, options, storedEmail, reportedShared) => {
     const anna = record('cust-anna', 'Anna', storedEmail);
     const context = contextWithAnna();
     context.customerById.set(anna.id, anna.record);
@@ -195,7 +260,10 @@ describe('customer import: who claims an e-mail (AUT-3476)', () => {
     );
 
     expect(bernd.action).toBe(ImportRowAction.CREATE);
-    expect(bernd.normalized).toMatchObject({ email: expectedEmail });
+    expect(bernd.normalized).toMatchObject({ email: FAMILY });
+    expect(bernd.warnings.some((w) => w.code === 'CUSTOMER_EMAIL_IN_USE')).toBe(
+      reportedShared,
+    );
   });
 });
 

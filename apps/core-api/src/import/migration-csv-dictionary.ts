@@ -6,6 +6,8 @@ export type MigrationCsvColumnSpec = {
   name: string;
   requiredValue: boolean;
   enumValues?: readonly string[];
+  /** The file may leave this column out altogether (added after CSV 1.1 was published). */
+  omittable?: boolean;
 };
 
 export type MigrationCsvFileSpec = {
@@ -430,6 +432,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       enumCol('origin', true, ['SOURCE', 'PRIOR_SYSTEM']),
       col('doc_no', true),
       col('doc_date', true),
+      { ...col('due_date', false), omittable: true },
       col('order_no', false),
       col('legal_entity_code', true),
       col('site_code', false),
@@ -447,6 +450,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('summary_text', false),
       col('pdf_asset_name', false),
       col('legal_hold', true),
+      { ...col('corrected_doc_no', false), omittable: true },
     ],
   },
   'legacy_document_lines.csv': {
@@ -512,5 +516,15 @@ export function expectedHeadersForFile(
 ): string[] {
   return MIGRATION_CSV_FILE_SPECS[fileName].columns.map(
     (column) => column.name,
+  );
+}
+
+/** The columns a file with these headers is checked against: all but the omittable ones it leaves out. */
+export function columnsForHeaders(
+  fileName: MigrationCsvFileName,
+  headers: readonly string[],
+): readonly MigrationCsvColumnSpec[] {
+  return MIGRATION_CSV_FILE_SPECS[fileName].columns.filter(
+    (column) => !column.omittable || headers.includes(column.name),
   );
 }

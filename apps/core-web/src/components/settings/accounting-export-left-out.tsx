@@ -68,7 +68,7 @@ function LeftOutGroup({
       <p className="text-xs text-muted-foreground">{getErrorMessage({ data: documents[0] })}</p>
       <ul className="mt-2 space-y-1">
         {documents.map((document) => (
-          <li key={document.id} className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <li key={`${document.id}:${document.date}`} className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span>
               <span className="font-mono text-xs">{document.number ?? t('accountingExport.leftOut.noNumber')}</span>
               <span className="text-xs text-muted-foreground"> · {formatIsoDateOnly(document.date)}</span>

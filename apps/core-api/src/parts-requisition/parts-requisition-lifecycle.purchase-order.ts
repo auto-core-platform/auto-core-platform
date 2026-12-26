@@ -267,6 +267,7 @@ export async function executeCreatePurchaseOrderForRequisition(
     dto.items,
     vendor,
     reservations,
+    dto.confirmOtherBrands,
   );
 
   return executeCreateRequisitionPurchaseOrder(

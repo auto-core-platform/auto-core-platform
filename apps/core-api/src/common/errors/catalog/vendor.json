@@ -22,15 +22,15 @@
     "note": "AUT-1828: the vendor payment card shows each bank field issue at its field."
   },
   "VENDOR_BRAND_NOT_SUPPORTED": {
-    "en": "Vendor {{vendorName}} does not supply brand {{brandName}} (part {{itemNo}}). Choose another vendor.",
-    "de": "Der Lieferant {{vendorName}} liefert die Marke {{brandName}} nicht (Teil {{itemNo}}). Bitte anderen Lieferanten wählen.",
+    "en": "{{vendorName}} is not assigned the brand {{brandName}} (part {{itemNo}}). Order anyway or add the brand at the supplier.",
+    "de": "Beim Lieferanten {{vendorName}} fehlt die Marke {{brandName}} (Teil {{itemNo}}). Trotzdem bestellen oder die Marke beim Lieferanten ergänzen.",
     "public": true,
     "params": [
       "vendorName",
       "brandName",
       "itemNo"
     ],
-    "note": "AUT-2757: vendor, article brand and article number of the refused purchase-order line."
+    "note": "AUT-2757/AUT-4351: vendor, article brands and article numbers of order lines that need confirmation."
   },
   "VENDOR_CHANGED_CONFLICT": {
     "en": "Someone else changed this in the meantime. Check the new values and save again.",

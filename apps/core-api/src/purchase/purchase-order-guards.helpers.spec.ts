@@ -46,3 +46,45 @@ describe('validateCatalogItemsForVendor', () => {
     }
   });
 });
+
+describe('validateCatalogItemsForVendor brand warning (AUT-4351)', () => {
+  const catalog = new Map([
+    [
+      'item-1',
+      {
+        id: 'item-1',
+        sku: 'OF-1',
+        name: 'Oil filter',
+        unit: 'PCS',
+        brand_id: 2,
+        brand: { id: 2, name: 'Mann' },
+      },
+    ],
+  ]) as unknown as Parameters<typeof validateCatalogItemsForVendor>[1];
+  const run = (
+    supportedBrands: Array<{ id: number; name: string }>,
+    confirmOtherBrands?: boolean,
+  ) =>
+    validateCatalogItemsForVendor(
+      [{ catalogItemId: 'item-1' }],
+      catalog,
+      { name: 'Teile', supportedBrands },
+      undefined,
+      confirmOtherBrands,
+    );
+
+  it('orders any part from a supplier without brands', () => {
+    expect(() => run([])).not.toThrow();
+  });
+
+  it('orders a matching brand', () => {
+    expect(() => run([{ id: 2, name: 'Mann' }])).not.toThrow();
+  });
+
+  it('warns for another brand and orders it once confirmed', () => {
+    expect(() => run([{ id: 1, name: 'Bosch' }])).toThrow(
+      'is not assigned the brand Mann (part OF-1)',
+    );
+    expect(() => run([{ id: 1, name: 'Bosch' }], true)).not.toThrow();
+  });
+});

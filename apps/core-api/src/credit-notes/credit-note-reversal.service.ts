@@ -23,6 +23,10 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { restoreReversedCreditInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
 import {
+  carriesDownPayments,
+  restoreCreditedDownPaymentInvoice,
+} from '../invoices/down-payment-settlement.js';
+import {
   assertCreditNoteReadAccess,
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
@@ -40,6 +44,23 @@ import type {
   CreditNoteReversalStateDto,
   ReverseCreditNoteDto,
 } from './dto/credit-note-reversal.dto.js';
+
+/** AUT-3338: a restored down payment or final invoice counts again. */
+async function restoreDownPayments(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: {
+    id: string;
+    fully_credited_at: Date | null;
+    snapshot: unknown;
+  },
+): Promise<void> {
+  const snapshot = (invoice.snapshot ?? {}) as Parameters<
+    typeof carriesDownPayments
+  >[0];
+  if (!invoice.fully_credited_at || !carriesDownPayments(snapshot)) return;
+  await restoreCreditedDownPaymentInvoice(tx, tenantId, invoice.id, snapshot);
+}
 
 @Injectable()
 export class CreditNoteReversalService {
@@ -182,6 +203,7 @@ export class CreditNoteReversalService {
       timeZone,
     });
     await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
+    await restoreDownPayments(tx, tenantId, invoice);
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
       await restoreReversedCreditInvoice(tx, this.domainEventStore, {
         tenantId,

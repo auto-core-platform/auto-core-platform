@@ -364,6 +364,7 @@
       }
     },
     "taskDetail": {
+      "notesUnsaved": "Notizen nicht gespeichert. Aufgabe erneut öffnen.",
       "loading": "Aufgabe wird geladen…",
       "notFound": "Aufgabe nicht gefunden oder Zugriff verweigert.",
       "backToQueue": "Zurück zur Warteschlange",
@@ -1584,7 +1585,8 @@
       "notes": "Interne Notizen",
       "reportedIssue": "Gemeldetes Problem",
       "priority": "Priorität",
-      "pickupPromisedAt": "Abholung zugesagt"
+      "pickupPromisedAt": "Abholung zugesagt",
+      "mechanicNotes": "Mechaniker-Notizen"
     },
     "undoNotes": {
       "action": "Rückgängig"
@@ -1711,11 +1713,7 @@
       "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen",
-      "emailNotSaved": "Die E-Mail {{email}} gehört schon {{name}} und wird beim neuen Kunden nicht gespeichert.",
-      "otherEmail": "Andere E-Mail (optional)",
-      "otherEmailInvalid": "Bitte eine gültige E-Mail eingeben",
-      "createWithoutEmail": "Ohne E-Mail anlegen",
-      "createWithEmail": "Mit neuer E-Mail anlegen",
+      "emailShared": "Adresse schon bei {{name}}",
       "phoneReplace": "{{name}} hat {{old}}. {{phone}} als Telefon speichern?",
       "phoneAdd": "Telefon {{phone}} bei {{name}} speichern?",
       "phoneSave": "Telefon übernehmen",
@@ -3218,6 +3216,7 @@
     "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
     "activeOrderConflict": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
+    "createSecondOrder": "Zweiten Auftrag anlegen",
     "na": "k. A.",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
     "pickerlOtherSiteConfirm": "Trotzdem anlegen",
@@ -3815,6 +3814,22 @@
     "warrantyApprovalBillDealer": "Ablehnung: Händler zahlt",
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
     "warrantyApprovalOption": "Anfrage vom {{date}}"
+  },
+  "payer": {
+    "title": "Zahler",
+    "current": "Zahler: {{name}}",
+    "customerPays": "Kunde selbst",
+    "sourceVehicle": "am Fahrzeug hinterlegt",
+    "sourceCustomer": "beim Kunden hinterlegt",
+    "sourceThisOrder": "für diesen Auftrag",
+    "forFuture": "Für alle künftigen Aufträge?",
+    "leasingExpired": "Leasingvertrag bis {{date}} abgelaufen",
+    "billToExpired": "Zahler {{name}} bis {{date}} abgelaufen",
+    "missing": "Beim Zahler fehlt: {{fields}}",
+    "missingAddress": "Anschrift",
+    "missingVatId": "UID-Nummer",
+    "loadFailed": "Zahler nicht geladen",
+    "rememberFailed": "Zahler nicht am Fahrzeug gespeichert"
   },
   "orderBlock": {
     "customer": "Auftraggeber gesperrt: {{name}}",

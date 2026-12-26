@@ -14,6 +14,8 @@ import {
   loadCatalogRevenueGroups,
   loadDefaultRevenueGroups,
   revenueGroupColumns,
+  type DefaultRevenueGroups,
+  type RevenueGroupRef,
 } from '../../finance/default-revenue-groups.helpers.js';
 import { lockInvoiceSource } from '../../invoices/invoice-ownership.resolver.js';
 import { computeStandardInvoiceTotals } from '../../invoices/invoice-snapshot-v2.js';
@@ -69,6 +71,18 @@ export function salesOrderTotals(
       lineDiscountValue: item.line_discount_value,
     })),
   );
+}
+
+/** Catalog group, else the default of the line's kind (labor, AUT-4369) or for manual lines. */
+function salesOrderLineRevenueGroup(
+  item: Pick<SalesOrderItem, 'catalog_item_id' | 'is_labor'>,
+  catalogGroups: ReadonlyMap<string, RevenueGroupRef>,
+  defaults: DefaultRevenueGroups,
+): RevenueGroupRef | undefined {
+  if (item.catalog_item_id) {
+    return catalogGroups.get(item.catalog_item_id) ?? defaults.manual;
+  }
+  return (item.is_labor ? defaults.labor : undefined) ?? defaults.manual;
 }
 
 /**
@@ -162,7 +176,7 @@ export async function createDraftInvoiceFromOrder(
     await params.assertCreditLimit();
   }
 
-  // The line's revenue group: its catalog group, else the default group for manual lines (AUT-2595).
+  // Revenue groups per line (AUT-2595).
   const defaultGroups = await loadDefaultRevenueGroups(tx, tenantId);
   const catalogGroups = await loadCatalogRevenueGroups(
     tx,
@@ -191,9 +205,7 @@ export async function createDraftInvoiceFromOrder(
     // Invoice lines keep the list value; the discount is carried in the line discount fields.
     line_total: item.quantity.mul(item.unit_price),
     ...revenueGroupColumns(
-      (item.catalog_item_id
-        ? catalogGroups.get(item.catalog_item_id)
-        : undefined) ?? defaultGroups.manual,
+      salesOrderLineRevenueGroup(item, catalogGroups, defaultGroups),
     ),
     position: index, // display order; legacy rows all carry position 0
   }));

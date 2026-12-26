@@ -102,6 +102,7 @@ export const OPEN_ORDER_ISSUES = {
   LINE_ISSUE_NOT_RETURNABLE: 'IMPORT_ORDER_LINE_ISSUE_NOT_RETURNABLE',
   LINE_REFERENCES_NOT_KEPT: 'IMPORT_ORDER_LINE_REFERENCES_NOT_KEPT',
   PAYER_MISMATCH: 'IMPORT_ORDER_PAYER_MISMATCH',
+  PAYER_INFERRED: 'IMPORT_ORDER_PAYER_INFERRED',
   SPLIT_UNSUPPORTED: 'IMPORT_ORDER_SPLIT_UNSUPPORTED',
   SPLIT_MERGED: 'IMPORT_ORDER_SPLIT_MERGED',
   SPLIT_ROUNDING: 'IMPORT_ORDER_SPLIT_ROUNDING',
@@ -152,6 +153,8 @@ export type OpenOrderPayload = OpenOrderRow & {
   odometer_supplied: boolean;
   /** The cancelled ACP order this one is imported again for; its mappings move to the new order. */
   replaces_entity_id?: string;
+  /** AUT-4395: open ACP orders of the vehicle the preview warned about; they do not stop the apply. */
+  accepted_order_ids?: string[];
 };
 
 /** One checked open_order_tasks.csv row. */

@@ -8,6 +8,8 @@ export type WorkshopCheckInForPdf = {
   pdf_sha256: string | null;
   snapshot: WorkshopCheckInEvidenceSnapshot;
   embedded: WorkshopCheckInPdfEmbeddedMedia;
+  /** Time zone of the site, for the signature time. */
+  time_zone?: string;
 };
 
 /**

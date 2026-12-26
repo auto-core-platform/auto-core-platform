@@ -91,8 +91,20 @@ describe('purchase order list cursor helpers', () => {
     });
   });
 
+  it.each([
+    ['winter, first of the month', '2026-01-31T23:30:00.000Z', '2026-02-01'],
+    ['summer, first of the month', '2026-06-30T22:30:00.000Z', '2026-07-01'],
+  ])(
+    'uses the local day for the overdue cut-off at 00:30 in %s',
+    (_name, at, day) => {
+      expect(purchaseOrderOverdueWhere(new Date(at))).toMatchObject({
+        expected_delivery_date: { lt: new Date(`${day}T00:00:00.000Z`) },
+      });
+    },
+  );
+
   it('WHEN the overdue filter is applied THEN only sent or partial orders with a delivery day before today match', () => {
-    const where = purchaseOrderOverdueWhere(new Date('2026-12-09T23:30:00Z'));
+    const where = purchaseOrderOverdueWhere(new Date('2026-12-09T22:30:00Z'));
     expect(where).toEqual({
       status: { in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL] },
       expected_delivery_date: { lt: new Date('2026-12-09T00:00:00.000Z') },

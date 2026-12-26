@@ -16,6 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { OrderPayerChoice } from './OrderPayerChoice'
+import { useIntakeOrderPayer } from '@/features/workshop/use-order-payer-choice'
 import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -23,10 +25,8 @@ import {
   canSubmitOrder,
   emptyCustomerForm,
   emptyVehicleForm,
-  visibleConflict,
 } from '@/features/workshop/intake-form'
 import type {
-  ExistingOrderConflict,
   IntakeCustomerMode,
   IntakeTab,
   NewCustomerForm,
@@ -65,6 +65,7 @@ import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
+import { useIntakeOpenOrderConflict } from '@/features/workshop/use-intake-open-order-conflict'
 import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
@@ -150,9 +151,7 @@ export function WorkshopOrderIntakeDialog({
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const { createError, fuelError, clearCreateError, clearFuelError, showCreateError } = useIntakeCreateError()
-  const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
-    null,
-  )
+  const openOrders = useIntakeOpenOrderConflict()
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const registration = useRegistrationOrderTarget()
@@ -249,8 +248,9 @@ export function WorkshopOrderIntakeDialog({
     identity.reset()
     noticeTasks.reset()
     loaner.setRequested(false)
+    payer.reset()
     commitments.reset()
-    setExistingOrderConflict(null)
+    openOrders.reset()
     clearCreateError()
   }
 
@@ -292,7 +292,10 @@ export function WorkshopOrderIntakeDialog({
     navigate(`/workshop/orders/${orderId}`)
   }
 
+  const payer = useIntakeOrderPayer(activeTab, decision.takesOver, orderVehicle, blockOverride.payer.otherPayer)
+
   const orderPayload = {
+    ...payer.payload,
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
     ...plannedOrderPayload(planned),
     ...texts.payload,
@@ -312,7 +315,7 @@ export function WorkshopOrderIntakeDialog({
   ) {
     if (singleFlight.isBusy()) return
     checkInLaterRef.current = checkInLater
-    setExistingOrderConflict(null)
+    openOrders.hide()
     setOtherSiteOrder(null)
     setCustomerMatch(null)
     clearCreateError()
@@ -330,7 +333,7 @@ export function WorkshopOrderIntakeDialog({
       customerMode,
       newVehicle,
       newCustomer,
-      orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment },
+      orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment, ...openOrders.payload() },
       acceptedOrderMessage: (orderNumber) =>
         decision.takesOver ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
       pickerlMode,
@@ -359,6 +362,7 @@ export function WorkshopOrderIntakeDialog({
           decision.refetchOnDecisionRequired(error)
           throw error
         }
+        await payer.remember()
         await loaner.book(order.id, payload.customerId, t('orderIntake.loaner.bookFailed'))
         return order
       },
@@ -367,7 +371,7 @@ export function WorkshopOrderIntakeDialog({
         onNavigateCreated: (orderId, message, orderNumber) => openCreatedOrder(orderId, message, orderNumber),
         toastError: (message) => toast.error(message),
         onVehicleExists: setFoundVehicleId,
-        onConflict: setExistingOrderConflict,
+        onConflict: openOrders.show,
         onOtherSitePickerlOrder: setOtherSiteOrder,
         onCustomerMatch: setCustomerMatch,
         // An attempt the user cancelled must not leave its reason in a reopened dialog.
@@ -385,11 +389,6 @@ export function WorkshopOrderIntakeDialog({
     }))
   }
 
-  const activeConflict = visibleConflict(existingOrderConflict, {
-    tab: activeTab,
-    selectedVehicleId: orderVehicle?.id,
-    formSignature,
-  })
   const submitInput = {
     tab: activeTab,
     selectedVehicleId: orderVehicle?.id,
@@ -488,6 +487,8 @@ export function WorkshopOrderIntakeDialog({
 
           <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
 
+          <OrderPayerChoice state={payer} />
+
           <IntakeOrderFields
             t={t}
             odometerField={
@@ -549,7 +550,7 @@ export function WorkshopOrderIntakeDialog({
 
           <IntakeCreateErrorAlert error={createError} onRetry={() => handleCreateOrder(undefined, false)} />
 
-          {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
+          <IntakeConflictAlert conflict={openOrders.visible({ tab: activeTab, selectedVehicleId: orderVehicle?.id, formSignature })} onOpenOrder={handleOpenExistingOrder} pending={pending} onConfirm={(ids) => openOrders.confirm(ids, handleCreateOrder)} />
         </DialogBody>
 
         <IntakeDialogFooter

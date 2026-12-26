@@ -9,6 +9,7 @@ import {
   BILLED_LINES_SELECT,
   missingQuantity,
 } from './purchase-billed-goods.helpers.js';
+import { siteDay } from '../common/i18n/vienna-date-time.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -194,9 +195,9 @@ export function toListRowWithPaymentSummary<
   };
 }
 
-/** Calendar day (UTC) as a Date for a `@db.Date` column. */
+/** Calendar day as a Date for a `@db.Date` column; no value means today in the site time zone. */
 export function toPaymentDate(value: string | undefined, now: Date): Date {
-  const day = value ? value.slice(0, 10) : now.toISOString().slice(0, 10);
+  const day = value ? value.slice(0, 10) : siteDay(now);
   return new Date(`${day}T00:00:00.000Z`);
 }
 
@@ -303,7 +304,7 @@ export function resolvePaymentInput(
     );
   }
   // Without a date it is today in the company's time zone, which is always open (AUT-4614).
-  const paidAt = toPaymentDate(dto.paidAt ?? calendarDateInTimeZone(now), now);
+  const paidAt = toPaymentDate(dto.paidAt, now);
   if (Number.isNaN(paidAt.getTime())) {
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,

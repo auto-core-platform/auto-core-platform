@@ -7,7 +7,6 @@ import type { UseFormSetError } from 'react-hook-form'
 import { useCreateCustomer, useUpdateCustomer } from '@/api/customers'
 import type { Customer } from '@/api/types'
 import { toastSuccessWithOpen } from '@/lib/toast-actions'
-import { parseEmailTakenCustomer, type ExistingCustomerRef } from '@/pages/customers/customer-email-taken'
 import { getErrorMessage } from '@/api/api-error'
 import { buildCustomerPayload, markRefusedFields, withoutPaymentTerms } from './customer-submit'
 import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
@@ -35,7 +34,6 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
     const canEditPaymentTerms = useCanEditPaymentTerms()
     const inFlight = useRef(false)
     const [failure, setFailure] = useState<string | null>(null)
-    const [existingCustomer, setExistingCustomer] = useState<ExistingCustomerRef | null>(null)
 
     const duplicates = useCustomerDuplicateGuard<CustomerSubmitMode>()
 
@@ -54,7 +52,6 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
     }
 
     const saveAndFinish = async (payload: Partial<Customer>, mode: CustomerSubmitMode, anyway: boolean) => {
-        setExistingCustomer(null)
         setFailure(null)
         if (anyway || customer) duplicates.clear()
         else if (!(await duplicates.mayCreate(payload, mode))) return
@@ -65,7 +62,6 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
             if (openId) navigate(`/customers/${openId}`)
         } catch (error) {
             // A refused field is marked on the field itself; any other refusal shows one short message in the dialog.
-            setExistingCustomer(parseEmailTakenCustomer(error))
             const marked = markRefusedFields(error, fieldNames, setError, t)
             if (marked === 0) setFailure(getErrorMessage(error, t('dialog.saveFailed')))
         }
@@ -87,7 +83,6 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
     /** Forgets the last refusal, so a reopened dialog starts clean. */
     const reset = () => {
         setFailure(null)
-        setExistingCustomer(null)
         duplicates.clear()
     }
 
@@ -97,7 +92,6 @@ export function useCustomerDialogSubmit({ customer, withOpen, fieldNames, setErr
         reset,
         onSubmit: submitWith('create'),
         onSubmitDefault: withOpen && !customer ? submitWith('open') : submitWith('create'),
-        existingCustomer,
         failure,
         isPending: createMutation.isPending || updateMutation.isPending,
     }

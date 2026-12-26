@@ -53,6 +53,7 @@ describe('CustomFieldsGdprService', () => {
     const prisma = {
       ...linkedRecordMocks(),
       customer: {
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue({
           id: customerId,
           type: 'PRIVATE',

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayNotEmpty,
   IsArray,
@@ -7,6 +7,8 @@ import {
   IsUUID,
   Min,
   ValidateNested,
+  IsBoolean,
+  IsOptional,
 } from 'class-validator';
 
 export class RequisitionPurchaseOrderItemDto {
@@ -37,4 +39,12 @@ export class CreateRequisitionPurchaseOrderDto {
   @ValidateNested({ each: true })
   @Type(() => RequisitionPurchaseOrderItemDto)
   items!: RequisitionPurchaseOrderItemDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherBrands?: boolean;
 }

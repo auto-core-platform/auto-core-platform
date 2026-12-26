@@ -225,6 +225,17 @@ export class CustomFieldsGdprService {
     };
   }
 
+  private async fetchCustomerFieldHistory(
+    tenantId: string,
+    customerId: string,
+  ) {
+    const row = await this.prisma.customer.findFirst({
+      where: { id: customerId, tenant_id: tenantId },
+      select: { field_history: true },
+    });
+    return row?.field_history ?? [];
+  }
+
   /**
    * Generates a GDPR Art. 15 access / export package for a customer, including all
    * stored custom field values (with labels) for the customer and their vehicles,
@@ -426,6 +437,11 @@ export class CustomFieldsGdprService {
       tasks,
       vehicle_roles: vehicleRoles,
       change_history: changeHistory,
+      // AUT-4447: the old values the customer history keeps.
+      previous_values: await this.fetchCustomerFieldHistory(
+        tenantId,
+        customerId,
+      ),
       ...linked.sections,
     };
   }
@@ -554,6 +570,7 @@ export class CustomFieldsGdprService {
             erasure_response_due_at: null,
             erasure_response_completed_at: null,
             custom_fields: {},
+            field_history: Prisma.DbNull,
           }),
         });
 
@@ -596,6 +613,7 @@ export class CustomFieldsGdprService {
           tenantId,
           customerId,
           locked?.email ?? null,
+          existing,
         );
         await anonymizeImportRows(tx, tenantId, customerId);
         await anonymizeVehicleOrderTexts(tx, tenantId, customerId);

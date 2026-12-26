@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { resolveLocalesRoot } from '../common/i18n/locales-root.js';
 import {
   identityMapping,
   ORDER_HEADERS,
@@ -46,6 +49,7 @@ function context(overrides: Partial<OrderPlanContext> = {}): OrderPlanContext {
       ['MAIN', { id: 's-1', is_active: true, timezone: 'Europe/Vienna' }],
     ]),
     liveOrders: new Map(),
+    storedPayers: { parties: new Map(), names: new Map() },
     seenExternalIds: new Map(),
     ...overrides,
   };
@@ -73,6 +77,7 @@ const appointment = (start: string, end = '') => ({
 });
 
 const live = (overrides: Partial<LiveOrder> = {}): LiveOrder => ({
+  id: 'live-1',
   site_id: 's-1',
   order_number: 'WO-1',
   status: 'INTAKE',
@@ -135,6 +140,42 @@ describe('planOpenOrderRow', () => {
       'IMPORT_ORDER_CUSTOMER_MISSING',
       'IMPORT_ORDER_VEHICLE_MISSING',
     ]);
+  });
+
+  it.each([
+    ['de', 'als Kundenauftrag mit Arbeitspositionen'],
+    ['en', 'as a sales order with labor lines'],
+  ])(
+    'WHEN an order names no vehicle THEN the %s text points to the sales order (AUT-4369)',
+    (language, hint) => {
+      const file = join(resolveLocalesRoot(process.cwd()), language, 'errors.json');
+      const { codes } = JSON.parse(readFileSync(file, 'utf8')) as {
+        codes: Record<string, string>;
+      };
+      expect(codes.IMPORT_ORDER_VEHICLE_MISSING).toContain(hint);
+    },
+  );
+
+  it('AUT-4623: names the payer ACP would take when the file names none', () => {
+    const storedPayers = {
+      parties: new Map(),
+      names: new Map([['c-2', 'Beta Leasing GmbH']]),
+    };
+    const customers = new Map([
+      ['C001', customer('c-1', { default_bill_to_customer_id: 'c-2' })],
+      ['C002', customer('c-2')],
+    ]);
+    expect(plan({}, context({ customers, storedPayers })).warnings).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_ORDER_PAYER_INFERRED',
+        params: { payerName: 'Beta Leasing GmbH' },
+      }),
+    ]);
+    const named = plan(
+      { bill_to_external_id: 'C001' },
+      context({ customers, storedPayers }),
+    );
+    expect(named.codes).toEqual([]);
   });
 
   it('reports an incomplete address once when the customer pays', () => {
@@ -250,16 +291,35 @@ describe('planOpenOrderRow', () => {
     ]);
   });
 
-  it('reports the live order that stands against a new one at the same site only', () => {
+  it('takes a second order over and names the open one of the same site only (AUT-4395)', () => {
     const withLive = (order: LiveOrder) =>
       plan({}, context({ liveOrders: new Map([['v-1', [order]]]) }));
     expect(withLive(live())).toMatchObject({
-      action: 'ERROR',
+      action: 'CREATE',
       codes: ['VEHICLE_HAS_ACTIVE_ORDER'],
-      errors: [{ params: { orderNumber: 'WO-1' } }],
+      errors: [],
+      warnings: [{ params: { orderNumber: 'WO-1' } }],
+      normalized: { accepted_order_ids: ['live-1'] },
     });
-    expect(withLive(live({ site_id: 's-2' })).action).toBe('CREATE');
-    expect(withLive(live({ status: 'SCHEDULED' })).action).toBe('CREATE');
+    expect(withLive(live({ site_id: 's-2' })).codes).toEqual([]);
+    expect(withLive(live({ status: 'SCHEDULED' })).codes).toEqual([]);
+  });
+
+  it('warns once for every open order of the vehicle, also one of the file', () => {
+    const ctx = context({
+      liveOrders: new Map([
+        ['v-1', [live(), live({ id: 'live-2', order_number: 'WO-2' })]],
+      ]),
+    });
+    expect(plan({}, ctx).codes).toEqual([
+      'VEHICLE_HAS_ACTIVE_ORDER',
+      'VEHICLE_HAS_ACTIVE_ORDER',
+    ]);
+    const next = plan({ external_id: 'O002' }, ctx, 2);
+    expect(next.codes).toContain('IMPORT_ORDER_SECOND_FOR_VEHICLE');
+    expect(next.normalized).toMatchObject({
+      accepted_order_ids: ['live-1', 'live-2'],
+    });
   });
 
   it('allows appointments of one vehicle on different days, not on the same day', () => {

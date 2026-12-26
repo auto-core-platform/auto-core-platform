@@ -93,7 +93,7 @@ export interface TaskListProps {
   onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
   onExpandedTaskIdChange: (taskId: string | null) => void
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
-  onTaskMechanicNotesChange: (taskId: string, notes: string) => void
+  onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
   isDeletingTask: boolean
@@ -668,7 +668,7 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
   laborContext: LaborResolveContext
   lineItems: TaskLineItem[]
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
-  onTaskMechanicNotesChange: (taskId: string, notes: string) => void
+  onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
 }
 
 function TaskRowDetails({
@@ -686,6 +686,8 @@ function TaskRowDetails({
   actionBinding,
 }: TaskRowDetailsProps) {
   const { t } = useTranslation('workshop')
+  // The notes the open editor started from: a save over newer ones is refused (AUT-4382).
+  const notesEditStart = useRef<string | undefined>(undefined)
   return (
     <div className='space-y-4 border-t px-3 py-4' data-testid={`task-details-${task.id}`}>
       <div className='flex flex-wrap items-center justify-end gap-3'>
@@ -738,7 +740,10 @@ function TaskRowDetails({
           placeholder={t('taskList.mechanicNotesPlaceholder')}
           value={task.mechanicNotes ?? ''}
           readOnly={isLocked}
-          onSave={(notes) => onTaskMechanicNotesChange(task.id, notes)}
+          onEditStart={(notes) => {
+            notesEditStart.current = notes
+          }}
+          onSave={(notes) => onTaskMechanicNotesChange(task.id, notes, notesEditStart.current)}
           emptyText={t('taskList.mechanicNotesEmpty')}
           ariaLabel={t('taskList.mechanicNotesAria')}
         />

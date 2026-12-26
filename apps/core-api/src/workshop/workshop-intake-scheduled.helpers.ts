@@ -5,6 +5,7 @@ import {
   findLiveOrderForVehicle,
   LIVE_ORDER_STATUSES,
   pickClosestScheduledOrder,
+  unconfirmedOrders,
 } from './workshop-intake-query.helpers.js';
 import { parseScheduleInstant } from './workshop-schedule-instant.js';
 import { formatLocalDate } from './workshop-planner.time.js';
@@ -260,11 +261,15 @@ export async function assertNoLiveOrderOnDays(
   siteId: string,
   dto: Pick<
     CreateWorkshopOrderDto,
-    'vehicleId' | 'scheduledStartAt' | 'scheduledEndAt'
+    | 'vehicleId'
+    | 'scheduledStartAt'
+    | 'scheduledEndAt'
+    | 'confirmedOpenOrderIds'
   >,
 ): Promise<void> {
   const orders = await tx.workshopOrder.findMany({
     where: {
+      ...unconfirmedOrders(dto.confirmedOpenOrderIds ?? []),
       tenant_id: tenantId,
       site_id: siteId,
       vehicle_id: dto.vehicleId,

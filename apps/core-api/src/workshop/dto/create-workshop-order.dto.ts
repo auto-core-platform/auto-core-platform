@@ -1,6 +1,8 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { BringTimeFieldsDto } from './bring-time.fields.js';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsString,
   IsNotEmpty,
@@ -60,7 +62,7 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
     nullable: true,
     type: String,
     description:
-      'Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.',
+      'Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.',
   })
   @IsOptional()
   @IsUUID()
@@ -214,6 +216,18 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsBoolean()
   createSeparate?: boolean;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  confirmedOpenOrderIds?: string[];
 
   @AllowPastStartField()
   allowPastStart?: boolean;

@@ -141,6 +141,8 @@ export type ImportJobTotals = {
   skip: number;
   error: number;
   flagged_jumps?: number;
+  /** Customer rows whose e-mail another customer uses too (AUT-4311). */
+  shared_email?: number;
   price_below_cost?: number;
   price_no_markup?: number;
   /** Supplier price list dry run: updated rows that change only the supplier's article. */

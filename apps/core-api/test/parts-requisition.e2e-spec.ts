@@ -363,8 +363,9 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       return response.body;
     };
 
+    // AUT-4351: the fixture vendor has no brands, so it carries every brand (101 branded + 1).
     const unfiltered = await list({ requiredBrandIds: String(brandId) });
-    expect(unfiltered.meta.total).toBe(101);
+    expect(unfiltered.meta.total).toBe(102);
     expect(unfiltered.data).toHaveLength(20);
     const found = await list({
       requiredBrandIds: String(brandId),
@@ -374,7 +375,9 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       'Supplier 101',
     ]);
     const none = await list({ requiredBrandIds: `${brandId},2147483000` });
-    expect(none.meta.total).toBe(0);
+    expect(none.data.map((row: { name: string }) => row.name)).toEqual([
+      'parts-reservation vendor',
+    ]);
   });
 
   it('counts only open lines of the own tenant and active site for the menu number (AUT-2783)', async () => {
@@ -1012,6 +1015,64 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(JSON.stringify(picked.body)).not.toContain(
         'WORKSHOP_PICK_QUANTITY_EXCEEDS_LINE',
       );
+    });
+
+    it('orders any brand from a supplier without brands, warns for another brand and books it once confirmed (AUT-4351)', async () => {
+      const { prisma, tenant, catalogItemId, vendorId, lineId } = fixture;
+      const brand = (name: string) =>
+        prisma.brand.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            name,
+            normalized_name: name.toLowerCase(),
+          },
+        });
+      const partBrand = await brand(`Part-${Date.now()}`);
+      const otherBrand = await brand(`Other-${Date.now()}`);
+      const part = await prisma.catalogItem.update({
+        where: { id: catalogItemId },
+        data: { brand_id: partBrand.id },
+      });
+      const order = (confirmOtherBrands?: boolean) =>
+        request(app.getHttpServer())
+          .post('/api/parts-requisitions/order')
+          .set('Authorization', `Bearer ${fixture.authToken}`)
+          .send({
+            vendorId,
+            confirmOtherBrands,
+            items: [
+              { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
+            ],
+          });
+      const assign = (supportedBrandId: number) =>
+        prisma.vendor.update({
+          where: { id: vendorId },
+          data: { supportedBrands: { set: [{ id: supportedBrandId }] } },
+        });
+
+      await assign(otherBrand.id);
+      const refused = await order();
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        code: 'VENDOR_BRAND_NOT_SUPPORTED',
+        brandName: partBrand.name,
+        itemNo: part.sku,
+      });
+      expect(await prisma.purchaseOrder.count()).toBe(0);
+      expect((await order(true)).status).toBe(201);
+
+      // A matching brand and a supplier without brands order without any confirmation.
+      for (const supportedBrands of [[{ id: partBrand.id }], []]) {
+        await prisma.vendor.update({
+          where: { id: vendorId },
+          data: { supportedBrands: { set: supportedBrands } },
+        });
+        const direct = await request(app.getHttpServer())
+          .post('/api/purchase-orders')
+          .set('Authorization', `Bearer ${fixture.authToken}`)
+          .send({ vendorId, items: [{ catalogItemId, quantity: 1 }] });
+        expect(direct.status).toBe(201);
+      }
     });
 
     it('orders lines of two vehicle makes on one purchase order, one sheet per make (AUT-2781)', async () => {

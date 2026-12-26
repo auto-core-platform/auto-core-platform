@@ -20,4 +20,14 @@ describe('purchase order delivery day', () => {
     expect(isPurchaseOrderOverdue({ status: 'SENT', expected_delivery_date: null }, NOW)).toBe(false)
     expect(deliveryDayOf({ expected_delivery_date: null })).toBe('')
   })
+
+  it.each([
+    ['winter, first of the month', '2026-01-31T23:30:00.000Z', '2026-01-31', '2026-02-01'],
+    ['summer, first of the month', '2026-06-30T22:30:00.000Z', '2026-06-30', '2026-07-01'],
+  ])('WHEN it is 00:30 in %s THEN yesterday is overdue and today is not (AUT-4469)', (_name, at, yesterday, today) => {
+    const overdue = (day: string) =>
+      isPurchaseOrderOverdue({ status: 'SENT', expected_delivery_date: `${day}T00:00:00.000Z` }, new Date(at))
+    expect(overdue(yesterday)).toBe(true)
+    expect(overdue(today)).toBe(false)
+  })
 })

@@ -278,32 +278,31 @@ function matchConflict(
   });
 }
 
-/** An email owner with the same name is reused; another name needs an explicit choice (AUT-1943). */
+/** The one email holder with the same name is reused; anything else needs an explicit choice (AUT-1943, AUT-4311). */
 async function resolveEmailOwner(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
   dto: RegisterIntakeDto,
-): Promise<{ existingId?: string; email: string | undefined }> {
-  if (!dto.email) {
-    return { email: dto.email };
+): Promise<string | undefined> {
+  if (!dto.email || dto.createNewCustomer) {
+    return undefined;
   }
-  const owner = await prisma.customer.findFirst({
+  const holders = await prisma.customer.findMany({
     where: {
       tenant_id: tenantId,
       email: { equals: dto.email, mode: 'insensitive' },
     },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  if (!owner) {
-    return { email: dto.email };
+  const sameName = holders.filter((holder) => isSameCustomerName(holder, dto));
+  if (sameName.length === 1) {
+    return sameName[0].id;
   }
-  if (dto.createNewCustomer) {
-    // The email is unique per tenant: the new customer is created without it.
-    return { email: undefined };
+  const offered = sameName[0] ?? holders[0];
+  if (offered) {
+    throw matchConflict(offered, true);
   }
-  if (isSameCustomerName(owner, dto)) {
-    return { existingId: owner.id, email: dto.email };
-  }
-  throw matchConflict(owner, true);
+  return undefined;
 }
 
 export async function computeCustomerId(
@@ -321,11 +320,11 @@ export async function computeCustomerId(
     return dto.customerId;
   }
 
-  const emailStep = await resolveEmailOwner(prisma, tenantId, dto);
-  if (emailStep.existingId) {
-    return emailStep.existingId;
+  const emailOwnerId = await resolveEmailOwner(prisma, tenantId, dto);
+  if (emailOwnerId) {
+    return emailOwnerId;
   }
-  const email = emailStep.email;
+  const email = dto.email;
 
   if (!dto.createNewCustomer) {
     const match = await findIntakeCustomerMatch(prisma, tenantId, dto);

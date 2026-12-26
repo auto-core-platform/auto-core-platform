@@ -32,7 +32,7 @@ export function OrderFieldConflictDialog({ conflict, onResolve }: Props) {
 
 function ConflictContent({ conflict, onResolve }: { conflict: OrderFieldConflict; onResolve: Props['onResolve'] }) {
   const { t } = useTranslation('workshop')
-  const isText = conflict.field === 'notes' || conflict.field === 'reportedIssue'
+  const isText = conflict.field !== 'priority' && conflict.field !== 'pickupPromisedAt'
   const shown = (value: string | null) => {
     if (conflict.field === 'priority') return t(`taskList.priority.${(value ?? 'NORMAL') as Priority}`)
     if (conflict.field === 'pickupPromisedAt') return value ? formatDateTime(value) : t('orderHeader.notSet')

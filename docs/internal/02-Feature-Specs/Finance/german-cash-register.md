@@ -3,7 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
-status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), no payment yet"
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), no payment yet"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -13,7 +13,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; only slice 1 is implemented.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; only slice 1 and the slice 2 adapter are implemented.
 
 ## User Stories
 
@@ -107,6 +107,12 @@ Contract: [SIGN DE 2.2.3](https://workspace.fiskaly.com/specs/sign-de-v2.json), 
 - If the end call is rejected (4xx) or answers with the wrong environment, the movement becomes `UNSIGNED_TSE_FAILURE` with the error text, and an admin is alerted.
 - A `TEST` register works only in a non-production ACP environment or in a tenant marked as test tenant. Elsewhere a payment on it is refused: `422 FISCAL_REGISTER_NOT_LIVE`.
 - ACP warns an owner when the certificate of a TSS ends within 90 days or is no longer valid.
+
+Implemented (AUT-4492), server only and without a screen: the port `GermanTseProvider` and the adapter in `apps/core-api/src/cash-register/germany/`. Not yet checked against the real test environment (AUT-4494).
+
+- Switches: `FISKALY_SIGN_DE_ENABLED=true` for any call, and additionally `FISKALY_SIGN_DE_LIVE_ENABLED=true` for a `LIVE` register. Both are off by default.
+- API key and secret come from `FISKALY_CREDENTIALS_JSON` by the register's secret ref. The caller passes the admin PIN and must store the PUK that the setup hands out, both as secrets.
+- The caller chooses and stores every id before the first call.
 
 | Business case | `receipt_type` | VAT field of the TSE | VAT key of the export | Payment kind |
 |---|---|---|---|---|

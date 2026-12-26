@@ -1,3 +1,4 @@
+import { findOtherEmailHolders } from '../customer-shared-email.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { legacyAccessOfRole } from '../../permissions/permission-resolver.js';
@@ -64,10 +65,17 @@ export class CustomerActivityService {
     }
 
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const context = this.buildFetchContext(
+    // A shared address also received other customers' mails (AUT-4311).
+    const others = await findOtherEmailHolders(
+      this.prisma,
       tenantId,
       customer.id,
       customer.email,
+    );
+    const context = this.buildFetchContext(
+      tenantId,
+      customer.id,
+      others.length > 0 ? null : customer.email,
       authorizedSiteIds,
     );
 

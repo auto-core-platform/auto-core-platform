@@ -17,6 +17,7 @@ import {
   REVERSAL_ORDER_INCLUDE,
 } from './purchase-receipt-reversal.plan.js';
 import { loadReversalStockState } from './purchase-receipt-reversal.queries.js';
+import { siteDayDate } from '../common/i18n/vienna-date-time.js';
 
 /** The paper delivery a goods receipt belongs to; all fields optional (date defaults to today, UTC). */
 export interface ReceiptDocumentInput {
@@ -52,10 +53,7 @@ export function toReceivedOnDate(receivedOn: string | undefined): Date {
   if (receivedOn) {
     return new Date(`${receivedOn}T00:00:00.000Z`);
   }
-  const now = new Date();
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
+  return siteDayDate(new Date());
 }
 
 /** A receipt needs lines and a delivery day no later than tomorrow in Vienna (one day of time zone slack). */

@@ -54,6 +54,18 @@ export class WorkshopBillToCustomerDto extends WorkshopCustomerSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   block_reason?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  address_street?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  address_zip?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  address_city?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  vat_id?: string | null;
 }
 
 export class WorkshopVehicleSummaryDto {

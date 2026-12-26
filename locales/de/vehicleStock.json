@@ -455,7 +455,9 @@
       "monthsError": "Bitte eine Dauer zwischen 1 und 120 Monaten angeben.",
       "terms": "Garantiebedingungen",
       "repairsNote": "Verlängerungen durch Reparaturen werden nicht erfasst.",
-      "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen"
+      "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen",
+      "consumerOnly": "Eine Verkürzung setzt einen Verbraucherkauf voraus.",
+      "usedOnly": "Die Verkürzung ist nur bei einem gebrauchten Fahrzeug möglich."
     },
     "preview": {
       "costBasis": "Kostenbasis",
@@ -477,6 +479,10 @@
       "hintSaveFirst": "Speichern Sie den Verkauf zuerst.",
       "hintSaveFirstAria": "Hinweis zur Inzahlungnahme",
       "allowanceLabel": "Anrechnung (EUR)",
+      "actualValueLabel": "Tatsächlicher Wert (EUR)",
+      "actualValueHintAria": "Hinweis zum tatsächlichen Wert",
+      "actualValueHint": "Nur ändern, wenn der Gebrauchte weniger wert ist als die Anrechnung. Der Kunde zahlt gleich viel; die Differenz-USt rechnet mit diesem Wert.",
+      "actualValueInvalid": "Tatsächlicher Wert: mehr als 0, höchstens die Anrechnung.",
       "vin": "FIN",
       "make": "Marke",
       "model": "Modell",
@@ -581,6 +587,20 @@
         "driver": "Fahrer fehlt",
         "sameParty": "Fahrer und Gesellschaft sind gleich"
       }
+    },
+    "contract": {
+      "title": "Kaufvertrag",
+      "knownDefects": "Bekannte Mängel",
+      "shorteningReason": "Anlass oder Gegenleistung",
+      "warrantyExcluded": "Gewährleistung ausgeschlossen",
+      "euNoticeShown": "EU-Mitteilung zur Gewährleistung gezeigt",
+      "euNoticeHint": "Die EU-einheitliche Mitteilung zur Gewährleistung muss vor Vertragsabschluss gezeigt werden. Legen Sie den amtlichen Text unverändert bei.",
+      "euNoticeHintAria": "Hinweis zur EU-Mitteilung",
+      "previousOwners": "Anzahl Vorbesitzer",
+      "handoverItems": "Unterlagen und Schlüssel",
+      "paymentMethod": "Zahlungsart",
+      "paymentTerms": "Abweichende Zahlungsfrist",
+      "oralPromises": "Mündliche Zusagen"
     }
   },
   "reports": {
@@ -1461,6 +1481,7 @@
     },
     "blocked": {
       "carSold": "Der Inzahlungnahmewagen ist schon verkauft. Differenz von Hand verrechnen: dem Kunden berechnen und in der Buchhaltung korrigieren.",
+      "inMarginVat": "Die Differenz-USt der Rechnung hängt an diesem Wert. Zum Ändern Rechnung gutschreiben und Verkauf zurücknehmen.",
       "notChangeable": "Der Wert kann hier nicht mehr geändert werden."
     }
   }

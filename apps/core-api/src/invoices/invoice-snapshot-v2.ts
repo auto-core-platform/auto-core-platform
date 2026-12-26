@@ -1,4 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import type { DeductedDownPayment } from './down-payment-settlement.js';
 import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import {
   CustomerType,
@@ -16,6 +17,10 @@ import {
   payerReferenceSnapshot,
   type InvoicePayerReference,
 } from './invoice-payer-reference.helpers.js';
+import type {
+  InvoiceDocumentReferences,
+  InvoiceLineReferences,
+} from './invoice-document-references.helpers.js';
 import type { ResolvedAccountingAllocation } from '../finance/accounting-profile/accounting-profile.types.js';
 import { assertMarginSchemeSellerCountrySupported } from './margin-scheme-legal-notes.js';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
@@ -152,6 +157,9 @@ export type InvoiceSnapshotV2Item = {
   gross: string;
   revenue_group_name: string | null;
   accounting_allocation: ResolvedAccountingAllocation;
+  /** AUT-4423: absent without a value and on older snapshots. */
+  unit?: string;
+  part_number?: string;
 };
 
 export type InvoiceSnapshotV2TaxBucket = {
@@ -165,6 +173,8 @@ export type InvoiceSnapshotV2Margin = {
   cost_basis: string;
   /** Einkaufspreis the margin VAT deducts (`vehicle-margin-v2`); absent on v1 documents. */
   purchase_price?: string;
+  /** AUT-4240: AT swap, the part of `total_gross` that is not consideration. */
+  trade_in_excess?: string;
   margin_tax: string;
   tax_rate: string;
   calculation_profile: string;
@@ -214,6 +224,10 @@ export type InvoiceSnapshotV2 = {
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
   /** AUT-4588: order number and approval of the payer; absent without any. */
   payer_reference?: InvoicePayerReference;
+  /** AUT-4423: absent without a value and on older snapshots. */
+  order_number?: string;
+  mileage?: number;
+  first_registration_date?: string;
   date: string;
   due_date: string;
   supply_date_from: string;
@@ -233,6 +247,10 @@ export type InvoiceSnapshotV2 = {
   in_kind_offset?: { description: string; amount: string };
   /** AUT-4444: deposit already received; lowers the amount to pay, not `total_gross`. */
   deposit_paid?: { amount: string; received_on: string };
+  /** AUT-3338: the document is a down payment invoice. */
+  down_payment?: true;
+  /** AUT-3338: down payments deducted by negative lines. */
+  down_payments?: DeductedDownPayment[];
   branding?: InvoiceSnapshotV2Branding;
   /** AUT-4295: the frozen serialization inputs of a structured invoice; absent otherwise. */
   e_invoice?: {
@@ -259,10 +277,12 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   taxReason?: string | null;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
+  references?: InvoiceLineReferences;
 };
 
 type BuildInvoiceSnapshotV2Input = {
   payerReference?: InvoicePayerReference | null;
+  documentReferences?: InvoiceDocumentReferences;
   invoice: Invoice & {
     items: InvoiceItem[];
     customer: Customer;
@@ -275,6 +295,8 @@ type BuildInvoiceSnapshotV2Input = {
   margin?: InvoiceSnapshotV2Margin;
   inKindOffset?: { description: string; amount: Prisma.Decimal };
   depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
+  downPaymentDocument?: boolean;
+  downPayments?: DeductedDownPayment[];
   branding?: InvoiceSnapshotV2Branding;
   orderingCustomer?: Customer | null;
   committedAt?: Date;
@@ -337,6 +359,8 @@ export type InvoiceBilledLineInput = {
   lineDiscountValue: Prisma.Decimal | null;
   /** AUT-4545: agreed gross discount of a vehicle sale line; the rounding takes it instead of the net one. */
   lineDiscountGross?: Prisma.Decimal | null;
+  /** AUT-3338: a down payment deduction is not discounted. */
+  discountExempt?: boolean;
 };
 
 export type InvoiceBilledLineAmounts = {
@@ -390,6 +414,13 @@ function computeGrossPriceRounding(
   );
 }
 
+/** AUT-3338: the lines of an issued snapshot that deduct a down payment. */
+export function downPaymentLineIds(snapshot: unknown): Set<string> {
+  const lines = (snapshot as { down_payments?: { line_id: string }[] } | null)
+    ?.down_payments;
+  return new Set(lines?.map((line) => line.line_id));
+}
+
 /** Per-line net, half-up tax, and gross using the same rules as `buildInvoiceSnapshotV2`. */
 export function computeStandardInvoiceBilledLineAmounts(
   lines: readonly InvoiceBilledLineInput[],
@@ -405,6 +436,7 @@ export function computeStandardInvoiceBilledLineAmounts(
       taxRate: line.taxRate,
       lineDiscountType: line.lineDiscountType,
       lineDiscountValue: line.lineDiscountValue,
+      discountExempt: line.discountExempt,
       revenueGroupName: null,
       accountingAllocation: {
         profileCode: null,
@@ -500,16 +532,22 @@ function allocateGlobalDiscount(
   globalDiscountType: DiscountType | null,
   globalDiscountValue: Prisma.Decimal | null,
 ): Map<string, Prisma.Decimal> {
-  const preDiscount = lines.map((line) => ({
-    id: line.id,
-    amount: lineNetBeforeGlobalDiscount(line),
-  }));
+  // AUT-3338: a down payment deduction is money already paid, so the invoice discount leaves it alone.
+  const exempt = lines.filter((line) => line.discountExempt);
+  const preDiscount = lines
+    .filter((line) => !line.discountExempt)
+    .map((line) => ({
+      id: line.id,
+      amount: lineNetBeforeGlobalDiscount(line),
+    }));
   const subtotal = preDiscount.reduce(
     (sum, line) => sum.add(line.amount),
     new Prisma.Decimal(0),
   );
 
-  const allocations = new Map<string, Prisma.Decimal>();
+  const allocations = new Map<string, Prisma.Decimal>(
+    exempt.map((line) => [line.id, lineNetBeforeGlobalDiscount(line)]),
+  );
   if (!globalDiscountType || globalDiscountValue === null || subtotal.lte(0)) {
     for (const line of preDiscount) {
       allocations.set(line.id, line.amount);
@@ -738,6 +776,18 @@ function buildDepositPaidSnapshot(
     : {};
 }
 
+function buildDownPaymentSnapshot(
+  input: Pick<
+    BuildInvoiceSnapshotV2Input,
+    'downPaymentDocument' | 'downPayments'
+  >,
+): Pick<InvoiceSnapshotV2, 'down_payment' | 'down_payments'> {
+  return {
+    ...(input.downPaymentDocument ? { down_payment: true as const } : {}),
+    ...(input.downPayments ? { down_payments: input.downPayments } : {}),
+  };
+}
+
 export function buildInvoiceSnapshotV2(
   input: BuildInvoiceSnapshotV2Input,
 ): InvoiceSnapshotV2 {
@@ -755,8 +805,12 @@ export function buildInvoiceSnapshotV2(
     assertMarginSchemeSellerCountrySupported(seller.country_iso);
   }
   const committedAt = input.committedAt ?? new Date();
+  const deductions = new Set(input.downPayments?.map((part) => part.line_id));
   const netByLine = allocateGlobalDiscount(
-    lineAllocations,
+    lineAllocations.map((line) => ({
+      ...line,
+      discountExempt: deductions.has(line.id),
+    })),
     invoice.global_discount_type,
     invoice.global_discount_value,
   );
@@ -787,6 +841,7 @@ export function buildInvoiceSnapshotV2(
         gross: moneyString(gross),
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
+        ...line.references,
       };
     },
   );
@@ -825,6 +880,7 @@ export function buildInvoiceSnapshotV2(
       : null,
     ...buildOrderingCustomerSnapshot(input.orderingCustomer),
     ...payerReferenceSnapshot(input.payerReference),
+    ...input.documentReferences,
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),
     supply_date_from: calendarDateInTimeZone(supplyFrom, timeZone),
@@ -842,6 +898,7 @@ export function buildInvoiceSnapshotV2(
     ...(margin ? { margin } : {}),
     ...buildInKindOffsetSnapshot(input.inKindOffset),
     ...buildDepositPaidSnapshot(input.depositPaid),
+    ...buildDownPaymentSnapshot(input),
     notes: invoice.notes ?? null,
     tax_mode: invoice.tax_mode,
     snapshot_created_at: committedAt.toISOString(),

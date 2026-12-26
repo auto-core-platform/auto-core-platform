@@ -20,7 +20,13 @@ import {
 import {
   KaufvertragPdfSnapshotService,
   resolveCachedArchive,
+  standingLegacyArchive,
+  type LoadedSale,
 } from './kaufvertrag-pdf.snapshot.service.js';
+import {
+  KAUFVERTRAG_TEMPLATE_VERSION,
+  KAUFVERTRAG_TEMPLATE_VERSION_V1,
+} from './kaufvertrag-snapshot.js';
 
 export type KaufvertragPdfRequestGenerationResponse = {
   mode: 'cached' | 'enqueued' | 'generated';
@@ -73,6 +79,11 @@ export class VehicleSaleKaufvertragPdfService {
       authorizedSiteIds,
     );
 
+    const legacy = standingLegacyArchive(sale);
+    if (legacy) {
+      const { bucket, key, generatedAt } = legacy;
+      return { mode: 'cached', saleId, bucket, key, generatedAt };
+    }
     const prepared = await this.snapshots.prepareSnapshot(sale, tenantId, {
       lockLogo: false,
     });
@@ -119,6 +130,12 @@ export class VehicleSaleKaufvertragPdfService {
         await this.assertKaufvertragCapability(saleId);
         const tenantId = await this.tenantContext.getTenantId();
         const sale = await this.snapshots.findSaleForTenant(saleId, tenantId);
+
+        const legacy = standingLegacyArchive(sale);
+        if (legacy) {
+          const { bucket, key, generatedAt } = legacy;
+          return { saleId, bucket, key, generatedAt };
+        }
 
         try {
           const prepared = await this.snapshots.prepareSnapshot(
@@ -180,20 +197,17 @@ export class VehicleSaleKaufvertragPdfService {
       throw new NotFoundException('Kaufvertrag PDF is not generated yet');
     }
 
-    // Changed facts leave the previous archive pointer in place until the next
-    // generation writes a new one. Serve only the archive that matches the
-    // current facts, so a download never disagrees with the tracker.
-    const current = await this.snapshots.prepareSnapshot(sale, tenantId, {
-      lockLogo: false,
-    });
-    if (current.snapshotSha256 !== snapshotSha256) {
-      throw new NotFoundException('Kaufvertrag PDF is not generated yet');
-    }
+    const templateVersion = await this.assertArchiveCurrent(
+      sale,
+      tenantId,
+      snapshotSha256,
+    );
 
     const archive = await this.archives.readArchive({
       tenantId,
       saleId: sale.id,
       snapshotSha256,
+      templateVersion,
       pointer: { bucket, key, generation, sha256 },
     });
 
@@ -203,6 +217,26 @@ export class VehicleSaleKaufvertragPdfService {
       contentLength: archive.body.length,
       stream: Readable.from(archive.body),
     };
+  }
+
+  /**
+   * Changed facts leave the previous archive pointer in place until the next generation writes a
+   * new one. Serve only the archive that matches the current facts, so a download never disagrees
+   * with the tracker. Returns the template the archive was made with.
+   */
+  private async assertArchiveCurrent(
+    sale: LoadedSale,
+    tenantId: string,
+    snapshotSha256: string,
+  ) {
+    if (standingLegacyArchive(sale)) return KAUFVERTRAG_TEMPLATE_VERSION_V1;
+    const current = await this.snapshots.prepareSnapshot(sale, tenantId, {
+      lockLogo: false,
+    });
+    if (current.snapshotSha256 !== snapshotSha256) {
+      throw new NotFoundException('Kaufvertrag PDF is not generated yet');
+    }
+    return KAUFVERTRAG_TEMPLATE_VERSION;
   }
 
   private async assertKaufvertragCapability(saleId: string): Promise<void> {

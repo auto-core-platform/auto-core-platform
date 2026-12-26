@@ -123,6 +123,36 @@ describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
     expect((await stored(order.id)).reported_issue).toBe(theirs);
   });
 
+  it.each([
+    ['internal notes', 'notes', 'expectedNotes', 'notes'],
+    [
+      'reported issue',
+      'reportedIssue',
+      'expectedReportedIssue',
+      'reported_issue',
+    ],
+  ] as const)(
+    'refuses the second of two %s saves from the same starting text (AUT-4462)',
+    async (_name, field, expectedField, column) => {
+      const order = await createIntakeOrder();
+      const start = 'Kunde wartet';
+      await patch(order.id, { [field]: start }).expect(200);
+      const first = `${start}. Teile bestellt`;
+      await patch(order.id, {
+        [field]: first,
+        [expectedField]: start,
+      }).expect(200);
+
+      const res = await patch(order.id, {
+        [field]: `${start}. Rückruf bis 16 Uhr`,
+        [expectedField]: start,
+      }).expect(409);
+
+      expect(res.body.code).toBe('WORKSHOP_ORDER_FIELD_STALE');
+      expect((await stored(order.id))[column]).toBe(first);
+    },
+  );
+
   it('lets edits of different fields pass each other', async () => {
     const order = await createIntakeOrder();
     await patch(order.id, {

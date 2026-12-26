@@ -1,4 +1,9 @@
 {
+  "IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT": {
+    "en": "Several invoices have this number. The number is kept without a link.",
+    "de": "Mehrere Rechnungen haben diese Nummer. Die Nummer wird ohne Verknüpfung gespeichert.",
+    "public": true
+  },
   "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
     "en": "Unclear number format: “{{value}}” in column “{{column}}”. Choose how it is meant.",
     "de": "Zahlenformat unklar: „{{value}}“ in Spalte „{{column}}“. Bitte wählen Sie die Bedeutung.",
@@ -190,6 +195,11 @@
     "de": "Der Arbeitscode kommt in der Datei mehrfach vor. Bitte verwenden Sie jeden Arbeitscode nur einmal.",
     "public": true,
     "note": "Labor operation import validation and conflict gates. AUT-2261: was public only by a prefix rule and never allowlisted, so clients saw HTTP_<status>."
+  },
+  "IMPORT_CUSTOMER_MATCH_AMBIGUOUS": {
+    "en": "Email and name fit more than one customer or row. Merge duplicate customers (or change one email), then import the file again.",
+    "de": "E-Mail und Name passen zu mehreren Kunden oder Zeilen. Doppelte Kunden zusammenführen (oder eine E-Mail ändern) und die Datei erneut importieren.",
+    "public": true
   },
   "IMPORT_DUPLICATE_EMAIL_IN_FILE": {
     "en": "The email address appears more than once in the file. Check the affected customer rows.",
@@ -683,6 +693,11 @@
   "IMPORT_UNKNOWN_BRAND": {
     "en": "The brand was not found. Check the spelling or create the brand first.",
     "de": "Die Marke wurde nicht gefunden. Bitte prüfen Sie die Schreibweise oder legen Sie die Marke zuerst an.",
+    "public": true
+  },
+  "IMPORT_UNKNOWN_CORRECTED_DOCUMENT": {
+    "en": "The corrected invoice was not found. The number is kept without a link.",
+    "de": "Die korrigierte Rechnung wurde nicht gefunden. Die Nummer wird ohne Verknüpfung gespeichert.",
     "public": true
   },
   "IMPORT_UNKNOWN_CUSTOMER": {

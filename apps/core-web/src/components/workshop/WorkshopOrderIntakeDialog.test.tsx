@@ -18,6 +18,10 @@ const mockNavigate = vi.fn()
 vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ IntakePaymentHint: () => null }))
 const company = vi.hoisted(() => ({ countryIso: 'AT' }))
 vi.mock('@/api/workshop')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => ({
@@ -97,6 +101,8 @@ function scheduledOrder(offsetMs: number) {
 describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
+    vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: vi.fn() } as never)
     vi.mocked(workshopApi.useRegistrationIntakeOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
 
     ;(workshopApi.useWorkshopSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
@@ -170,6 +176,33 @@ describe('WorkshopOrderIntakeDialog', () => {
 
   afterEach(() => {
     cleanup()
+  })
+
+  it('names the stored payer at reception, sends the pick and saves it on the car on request (AUT-4623)', async () => {
+    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({
+      isError: false,
+      data: {
+        proposed_customer_id: 'leasing',
+        source: 'VEHICLE',
+        vehicle_payer: { customer_id: 'leasing', name: 'Leasing GmbH', missing_fields: [], role: 'LEASING' },
+        customer_default: null,
+        expired: null,
+      },
+    } as never)
+    const setPayer = vi.fn().mockResolvedValue({})
+    vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: setPayer } as never)
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+
+    expect(screen.getByTestId('order-payer-current')).toHaveTextContent('Leasing GmbH')
+    fireEvent.click(screen.getByRole('radio', { name: deWorkshop.payer.customerPays }))
+    fireEvent.click(screen.getByRole('checkbox', { name: deWorkshop.payer.forFuture }))
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ billToCustomerId: null })))
+    await waitFor(() => expect(setPayer).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', customerId: 'customer-1' }))
   })
 
   it('shows the last reading and submits an odometer with a thousands separator (AUT-1960)', async () => {
@@ -611,6 +644,36 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: openWo20260007 }))
     expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-live')
+  })
+
+  it('creates a second order only after the warning is confirmed, naming the open order (AUT-4395)', async () => {
+    const refusal = (orderId: string, orderNumber: string) =>
+      Object.assign(new Error(`Vehicle already has active order ${orderNumber}`), {
+        status: 409,
+        data: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId, orderNumber },
+      })
+    const mutateAsync = vi.fn()
+      .mockRejectedValueOnce(refusal('order-live', 'WO-2026-0007'))
+      .mockRejectedValueOnce(refusal('order-other', 'WO-2026-0008'))
+      .mockResolvedValue({ id: 'order-new' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    expect(await screen.findByText(oi.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0007'))).toBeInTheDocument()
+    expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('confirmedOpenOrderIds')
+
+    fireEvent.click(screen.getByRole('button', { name: oi.createSecondOrder }))
+    // Another open order gets its own warning; the first confirmation stays.
+    expect(await screen.findByText(oi.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0008'))).toBeInTheDocument()
+    expect(mutateAsync.mock.calls[1][0]).toMatchObject({ confirmedOpenOrderIds: ['order-live'] })
+
+    fireEvent.click(screen.getByRole('button', { name: oi.createSecondOrder }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-new'))
+    expect(mutateAsync.mock.calls[2][0]).toMatchObject({ confirmedOpenOrderIds: ['order-live', 'order-other'] })
   })
 
   it('keeps the list-mode dialog open and shows the live order when the create hits a 409', async () => {
@@ -1056,6 +1119,24 @@ describe('WorkshopOrderIntakeDialog', () => {
       await waitFor(() =>
         expect(toast.success).toHaveBeenCalledWith(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001')),
       )
+    })
+
+    it('WHEN the take-over is refused for an open order THEN only the link is offered, no second order (AUT-4395)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create().mockRejectedValue(
+        Object.assign(new Error('Vehicle already has active order WO-2026-0001'), {
+          status: 409,
+          data: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'wo-1', orderNumber: 'WO-2026-0001' },
+        }),
+      )
+      pickVehicle()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
+
+      const alert = await screen.findByTestId('intake-conflict')
+      expect(within(alert).getByRole('button', { name: oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0001') })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: oi.createSecondOrder })).not.toBeInTheDocument()
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
     })
 
     it('sends createSeparate for a new order', async () => {

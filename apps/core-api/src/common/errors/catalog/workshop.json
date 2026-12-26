@@ -541,6 +541,11 @@
     "de": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
     "public": true
   },
+  "WORKSHOP_TASK_NOTES_STALE": {
+    "en": "Notes changed in the meantime. Check both versions.",
+    "de": "Notizen inzwischen geändert. Beide Fassungen prüfen.",
+    "public": true
+  },
   "WORKSHOP_ORDER_FIELD_STALE": {
     "en": "Changed in the meantime. Check both versions.",
     "de": "Inzwischen geändert. Beide Fassungen prüfen.",

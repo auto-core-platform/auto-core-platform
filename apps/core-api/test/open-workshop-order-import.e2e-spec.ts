@@ -49,6 +49,7 @@ describe('Open workshop order import (e2e)', () => {
     entityId,
     loadOrder,
     getOrder,
+    customerId,
     seedStock,
   } = setupOpenOrderImportSuite('aut631-open-orders');
 
@@ -140,6 +141,83 @@ describe('Open workshop order import (e2e)', () => {
       { source_system: SOURCE, external_id: 'OLD-W01' },
     ]);
     expect(await orders.audits(header.job.id)).toHaveLength(1);
+  });
+
+  it('AUT-4623: WHEN the file names no payer THEN the imported order takes the payer stored on the car', async () => {
+    const customerId = (await customers.mappings())[1].entity_id;
+    const vehicleId = (await vehicles.mappings())[0].entity_id;
+    await suite.prisma.vehicleParty.create({
+      data: {
+        ...tenant(),
+        vehicle_id: vehicleId,
+        customer_id: customerId,
+        role: 'BILL_TO',
+      },
+    });
+
+    await run(orders, [orderCells()]);
+
+    expect(await loadOrder('O001')).toMatchObject({
+      bill_to_customer_id: customerId,
+    });
+  });
+
+  it('AUT-4623: WHEN the preview names the payer ACP would take THEN naming the ordering customer lets the three files in', async () => {
+    const [alpha, beta] = [await customerId('C001'), await customerId('C002')];
+    // Alpha has a default payer; the second car is leased to Alpha.
+    await suite.prisma.customer.update({
+      where: { id: alpha },
+      data: { default_bill_to_customer_id: beta },
+    });
+    await suite.prisma.vehicleParty.create({
+      data: {
+        ...tenant(),
+        vehicle_id: (await vehicles.mappings())[1].entity_id,
+        customer_id: alpha,
+        role: 'LEASING',
+      },
+    });
+    const second = {
+      external_id: 'O002',
+      original_order_no: 'OLD-W02',
+      customer_external_id: 'C002',
+      vehicle_external_id: 'V002',
+    };
+
+    const unnamed = await orders.dryRun([orderCells(), orderCells(second)]);
+    const planned = await orders.rowsOf(unnamed.id);
+    expect(
+      planned.map((row) =>
+        row.warnings.map((issue) => [issue.code, issue.params]),
+      ),
+    ).toEqual([
+      [['IMPORT_ORDER_PAYER_INFERRED', { payerName: 'Beta Leasing GmbH' }]],
+      [['IMPORT_ORDER_PAYER_INFERRED', { payerName: 'Alpha GmbH' }]],
+    ]);
+
+    await run(orders, [
+      orderCells({ bill_to_external_id: 'C001' }),
+      orderCells({ ...second, bill_to_external_id: 'C002' }),
+    ]);
+    await run(tasks, [
+      taskCells(),
+      taskCells({ external_id: 'T002', order_external_id: 'O002' }),
+    ]);
+    const lineRun = await run(lines, [
+      laborCells(),
+      laborCells({
+        external_id: 'L002',
+        task_external_id: 'T002',
+        payer_customer_external_id: 'C002',
+      }),
+    ]);
+
+    expect(lineRun.planned.map((row) => codes(row).errors)).toEqual([[], []]);
+    for (const externalId of ['O001', 'O002']) {
+      const order = await loadOrder(externalId);
+      expect(order.bill_to_customer_id).toBeNull();
+      expect(order.tasks[0].line_items).toHaveLength(1);
+    }
   });
 
   it('WHEN parts were issued before the cutover THEN they count as issued and stock does not move', async () => {
@@ -238,7 +316,7 @@ describe('Open workshop order import (e2e)', () => {
     expect(await suite.prisma.workshopOrder.count({ where: tenant() })).toBe(1);
   });
 
-  it('keeps an appointment with its times and reports a second open order of the vehicle in the preview', async () => {
+  it('takes over a second open order of a vehicle and warns about it in the preview (AUT-4395)', async () => {
     const start = instant(10, 8);
     const scheduled = {
       kind: 'SCHEDULED',
@@ -266,17 +344,23 @@ describe('Open workshop order import (e2e)', () => {
     expect(first.planned.map(codes)).toEqual([
       { action: 'CREATE', errors: [], warnings: [] },
       {
-        action: 'ERROR',
-        errors: ['IMPORT_ORDER_SECOND_FOR_VEHICLE'],
-        warnings: [],
+        action: 'CREATE',
+        errors: [],
+        warnings: ['IMPORT_ORDER_SECOND_FOR_VEHICLE'],
       },
       { action: 'CREATE', errors: [], warnings: [] },
       {
-        action: 'ERROR',
-        errors: ['IMPORT_ORDER_SECOND_FOR_VEHICLE'],
-        warnings: [],
+        action: 'CREATE',
+        errors: [],
+        warnings: [
+          'IMPORT_ORDER_SECOND_FOR_VEHICLE',
+          'IMPORT_ORDER_END_ESTIMATED',
+        ],
       },
     ]);
+    // Both orders of a vehicle are in ACP as they are, none merged.
+    expect(await suite.prisma.workshopOrder.count({ where: tenant() })).toBe(4);
+    expect((await loadOrder('O001')).id).not.toBe((await loadOrder('O002')).id);
     const appointment = await loadOrder('O003');
     expect(appointment.status).toBe('SCHEDULED');
     expect(appointment.scheduled_start_at).toEqual(new Date(start));
@@ -286,9 +370,12 @@ describe('Open workshop order import (e2e)', () => {
     const later = await orders.dryRun([orderCells({ external_id: 'O005' })]);
     expect((await orders.rowsOf(later.id)).map(codes)).toEqual([
       {
-        action: 'ERROR',
-        errors: ['IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER'],
-        warnings: [],
+        action: 'CREATE',
+        errors: [],
+        warnings: [
+          'IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER',
+          'IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER',
+        ],
       },
     ]);
   });
@@ -655,14 +742,15 @@ describe('Open workshop order import (e2e)', () => {
       'CREATE',
       'SKIP',
       'SKIP',
-      'ERROR',
+      // AUT-4395: the second open order of veh-001 is taken over too.
+      'CREATE',
     ]);
     expect(await upload('open_order_tasks.csv', TASK_HEADERS)).toEqual([
       'CREATE',
       'CREATE',
       'SKIP',
       'SKIP',
-      'ERROR',
+      'CREATE',
     ]);
     expect(await upload('open_order_lines.csv', LINE_HEADERS)).toEqual([
       'CREATE',
@@ -671,8 +759,9 @@ describe('Open workshop order import (e2e)', () => {
       'CREATE',
       'SKIP',
       'SKIP',
-      'ERROR',
+      'CREATE',
     ]);
+    expect(await suite.prisma.workshopOrder.count({ where: tenant() })).toBe(3);
   });
 
   it('keeps jobs, orders and references inside the tenant', async () => {

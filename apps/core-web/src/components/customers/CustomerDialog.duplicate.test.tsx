@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerDialog } from './CustomerDialog'
 import * as customersApi from '@/api/customers'
-import { findCustomerDuplicates } from '@/api/customer-duplicates'
+import { findCustomerDuplicates, findCustomersByEmail } from '@/api/customer-duplicates'
 import { fillRequiredCustomerFields } from '@/test/customer-dialog-fill'
 import { deCustomers } from '@/test/de-customers'
 
@@ -41,6 +41,7 @@ describe('CustomerDialog duplicate warning (AUT-2822)', () => {
       vi.mocked(hook).mockReturnValue({ mutateAsync: create, isPending: false } as never)
     }
     vi.mocked(findCustomerDuplicates).mockResolvedValue([HIT])
+    vi.mocked(findCustomersByEmail).mockResolvedValue([])
   })
 
   afterEach(cleanup)
@@ -94,5 +95,52 @@ describe('CustomerDialog duplicate warning (AUT-2822)', () => {
     submit()
 
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('CustomerDialog shared e-mail (AUT-4311)', () => {
+  const holder = { id: 'cust-1', display_name: 'Max Mustermann', phone: null, vat_id: null, match_reasons: ['email' as const] }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    create.mockResolvedValue({ id: 'cust-2' })
+    for (const hook of [customersApi.useCreateCustomer, customersApi.useUpdateCustomer]) {
+      vi.mocked(hook).mockReturnValue({ mutateAsync: create, isPending: false } as never)
+    }
+    vi.mocked(findCustomerDuplicates).mockResolvedValue([])
+    vi.mocked(findCustomersByEmail).mockResolvedValue([holder])
+  })
+
+  afterEach(cleanup)
+
+  it('WHEN a new customer gets a used address THEN the holder is named and linked and saving works', async () => {
+    renderFilled('')
+    fireEvent.change(screen.getByLabelText(D.email), { target: { value: 'max@example.at' } })
+
+    const link = await screen.findByRole('link', { name: 'Adresse schon bei Max Mustermann' })
+    expect(link).toHaveAttribute('href', '/customers/cust-1')
+    expect(findCustomersByEmail).toHaveBeenCalledWith('max@example.at', undefined)
+    submit()
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ email: 'max@example.at' })))
+  })
+
+  it('WHEN a customer is edited THEN the lookup leaves that customer out', async () => {
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} customer={{ id: 'cust-9', type: 'PRIVATE', first_name: 'Eva', last_name: 'Muster', email: 'max@example.at' } as never} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('customer-shared-email')).toHaveTextContent('Adresse schon bei Max Mustermann')
+    expect(findCustomersByEmail).toHaveBeenCalledWith('max@example.at', 'cust-9')
+  })
+
+  it('WHEN nobody else uses the address or the lookup fails THEN there is no hint', async () => {
+    vi.mocked(findCustomersByEmail).mockRejectedValue(new Error('down'))
+    renderFilled('')
+    fireEvent.change(screen.getByLabelText(D.email), { target: { value: 'neu@example.at' } })
+
+    await waitFor(() => expect(findCustomersByEmail).toHaveBeenCalled())
+    expect(screen.queryByTestId('customer-shared-email')).not.toBeInTheDocument()
   })
 })

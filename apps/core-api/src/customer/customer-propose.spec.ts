@@ -169,15 +169,18 @@ describe('customer proposals (AUT-613)', () => {
       );
     });
 
-    it('blocks a create on an exact e-mail hit', async () => {
+    it('AUT-4311: allows a create on a shared e-mail and names the holder as a candidate', async () => {
       const harness = createHarness([customerRow({ email: 'max@example.at' })]);
 
-      await expect(
-        enrichCustomerCreateProposal(
-          { prisma: harness.prisma, tenantId: TENANT_ID },
-          CREATE_INPUT,
-        ),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      const proposal = await enrichCustomerCreateProposal(
+        { prisma: harness.prisma, tenantId: TENANT_ID },
+        CREATE_INPUT,
+      );
+
+      expect(proposal).toMatchObject({
+        action: 'customer.create',
+        duplicate_check: { candidate_ids: [CUSTOMER_ID] },
+      });
     });
 
     it('blocks a create on an exact UID hit', async () => {
@@ -445,7 +448,7 @@ describe('customer proposals (AUT-613)', () => {
       );
     });
 
-    it('refuses a create when the e-mail was taken in the meantime', async () => {
+    it('AUT-4311: creates although the e-mail was taken in the meantime', async () => {
       const harness = createHarness();
       const proposal = await enrichCustomerCreateProposal(
         { prisma: harness.prisma, tenantId: TENANT_ID },
@@ -455,13 +458,11 @@ describe('customer proposals (AUT-613)', () => {
         customerRow({ email: 'max@example.at' }),
       ]);
 
-      await expect(
-        applyCustomerCreateProposal(
-          { prisma: harness.prisma, tenantId: TENANT_ID },
-          proposal,
-        ),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
-      expect(harness.customer.create).not.toHaveBeenCalled();
+      await applyCustomerCreateProposal(
+        { prisma: harness.prisma, tenantId: TENANT_ID },
+        proposal,
+      );
+      expect(harness.customer.create).toHaveBeenCalledTimes(1);
     });
 
     it('withdraws the e-mail confirmation when the address changes', async () => {
@@ -487,7 +488,7 @@ describe('customer proposals (AUT-613)', () => {
       );
     });
 
-    it('refuses an e-mail another customer already uses', async () => {
+    it('AUT-4311: applies an e-mail another customer already uses', async () => {
       const harness = createHarness([customerRow()]);
       const proposal = await enrichCustomerUpdateProposal(
         { prisma: harness.prisma, tenantId: TENANT_ID },
@@ -502,13 +503,11 @@ describe('customer proposals (AUT-613)', () => {
         customerRow({ id: 'other-customer', email: 'taken@example.at' }),
       ]);
 
-      await expect(
-        applyCustomerUpdateProposal(
-          { prisma: harness.prisma, tenantId: TENANT_ID },
-          proposal,
-        ),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
-      expect(harness.customer.update).not.toHaveBeenCalled();
+      await applyCustomerUpdateProposal(
+        { prisma: harness.prisma, tenantId: TENANT_ID },
+        proposal,
+      );
+      expect(harness.customer.update).toHaveBeenCalledTimes(1);
     });
 
     it('refuses a stale proposal', async () => {
@@ -929,7 +928,7 @@ describe('customer update submit path (AUT-2788)', () => {
     });
   });
 
-  it('refuses an e-mail another customer already has', async () => {
+  it('AUT-4311: accepts an e-mail another customer already has', async () => {
     const harness = createHarness([
       customerRow(),
       customerRow({
@@ -942,7 +941,7 @@ describe('customer update submit path (AUT-2788)', () => {
         customer_id: CUSTOMER_ID,
         email: 'other@example.at',
       }),
-    ).rejects.toMatchObject({ response: { code: 'DUPLICATE_CUSTOMER' } });
+    ).resolves.toMatchObject({ changes: { email: 'other@example.at' } });
   });
 
   it('does not see a customer of another tenant', async () => {

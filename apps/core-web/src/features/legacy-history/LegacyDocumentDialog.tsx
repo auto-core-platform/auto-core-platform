@@ -17,6 +17,7 @@ import { formatCurrency } from '@/lib/format/display'
 import { translateEnum } from '@/lib/i18n/enum-labels'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { LegacyCorrectionLinks } from './LegacyCorrectionLinks'
 import { createLegacyDocumentActions, type LegacyActionRecord } from './legacy-document-actions'
 import { formatLegacyQuantity, signedGross } from './legacy-history-model'
 
@@ -47,7 +48,15 @@ function JobBlock({ job }: { job: LegacyDocumentJob }) {
   )
 }
 
-function DocumentBody({ doc, scope }: { doc: LegacyDocumentDetail; scope: LegacyDocumentScope }) {
+function DocumentBody({
+  doc,
+  scope,
+  onOpen,
+}: {
+  doc: LegacyDocumentDetail
+  scope: LegacyDocumentScope
+  onOpen: (id: string) => void
+}) {
   const { t } = useTranslation()
   const access = useAccess()
   const navigate = useNavigate()
@@ -70,11 +79,18 @@ function DocumentBody({ doc, scope }: { doc: LegacyDocumentDetail; scope: Legacy
       <dl className='grid grid-cols-2 gap-x-3 gap-y-1 text-sm'>
         <dt className='text-muted-foreground'>{t('legacyHistory.date')}</dt>
         <dd>{formatDate(doc.doc_date)}</dd>
+        {doc.due_date ? (
+          <>
+            <dt className='text-muted-foreground'>{t('legacyHistory.dueDate')}</dt>
+            <dd>{formatDate(doc.due_date)}</dd>
+          </>
+        ) : null}
         <dt className='text-muted-foreground'>{t('legacyHistory.total')}</dt>
         <dd className='tabular-nums'>{formatCurrency(signedGross(doc))}</dd>
         <dt className='text-muted-foreground'>{t('legacyHistory.retainUntil')}</dt>
         <dd>{formatDate(doc.retain_until)}</dd>
       </dl>
+      <LegacyCorrectionLinks doc={doc} onOpen={onOpen} />
       {doc.legal_hold ? <Badge variant='outline'>{t('legacyHistory.legalHold')}</Badge> : null}
       {doc.jobs.length === 0 ? (
         <p className='whitespace-pre-wrap text-sm'>{doc.summary_text ?? t('legacyHistory.noDetail')}</p>
@@ -105,10 +121,12 @@ export function LegacyDocumentDialog({
   id,
   scope,
   onClose,
+  onOpen,
 }: {
   id: string | null
   scope: LegacyDocumentScope
   onClose: () => void
+  onOpen: (id: string) => void
 }) {
   const { t } = useTranslation()
   const query = useLegacyDocument(id)
@@ -125,7 +143,7 @@ export function LegacyDocumentDialog({
             {t('legacyHistory.loadError')}
           </p>
         ) : null}
-        {query.data ? <DocumentBody doc={query.data} scope={scope} /> : null}
+        {query.data ? <DocumentBody doc={query.data} scope={scope} onOpen={onOpen} /> : null}
       </DialogContent>
     </Dialog>
   )

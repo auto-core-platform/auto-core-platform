@@ -56,6 +56,7 @@ describe('VehicleSaleService', () => {
     workshopOrder: { count: jest.Mock; findFirst: jest.Mock };
     vehicleLedgerEntry: { findMany: jest.Mock };
     invoiceSequence: { upsert: jest.Mock };
+    invoiceDownPayment: { findMany: jest.Mock };
     invoice: { create: jest.Mock; updateMany: jest.Mock; count: jest.Mock };
     user: { findUnique: jest.Mock; findFirst: jest.Mock };
     tenantMember: { findFirst: jest.Mock };
@@ -70,6 +71,7 @@ describe('VehicleSaleService', () => {
     revenueGroup: { findMany: jest.Mock };
     legalEntity: { findFirst: jest.Mock };
     legalEntityFinanceSettings: { findFirst: jest.Mock; update: jest.Mock };
+    vehicleInspectionRecord: { findFirst: jest.Mock };
     vehiclePurchase: { findFirst: jest.Mock; count: jest.Mock };
     vehiclePurchaseLoan: { findFirst: jest.Mock };
     vehicleListing: { findFirst: jest.Mock };
@@ -120,6 +122,7 @@ describe('VehicleSaleService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockImplementation(async ({ data }) => data),
       },
+      vehicleInspectionRecord: { findFirst: jest.fn().mockResolvedValue(null) },
       vehiclePurchase: {
         findFirst: jest.fn().mockResolvedValue(null),
         count: jest.fn().mockResolvedValue(0),
@@ -136,6 +139,7 @@ describe('VehicleSaleService', () => {
       workshopOrder: { count: jest.fn(), findFirst: jest.fn() },
       vehicleLedgerEntry: { findMany: jest.fn() },
       invoiceSequence: { upsert: jest.fn() },
+      invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: {
         count: jest.fn().mockResolvedValue(0),
         create: jest.fn(),

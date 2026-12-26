@@ -167,6 +167,7 @@ describe('PurchaseController', () => {
       expect(service.createPurchaseOrder).toHaveBeenCalledWith(
         'vendor-1',
         dto.items,
+        undefined,
       );
     });
 
@@ -369,6 +370,7 @@ describe('PurchaseController', () => {
       expect(service.addItemsToPurchaseOrder).toHaveBeenCalledWith(
         'po-1',
         dto.items,
+        undefined,
       );
     });
 

@@ -88,6 +88,7 @@ describe('workshop-pickerl.helpers', () => {
     const findFirst = jest.fn().mockResolvedValue(existingOrder);
     const services: any = {
       prisma: {
+        vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
         vehicle: {
           findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
         },

@@ -86,7 +86,7 @@ export async function findDuplicateCandidates(
   });
 }
 
-/** The candidates whose e-mail or UID matches exactly; those block a create. */
+/** The candidates whose UID matches exactly; those block a create. A shared e-mail only warns (AUT-4311). */
 export async function findBlockingDuplicateCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -94,11 +94,7 @@ export async function findBlockingDuplicateCandidates(
 ): Promise<CustomerMatchCandidate[]> {
   const candidates = await findDuplicateCandidates(prisma, tenantId, probe);
   return candidates.filter((candidate) =>
-    candidate.match_reasons.some(
-      (reason) =>
-        reason === CUSTOMER_MATCH_REASONS.email ||
-        reason === CUSTOMER_MATCH_REASONS.vatId,
-    ),
+    candidate.match_reasons.includes(CUSTOMER_MATCH_REASONS.vatId),
   );
 }
 
