@@ -31,6 +31,13 @@ const SCHEMA_ONE_WORDING: Record<string, string> = {
   'invoice.vatIdLabel': 'VAT ID',
 };
 
+function creditTitleKey(snapshot: InvoiceSnapshot): string {
+  if (snapshot.reversed_credit_note) return 'invoice.creditReversalTitle';
+  return snapshot.credit_title === 'Rechnungskorrektur – Altteilrückgabe'
+    ? 'invoice.creditAltteilReturnTitle'
+    : 'invoice.creditTitle';
+}
+
 /** AUT-3338: a down payment on a margin car is no tax invoice and is not called one. */
 function invoiceTitle(snapshot: InvoiceSnapshot, t: TFunction): string {
   if (!snapshot.down_payment) return t('invoice.title');
@@ -53,11 +60,7 @@ function localizedCopy(
     locale,
     t,
     title: isCreditNoteSnapshot(snapshot)
-      ? t(
-          snapshot.reversed_credit_note
-            ? 'invoice.creditReversalTitle'
-            : 'invoice.creditTitle',
-        )
+      ? t(creditTitleKey(snapshot))
       : invoiceTitle(snapshot, t),
     vatIdLabel: t(vatKey),
     legalNotice: locale === 'de' ? null : t('legal.authoritativeGermanNotice'),

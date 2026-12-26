@@ -159,6 +159,9 @@ export function buildMergedCustomerData(
     requires_order_number:
       target.requires_order_number || source.requires_order_number,
     requires_approval: target.requires_approval || source.requires_approval,
+    // AUT-644: losing the § 24 flag would tax the old part automatically again.
+    vat_flat_rate_farmer:
+      target.vat_flat_rate_farmer || source.vat_flat_rate_farmer,
     custom_fields: mergeCustomFields(source, target),
   };
 }

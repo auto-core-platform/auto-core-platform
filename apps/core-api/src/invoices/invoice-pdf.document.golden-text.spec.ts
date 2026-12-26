@@ -147,6 +147,24 @@ describe('invoice document golden text', () => {
     expect(text).not.toContain('Ada Lovelace,');
   });
 
+  it('AUT-644: prints the Altteil VAT wording and titles a core refund', () => {
+    const wording =
+      'zzgl. Umsatzsteuer 19 % auf den Wert des Altteils von EUR 50,00 (10 % von EUR 500,00)';
+    const snapshot = createV2Snapshot();
+    snapshot.items[0] = { ...snapshot.items[0], description: wording };
+    expect(renderInvoice(snapshot, 'de')).toContain(wording);
+
+    const refund = {
+      ...createV2Snapshot(),
+      document_kind: 'CREDIT_NOTE',
+      credit_title: 'Rechnungskorrektur – Altteilrückgabe',
+      original_document: { number: 'RE-2026-0042', date: '2026-04-07' },
+    } as unknown as InvoiceSnapshot;
+    const text = renderInvoice(refund, 'de');
+    expect(text).toContain('Rechnungskorrektur – Altteilrückgabe');
+    expect(text).not.toContain('Gutschrift');
+  });
+
   it('AUT-1168: companies never get a personal salutation', () => {
     const snapshot = createV2Snapshot();
     Object.assign(snapshot.customer, {

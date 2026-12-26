@@ -4,6 +4,7 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
 
@@ -63,6 +64,8 @@ export async function cancelOpenPartRequest(
       message: 'Only open part requests can be cancelled.',
     });
   }
+  // AUT-644: a deposit added by hand to the requested part is cancelled with it.
+  await syncLinkedCoreLines(tx, tenantId, line.workshop_task_id);
   await tx.workshopTask.updateMany({
     where: { id: line.workshop_task_id, tenant_id: tenantId },
     data: { line_items_version: { increment: 1 } },
