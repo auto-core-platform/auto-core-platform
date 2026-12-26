@@ -694,6 +694,7 @@ function serverPricedDraft(catalogItemId: string | null | undefined): Pick<Stage
 async function showStagedPartPrice(
   partId: string | null | undefined,
   context: LaborResolveContext | undefined,
+  costBearer: CostBearer | undefined,
   setDraft: Dispatch<SetStateAction<StagedLineItemDraft | null>>,
 ) {
   if (!partId) return
@@ -701,6 +702,8 @@ async function showStagedPartPrice(
     customer_id: context?.customerId ?? null,
     bill_to_customer_id: context?.billToCustomerId ?? null,
     vehicle_id: context?.vehicleId ?? null,
+    // AUT-4074: the server prices the saved line for the task's payer; the merge compares the same price.
+    cost_bearer: costBearer ?? null,
     part_ids: [partId],
   }).catch(() => [])
   if (price) setDraft((draft) => (draft?.catalogItemId === partId ? { ...draft, ...stagedPrice(price) } : draft))
@@ -870,7 +873,7 @@ export function TaskLineItemEditor({
       catalogItemId: part.catalogItemId ?? undefined,
       ...serverPricedDraft(part.catalogItemId),
     })
-    void showStagedPartPrice(part.catalogItemId, laborContext, setStagedLineItem)
+    void showStagedPartPrice(part.catalogItemId, laborContext, taskCostBearer, setStagedLineItem)
     setSearchQuery(`${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`)
     setDebouncedSearchQuery('')
     resetQty()

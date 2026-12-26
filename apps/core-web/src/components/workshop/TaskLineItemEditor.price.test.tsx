@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
+import * as pricingApi from '@/api/parts-pricing'
 import * as standardFeesApi from '@/api/standard-fees'
 import { toast } from 'sonner'
 import { initI18n } from '@/lib/i18n'
@@ -12,6 +13,7 @@ const tle = deWorkshop.taskLineEditor
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
+vi.mock('@/api/parts-pricing')
 vi.mock('@/api/standard-fees')
 // Removing a part that is on order has its own tests (features/part-cancellations).
 vi.mock('./useOnOrderPartLineRemoval', () => ({
@@ -163,5 +165,36 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
     const onChange = addPart(85, [stored])
     expect(onChange).toHaveBeenCalledWith([stored, expect.objectContaining({ qty: 1, unitPrice: 85 })])
     expect(success).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the task has another payer THEN the price is asked for that payer and the same server price merges', async () => {
+    vi.mocked(pricingApi.resolvePartsPrices).mockResolvedValue([
+      { catalog_item_id: 'cat-1', unit_price: '100.00', discount_percent: '0', price_source: 'COMMON_PRICE' } as never,
+    ])
+    vi.mocked(workshopApi.useCatalogSearch).mockReturnValue({
+      data: { labor: [], parts: [{ ...part(125), catalogItemId: 'cat-1' }] },
+      isFetching: false,
+    } as never)
+    const saved = { ...stored, unitPrice: 100 }
+    const onChange = vi.fn()
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        taskCostBearer='GOODWILL'
+        lineItems={[saved]}
+        readOnly={false}
+        onLineItemsChange={onChange}
+      />,
+    )
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
+    act(() => vi.advanceTimersByTime(300))
+    fireEvent.click(screen.getByRole('option', { name: /Bestand|Stock/ }))
+    await act(() => vi.advanceTimersByTimeAsync(50))
+    add()
+    expect(pricingApi.resolvePartsPrices).toHaveBeenCalledWith(
+      expect.objectContaining({ cost_bearer: 'GOODWILL', part_ids: ['cat-1'] }),
+    )
+    expect(onChange).toHaveBeenCalledWith([{ ...saved, qty: 2 }])
   })
 })

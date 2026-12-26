@@ -60,7 +60,13 @@ describe('mergeLineItem and the terms of a line (AUT-4074)', () => {
     expect(items).toEqual([{ ...line, qty: 2 }])
   })
 
+  it('raises the quantity when both lines have the same discount', () => {
+    const merged = mergeLineItem([{ ...line, lineDiscountPercent: 20 }], { ...next, lineDiscountPercent: 20 })
+    expect(merged.mergedQty).toBe(2)
+  })
+
   it.each([
+    ['a discount on the saved line only', { lineDiscountPercent: 10 }, {}],
     ['another price', {}, { unitPrice: 85 }],
     ['another discount', {}, { lineDiscountPercent: 10 }],
     ['another payer on the saved line', { costBearer: 'WARRANTY' }, {}],
