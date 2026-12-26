@@ -183,3 +183,24 @@ describe('distributeFixedPrice rounding edge', () => {
     expect(sum.add(residual).toFixed(2)).toBe('0.03');
   });
 });
+
+describe('expandPackageItems with a fixed-price operation (AUT-4352)', () => {
+  const fixedItem = (): PackageItemSource => {
+    const item = labor('1.5', '100');
+    return {
+      ...item,
+      labor_operation: { ...item.labor_operation!, fixed_price_net: dec('49') },
+    };
+  };
+
+  it('bills the fixed price once and keeps the time for planning', () => {
+    const [line] = expandPackageItems([fixedItem()], null, base);
+    expect(line).toMatchObject({
+      is_fixed_price: true,
+      hourly_rate_snapshot: null,
+    });
+    expect((line.quantity as Prisma.Decimal).toString()).toBe('1');
+    expect((line.unit_price as Prisma.Decimal).toString()).toBe('49');
+    expect((line.standard_aw as Prisma.Decimal).toString()).toBe('1.5');
+  });
+});

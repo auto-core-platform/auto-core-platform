@@ -32,7 +32,9 @@
       "statusInactive": "Inaktiv",
       "statusAll": "Alle",
       "role": "Rolle",
-      "roleAll": "Alle Rollen"
+      "roleAll": "Alle Rollen",
+      "site": "Standort",
+      "siteAll": "Alle Standorte"
     },
     "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
@@ -48,6 +50,7 @@
     "columns": {
       "name": "Name",
       "role": "Rolle",
+      "site": "Standort",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
       "sortOrder": "Position im Planer",
@@ -61,6 +64,7 @@
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
+      "site": "Standort",
       "sortOrder": "Position im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
@@ -163,6 +167,9 @@
       "loading": "Aufträge werden geladen …",
       "loadFailed": "Offene Aufträge konnten nicht geladen werden.",
       "handover": "Aufträge übergeben an",
+      "handoverSite": "Übergeben an – {{site}} ({{count}})",
+      "noSite": "Ohne Standort",
+      "noSiteMechanic": "Kein Mechaniker an diesem Standort.",
       "unassign": "Zuordnung entfernen",
       "confirm": "Deaktivieren",
       "lockLogin": "Zugang von {{email}} auch sperren",

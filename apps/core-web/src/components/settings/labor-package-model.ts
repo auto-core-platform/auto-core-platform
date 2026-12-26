@@ -10,6 +10,8 @@ export type PackageItemForm = {
   unitPrice: string
   /** Master-data price (hourly rate) of a picked operation; used when `unitPrice` is empty. */
   masterPrice: string
+  /** AUT-4352: the master price is the operation's fixed price, billed once whatever the hours. */
+  masterPriceIsFixed?: boolean
 }
 
 export type PackageVersionForm = {
@@ -118,7 +120,8 @@ function effectiveUnitPrice(item: PackageItemForm): number | null {
 export function packageItemsTotal(form: PackageVersionForm): number {
   return form.items.reduce((sum, item) => {
     const unit = item.type === 'TEXT' ? null : effectiveUnitPrice(item)
-    return unit === null ? sum : sum + num(item.quantity) * unit
+    const billed = item.masterPriceIsFixed && !item.unitPrice.trim() ? 1 : num(item.quantity)
+    return unit === null ? sum : sum + billed * unit
   }, 0)
 }
 

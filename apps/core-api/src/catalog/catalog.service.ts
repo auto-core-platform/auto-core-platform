@@ -18,6 +18,7 @@ import {
   buildMakeBrandWhere,
   loadFitmentsByOperation,
   pickLaborTime,
+  fixedPriceField,
 } from '../labor/labor-resolve.helpers.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
 
@@ -143,6 +144,7 @@ export class CatalogService {
           description: operation.description,
           ...time,
           hourlyRate: Number(operation.hourly_rate),
+          ...fixedPriceField(operation),
           categoryName: operation.category?.name ?? null,
         };
       })
@@ -258,6 +260,8 @@ export class CatalogService {
           description: true,
           standard_aw: true,
           hourly_rate: true,
+          fixed_price_net: true,
+          fixed_price_follows_price_group: true,
           category: { select: { name: true } },
         },
         orderBy: [{ code: 'asc' }],

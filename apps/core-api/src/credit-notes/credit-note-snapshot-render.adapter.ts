@@ -55,6 +55,9 @@ export function toRenderableCreditNoteSnapshot(
       : {}),
     notes: snapshot.notes,
     tax_mode: snapshot.tax_mode,
+    ...(snapshot.tax_case
+      ? { tax_case: { legal_text: snapshot.tax_case.legal_text } }
+      : {}),
     customer: snapshot.customer,
     vehicle: snapshot.vehicle,
     ...pickDocumentReferences(snapshot),

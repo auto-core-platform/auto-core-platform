@@ -115,6 +115,9 @@ export function loadBankInvoices(
       date: true,
       due_date: true,
       updatedAt: true,
+      vehicle: { select: { plate: true } },
+      workshop_order: { select: { order_number: true } },
+      sales_order: { select: { order_number: true } },
       vehicle_sale: {
         select: {
           financing: {
@@ -162,6 +165,15 @@ export function outstanding(invoice: BankInvoice, excludePayment?: string) {
 
 export function hasPendingSettlement(invoice: BankInvoice): boolean {
   return computeInvoiceBalance(toBalanceInput(invoice)).pending.gt(0);
+}
+
+/** Plate and order number as they stand on the invoice. */
+export function invoiceDocumentRefs(invoice: BankInvoice) {
+  return {
+    plate: invoice.vehicle?.plate,
+    orderNumber:
+      invoice.workshop_order?.order_number ?? invoice.sales_order?.order_number,
+  };
 }
 
 /** Invoice date and due date as Europe/Vienna calendar days (`YYYY-MM-DD`). */

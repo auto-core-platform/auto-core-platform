@@ -9,6 +9,7 @@ import {
   CustomerType,
   type CustomerSalutation,
   DiscountType,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -28,6 +29,8 @@ import {
 } from '../finance/accounting-profile/accounting-profile.resolver.js';
 import {
   FIXED_SOURCE_CATEGORY_KEYS,
+  TAX_CASE_CATEGORY_LABELS,
+  taxCaseSourceCategoryKey,
   type AccountingTaxMode,
   type ResolvedAccountingAllocation,
 } from '../finance/accounting-profile/accounting-profile.types.js';
@@ -795,6 +798,19 @@ export function resolveLineCategory(
       : 'STANDARD';
   const taxRate = params.item.tax_rate.toFixed(2);
 
+  // AUT-3330: one revenue account per tax case, whatever the revenue group of the line.
+  if (
+    params.invoice.tax_case &&
+    params.invoice.tax_case !== InvoiceTaxCase.DOMESTIC
+  ) {
+    return {
+      sourceCategoryKey: taxCaseSourceCategoryKey(params.invoice.tax_case),
+      sourceCategoryLabel: TAX_CASE_CATEGORY_LABELS[params.invoice.tax_case],
+      taxMode,
+      taxRate: '0.00',
+    };
+  }
+
   if (taxMode === 'MARGIN_SCHEME') {
     return {
       sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
@@ -934,6 +950,7 @@ function itemReferences(
     workshopDescription: line?.description ?? null,
     saleLineType: saleLine?.saleLineType ?? null,
     shopSupplies: item.is_shop_supplies,
+    fixedPrice: item.is_fixed_price,
     quantityReplaced: line
       ? isQuantityReplacedByGoodwillSplit(item.quantity, line)
       : false,
@@ -955,6 +972,7 @@ export async function resolveInvoiceLineAllocations(
     grossUnitPrice: Prisma.Decimal | null;
     taxRate: Prisma.Decimal;
     taxReason: string | null;
+    isFixedPrice?: boolean;
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
     lineDiscountGross: Prisma.Decimal | null;
@@ -1000,6 +1018,7 @@ export async function resolveInvoiceLineAllocations(
       grossUnitPrice: item.gross_unit_price,
       taxRate: item.tax_rate,
       taxReason: item.tax_reason,
+      ...(item.is_fixed_price ? { isFixedPrice: true } : {}),
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
       lineDiscountGross: item.line_discount_gross,

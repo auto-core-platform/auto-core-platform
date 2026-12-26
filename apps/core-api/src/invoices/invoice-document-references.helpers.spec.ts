@@ -145,6 +145,11 @@ describe('invoiceLineReferences (AUT-4423)', () => {
       { unit: 'h' },
     ],
     [
+      'a fixed-price labor line, counted in pieces (AUT-4352)',
+      { workshopLineType: WorkshopLineItemType.LABOR, fixedPrice: true },
+      { unit: 'pcs' },
+    ],
+    [
       'a sales line of a catalog part',
       { catalogItem: oil },
       { unit: 'l', part_number: 'OIL-5W30' },

@@ -1,7 +1,7 @@
 import type { CustomerActivityType } from '@/api/customers'
 
 export type ActivityFilterChip = {
-  key: 'orders' | 'invoices' | 'emails' | 'consents' | 'vehicleNotices' | 'loanerBookings' | 'notes' | 'tasks' | 'audit'
+  key: 'orders' | 'invoices' | 'emails' | 'consents' | 'vehicleNotices' | 'loanerBookings' | 'notes' | 'tasks' | 'dunning' | 'audit'
   types: readonly CustomerActivityType[]
 }
 
@@ -14,6 +14,7 @@ export const ACTIVITY_FILTER_CHIPS: readonly ActivityFilterChip[] = [
   { key: 'loanerBookings', types: ['loaner_booking'] },
   { key: 'notes', types: ['customer_note'] },
   { key: 'tasks', types: ['task'] },
+  { key: 'dunning', types: ['dunning_notice'] },
   { key: 'audit', types: ['audit'] },
 ] as const
 
@@ -43,6 +44,18 @@ export function toggleActivityChip(
     return selectedTypes.filter((type) => !chipSet.has(type))
   }
   return [...new Set([...selectedTypes, ...chip.types])]
+}
+
+/** Level and way of sending of a dunning letter (AUT-1083), ahead of amount and cancel reason. */
+export function dunningSummaryParts(
+  summary: Record<string, unknown>,
+  formatLevel: (level: number) => string,
+  formatChannel: (channel: string) => string,
+): string[] {
+  const parts: string[] = []
+  if (typeof summary.level === 'number') parts.push(formatLevel(summary.level))
+  if (typeof summary.channel === 'string') parts.push(formatChannel(summary.channel))
+  return parts
 }
 
 export function buildActivitySummaryParts(

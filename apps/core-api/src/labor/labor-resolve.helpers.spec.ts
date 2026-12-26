@@ -3,6 +3,8 @@ import {
   loadLaborResolveContext,
   pickLaborTime,
   resolveLaborValues,
+  appliedFixedPrice,
+  fixedPriceField,
 } from './labor-resolve.helpers.js';
 import { pickRateAt } from './labor-price-group-rate.helpers.js';
 
@@ -209,5 +211,40 @@ describe('pickLaborTime never guesses (AUT-4329)', () => {
       golf,
     );
     expect(result).toEqual({ standardAw: 10, timeSource: 'OPERATION' });
+  });
+});
+
+describe('fixed price (AUT-4352)', () => {
+  const operation = { standard_aw: 1.5, fixed_price_net: 49 };
+
+  it('applies a fixed price and keeps free of charge apart from no price', () => {
+    expect(appliedFixedPrice(operation)).toBe(49);
+    expect(appliedFixedPrice({ ...operation, fixed_price_net: 0 })).toBe(0);
+    expect(
+      appliedFixedPrice({ ...operation, fixed_price_net: null }),
+    ).toBeUndefined();
+    expect(fixedPriceField({ ...operation, fixed_price_net: null })).toEqual({});
+  });
+
+  it('applies a fixed price without a time', () => {
+    expect(
+      appliedFixedPrice(
+        { standard_aw: 0, fixed_price_net: 35, fixed_price_follows_price_group: true },
+        90,
+      ),
+    ).toBe(35);
+  });
+
+  it('keeps the fixed price for a price group unless the operation says otherwise', () => {
+    expect(appliedFixedPrice(operation, 90)).toBe(49);
+    expect(
+      appliedFixedPrice(
+        { ...operation, fixed_price_follows_price_group: true },
+        90,
+      ),
+    ).toBeUndefined();
+    expect(
+      appliedFixedPrice({ ...operation, fixed_price_follows_price_group: true }),
+    ).toBe(49);
   });
 });

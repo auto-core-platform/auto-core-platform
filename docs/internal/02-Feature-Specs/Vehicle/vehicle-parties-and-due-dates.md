@@ -58,7 +58,7 @@ All routes are tenant-wide; they grant no site rights. Writes need OWNER, ADMIN 
 
 ### Payer of a new workshop order (AUT-4623)
 
-One rule, in `workshop-order-payer.ts`: the payer chosen by the user, then the active BILL_TO, else LEASING, of the car on the day of creation (Vienna), then the customer's default bill-to, then the customer. It applies whenever `billToCustomerId` is not sent (staff create, API, online booking accept, open-order import without a payer column). The create answer names the source (`bill_to_source`; online booking: `billToSource`).
+One rule, in `apps/core-api/src/invoices/payer/order-payer.ts`: the payer chosen by the user, then the active BILL_TO, else LEASING, of the car on the day of creation (Vienna), then the customer's default bill-to, then the customer. It applies whenever `billToCustomerId` is not sent (staff create, API, online booking accept, open-order import without a payer column). The create answer names the source (`bill_to_source`; online booking: `billToSource`).
 
 `GET /workshop/payer-proposal` returns the proposal with both stored payers, an ended car payer (only when no other one is valid) and what a company payer lacks (address, UID). The booking sheet and the intake dialog show it only for a car with a valid or ended payer. `PUT /vehicles/:vehicleId/parties/payer` ("for all future orders") ends the running BILL_TO today and starts the new one; LEASING stays. Orders that exist are never changed; the vehicle page lists the open ones.
 

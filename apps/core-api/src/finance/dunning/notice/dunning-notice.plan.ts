@@ -61,8 +61,13 @@ function dropReason(
   earlier: readonly ExistingPosition[],
   ineligible: () => DunningDropReason,
 ): DunningDropReason | null {
-  if (!entry) return ineligible();
-  if (earlier.some((p) => p.level >= level)) return 'ALREADY_NOTICED';
+  const noticed = earlier.some((p) => p.level >= level);
+  if (!entry) {
+    // An unsent or still running notice keeps the invoice out of the proposal (AUT-1083).
+    const reason = ineligible();
+    return noticed && reason === 'NOT_ELIGIBLE' ? 'ALREADY_NOTICED' : reason;
+  }
+  if (noticed) return 'ALREADY_NOTICED';
   return entry.position.level === level ? null : 'LEVEL_CHANGED';
 }
 

@@ -1744,7 +1744,8 @@
         "aw": "Enter AW of 0 or more",
         "rate": "Enter a rate above 0",
         "duplicate": "Code already in use",
-        "internalCost": "Enter a cost rate of 0 or more"
+        "internalCost": "Enter a cost rate of 0 or more",
+        "fixedPrice": "Invalid fixed price"
       },
       "bulk": {
         "open": "Change hourly rate",
@@ -1754,7 +1755,9 @@
         "apply": "Apply",
         "applied": "Hourly rate changed",
         "note": "Active values in the filter only. Existing order lines keep their rate.",
-        "noteAria": "Note on bulk change"
+        "noteAria": "Note on bulk change",
+        "skippedFixed_one": "{{count}} fixed price skipped",
+        "skippedFixed_other": "{{count}} fixed prices skipped"
       },
       "toast": {
         "saved": "Labor value saved",
@@ -1762,7 +1765,11 @@
         "loadFailed": "Labor values not loaded",
         "bulkFailed": "Hourly rate not changed"
       },
-      "internalCost": "Internal cost rate (€/h)"
+      "internalCost": "Internal cost rate (€/h)",
+      "fixedPrice": "Fixed net price (0 = free)",
+      "fixedFollowsGroup": "Price group overrides fixed price",
+      "freeOfCharge": "Free of charge",
+      "fixedPriceValue": "Fixed price {{price}}"
     },
     "priceGroups": {
       "title": "Price groups",
@@ -2311,6 +2318,10 @@
           "info": "Writes date of supply and tax period of invoices and credit notes into the DATEV file. Invoices count in the month of supply, credit notes in their own month. Run a test import first."
         }
       },
+      "bookingRows": {
+        "label": "One booking row per line item",
+        "note": "Off: one row per document, account and tax rate."
+      },
       "rzl": {
         "title": "RZL export configuration",
         "useSuggested": "Use suggested codes 20 / 13 / 10",
@@ -2339,6 +2350,12 @@
             "openItemMode": "OP_MODUS: E opened, M reduced",
             "costCenter": "KOSTENSTELLE: always empty"
           }
+        },
+        "taxCaseSteuercodes": {
+          "icSupply": "Tax code intra-EU supply",
+          "reverseCharge": "Tax code reverse charge",
+          "export": "Tax code export",
+          "thirdCountryService": "Tax code third-country service"
         }
       },
       "mappings": {
@@ -2359,7 +2376,11 @@
         "fixedCategories": {
           "labor": "Labor / workshop services",
           "manual_line": "Manual invoice lines",
-          "vehicle_margin": "Vehicle margin scheme"
+          "vehicle_margin": "Vehicle margin scheme",
+          "taxCaseIcSupply": "Intra-community supply",
+          "taxCaseReverseCharge": "Reverse charge",
+          "taxCaseExport": "Export to third country",
+          "taxCaseThirdCountryService": "Service to third-country business"
         },
         "missingNamed_one": "Revenue account for {{count}} group",
         "missingNamed_other": "Revenue accounts for {{count}} groups",

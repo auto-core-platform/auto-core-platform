@@ -1,3 +1,4 @@
+import { useTaxFreeTotals } from '@/components/tax-case/tax-free-totals'
 import { useWorkshopBillingPreview } from '@/api/workshop-billing-preview'
 import type { Invoice, WorkshopOrder, WorkshopTask } from '@/api/types'
 import { billingLinesSignature, resolveCheckoutBilling } from '../components/checkout-billing'
@@ -24,8 +25,7 @@ export function useCheckoutBilling({
     billingLinesSignature(order?.tasks, Object.keys(taskLineItemOverrides).length),
     !!order && order.status !== 'CANCELLED' && (!invoice || invoice.status === 'DRAFT'),
   )
-  return {
-    ...resolveCheckoutBilling({
+  const billing = resolveCheckoutBilling({
       order: {
         subtotal: calculations.checkoutSubtotal,
         discountTotal: calculations.checkoutDiscountTotal,
@@ -37,7 +37,11 @@ export function useCheckoutBilling({
       invoice,
       preview: preview.data?.shop_supplies,
       hasUnsavedDiscounts: Object.keys(lineDiscountOverrides).length > 0,
-    }),
+    })
+  // AUT-3330: the draft of a tax-free case is issued without VAT.
+  const shown = useTaxFreeTotals(invoice, billing, billing.net)
+  return {
+    ...shown,
     costBearers,
     /** A draft carries its own surcharge, so a failed preview only matters before it exists. */
     previewError: preview.isError && !invoice,

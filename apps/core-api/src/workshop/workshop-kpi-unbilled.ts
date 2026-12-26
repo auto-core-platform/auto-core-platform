@@ -5,6 +5,7 @@ import {
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 import { discountedLineNet } from '../invoices/line-net.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -52,6 +53,8 @@ export async function loadUnbilledWork(
             select: {
               type: true,
               quantity: true,
+              is_fixed_price: true,
+              standard_aw: true,
               unit_price: true,
               line_discount_type: true,
               line_discount_value: true,
@@ -69,7 +72,7 @@ export async function loadUnbilledWork(
       for (const line of task.line_items) {
         estimatedNet = estimatedNet.plus(discountedLineNet(line));
         if (line.type === WorkshopLineItemType.LABOR) {
-          laborHours = laborHours.plus(line.quantity);
+          laborHours = laborHours.plus(laborLineHours(line));
         }
       }
     }

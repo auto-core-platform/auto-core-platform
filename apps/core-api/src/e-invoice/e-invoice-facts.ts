@@ -45,14 +45,20 @@ async function lineUnits(
     select: {
       id: true,
       catalog_item: { select: { unit: true } },
-      workshop_task_line_item: { select: { type: true } },
+      workshop_task_line_item: {
+        select: { type: true, is_fixed_price: true },
+      },
     },
   });
   const units: Record<string, EInvoiceSourceUnit> = {};
   for (const row of rows) {
+    const line = row.workshop_task_line_item;
+    // AUT-4352: a fixed-price labour line is billed once, not in hours.
     const unit =
-      row.workshop_task_line_item?.type === 'LABOR'
-        ? 'h'
+      line?.type === 'LABOR'
+        ? line.is_fixed_price
+          ? 'pcs'
+          : 'h'
         : row.catalog_item?.unit;
     if (unit) units[row.id] = { unit };
   }

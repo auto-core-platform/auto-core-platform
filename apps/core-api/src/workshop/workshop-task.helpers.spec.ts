@@ -14,6 +14,7 @@ import {
 import {
   assertLineQuantityDemand,
   assertTaskNotBlockedByParts,
+  buildExistingLineItemUpdateData,
   buildNewTaskLineItemRecord,
   buildTaskUpdateFieldData,
   classifyDeletedLineItems,
@@ -1684,5 +1685,38 @@ describe('workshop-task.helpers', () => {
         }),
       });
     });
+  });
+});
+
+describe('fixed-price line persistence (AUT-4352)', () => {
+  const item = {
+    type: 'LABOR' as const,
+    itemNo: 'AU',
+    description: 'Emissions test',
+    qty: 1,
+    unitPrice: 0,
+    standardAw: 0.5,
+  };
+
+  it('stores the flag on a new and on an updated labor line', () => {
+    expect(
+      buildNewTaskLineItemRecord('ten-1', 'task-1', {
+        ...item,
+        isFixedPrice: true,
+      }).is_fixed_price,
+    ).toBe(true);
+    expect(
+      buildExistingLineItemUpdateData({
+        ...item,
+        id: 'line-1',
+        isFixedPrice: true,
+      }).is_fixed_price,
+    ).toBe(true);
+  });
+
+  it('keeps the stored flag when it is not sent', () => {
+    expect(
+      buildExistingLineItemUpdateData({ ...item, id: 'line-1' }),
+    ).not.toHaveProperty('is_fixed_price');
   });
 });

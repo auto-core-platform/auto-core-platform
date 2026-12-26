@@ -28,6 +28,7 @@ import { createPaymentJournalExportAction } from '../payment-journal-actions'
 import { createGrossProfitExportAction } from '../gross-profit-actions'
 import { createVehicleDepositPayBackAction } from '../vehicle-deposit-actions'
 import { createReceivablesExportAction } from '../receivables-actions'
+import { createRecapitulativeStatementExportAction } from '../recapitulative-statement-actions'
 import { createRevenueExportAction } from '../revenue-actions'
 
 const t = ((key: string) => key) as TFunction<'finance'>
@@ -51,6 +52,7 @@ export const registeredFinanceActions = () => [
   createPaymentJournalExportAction(t),
   createVehicleDepositPayBackAction(t),
   createReceivablesExportAction(t),
+  createRecapitulativeStatementExportAction(t),
   createRevenueExportAction(t),
   createGrossProfitExportAction(t),
   createSetCreditorAccountAction(t),

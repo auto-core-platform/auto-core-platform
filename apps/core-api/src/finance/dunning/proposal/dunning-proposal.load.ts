@@ -72,6 +72,14 @@ export function proposalRowSelect(tenantId: string) {
     dunning_state: {
       select: { current_level: true, blocked: true, block_until: true },
     },
+    // AUT-1083: earlier notices that are not cancelled decide whether a further level may follow.
+    dunningPositions: {
+      where: { tenant_id: tenantId, notice: { cancelled_at: null } },
+      select: {
+        level: true,
+        notice: { select: { sent_at: true, snapshot: true } },
+      },
+    },
     ...invoiceBalanceSelect(tenantId),
     // AUT-4600: the part of a bank that agreed to pay is not the customer's to be dunned for.
     payments: {

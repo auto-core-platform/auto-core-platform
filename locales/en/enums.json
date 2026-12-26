@@ -1,4 +1,11 @@
 {
+  "dunningSendChannel": {
+    "generic": "Unknown",
+    "POST": "Post",
+    "IN_PERSON": "In person",
+    "EXTERNAL_EMAIL": "External email",
+    "ACP_EMAIL": "ACP email"
+  },
   "status": {
     "SIGNATURE_PREPARING": "Preparing",
     "SIGNATURE_SENT": "Sent for signature",
@@ -313,6 +320,7 @@
       "description": "Description",
       "standard_aw": "Standard time (hours)",
       "hourly_rate": "Hourly rate",
+      "fixed_price_net": "Fixed net price",
       "internal_cost": "Internal cost rate",
       "category_name": "Category",
       "fitment_make": "Fitment make",

@@ -38,6 +38,7 @@ import {
   type ResolvedPartsPrice,
 } from './resolve-parts-price.js';
 import { assertRulesValid, findOverlaps } from './rule-checks.js';
+import { orderPayerOf } from '../invoices/payer/order-payer.js';
 
 export function toPriceResponse(
   id: string,
@@ -175,7 +176,10 @@ export class PartsPricingService {
       this.prisma,
       await this.tenantContext.getTenantId(),
       {
-        customerId: dto.bill_to_customer_id ?? dto.customer_id ?? null,
+        customerId: orderPayerOf({
+          customer_id: dto.customer_id ?? null,
+          bill_to_customer_id: dto.bill_to_customer_id,
+        }).customerId,
         siteId: await this.siteContext.getSiteId(),
         costBearer: dto.cost_bearer,
         vehicleId: dto.vehicle_id,

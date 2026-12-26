@@ -195,3 +195,28 @@ describe('AUT-2885: DATEV purchase tax keys and third-country expense account', 
     ).toThrow(BadRequestException);
   });
 });
+
+describe('AUT-2904: booking rows per line switch', () => {
+  it('is stored only when on and can be switched off again', () => {
+    const on = mergeAccountingProfileSerializerParams(
+      {},
+      { bookingRowsPerLine: true },
+    );
+    expect(serializeAccountingProfileSerializerParams(on)).toEqual({
+      bookingRowsPerLine: true,
+    });
+
+    expect(mergeAccountingProfileSerializerParams(on, {})).toEqual(on);
+
+    const off = mergeAccountingProfileSerializerParams(on, {
+      bookingRowsPerLine: false,
+    });
+    expect(serializeAccountingProfileSerializerParams(off)).toEqual({});
+  });
+
+  it('rejects a value that is not a boolean', () => {
+    expect(() =>
+      parseAccountingProfileSerializerParams({ bookingRowsPerLine: 'yes' }),
+    ).toThrow('serializerParams.bookingRowsPerLine must be a boolean');
+  });
+});

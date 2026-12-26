@@ -1,3 +1,4 @@
+import type { TaxFreeCase } from '../accounting-profile/accounting-profile.types.js';
 export type AccountingExportDocumentKind =
   | 'INVOICE'
   | 'CREDIT_NOTE'
@@ -111,6 +112,8 @@ export type AccountingExportBookingRow = {
   net: string;
   tax: string;
   taxRate: string;
+  /** AUT-3330: set on rows of a tax-free or not taxable document; picks its Steuercode. */
+  taxCase?: TaxFreeCase;
   /** Purchase tax code (DOMESTIC, INTRA_COMMUNITY, ...); only set on purchase invoice rows. */
   taxCode?: string;
   gross: string;

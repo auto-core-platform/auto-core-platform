@@ -363,7 +363,10 @@ export function collectBlockersForInvoice(
     }
     const lineGross = snapshot.items.find((line) => line.id === item.id)?.gross;
     if (lineGross !== '0.00') {
-      const taxRateIssue = rules.taxRateIssue(allocation.taxRate);
+      const taxRateIssue = rules.taxRateIssue(
+        allocation.taxRate,
+        allocation.sourceCategoryKey,
+      );
       if (taxRateIssue) {
         blockers.push({
           ...taxRateIssue,
@@ -480,7 +483,10 @@ export function collectBlockersForCreditNote(
       });
     }
     if (item.gross !== '0.00') {
-      const taxRateIssue = rules.taxRateIssue(allocation.taxRate);
+      const taxRateIssue = rules.taxRateIssue(
+        allocation.taxRate,
+        allocation.sourceCategoryKey,
+      );
       if (taxRateIssue) {
         blockers.push({
           ...taxRateIssue,

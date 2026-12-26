@@ -19,6 +19,13 @@ import {
   UpdateEmployeeDto,
 } from './dto/employee.dto.js';
 import { toColleagueView } from './employee-colleague-view.js';
+import {
+  handOverOpenOrders,
+  listHandoverSites,
+  OPEN_ORDER_STATUSES,
+  openOrdersWhere,
+  restoreHandedOverOrders,
+} from './employee-handover.js';
 import { assertCanDeactivate } from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
@@ -32,9 +39,14 @@ import {
 import { resolveActiveEmployeeIdForAuthUser } from './resolve-active-employee-for-auth-user.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
-const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
-
 const TENANT_ADMIN_ROLES = new Set(['OWNER', 'ADMIN']);
+
+function isHandover(dto: UpdateEmployeeDto): boolean {
+  return (
+    dto.reassignOpenOrdersTo !== undefined ||
+    dto.reassignOpenOrdersBySite !== undefined
+  );
+}
 
 @Injectable()
 export class EmployeeService {
@@ -126,14 +138,9 @@ export class EmployeeService {
     }
     const siteIds = await this.listTenantSiteIds(tenantId);
     const orders = await this.prisma.workshopOrder.findMany({
-      where: {
-        tenant_id: tenantId,
-        OR: [{ site_id: { in: siteIds } }, { site_id: null }],
-        mechanic_id: id,
-        status: { in: [...OPEN_ORDER_STATUSES] },
-      },
+      where: openOrdersWhere(tenantId, id, siteIds),
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, order_number: true, status: true },
+      select: { id: true, order_number: true, status: true, site_id: true },
     });
     return {
       count: orders.length,
@@ -141,7 +148,13 @@ export class EmployeeService {
         id: order.id,
         orderNumber: order.order_number,
         status: order.status as (typeof OPEN_ORDER_STATUSES)[number],
+        siteId: order.site_id,
       })),
+      sites: await listHandoverSites(
+        this.prisma,
+        tenantId,
+        orders.map((order) => order.site_id),
+      ),
     };
   }
 
@@ -180,6 +193,7 @@ export class EmployeeService {
             effectiveFrom,
             dto.annualLeaveMinutes,
             dto.annualLeaveDays,
+            dto.siteId,
           );
 
         const updated = await transaction.employee.updateMany({
@@ -302,10 +316,11 @@ export class EmployeeService {
     reassignedOrderIds?: string[];
     restoredOrderCount?: number;
   }> {
-    const { annualLeaveMinutes, reassignOpenOrdersTo, restoreOrderIds } = dto;
+    const { annualLeaveMinutes, restoreOrderIds } = dto;
+    const handsOver = isHandover(dto);
     if (
       annualLeaveMinutes === undefined &&
-      reassignOpenOrdersTo === undefined &&
+      !handsOver &&
       !restoreOrderIds?.length &&
       !roleChange
     ) {
@@ -355,37 +370,24 @@ export class EmployeeService {
           roleChange,
         );
       }
-      if (reassignOpenOrdersTo !== undefined) {
-        const siteIds = await this.listTenantSiteIds(tenantId, transaction);
-        const where = {
-          tenant_id: tenantId,
-          OR: [{ site_id: { in: siteIds } }, { site_id: null }],
-          mechanic_id: id,
-          status: { in: [...OPEN_ORDER_STATUSES] },
-        };
-        const orders = await transaction.workshopOrder.findMany({
-          where,
-          select: { id: true },
+      if (handsOver) {
+        result.reassignedOrderIds = await handOverOpenOrders(transaction, {
+          tenantId,
+          employeeId: id,
+          siteIds: await this.listTenantSiteIds(tenantId, transaction),
+          reassignTo: dto.reassignOpenOrdersTo,
+          bySite: dto.reassignOpenOrdersBySite,
         });
-        await transaction.workshopOrder.updateMany({
-          where,
-          data: { mechanic_id: reassignOpenOrdersTo },
-        });
-        result.reassignedOrderIds = orders.map((order) => order.id);
       }
       if (restoreOrderIds?.length) {
-        const siteIds = await this.listTenantSiteIds(tenantId, transaction);
-        const restored = await transaction.workshopOrder.updateMany({
-          where: {
-            id: { in: restoreOrderIds },
-            tenant_id: tenantId,
-            OR: [{ site_id: { in: siteIds } }, { site_id: null }],
-            mechanic_id: dto.restoreFromMechanicId ?? null,
-            status: { in: [...OPEN_ORDER_STATUSES] },
-          },
-          data: { mechanic_id: id },
+        result.restoredOrderCount = await restoreHandedOverOrders(transaction, {
+          tenantId,
+          employeeId: id,
+          siteIds: await this.listTenantSiteIds(tenantId, transaction),
+          orderIds: restoreOrderIds,
+          fromMechanicId: dto.restoreFromMechanicId,
+          fromBySite: dto.restoreFromBySite,
         });
-        result.restoredOrderCount = restored.count;
       }
       return result;
     };
@@ -457,7 +459,10 @@ export class EmployeeService {
         'restoreOrderIds requires reactivating an inactive mechanic.',
       );
     }
-    if (dto.restoreFromMechanicId === undefined) {
+    if (
+      dto.restoreFromMechanicId === undefined &&
+      !dto.restoreFromBySite?.length
+    ) {
       throw new BadRequestException(
         'restoreOrderIds requires restoreFromMechanicId.',
       );
@@ -478,7 +483,7 @@ export class EmployeeService {
     id: string,
     dto: UpdateEmployeeDto,
   ): Promise<void> {
-    if (dto.reassignOpenOrdersTo === undefined) {
+    if (!isHandover(dto)) {
       return;
     }
     if (dto.isActive !== false) {
@@ -486,15 +491,34 @@ export class EmployeeService {
         'reassignOpenOrdersTo requires isActive=false.',
       );
     }
-    if (dto.reassignOpenOrdersTo === null) {
-      return;
+    if (
+      dto.reassignOpenOrdersTo !== undefined &&
+      dto.reassignOpenOrdersBySite !== undefined
+    ) {
+      throw new BadRequestException(
+        'Use either reassignOpenOrdersTo or reassignOpenOrdersBySite.',
+      );
     }
+    const targetIds = [
+      dto.reassignOpenOrdersTo,
+      ...(dto.reassignOpenOrdersBySite ?? []).map((entry) => entry.mechanicId),
+    ].filter((targetId): targetId is string => !!targetId);
+    for (const targetId of new Set(targetIds)) {
+      await this.assertActiveMechanic(tenantId, id, targetId);
+    }
+  }
+
+  private async assertActiveMechanic(
+    tenantId: string,
+    employeeId: string,
+    targetId: string,
+  ): Promise<void> {
     const target =
-      dto.reassignOpenOrdersTo === id
+      targetId === employeeId
         ? null
         : await this.prisma.employee.findFirst({
             where: {
-              id: dto.reassignOpenOrdersTo,
+              id: targetId,
               tenant_id: tenantId,
               is_active: true,
               role: EmployeeRole.MECHANIC,

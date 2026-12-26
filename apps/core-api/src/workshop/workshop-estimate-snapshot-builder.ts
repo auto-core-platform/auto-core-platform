@@ -33,6 +33,7 @@ import {
 } from './workshop-estimate-order-access.js';
 import type { OrderForEstimate } from './workshop-estimate-order.select.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
+import { orderPayerRecordOf } from '../invoices/payer/order-payer.js';
 
 export type BuiltEstimateSnapshot = {
   snapshot: WorkshopEstimateSnapshot;
@@ -188,8 +189,7 @@ export async function buildEstimateSnapshotInTx(
     lines,
     totals,
     hidePartsDiscount:
-      (order.bill_to_customer ?? order.customer ?? recipient)
-        .show_parts_discount === false,
+      (orderPayerRecordOf(order) ?? recipient).show_parts_discount === false,
     branding,
     documentLocale,
     tyreReport,

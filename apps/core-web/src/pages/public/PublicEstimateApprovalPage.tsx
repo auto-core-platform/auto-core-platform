@@ -105,10 +105,15 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
   const { t } = useTranslation('workshop')
   const { document: doc, seller, customer, vehicle, order, lines, totals, tyre_report } = view
   const showGross = doc.price_display === 'GROSS'
-  const lineQuantity = (line: { type: string; quantity: string }) =>
-    line.type === 'LABOR'
+  const lineQuantity = (line: { type: string; quantity: string; unit_price: string; is_fixed_price?: boolean }) => {
+    if (line.is_fixed_price) {
+      const label = Number(line.unit_price) === 0 ? 'publicEstimateApproval.lineFreeOfCharge' : 'publicEstimateApproval.lineFixedPrice'
+      return `${formatQuantity(line.quantity)} (${t(label)})`
+    }
+    return line.type === 'LABOR'
       ? `${formatQuantity(line.quantity)} ${t('publicEstimateApproval.hoursUnit')}`
       : formatQuantity(line.quantity)
+  }
   const customerName = customer.company_name || `${customer.first_name} ${customer.last_name}`.trim()
   const vehicleLine = [
     `${vehicle.make} ${vehicle.model}`.trim(),

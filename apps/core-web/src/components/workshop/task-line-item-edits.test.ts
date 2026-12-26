@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CostBearer } from '@/api/types'
-import { mergeLineItem, patchLineItem } from './task-line-item-edits'
+import { mergeLineItem, patchLineItem, buildLaborMetadata } from './task-line-item-edits'
 
 const base = { type: 'PART' as const, itemNo: 'X-1', unitPrice: 1 }
 
@@ -80,5 +80,27 @@ describe('mergeLineItem and the terms of a line (AUT-4074)', () => {
   it('takes the task payer for a line without its own', () => {
     expect(mergeLineItem([{ ...line, costBearer: 'WARRANTY' }], next, 'WARRANTY').mergedId).toBe('l-1')
     expect(mergeLineItem([{ ...line, costBearer: 'CUSTOMER' }], next, 'WARRANTY').mergedId).toBeNull()
+  })
+})
+
+describe('fixed-price labor lines (AUT-4352)', () => {
+  const line: { id: string; type: 'LABOR'; itemNo: string; qty: number; unitPrice: number; isFixedPrice?: boolean } = {
+    id: 'a',
+    type: 'LABOR',
+    itemNo: 'AU',
+    qty: 1,
+    unitPrice: 49,
+  }
+
+  it('does not add a fixed-price line onto a timed line', () => {
+    expect(mergeLineItem([line], { ...line, id: 'b', isFixedPrice: true }).mergedId).toBeNull()
+    expect(mergeLineItem([{ ...line, isFixedPrice: true }], { ...line, id: 'b', isFixedPrice: true }).mergedId).toBe('a')
+  })
+
+  it('plans no hours for a fixed price without a time', () => {
+    expect(buildLaborMetadata({ type: 'LABOR', isFixedPrice: true, standardAw: null }, 1, null)).toMatchObject({
+      isFixedPrice: true,
+      standardAw: 0,
+    })
   })
 })

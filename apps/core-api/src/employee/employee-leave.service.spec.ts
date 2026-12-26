@@ -256,6 +256,7 @@ describe('EmployeeLeaveService', () => {
       'tenant-1',
       'emp-1',
       effectiveFrom,
+      undefined,
     );
   });
 
@@ -309,6 +310,7 @@ describe('EmployeeLeaveService', () => {
       'tenant-1',
       'emp-1',
       expect.any(Date),
+      undefined,
     );
     expect(minutes).toBe(25 * 570);
     expect(

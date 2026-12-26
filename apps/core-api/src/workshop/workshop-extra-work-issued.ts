@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
-import { loadPayerBook } from '../invoices/warranty-payer.helpers.js';
+import { loadPayerBook } from '../invoices/payer/third-party-payer.js';
 import type { WorkshopExtraWorkIssuedLineDto } from './dto/resolve-workshop-extra-work.dto.js';
 import { findBilledLineIds } from './workshop-billed-line.guard.js';
 import { guardBilledLines } from './workshop-billed-lines.js';

@@ -370,6 +370,9 @@ export function buildCreditNoteSnapshot(input: {
       ? { rounding_amount: input.originalSnapshot.rounding_amount }
       : {}),
     ...(margin ? { margin } : {}),
+    ...(input.originalSnapshot.tax_case
+      ? { tax_case: input.originalSnapshot.tax_case }
+      : {}),
     total_net: moneyString(totalNet),
     total_tax: moneyString(totalTax),
     total_gross: moneyString(totalGross),
