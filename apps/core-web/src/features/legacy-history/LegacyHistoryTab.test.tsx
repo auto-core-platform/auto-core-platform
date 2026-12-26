@@ -110,4 +110,25 @@ describe('LegacyHistoryTab', () => {
       expect(screen.getByTestId('location')).toHaveTextContent('/sales-orders/new?legacyDocNo=OLD-001&customerId=c1'),
     )
   })
+
+  it.each([
+    ['2019-10-14', '14.10.2019'],
+    [null, null],
+  ])('shows the due date %j only when the document has one (AUT-4370)', async (dueDate, shown) => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('/api/legacy-documents/d1')
+          ? { ...detail, due_date: dueDate }
+          : { data: [summary('d1', 'OLD-001')], next_cursor: null },
+      ),
+    )
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: /OLD-001/ }))
+    await screen.findByText(/· 1 h/)
+    if (shown) {
+      expect(screen.getByText(deCommon.legacyHistory.dueDate).nextElementSibling).toHaveTextContent(shown)
+    } else {
+      expect(screen.queryByText(deCommon.legacyHistory.dueDate)).not.toBeInTheDocument()
+    }
+  })
 })

@@ -93451,6 +93451,11 @@
             "nullable": true,
             "format": "uuid"
           },
+          "due_date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
           "source_system": {
             "type": "string"
           },
@@ -93498,6 +93503,7 @@
           "has_pdf",
           "legal_hold",
           "bill_to_customer_id",
+          "due_date",
           "source_system",
           "payload_sha256",
           "file_sha256",

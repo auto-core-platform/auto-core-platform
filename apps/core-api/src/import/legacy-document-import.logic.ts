@@ -4,6 +4,7 @@ import {
   amountOutOfRangeIssue,
   cell,
   invalidIssue,
+  optionalDay,
   parseIsoDay,
   requiredIssue,
 } from './canonical-csv-cell.util.js';
@@ -59,6 +60,7 @@ export type NormalizedLegacyDocument = {
   origin: string;
   doc_no: string;
   doc_date: string;
+  due_date: string | null;
   order_no: string | null;
   legal_entity_code: string;
   site_code: string | null;
@@ -354,6 +356,25 @@ function checkDocDate(
   return day ?? raw;
 }
 
+/** Due date as the source states it; blank stays null, nothing is derived from payment terms. */
+function parseDueDate(
+  raw: string,
+  docType: string,
+  issues: ImportRowIssue[],
+): string | null {
+  const invoiceTypes: readonly string[] =
+    LEGACY_DOC_TYPES_BY_ENTITY[ImportEntityType.LEGACY_INVOICE];
+  if (raw !== '' && !invoiceTypes.includes(docType)) {
+    issues.push(
+      invalidIssue(
+        'due_date',
+        'due_date is only allowed for INVOICE and CREDIT_MEMO',
+      ),
+    );
+  }
+  return optionalDay(raw, 'due_date', issues);
+}
+
 export function normalizeLegacyDocumentRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -403,6 +424,7 @@ export function normalizeLegacyDocumentRow(
     origin: parseEnum(text('origin'), LEGACY_ORIGINS, 'origin', issues),
     doc_no: required('doc_no'),
     doc_date: checkDocDate(text('doc_date'), options.cutoverDate, issues),
+    due_date: parseDueDate(text('due_date'), docType, issues),
     order_no: optional(record, mapping, 'order_no'),
     legal_entity_code: required('legal_entity_code'),
     site_code: optional(record, mapping, 'site_code'),

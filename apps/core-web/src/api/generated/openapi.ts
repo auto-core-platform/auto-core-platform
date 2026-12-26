@@ -29070,6 +29070,8 @@ export interface components {
             legal_hold: boolean;
             /** Format: uuid */
             bill_to_customer_id: string | null;
+            /** Format: date */
+            due_date: string | null;
             source_system: string;
             payload_sha256: string;
             file_sha256: string | null;
