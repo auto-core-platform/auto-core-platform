@@ -22,6 +22,17 @@ export async function sumCustomerCredit(
   siteIds: readonly string[],
 ): Promise<string> {
   if (siteIds.length === 0) return '0.00';
+  // AUT-2925: money received without an invoice is credit too.
+  const advances = await prisma.customerAdvance.aggregate({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      site_id: { in: [...siteIds] },
+      reversed_at: null,
+    },
+    _sum: { remaining_amount: true },
+  });
+  const unassigned = new Prisma.Decimal(advances._sum.remaining_amount ?? 0);
   const invoiceScope: Prisma.InvoiceWhereInput = {
     tenant_id: tenantId,
     customer_id: customerId,
@@ -67,7 +78,7 @@ export async function sumCustomerCredit(
     credited.map((row) => [row.original_invoice_id, row._sum.total_gross]),
   );
   const ids = [...new Set([...paidBy.keys(), ...creditedBy.keys()])];
-  if (ids.length === 0) return '0.00';
+  if (ids.length === 0) return unassigned.toFixed(2);
   const invoices = await prisma.invoice.findMany({
     where: { ...invoiceScope, id: { in: ids } },
     select: { id: true, total_gross: true },
@@ -91,6 +102,6 @@ export async function sumCustomerCredit(
         write_offs: [{ amount: writtenOffBy.get(invoice.id) ?? 0 }],
       });
       return sum.plus(computeInvoiceCredit(balance));
-    }, new Prisma.Decimal(0))
+    }, unassigned)
     .toFixed(2);
 }

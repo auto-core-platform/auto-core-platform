@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -25,6 +26,11 @@ import {
   ReceivablesSummaryDto,
 } from './receivables.dto.js';
 import { ReceivablesService } from './receivables.service.js';
+import {
+  CustomerAdvancesDto,
+  PayBackCustomerAdvanceDto,
+} from './customer-advances.dto.js';
+import { CustomerAdvancesService } from './customer-advances.service.js';
 import { OpenVehicleDepositsDto } from './vehicle-deposits.dto.js';
 import { VehicleDepositsService } from './vehicle-deposits.service.js';
 
@@ -35,6 +41,7 @@ export class ReceivablesController {
   constructor(
     private readonly receivables: ReceivablesService,
     private readonly vehicleDeposits: VehicleDepositsService,
+    private readonly customerAdvances: CustomerAdvancesService,
   ) {}
 
   @Get()
@@ -53,6 +60,23 @@ export class ReceivablesController {
   @ApiOkResponse({ type: ReceivablesSummaryDto })
   summary(@Query() query: ReceivablesFilterQueryDto) {
     return this.receivables.summary(query);
+  }
+
+  /** AUT-2925: customer money without an invoice that is still open. */
+  @Get('advances')
+  @ApiOkResponse({ type: CustomerAdvancesDto })
+  advances() {
+    return this.customerAdvances.listOpen();
+  }
+
+  @Post('advances/:id/pay-back')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  payBackAdvance(
+    @Param('id') id: string,
+    @Body() dto: PayBackCustomerAdvanceDto,
+  ): Promise<void> {
+    return this.customerAdvances.payBack(id, dto);
   }
 
   /** AUT-4444: deposits held that no invoice has taken yet. */

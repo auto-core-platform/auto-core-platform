@@ -7,6 +7,11 @@ export function extraLines(sale: Pick<VehicleSale, 'lines'> | undefined): Vehicl
   return sale?.lines?.filter((line) => line.line_type !== 'VEHICLE') ?? []
 }
 
+/** AUT-4550: money paid in the buyer's name; in the total, not in the sale price. */
+export function isPassThrough(line: Pick<VehicleSaleLine, 'tax_rule'>): boolean {
+  return line.tax_rule === 'PASS_THROUGH'
+}
+
 /** The car's own position while the sale has further ones: its price is then saved there, not on the sale. */
 export function carLineWithExtras(sale: Pick<VehicleSale, 'lines'> | undefined): VehicleSaleLine | null {
   if (extraLines(sale).length === 0) return null
@@ -31,6 +36,16 @@ export function saleTotal(sale: Pick<VehicleSale, 'lines'> | undefined, carPrice
     Math.round(carPrice * 100),
   )
   return cents / 100
+}
+
+/** The sale price the server stores: the total without the money paid for the buyer. */
+export function saleRevenueTotal(sale: Pick<VehicleSale, 'lines'> | undefined, carPrice: number): number {
+  const total = saleTotal(sale, carPrice)
+  if (!total) return total
+  const passThroughCents = extraLines(sale)
+    .filter(isPassThrough)
+    .reduce((sum, line) => sum + Math.round(Number(line.total_gross) * 100), 0)
+  return (Math.round(total * 100) - passThroughCents) / 100
 }
 
 /** The further positions as the confirmation saw them; omitted for a sale with only the car. */

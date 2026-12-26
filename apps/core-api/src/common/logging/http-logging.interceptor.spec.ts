@@ -103,9 +103,10 @@ describe('HttpLoggingInterceptor', () => {
         statusCode: 201,
         tenantId: 'tenant-123',
         actorId: 'user-abc',
-        ip: '192.168.1.1',
       }),
     );
+    // AUT-4264: the client IP is personal data and stays out of the operational log.
+    expect(loggedRaw).not.toContain('192.168.1.1');
     expect(typeof logged.durationMs).toBe('number');
     expect(logged.durationMs).toBeGreaterThanOrEqual(0);
 

@@ -10,5 +10,6 @@ import { DownPaymentsService } from './down-payments.service.js';
   imports: [PrismaModule, CommonModule, AuditModule, InvoicesModule],
   controllers: [DownPaymentsController],
   providers: [DownPaymentsService],
+  exports: [DownPaymentsService],
 })
 export class DownPaymentsModule {}

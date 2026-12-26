@@ -351,6 +351,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
   {
+    table: 'customer_advances',
+    clean: (p) => p.customerAdvance.deleteMany(),
+  },
+  {
+    table: 'bank_ignore_rules',
+    clean: (p) => p.bankIgnoreRule.deleteMany(),
+  },
+  {
     table: 'cash_movements',
     clean: async (p) => {
       // A correction restricts deleting its original.

@@ -89,6 +89,7 @@ VALUES
   ('attendance_events'),
   ('autosign_connections'),
   ('bank_export_batches'),
+  ('bank_ignore_rules'),
   ('bank_statement_imports'),
   ('cash_limits'),
   ('catalog_items'),
@@ -168,7 +169,6 @@ VALUES
   ('tyre_storage_media'),
   ('vehicle_orders'),
   ('vendor_articles'),
-  ('vendor_credit_notes'),
   ('workshop_holidays'),
   ('workshop_kpi_targets'),
   ('workshop_online_booking_settings'),
@@ -179,6 +179,7 @@ VALUES
   ('cash_register_users'),
   ('catalog_item_default_locations'),
   ('catalog_price_histories'),
+  ('customer_advances'),
   ('document_brand_profiles'),
   ('domain_event_consumer_deliveries'),
   ('employee_work_schedule_days'),
@@ -189,7 +190,6 @@ VALUES
   ('inventory_stocks'),
   ('labor_package_items'),
   ('part_cancellations'),
-  ('purchase_invoice_payments'),
   ('purchase_order_files'),
   ('purchase_order_replacements'),
   ('purchase_order_uploads'),
@@ -203,6 +203,7 @@ VALUES
   ('vehicle_order_documents'),
   ('vehicle_order_options'),
   ('vehicles'),
+  ('vendor_credit_notes'),
   ('webhook_deliveries'),
   ('workshop_booking_requests'),
   ('cash_movements'),
@@ -213,6 +214,7 @@ VALUES
   ('loaner_vehicles'),
   ('pickerl_contact_logs'),
   ('pickerl_hidden_vehicles'),
+  ('purchase_invoice_payments'),
   ('sales_orders'),
   ('vehicle_media'),
   ('vehicle_parties'),
@@ -384,6 +386,8 @@ VALUES
   ('bank_export_batches', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_export_batches', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('bank_ignore_rules', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('bank_ignore_rules', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('bank_legacy_filings', 'bank_export_batches', 'tenant_id,export_batch_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_legacy_filings', 'bank_export_batches', 'tenant_id,reversal_batch_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bank_legacy_filings', 'bank_transactions', 'tenant_id,bank_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -464,6 +468,11 @@ VALUES
   ('credit_notes', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('credit_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('custom_field_definitions', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
+  ('customer_advances', 'bank_transactions', 'tenant_id,bank_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_advances', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_advances', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_advances', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_advances', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_communication_states', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_communication_states', 'legal_entities', 'tenant_id,controller_legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_communication_states', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -695,6 +704,7 @@ VALUES
   ('invoice_items', 'invoices', 'invoice_id', 'id', 'CASCADE', 'CASCADE'),
   ('invoice_items', 'revenue_groups', 'tenant_id,revenue_group_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('invoice_items', 'warranty_claims', 'tenant_id,warranty_claim_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_items', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'SET NULL', 'CASCADE'),
   ('invoice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_write_offs', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -815,6 +825,7 @@ VALUES
   ('payments', 'bank_export_batches', 'tenant_id,bank_reversal_batch_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('payments', 'bank_transactions', 'tenant_id,bank_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('payments', 'cash_movements', 'tenant_id,cash_movement_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('payments', 'customer_advances', 'tenant_id,customer_advance_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('payments', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('payments', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('payments', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1043,6 +1054,7 @@ VALUES
   ('tyre_wheel_readings', 'tyre_measurements', 'tenant_id,measurement_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_wheel_readings', 'tyre_storage_media', 'tenant_id,storage_media_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_wheel_readings', 'workshop_media', 'tenant_id,media_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('users', 'sites', 'active_tenant_id,active_site_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('users', 'tenants', 'active_tenant_id', 'id', 'SET NULL', 'CASCADE'),
   ('vehicle_arrival_checks', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_arrival_checks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1165,6 +1177,7 @@ VALUES
   ('vehicles', 'brands', 'tenant_id,make_brand_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicles', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicles', 'customers', 'tenant_id,reserved_for_customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicles', 'storage_locations', 'tenant_id,location_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicles', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicles', 'users', 'reserved_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1172,6 +1185,7 @@ VALUES
   ('vendor_articles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_bank_confirmations', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('vendor_credit_notes', 'bank_transactions', 'tenant_id,refunded_bank_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vendor_credit_notes', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vendor_credit_notes', 'purchase_invoices', 'tenant_id,purchase_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vendor_credit_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1731,6 +1745,8 @@ DELETE FROM public."vehicle_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_invoice_payments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."pickerl_hidden_vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."pickerl_contact_logs"
@@ -1750,6 +1766,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_booking_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."webhook_deliveries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vendor_credit_notes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1777,8 +1795,6 @@ DELETE FROM public."purchase_order_replacements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_files"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."purchase_invoice_payments"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."part_cancellations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_package_items"
@@ -1799,6 +1815,8 @@ DELETE FROM public."domain_event_consumer_deliveries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."document_brand_profiles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_advances"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_price_histories"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_item_default_locations"
@@ -1818,8 +1836,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_kpi_targets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_holidays"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."vendor_credit_notes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vendor_articles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1978,6 +1994,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_limits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_statement_imports"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."bank_ignore_rules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_export_batches"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

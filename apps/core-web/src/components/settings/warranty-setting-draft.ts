@@ -17,6 +17,8 @@ export type AnswerKey = (typeof ANSWER_KEYS)[number]
 
 export type WarrantySettingDraft = {
   dealerNumber: string
+  /** AUT-4656: one warranty invoice per claim instead of one per payer. */
+  invoicePerClaim: boolean
   /** The chosen fields, in the order of the portal. */
   fields: DraftField[]
   shares: Record<AmountKey, string>
@@ -47,6 +49,7 @@ function answerDraft(answer: WarrantyBrandConfig['answer']): Record<AnswerKey, s
 export function draftFromConfig(config?: WarrantyBrandConfig): WarrantySettingDraft {
   return {
     dealerNumber: config?.dealerNumber ?? '',
+    invoicePerClaim: config?.invoicePerClaim === true,
     fields: (config?.fields ?? []).map((field) => ({
       key: field.key,
       required: field.required,
@@ -103,6 +106,7 @@ export function configFromDraft(
   return {
     config: {
       dealerNumber: draft.dealerNumber.trim() || undefined,
+      invoicePerClaim: draft.invoicePerClaim || undefined,
       fields: draft.fields.map((field) => {
         const maxLength = Number.parseInt(field.maxLength, 10)
         const codes = list(field.codes)

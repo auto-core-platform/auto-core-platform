@@ -1,23 +1,27 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockBookablePreview, mockEmptyPlanner, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
+import { mockBookablePreview, mockPlannedOrders, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 
 /** AUT-1423: the leave booking sheet warns about open planned orders of the mechanic (warning only, booking stays possible). */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const ME_ID = '11111111-1111-4111-8111-111111111111'
 const LUKAS_ID = '22222222-2222-4222-8222-222222222222'
-const lukasBooking = {
+const lukasOrder = {
   orderId: 'order-1',
   orderNumber: 'WO-2026-0001',
-  status: 'SCHEDULED',
-  occupancyKind: 'BOOKING',
-  bayId: 'bay-1',
-  mechanicId: LUKAS_ID,
-  mechanicName: 'Lukas Hofer',
+  siteName: 'Wien',
+  otherSite: false,
   scheduledStartAt: '2026-12-07T06:00:00.000Z',
   scheduledEndAt: '2026-12-07T08:00:00.000Z',
-  customer: null,
-  vehicle: { id: 'v-1', licensePlate: 'W-1234X', make: 'VW', model: 'Golf' },
+}
+/** AUT-3105: started before the leave, at the other site. */
+const grazOrder = {
+  orderId: 'order-2',
+  orderNumber: 'WO-2026-0002',
+  siteName: 'Graz',
+  otherSite: true,
+  scheduledStartAt: '2026-12-04T06:00:00.000Z',
+  scheduledEndAt: '2026-12-08T08:00:00.000Z',
 }
 
 const workday = (weekday: number, isWorking: boolean) => ({
@@ -39,7 +43,7 @@ const schedule = {
   history: [],
 }
 
-async function mockLeave(page: Page, bookings: unknown[]) {
+async function mockLeave(page: Page, orders: Array<typeof lukasOrder>) {
   const site = { id: 'site-1', code: 'WIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' }
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([site])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
@@ -75,7 +79,7 @@ async function mockLeave(page: Page, bookings: unknown[]) {
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) =>
     route.fulfill(json({ data: [{ id: 'h-1', name: 'Christtag', observedOn: '2026-12-25', repeatsAnnually: false, isClosed: true, openTime: null, closeTime: null, source: 'IMPORTED' }] })),
   )
-  await mockEmptyPlanner(page, bookings)
+  await mockPlannedOrders(page, orders)
   await mockBookablePreview(page)
 }
 
@@ -105,26 +109,29 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-test.describe('Urlaub buchen: geplante Aufträge (AUT-1423)', () => {
+test.describe('Urlaub buchen: geplante Aufträge (AUT-1423, AUT-3105)', () => {
   for (const width of [375]) {
-    test(`warns with order number and planner link, booking stays possible at ${width}px`, async ({ page }, testInfo) => {
+    test(`warns with order number, site and planner link, booking stays possible at ${width}px`, async ({ page }, testInfo) => {
       const errors = collectErrors(page)
-      await mockLeave(page, [lukasBooking])
+      await mockLeave(page, [grazOrder, lukasOrder])
       await openSheetForLukas(page, width)
 
       const hint = page.getByTestId('leave-planned-orders')
-      await expect(hint).toContainText('Lukas Hofer: 1 geplanter Auftrag im Zeitraum')
+      await expect(hint).toContainText('Lukas Hofer: 2 geplante Aufträge im Zeitraum')
+      await expect(hint).toContainText('WO-2026-0002, 04.12.2026 07:00 · bis 08.12.2026 · Graz')
       await expect(hint).toContainText('WO-2026-0001, 07.12.2026 07:00')
       const link = hint.getByRole('link', { name: 'Im Planer umplanen' })
       await expect(link).toHaveAttribute('href', '/workshop/planner?date=2026-12-07')
       expect((await link.boundingBox())!.height, 'link height').toBeGreaterThanOrEqual(44)
+      const overflow = await page.getByRole('dialog').evaluate((node) => node.scrollWidth - node.clientWidth)
+      expect(overflow, 'no horizontal overflow').toBeLessThanOrEqual(0)
       await attach(page, testInfo, `leave-planned-orders-warning-de-${width}`)
 
       const booked = page.waitForRequest((request) => request.url().includes('/api/hr/leave') && request.method() === 'POST')
       await page.getByRole('dialog').getByRole('button', { name: 'Buchen', exact: true }).click()
       await booked
-      await expect(page.getByText(/Gebucht\. 1 geplanter Auftrag betroffen \(WO-2026-0001\)/)).toBeVisible()
-      const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Gebucht. 1 geplanter Auftrag' })
+      await expect(page.getByText(/Gebucht\. 2 geplante Aufträge betroffen \(WO-2026-0002, WO-2026-0001\)/)).toBeVisible()
+      const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Gebucht. 2 geplante Aufträge' })
       await expect(toast.getByRole('button', { name: 'Im Planer umplanen' })).toBeVisible()
       await expect(toast).toHaveCSS('opacity', '1')
       await attach(page, testInfo, `leave-planned-orders-toast-de-${width}`)

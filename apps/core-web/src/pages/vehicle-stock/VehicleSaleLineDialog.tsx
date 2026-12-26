@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -11,9 +12,26 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { VehicleSaleAccessoryPicker } from './VehicleSaleAccessoryPicker'
-import { toLineChange, UNSTORED_CAR_TARGET, useLineTypeLabel, type LineFormValues } from './vehicle-sale-line-form'
+import { VehicleSaleLineTaxFields } from './VehicleSaleLineTaxFields'
+import {
+  allowsPassThrough,
+  passThroughIncomplete,
+  toLineChange,
+  UNSTORED_CAR_TARGET,
+  useLineTypeLabel,
+  type LineFormValues,
+} from './vehicle-sale-line-form'
 
-const ADDABLE_TYPES = ['ACCESSORY', 'FITTING', 'TRANSFER', 'OTHER', 'DISCOUNT'] as const
+const ADDABLE_TYPES = ['ACCESSORY', 'FITTING', 'TRANSFER', 'REGISTRATION_FEE', 'OTHER', 'DISCOUNT'] as const
+
+function initialTaxValues(line: VehicleSaleLine | null) {
+  return {
+    taxRule: line?.tax_rule ?? 'STANDARD',
+    passThroughReference: line?.pass_through_reference ?? '',
+    // Every change of money paid for the buyer is confirmed again.
+    passThroughConfirmed: false,
+  }
+}
 
 function initialValues(line: VehicleSaleLine | null, targets: readonly VehicleSaleLine[]): LineFormValues {
   return {
@@ -22,6 +40,7 @@ function initialValues(line: VehicleSaleLine | null, targets: readonly VehicleSa
     quantity: line ? String(Number(line.quantity)).replace('.', ',') : '1',
     price: line ? String(line.unit_price_gross) : '',
     targetId: targets[0] ? (targets[0].id ?? UNSTORED_CAR_TARGET) : '',
+    ...initialTaxValues(line),
   }
 }
 
@@ -74,6 +93,12 @@ function TypeAndTarget({
   )
 }
 
+/** Why saving is blocked, or null. */
+function lineSaveReason(t: TFunction<'vehicleStock'>, values: LineFormValues, complete: boolean): string | null {
+  if (complete) return null
+  return passThroughIncomplete(values) ? t('sale.lines.passThroughIncomplete') : t('sale.lines.incomplete')
+}
+
 /** Adds a position, or changes the one given. */
 export function VehicleSaleLineDialog({
   saleId,
@@ -96,7 +121,7 @@ export function VehicleSaleLineDialog({
   const [values, setValues] = useState(() => initialValues(line, targets))
   const change = (next: Partial<LineFormValues>) => setValues((current) => ({ ...current, ...next }))
   const request = toLineChange(values, line)
-  const reason = request ? null : t('sale.lines.incomplete')
+  const reason = lineSaveReason(t, values, request !== null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -151,8 +176,11 @@ export function VehicleSaleLineDialog({
               value={values.price}
               onValueChange={(price) => change({ price })}
             />
-            <p className="text-xs text-muted-foreground">{t('sale.lines.vatRule')}</p>
+            {allowsPassThrough(values.type) ? null : (
+              <p className="text-xs text-muted-foreground">{t('sale.lines.vatRule')}</p>
+            )}
           </div>
+          {allowsPassThrough(values.type) ? <VehicleSaleLineTaxFields values={values} onChange={change} /> : null}
           <DialogFooter className="flex-col gap-1 sm:flex-col sm:items-end">
             <Button
               type="submit"

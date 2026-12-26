@@ -282,6 +282,7 @@
       "saved": "Saved",
       "saveFailed": "Save failed",
       "brand": "Brand",
+      "invoicePerClaim": "One invoice per claim",
       "dealerNumber": "Dealer number",
       "fields": "Fields in portal order",
       "addField": "Add field",
@@ -324,6 +325,11 @@
       "title": "Payment of new customers",
       "label": "New customers pay",
       "info": "Existing customers stay as they are."
+    },
+    "customerAdvanceDays": {
+      "title": "Credit without invoice",
+      "label": "Task after days",
+      "info": "Older customer money without invoice is shown in open items as “Assign or pay back”."
     }
   },
   "revenueGroups": {
@@ -2412,7 +2418,8 @@
         "infoAria": "About the rounding account",
         "info": "An account without automatic VAT for rounding differences. Without it, affected documents are blocked from export. RZL and BMD also need the tax code without VAT.",
         "accountLabel": "Rounding account",
-        "steuercodeLabel": "Tax code without VAT"
+        "steuercodeLabel": "Tax code without VAT",
+        "passThroughLabel": "Account for money paid for buyers"
       },
       "vehicleAccounts": {
         "title": "Vehicle accounts",
@@ -2620,7 +2627,8 @@
       "legalEntities": "Open Legal Entities settings",
       "sites": "Open Sites settings",
       "default": "Open settings",
-      "roundingAccount": "Set rounding account"
+      "roundingAccount": "Set rounding account",
+      "passThroughAccount": "Enter the account for money paid for buyers"
     },
     "forbidden": "Export scope is incomplete for your account. No document totals are shown. Review site memberships and legal entity access with an administrator.",
     "preview": {

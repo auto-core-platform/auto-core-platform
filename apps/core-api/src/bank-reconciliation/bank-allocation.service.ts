@@ -32,6 +32,8 @@ import {
   type ConfirmBankReturnDto,
   type FileBankLegacyItemDto,
   type ConfirmBankTransactionDto,
+  type FileBankCustomerCreditDto,
+  type FileBankSupplierBonusDto,
   type IgnoreBankTransactionDto,
   type LinkBankPaymentDto,
   type UndoBankTransactionDto,
@@ -77,6 +79,13 @@ import {
   reverseLegacyFiling,
 } from './bank-legacy-filing.js';
 import { isReturnTarget } from './bank-return-debit.js';
+import {
+  advanceSiteId,
+  releaseSupplierCredits,
+  reverseCustomerAdvance,
+  settleSupplierCredits,
+} from './bank-customer-money.js';
+import { saveIgnoreRule } from './bank-ignore-rules.js';
 import { isFinancerTransfer } from './bank-financer.js';
 import {
   BankPayableService,
@@ -129,6 +138,20 @@ type ConfirmCommand = {
   allocations: Allocation[];
   hash: string;
 };
+
+/** An untouched EUR credit that can be filed without an invoice. */
+function assertFileableCredit(context: ActionContext, version: number) {
+  const { transfer, payments } = context;
+  assertBankVersion(transfer.version, version);
+  if (
+    transfer.status !== BankTransactionStatus.UNMATCHED ||
+    transfer.currency !== 'EUR' ||
+    !isAllocatableCredit(transfer) ||
+    payments.length
+  ) {
+    throw bankMatchConflict();
+  }
+}
 
 /** A manual transfer (value date set) that was connected to a statement line; bank allocations never carry one. */
 function isLinkedRecordedTransfer(payment: Payment) {
@@ -632,6 +655,16 @@ export class BankAllocationService {
           context.access.tenantId,
           context.transfer.id,
         );
+        await reverseCustomerAdvance(
+          context.tx,
+          context.access.tenantId,
+          context.transfer.id,
+        );
+        await releaseSupplierCredits(
+          context.tx,
+          context.access.tenantId,
+          context.transfer.id,
+        );
         return this.commitAction(context, BankTransactionStatus.UNMATCHED, {
           event: 'bank_reconciliation.restore',
         });
@@ -672,9 +705,81 @@ export class BankAllocationService {
       ) {
         throw bankMatchConflict();
       }
+      if (dto.remember) {
+        await saveIgnoreRule(
+          context.tx,
+          context.transfer,
+          dto.reason.trim(),
+          context.access.userId,
+        );
+      }
       return this.commitAction(context, BankTransactionStatus.IGNORED, {
         event: 'bank_reconciliation.ignore',
         reason: dto.reason.trim(),
+      });
+    });
+  }
+
+  /** AUT-2925: keep money without an invoice as credit of a customer. No invoice and no tax. */
+  fileCustomerCredit(
+    id: string,
+    dto: FileBankCustomerCreditDto,
+  ): Promise<BankTransactionActionDto> {
+    return this.runAction(id, async (context) => {
+      const { tx, transfer, access } = context;
+      assertFileableCredit(context, bankVersionOf(dto));
+      const customer = await tx.customer.findFirst({
+        where: { id: dto.customerId, tenant_id: access.tenantId },
+        select: { id: true },
+      });
+      if (!customer) throw new NotFoundException('Customer not found');
+      const siteId = await advanceSiteId(
+        tx,
+        access.tenantId,
+        transfer.legal_entity_id,
+        access.siteIds,
+      );
+      if (!siteId) throw bankMatchConflict();
+      await tx.customerAdvance.create({
+        data: {
+          tenant_id: access.tenantId,
+          legal_entity_id: transfer.legal_entity_id,
+          site_id: siteId,
+          customer_id: customer.id,
+          bank_transaction_id: transfer.id,
+          amount: transfer.amount,
+          remaining_amount: transfer.amount,
+          received_on: transfer.booking_date,
+          reference_text: transfer.reference_text,
+          created_by_user_id: access.userId,
+        },
+      });
+      return this.commitAction(context, BankTransactionStatus.IGNORED, {
+        event: BANK_IGNORE_EVENT,
+        filedAs: 'CUSTOMER_CREDIT',
+        customerId: customer.id,
+      });
+    });
+  }
+
+  /** AUT-2925: a supplier paid a bonus; the credit notes recorded with their documents carry the tax split. */
+  fileSupplierBonus(
+    id: string,
+    dto: FileBankSupplierBonusDto,
+    /** Records credit notes from a new document in the same transaction: all or nothing. */
+    recordNotes?: (tx: Prisma.TransactionClient) => Promise<string[]>,
+  ): Promise<BankTransactionActionDto> {
+    return this.runAction(id, async (context) => {
+      assertFileableCredit(context, bankVersionOf(dto));
+      const recorded = recordNotes ? await recordNotes(context.tx) : [];
+      await settleSupplierCredits(context.tx, context.transfer, [
+        ...dto.creditNoteIds,
+        ...recorded,
+      ]);
+      return this.commitAction(context, BankTransactionStatus.IGNORED, {
+        event: BANK_IGNORE_EVENT,
+        filedAs: 'SUPPLIER_BONUS',
+        creditNoteIds: dto.creditNoteIds,
       });
     });
   }
@@ -804,6 +909,14 @@ export class BankAllocationService {
       },
       { returns_transaction_id: original.id },
     );
+  }
+
+  /** AUT-2925: refuses a transfer whose booking day cannot be allocated, before anything is issued for it. */
+  assertBookable(id: string): Promise<void> {
+    return this.runAction(id, async ({ tx, transfer }) => {
+      assertBankBookingNotFuture(transfer.booking_date);
+      await assertAllocationDayOpen(tx, transfer);
+    });
   }
 
   private async runAction<T = BankTransactionActionDto>(

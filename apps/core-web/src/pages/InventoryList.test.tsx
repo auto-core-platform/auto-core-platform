@@ -8,6 +8,7 @@ import { accessForRole } from '@/access/test-access'
 import type { InventoryItem } from '@/api/types'
 import * as inventoryApi from '@/api/inventory'
 import * as locationsApi from '@/api/locations'
+import * as searchApi from '@/api/search'
 import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -22,6 +23,10 @@ vi.mock('@/api/inventory', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/inventory')>()),
   useInventory: vi.fn(),
   useInventoryCursorList: vi.fn(),
+}))
+vi.mock('@/api/search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/search')>()),
+  fetchSearchGroups: vi.fn(),
 }))
 vi.mock('@/api/locations', () => ({
   useLocations: vi.fn(),
@@ -323,6 +328,22 @@ describe('InventoryList row actions', () => {
       expect.objectContaining({ search: 'bremse', sortField: 'name', sortDirection: 'desc' }),
       true,
     )
+  })
+
+  // AUT-3131: the empty parts list offers the similar parts of the global search.
+  it('AUT-3131: WHEN "Bremscheibe" finds nothing THEN the Bremsscheibe is offered as "Meinten Sie"', async () => {
+    asMock(inventoryApi.useInventoryCursorList).mockReturnValue(cursorListResult([]))
+    const hit = { type: 'part', id: 'part-1', title: 'Bremsscheibe vorne', subtitle: 'BS-1', href: '/inventory/part-1/ledger?sku=BS-1', score: 0.3, fuzzy: true }
+    vi.mocked(searchApi.fetchSearchGroups).mockImplementation(async function* () {
+      yield { type: 'part', results: [hit as searchApi.SearchResult] }
+    })
+
+    renderAt('/inventory?search=Bremscheibe')
+
+    const suggestions = await screen.findByTestId('list-suggestions')
+    expect(suggestions).toHaveTextContent(deCommon.dataTable.didYouMean)
+    expect(within(suggestions).getByRole('link', { name: hit.title })).toHaveAttribute('href', hit.href)
+    expect(searchApi.fetchSearchGroups).toHaveBeenCalledWith('Bremscheibe', ['part'], expect.any(AbortSignal))
   })
 })
 

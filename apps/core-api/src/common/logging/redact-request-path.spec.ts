@@ -82,7 +82,7 @@ describe('search text redaction', () => {
     );
   });
 
-  it('hides q in the query strings Sentry attaches to events', () => {
+  it('hides the query strings Sentry attaches to events', () => {
     const event = {
       request: { query_string: 'types=customer&q=Mustermann' },
       contexts: { trace: { data: { 'url.query': '?q=max@example.at&limit=5' } } },
@@ -92,8 +92,33 @@ describe('search text redaction', () => {
     expect(JSON.stringify(redactEventPaths(event))).not.toMatch(
       /Mustermann|max@example|W-1/,
     );
-    expect(redactEventPaths(event).request.query_string).toBe(
-      'types=customer&q=:redacted',
+    expect(redactEventPaths(event).request.query_string).toBe(':redacted');
+  });
+
+  it('keeps no encoded e-mail or phone from a search in events and spans (AUT-4264)', () => {
+    const query = 'search=anna%40example.com&phone=%2B436641234567';
+    const event = {
+      request: {
+        url: `https://api.example.at/api/customers?${query}`,
+        query_string: query,
+      },
+      spans: [
+        {
+          name: `GET /api/customers?${query}`,
+          attributes: {
+            'url.query': `?${query}`,
+            'url.full': `https://api.example.at/api/customers?${query}`,
+          },
+        },
+      ],
+      breadcrumbs: [{ data: { 'http.query': [['search', 'anna%40x.at']] } }],
+    };
+
+    const scrubbed = redactEventPaths(event);
+
+    expect(JSON.stringify(scrubbed)).not.toMatch(/anna|436641234567/);
+    expect(scrubbed.request.url).toBe(
+      'https://api.example.at/api/customers?:redacted',
     );
   });
 

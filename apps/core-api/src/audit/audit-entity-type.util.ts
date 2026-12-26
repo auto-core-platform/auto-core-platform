@@ -50,6 +50,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'BankExportBatch',
   'BankTransaction',
   'CreditNote',
+  'CustomerAdvance',
   'CustomFieldDefinition',
   'CustomerConsent',
   'CustomerDunningBlock',

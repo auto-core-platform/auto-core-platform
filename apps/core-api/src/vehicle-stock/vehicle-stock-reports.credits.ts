@@ -12,6 +12,7 @@ export function marginCreditNoteSelect(tenantId: string) {
     credit_number: true,
     date: true,
     total_net: true,
+    non_revenue_total: true,
     finalized_at: true,
     reversal_number: true,
     reversal_date: true,
@@ -21,6 +22,7 @@ export function marginCreditNoteSelect(tenantId: string) {
         id: true,
         invoice_number: true,
         total_net: true,
+        non_revenue_total: true,
         total_gross: true,
         tax_mode: true,
         credit_notes: {
@@ -34,6 +36,7 @@ export function marginCreditNoteSelect(tenantId: string) {
           select: {
             id: true,
             total_net: true,
+            non_revenue_total: true,
             total_gross: true,
             reversed_at: true,
             snapshot: true,
@@ -88,15 +91,27 @@ export type MarginCreditEntry = Omit<
   billCorrection?: boolean;
 };
 
+/** A document's net without money that is not revenue (AUT-4550). */
+export function revenueNet(document: {
+  total_net: Prisma.Decimal;
+  non_revenue_total?: Prisma.Decimal | null;
+}): Prisma.Decimal {
+  return document.total_net.sub(document.non_revenue_total ?? 0);
+}
+
 /**
  * Net revenue of one note. On a margin-scheme invoice the note's `total_net` is the gross amount, so the
  * margin VAT it takes back (AUT-2947, frozen in its snapshot) comes off.
  */
 function noteRevenue(
-  note: { total_net: Prisma.Decimal; snapshot: Prisma.JsonValue },
+  note: {
+    total_net: Prisma.Decimal;
+    non_revenue_total?: Prisma.Decimal | null;
+    snapshot: Prisma.JsonValue;
+  },
   marginTaxed: boolean,
 ): Prisma.Decimal {
-  if (!marginTaxed) return note.total_net;
+  if (!marginTaxed) return revenueNet(note);
   const snapshot = note.snapshot as {
     margin?: { margin_tax?: string };
   } | null;
@@ -130,7 +145,7 @@ function creditEffect(note: MarginCreditNote) {
       return {
         reverses,
         revenue: reverses
-          ? invoice.total_net.sub(net)
+          ? revenueNet(invoice).sub(net)
           : noteRevenue(note, marginTaxed),
       };
     }

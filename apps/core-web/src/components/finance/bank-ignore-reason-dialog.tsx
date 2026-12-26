@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -12,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 
 export const IGNORE_REASON_MAX_LENGTH = 240
-const QUICK_REASON_KEYS = ['noInvoice', 'insuranceLeasing', 'privateShareholder', 'refundNeeded'] as const
+const QUICK_REASON_KEYS = ['noInvoice', 'insuranceLeasing', 'privateShareholder', 'refundNeeded', 'reimbursement'] as const
 
 /** Last saved reason of this browser session; prefills the next dialog. */
 let lastIgnoreReason = ''
@@ -47,9 +48,30 @@ function rememberIgnoreReason(reason: string) {
   lastIgnoreReason = reason
 }
 
-function IgnoreReasonForm({ onSubmit, onCancel }: { onSubmit: (reason: string) => void; onCancel: () => void }) {
+type IgnoreSubmit = (reason: string, remember: boolean) => void
+
+function RememberCheckbox({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  const { t } = useTranslation('finance')
+  return (
+    <label className="flex min-h-11 items-center gap-2 text-sm">
+      <Checkbox checked={checked} onCheckedChange={(next) => onChange(next === true)} />
+      {t('bankReconciliation.ignoreDialog.remember')}
+    </label>
+  )
+}
+
+function IgnoreReasonForm({
+  canRemember,
+  onSubmit,
+  onCancel,
+}: {
+  canRemember: boolean
+  onSubmit: IgnoreSubmit
+  onCancel: () => void
+}) {
   const { t } = useTranslation(['finance', 'common'])
   const [reason, setReason] = useState(lastIgnoreReason)
+  const [remember, setRemember] = useState(false)
   const quickReasons = QUICK_REASON_KEYS.map((key) => t(`finance:bankReconciliation.ignoreDialog.reasons.${key}`))
   const trimmed = reason.trim()
 
@@ -57,7 +79,7 @@ function IgnoreReasonForm({ onSubmit, onCancel }: { onSubmit: (reason: string) =
     const next = value.trim()
     if (!next) return
     rememberIgnoreReason(next)
-    onSubmit(next)
+    onSubmit(next, canRemember && remember)
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -93,6 +115,7 @@ function IgnoreReasonForm({ onSubmit, onCancel }: { onSubmit: (reason: string) =
         placeholder={t('finance:bankReconciliation.ignoreDialog.customPlaceholder')}
         onChange={(event) => setReason(event.target.value)}
       />
+      {canRemember ? <RememberCheckbox checked={remember} onChange={setRemember} /> : null}
       <DialogFooter className="gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
           {t('common:actions.cancel')}
@@ -107,12 +130,15 @@ function IgnoreReasonForm({ onSubmit, onCancel }: { onSubmit: (reason: string) =
 
 export function BankIgnoreReasonDialog({
   open,
+  canRemember = false,
   onOpenChange,
   onSubmit,
 }: {
   open: boolean
+  /** Only a line with a known IBAN can get an "always ignore" rule. */
+  canRemember?: boolean
   onOpenChange: (open: boolean) => void
-  onSubmit: (reason: string) => void
+  onSubmit: IgnoreSubmit
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -121,7 +147,7 @@ export function BankIgnoreReasonDialog({
         <DialogHeader>
           <DialogTitle>{t('bankReconciliation.ignoreDialog.title')}</DialogTitle>
         </DialogHeader>
-        <IgnoreReasonForm onSubmit={onSubmit} onCancel={() => onOpenChange(false)} />
+        <IgnoreReasonForm canRemember={canRemember} onSubmit={onSubmit} onCancel={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )

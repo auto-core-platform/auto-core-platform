@@ -18,10 +18,16 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
   // AUT-2981: the payment hint loads with every customer hit list of the intake: nobody is overdue.
   '/api/finance/legacy-open-items/overdue-flags': { customers: [] },
 
+  // AUT-2925: open items list customer credit without an invoice; there is none.
+  '/api/finance/receivables/advances': { items: [] },
+
   '/api/finance/receivables/summary': {
     referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,
     nonEurInvoiceCount: 0, totalCustomerCredit: '0.00', creditInvoiceCount: 0, buckets: [],
   },
+
+  // AUT-2925: an open invoice offers the customer's credit without an invoice; there is none.
+  '/api/invoices/:id/customer-advances': { items: [] },
 
   // AUT-4292: an invoice draft asks for its e-invoice facts; nobody uses e-invoicing.
   '/api/invoices/:id/e-invoice-recipient': {

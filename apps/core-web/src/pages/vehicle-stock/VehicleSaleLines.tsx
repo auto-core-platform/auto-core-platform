@@ -21,7 +21,7 @@ import {
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
-import { awaitsInternalOrder, extraLines, signedLineTotal } from './vehicle-sale-lines'
+import { awaitsInternalOrder, extraLines, isPassThrough, signedLineTotal } from './vehicle-sale-lines'
 import { useLineTypeLabel } from './vehicle-sale-line-form'
 import { VehicleSaleLineDialog } from './VehicleSaleLineDialog'
 import { VehicleSaleRemoveLineDialog } from './VehicleSaleRemoveLineDialog'
@@ -37,11 +37,13 @@ type LinesProps = {
   beforeChange: () => Promise<unknown>
 }
 
-/** Positions a discount can take: everything that is not a discount and has none yet, the car first. */
+/** Positions a discount can take: no discount, no money paid for the buyer, none taken yet; the car first. */
 function discountTargets(sale: VehicleSale | undefined): VehicleSaleLine[] {
   const lines = sale?.lines ?? []
   const taken = new Set(lines.map((line) => line.discount_target_line_id))
-  return lines.filter((line) => line.line_type !== 'DISCOUNT' && !(line.id && taken.has(line.id)))
+  return lines.filter(
+    (line) => line.line_type !== 'DISCOUNT' && !isPassThrough(line) && !(line.id && taken.has(line.id)),
+  )
 }
 
 /** Which dialog is open, and the requests behind it and the remove buttons. */
@@ -151,6 +153,7 @@ function LineRow({
     typeLabel(line.line_type),
     quantity === 1 ? null : `${formatNumber(quantity)} × ${formatCurrency(line.unit_price_gross)}`,
     targetName ? t('sale.lines.discountOn', { name: targetName }) : null,
+    isPassThrough(line) ? t('sale.lines.passThroughDetail', { reference: line.pass_through_reference }) : null,
   ]
   const button = { record, runContext: context, access, variant: 'ghost' as const, className: 'h-11 w-11 shrink-0 p-0', iconClassName: 'mr-0', labelClassName: 'sr-only' }
   return (

@@ -89,6 +89,8 @@ export interface WarrantyFieldSetting {
 
 export interface WarrantyBrandConfig {
   dealerNumber?: string;
+  /** AUT-4656: one warranty invoice per claim instead of one per payer. */
+  invoicePerClaim?: boolean;
   /** The fields the claim has, in the order of the manufacturer's portal. */
   fields: WarrantyFieldSetting[];
   shares: { parts?: number; labour?: number; external?: number };

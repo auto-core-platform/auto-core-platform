@@ -4,6 +4,7 @@ import {
   VehiclePurchaseStatus,
   VehicleStockStatus,
 } from '@prisma/client';
+import { isDealerStock } from './vehicle-in-stock.js';
 
 /**
  * AUT-3576: a received purchase is cancelled by a counter booking; nothing is deleted.
@@ -69,11 +70,7 @@ export function findStockCycleBlock(
 ): VehiclePurchaseReversalRuleCode | null {
   const blocked = VEHICLE_PURCHASE_REVERSAL_BLOCKED;
   const { vehicle } = facts;
-  const inStock =
-    vehicle !== null &&
-    vehicle.inventory_role !== VehicleInventoryRole.CUSTOMER &&
-    vehicle.stock_status !== null &&
-    vehicle.stock_status !== VehicleStockStatus.SOLD;
+  const inStock = isDealerStock(vehicle);
   // The intake sets both dates to the same value.
   const sameCycle =
     inStock &&
