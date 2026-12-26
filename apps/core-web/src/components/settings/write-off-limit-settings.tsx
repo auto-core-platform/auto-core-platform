@@ -23,7 +23,14 @@ const LIMITS = [
   },
 ] as const
 
-function LimitSelect({ limit }: { limit: (typeof LIMITS)[number] }) {
+const ADVANCE_DAYS = {
+  field: 'customer_advance_due_days',
+  labelKey: 'finance.customerAdvanceDays.label',
+  choices: [14, 30, 60, 90],
+  format: (value: number) => formatNumber(value),
+} as const
+
+function LimitSelect({ limit }: { limit: (typeof LIMITS)[number] | typeof ADVANCE_DAYS }) {
   const { t } = useTranslation('settings')
   const { data: settings } = useFinanceSettings()
   const { save, isPending } = useSaveFinanceSetting()
@@ -64,6 +71,20 @@ export function WriteOffLimitSettings() {
       {LIMITS.map((limit) => (
         <LimitSelect key={limit.field} limit={limit} />
       ))}
+    </div>
+  )
+}
+
+/** AUT-2925: after how many days credit without an invoice is shown as a task. */
+export function CustomerAdvanceDaysSetting() {
+  const { t } = useTranslation('settings')
+  return (
+    <div className="space-y-4 rounded-lg border bg-card p-6 shadow-sm" data-testid="customer-advance-days-setting">
+      <div className="flex items-center gap-1">
+        <SettingsSectionHeading title={t('finance.customerAdvanceDays.title')} />
+        <InfoHint label={t('finance.customerAdvanceDays.title')}>{t('finance.customerAdvanceDays.info')}</InfoHint>
+      </div>
+      <LimitSelect limit={ADVANCE_DAYS} />
     </div>
   )
 }

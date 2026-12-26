@@ -9,6 +9,7 @@ import {
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
+import { BankIgnoreRulesButton, BankMoneyDialogs } from './BankMoneyDialogs'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-filters'
@@ -201,6 +202,7 @@ export default function BankReconciliationPage() {
               }}
             />
             <BankAccountingButton enabled={accounting.canExport} summary={review.summary} onOpen={accounting.openAccounting} />
+            <BankIgnoreRulesButton canManage={review.canManageReconciliation} onOpen={review.money.openRules} />
             <Button
               variant="outline"
               className="max-lg:min-h-11"
@@ -305,6 +307,8 @@ export default function BankReconciliationPage() {
                     onConfirm={() => void review.handleConfirm()}
                     onIgnore={review.requestIgnore}
                     onCollect={review.collective.request}
+                    onCustomerMoney={review.money.onCustomerMoney}
+                    onSupplierBonus={review.money.onSupplierBonus}
                     onRequestUndo={review.requestUndoConfirmation}
                     onRequestAllocationUndo={review.requestAllocationUndo}
                     canUndoTransaction={review.canUndoTransaction}
@@ -329,7 +333,10 @@ export default function BankReconciliationPage() {
         open={review.ignoreDialogOpen}
         onOpenChange={review.setIgnoreDialogOpen}
         onSubmit={review.submitIgnore}
+        canRemember={Boolean(review.selectedTx?.remitter_iban_last4)}
       />
+
+      <BankMoneyDialogs transaction={review.selectedTx} money={review.money} />
 
       <BankBulkDialog bulk={review.bulk} />
 

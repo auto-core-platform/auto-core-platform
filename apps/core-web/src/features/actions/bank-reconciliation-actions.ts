@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Archive, Check, EyeOff, Layers, Link2, FileSpreadsheet, ListChecks, Undo2, Upload } from 'lucide-react'
+import { Archive, Check, EyeOff, Gift, Layers, Link2, FileSpreadsheet, ListChecks, ListFilter, Undo2, Upload, Wallet } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -17,6 +17,9 @@ export type BankReconciliationActionContext = {
   fileLegacyItem?: () => void | Promise<void>
   ignoreTransaction?: () => void | Promise<void>
   collectDebit?: () => void | Promise<void>
+  fileCustomerMoney?: () => void | Promise<void>
+  fileSupplierBonus?: () => void | Promise<void>
+  openIgnoreRules?: () => void | Promise<void>
   undoTransaction?: () => void | Promise<void>
   reviewMatches?: () => void | Promise<void>
   bookMatches?: () => void | Promise<void>
@@ -104,6 +107,39 @@ export function createBankReconciliationActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.collectDebit?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionCustomerMoney,
+      kind: 'run',
+      label: t('bankReconciliation.money.open'),
+      icon: Wallet,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.fileCustomerMoney?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionSupplierBonus,
+      kind: 'run',
+      label: t('bankReconciliation.bonus.open'),
+      icon: Gift,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.fileSupplierBonus?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionIgnoreRules,
+      kind: 'run',
+      label: t('bankReconciliation.rules.open'),
+      icon: ListFilter,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.openIgnoreRules?.()
       },
     },
     {

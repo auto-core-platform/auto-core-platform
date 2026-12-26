@@ -1,15 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BankTransactionStatus, InvoiceWriteOffReason } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
   IsInt,
+  IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -26,6 +29,7 @@ import {
 } from 'class-validator';
 import { BANK_MATCH_QUALITIES } from './bank-match-overview.js';
 import { BANK_MATCH_REASON } from './bank-match-score.js';
+import { VENDOR_CREDIT_NOTE_MAX_AMOUNT } from '../purchase/vendor-credit-note.helpers.js';
 
 export const MAX_ALLOCATIONS = 50;
 const MAX_VERSION = 2147483646;
@@ -212,6 +216,167 @@ export class ConfirmBankReturnDto extends BankTransactionVersionDto {
 }
 
 export class IgnoreBankTransactionDto extends BankTransactionVersionDto {
+  @ApiProperty({ maxLength: 240 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(240)
+  reason!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-2925: treat later transfers from the same IBAN and direction the same way.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  remember?: boolean;
+}
+
+export class FileBankCustomerCreditDto extends BankTransactionVersionDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  customerId!: string;
+}
+
+export class FileBankSupplierBonusDto extends BankTransactionVersionDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Untouched supplier credit notes that add up to the transfer.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  creditNoteIds!: string[];
+}
+
+const fromJson = (value: unknown): unknown => {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+};
+
+export class BankBonusLineDto {
+  @ApiProperty({ description: 'Gross amount of this tax rate.' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(VENDOR_CREDIT_NOTE_MAX_AMOUNT)
+  amount!: number;
+
+  @ApiProperty()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  taxRate!: number;
+}
+
+/** Multipart fields of a bonus recorded from the supplier's document; the document is the `file` part. */
+export class FileBankSupplierBonusDocumentDto extends BankTransactionVersionDto {
+  @Type(() => Number)
+  declare expectedVersion: number;
+
+  @ApiProperty()
+  @IsUUID()
+  vendorId!: string;
+
+  @ApiProperty({ description: 'Number printed by the supplier.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  creditNumber!: string;
+
+  @ApiProperty({ example: '2026-12-19' })
+  @IsString()
+  @MaxLength(10)
+  creditDate!: string;
+
+  @ApiProperty({
+    type: 'string',
+    description: 'JSON array of {amount, taxRate}, one entry per tax rate.',
+  })
+  @Transform(({ value }: { value: unknown }) => {
+    const lines = fromJson(value);
+    return Array.isArray(lines)
+      ? plainToInstance(BankBonusLineDto, lines)
+      : lines;
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @ArrayUnique((line: BankBonusLineDto) => line.taxRate)
+  @ValidateNested({ each: true })
+  lines!: BankBonusLineDto[];
+
+  @ApiPropertyOptional({
+    type: 'string',
+    description: 'JSON array of ids of credit notes recorded before.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => fromJson(value))
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  creditNoteIds?: string[];
+}
+
+export class BankDownPaymentDto extends BankTransactionVersionDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  salesOrderId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  vehicleSaleId?: string;
+}
+
+export class BankCustomerOrderDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: ['SALES_ORDER', 'WORKSHOP_ORDER', 'VEHICLE_SALE'] })
+  kind!: 'SALES_ORDER' | 'WORKSHOP_ORDER' | 'VEHICLE_SALE';
+
+  @ApiProperty()
+  label!: string;
+}
+
+export class BankCustomerOrdersDto {
+  @ApiProperty({ type: [BankCustomerOrderDto] })
+  items!: BankCustomerOrderDto[];
+}
+
+export class BankIgnoreRuleDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  counterpartyName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  ibanLast4!: string | null;
+
+  @ApiProperty()
+  isCredit!: boolean;
+
+  @ApiProperty()
+  reason!: string;
+}
+
+export class BankIgnoreRulesDto {
+  @ApiProperty({ type: [BankIgnoreRuleDto] })
+  items!: BankIgnoreRuleDto[];
+}
+
+export class UpdateBankIgnoreRuleDto {
   @ApiProperty({ maxLength: 240 })
   @IsString()
   @Matches(/\S/)

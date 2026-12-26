@@ -248,6 +248,19 @@ export class VendorCreditNoteService {
     file: UploadedDocument,
     now: Date = new Date(),
   ): Promise<VendorCreditNoteResponseDto> {
+    const prepared = await this.prepare(dto, file, now);
+    const row = await this.prisma.$transaction((tx) =>
+      this.insert(tx, prepared),
+    );
+    return toView(row);
+  }
+
+  /** Checks the input and stores the document; `insert` then books the note in the caller's transaction. */
+  async prepare(
+    dto: CreateVendorCreditNoteDto,
+    file: UploadedDocument,
+    now: Date = new Date(),
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const creditNumber = dto.creditNumber.trim();
     if (!creditNumber) {
@@ -285,57 +298,74 @@ export class VendorCreditNoteService {
     const userId = await this.currentUserId(tenantId);
     const id = randomUUID();
     const document = await this.publishDocument(tenantId, id, file);
-    const numberKey = normalizeVendorInvoiceNumber(creditNumber);
+    return {
+      dto,
+      tenantId,
+      id,
+      creditNumber,
+      creditDate,
+      vendorId: vendor.id,
+      legalEntityId: legalEntity.id,
+      numberKey: normalizeVendorInvoiceNumber(creditNumber),
+      taxCode,
+      taxRate,
+      exportTaxRate,
+      userId,
+      document,
+    };
+  }
 
-    const row = await this.prisma.$transaction(async (tx) => {
-      // AUT-2878: saving books the credit note, so the lock date of its legal entity applies to the posting date.
-      const postingDate = resolvePostingDate(
-        creditDate,
-        dto.postingDate ? new Date(dto.postingDate) : null,
-        await lockFinanceSettingsAndLoadLockDate(tx, tenantId, legalEntity.id),
-      );
-      await lockVendorBillNumbers(tx, tenantId, vendor.id);
-      const duplicate = await tx.vendorCreditNote.findFirst({
-        where: {
-          tenant_id: tenantId,
-          vendor_id: vendor.id,
-          credit_number_normalized: numberKey,
-        },
-        select: { id: true },
-      });
-      if (duplicate) {
-        throw new ConflictException({
-          code: CODES.DUPLICATE_NUMBER,
-          message: 'This supplier already has a credit note with this number.',
-        });
-      }
-      const created = await tx.vendorCreditNote.create({
-        data: {
-          id,
-          tenant_id: tenantId,
-          vendor_id: vendor.id,
-          purchase_invoice_id: dto.purchaseInvoiceId || null,
-          legal_entity_id: legalEntity.id,
-          credit_number: creditNumber,
-          credit_number_normalized: numberKey,
-          credit_date: creditDate,
-          posting_date: postingDate,
-          total_amount: new Decimal(dto.amount),
-          remaining_amount: new Decimal(dto.amount),
-          tax_rate: taxRate,
-          tax_code: taxCode,
-          export_tax_rate: exportTaxRate,
-          ...document,
-          created_by_user_id: userId,
-        },
-        include: VIEW_INCLUDE,
-      });
-      if (dto.purchaseInvoiceId) {
-        await releaseSettledGoods(tx, tenantId, dto.purchaseInvoiceId);
-      }
-      return created;
+  async insert(
+    tx: Prisma.TransactionClient,
+    prepared: Awaited<ReturnType<VendorCreditNoteService['prepare']>>,
+  ) {
+    const { dto, tenantId, vendorId, legalEntityId, numberKey } = prepared;
+    // AUT-2878: saving books the credit note, so the lock date of its legal entity applies to the posting date.
+    const postingDate = resolvePostingDate(
+      prepared.creditDate,
+      dto.postingDate ? new Date(dto.postingDate) : null,
+      await lockFinanceSettingsAndLoadLockDate(tx, tenantId, legalEntityId),
+    );
+    await lockVendorBillNumbers(tx, tenantId, vendorId);
+    const duplicate = await tx.vendorCreditNote.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vendor_id: vendorId,
+        credit_number_normalized: numberKey,
+      },
+      select: { id: true },
     });
-    return toView(row);
+    if (duplicate) {
+      throw new ConflictException({
+        code: CODES.DUPLICATE_NUMBER,
+        message: 'This supplier already has a credit note with this number.',
+      });
+    }
+    const created = await tx.vendorCreditNote.create({
+      data: {
+        id: prepared.id,
+        tenant_id: tenantId,
+        vendor_id: vendorId,
+        purchase_invoice_id: dto.purchaseInvoiceId || null,
+        legal_entity_id: legalEntityId,
+        credit_number: prepared.creditNumber,
+        credit_number_normalized: numberKey,
+        credit_date: prepared.creditDate,
+        posting_date: postingDate,
+        total_amount: new Decimal(dto.amount),
+        remaining_amount: new Decimal(dto.amount),
+        tax_rate: prepared.taxRate,
+        tax_code: prepared.taxCode,
+        export_tax_rate: prepared.exportTaxRate,
+        ...prepared.document,
+        created_by_user_id: prepared.userId,
+      },
+      include: VIEW_INCLUDE,
+    });
+    if (dto.purchaseInvoiceId) {
+      await releaseSettledGoods(tx, tenantId, dto.purchaseInvoiceId);
+    }
+    return created;
   }
 
   /** Entity and country of the referenced bill, else of the active site. */

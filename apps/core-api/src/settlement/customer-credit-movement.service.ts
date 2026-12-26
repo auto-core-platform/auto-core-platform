@@ -37,6 +37,7 @@ import {
   requireActiveCurrentUser,
 } from '../site/site.authorization.js';
 import type {
+  RecordAdvanceOffsetDto,
   RecordCreditOffsetDto,
   RecordCreditPayoutDto,
   ReverseTransferPaymentDto,
@@ -338,6 +339,14 @@ export class CustomerCreditMovementService {
           'The booking was already reversed.',
         );
       }
+      // AUT-2925: a reversed advance offset gives the credit back.
+      for (const row of rows) {
+        if (!row.customer_advance_id) continue;
+        await tx.customerAdvance.updateMany({
+          where: { id: row.customer_advance_id, tenant_id: ctx.tenantId },
+          data: { remaining_amount: { increment: row.amount } },
+        });
+      }
       // A target invoice that was closed by the offset opens again.
       for (const row of rows.filter((candidate) => candidate.amount.gt(0))) {
         const target = await this.loadInvoice(tx, ctx, row.invoice_id, true);
@@ -368,6 +377,150 @@ export class CustomerCreditMovementService {
           reversal_reason: dto.reason,
         },
       );
+    });
+    return this.settlement.getSettlement(invoiceId);
+  }
+
+  /** AUT-2925: credit without an invoice of the same customer and legal entity. */
+  async advanceCandidates(invoiceId: string) {
+    assertBankReconciliationRole(this.tenantContext);
+    const ctx = await this.scope();
+    const invoice = await this.loadInvoice(this.prisma, ctx, invoiceId);
+    const { outstanding, pending } = computeInvoiceBalance(invoice);
+    if (
+      !isSettleable(invoice.status) ||
+      pending.gt(0) ||
+      !outstanding.gt(0) ||
+      invoice.legal_entity_id === null
+    ) {
+      return { items: [] };
+    }
+    const advances = await this.prisma.customerAdvance.findMany({
+      where: {
+        tenant_id: ctx.tenantId,
+        customer_id: invoice.customer_id,
+        legal_entity_id: invoice.legal_entity_id,
+        reversed_at: null,
+        remaining_amount: { gt: new Prisma.Decimal(0) },
+      },
+      orderBy: [{ received_on: 'asc' }, { id: 'asc' }],
+      take: 20,
+    });
+    return {
+      items: advances.map((advance) => ({
+        id: advance.id,
+        receivedOn: advance.received_on.toISOString().slice(0, 10),
+        referenceText: advance.reference_text,
+        remainingAmount: advance.remaining_amount.toFixed(2),
+        suggestedAmount: Prisma.Decimal.min(
+          advance.remaining_amount,
+          outstanding,
+        ).toFixed(2),
+      })),
+    };
+  }
+
+  /** AUT-2925: offsets credit without an invoice; no tax was booked for it before. */
+  async offsetAdvance(
+    invoiceId: string,
+    advanceId: string,
+    dto: RecordAdvanceOffsetDto,
+  ) {
+    const ctx = await this.begin(dto.bookingDate);
+    const amount = new Prisma.Decimal(dto.amount).toDecimalPlaces(2);
+    const hash = hashOf({
+      kind: 'advance',
+      invoiceId,
+      advanceId,
+      bookingDate: dto.bookingDate,
+      amount: amount.toFixed(2),
+    });
+    if (
+      await this.isReplay(ctx.tenantId, dto.idempotencyKey, invoiceId, hash)
+    ) {
+      return this.settlement.getSettlement(invoiceId);
+    }
+    if (!amount.gt(0)) {
+      throw transferBadRequest(
+        TRANSFER_ERROR_CODES.TRANSFER_AMOUNT_INVALID,
+        'The amount must be greater than zero.',
+      );
+    }
+    const pre = await this.loadInvoice(this.prisma, ctx, invoiceId);
+    await this.prisma.$transaction(async (tx) => {
+      await lockFinanceSettingsAndAssertOpen(
+        tx,
+        ctx.tenantId,
+        new Date(dto.bookingDate),
+        pre.legal_entity_id,
+      );
+      await lockSitesAndAssertActive(tx, ctx.tenantId, [ctx.siteId]);
+      const target = await this.loadInvoice(tx, ctx, invoiceId, true);
+      const balance = computeInvoiceBalance(target);
+      if (
+        !isSettleable(target.status) ||
+        balance.pending.gt(0) ||
+        (await hasUnfinishedPayment(tx, ctx.tenantId, target.id))
+      ) {
+        throw transferConflict(
+          TRANSFER_ERROR_CODES.CREDIT_OFFSET_TARGET_INVALID,
+          'The target invoice cannot receive this credit.',
+        );
+      }
+      if (amount.gt(balance.outstanding)) {
+        throw transferConflict(
+          TRANSFER_ERROR_CODES.TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING,
+          'The amount exceeds the open amount.',
+        );
+      }
+      const { count } = await tx.customerAdvance.updateMany({
+        where: {
+          id: advanceId,
+          tenant_id: ctx.tenantId,
+          customer_id: target.customer_id,
+          legal_entity_id: target.legal_entity_id!,
+          reversed_at: null,
+          remaining_amount: { gte: amount },
+        },
+        data: { remaining_amount: { decrement: amount } },
+      });
+      if (count !== 1) {
+        throw transferConflict(
+          TRANSFER_ERROR_CODES.CREDIT_AMOUNT_EXCEEDS_CREDIT,
+          'The amount exceeds the customer credit.',
+        );
+      }
+      const payment = await tx.payment.create({
+        data: {
+          ...this.row(ctx, target, {
+            method: PaymentMethod.CREDIT_OFFSET,
+            amount,
+            key: dto.idempotencyKey,
+            hash,
+            bookingDate: dto.bookingDate,
+            reference: '',
+          }),
+          customer_advance_id: advanceId,
+          bank_reopen_status: target.status,
+        },
+      });
+      if (balance.outstanding.minus(amount).lte(0)) {
+        await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
+          id: target.id,
+          tenantId: ctx.tenantId,
+          from: target.status,
+          to: InvoiceStatus.PAID,
+          conflictMessage:
+            'Invoice was already transitioned by another request',
+        });
+      }
+      await this.audit(tx, ctx, payment.id, AuditLogAction.CREATE, null, {
+        invoice_id: invoiceId,
+        kind: 'ADVANCE_OFFSET',
+        advance_id: advanceId,
+        amount: amount.toFixed(2),
+        booking_date: dto.bookingDate,
+      });
     });
     return this.settlement.getSettlement(invoiceId);
   }

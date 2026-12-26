@@ -3682,6 +3682,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_advances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/advances/{id}/pay-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceivablesController_payBackAdvance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables/deposits": {
         parameters: {
             query?: never;
@@ -4257,6 +4289,118 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/customer-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_fileCustomerCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/down-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_bookDownPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/customers/{customerId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listCustomerOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/supplier-bonus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_fileSupplierBonus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/supplier-bonus-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_fileSupplierBonusDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/ignore-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listIgnoreRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/ignore-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["BankReconciliationController_deleteIgnoreRule"];
+        options?: never;
+        head?: never;
+        patch: operations["BankReconciliationController_updateIgnoreRule"];
         trace?: never;
     };
     "/api/bank-reconciliation/transactions/{id}/file-legacy": {
@@ -13734,6 +13878,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/customer-advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer credit without an invoice that can pay this one (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["SettlementController_advanceCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/customer-advances/{advanceId}/offset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Offset customer credit without an invoice (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["SettlementController_recordAdvanceOffset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/credit-movements/{paymentId}/reverse": {
         parameters: {
             query?: never;
@@ -20364,6 +20542,8 @@ export interface components {
             estimate_overrun_threshold_pct: string;
             /** @description AUT-2915: Kleinbetrag write-off limit in EUR. */
             write_off_small_amount_limit: string;
+            /** @description AUT-2925: days before open customer credit is due. */
+            customer_advance_due_days: number;
             /** @description AUT-2915: Skonto write-off limit in percent of the invoice. */
             write_off_skonto_percent_limit: string;
             dunning_enabled: boolean;
@@ -20389,6 +20569,8 @@ export interface components {
             split_invoicing_enabled?: boolean;
             /** @description AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked. */
             estimate_overrun_threshold_pct?: number;
+            /** @description AUT-2925: days after which customer credit without a purpose is due. */
+            customer_advance_due_days?: number;
             /** @description AUT-2915: highest rest (EUR) a bank allocation may write off as Kleinbetrag. */
             write_off_small_amount_limit?: number;
             /** @description AUT-2915: highest rest a bank allocation may write off as Skonto, percent of the invoice gross. */
@@ -20840,6 +21022,27 @@ export interface components {
              * @example 161.40
              */
             customerCredit?: string;
+        };
+        CustomerAdvanceDto: {
+            id: string;
+            customerId: string;
+            customerName: string;
+            /** @description Not yet offset or paid back. */
+            remainingAmount: string;
+            /** Format: date */
+            receivedOn: string;
+            referenceText: string | null;
+            /** @description Days since the money came in. */
+            ageDays: number;
+            /** @description Older than the configured days: assign or pay back. */
+            due: boolean;
+        };
+        CustomerAdvancesDto: {
+            items: components["schemas"]["CustomerAdvanceDto"][];
+        };
+        PayBackCustomerAdvanceDto: {
+            /** @description Short bank reference. */
+            reference: string;
         };
         OpenVehicleDepositDto: {
             id: string;
@@ -21716,6 +21919,87 @@ export interface components {
              */
             transactionVersion?: number;
             reason: string;
+            /** @description AUT-2925: treat later transfers from the same IBAN and direction the same way. */
+            remember?: boolean;
+        };
+        FileBankCustomerCreditDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /** Format: uuid */
+            customerId: string;
+        };
+        BankDownPaymentDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /** Format: uuid */
+            salesOrderId?: string;
+            /** Format: uuid */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            vehicleSaleId?: string;
+        };
+        BankCustomerOrderDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "SALES_ORDER" | "WORKSHOP_ORDER" | "VEHICLE_SALE";
+            label: string;
+        };
+        BankCustomerOrdersDto: {
+            items: components["schemas"]["BankCustomerOrderDto"][];
+        };
+        FileBankSupplierBonusDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            /** @description Untouched supplier credit notes that add up to the transfer. */
+            creditNoteIds: string[];
+        };
+        FileBankSupplierBonusDocumentDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            vendorId: string;
+            /** @description Number printed by the supplier. */
+            creditNumber: string;
+            /** @example 2026-12-19 */
+            creditDate: string;
+            /** @description JSON array of {amount, taxRate}, one entry per tax rate. */
+            lines: string;
+            /** @description JSON array of ids of credit notes recorded before. */
+            creditNoteIds?: string;
+        };
+        BankIgnoreRuleDto: {
+            /** Format: uuid */
+            id: string;
+            counterpartyName: string | null;
+            ibanLast4: string | null;
+            isCredit: boolean;
+            reason: string;
+        };
+        BankIgnoreRulesDto: {
+            items: components["schemas"]["BankIgnoreRuleDto"][];
+        };
+        UpdateBankIgnoreRuleDto: {
+            reason: string;
         };
         FileBankLegacyItemDto: {
             /** @description Version of the transaction the client saw. */
@@ -21923,6 +22207,11 @@ export interface components {
              * @description The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.
              */
             ignored_return_debit_id: string | null;
+            /**
+             * @description AUT-2925: the credit was kept as customer credit or as a supplier bonus.
+             * @enum {string|null}
+             */
+            ignored_filed_as: "CUSTOMER_CREDIT" | "SUPPLIER_BONUS" | null;
         };
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
@@ -34098,6 +34387,32 @@ export interface components {
              */
             amount: string;
         };
+        AdvanceCandidateDto: {
+            id: string;
+            /** Format: date */
+            receivedOn: string;
+            referenceText: string | null;
+            remainingAmount: string;
+            /** @description Credit, but not more than the open amount. */
+            suggestedAmount: string;
+        };
+        AdvanceCandidatesDto: {
+            items: components["schemas"]["AdvanceCandidateDto"][];
+        };
+        RecordAdvanceOffsetDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * @description EUR, up to credit and open amount.
+             * @example 60.00
+             */
+            amount: string;
+        };
         ReconcileSettlementDto: {
             /** Format: uuid */
             idempotencyKey: string;
@@ -42670,6 +42985,48 @@ export interface operations {
             };
         };
     };
+    ReceivablesController_advances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAdvancesDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_payBackAdvance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayBackCustomerAdvanceDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ReceivablesController_deposits: {
         parameters: {
             query?: never;
@@ -43643,6 +44000,188 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BankTransactionActionDto"];
                 };
+            };
+        };
+    };
+    BankReconciliationController_fileCustomerCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileBankCustomerCreditDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_bookDownPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankDownPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listCustomerOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankCustomerOrdersDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_fileSupplierBonus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileBankSupplierBonusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_fileSupplierBonusDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["FileBankSupplierBonusDocumentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listIgnoreRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankIgnoreRulesDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_deleteIgnoreRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BankReconciliationController_updateIgnoreRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBankIgnoreRuleDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -61135,6 +61674,53 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RecordCreditOffsetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    SettlementController_advanceCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceCandidatesDto"];
+                };
+            };
+        };
+    };
+    SettlementController_recordAdvanceOffset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advanceId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordAdvanceOffsetDto"];
             };
         };
         responses: {

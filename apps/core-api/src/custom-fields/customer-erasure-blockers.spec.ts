@@ -29,6 +29,7 @@ function createMockClient(
     legacyDocument: {
       findMany: jest.fn().mockResolvedValue(overrides.legacyDocuments ?? []),
     },
+    customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleDeposit: {
       findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue(overrides.keptDeposits ?? []),

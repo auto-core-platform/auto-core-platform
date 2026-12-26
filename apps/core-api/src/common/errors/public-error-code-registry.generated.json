@@ -336,6 +336,10 @@
       "public": true,
       "params": []
     },
+    "BANK_BONUS_AMOUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "BANK_BOOKING_DATE_IN_FUTURE": {
       "public": true,
       "params": []
@@ -374,6 +378,10 @@
         "difference"
       ]
     },
+    "BANK_CUSTOMER_CREDIT_USED": {
+      "public": true,
+      "params": []
+    },
     "BANK_DUPLICATE_MANUAL_PAYMENT": {
       "public": true,
       "params": []
@@ -387,6 +395,10 @@
       "params": []
     },
     "BANK_FOREIGN_CURRENCY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_IGNORE_RULE_NO_IBAN": {
       "public": true,
       "params": []
     },

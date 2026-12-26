@@ -147,6 +147,7 @@ async function queryTenantCustomers(
  */
 export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'CostBearerPayer',
+  'CustomerAdvance',
   'CustomerCommunicationState',
   'CustomerConsent',
   'CustomerConsentUnsubscribeToken',
@@ -243,6 +244,7 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    customerAdvances,
     payerTasks,
     vehicleOrders,
     approverOrders,
@@ -298,6 +300,8 @@ async function getCustomerReferenceCounts(
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleDeposit.count({ where: tenantScoped }),
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.customerAdvance.count({ where: tenantScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.workshopTask.count({
       where: { tenant_id: tenantId, payer_customer_id: customerId },
     }),
@@ -342,6 +346,7 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    customerAdvances,
     vehicleOrders,
     leasingDrives,
   };
@@ -827,6 +832,7 @@ export class CustomerService {
       counts.dunningNotices,
       // Received money stays traceable to who paid it, also when it was paid back (AUT-4444).
       counts.vehicleDeposits,
+      counts.customerAdvances,
       // The driver of a leasing sale.
       counts.leasingDrives,
     ].some((count) => count > 0);
