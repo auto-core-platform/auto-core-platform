@@ -2,6 +2,8 @@ export {
   formatCurrency,
   formatInvoiceNumber,
   formatDate,
+  formatDayMonth,
+  formatMonthName,
   formatIsoDateLong,
   formatIsoDatePartsLocalized,
   formatIsoDateOnly,

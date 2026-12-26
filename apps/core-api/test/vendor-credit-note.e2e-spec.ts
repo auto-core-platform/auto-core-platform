@@ -13,6 +13,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 /** AUT-2779: supplier credit notes: record, payables, offset and reversal, export, roles, tenants. */
 describe('Vendor credit notes (e2e)', () => {
@@ -350,6 +351,39 @@ describe('Vendor credit notes (e2e)', () => {
       res.body.data as { id: string; kind: string; grossTotal: string }[]
     ).find((entry) => entry.id === note.id);
     expect(row).toMatchObject({ kind: 'VENDOR_CREDIT_NOTE' });
+  });
+
+  it('books a credit note of a locked month on the first open day (AUT-4613)', async () => {
+    const now = new Date();
+    const monthDay = (offset: number, day: number) =>
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day))
+        .toISOString()
+        .slice(0, 10);
+    const lockDay = monthDay(0, 0);
+    const creditDate = monthDay(-1, 28);
+    const vendorId = await vendor('Sperre Teile');
+    await seedTenantLockDate(
+      prisma,
+      tenantId,
+      new Date(`${lockDay}T00:00:00.000Z`),
+    );
+    try {
+      const refused = await record(vendorId, {
+        creditNumber: 'GS-4613-A',
+        creditDate,
+        postingDate: lockDay,
+      }).expect(422);
+      expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
+
+      const note = await record(vendorId, {
+        creditNumber: 'GS-4613-B',
+        creditDate,
+      }).expect(201);
+      expect(String(note.body.posting_date).slice(0, 10)).toBe(monthDay(0, 1));
+      expect(String(note.body.credit_date).slice(0, 10)).toBe(creditDate);
+    } finally {
+      await seedTenantLockDate(prisma, tenantId, null);
+    }
   });
 
   it('forbids technicians and hides credit notes from other tenants', async () => {

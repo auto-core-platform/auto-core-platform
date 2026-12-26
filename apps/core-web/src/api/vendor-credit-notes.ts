@@ -12,6 +12,8 @@ export type NewVendorCreditNote = {
     purchaseInvoiceId?: string
     creditNumber: string
     creditDate: string
+    /** AUT-4613: omitted = default (credit date, or the first open day when that is locked). */
+    postingDate?: string
     amount: number
     taxRate: number
     taxCode: VendorCreditTaxCode

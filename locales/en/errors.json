@@ -1120,6 +1120,7 @@
     "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": "This payment is part of a bank debit for several bills or credits. Undo the whole debit in the bank reconciliation.",
     "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": "A Skonto beyond the rate or deadline needs a note.",
     "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": "The Skonto exceeds the rate of the bill or its deadline has passed.",
+    "PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE": "The posting date must not be before the document date.",
     "PURCHASE_PROFILE_UNSUPPORTED": "The export profile does not support purchase bills.",
     "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older IG, § 13b or third-country bill with VAT: it cannot be exported. Post it manually.",
     "PURCHASE_RECEIPT_ACCEPT_RESERVED": "The ordered quantity of a line with a reservation cannot be raised. Return the extra units instead.",

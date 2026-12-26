@@ -1090,6 +1090,15 @@
       }
     }
   },
+  "postingDate": {
+    "label": "Posting date",
+    "unknown": "Lock not loaded, day is set when posting",
+    "blocked": "Correct the posting date",
+    "monthClosed": "{{month}} is closed, posted on {{date}}",
+    "lockedUntil": "Locked until {{lockDay}}, posted on {{date}}",
+    "beforeDocument": "Before the document date",
+    "locked": "This day is locked"
+  },
   "purchaseBills": {
     "list": {
       "title": "Purchase bills",
@@ -1210,7 +1219,7 @@
         "createFailedHint": "Please check your input and try again.",
         "billPosted": "Bill posted successfully",
         "postFailed": "Failed to post bill",
-        "periodLockedHint": "Use an invoice date in the open month.",
+        "periodLockedHint": "Use a posting date in the open month.",
         "invalidQuantity": "Invalid quantity",
         "positiveQuantity": "Please enter a positive number",
         "itemAdded": "Item added to bill",

@@ -37,6 +37,7 @@ test.describe(`Bill post in a locked month (AUT-2878) ${VIEWPORT.width}px`, () =
       lockDay: '2026-11-30',
       statusCode: 422,
     }, 422);
+    await json(page, '/api/purchase-invoices/posting-lock', { lockDay: '2026-10-31' });
     await json(page, `/api/vendors/${VENDOR_ID}`, vendor);
     await json(page, '/api/vendors', createMockListResponse([vendor]));
     await json(page, `/api/vendors/${VENDOR_ID}/unbilled-receipts`, []);
@@ -47,7 +48,7 @@ test.describe(`Bill post in a locked month (AUT-2878) ${VIEWPORT.width}px`, () =
     await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.postBill }).click();
 
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Sperrdatum 30.11.2026' });
-    await expect(toast).toContainText('Rechnungsdatum im offenen Monat wählen');
+    await expect(toast).toContainText('Buchungsdatum im offenen Monat wählen');
     // Let the toast finish sliding in so the capture shows it fully opaque and inside the viewport.
     await expect(toast).toBeInViewport({ ratio: 1 });
     await testInfo.attach(`purchase-bill-post-period-locked-de-${VIEWPORT.width}`, {

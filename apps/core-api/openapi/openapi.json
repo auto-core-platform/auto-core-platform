@@ -3112,6 +3112,45 @@
         ]
       }
     },
+    "/api/purchase-invoices/posting-lock": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_postingLock",
+        "parameters": [
+          {
+            "name": "billId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasePostingLockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lock day that applies to the posting date of a supplier document",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/capped-count": {
       "get": {
         "operationId": "PurchaseInvoiceController_cappedCount",
@@ -49847,6 +49886,11 @@
           "dueDate": {
             "type": "string"
           },
+          "postingDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked."
+          },
           "skontoDeadline": {
             "type": "string",
             "nullable": true
@@ -50231,6 +50275,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "posting_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-4613 posting date; null = the bill date."
+          },
           "due_date": {
             "format": "date-time",
             "type": "string"
@@ -50406,6 +50456,20 @@
           "country",
           "allowedRates",
           "defaultRate"
+        ]
+      },
+      "PurchasePostingLockResponseDto": {
+        "type": "object",
+        "properties": {
+          "lockDay": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-01-31",
+            "description": "Last locked day (yyyy-MM-dd), or null when nothing is locked."
+          }
+        },
+        "required": [
+          "lockDay"
         ]
       },
       "PurchaseInvoiceSummaryBucketDto": {
@@ -50727,6 +50791,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "posting_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-4613 posting date; null = the credit date."
+          },
           "total_amount": {
             "type": "string",
             "description": "Decimal string"
@@ -50766,6 +50836,7 @@
           "vendor_name",
           "credit_number",
           "credit_date",
+          "posting_date",
           "total_amount",
           "remaining_amount",
           "tax_rate",
@@ -50884,6 +50955,11 @@
           "creditDate": {
             "type": "string",
             "example": "2026-12-19"
+          },
+          "postingDate": {
+            "type": "string",
+            "example": "2027-01-02",
+            "description": "Posting date, not before the credit date. Omit for the default: the credit date, or the first open day when that is locked."
           },
           "amount": {
             "type": "number",

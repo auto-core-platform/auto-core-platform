@@ -1090,6 +1090,15 @@
       }
     }
   },
+  "postingDate": {
+    "label": "Buchungsdatum",
+    "unknown": "Sperre nicht geladen, Tag gilt ab Buchung",
+    "blocked": "Buchungsdatum korrigieren",
+    "monthClosed": "{{month}} ist abgeschlossen, Buchung am {{date}}",
+    "lockedUntil": "Bis {{lockDay}} gesperrt, Buchung am {{date}}",
+    "beforeDocument": "Liegt vor dem Belegdatum",
+    "locked": "Dieser Tag ist gesperrt"
+  },
   "purchaseBills": {
     "list": {
       "title": "Eingangsrechnungen",
@@ -1210,7 +1219,7 @@
         "createFailedHint": "Bitte Eingaben prüfen und erneut versuchen.",
         "billPosted": "Eingangsrechnung erfolgreich gebucht",
         "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
-        "periodLockedHint": "Rechnungsdatum im offenen Monat wählen.",
+        "periodLockedHint": "Buchungsdatum im offenen Monat wählen.",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "itemAdded": "Position zur Rechnung hinzugefügt",

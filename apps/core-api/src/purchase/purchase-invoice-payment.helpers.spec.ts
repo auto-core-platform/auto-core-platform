@@ -30,7 +30,9 @@ describe('purchase invoice payment helpers', () => {
   });
 
   it('treats a PAID bill without payment rows as fully paid', () => {
-    expect(withPaymentSummary({ total_amount: '150.00', status: 'PAID' }, [])).toMatchObject({
+    expect(
+      withPaymentSummary({ total_amount: '150.00', status: 'PAID' }, []),
+    ).toMatchObject({
       paid_amount: '150.00',
       open_amount: '0.00',
     });
@@ -38,16 +40,29 @@ describe('purchase invoice payment helpers', () => {
 
   it('treats a bill with an active counter-entry, and the counter-entry itself, as settled (AUT-2878)', () => {
     expect(
-      withPaymentSummary({ total_amount: '150.00', reversals: [{ id: 'rev-1' }] }, []).open_amount,
+      withPaymentSummary(
+        { total_amount: '150.00', reversals: [{ id: 'rev-1' }] },
+        [],
+      ).open_amount,
     ).toBe('0.00');
     expect(
-      withPaymentSummary({ total_amount: '-150.00', reverses_invoice_id: 'inv-1' }, []).open_amount,
+      withPaymentSummary(
+        { total_amount: '-150.00', reverses_invoice_id: 'inv-1' },
+        [],
+      ).open_amount,
     ).toBe('0.00');
-    expect(withPaymentSummary({ total_amount: '150.00', reversals: [] }, []).open_amount).toBe('150.00');
+    expect(
+      withPaymentSummary({ total_amount: '150.00', reversals: [] }, [])
+        .open_amount,
+    ).toBe('150.00');
   });
 
   it('replaces the payment rows by the summary in list rows', () => {
-    const row = toListRowWithPaymentSummary({ total_amount: '150.00', payments, lines: [] });
+    const row = toListRowWithPaymentSummary({
+      total_amount: '150.00',
+      payments,
+      lines: [],
+    });
     expect(row).not.toHaveProperty('payments');
     expect(row).not.toHaveProperty('lines');
     expect(row.open_amount).toBe('48.00');
@@ -58,13 +73,21 @@ describe('purchase invoice payment helpers', () => {
       { quantity: '3', unit_price: '0.335' },
       { quantity: '2', unit_price: '10.00' },
     ];
-    const row = toListRowWithPaymentSummary({ total_amount: '25.21', payments: [], lines });
+    const row = toListRowWithPaymentSummary({
+      total_amount: '25.21',
+      payments: [],
+      lines,
+    });
     expect(row).toMatchObject({ net_amount: '21.01', tax_amount: '4.20' });
   });
 
   it('uses the UTC calendar day of the clock when no date is given', () => {
     const now = new Date('2026-12-06T23:30:00.000Z');
-    expect(toPaymentDate(undefined, now).toISOString()).toBe('2026-12-06T00:00:00.000Z');
-    expect(toPaymentDate('2026-12-01', now).toISOString()).toBe('2026-12-01T00:00:00.000Z');
+    expect(toPaymentDate(undefined, now).toISOString()).toBe(
+      '2026-12-06T00:00:00.000Z',
+    );
+    expect(toPaymentDate('2026-12-01', now).toISOString()).toBe(
+      '2026-12-01T00:00:00.000Z',
+    );
   });
 });
