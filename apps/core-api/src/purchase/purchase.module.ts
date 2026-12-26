@@ -31,6 +31,11 @@ import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.
 import { PurchaseReplacementController } from './purchase-replacement.controller.js';
 import { PurchaseReplacementService } from './purchase-replacement.service.js';
 
+import { OrderFileController } from './order-file/order-file.controller.js';
+import { OrderSetupController } from './order-file/order-setup.controller.js';
+import { OrderFileService } from './order-file/order-file.service.js';
+import { OrderSetupService } from './order-file/order-setup.service.js';
+
 @Module({
   imports: [
     CommonModule,
@@ -51,6 +56,8 @@ import { PurchaseReplacementService } from './purchase-replacement.service.js';
     PurchaseInvoiceController,
     VendorUnbilledController,
     VendorCreditNoteController,
+    OrderFileController,
+    OrderSetupController,
   ],
   providers: [
     PurchaseService,
@@ -67,6 +74,8 @@ import { PurchaseReplacementService } from './purchase-replacement.service.js';
     PurchaseInvoicePaymentService,
     VendorCreditNoteService,
     PurchaseProposeDraftService,
+    OrderFileService,
+    OrderSetupService,
   ],
   exports: [
     PurchaseService,

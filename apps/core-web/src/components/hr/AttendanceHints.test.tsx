@@ -60,6 +60,12 @@ describe('MonthHints (AUT-3010)', () => {
     expect(screen.getByTestId('attendance-hint-REST').textContent).toBe('07.12.2026 · Hinweis: Ruhezeit 1:00 h, Grenzwert 11:00 h')
   })
 
+  it('AUT-3027: leaves out the people the site filter hides', () => {
+    render(<MonthHints from='2026-12-01' to='2026-12-31' names={new Map([['e1', 'Anna Leiter']])} include={() => false} />)
+
+    expect(screen.queryByRole('heading', { name: 'Anna Leiter' })).toBeNull()
+  })
+
   it('says so when the month has no hints', () => {
     useAttendanceHints.mockReturnValue({ data: [{ ...row, hints: [] }], error: null })
     month()

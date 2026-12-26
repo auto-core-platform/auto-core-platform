@@ -214,7 +214,11 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
     const { tenantPrisma, tenant } = context.suite;
     await tenantPrisma.legalEntityAccountingProfile.updateMany({
       where: { tenant_id: tenant.tenantId },
-      data: { is_enabled: true },
+      // AUT-4531: the payments are booked from the bank statement, so the file carries the write-offs only.
+      data: {
+        is_enabled: true,
+        serializer_params: { customerPaymentSource: 'BANK_STATEMENT' },
+      },
     });
   });
 

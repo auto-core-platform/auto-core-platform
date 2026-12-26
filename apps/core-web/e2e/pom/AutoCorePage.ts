@@ -94,6 +94,16 @@ export class AutoCorePage {
             })
           : route.fallback(),
     );
+    // AUT-3027: the time clock asks for home sites; specs not about them see a company without sites.
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher("/api/hr/attendance/home-sites"),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: '{"sites":[],"employees":[]}',
+        }),
+    );
     // AUT-2779: vendor, bill and payables pages list supplier credit; specs not about it get none.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/vendor-credit-notes"),

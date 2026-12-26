@@ -67,3 +67,16 @@ Received purchases are posted once to the vehicle stock account against the sell
 ## Preparation and sale
 
 Own workshop work and external cost of a stock car raise the **Vehicle stock account**. Their contra accounts are the **Own work contra account** and the **External cost contra account**; for supplier bills this is usually their expense account, so the bill does not count twice. The sale books the car's cost to **Vehicle cost of sale**, a take-back books it back. A traded-in car moves from the trade-in account to the vehicle stock account when it is received; with RZL and BMD, enter that amount by hand together with the sale. Cancelling a purchase also cancels its preparation cost. Each entry carries the purchase number and is exported once.
+
+## Customer payments
+
+Bank payments, refunded credit, offsets and their reversals are booked against the customer account, with the invoice number as reference. Cash and card payments at the register are not part of this file.
+
+In the export profile, under **Customer payments**, choose an option for **Bank payments come from**. There is no default:
+
+- **ACP:** payments and refunds are exported against the **bank or transit account**.
+- **the bank statement in the accounting program:** payments and refunds are not exported.
+
+Offsets are exported in both cases, against the **credit clearing account**. While a setting is missing, the export is blocked for periods with such events.
+
+If a payment is recorded after its month was already exported (for example a reservation deposit credited at the later sale), the next export books it on the day it was recorded. A counter entry for an exported payment is always written, even after the setting has changed. A payment on an invoice that can no longer get a customer account is left out and reported; book it by hand.

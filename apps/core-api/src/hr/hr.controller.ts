@@ -32,6 +32,8 @@ import {
   AttendanceDayTotalsDto,
   AttendanceReportContextDto,
   AttendanceCalendarDayDto,
+  AttendanceHomeSitesDto,
+  QueryAttendanceHomeSitesDto,
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceDaySummaryDto,
@@ -258,6 +260,18 @@ export class HrController {
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceCalendarDayDto[]> {
     return this.attendanceCalendar.getCalendarDays(query);
+  }
+
+  @Get('attendance/home-sites')
+  @ApiOperation({
+    summary:
+      'Get the active sites and the home site of every employee on a day (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiResponse({ status: 200, type: AttendanceHomeSitesDto })
+  async attendanceHomeSites(
+    @Query() query: QueryAttendanceHomeSitesDto,
+  ): Promise<AttendanceHomeSitesDto> {
+    return this.attendanceCalendar.getHomeSites(query.day);
   }
 
   @Get('attendance/summary')

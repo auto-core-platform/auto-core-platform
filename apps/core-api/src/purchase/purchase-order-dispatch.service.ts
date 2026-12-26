@@ -26,9 +26,9 @@ import type { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
 import {
   buildPurchaseOrderEmail,
   buildPurchaseOrderDocumentData,
-  firstVendorArticleNumbers,
   type PurchaseOrderDocumentData,
 } from './purchase-order-document.data.js';
+import { loadSupplierNumbers } from './purchase-order-supplier-numbers.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import { PurchaseService } from './purchase.service.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
@@ -206,18 +206,9 @@ export class PurchaseOrderDispatchService {
     });
     if (!order) throw new NotFoundException('Purchase Order not found');
 
-    const vendorArticles = await this.prisma.vendorArticle.findMany({
-      where: {
-        tenant_id: tenantId,
-        vendor_id: order.vendor_id,
-        catalog_item_id: { in: order.items.map((i) => i.catalog_item_id) },
-      },
-      orderBy: { createdAt: 'asc' },
-      select: { catalog_item_id: true, vendor_article_no: true },
-    });
     return buildPurchaseOrderDocumentData(
       order,
-      firstVendorArticleNumbers(vendorArticles),
+      await loadSupplierNumbers(this.prisma, tenantId, order),
     );
   }
 

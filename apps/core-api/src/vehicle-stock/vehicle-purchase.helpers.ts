@@ -229,6 +229,7 @@ export function prepareDraftUpdateData(
     tax_basis: dto.tax_basis,
     seller_invoice_number: dto.seller_invoice_number,
     inventory_role: dto.inventory_role,
+    contained_nova_amount: dto.contained_nova_amount,
   };
 }
 
@@ -856,6 +857,7 @@ export function buildVehiclePurchaseCreateData(
     tax_basis: dto.tax_basis,
     seller_invoice_number: dto.seller_invoice_number,
     inventory_role: dto.inventory_role,
+    contained_nova_amount: dto.contained_nova_amount,
   };
 }
 

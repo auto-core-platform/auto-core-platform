@@ -290,7 +290,8 @@
       "save": "Preis speichern",
       "priceSaved": "Einkaufspreis gespeichert",
       "priceFailed": "Der Einkaufspreis konnte nicht gespeichert werden"
-    }
+    },
+    "containedNova": "Enthaltene NoVA (optional)"
   },
   "seller": {
     "label": "Verkäufer",
@@ -302,6 +303,20 @@
     "totalsLine_other": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
   },
   "sale": {
+    "cancel": {
+      "action": "Verkauf stornieren",
+      "title": "Verkauf {{saleNumber}} stornieren",
+      "hintLabel": "Folgen der Stornierung",
+      "effect": "Die Reservierung des Käufers endet und die Inzahlungnahme wird entfernt. Kaufvertrag und interne Aufträge bleiben. Endgültig.",
+      "reasonLabel": "Grund",
+      "finalizeBlocked": "Verkauf ist storniert",
+      "reasonRequired": "Bitte einen Grund angeben",
+      "back": "Zurück",
+      "submit": "Stornieren",
+      "done": "Verkauf storniert",
+      "failed": "Stornieren fehlgeschlagen",
+      "notice": "Storniert am {{date}}: {{reason}}"
+    },
     "lines": {
       "add": "Position",
       "edit": "Position ändern",
@@ -903,6 +918,41 @@
   "tax": {
     "margin": "Differenzbesteuerung",
     "standard": "Regelbesteuerung"
+  },
+  "nova": {
+    "title": "NoVA",
+    "statusLabel": "NoVA-Status",
+    "status": {
+      "UNKNOWN": "Unbekannt",
+      "NOT_PAID": "Nicht bezahlt",
+      "PAID": "Bezahlt",
+      "EXEMPT": "Befreit"
+    },
+    "sources": {
+      "PURCHASE": "Einkauf",
+      "OWN_SALE": "Eigener Verkauf",
+      "DEALER_REGISTRATION": "Zulassung auf Händler",
+      "MANUAL": "Manuell erfasst"
+    },
+    "paidOn": "Zahltag",
+    "amount": "Betrag",
+    "source": "Quelle",
+    "reason": "Begründung",
+    "document": "Beleg",
+    "openDocument": "Beleg öffnen",
+    "history": "Verlauf",
+    "change": "NoVA ändern",
+    "save": "NoVA speichern",
+    "cancel": "Abbrechen",
+    "saved": "NoVA-Status gespeichert",
+    "saveFailed": "NoVA-Status nicht gespeichert",
+    "loadFailed": "NoVA-Status nicht geladen",
+    "unknownSaleHint": "NoVA-Status unbekannt – vor dem Verkauf prüfen",
+    "gap": {
+      "paid": "Zahltag und Quelle angeben",
+      "reason": "Begründung eingeben",
+      "values": "Eingaben prüfen"
+    }
   },
   "purchaseContract": {
     "title": "Ankaufvertrag",

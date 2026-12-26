@@ -338,6 +338,25 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  // AUT-4568: NoVA status of a stock car; same audiences as the stock detail and its edit.
+  'VehicleNovaStatusController.get': op(
+    'vehicle_stock.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleNovaStatusController.record': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleNovaStatusController.downloadDocument': op(
+    'vehicle_stock.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'VehicleStockController.patch': op(
     'vehicle_stock.update',
     BACK_OFFICE,
@@ -555,6 +574,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehicleSaleController.cancel': op(
+    'vehicle_sale.cancel',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
   ),
   'VehicleSaleController.getReversalStatus': op(
     'vehicle_sale.read',

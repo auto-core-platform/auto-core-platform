@@ -147,6 +147,74 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'OrderFileController.overview': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'OrderFileController.setOrderType': op(
+    'purchase.order.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'OrderFileController.download': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'OrderFileController.confirm': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'OrderSetupController.listFormats': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'OrderSetupController.createFormat': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OrderSetupController.updateFormat': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OrderSetupController.removeFormat': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OrderSetupController.saveSetting': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OrderSetupController.removeSetting': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OrderSetupController.preview': op(
+    'purchase.order.send',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OrderSetupController.previewOrders': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'OrderSetupController.listSettings': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'PurchaseInvoiceController.create': op(
     'purchase.invoice.create',
     BACK_OFFICE_ACCOUNTING,

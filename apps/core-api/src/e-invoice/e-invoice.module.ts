@@ -10,10 +10,28 @@ import { EInvoicePublicationService } from './e-invoice-publication.service.js';
 import { EInvoiceRecipientService } from './e-invoice-recipient.service.js';
 import { EInvoiceSellerService } from './e-invoice-seller.service.js';
 import { EInvoiceController } from './e-invoice.controller.js';
+import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
+import { EInvoiceArchiveReader } from './e-invoice-archive.reader.js';
+import { EInvoiceDeliveryService } from './e-invoice-delivery.service.js';
+import { EInvoiceStatusService } from './e-invoice-status.service.js';
+import {
+  CreditNoteEInvoiceController,
+  InvoiceEInvoiceController,
+} from './e-invoice-document.controller.js';
 
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, DocumentBrandingModule],
-  controllers: [EInvoiceController],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    AuditModule,
+    DocumentBrandingModule,
+    NotificationSenderModule,
+  ],
+  controllers: [
+    EInvoiceController,
+    InvoiceEInvoiceController,
+    CreditNoteEInvoiceController,
+  ],
   providers: [
     EInvoiceSellerService,
     EInvoiceRecipientService,
@@ -21,6 +39,9 @@ import { EInvoiceController } from './e-invoice.controller.js';
     EInvoiceHybridRequest,
     EInvoiceHybridService,
     InvoicePdfRenderer,
+    EInvoiceArchiveReader,
+    EInvoiceDeliveryService,
+    EInvoiceStatusService,
   ],
 })
 export class EInvoiceModule {}

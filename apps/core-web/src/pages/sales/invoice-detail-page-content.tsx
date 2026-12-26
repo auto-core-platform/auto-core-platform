@@ -34,6 +34,7 @@ import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
 import { InvoiceHandoverCard } from './InvoiceHandoverCard'
+import { EInvoiceDocumentCard } from '@/components/e-invoice/EInvoiceDocumentCard'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
 import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
@@ -250,6 +251,10 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
       <InvoiceSettlementSection invoice={invoice} settlement={settlement} site={site} showSettlement={showSettlement} />
 
       <InvoiceHandoverCard invoice={invoice} />
+
+      {invoice.has_e_invoice ? (
+        <EInvoiceDocumentCard parent="invoices" id={invoice.id} number={invoice.invoice_number ?? invoice.id} />
+      ) : null}
 
       <CreditNoteRequestsCard requests={creditNotes.context?.requests} />
 

@@ -6,6 +6,12 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { assertPurchaseIdentityInput } from './vehicle-purchase.identity.js';
 import * as ops from './vehicle-purchase.helpers.js';
+import {
+  assertNovaSite,
+  containedNovaPatch,
+  recordPurchaseNova,
+} from './nova-status/vehicle-nova-status.helpers.js';
+import { findAuditActorId } from './vehicle-sale.audit.js';
 import type { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import type { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 
@@ -39,6 +45,9 @@ export class VehiclePurchaseService {
   async create(dto: CreateVehiclePurchaseDto) {
     assertPurchaseIdentityInput(dto);
     const { tenantId, siteId } = await this.currentScope();
+    if (dto.contained_nova_amount != null) {
+      await assertNovaSite(this.prisma, tenantId, siteId);
+    }
     return ops.executeCreatePurchaseFlow({
       prisma: this.prisma,
       tenantId,
@@ -85,6 +94,13 @@ export class VehiclePurchaseService {
     const { tenantId, siteId } = await this.currentScope();
     const purchase = await this.findOne(id);
     assertNotTradeInKind(purchase.acquisition_kind, 'edited');
+    const patch = await containedNovaPatch(
+      this.prisma,
+      tenantId,
+      dto.siteId ?? dto.site_id ?? purchase.site_id ?? siteId,
+      dto,
+      purchase.contained_nova_amount,
+    );
     return ops.executeDraftUpdateFlow({
       prisma: this.prisma,
       tenantContext: this.tenantContext,
@@ -92,22 +108,35 @@ export class VehiclePurchaseService {
       siteId,
       id,
       purchase,
-      dto,
+      dto: patch,
     });
   }
 
   async receive(id: string, confirmStockDataOverwrite?: boolean) {
     const { tenantId, siteId } = await this.currentScope();
-    return this.prisma.$transaction((tx) =>
-      ops.executeReceivePurchaseTx({
+    return this.prisma.$transaction(async (tx) => {
+      const received = await ops.executeReceivePurchaseTx({
         tx,
         tenantId,
         siteId,
         id,
         confirmStockDataOverwrite,
         appendLedger: (params) => this.ledger.append(params, tx),
-      }),
-    );
+      });
+      // AUT-4568: informational only; the price, the cost basis and the margin VAT stay as they are.
+      if (received.contained_nova_amount != null && received.vehicle_id) {
+        await recordPurchaseNova({
+          tx,
+          tenantId,
+          siteId,
+          vehicleId: received.vehicle_id,
+          purchaseId: received.id,
+          amount: received.contained_nova_amount,
+          userId: await findAuditActorId(tx, this.tenantContext, tenantId),
+        });
+      }
+      return received;
+    });
   }
 
   async cancel(id: string) {

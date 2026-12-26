@@ -64,6 +64,7 @@ export const hrKeys = {
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
   attendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'attendance-day-totals', from, to] as const,
   attendanceReportContext: () => [...hrKeys.all, 'attendance-report-context'] as const,
+  attendanceHomeSites: (day: string) => [...hrKeys.all, 'attendance-home-sites', day] as const,
   attendanceCalendar: (from: string, to: string) => [...hrKeys.all, 'attendance-calendar', from, to] as const,
   myAttendance: (from: string, to: string) => [...hrKeys.all, 'me-attendance', from, to] as const,
   myAttendanceDayTotals: (from: string, to: string) => [...hrKeys.all, 'me-attendance-day-totals', from, to] as const,
@@ -225,6 +226,17 @@ export function useHrAttendanceCalendar(from: string, to: string) {
       const params = new URLSearchParams({ from, to })
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/calendar`, params))
       return parseHrResponse<AttendanceCalendarDay[]>(response)
+    },
+  })
+}
+
+export function useHrAttendanceHomeSites(day: string) {
+  return useQuery<components['schemas']['AttendanceHomeSitesDto'], HrApiError>({
+    queryKey: hrKeys.attendanceHomeSites(day),
+    queryFn: async () => {
+      const params = new URLSearchParams({ day })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/home-sites`, params))
+      return parseHrResponse<components['schemas']['AttendanceHomeSitesDto']>(response)
     },
   })
 }

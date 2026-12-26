@@ -9,6 +9,7 @@ import {
   PDF_READ_LINK_MAX_TTL_SECONDS,
   PdfStorage,
 } from '../common/pdf/pdf-storage.js';
+import { archivedHybridObject } from '../e-invoice/e-invoice-archive.reader.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -145,9 +146,11 @@ export class McpDocumentReadService {
     const { tenantId, siteId } = await this.scope();
     const located = await this.locate(parsed, input.id, tenantId, siteId);
 
+    const object = (await this.archived(parsed, tenantId)) ?? located;
+
     const link = await this.pdfStorage.createSignedReadUrl({
-      bucket: located.bucket,
-      key: located.key,
+      bucket: object.bucket,
+      key: object.key,
       filename: located.candidate.name,
       ttlSeconds: PDF_READ_LINK_MAX_TTL_SECONDS,
     });
@@ -160,6 +163,20 @@ export class McpDocumentReadService {
       this.siteContext.getSiteId(),
     ]);
     return { tenantId, siteId };
+  }
+
+  /** AUT-4300: a ZUGFeRD document is only handed out as its verified archive generation. */
+  private async archived(
+    { type, recordId }: { type: McpDocumentType; recordId: string },
+    tenantId: string,
+  ) {
+    if (type !== 'invoice' && type !== 'credit_note') return null;
+    return archivedHybridObject(
+      this.prisma,
+      this.pdfStorage,
+      tenantId,
+      type === 'invoice' ? { invoiceId: recordId } : { creditNoteId: recordId },
+    );
   }
 
   private candidatesOf(

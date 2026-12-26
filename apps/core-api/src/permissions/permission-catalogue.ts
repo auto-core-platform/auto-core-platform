@@ -140,6 +140,7 @@ const DEFINITIONS = [
   ['catalog.read', 'Katalog durchsuchen', 'Search catalogue'],
   ['credit_note.create', 'Gutschrift anlegen', 'Create credit note'],
   ['credit_note.edit', 'Gutschrift bearbeiten', 'Edit credit note'],
+  ['credit_note.einvoice.send', 'E-Gutschrift versenden', 'Send e-credit note'],
   ['credit_note.finalize', 'Gutschrift ausstellen', 'Issue credit note'],
   [
     'credit_note.pdf.generate',
@@ -409,6 +410,7 @@ const DEFINITIONS = [
   ],
   ['invoice.draft.create', 'Rechnungsentwurf anlegen', 'Create invoice draft'],
   ['invoice.draft.edit', 'Rechnungsentwurf bearbeiten', 'Edit invoice draft'],
+  ['invoice.einvoice.send', 'E-Rechnung versenden', 'Send e-invoice'],
   ['invoice.issue', 'Rechnung ausstellen', 'Issue invoice'],
   ['invoice.pdf.generate', 'Rechnungs-PDF erzeugen', 'Generate invoice PDF'],
   ['invoice.read', 'Rechnungen ansehen', 'View invoices'],
@@ -886,6 +888,7 @@ const DEFINITIONS = [
     'Reverse received vehicle purchase',
   ],
   ['vehicle_purchase.update', 'Fahrzeugankauf ändern', 'Edit vehicle purchase'],
+  ['vehicle_sale.cancel', 'Fahrzeugverkauf stornieren', 'Cancel vehicle sale'],
   [
     'vehicle_sale.contract.generate',
     'Kaufvertrag-PDF erzeugen',

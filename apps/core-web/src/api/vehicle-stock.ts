@@ -387,6 +387,8 @@ export type VehiclePurchase = {
   plate: string | null
   color: string | null
   mileage: number | null
+  /** AUT-4568: NoVA contained in the purchase price (EUR). */
+  contained_nova_amount?: string | number | null
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date: string | null
@@ -473,6 +475,9 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   vehicle_id: string
   customer_id: string
   sale_price: string | number
+  /** Set together on a cancelled draft (AUT-4543). */
+  cancel_reason?: string | null
+  cancelled_at?: string | null
   lines?: VehicleSaleLine[]
   total_gross?: string | number
   /** Responsible salesperson (employee); null for sales without one. */
@@ -524,6 +529,7 @@ export type CreateVehiclePurchaseInput = {
   plate?: string
   color?: string
   mileage?: number
+  contained_nova_amount?: number
   key_number?: string
   registration_certificate_no?: string
   first_registration_date?: string
@@ -548,6 +554,7 @@ type ClearablePurchaseField =
   | 'power_kw'
   | 'tax_basis'
   | 'seller_invoice_number'
+  | 'contained_nova_amount'
 
 export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput, ClearablePurchaseField>> & {
   [Field in ClearablePurchaseField]?: CreateVehiclePurchaseInput[Field] | null
@@ -984,6 +991,29 @@ export function useUpdateVehicleSale() {
     onSuccess: (sale) => {
       queryClient.setQueryData(vehicleStockKeys.sale(sale.id), sale)
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.sale(sale.id) })
+      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
+      void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+    },
+  })
+}
+
+/** Cancels a sale draft; the buyer's reservation ends and the draft trade-in is removed (AUT-4543). */
+export function useCancelVehicleSale() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'cancel'],
+    mutationFn: async ({ id, ...input }: { id: string } & components['schemas']['CancelVehicleSaleDto']) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle sale')
+      return response.json() as Promise<VehicleSale>
+    },
+    onSuccess: (sale) => {
+      queryClient.setQueryData(vehicleStockKeys.sale(sale.id), sale)
+      void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
     },

@@ -25,16 +25,12 @@ import {
   type NotExportedRow,
 } from './not-exported-summary.js';
 import { loadUnsupportedDocumentItems } from './not-exported-documents.loader.js';
-import {
-  loadCustomerPaymentItems,
-  loadSupplierPaymentItems,
-} from './not-exported-payments.loader.js';
+import { loadSupplierPaymentItems } from './not-exported-payments.loader.js';
 import { loadStockItems } from './not-exported-stock.loader.js';
 import { loadInternalWorkItems } from './not-exported-internal-work.loader.js';
 
 const LOADERS = [
   loadStockItems,
-  loadCustomerPaymentItems,
   loadSupplierPaymentItems,
   loadInternalWorkItems,
   loadUnsupportedDocumentItems,

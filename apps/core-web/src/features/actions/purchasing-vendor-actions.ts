@@ -30,6 +30,8 @@ export type PurchaseOrderDetailActionRecord = Pick<
   sent_at?: string | null
   /** Only the flag the actions read: an inactive vendor blocks sending (AUT-2574). */
   vendor?: { is_active?: boolean }
+  /** AUT-4579: the order is confirmed file by file, so it is neither sent nor marked as sent as a whole. */
+  perFile?: boolean
 }
 
 export const isSentPurchaseOrder = (po: Pick<PurchaseOrderDetailActionRecord, 'status' | 'sent_at'>) =>
@@ -151,8 +153,8 @@ export function createPurchaseOrderDetailActions(
     label: t('actions.markAsSent'),
     icon: Send,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0 && po.vendor?.is_active !== false,
-    whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
+    isEnabled: (po) => po.status === 'DRAFT' && !po.perFile && po.items.length > 0 && po.vendor?.is_active !== false,
+    whenUnavailable: (po) => (po.status === 'DRAFT' && !po.perFile ? 'disable' : 'hide'),
     run: (po, { onMarkAsSent }) => onMarkAsSent(po),
   }
 
@@ -162,8 +164,8 @@ export function createPurchaseOrderDetailActions(
     label: t('actions.send'),
     icon: Mail,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0 && po.vendor?.is_active !== false,
-    whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
+    isEnabled: (po) => po.status === 'DRAFT' && !po.perFile && po.items.length > 0 && po.vendor?.is_active !== false,
+    whenUnavailable: (po) => (po.status === 'DRAFT' && !po.perFile ? 'disable' : 'hide'),
     run: (po, { onSend }) => onSend(po),
   }
 
@@ -452,6 +454,20 @@ export function createVendorDetailActions(t: TFunction<'finance'>, isActive = tr
     },
   }
 
+  /** AUT-4579: how this supplier gets its orders, per brand. */
+  const orderSetup: EntityActionDefinition<VendorActionRecord, Pick<VendorDetailActionContext, 'navigate'>> = {
+    id: ENTITY_ACTION_IDS.vendorOrderSetup,
+    kind: 'navigate',
+    label: t('orderSetup.tab'),
+    paletteLabel: t('orderSetup.title'),
+    icon: FileUp,
+    isAllowed: canReadPurchaseOrder,
+    isEnabled: () => true,
+    run: (vendor, { navigate }) => {
+      navigate(`/vendors/${vendor.id}?tab=ordering`)
+    },
+  }
+
   /** AUT-1835: deactivates an active vendor and reactivates an inactive one; the label follows `isActive`. */
   const toggleActive: EntityActionDefinition<Pick<Vendor, 'id' | 'is_active'>, VendorStatusActionContext> = {
     id: ENTITY_ACTION_IDS.vendorToggleActive,
@@ -463,7 +479,8 @@ export function createVendorDetailActions(t: TFunction<'finance'>, isActive = tr
     run: (vendor, { onSetActive }) => onSetActive(vendor.id, !vendor.is_active),
   }
 
-  return { importPriceList, newPurchaseOrder, newPurchaseBill, toggleActive }
+  return {
+    orderSetup, importPriceList, newPurchaseOrder, newPurchaseBill, toggleActive }
 }
 
 type DetailMarkSent = { orderId: string; run: () => void | Promise<void> }

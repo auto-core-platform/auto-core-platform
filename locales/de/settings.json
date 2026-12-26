@@ -2333,6 +2333,19 @@
         "workLabel": "Gegenkonto Werkstattarbeit",
         "externalLabel": "Gegenkonto Fremdkosten",
         "costOfSaleLabel": "Wareneinsatz Fahrzeuge"
+      },
+      "customerPayments": {
+        "title": "Kundenzahlungen",
+        "infoAria": "Info zu Kundenzahlungen im Export",
+        "info": "Zahlungen, Guthabenauszahlungen und Verrechnungen werden auf das Kundenkonto gebucht. Liest das Buchhaltungsprogramm den Kontoauszug selbst ein, exportiert ACP keine Bankzahlungen, Verrechnungen aber weiterhin. Bar und Karte gehören zum Kassenabschluss.",
+        "sourceLabel": "Bankzahlungen kommen",
+        "placeholder": "Bitte wählen",
+        "sources": {
+          "ACP": "aus ACP",
+          "BANK_STATEMENT": "aus dem Kontoauszug im Buchhaltungsprogramm"
+        },
+        "paymentAccountLabel": "Bank- oder Geldtransitkonto",
+        "offsetAccountLabel": "Verrechnungskonto Guthaben"
       }
     },
     "shopSupplies": {
@@ -2619,7 +2632,10 @@
         "VEHICLE_PURCHASE": "Fahrzeugankauf",
         "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
         "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
-        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug"
+        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug",
+        "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
+        "CUSTOMER_REFUND": "Guthabenauszahlung",
+        "CUSTOMER_OFFSET": "Guthabenverrechnung"
       }
     },
     "changes": {

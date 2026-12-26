@@ -43,6 +43,7 @@ import {
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { MissingCostNotice } from "./MissingCostNotice";
+import { OrderFilesCard } from "./order-files/OrderFilesCard";
 import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -313,6 +314,8 @@ export default function PurchaseOrderDetail() {
       />
 
       <PurchaseOrderCancelledNote po={po} />
+
+      <OrderFilesCard po={po} beforeAction={lineEditing.flushPendingEdit} />
 
       <MissingCostNotice items={po.items} context="markSent" active={po.status === "DRAFT"} />
 
