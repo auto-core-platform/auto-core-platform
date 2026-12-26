@@ -88,6 +88,7 @@ function hasSupplierOptionChanged(options: ImportWizardOptions, job: ImportJob):
   return (
     options.create_new_catalog_items !== Boolean(planned.create_new_catalog_items) ||
     Boolean(options.use_as_part_price) !== Boolean(planned.use_as_part_price) ||
+    Boolean(options.confirm_unbranded_brand) !== Boolean(planned.confirm_unbranded_brand) ||
     Boolean(options.rrp_is_net) !== Boolean(planned.rrp_is_net)
   )
 }

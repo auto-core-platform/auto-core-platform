@@ -23,6 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+import { DataImportFileBrand } from './data-import-file-brand'
 import { DataImportCustomFieldsSection } from './data-import-custom-fields-section'
 import { DataImportMappingActions } from './data-import-mapping-actions'
 import { DataImportMappingTable } from './data-import-mapping-table'
@@ -64,6 +65,8 @@ export type DataImportMappingStepProps = {
   previewRows: string[][]
   skippedColumns: string[]
   options: ImportWizardOptions
+  /** Brands of the price list's supplier. */
+  supplierBrands?: { id: number; name: string }[]
   missingRequired: string[]
   profiles: { id: string; name: string }[]
   profileName: string
@@ -99,6 +102,10 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
     }
     props.onMappingChange(fieldKey, csvColumn)
   }
+
+  const supplierBrands = props.supplierBrands ?? []
+  const needsFileBrand = props.entityType === 'SUPPLIER_PRICE_LIST' && !props.mapping.brand
+  const brandRequired = needsFileBrand && supplierBrands.length > 1
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-mapping">
@@ -243,6 +250,15 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
         ) : null}
       </div>
 
+      {needsFileBrand ? (
+        <DataImportFileBrand
+          supplierBrands={supplierBrands}
+          value={props.options.brand_id}
+          required={brandRequired}
+          onChange={(brand_id) => props.onOptionsChange({ brand_id })}
+        />
+      ) : null}
+
       {props.previewRows.length > 0 ? (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">{t('dataImport.mapping.previewTitle')}</h3>
@@ -289,7 +305,10 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
 
       <DataImportSkippedColumns columns={props.skippedColumns} />
 
-      <DataImportMappingActions {...props} />
+      <DataImportMappingActions
+        {...props}
+        brandMissing={brandRequired && props.options.brand_id === undefined}
+      />
     </section>
   )
 }

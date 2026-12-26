@@ -48,6 +48,9 @@ Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E
   <Accordion title="Preislisten: welcher Lieferant den Teilepreis ändert">
     Den Einkaufs- und Verkaufspreis eines Teils ändert die Preisliste des Lieferanten, bei dem die Marke des Teils unter den unterstützten Marken steht. Listen anderer Lieferanten ändern nur deren Lieferantenartikel; der Testlauf zeigt **Teilepreise ändern** und **Nur Lieferantenangebot**. Führt kein aktiver Lieferant die Marke (oder hat das Teil keine), setzt jede Liste den Preis. Mit **Auch als Teilepreis übernehmen** setzen Sie ihn bewusst. **Rückgängig** stellt Teilepreis und Lieferantenartikel wieder her.
   </Accordion>
+  <Accordion title="Preislisten: Marke der Zeile">
+    Die Marke gehört zur Artikelnummer: Zwei Marken dürfen dieselbe Nummer haben. Hat die Liste keine Markenspalte, wählen Sie **Marke der Datei**; bei einem Lieferanten mit mehreren Marken ist das Pflicht. Gehört ein über die EAN gefundenes Teil zu einer anderen Marke, ist die Zeile ein Fehler. Trägt nur ein Teil einer anderen Marke die Nummer, wird mit **Neue Artikel im Katalog anlegen** ein eigenes Teil angelegt (Nummer mit Markenvorsatz, wenn vergeben). Für Teile ohne Marke bestätigen Sie in der Vorschau die Marke; bis dahin bleiben sie unverändert.
+  </Accordion>
   <Accordion title="Lieferanten: ganze Akte importieren">
     Pflicht ist nur der **Name**. Die Vorlage enthält alle Stammdaten der Akte samt einem Ansprechpartner, IBAN, BIC, UID, unserer Kundennummer, Zahlungsziel und Skonto. IBAN, BIC und UID werden wie in der Akte geprüft. Eine doppelte Kontonummer bleibt ein Fehler. Gleicher Name, gleiche UID oder gleiche IBAN erscheinen im Probelauf als Warnung. Eine gespeicherte IBAN ändert der Import nicht; das geht nur in der Akte.
   </Accordion>

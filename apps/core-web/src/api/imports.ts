@@ -40,6 +40,10 @@ export type ImportWizardOptions = {
   use_as_part_price?: boolean
   /** Supplier price list: the UVP column excludes VAT. */
   rrp_is_net?: boolean
+  /** Supplier price list: brand of every row when the file has no brand column. */
+  brand_id?: number
+  /** Supplier price list: parts without a brand get the brand of their row. */
+  confirm_unbranded_brand?: boolean
   include_returned_history?: boolean
   accept_all_price_jumps?: boolean
   accepted_row_numbers?: number[]

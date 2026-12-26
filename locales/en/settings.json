@@ -2893,7 +2893,10 @@
         "includeReturnedHistory": "Returned sets (last 12 months)",
         "rrpBasis": "RRP in the file",
         "rrpGross": "RRP is gross",
-        "rrpNet": "RRP is net"
+        "rrpNet": "RRP is net",
+        "fileBrand": "Brand of the file",
+        "fileBrandNone": "Not specified",
+        "fileBrandReason": "Choose a brand or map the brand column"
       },
       "previewTitle": "Preview (first 20 rows)",
       "uploadProgress": "Uploading CSV… {{percent}}%",
@@ -2961,6 +2964,8 @@
         "title": "Mapped custom fields",
         "entry": "{{field}}: {{count}}"
       },
+      "confirmBrand": "Confirm brand for parts without one",
+      "confirmBrandCount": "Confirm brand ({{value}} parts without one)",
       "rerunRequired": "(Dry-run must be restarted)",
       "priceJumps": {
         "accept": "Accept price jumps",

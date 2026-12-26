@@ -11,6 +11,7 @@ export const DEFAULT_IMPORT_OPTIONS: ImportWizardOptions = {
   create_new_catalog_items: false,
   use_as_part_price: false,
   rrp_is_net: false,
+  confirm_unbranded_brand: false,
   include_returned_history: false,
 }
 
@@ -41,6 +42,9 @@ export function isDryRunStale(params: {
     Boolean(jobOptions.create_new_catalog_items) !== Boolean(params.options.create_new_catalog_items) ||
     Boolean(jobOptions.use_as_part_price) !== Boolean(params.options.use_as_part_price) ||
     Boolean(jobOptions.rrp_is_net) !== Boolean(params.options.rrp_is_net) ||
+    (jobOptions.brand_id ?? null) !== (params.options.brand_id ?? null) ||
+    Boolean(jobOptions.confirm_unbranded_brand) !==
+      Boolean(params.options.confirm_unbranded_brand) ||
     Boolean(jobOptions.include_returned_history) !== Boolean(params.options.include_returned_history) ||
     (jobOptions.vendor_id ?? '') !== (params.options.vendor_id ?? '')
   )

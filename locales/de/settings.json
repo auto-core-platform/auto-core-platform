@@ -2893,7 +2893,10 @@
         "includeReturnedHistory": "Rückgaben (letzte 12 Monate)",
         "rrpBasis": "UVP in der Datei",
         "rrpGross": "UVP ist brutto",
-        "rrpNet": "UVP ist netto"
+        "rrpNet": "UVP ist netto",
+        "fileBrand": "Marke der Datei",
+        "fileBrandNone": "Keine Angabe",
+        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
@@ -2961,6 +2964,8 @@
         "title": "Zugeordnete eigene Felder",
         "entry": "{{field}}: {{count}}"
       },
+      "confirmBrand": "Marke für Teile ohne Marke bestätigen",
+      "confirmBrandCount": "Marke bestätigen ({{value}} Teile ohne Marke)",
       "rerunRequired": "(Testlauf erneut starten erforderlich)",
       "priceJumps": {
         "accept": "Preissprünge akzeptieren",
