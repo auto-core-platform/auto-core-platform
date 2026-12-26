@@ -982,5 +982,29 @@
     "en": "Only owner or admin can issue without these numbers.",
     "de": "Ohne diese Nummern dürfen nur Inhaber oder Admin ausstellen.",
     "public": true
+  },
+  "WORKSHOP_DEDUCTION_ACCOUNT_REQUIRED": {
+    "en": "Choose a revenue account for the deduction.",
+    "de": "Bitte ein Erlöskonto für den Abzug wählen.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
+  },
+  "WORKSHOP_DEDUCTION_LINE_INVALID": {
+    "en": "Only a free-text deduction line may be negative, without a discount.",
+    "de": "Nur ein Abzug als Freitext darf negativ sein, ohne Rabatt.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
+  },
+  "WORKSHOP_DEDUCTION_REASON_REQUIRED": {
+    "en": "Enter a reason for the deduction.",
+    "de": "Bitte einen Grund für den Abzug eingeben.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
+  },
+  "WORKSHOP_INVOICE_BELOW_ZERO": {
+    "en": "The deductions are higher than the rest of the invoice. The invoice total must not be below 0.00.",
+    "de": "Die Abzüge sind höher als der Rest der Rechnung. Der Rechnungsbetrag darf nicht unter 0,00 liegen.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
   }
 }

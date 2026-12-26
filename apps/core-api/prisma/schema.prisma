@@ -8524,6 +8524,8 @@ model WorkshopTaskLineItem {
   tax_rate                  Decimal?                         @db.Decimal(5, 2)
   /// AUT-4368: why the line has 0 % VAT; printed on the invoice.
   tax_reason                String?
+  /// AUT-4378: why a deduction line (free text, negative price) is given; set = deduction line.
+  deduction_reason          String?
   catalog_item_id           String?
   catalog_item              CatalogItem?                     @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   source_system             String?

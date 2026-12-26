@@ -46,6 +46,7 @@ import {
 import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
+import { DeductionLineDetails } from './DeductionLineDetails'
 import { LinePriceHint } from './LinePriceHint'
 import { QuickEntryPrice } from './QuickEntryPrice'
 import { useFreeTextPrice } from './useFreeTextPrice'
@@ -125,6 +126,10 @@ export interface TaskLineItem {
   standardFeeId?: string | null
   /** AUT-4070: added by a trigger and not changed by hand since. */
   standardFeeAuto?: boolean
+  /** AUT-4378: set on a deduction line (negative); account by id when new, by name when saved. */
+  deductionReason?: string | null
+  revenueGroupId?: number
+  revenueAccountName?: string
   /** AUT-4368: VAT rate of a saved line and the reason of a 0 % line. */
   taxRate?: number
   taxReason?: string | null
@@ -578,6 +583,8 @@ function TaskLineItemRow({
   updateLineItemDiscount,
   updateLineItemVat,
 }: TaskLineItemRowProps) {
+  // Amount of a deduction is changed by removing and adding it again.
+  const isDeduction = Boolean(item.deductionReason)
   return (
     <TableRow
       key={item.id}
@@ -603,6 +610,7 @@ function TaskLineItemRow({
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
           <ReplacedPartNote replacesItemNo={item.replacesItemNo} listPrice={item.replacementListPrice} unitPrice={item.unitPrice} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
+          <DeductionLineDetails item={item} />
           <LinePriceDetails item={item} readOnly={readOnly} onDiscount={(percent) => updateLineItemDiscount(item.id, percent)} />
           <StandardFeeAutoBadge auto={item.standardFeeAuto} />
           <LinePriceHint line={item} />
@@ -628,7 +636,7 @@ function TaskLineItemRow({
       <TableCell className={LINE_CELL_QTY} data-label={tw('taskLineEditor.colQty')}>
         <QtyCell
           item={item}
-          readOnly={readOnly}
+          readOnly={readOnly || isDeduction}
           tw={tw}
           lineError={lineError}
           popped={poppedQtyRowId === item.id}
@@ -636,7 +644,7 @@ function TaskLineItemRow({
         />
       </TableCell>
       <TableCell className={LINE_CELL_PRICE} data-label={tw('taskLineEditor.colUnitPrice')}>
-        {readOnly ? (
+        {readOnly || isDeduction ? (
           formatCurrency(item.unitPrice)
         ) : (
           <LineNumberInput

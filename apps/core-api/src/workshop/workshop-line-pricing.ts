@@ -12,10 +12,13 @@ import {
 } from '../parts-pricing/parts-pricing.load.js';
 import { repriceLines } from '../parts-pricing/reprice-lines.js';
 import type { SubmittedLineItem } from './workshop-task-line-items.helpers.js';
+import type { DeductionColumns } from './workshop-deduction-line.js';
 import { resolveWorkshopLineItemType } from './workshop-line-item-type.helpers.js';
 
 export type PricedSubmittedLine = SubmittedLineItem & {
   reason?: LinePriceFields;
+  /** AUT-4378: reason and account of a deduction line. */
+  deduction?: DeductionColumns;
 };
 
 type TaskScope = { tenantId: string; siteId: string; taskId: string };

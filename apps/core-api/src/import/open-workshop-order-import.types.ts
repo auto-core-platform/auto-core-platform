@@ -109,6 +109,14 @@ export const OPEN_ORDER_ISSUES = {
 
 export type OpenOrderKind = 'ORDER' | 'QUOTE' | 'SCHEDULED';
 
+/** AUT-4378: a FEE line below zero is a deduction, the only negative line ACP takes. */
+export function isDeductionRow(row: {
+  line_kind: string;
+  unit_price_net: string;
+}): boolean {
+  return row.line_kind === 'FEE' && Number(row.unit_price_net) < 0;
+}
+
 /** One checked open_orders.csv row. */
 export type OpenOrderRow = {
   row_kind: 'ORDER';

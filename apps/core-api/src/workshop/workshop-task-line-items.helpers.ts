@@ -33,6 +33,7 @@ import {
   resolveWorkshopLineItemType,
 } from './workshop-line-item-type.helpers.js';
 import type { PricedSubmittedLine } from './workshop-line-pricing.js';
+import type { DeductionColumns } from './workshop-deduction-line.js';
 import { auditChosenLaborTimes } from './workshop-labor-time-audit.js';
 
 export interface DeleteLineItemsContext {
@@ -203,6 +204,7 @@ export async function validateSubmittedLineItemIds(
         description: true,
         standard_fee_auto: true,
         standard_fee_id: true,
+        deduction_reason: true,
       },
     })) ?? [];
 
@@ -842,6 +844,7 @@ export function buildNewTaskLineItemRecord(
     ...item.reason,
     ...lineTaxFields(item),
     ...standardFeeFields(item, fee),
+    ...item.deduction,
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
     standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
@@ -1040,7 +1043,7 @@ function assignLaborLineFields(
 }
 
 export function buildExistingLineItemUpdateData(
-  item: ExistingLineItemToUpdate,
+  item: ExistingLineItemToUpdate & { deduction?: DeductionColumns },
   partStatus?: WorkshopPartLineExecutionStatus,
   previousPrice?: Prisma.Decimal,
   tax?: LineTaxContext,
@@ -1051,6 +1054,7 @@ export function buildExistingLineItemUpdateData(
     ...workshopLinePrice(item, previousPrice, tax),
     ...lineDiscountColumns(item.lineDiscountPercent),
     ...lineTaxFields(item),
+    ...item.deduction,
   };
   assignLaborLineFields(data, item);
   assignCostBearerLineFields(data, item);

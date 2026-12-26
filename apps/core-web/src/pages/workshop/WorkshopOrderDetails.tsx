@@ -2,6 +2,7 @@ import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
+import { requestDeductionDialog } from '@/components/workshop/deduction-request';
 import { type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -157,6 +158,10 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     openPackagePicker: (taskId: string) => {
       setExpandedTaskId(taskId);
       requestPackagePicker(taskId);
+    },
+    openDeductionDialog: (taskId: string) => {
+      setExpandedTaskId(taskId);
+      requestDeductionDialog(taskId);
     },
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,

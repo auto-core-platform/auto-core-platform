@@ -23,6 +23,7 @@ import {
   lineTaxResponseFields,
   orderTaxRateFields,
 } from './workshop-line-tax-rate.helpers.js';
+import { deductionResponseFields } from './workshop-deduction-line.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -421,6 +422,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             ...(line.standard_fee_id
               ? { standardFeeId: line.standard_fee_id }
               : {}),
+            ...deductionResponseFields(line),
             ...catalogItemFields(line as LineWithCatalogItem),
             partExecutionStatus: line.part_execution_status,
             laborOperationId: line.labor_operation_id,

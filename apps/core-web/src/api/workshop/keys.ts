@@ -47,6 +47,7 @@ export const workshopKeys = {
     [...workshopKeys.all, 'capacity', weekStart ?? 'current', siteId ?? 'active'] as const,
   freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
   settings: () => [...workshopKeys.all, 'settings'] as const,
+  deductionAccounts: () => [...workshopKeys.all, 'deduction-accounts'] as const,
   holidays: (from?: string, to?: string) =>
     [...workshopKeys.all, 'holidays', from ?? 'year', to ?? 'year'] as const,
   /** HR leave data re-charged by holiday changes (hrKeys.all lives in hr.ts, which imports this file). */

@@ -33,6 +33,9 @@ export interface TaskLineItemInput {
   catalogItemId?: string | null
   standardFeeId?: string | null
   standardFeeAuto?: boolean
+  deductionReason?: string | null
+  revenueGroupId?: number
+  revenueAccountName?: string
   /** Kept on the optimistic row, so a line of another payer is not merged into while it saves. */
   costBearer?: WorkshopTaskLineItem['costBearer']
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
@@ -46,6 +49,11 @@ export interface TaskLineItemInput {
   priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
   priceGroupCode?: string | null
   priceRuleName?: string
+}
+
+/** AUT-4378: what the optimistic row of a deduction shows. */
+function deductionUiFields({ deductionReason, revenueAccountName }: TaskLineItemInput) {
+  return { deductionReason: deductionReason ?? undefined, revenueAccountName }
 }
 
 export function buildUiLineItems(
@@ -71,6 +79,7 @@ export function buildUiLineItems(
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
     standardFeeAuto: item.standardFeeAuto,
+    ...deductionUiFields(item),
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     lineDiscountPercent: item.lineDiscountPercent,
@@ -111,6 +120,15 @@ function newLineFields({
   }
 }
 
+/** AUT-4378: a new deduction is entered as a gross amount with reason and account. */
+function newDeductionFields({
+  grossUnitPrice,
+  deductionReason,
+  revenueGroupId,
+}: Pick<TaskLineItemInput, 'grossUnitPrice' | 'deductionReason' | 'revenueGroupId'>) {
+  return deductionReason ? { grossUnitPrice, deductionReason, revenueGroupId } : {}
+}
+
 export function buildApiLineItemsPayload(
   items: TaskLineItemInput[],
 ): ReplaceWorkshopTaskLineItemPayload[] {
@@ -134,6 +152,9 @@ export function buildApiLineItemsPayload(
       taxReason,
       lineDiscountPercent,
       priceSource,
+      grossUnitPrice,
+      deductionReason,
+      revenueGroupId,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -156,6 +177,7 @@ export function buildApiLineItemsPayload(
         Object.assign(
           payload,
           newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId }),
+          newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
         )
       }
 

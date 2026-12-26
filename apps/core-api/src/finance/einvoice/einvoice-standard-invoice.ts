@@ -388,12 +388,15 @@ function line(
     .mul(item.unit_price)
     .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
     .sub(item.net);
+  // EN16931 BR-27: the price is never negative; a deduction line carries the minus on the quantity.
+  const price = new Prisma.Decimal(item.unit_price);
+  const signed = price.isNegative() ? count.neg() : count;
   return {
-    ...resolveEInvoiceQuantity(count, facts.lineUnits[item.id], item.id),
+    ...resolveEInvoiceQuantity(signed, facts.lineUnits[item.id], item.id),
     id: String(index + 1),
     sourceLineId: item.id,
     name: item.description,
-    unitPrice: item.unit_price,
+    unitPrice: price.isNegative() ? price.neg().toFixed(2) : item.unit_price,
     allowance: allowance.toFixed(2),
     net: item.net,
     taxRate: item.tax_rate,

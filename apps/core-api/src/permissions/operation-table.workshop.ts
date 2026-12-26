@@ -200,6 +200,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.listDeductionAccounts': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'WorkshopOrderTasksController.addNoticeTask': op(
     'workshop.task.create',
     BACK_OFFICE_DEMO,

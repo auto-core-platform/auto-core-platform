@@ -183,7 +183,8 @@ function resolveLineStates(
       lineDiscountValue: resolved.value,
     }).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
-    if (lineTotal.lt(0)) {
+    // AUT-4378: a deduction line is below zero by itself; it takes no discount.
+    if (lineTotal.lt(0) && !(grossLine.lt(0) && resolved.type === null)) {
       throw invalidDiscount(`Line item ${index + 1} total cannot be negative.`);
     }
 

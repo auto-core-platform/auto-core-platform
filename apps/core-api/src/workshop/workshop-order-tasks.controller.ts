@@ -46,6 +46,7 @@ import {
   WorkshopStagingTotesResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
+import { WorkshopDeductionAccountDto } from './dto/workshop-deduction-account.dto.js';
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
@@ -79,6 +80,16 @@ export class WorkshopOrderTasksController {
 
   private logAction(action: string) {
     this.logger.debug(action);
+  }
+
+  @Get('deduction-accounts')
+  @ApiOperation({
+    operationId: 'WorkshopController_listDeductionAccounts',
+    summary: 'Revenue accounts for a deduction line on a workshop order',
+  })
+  @ApiOkResponse({ type: [WorkshopDeductionAccountDto] })
+  listDeductionAccounts() {
+    return this.taskService.listDeductionAccounts();
   }
 
   @Post('orders/:id/tasks')

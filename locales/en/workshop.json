@@ -4632,5 +4632,28 @@
     "overrideReason": "Reason to issue anyway",
     "ownerAdminOnly": "Only owner or admin can skip it",
     "issueDisabled": "Payer number is missing"
+  },
+  "deduction": {
+    "add": "Add deduction",
+    "srPurpose": "Negative line with its own text.",
+    "text": "Text",
+    "amount": "Gross amount (€)",
+    "reason": "Reason",
+    "account": "Revenue account",
+    "accountPlaceholder": "Choose account",
+    "accountsFailed": "Accounts could not be loaded.",
+    "noAccounts": "No revenue accounts set up.",
+    "cancel": "Cancel",
+    "submit": "Add",
+    "badge": "Deduction",
+    "reasonValue": "Reason: {{reason}}",
+    "accountValue": "Account: {{account}}",
+    "grossValue": "Gross: {{amount}}",
+    "missing": {
+      "text": "Enter a text",
+      "amount": "Enter an amount above 0",
+      "reason": "Enter a reason",
+      "account": "Choose a revenue account"
+    }
   }
 }

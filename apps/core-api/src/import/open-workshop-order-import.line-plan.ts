@@ -40,6 +40,7 @@ import {
 import { lineTax } from './open-workshop-order-import.tax.js';
 import { refuseIncompleteOrders } from './open-workshop-order-import.whole-order.js';
 import {
+  isDeductionRow,
   lineMappingKey,
   OPEN_ORDER_ISSUES,
   type ImportedOrder,
@@ -239,7 +240,10 @@ function toCandidate(
   task: ImportedTask,
   ctx: LinePlanContext,
 ): Candidate {
-  const bearer = row.cost_bearer ?? task.cost_bearer;
+  // A deduction is the customer's, whatever the task says.
+  const bearer = isDeductionRow(row)
+    ? CostBearer.CUSTOMER
+    : (row.cost_bearer ?? task.cost_bearer);
   const base = { rowNo, row, bearer, order: task.order };
   if (row.line_kind === 'TEXT') {
     return { ...base, taxRate: null, errors: [], warnings: [] };
@@ -306,6 +310,7 @@ function createRow(
   const payload: OpenOrderLinePayload = {
     ...row,
     ...share,
+    ...(isDeductionRow(row) ? { cost_bearer: CostBearer.CUSTOMER } : {}),
     external_id: lineMappingKey(row.external_id),
     position,
     unit_price: price.unitPrice,
@@ -315,7 +320,9 @@ function createRow(
     issued: catalog.issued,
     member_external_ids: members.map((member) => member.row.external_id),
     payers: members.map((member) => ({
-      cost_bearer: member.row.cost_bearer,
+      cost_bearer: isDeductionRow(member.row)
+        ? CostBearer.CUSTOMER
+        : member.row.cost_bearer,
       payer_customer_external_id: member.row.payer_customer_external_id,
     })),
   };

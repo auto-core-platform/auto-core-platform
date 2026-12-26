@@ -121,6 +121,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderAddNoticeTask: 'workOrder.addNoticeTask',
   workOrderFitmentSearch: 'workOrder.fitmentSearch',
   workOrderAddPackage: 'workOrder.addPackage',
+  workOrderAddDeduction: 'workOrder.addDeduction',
   workOrderDeleteTask: 'workOrder.deleteTask',
   workOrderCreateWarrantyClaim: 'workOrder.createWarrantyClaim',
   workOrderImportMeasurement: 'workOrder.importMeasurement',
