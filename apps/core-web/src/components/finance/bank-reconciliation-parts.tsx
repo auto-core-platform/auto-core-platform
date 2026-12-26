@@ -1257,6 +1257,11 @@ function ReferenceMatchNotices({
   )
 }
 
+/** A debit over several bills is undone as a whole (AUT-4617). */
+function canUndoSingleAllocation(transaction: BankTransactionItem, allowed: boolean): boolean {
+  return allowed && (transaction.is_credit || (transaction.allocations?.length ?? 0) <= 1)
+}
+
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
@@ -1282,7 +1287,7 @@ export function TransactionDetailPane({
       <CardContent className="space-y-4 lg:flex lg:grow lg:flex-col lg:gap-4 lg:space-y-0">
         <BankAllocationList
           allocations={transaction.allocations ?? []}
-          canUndo={pane.canUndoTransaction && (transaction.is_credit || (transaction.allocations?.length ?? 0) <= 1)}
+          canUndo={canUndoSingleAllocation(transaction, pane.canUndoTransaction)}
           isUndoing={pane.isUndoing}
           onRequestUndo={onRequestAllocationUndo}
         />

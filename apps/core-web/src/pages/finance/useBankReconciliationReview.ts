@@ -426,6 +426,11 @@ function referencePaletteItems(params: {
   ]
 }
 
+function collectivePaletteItems(t: TFunction<'finance'>, onCollect: (() => void) | undefined) {
+  if (!onCollect) return []
+  return [{ id: ENTITY_ACTION_IDS.bankTransactionCollective, label: t('bankReconciliation.collective.open'), description: '', icon: Layers, onSelect: onCollect }]
+}
+
 function useBankReconciliationPalette(params: {
   canManageReconciliation: boolean
   isOpenTx: boolean
@@ -491,9 +496,7 @@ function useBankReconciliationPalette(params: {
       ...(isOpenTx
         ? referencePaletteItems({ t, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy })
         : []),
-      ...(onCollect
-        ? [{ id: ENTITY_ACTION_IDS.bankTransactionCollective, label: t('bankReconciliation.collective.open'), description: '', icon: Layers, onSelect: onCollect }]
-        : []),
+      ...collectivePaletteItems(t, onCollect),
       ...(canIgnore
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionIgnore, label: t('bankReconciliation.actions.ignore'), description: '', icon: EyeOff, onSelect: onIgnore }]
         : []),
@@ -1053,6 +1056,14 @@ function useBankListData(params: {
   return { bulk, data }
 }
 
+/** The two flows a debit of the statement can start: taking back a returned direct debit, or paying several bills. */
+function useDebitFlows(selectedTx: BankTransactionItem | null, canManage: boolean) {
+  return {
+    returnDebit: useBankReturnDebit(selectedTx, canManage),
+    collective: useBankCollectiveDialog(selectedTx, canManage),
+  }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -1120,8 +1131,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     canManageReconciliation,
   )
 
-  const returnDebit = useBankReturnDebit(data.selectedTx, canManageReconciliation)
-  const collective = useBankCollectiveDialog(data.selectedTx, canManageReconciliation)
+  const { returnDebit, collective } = useDebitFlows(data.selectedTx, canManageReconciliation)
 
   useBankReconciliationPalette({
     canConfirmReturn: returnDebit.canConfirm,

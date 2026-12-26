@@ -1,27 +1,15 @@
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
-import { AuthService } from '../src/auth/auth.service.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bankFixture } from './support/bank-reconciliation-fixture.js';
-import {
-  createMemberBearer,
-  createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-} from './tenant-test-utils.js';
+import { startBankApp } from './support/bank-e2e-app.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const SUPPLIER = 'Sammel Lieferant GmbH';
 
 describe('Bank reconciliation: one debit pays several bills (e2e, AUT-4617)', () => {
-  let app: INestApplication;
-  let base: PrismaService;
-  let prisma: PrismaService;
-  let fixture: Awaited<ReturnType<typeof bankFixture>>;
+  let bankApp: Awaited<ReturnType<typeof startBankApp>>;
+  let app: typeof bankApp.app;
+  let prisma: typeof bankApp.prisma;
+  let fixture: typeof bankApp.fixture;
   let admin: string;
   let accounting: string;
   let sales: string;
@@ -30,33 +18,11 @@ describe('Bank reconciliation: one debit pays several bills (e2e, AUT-4617)', ()
   const day = new Date(new Date().toISOString().slice(0, 10));
 
   beforeAll(async () => {
-    app = (await Test.createTestingModule({ imports: [AppModule] }).compile())
-      .createNestApplication()
-      .setGlobalPrefix('api')
-      .useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
-    base = app.get(PrismaService);
-    const tenant = await createTestTenant(base, 'bank-collective');
-    tenantId = tenant.tenantId;
-    prisma = createTenantAwarePrisma(base, tenantId);
-    fixture = await bankFixture(prisma, tenantId);
-    admin = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
-    accounting = await createMemberBearer(
-      base,
-      app.get(AuthService),
-      tenant,
-      'ACCOUNTING',
-    );
-    sales = await createMemberBearer(
-      base,
-      app.get(AuthService),
-      tenant,
-      'SALES',
-    );
-    await fixture.enable(true);
+    bankApp = await startBankApp('bank-collective');
+    ({ app, prisma, fixture, admin, accounting, sales, tenantId } = bankApp);
   });
 
-  afterAll(async () => teardownTestApp(app, base));
+  afterAll(async () => teardownTestApp(app, bankApp.base));
 
   const vendor = async (name = SUPPLIER) =>
     (
@@ -231,13 +197,17 @@ describe('Bank reconciliation: one debit pays several bills (e2e, AUT-4617)', ()
     expect(await paymentRows(ids)).toHaveLength(count);
 
     const listed = await request(app.getHttpServer())
-      .get('/api/bank-reconciliation/transactions?status=MATCHED&limit=100')
+      .get('/api/bank-reconciliation/transactions')
+      .query({ status: 'MATCHED', limit: 100 })
       .set('Authorization', admin)
       .expect(200);
-    const row = listed.body.data.find(
-      (item: { id: string }) => item.id === transfer.id,
-    );
-    expect(row.allocated_amount).toBe('1100.00');
+    const rows: {
+      id: string;
+      allocated_amount: string;
+      allocations: { id: string }[];
+    }[] = listed.body.data;
+    const row = rows.find(({ id }) => id === transfer.id)!;
+    expect(row).toMatchObject({ allocated_amount: '1100.00' });
 
     // Undo from any allocation takes back the whole debit.
     await request(app.getHttpServer())
