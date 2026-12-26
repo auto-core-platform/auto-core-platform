@@ -1253,7 +1253,7 @@ export class WorkshopKpiReportsService {
     timeZone: string,
     rangeStart: Date,
     rangeEnd: Date,
-  ): Promise<NonNullable<WorkshopKpiReportResponseDto['parts_turnover']>> {
+  ): Promise<WorkshopKpiReportResponseDto['parts_turnover']> {
     const transactions = await this.prisma.inventoryTransaction.findMany({
       where: {
         tenant_id: tenantId,

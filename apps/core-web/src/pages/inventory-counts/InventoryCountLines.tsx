@@ -258,8 +258,10 @@ function statColumns(count: number): string {
   return count === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-5'
 }
 
-function LineStats({ line, valued, showValues }: { line: InventoryCountLine; valued: boolean; showValues: boolean }) {
+function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
+  // AUT-3137: the difference value gives the purchase price away.
+  const showValues = can(useAccess(), 'stock.cost.read')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
   return (
@@ -321,7 +323,7 @@ function StagingOrderMark({ line }: { line: Pick<InventoryCountLine, 'stagingOrd
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
-function LineCard({ line, actions, valued, showValues, active, onEntered, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; showValues: boolean; active: boolean; onEntered: (lineId: string) => void; selection: RecountSelection }) {
+function LineCard({ line, actions, valued, active, onEntered, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void; selection: RecountSelection }) {
   const { t } = useTranslation('inventory')
   const moved = movedSinceOpen(line)
   return (
@@ -341,7 +343,7 @@ function LineCard({ line, actions, valued, showValues, active, onEntered, select
       <AddedMark line={line} />
       <AlreadyBookedMark line={line} />
       <AssumedZeroMark line={line} />
-      <LineStats line={line} valued={valued} showValues={showValues} />
+      <LineStats line={line} valued={valued} />
       <LedgerLink line={line} status={actions.count.status} />
       {moved == null ? null : (
         <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
@@ -465,7 +467,7 @@ function LinesToolbar({
   onFilterChange,
   sort,
   onSortChange,
-  sortable,
+  valued,
 }: {
   search: string
   searchRef: RefObject<HTMLInputElement | null>
@@ -475,9 +477,11 @@ function LinesToolbar({
   onFilterChange: (filter: LineFilter) => void
   sort: LineSort
   onSortChange: (sort: LineSort) => void
-  sortable: boolean
+  valued: boolean
 }) {
   const { t } = useTranslation('inventory')
+  // AUT-3137: sorting by value gives the purchase price away.
+  const sortable = can(useAccess(), 'stock.cost.read') && valued
   return (
     <div className="flex flex-wrap gap-2">
       <Input data-list-filter
@@ -525,7 +529,6 @@ function LinesList({
   listRef,
   actions,
   valued,
-  showValues,
   activeId,
   onEntered,
   selection,
@@ -535,7 +538,6 @@ function LinesList({
   listRef: RefObject<HTMLUListElement | null>
   actions: LineActions
   valued: boolean
-  showValues: boolean
   activeId: string | null
   onEntered: (lineId: string) => void
   selection: RecountSelection
@@ -553,7 +555,7 @@ function LinesList({
   return (
     <ul ref={listRef} className="space-y-3">
       {rows.map((line) => (
-        <LineCard key={line.id} line={line} actions={actions} valued={valued} showValues={showValues} active={line.id === activeId} onEntered={onEntered} selection={selection} />
+        <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === activeId} onEntered={onEntered} selection={selection} />
       ))}
     </ul>
   )
@@ -590,8 +592,6 @@ export function InventoryCountLines({
   const [countedAtInput, setCountedAtInput] = useState('')
   const sessionActions = useSessionLineActions(actions, countedAtInput)
   const valued = valuationApplies(status)
-  // AUT-3137: unit cost, difference value and value sorting give the purchase price away.
-  const showValues = can(useAccess(), 'stock.cost.read')
   const matching = useMemo(() => sortLines(filterLines(lines, search, filter), sort), [lines, search, filter, sort])
   const view = useMemo(() => pageOfLines(matching, page), [matching, page])
   usePublishRecountPaletteActions(view.rows, sessionActions)
@@ -608,7 +608,7 @@ export function InventoryCountLines({
   }
   return (
     <div className="space-y-3">
-      {valued && <InventoryCountDifferenceSummary lines={lines} showValues={showValues} />}
+      {valued && <InventoryCountDifferenceSummary lines={lines} />}
       {actions.canEnter && <InventoryCountSessionTime value={countedAtInput} onChange={setCountedAtInput} openedAt={actions.count.openedAt} />}
       <RecountSelectionBar lines={lines} count={actions.count} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
       <LinesToolbar
@@ -630,14 +630,13 @@ export function InventoryCountLines({
           setSort(next)
           setPage(0)
         }}
-        sortable={valued && showValues}
+        valued={valued}
       />
       <LinesList
         rows={view.rows}
         listRef={listRef}
         actions={sessionActions}
         valued={valued}
-        showValues={showValues}
         activeId={scan.activeId}
         onEntered={backToSearch}
         selection={selection}
