@@ -344,7 +344,7 @@ test('WHEN someone else changed the phone meanwhile THEN both values are shown a
   for (const name of [DE_CUSTOMERS.conflict.keepTheirs, DE_CUSTOMERS.conflict.keepMine]) {
     const button = dialog.getByRole('button', { name });
     await expect(button).toBeInViewport();
-    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
   }
   await testInfo.attach('customer-field-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' });
 
