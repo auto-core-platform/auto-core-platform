@@ -33,7 +33,6 @@ function build(...results: unknown[][]) {
 const scope = {
   tenant_id: 't1',
   source_system: 'src',
-  legal_entity_id: 'le-1',
   payload_json: { path: ['legal_entity_code'], equals: 'seller-a' },
 };
 
@@ -82,6 +81,18 @@ describe('loadLegacyCorrectionLinks (AUT-4371)', () => {
       (await loadLegacyCorrectionLinks(prisma, invoice)).credited_by,
     ).toEqual([]);
     expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('compares the legal entity only for a document without a company code', async () => {
+    const { prisma, findMany } = build([]);
+    await loadLegacyCorrectionLinks(prisma, { ...memo, payload_json: {} });
+    expect(findMany.mock.calls[0][0].where).toEqual({
+      tenant_id: 't1',
+      source_system: 'src',
+      legal_entity_id: 'le-1',
+      doc_type: 'INVOICE',
+      doc_no: 'OLD-001',
+    });
   });
 
   it('reads nothing for other document types', async () => {

@@ -19,17 +19,19 @@ type Links = Pick<
 
 const LINK = { select: { id: true, doc_no: true } } as const;
 
-/** Same tenant, source system and company; `legal_entity_code` also separates unassigned documents. */
+/**
+ * Same tenant, source system and company. The company is the file's `legal_entity_code`, as in the dry
+ * run: the resolved `legal_entity_id` depends on the row's site and can differ within one company.
+ */
 function sameOrigin(row: LegacyLinkSource): Prisma.LegacyDocumentWhereInput {
   const code = (row.payload_json as { legal_entity_code?: unknown } | null)
     ?.legal_entity_code;
   return {
     tenant_id: row.tenant_id,
     source_system: row.source_system,
-    legal_entity_id: row.legal_entity_id,
     ...(typeof code === 'string'
       ? { payload_json: { path: ['legal_entity_code'], equals: code } }
-      : {}),
+      : { legal_entity_id: row.legal_entity_id }),
   };
 }
 
