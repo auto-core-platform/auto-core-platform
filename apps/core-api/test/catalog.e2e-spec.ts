@@ -464,6 +464,22 @@ describe('Catalog Module (e2e)', () => {
         retail_price: 10,
       },
     });
+    const skuWithL = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `SEP-L-${ts}`,
+        name: 'Separator gasket',
+        retail_price: 10,
+      },
+    });
+    const oil = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `SEP-OIL-${ts}`,
+        name: 'Motoröl 5W30',
+        retail_price: 10,
+      },
+    });
     const get = (path: string) =>
       request(app.getHttpServer())
         .get(path)
@@ -495,8 +511,14 @@ describe('Catalog Module (e2e)', () => {
         expect(listIds).toContain(item.id);
       }
       expect(await orderHits('0986494999')).not.toContain(item.id);
+      // An umlaut is not a separator: "Öl" must not match every SKU with an L.
+      const umlautHits = await orderHits('Öl');
+      expect(umlautHits).toContain(oil.id);
+      expect(umlautHits).not.toContain(skuWithL.id);
     } finally {
-      await prisma.catalogItem.deleteMany({ where: { id: item.id } });
+      await prisma.catalogItem.deleteMany({
+        where: { id: { in: [item.id, skuWithL.id, oil.id] } },
+      });
       await prisma.workshopOrder.deleteMany({
         where: { id: workshopOrder.id },
       });
