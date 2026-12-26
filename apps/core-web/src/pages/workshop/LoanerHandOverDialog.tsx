@@ -18,6 +18,8 @@ import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerLicenceField } from './LoanerProtocolFields'
 import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
+import { LoanerTimeField } from './LoanerTimeField'
+import { useLoanerActualTime } from './use-loaner-actual-time'
 import { LoanerEarlyHandoverConfirm } from './LoanerEarlyHandoverConfirm'
 import { useLoanerEarlyHandover } from './use-loaner-early-handover'
 import { Textarea } from '@/components/ui/textarea'
@@ -41,6 +43,7 @@ function LoanerHandOverDialogContent({
   const [licenceChecked, setLicenceChecked] = useState(false)
   const [damageNotes, setDamageNotes] = useState('')
   const earlyHandover = useLoanerEarlyHandover(booking)
+  const time = useLoanerActualTime()
   const [earlyError, setEarlyError] = useState(false)
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const clearError = (field: keyof LoanerProtocolErrors) => setErrors((prev) => ({ ...prev, [field]: undefined }))
@@ -66,6 +69,7 @@ function LoanerHandOverDialogContent({
     odometer.jumpConfirmed,
     earlyHandover.confirmed,
     damage.dirty,
+    time.dirty,
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = damage.capture.photoPending ? t('loaner.damage.photoPending') : null
@@ -82,13 +86,16 @@ function LoanerHandOverDialogContent({
     const damageOk = damage.validate()
     const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
     setEarlyError(earlyUnconfirmed)
-    const fieldsOk = !hasLoanerProtocolErrors(next) && damageOk && !earlyUnconfirmed
+    const timeOk = time.validate()
+    const fieldsOk = !hasLoanerProtocolErrors(next) && damageOk && !earlyUnconfirmed && timeOk
     const newDamages = damage.capture.collect({ focus: fieldsOk })
     if (!fieldsOk || !newDamages) return
     try {
       await handOver.mutateAsync({
         id: booking.id,
         data: {
+          handedOverAt: time.iso,
+          timeReason: time.timeReason,
           odometerOut: parseLoanerKm(odometer.value) as number,
           confirmOdometerJump: odometer.jumpConfirmed || undefined,
           fuelOut: Number(fuel),
@@ -113,6 +120,7 @@ function LoanerHandOverDialogContent({
         </DialogHeader>
         <div className='space-y-4'>
           <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyError && !earlyHandover.confirmed} />
+          <LoanerTimeField id='handover-time' label={t('loaner.time.handedOver')} time={time} />
           <LoanerHandOverOdometerField odometer={odometerField} error={errors.odometer} />
           <LoanerFuelField
             id='handover-fuel'

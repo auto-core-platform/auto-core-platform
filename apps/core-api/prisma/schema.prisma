@@ -7497,6 +7497,13 @@ model LoanerBooking {
   status                 LoanerBookingStatus   @default(RESERVED)
   handed_over_at         DateTime?
   returned_at            DateTime?
+  /// AUT-4628: when the real time above was entered, by whom, and why it lies in the past.
+  handover_entered_at         DateTime?
+  handover_entered_by_user_id String?
+  handover_time_reason        LoanerTimeReason?
+  return_entered_at           DateTime?
+  return_entered_by_user_id   String?
+  return_time_reason          LoanerTimeReason?
   odometer_out           Int?
   odometer_in            Int?
   fuel_out               Int?
@@ -7530,6 +7537,12 @@ model LoanerBooking {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
+}
+
+enum LoanerTimeReason {
+  KEY_BOX
+  FORGOTTEN
+  OTHER
 }
 
 enum LoanerDamageZone {

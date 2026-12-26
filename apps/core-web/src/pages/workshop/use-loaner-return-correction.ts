@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useCorrectLoanerReturn, type LoanerBooking } from '@/api/loaner-vehicles'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { formatCurrency } from '@/lib/format'
 import { formatLoanerKm, parseLoanerKm } from './loaner-km'
+import type { LoanerFeeCorrection } from './LoanerFeeCorrectionNotice'
+import { useLoanerActualTime } from './use-loaner-actual-time'
 import { toDamagePayload } from './loaner-damage'
 import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
@@ -38,6 +41,13 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const jump = useLoanerReturnJump(odometer, correctionJump(booking, odometer))
+  const handedOver = useLoanerActualTime({ initial: booking.handedOverAt ?? booking.plannedFrom, withReason: false })
+  const returned = useLoanerActualTime({
+    initial: booking.returnedAt,
+    notBefore: handedOver.iso ?? booking.handedOverAt,
+    withReason: false,
+  })
+  const [keptFee, setKeptFee] = useState<LoanerFeeCorrection | null>(null)
 
   function setOdometer(value: string) {
     setServerError(null)
@@ -48,13 +58,16 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
     event.preventDefault()
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking.odometerOut })
     setErrors(fieldErrors)
-    const fieldsOk = !hasLoanerProtocolErrors(fieldErrors) && jump.validate()
+    const timesOk = !handedOver.issue && !returned.issue
+    const fieldsOk = !hasLoanerProtocolErrors(fieldErrors) && jump.validate() && timesOk
     const damageDrafts = damage.collect({ focus: fieldsOk })
     if (!fieldsOk || !damageDrafts) return
     try {
-      await correct.mutateAsync({
+      const result = await correct.mutateAsync({
         id: booking.id,
         data: {
+          handedOverAt: handedOver.iso,
+          returnedAt: returned.iso,
           odometerIn: parseLoanerKm(odometer) as number,
           fuelIn: Number(fuel),
           damageNotesIn: changedDamageNotes(booking, damageNotes),
@@ -63,8 +76,16 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
           confirmOdometerJump: jump.confirmed || undefined,
         },
       })
-      toast.success(t('loaner.correction.success'))
-      onClose()
+      const fee = result?.feeCorrection
+      toast.success(t('loaner.correction.success'), {
+        description:
+          fee?.outcome === 'UPDATED'
+            ? t('loaner.correction.fee.updated', { amount: formatCurrency(fee.newCents / 100) })
+            : undefined,
+      })
+      // A billed or typed amount stays: the difference is shown until the user closes it.
+      if (fee && fee.outcome !== 'UPDATED') setKeptFee(fee)
+      else onClose()
     } catch (error) {
       const message = getErrorMessage(error, t('loaner.correction.failed'))
       const code = getErrorCode(error) ?? ''
@@ -76,6 +97,7 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
 
   return {
     odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage,
+    handedOver, returned, keptFee,
     reason, setReason, errors, serverError, jump, handleSubmit, isPending: correct.isPending,
   }
 }

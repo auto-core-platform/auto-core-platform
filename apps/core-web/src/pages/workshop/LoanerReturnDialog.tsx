@@ -15,6 +15,8 @@ import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPromp
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
+import { LoanerTimeField } from './LoanerTimeField'
+import { useLoanerActualTime } from './use-loaner-actual-time'
 import { useLoanerReturnBilling } from './use-loaner-return-billing'
 import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
@@ -31,18 +33,27 @@ export function LoanerReturnDialog({ booking, onClose }: Props) {
 
 function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { t } = useTranslation('workshop')
-  const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
+  const time = useLoanerActualTime({ notBefore: booking?.handedOverAt })
+  const {
+    data: preview,
+    isError: previewFailed,
+    isPlaceholderData: previewStale,
+  } = useLoanerReturnCostPreview(booking?.id ?? null, time.iso)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
-  const { billing, setBilling, dirty } = useLoanerReturnBilling(form.dirty)
+  const { billing, setBilling, dirty } = useLoanerReturnBilling(form.dirty || time.dirty)
   const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
     booking,
     preview,
     costForm: form.costForm,
-    values: { ...form, billing },
-    validate: form.validate,
+    values: { ...form, billing, time },
+    validate: () => {
+      const timeOk = time.validate()
+      const drafts = form.validate()
+      return timeOk ? drafts : null
+    },
     onOdometerRejected: form.setServerOdometerError,
     onAmountRejected: form.setServerAmountError,
     onClose,
@@ -61,6 +72,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
             {booking?.odometerOut !== undefined ? (
               <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
             ) : null}
+            <LoanerTimeField id='return-time' label={t('loaner.time.returned')} time={time} />
             <LoanerReturnFormFields
               form={form}
               billing={billing}
@@ -79,7 +91,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
                 <Button
                   type='submit'
                   className='h-11 px-6 text-base'
-                  disabled={isPending || previewFailed || form.damage.photoPending}
+                  disabled={isPending || previewStale || previewFailed || form.damage.photoPending}
                   aria-describedby={disabledReasonDescribedBy('return-save-reason', photoReason)}
                 >
                   {t('loaner.saveReturn')}

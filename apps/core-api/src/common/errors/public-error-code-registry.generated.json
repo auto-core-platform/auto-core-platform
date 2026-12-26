@@ -3688,6 +3688,24 @@
       "public": true,
       "params": []
     },
+    "LOANER_RETURN_TIME_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_TIME_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_TIME_OVERLAP": {
+      "public": true,
+      "params": [
+        "bookedFrom"
+      ]
+    },
+    "LOANER_TIME_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_VEHICLE_ALREADY_IN_FLEET": {
       "public": true,
       "params": [

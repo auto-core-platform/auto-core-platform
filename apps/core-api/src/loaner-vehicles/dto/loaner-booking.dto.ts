@@ -15,6 +15,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CostBearer,
   LoanerBookingStatus,
+  LoanerTimeReason,
   LoanerVehicleStatus,
 } from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
@@ -93,6 +94,22 @@ export class UpdateLoanerBookingDto {
 }
 
 export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Real time of the handover; default now, never later.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  handedOverAt?: string;
+
+  @ApiPropertyOptional({
+    enum: LoanerTimeReason,
+    description: 'Required for a time more than 15 minutes back.',
+  })
+  @IsOptional()
+  @IsIn(Object.values(LoanerTimeReason))
+  timeReason?: LoanerTimeReason;
+
   @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()
   @Min(0)
@@ -137,6 +154,22 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
 }
 
 export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Real time of the return; default now, never later.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  returnedAt?: string;
+
+  @ApiPropertyOptional({
+    enum: LoanerTimeReason,
+    description: 'Required for a time more than 15 minutes back.',
+  })
+  @IsOptional()
+  @IsIn(Object.values(LoanerTimeReason))
+  timeReason?: LoanerTimeReason;
+
   @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()
   @Min(0)
@@ -201,6 +234,22 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
 }
 
 export class CorrectLoanerReturnDto extends LoanerDamageListInputDto {
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Corrected handover time; omit to keep it.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  handedOverAt?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Corrected return time; omit to keep it.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  returnedAt?: string;
+
   @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()
   @Min(0)
@@ -232,6 +281,33 @@ export class CorrectLoanerReturnDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsBoolean()
   confirmOdometerJump?: boolean;
+}
+
+export class LoanerReturnCostPreviewQueryDto {
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Real time of the return; default now.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  returnedAt?: string;
+}
+
+export class LoanerFeeCorrectionDto {
+  @ApiProperty({ enum: ['UPDATED', 'BILLED', 'MANUAL'] })
+  outcome!: 'UPDATED' | 'BILLED' | 'MANUAL';
+
+  @ApiProperty()
+  oldDays!: number;
+
+  @ApiProperty()
+  newDays!: number;
+
+  @ApiProperty({ description: 'Incl. VAT.' })
+  oldCents!: number;
+
+  @ApiProperty({ description: 'Incl. VAT.' })
+  newCents!: number;
 }
 
 export class LoanerReturnCostPreviewDto {
@@ -483,6 +559,13 @@ export class LoanerBookingResponseDto {
     description: 'Set on return: what happened with the loaner cost.',
   })
   feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
+
+  @ApiPropertyOptional({
+    type: () => LoanerFeeCorrectionDto,
+    description:
+      'Set on a time correction that changes the loan days: what happened with the cost.',
+  })
+  feeCorrection?: LoanerFeeCorrectionDto;
 
   @ApiPropertyOptional({
     description: 'Set on return: number of new damages recorded.',

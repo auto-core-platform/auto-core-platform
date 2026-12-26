@@ -1399,6 +1399,225 @@ describe('Loaner vehicles (e2e)', () => {
     });
   });
 
+  describe('real time of handover and return (AUT-4628)', () => {
+    const post = (path: string, body: unknown, token = authToken) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body as object);
+    const HANDOUT = '2026-10-09T08:00:00.000Z';
+    /** Friday 18:00 in Vienna; the adviser types it on Monday 08:00. */
+    const FRIDAY = '2026-10-09T16:00:00.000Z';
+    const SATURDAY = '2026-10-10T08:00:00.000Z';
+    const SUNDAY = '2026-10-11T10:00:00.000Z';
+    const MONDAY = new Date('2026-10-12T06:00:00.000Z');
+    const period = { plannedFrom: HANDOUT, plannedTo: FRIDAY };
+    const back = { odometerIn: 1200, fuelIn: 50 };
+
+    const stored = (id: string) =>
+      prisma.loanerBooking.findFirstOrThrow({ where: { id } });
+    const driversAt = async (at: string) => {
+      const response = await request(app.getHttpServer())
+        .get('/api/workshop/loaner-bookings')
+        .query({
+          loanerVehicleId,
+          from: at,
+          to: at,
+          status: 'HANDED_OVER,RETURNED',
+        })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data.map((row: { id: string }) => row.id);
+    };
+
+    async function lend(overrides: Record<string, unknown> = period) {
+      const booking = await createReservedBooking(overrides);
+      moveClockToStart(booking);
+      await post(`${booking.id}/hand-over`, {
+        odometerOut: 1000,
+        fuelOut: 80,
+        driverLicenceChecked: true,
+      }).expect(201);
+      return booking;
+    }
+
+    const setRate = () =>
+      prisma.loanerVehicle.update({
+        where: { id: loanerVehicleId },
+        data: { daily_rate_cents: 3900 },
+      });
+
+    it('takes a return of Friday typed on Monday: price until Friday, no driver on Sunday, entry kept', async () => {
+      await setRate();
+      const booking = await lend();
+      setLoanerNowForTests(MONDAY);
+
+      const preview = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-bookings/${booking.id}/return-cost-preview`)
+        .query({ returnedAt: FRIDAY })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(preview.body).toMatchObject({
+        actualDays: 1,
+        suggestedCents: 3900,
+      });
+
+      const missing = await post(`${booking.id}/return`, {
+        ...back,
+        returnedAt: FRIDAY,
+      }).expect(400);
+      expect(missing.body.code).toBe('LOANER_TIME_REASON_REQUIRED');
+
+      await post(`${booking.id}/return`, {
+        ...back,
+        returnedAt: FRIDAY,
+        timeReason: 'KEY_BOX',
+      }).expect(201);
+
+      expect(await stored(booking.id)).toMatchObject({
+        returned_at: new Date(FRIDAY),
+        return_entered_at: MONDAY,
+        return_entered_by_user_id: adminUserId,
+        return_time_reason: 'KEY_BOX',
+        fee_quantity_days: 1,
+      });
+      expect(await driversAt(FRIDAY)).toEqual([booking.id]);
+      expect(await driversAt(SUNDAY)).toEqual([]);
+    });
+
+    it('refuses a return before the handover and a time in the future', async () => {
+      const booking = await lend();
+      setLoanerNowForTests(MONDAY);
+
+      const early = await post(`${booking.id}/return`, {
+        ...back,
+        returnedAt: '2026-10-09T07:00:00.000Z',
+        timeReason: 'OTHER',
+      }).expect(400);
+      expect(early.body.code).toBe('LOANER_RETURN_TIME_BEFORE_HANDOVER');
+
+      const future = await post(`${booking.id}/return`, {
+        ...back,
+        returnedAt: '2026-10-12T07:00:00.000Z',
+      }).expect(400);
+      expect(future.body.code).toBe('LOANER_TIME_IN_FUTURE');
+      expect((await stored(booking.id)).status).toBe('HANDED_OVER');
+    });
+
+    it('keeps the loans of one car apart: the next one started on Saturday', async () => {
+      const first = await lend();
+      setLoanerNowForTests(new Date(SATURDAY));
+      await post(`${first.id}/return`, back).expect(201);
+      const next = await createReservedBooking({
+        plannedFrom: SATURDAY,
+        plannedTo: '2026-10-14T16:00:00.000Z',
+      });
+      setLoanerNowForTests(MONDAY);
+
+      const handOut = {
+        odometerOut: 1200,
+        fuelOut: 50,
+        driverLicenceChecked: true,
+        timeReason: 'FORGOTTEN',
+      };
+      const tooEarly = await post(`${next.id}/hand-over`, {
+        ...handOut,
+        handedOverAt: FRIDAY,
+      }).expect(409);
+      expect(tooEarly.body.code).toBe('LOANER_TIME_OVERLAP');
+      await post(`${next.id}/hand-over`, {
+        ...handOut,
+        handedOverAt: SATURDAY,
+      }).expect(201);
+      expect(await stored(next.id)).toMatchObject({
+        handed_over_at: new Date(SATURDAY),
+        handover_entered_at: MONDAY,
+        handover_time_reason: 'FORGOTTEN',
+      });
+
+      const times = { ...back, reason: 'Schlüsselbox' };
+      const sunday = await post(`${first.id}/return-correction`, {
+        ...times,
+        returnedAt: SUNDAY,
+      }).expect(409);
+      expect(sunday.body.code).toBe('LOANER_TIME_OVERLAP');
+      await post(`${first.id}/return-correction`, {
+        ...times,
+        returnedAt: FRIDAY,
+      }).expect(201);
+      expect((await stored(first.id)).returned_at).toEqual(new Date(FRIDAY));
+    });
+
+    it('recalculates an open cost when the return time is corrected', async () => {
+      await setRate();
+      const booking = await lend();
+      setLoanerNowForTests(MONDAY);
+      await post(`${booking.id}/return`, back).expect(201);
+      expect((await stored(booking.id)).fee_quantity_days).toBe(3);
+
+      const response = await post(`${booking.id}/return-correction`, {
+        ...back,
+        returnedAt: FRIDAY,
+        reason: 'Schlüsselbox',
+      }).expect(201);
+
+      expect(response.body.feeCorrection).toEqual({
+        outcome: 'UPDATED',
+        oldDays: 3,
+        newDays: 1,
+        oldCents: 11700,
+        newCents: 3900,
+      });
+      expect((await stored(booking.id)).fee_quantity_days).toBe(1);
+    });
+
+    it('shows the difference and leaves the invoice unchanged when already billed', async () => {
+      await setRate();
+      const booking = await lend();
+      setLoanerNowForTests(MONDAY);
+      await post(`${booking.id}/return`, back).expect(201);
+      const invoice = await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-fees/${booking.id}/invoice`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(201);
+      const items = () =>
+        prisma.invoice.findFirstOrThrow({
+          where: { id: invoice.body.invoiceId },
+          include: { sales_order: { include: { items: true } } },
+        });
+      const billed = await items();
+
+      const response = await post(`${booking.id}/return-correction`, {
+        ...back,
+        returnedAt: FRIDAY,
+        reason: 'Schlüsselbox',
+      }).expect(201);
+
+      expect(response.body.feeCorrection).toMatchObject({
+        outcome: 'BILLED',
+        oldCents: 11700,
+        newCents: 3900,
+      });
+      expect(await items()).toEqual(billed);
+      expect((await stored(booking.id)).fee_quantity_days).toBe(3);
+    });
+
+    it('answers 403 to the mechanic for a backdated return and a time correction', async () => {
+      const booking = await lend();
+      setLoanerNowForTests(MONDAY);
+      await post(
+        `${booking.id}/return`,
+        { ...back, returnedAt: FRIDAY, timeReason: 'KEY_BOX' },
+        mechanicToken,
+      ).expect(403);
+      await post(
+        `${booking.id}/return-correction`,
+        { ...back, returnedAt: FRIDAY, reason: 'x' },
+        mechanicToken,
+      ).expect(403);
+    });
+  });
+
   describe('who had the car at a given time (AUT-3984)', () => {
     function queryAt(at: string, token = authToken) {
       return request(app.getHttpServer())
