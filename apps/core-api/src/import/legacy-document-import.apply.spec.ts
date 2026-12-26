@@ -26,6 +26,7 @@ const ctxPlan: LegacyPlanContext = {
   vehicleIds: new Map([['V001', 'veh-1']]),
   sites: new Map([['S1', { id: 'site-1', legal_entity_id: 'le-1' }]]),
   soleLegalEntityId: null,
+  correctedInvoices: new Map(),
   seenExternalIds: new Map(),
   seenLineKeys: new Map(),
 };

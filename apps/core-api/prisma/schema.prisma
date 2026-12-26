@@ -9328,6 +9328,8 @@ model LegacyDocument {
   origin               LegacyDocumentOrigin
   doc_no               String
   doc_date             DateTime             @db.Date
+  /// Number of the invoice a credit memo corrects (AUT-4371); text, the link is resolved on read.
+  corrected_doc_no     String?
   order_no             String?
   customer_id          String?
   customer             Customer?            @relation("LegacyDocumentCustomer", fields: [tenant_id, customer_id], references: [tenant_id, id])
@@ -9364,6 +9366,8 @@ model LegacyDocument {
   @@index([tenant_id])
   @@index([tenant_id, source_system, doc_type, external_id])
   @@index([tenant_id, migration_run_id, external_id])
+  @@index([tenant_id, source_system, doc_no])
+  @@index([tenant_id, source_system, corrected_doc_no])
   @@map("legacy_documents")
 }
 

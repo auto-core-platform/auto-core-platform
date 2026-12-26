@@ -29110,6 +29110,11 @@ export interface components {
             data: components["schemas"]["LegacyDocumentSummaryDto"][];
             next_cursor: string | null;
         };
+        LegacyDocumentLinkDto: {
+            /** Format: uuid */
+            id: string;
+            doc_no: string;
+        };
         LegacyDocumentVatBucketDto: {
             tax_code: string;
             vat_rate: string;
@@ -29167,6 +29172,10 @@ export interface components {
             summary_text: string | null;
             has_pdf: boolean;
             legal_hold: boolean;
+            /** @description Number of the invoice a credit memo corrects, as imported */
+            corrected_doc_no: string | null;
+            corrected_document: components["schemas"]["LegacyDocumentLinkDto"] | null;
+            credited_by: components["schemas"]["LegacyDocumentLinkDto"][];
             /** Format: uuid */
             bill_to_customer_id: string | null;
             /** Format: date */

@@ -93543,6 +93543,22 @@
           "next_cursor"
         ]
       },
+      "LegacyDocumentLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_no": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_no"
+        ]
+      },
       "LegacyDocumentVatBucketDto": {
         "type": "object",
         "properties": {
@@ -93775,6 +93791,26 @@
           "legal_hold": {
             "type": "boolean"
           },
+          "corrected_doc_no": {
+            "type": "string",
+            "nullable": true,
+            "description": "Number of the invoice a credit memo corrects, as imported"
+          },
+          "corrected_document": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+              }
+            ]
+          },
+          "credited_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+            }
+          },
           "bill_to_customer_id": {
             "type": "string",
             "nullable": true,
@@ -93831,6 +93867,9 @@
           "summary_text",
           "has_pdf",
           "legal_hold",
+          "corrected_doc_no",
+          "corrected_document",
+          "credited_by",
           "bill_to_customer_id",
           "due_date",
           "source_system",

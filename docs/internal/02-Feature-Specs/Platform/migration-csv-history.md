@@ -50,10 +50,13 @@ Unknown historical customer/bill-to/vehicle references are retained as opaque va
 | summary_text | O multiline | Required for SUMMARY; source-present service/work narrative, no generated financial reconstruction. |
 | pdf_asset_name | O text | Exact name in manifest.assets; blank means unavailable original PDF. |
 | legal_hold | R boolean | Source-known hold; true blocks deletion. false cannot release an existing ACP hold. |
+| corrected_doc_no | O text | CREDIT_MEMO only; on other types a value is a row error. `doc_no` of the corrected invoice. An unknown or ambiguous number is kept as text with a warning; row order does not matter. The column may be left out entirely (files written before AUT-4371); when present it stands last. |
 
 VAT breakdown elements have exactly `tax_code` (nonempty plain historical label <=64), `vat_rate` (pct), `vat_note` (text or null), `net`, `vat`, `gross` (signed_money). Each `(tax_code, vat_rate, vat_note)` is unique. Each bucket gross = net + vat; sums equal header totals exactly. Do not map to today's tax/accounting profiles. Zero-rated buckets need source-present explanation in vat_note; unsupported historic wording is preserved, not rewritten as a certified tax exemption.
 
 Header totals are normally positive magnitudes. CREDIT_MEMO polarity is applied **once** when presenting signed balance/revenue comparisons, so a negative source credit header that only expresses the credit polarity is converted upstream into a positive magnitude. A total that is really negative in the document's own polarity (for example an invoice after an offset deposit, or differential taxation) is supplied with its minus sign (AUT-4310): net, VAT and gross may each be negative on every financial document type, net + VAT = gross stays enforced, and the dry run warns with `IMPORT_LEGACY_NEGATIVE_TOTAL`. Lines and VAT buckets may be signed (e.g. a return within a positive invoice); their algebraic sum must equal the header totals. Do not apply absolute-value conversion to reach a positive header. Financial document types other than invoices and credit memos use documentary amounts without creating postings. A VEHICLE_HISTORY_SUMMARY has all totals zero and no VAT buckets; do not invent amounts when detail is missing.
+
+The link between a credit memo and its invoice is not stored: it is resolved on every read, between documents of the same tenant, `source_system` and company (`legal_entity_code`, not the legal entity resolved from the site), and only when exactly one INVOICE carries the number. An invoice imported in a later run is therefore linked too. Documents already imported keep no number: the record is write-once.
 
 ## `legacy_document_lines.csv`
 
@@ -125,7 +128,7 @@ The main schema's `counts_by_type` counts physical logical rows per CSV. Additio
 
 ## Synthetic examples
 
-These short examples have every header. Codes SELLER_A, S1, C001 and V001 are synthetic preconfigured references; `asset_example.pdf` must have a real manifest entry/hash if used in a complete fixture. Here pdf_asset_name is blank, honestly recording a missing PDF.
+These short examples have every header except the optional `corrected_doc_no`. Codes SELLER_A, S1, C001 and V001 are synthetic preconfigured references; `asset_example.pdf` must have a real manifest entry/hash if used in a complete fixture. Here pdf_asset_name is blank, honestly recording a missing PDF.
 
 ```csv
 external_id,doc_type,origin,doc_no,doc_date,due_date,order_no,legal_entity_code,site_code,customer_external_id,bill_to_customer_external_id,vehicle_external_id,vin_snapshot,mileage,currency,net_total,vat_total,gross_total,vat_breakdown,detail_level,summary_text,pdf_asset_name,legal_hold
