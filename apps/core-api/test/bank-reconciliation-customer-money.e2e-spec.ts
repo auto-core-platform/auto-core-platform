@@ -390,7 +390,9 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
       });
 
     const disallowed = await file(11).expect(400);
-    expect(disallowed.body.code).toBe('VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED');
+    expect(disallowed.body.code).toBe(
+      'VENDOR_CREDIT_NOTE_TAX_RATE_NOT_ALLOWED',
+    );
     expect(await notes()).toHaveLength(0);
 
     // The second note fails inside the transaction: the first one is rolled back with it.
