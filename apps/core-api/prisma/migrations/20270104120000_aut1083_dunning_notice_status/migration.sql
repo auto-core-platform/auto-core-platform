@@ -36,7 +36,10 @@ BEGIN
       OR NEW."cancel_reason" IS DISTINCT FROM OLD."cancel_reason"
       OR NEW."cancelled_by_user_id" IS DISTINCT FROM OLD."cancelled_by_user_id"
       OR NEW."sent_at" IS DISTINCT FROM OLD."sent_at"
+      OR NEW."sent_channel" IS DISTINCT FROM OLD."sent_channel"
+      OR NEW."sent_by_user_id" IS DISTINCT FROM OLD."sent_by_user_id"
     ))
+    OR (NEW."cancelled_at" IS NULL AND (NEW."cancel_reason" IS NOT NULL OR NEW."cancelled_by_user_id" IS NOT NULL))
     OR (OLD."sent_at" IS NOT NULL AND (
       NEW."sent_at" IS DISTINCT FROM OLD."sent_at"
       OR NEW."sent_channel" IS DISTINCT FROM OLD."sent_channel"

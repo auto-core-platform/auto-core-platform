@@ -454,6 +454,9 @@ describe('Dunning proposal (e2e)', () => {
     });
     const low = await invoice({ overdue: 8, customerId: customer.id });
     const high = await invoice({ overdue: 40, customerId: customer.id });
+    await prisma.invoiceDunningState.create({
+      data: { tenant_id: tenantId, invoice_id: high.id, current_level: 1 },
+    });
     const overpaid = await invoice({ overdue: 0, customerId: customer.id });
     await pay(overpaid.id, PaymentStatus.SETTLED, 150);
 

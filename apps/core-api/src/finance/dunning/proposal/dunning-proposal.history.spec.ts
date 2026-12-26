@@ -34,7 +34,8 @@ describe('proposedLevel after a notice (AUT-1083)', () => {
   })) as unknown as Parameters<typeof proposedLevel>[0];
 
   it.each([
-    ['never noticed: the highest level reached', 60, 0, false, 3],
+    ['never noticed: level 1, however overdue', 60, 0, false, 1],
+    ['never noticed, only the reminder reached', 10, 0, false, 0],
     ['after level 1: only level 2', 60, 1, true, 2],
     ['after the reminder (level 0): level 1', 60, 0, true, 1],
     ['next level not reached yet: none', 25, 1, true, undefined],

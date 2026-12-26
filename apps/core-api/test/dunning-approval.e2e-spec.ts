@@ -318,7 +318,8 @@ describe('Dunning approval (e2e)', () => {
     const result = await approved(
       [blocked, pending, changed].map((row) => ({
         invoiceId: row.id,
-        level: 1,
+        // Level 2 is reached by days, but without a sent level 1 the proposal stays at 1.
+        level: row === changed ? 2 : 1,
       })),
     );
 
@@ -387,7 +388,7 @@ describe('Dunning approval (e2e)', () => {
         service.approve(
           {
             legalEntityId: fixture.ownership.legal_entity_id,
-            positions: [{ invoiceId: row.id, level: 3 }],
+            positions: [{ invoiceId: row.id, level: 1 }],
           },
           randomUUID(),
           new Date(instant),

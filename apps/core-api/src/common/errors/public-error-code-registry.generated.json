@@ -1455,6 +1455,10 @@
       "public": true,
       "params": []
     },
+    "DUNNING_NOTICE_HAS_LATER": {
+      "public": true,
+      "params": []
+    },
     "DUPLICATE_CUSTOMER": {
       "public": true,
       "params": []

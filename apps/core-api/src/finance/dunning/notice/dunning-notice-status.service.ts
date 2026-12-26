@@ -24,6 +24,8 @@ export const DUNNING_SEND_SOURCE = 'finance.dunning.notice.send';
 export const DUNNING_CANCEL_SOURCE = 'finance.dunning.notice.cancel';
 
 const HISTORY_LIMIT = 200;
+/** As the approval, which may hold the same lock for that long. */
+const LOCK_WAIT_OPTIONS = { maxWait: 10_000, timeout: 30_000 };
 
 type Scope = { tx: Prisma.TransactionClient; tenantId: string };
 
@@ -86,6 +88,7 @@ export class DunningNoticeStatusService {
   /** The record stays; a sent notice gives its level back to the earlier ones. */
   cancel(id: string, reason: string): Promise<DunningNoticeRecordDto> {
     return this.change(id, async (scope, notice) => {
+      await this.assertNoLaterNotice(scope, notice.id);
       const cancelled = await scope.tx.dunningNotice.update({
         where: { id: notice.id },
         data: {
@@ -121,7 +124,7 @@ export class DunningNoticeStatusService {
         });
       }
       return toNoticeRecordDto(await apply({ tx, tenantId }, notice));
-    });
+    }, LOCK_WAIT_OPTIONS);
   }
 
   private positions({ tx, tenantId }: Scope, noticeId: string) {
@@ -130,6 +133,30 @@ export class DunningNoticeStatusService {
       orderBy: { invoice_id: 'asc' },
       select: { invoice_id: true, level: true },
     });
+  }
+
+  /** A later level rests on this one: cancel it first, or a level would be skipped. */
+  private async assertNoLaterNotice(scope: Scope, noticeId: string) {
+    const { tx, tenantId } = scope;
+    for (const { invoice_id, level } of await this.positions(scope, noticeId)) {
+      // The level-0 reminder is optional, so nothing rests on it.
+      if (level < 1) continue;
+      const later = await tx.dunningNoticePosition.findFirst({
+        where: {
+          tenant_id: tenantId,
+          invoice_id,
+          level: { gt: level },
+          notice: { cancelled_at: null },
+        },
+        select: { id: true },
+      });
+      if (later) {
+        throw new ConflictException({
+          code: 'DUNNING_NOTICE_HAS_LATER',
+          message: 'Cancel the later dunning notice first.',
+        });
+      }
+    }
   }
 
   /** Writes `InvoiceDunningState` only; the invoice row stays untouched. */

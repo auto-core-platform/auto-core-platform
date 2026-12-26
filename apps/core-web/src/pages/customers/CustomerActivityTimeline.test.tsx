@@ -120,6 +120,7 @@ describe('CustomerActivityTimeline dunning notices (AUT-1083)', () => {
     expect(await screen.findByText('MA-2026-0001')).toBeInTheDocument()
     expect(screen.getByText('Mahnung')).toBeInTheDocument()
     expect(screen.getByText(/Mahnstufe 1 · Post/)).toBeInTheDocument()
+    expect(screen.getByText('Gesendet')).toBeInTheDocument()
   })
 
   it('names level 0 a payment reminder and shows the cancel reason', async () => {

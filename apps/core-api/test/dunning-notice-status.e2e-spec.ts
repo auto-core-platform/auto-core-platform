@@ -119,12 +119,12 @@ describe('Dunning notice status and level progression (e2e)', () => {
       .get('/api/finance/dunning/notices')
       .query(query)
       .set('Authorization', auth);
-  const timeline = async (customerId: string) =>
+  const timeline = async (customerId: string, auth = admin) =>
     (
       await http()
         .get(`/api/customers/${customerId}/activity`)
         .query({ types: 'dunning_notice' })
-        .set('Authorization', admin)
+        .set('Authorization', auth)
         .expect(200)
     ).body.data as Array<Record<string, unknown>>;
 
@@ -293,6 +293,76 @@ describe('Dunning notice status and level progression (e2e)', () => {
     expect(JSON.stringify(audit)).toContain('Wrong address');
   });
 
+  it.each(['APPROVED', 'SENT'])(
+    'proposes level 1 again after level 1 was cancelled from %s, never level 2',
+    async (from) => {
+      const { invoiceId } = await dunnable();
+      const first = await approve(invoiceId, 1);
+      if (from === 'SENT') await send(first.id).expect(200);
+      await setOverdue(invoiceId, 60);
+      await cancel(first.id).expect(200);
+
+      const later = viennaInstant(8, 30);
+      expect(await proposedLevel(invoiceId, later)).toBe(1);
+      expect(await approve(invoiceId, 2, later)).toBeUndefined();
+      expect((await approve(invoiceId, 1, later)).level).toBe(1);
+    },
+  );
+
+  it('proposes level 1 for a long overdue invoice without any notice', async () => {
+    const { invoiceId } = await dunnable();
+    await setOverdue(invoiceId, 60);
+    expect(await proposedLevel(invoiceId)).toBe(1);
+  });
+
+  it('refuses to cancel level 1 while level 2 stands on it', async () => {
+    const { invoiceId } = await dunnable();
+    const first = await approve(invoiceId, 1);
+    await send(first.id).expect(200);
+    await setOverdue(invoiceId, 40);
+    const second = await approve(invoiceId, 2, viennaInstant(8, 30));
+
+    const refused = await cancel(first.id).expect(409);
+    expect(refused.body.code).toBe('DUNNING_NOTICE_HAS_LATER');
+    expect(await level(invoiceId)).toBe(1);
+
+    await cancel(second.id).expect(200);
+    await cancel(first.id).expect(200);
+    expect(await level(invoiceId)).toBe(0);
+  });
+
+  it('hides the notices of another tenant on send, cancel and history', async () => {
+    const { customerId, invoiceId } = await dunnable();
+    const notice = await approve(invoiceId, 1);
+    const other = await createTestTenant(base, 'dunning-status-other');
+    const otherPrisma = createTenantAwarePrisma(base, other.tenantId);
+    await otherPrisma.financeSettings.create({
+      data: {
+        tenant_id: other.tenantId,
+        workshop_order_prefix: 'WO-',
+        dunning_enabled: true,
+      },
+    });
+    const outsider = `Bearer ${createTestAuthToken(app.get(AuthService), other)}`;
+    try {
+      await send(notice.id, outsider).expect(404);
+      await cancel(notice.id, 'x', outsider).expect(404);
+      const queries: Record<string, string>[] = [{ customerId }, { invoiceId }];
+      for (const query of queries) {
+        expect((await history(query, outsider).expect(200)).body).toEqual([]);
+      }
+    } finally {
+      await cleanupTestTenantGraph(base, other.tenantId);
+    }
+  });
+
+  it('keeps dunning entries out of the timeline for a role without finance.dunning.run', async () => {
+    const { customerId, invoiceId } = await dunnable();
+    await send((await approve(invoiceId, 1)).id).expect(200);
+    expect(await timeline(customerId)).toHaveLength(1);
+    expect(await timeline(customerId, accounting)).toEqual([]);
+  });
+
   it('shows a sent notice in the customer timeline, not an approved one', async () => {
     const { customerId, invoiceId } = await dunnable();
     const notice = await approve(invoiceId, 1);
@@ -310,6 +380,20 @@ describe('Dunning notice status and level progression (e2e)', () => {
     await setDunning(false);
     expect(await timeline(customerId)).toEqual([]);
     await setDunning(true);
+  });
+
+  it('refuses in the database to stamp a notice cancelled before sending', async () => {
+    const { invoiceId } = await dunnable();
+    const notice = await approve(invoiceId, 1);
+    const update = (data: { sent_channel?: 'POST'; cancel_reason?: string }) =>
+      prisma.dunningNotice.update({ where: { id: notice.id }, data });
+    await expect(update({ cancel_reason: 'early' })).rejects.toThrow(
+      /immutable/i,
+    );
+    await cancel(notice.id).expect(200);
+    await expect(update({ sent_channel: 'POST' })).rejects.toThrow(
+      /immutable/i,
+    );
   });
 
   it('refuses in the database to change a send or cancel stamp', async () => {

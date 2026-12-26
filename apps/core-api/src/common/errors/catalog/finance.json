@@ -68,6 +68,12 @@
     "public": true,
     "note": "AUT-1083."
   },
+  "DUNNING_NOTICE_HAS_LATER": {
+    "en": "Cancel the later dunning notice first.",
+    "de": "Zuerst die spätere Mahnung stornieren.",
+    "public": true,
+    "note": "AUT-1083."
+  },
   "EXPORT_AMOUNT_UNWRITABLE": {
     "en": "A document amount cannot be written to the export file.",
     "de": "Ein Betrag des Belegs kann nicht in die Exportdatei geschrieben werden.",

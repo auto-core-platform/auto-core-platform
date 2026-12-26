@@ -348,6 +348,7 @@
     "DUNNING_BLOCK_REASON_REQUIRED": "Für eine Mahnsperre ist ein Grund erforderlich.",
     "DUNNING_NOTICE_ALREADY_SENT": "Diese Mahnung ist bereits als versendet markiert.",
     "DUNNING_NOTICE_CANCELLED": "Diese Mahnung ist storniert.",
+    "DUNNING_NOTICE_HAS_LATER": "Zuerst die spätere Mahnung stornieren.",
     "DUPLICATE_CUSTOMER": "Ein Kunde mit derselben UID existiert bereits.",
     "DUPLICATE_VEHICLE": "Ein Fahrzeug mit derselben FIN existiert bereits.",
     "DURATION_REQUIRED": "Für diese Leistung ist eine Dauer erforderlich.",
