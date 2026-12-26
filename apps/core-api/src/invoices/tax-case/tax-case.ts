@@ -1,6 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   CustomerType,
+  InvoiceLineKind,
   InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
@@ -322,6 +323,7 @@ export function assertViesConfirmed(taxCase: SnapshotTaxCase): void {
 }
 
 type TaxFreeLine = {
+  line_kind?: InvoiceLineKind | null;
   tax_rate: Prisma.Decimal;
   tax_reason: string | null;
   gross_unit_price: Prisma.Decimal | null;
@@ -330,7 +332,8 @@ type TaxFreeLine = {
 
 /**
  * Lines of a tax-free case are billed at 0 %. Gross prices are dropped: they include the domestic VAT and the
- * rounding rule would otherwise add it back.
+ * rounding rule would otherwise add it back. AUT-644: the Altteil VAT line states German VAT on the old part, so
+ * it is left out; the draft keeps it, and a switch back to domestic bills it again.
  */
 export function withTaxCaseRates<T extends { items: TaxFreeLine[] }>(
   invoice: T,
@@ -339,12 +342,14 @@ export function withTaxCaseRates<T extends { items: TaxFreeLine[] }>(
   if (!taxCase || taxCase === InvoiceTaxCase.DOMESTIC) return invoice;
   return {
     ...invoice,
-    items: invoice.items.map((item) => ({
-      ...item,
-      tax_rate: new Prisma.Decimal(0),
-      tax_reason: null,
-      gross_unit_price: null,
-      line_discount_gross: null,
-    })),
+    items: invoice.items
+      .filter((item) => item.line_kind !== InvoiceLineKind.ALTTEIL_VAT)
+      .map((item) => ({
+        ...item,
+        tax_rate: new Prisma.Decimal(0),
+        tax_reason: null,
+        gross_unit_price: null,
+        line_discount_gross: null,
+      })),
   };
 }

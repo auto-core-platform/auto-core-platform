@@ -481,6 +481,10 @@ export function useUpdateInventoryItem(itemId: string) {
             ean?: string | null
             oem_numbers?: string[]
             superseded_by_id?: string | null
+            /** AUT-644: null clears the core charge. */
+            is_exchange_part?: boolean
+            core_charge_net?: number | null
+            is_starter_battery?: boolean
             /** Revision the edit is based on; an outdated one is refused with 409. */
             revision?: number
         }) => {

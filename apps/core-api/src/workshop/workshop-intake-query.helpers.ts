@@ -137,6 +137,7 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
   contact_email_ok: true,
   requires_order_number: true,
   requires_approval: true,
+  vat_flat_rate_farmer: true,
   // AUT-4623: the order says when a company payer lacks address or UID.
   address_street: true,
   address_zip: true,
@@ -146,7 +147,13 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
-  site: { select: { legal_entity: { select: { country_iso: true } } } },
+  site: {
+    select: {
+      legal_entity: {
+        select: { country_iso: true, at_core_value_taxation: true },
+      },
+    },
+  },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   approver_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
@@ -220,7 +227,12 @@ export function buildOrderDetailInclude(tenantId: string) {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
           include: {
             catalog_item: {
-              select: { unit: true, ean: true, cost_price: true },
+              select: {
+                unit: true,
+                ean: true,
+                cost_price: true,
+                is_starter_battery: true,
+              },
             },
             parts_reservations: buildLineReservationsInclude(tenantId),
           },

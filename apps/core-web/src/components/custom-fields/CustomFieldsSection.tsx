@@ -230,7 +230,8 @@ function CustomFieldsSectionContent({
   const { data: definitions = [] } = useCustomFieldDefinitions(entity, {
     enabled: true,
   })
-  const activeDefinitions = definitions.filter((def) => !def.archived)
+  // A reserved key belongs to the system: nothing typed there would be saved.
+  const activeDefinitions = definitions.filter((def) => !def.archived && !def.reserved_key)
 
   if (activeDefinitions.length === 0) {
     return null

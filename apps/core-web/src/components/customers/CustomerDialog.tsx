@@ -31,6 +31,7 @@ import { CustomerAddressFields, CustomerBlockedReason, CustomerRequiredAddressFi
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { CustomerMoreDetails } from './CustomerMoreDetails'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
+import { CustomerFlatRateFarmerField } from './CustomerFlatRateFarmerField'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { CustomerPartsPricingFields } from './CustomerPartsPricingFields'
 import { CustomerWarrantyPayerField } from './CustomerWarrantyPayerField'
@@ -283,6 +284,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <CustomerSalutationFields control={form.control} />
                             <CustomerAddressFields control={form.control} />
                             <CustomerPaymentTermsFields control={form.control} isEdit={isEdit} />
+                            <CustomerFlatRateFarmerField control={form.control} companyCountry={companyCountry} />
                             <CustomerPriceGroupField control={form.control} enabled={isOpen} />
                             <CustomerPartsPricingFields control={form.control} enabled={isOpen} isNew={!isEdit} />
                             <CustomerWarrantyPayerField control={form.control} />

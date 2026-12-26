@@ -14,6 +14,10 @@ export type EditItemValues = {
   oemNumbers: string[]
   oemDraft: string
   successor: SuccessorRef | null
+  /** AUT-644: exchange part with its net core charge as typed, and starter battery. */
+  exchangePart: boolean
+  coreCharge: string
+  starterBattery: boolean
 }
 
 export type EditItemField = keyof EditItemValues
@@ -31,6 +35,9 @@ export function editItemValues(item: InventoryItemDetail): EditItemValues {
     oemNumbers: item.oem_numbers ?? [],
     oemDraft: '',
     successor: item.superseded_by ? { id: item.superseded_by.id, sku: item.superseded_by.sku } : null,
+    exchangePart: item.is_exchange_part === true,
+    coreCharge: item.core_charge_net == null ? '' : String(item.core_charge_net),
+    starterBattery: item.is_starter_battery === true,
   }
 }
 

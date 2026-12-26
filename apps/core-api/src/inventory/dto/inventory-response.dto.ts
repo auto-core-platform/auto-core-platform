@@ -120,6 +120,15 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   revenue_group_id?: number | null;
 
+  @ApiProperty({ required: false, description: 'AUT-644: set only if true.' })
+  is_exchange_part?: boolean;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  core_charge_net?: string | null;
+
+  @ApiProperty({ required: false, description: 'AUT-644: set only if true.' })
+  is_starter_battery?: boolean;
+
   @ApiProperty({
     type: [InventoryBrandVendorDto],
     required: false,
@@ -391,6 +400,15 @@ export class CatalogItemResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   revenue_group_id?: number | null;
+
+  @ApiProperty({ required: false })
+  is_exchange_part?: boolean;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  core_charge_net?: string | null;
+
+  @ApiProperty({ required: false })
+  is_starter_battery?: boolean;
 
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;

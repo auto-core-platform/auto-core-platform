@@ -41,6 +41,7 @@
   "invoice": {
     "title": "Rechnung",
     "creditTitle": "Rechnungskorrektur",
+    "creditAltteilReturnTitle": "Rechnungskorrektur – Altteilrückgabe",
     "creditReversalTitle": "Storno der Gutschrift",
     "reversedCreditNoteLabel": "Stornierte Gutschrift",
     "creditAgainst": "zu Rechnung {{number}}",
@@ -245,5 +246,34 @@
     "checked": "Geprüft",
     "noBin": "–",
     "footer": "{{title}} {{number}}"
+  },
+  "dunning": {
+    "title0": "Zahlungserinnerung",
+    "titleLevel": "{{level}}. Mahnung",
+    "numberLabel": "Mahnnummer",
+    "dateLabel": "Datum",
+    "recipientLabel": "An",
+    "intro0": "Nach unseren Unterlagen sind die folgenden Rechnungen noch offen.",
+    "introLevel": "Zu den folgenden Rechnungen haben wir nach Fälligkeit noch keinen vollständigen Zahlungseingang festgestellt.",
+    "invoiceNumberHeader": "Rechnungsnummer",
+    "invoiceDateHeader": "Rechnungsdatum",
+    "dueDateHeader": "Fällig am",
+    "outstandingHeader": "Offener Betrag",
+    "outstandingTotalLabel": "Offene Rechnungsbeträge",
+    "feeLabel": "Mahnspesen",
+    "totalLabel": "Gesamtbetrag",
+    "deadline": "Bitte überweisen Sie {{total}} bis spätestens {{deadline}}.",
+    "paymentTitle": "Zahlungsdetails",
+    "payeeLabel": "Empfänger",
+    "bankLabel": "Bank",
+    "ibanLabel": "IBAN",
+    "bicLabel": "BIC",
+    "referenceLabel": "Verwendungszweck",
+    "newDeadlineLabel": "Neue Zahlungsfrist",
+    "alreadyPaid": "Zahlung inzwischen geleistet? Dann bitte ignorieren.",
+    "objections": "Fragen oder Einwände? Bitte wenden Sie sich an {{contact}}.",
+    "phoneLabel": "Tel.",
+    "emailLabel": "E-Mail",
+    "registrationLabel": "Firmenbuch/Handelsregister"
   }
 }

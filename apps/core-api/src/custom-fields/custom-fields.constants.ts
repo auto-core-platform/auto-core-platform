@@ -1,3 +1,11 @@
+import { MARKETING_FLAG_STORAGE_KEYS } from '../customer/customer-marketing-flags.js';
+
+/** Keys the system stores itself inside `custom_fields`; no dealer field may use or write them. */
+export const RESERVED_CUSTOM_FIELD_KEYS: ReadonlySet<string> = new Set(
+  MARKETING_FLAG_STORAGE_KEYS,
+);
+export const CUSTOM_FIELD_KEY_RESERVED_CODE = 'CUSTOM_FIELD_KEY_RESERVED';
+
 export const MAX_CUSTOM_FIELDS_PER_ENTITY = 30;
 // Archived definitions count too, so this is not MAX_CUSTOM_FIELDS_PER_ENTITY.
 export const MAX_CUSTOM_FIELD_REORDER_IDS = 500;
