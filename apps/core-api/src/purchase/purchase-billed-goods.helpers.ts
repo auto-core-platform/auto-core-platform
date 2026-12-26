@@ -250,19 +250,29 @@ export function resolveDifferenceChoices(
 
 /** Include for an order line: what posted bills have billed of it. */
 export const BILLED_LINES_SELECT = {
-  where: { purchase_invoice: { status: { in: BILLED_STATUSES } } },
-  select: { quantity: true },
+  where: {
+    // A reversed bill and its counter-entry cancel out: neither counts.
+    purchase_invoice: {
+      status: { in: BILLED_STATUSES },
+      reverses_invoice_id: null,
+      reversals: { none: {} },
+    },
+  },
+  select: { quantity: true, released_quantity: true },
 } satisfies Prisma.PurchaseOrderItem$purchase_invoice_linesArgs;
 
 type BilledOrderItem = {
   quantity_received?: Prisma.Decimal.Value;
-  purchase_invoice_lines?: ReadonlyArray<{ quantity: Prisma.Decimal.Value }>;
+  purchase_invoice_lines?: ReadonlyArray<{
+    quantity: Prisma.Decimal.Value;
+    released_quantity?: Prisma.Decimal.Value;
+  }>;
 };
 
 /** Billed by posted bills and not delivered yet. */
 export function billedNotReceived(item: BilledOrderItem): Decimal {
   const billed = (item.purchase_invoice_lines ?? []).reduce(
-    (sum, line) => sum.plus(line.quantity),
+    (sum, line) => sum.plus(line.quantity).minus(line.released_quantity ?? 0),
     zero(),
   );
   return positive(billed.minus(item.quantity_received ?? 0));
@@ -271,11 +281,16 @@ export function billedNotReceived(item: BilledOrderItem): Decimal {
 /** What of a bill line's shortage is still not delivered. */
 export function missingQuantity(line: {
   shortage_quantity?: Prisma.Decimal.Value;
+  released_quantity?: Prisma.Decimal.Value;
   purchase_order_item?: BilledOrderItem | null;
 }): Decimal {
   if (!line.purchase_order_item) return zero();
   return Decimal.min(
-    new Decimal(line.shortage_quantity ?? 0),
+    positive(
+      new Decimal(line.shortage_quantity ?? 0).minus(
+        line.released_quantity ?? 0,
+      ),
+    ),
     billedNotReceived(line.purchase_order_item),
   );
 }

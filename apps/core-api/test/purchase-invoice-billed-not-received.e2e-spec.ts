@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
@@ -23,7 +24,12 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
   const today = () => new Date().toISOString().slice(0, 10);
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    process.env.INVOICE_PDF_BUCKET ||= 'test-invoice-pdf';
+    app = await createE2eApp((builder) =>
+      builder.overrideProvider(PdfStorage).useValue({
+        publishImmutableObject: () => Promise.resolve(),
+      }),
+    );
     basePrisma = app.get<PrismaService>(PrismaService);
     const testTenant = await createTestTenant(basePrisma);
     tenantId = testTenant.tenantId;
@@ -206,7 +212,7 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     expect(await unbilled(itemId)).toBeUndefined();
   });
 
-  it('WHEN a complaint is chosen THEN the expected credit is listed and a supplier credit for the bill closes it', async () => {
+  it('WHEN a complaint is chosen THEN the expected credit is listed, a supplier credit closes it and a later delivery can be billed', async () => {
     const { orderId, itemId } = await orderTenFilters();
     await receive(orderId, itemId, 6);
     const billId = await draftBill(itemId, 10, 11);
@@ -237,32 +243,31 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
       }),
     );
 
-    const bill = await readBill(billId);
-    await prisma.vendorCreditNote.create({
-      data: {
-        tenant_id: tenantId,
-        vendor_id: vendorId,
-        purchase_invoice_id: billId,
-        legal_entity_id: bill.legal_entity_id,
-        credit_number: 'GS-4594',
-        credit_number_normalized: 'gs-4594',
-        credit_date: new Date(today()),
-        total_amount: 60,
-        remaining_amount: 60,
-        tax_rate: 20,
-        document_storage_bucket: 'e2e',
-        document_storage_key: 'e2e/gs-4594.pdf',
-        document_sha256: 'e2e',
-        document_filename: 'gs-4594.pdf',
-        document_content_type: 'application/pdf',
-        document_size_bytes: 1,
-      },
-    });
+    expect((await listRow(billId))?.has_missing_goods).toBe(true);
+    await auth(api().post('/api/vendor-credit-notes'))
+      .field('vendorId', vendorId)
+      .field('purchaseInvoiceId', billId)
+      .field('creditNumber', 'GS-4594')
+      .field('creditDate', today())
+      .field('amount', '60')
+      .field('taxRate', '20')
+      .attach('file', Buffer.from('%PDF-1.4 credit note'), 'gs-4594.pdf')
+      .expect(201);
 
     expect(
       (await listed()).map((row) => row.purchase_invoice_id),
     ).not.toContain(billId);
-    expect((await readBill(billId)).expected_credit_open).toBe('0.00');
+    const credited = await readBill(billId);
+    expect(credited.expected_credit_open).toBe('0.00');
+    expect(credited.lines[0].missing_quantity).toBe('0');
+    expect((await listRow(billId))?.has_missing_goods).toBe(false);
+
+    // The supplier delivers the 4 credited pieces after all and bills them again.
+    expect(await unbilled(itemId)).toMatchObject({ quantityAwaited: 4 });
+    await receive(orderId, itemId, 4);
+    expect(await unbilled(itemId)).toMatchObject({ quantityPending: 4 });
+    await post(await draftBill(itemId, 4)).expect(200);
+    expect(await unbilled(itemId)).toBeUndefined();
   });
 
   it('WHEN the order with billed, missing goods is cancelled THEN a complaint must be chosen', async () => {

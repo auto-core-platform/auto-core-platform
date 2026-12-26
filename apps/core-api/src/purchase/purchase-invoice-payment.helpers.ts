@@ -99,6 +99,7 @@ export const PURCHASE_INVOICE_LIST_LINES = {
     quantity: true,
     unit_price: true,
     shortage_quantity: true,
+    released_quantity: true,
     purchase_order_item: {
       select: {
         quantity_received: true,

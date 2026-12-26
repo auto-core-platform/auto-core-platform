@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import * as orderApi from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
 import { createHttpError } from '@/lib/error-utils'
@@ -7,6 +8,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import de from '../../../../../locales/de/finance.json'
 import { BilledGoodsComplaintDialog, useBilledGoodsComplaint } from './BilledGoodsComplaint'
 import { PurchaseOrderCancelDialog } from './PurchaseOrderCancelDialog'
+import { usePurchaseOrderLineEditing } from './usePurchaseOrderLineEditing'
 
 registerGermanUiForTests()
 
@@ -74,5 +76,58 @@ describe('cancelling billed goods that did not arrive (AUT-4594)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'change' }))
 
     expect(screen.queryByTestId('billed-goods-complaint')).not.toBeInTheDocument()
+  })
+
+  async function refusedQuantityChange(save: ReturnType<typeof vi.fn>) {
+    vi.mocked(orderApi.useUpdatePOItem).mockReturnValue({ mutateAsync: save } as never)
+    const item = { id: 'item-1', quantity: 10, quantity_received: 0, catalog_item: { unit: 'pcs' } }
+    const po = { ...order, items: [item] } as unknown as PurchaseOrder
+    const hook = renderHook(() => usePurchaseOrderLineEditing(po, 'po-1'))
+    act(() => hook.result.current.startEditing(po.items[0]))
+    act(() => hook.result.current.changeEditingQty('6'))
+    act(() => hook.result.current.commitEditingQty('item-1'))
+    await waitFor(() => expect(hook.result.current.complaint.pending).not.toBeNull())
+    await waitFor(() => expect(hook.result.current.saveStatus).toBe('error'))
+    expect(toast.error).not.toHaveBeenCalled()
+    return hook
+  }
+
+  const tabCloseIsHeld = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+  it('WHEN the quantity is saved with a complaint THEN nothing counts as unsaved', async () => {
+    const save = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValueOnce({})
+    const hook = await refusedQuantityChange(save)
+
+    act(() => hook.result.current.complaint.accept())
+
+    await waitFor(() => expect(hook.result.current.saveStatus).toBe('saved'))
+    expect(save).toHaveBeenLastCalledWith({
+      orderId: 'po-1',
+      itemId: 'item-1',
+      updates: { quantity: 6, complaintForBilledGoods: true },
+    })
+    expect(tabCloseIsHeld()).toBe(false)
+    expect(await hook.result.current.flushPendingEdit()).not.toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the save with a complaint fails THEN the user is told', async () => {
+    const save = vi.fn().mockRejectedValueOnce(refusal).mockRejectedValueOnce(new Error('offline'))
+    const hook = await refusedQuantityChange(save)
+
+    act(() => hook.result.current.complaint.accept())
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Speichern fehlgeschlagen', expect.anything()))
+    expect(hook.result.current.saveStatus).toBe('error')
+  })
+
+  it('WHEN the complaint is left THEN the discarded change does not count as unsaved', async () => {
+    const hook = await refusedQuantityChange(vi.fn().mockRejectedValueOnce(refusal))
+
+    act(() => hook.result.current.complaint.close())
+
+    await waitFor(() => expect(hook.result.current.saveStatus).toBe('saved'))
+    expect(tabCloseIsHeld()).toBe(false)
+    expect(await hook.result.current.flushPendingEdit()).not.toBe(false)
   })
 })

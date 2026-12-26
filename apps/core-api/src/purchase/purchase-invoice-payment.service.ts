@@ -22,6 +22,7 @@ import {
   skontoViolatesTerms,
   maxSkonto,
 } from './purchase-invoice-payment.helpers.js';
+import { releaseSettledGoods } from './purchase-billed-goods.release.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
 function fail(code: string, message: string): never {
@@ -248,6 +249,7 @@ export class PurchaseInvoicePaymentService {
             },
           },
         });
+        await releaseSettledGoods(tx, tenantId, invoiceId, { reopen: true });
       }
       await tx.purchaseInvoice.updateMany({
         where: {

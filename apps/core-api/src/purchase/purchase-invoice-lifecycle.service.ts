@@ -124,6 +124,7 @@ async function releaseOrderQuantities(
   lines: Array<{
     purchase_order_item_id: string | null;
     quantity: Prisma.Decimal;
+    released_quantity?: Prisma.Decimal;
   }>,
 ): Promise<void> {
   await chunkedPromiseAll(
@@ -134,7 +135,14 @@ async function releaseOrderQuantities(
           id: line.purchase_order_item_id as string,
           tenant_id: tenantId,
         },
-        data: { quantity_invoiced: { decrement: line.quantity } },
+        data: {
+          // Released complaint pieces are back on the order line already.
+          quantity_invoiced: {
+            decrement: line.released_quantity
+              ? line.quantity.minus(line.released_quantity)
+              : line.quantity,
+          },
+        },
       }),
   );
 }

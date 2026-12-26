@@ -5,7 +5,12 @@ import { useUpdatePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
 import { formatQuantity, formatQuantityInput } from "@/lib/format";
-import { saveOfferingComplaint, useBilledGoodsComplaint } from "./BilledGoodsComplaint";
+import { getSaveErrorMessage } from "@/lib/save-error-message";
+import {
+  isBilledNotReceivedError,
+  saveOfferingComplaint,
+  useBilledGoodsComplaint,
+} from "./BilledGoodsComplaint";
 import { checkQuantity } from "./quantity-input";
 import { useLineSaveGate } from "./use-line-save-gate";
 
@@ -14,13 +19,20 @@ function readLineQuantity(item: PurchaseOrderItem, text: string) {
   return checkQuantity(text, item.catalog_item?.unit, Number(item.quantity));
 }
 
+function showSaveError(title: string, error: unknown) {
+  toast.error(title, { description: getSaveErrorMessage(error) });
+}
+
 /** Saves one quantity; refused for billed goods, the complaint is offered and repeats the save (AUT-4594). */
 function useLineQuantitySave(
   id: string | undefined,
   confirmSave: boolean,
-  record: ReturnType<typeof useLineSaveGate>["record"],
+  { record, acknowledge }: ReturnType<typeof useLineSaveGate>,
 ) {
   const { t } = useTranslation("finance");
+  const { t: tc } = useTranslation("common");
+  // The autosave's `coverUnsaved`: the repeated save goes around it.
+  const coverUnsavedRef = useRef<(() => () => void) | undefined>(undefined);
   const updateItem = useUpdatePOItem();
   const updateItemRef = useRef(updateItem);
   const complaint = useBilledGoodsComplaint();
@@ -46,12 +58,28 @@ function useLineQuantitySave(
           toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }));
         }
       };
-      await saveOfferingComplaint(save, offerComplaintRef.current);
+      const settle = () => coverUnsavedRef.current?.()();
+      await saveOfferingComplaint(save, offerComplaintRef.current, {
+        retried: settle,
+        retryFailed: (error) => showSaveError(tc("documentSave.error"), error),
+        dismissed: () => {
+          acknowledge(snapshot.itemId);
+          settle();
+        },
+      });
     },
-    [id, confirmSave, record, t],
+    [id, confirmSave, record, acknowledge, t, tc],
   );
 
-  return { saveLineQuantity, complaint };
+  // The refusal opens the complaint dialog, so it needs no error toast.
+  const onSaveError = useCallback(
+    (error: unknown) => {
+      if (!isBilledNotReceivedError(error)) showSaveError(tc("documentSave.error"), error);
+    },
+    [tc],
+  );
+
+  return { saveLineQuantity, onSaveError, coverUnsavedRef, complaint };
 }
 
 export function usePurchaseOrderLineEditing(
@@ -64,7 +92,6 @@ export function usePurchaseOrderLineEditing(
   const editingQtyInputRef = useRef<HTMLInputElement | null>(null);
 
   const saveGate = useLineSaveGate(po);
-  const { record } = saveGate;
 
   useEffect(() => {
     if (!editingItemId) return;
@@ -82,12 +109,17 @@ export function usePurchaseOrderLineEditing(
   // Drafts show the save indicator; for a sent order the vendor already has it, so confirm explicitly.
   const confirmSave = po !== undefined && po.status !== "DRAFT";
 
-  const { saveLineQuantity, complaint } = useLineQuantitySave(id, confirmSave, record)
+  const { saveLineQuantity, onSaveError, coverUnsavedRef, complaint } = useLineQuantitySave(id, confirmSave, saveGate)
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
+  const { saveStatus, triggerAutoSave, coverUnsaved } = useDebouncedAutoSave({
     enabled: canSaveLines,
     save: saveLineQuantity,
+    onError: onSaveError,
   })
+
+  useEffect(() => {
+    coverUnsavedRef.current = coverUnsaved;
+  });
 
   const editingItem = po?.items.find((item: PurchaseOrderItem) => item.id === editingItemId);
   const editingQtyError =

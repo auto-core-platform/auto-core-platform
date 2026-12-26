@@ -7,6 +7,8 @@ ALTER TABLE "purchase_invoice_lines"
   ADD COLUMN "shortage_choice" "PurchaseShortageChoice",
   ADD COLUMN "price_choice" "PurchasePriceChoice",
   ADD COLUMN "complaint_quantity" DECIMAL(10,3) NOT NULL DEFAULT 0,
+  ADD COLUMN "cancelled_quantity" DECIMAL(10,3) NOT NULL DEFAULT 0,
+  ADD COLUMN "released_quantity" DECIMAL(10,3) NOT NULL DEFAULT 0,
   ADD COLUMN "expected_credit" DECIMAL(10,2) NOT NULL DEFAULT 0;
 
 CREATE INDEX "purchase_invoice_lines_tenant_id_purchase_order_item_id_idx"

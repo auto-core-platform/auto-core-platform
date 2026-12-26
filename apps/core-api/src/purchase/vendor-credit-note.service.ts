@@ -48,6 +48,7 @@ import {
   BILLED_STATUSES,
   openExpectedCredit,
 } from './purchase-billed-goods.helpers.js';
+import { releaseSettledGoods } from './purchase-billed-goods.release.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -307,7 +308,7 @@ export class VendorCreditNoteService {
           message: 'This supplier already has a credit note with this number.',
         });
       }
-      return tx.vendorCreditNote.create({
+      const created = await tx.vendorCreditNote.create({
         data: {
           id,
           tenant_id: tenantId,
@@ -327,6 +328,10 @@ export class VendorCreditNoteService {
         },
         include: VIEW_INCLUDE,
       });
+      if (dto.purchaseInvoiceId) {
+        await releaseSettledGoods(tx, tenantId, dto.purchaseInvoiceId);
+      }
+      return created;
     });
     return toView(row);
   }
@@ -480,6 +485,7 @@ export class VendorCreditNoteService {
           recorded_by_user_id: userId,
         },
       });
+      await releaseSettledGoods(tx, tenantId, bill.id);
       if (amount.eq(open)) {
         await tx.purchaseInvoice.updateMany({
           where: {
