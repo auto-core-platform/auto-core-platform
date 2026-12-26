@@ -58519,6 +58519,11 @@
               "$ref": "#/components/schemas/InvoiceTaxBucketDto"
             }
           },
+          "pass_through_total": {
+            "type": "string",
+            "example": "180.00",
+            "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
+          },
           "payment_terms": {
             "nullable": true,
             "type": "object",
@@ -58988,6 +58993,11 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceTaxBucketDto"
             }
+          },
+          "pass_through_total": {
+            "type": "string",
+            "example": "180.00",
+            "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
           "payment_terms": {
             "nullable": true,
@@ -59480,6 +59490,11 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceTaxBucketDto"
             }
+          },
+          "pass_through_total": {
+            "type": "string",
+            "example": "180.00",
+            "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
           "payment_terms": {
             "nullable": true,

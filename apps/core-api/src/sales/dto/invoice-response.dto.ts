@@ -312,6 +312,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiPropertyOptional({ type: [InvoiceTaxBucketDto] })
   tax_breakdown?: InvoiceTaxBucketDto[];
 
+  @ApiPropertyOptional({
+    type: String,
+    example: '180.00',
+    description:
+      'Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.',
+  })
+  pass_through_total?: string;
+
   @ApiPropertyOptional({ type: InvoicePaymentTermsDto, nullable: true })
   payment_terms?: InvoicePaymentTermsDto | null;
 

@@ -16,6 +16,7 @@ import {
   type InvoicePaymentState,
 } from '../finance/receivables/invoice-balance.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
+import { presentPassThrough } from './invoice-pass-through.js';
 import {
   computeStandardInvoiceBilledLineAmounts,
   downPaymentLineIds,
@@ -254,6 +255,27 @@ type OmittedInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields> = Omit<
     ? { items: Array<I & { net_amount: string }> }
     : unknown);
 
+/** The VAT table; AUT-4550: money paid for the customer stands apart from it, as on the PDF. */
+function resolveVatPresentation(
+  invoice: Parameters<typeof resolveDraftTaxBreakdown>[0],
+  taxMode: unknown,
+  snapshot: Parameters<typeof presentPassThrough>[0] | undefined,
+) {
+  const issued = snapshot ? presentPassThrough(snapshot) : undefined;
+  const isMargin = taxMode === InvoiceTaxMode.MARGIN_SCHEME;
+  const taxBreakdown = isMargin
+    ? undefined
+    : issued
+      ? issued.tax_breakdown
+      : resolveDraftTaxBreakdown(invoice);
+  return {
+    ...(taxBreakdown?.length ? { tax_breakdown: taxBreakdown } : {}),
+    ...(issued?.pass_through_total
+      ? { pass_through_total: issued.pass_through_total }
+      : {}),
+  };
+}
+
 export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   invoice: T,
 ): OmittedInvoiceSnapshot<T> {
@@ -308,14 +330,11 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
       })
     : undefined;
 
-  const taxBreakdown =
-    response.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
-      ? undefined
-      : isV2
-        ? _snapshot.tax_breakdown.length > 0
-          ? _snapshot.tax_breakdown
-          : undefined
-        : resolveDraftTaxBreakdown(invoice);
+  const vat = resolveVatPresentation(
+    invoice,
+    response.tax_mode,
+    isV2 ? _snapshot : undefined,
+  );
 
   const paymentTerms = resolvePaymentTerms(invoice, _snapshot);
   const itemsWithNet = itemsWithNetAmounts(invoice, response.items);
@@ -337,7 +356,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
           payment_state: derivePaymentState(balance),
         }
       : {}),
-    ...(taxBreakdown ? { tax_breakdown: taxBreakdown } : {}),
+    ...vat,
     ...(paymentTerms ? { payment_terms: paymentTerms } : {}),
   };
   return result as OmittedInvoiceSnapshot<T>;

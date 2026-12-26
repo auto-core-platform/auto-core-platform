@@ -18810,6 +18810,11 @@ export interface components {
              */
             rounding_amount?: string;
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
+            /**
+             * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
+             * @example 180.00
+             */
+            pass_through_total?: string;
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
             tax_case?: components["schemas"]["InvoiceTaxCase"];
@@ -18994,6 +18999,11 @@ export interface components {
              */
             rounding_amount?: string;
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
+            /**
+             * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
+             * @example 180.00
+             */
+            pass_through_total?: string;
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
             tax_case?: components["schemas"]["InvoiceTaxCase"];
@@ -19162,6 +19172,11 @@ export interface components {
              */
             rounding_amount?: string;
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
+            /**
+             * @description Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.
+             * @example 180.00
+             */
+            pass_through_total?: string;
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
             tax_case?: components["schemas"]["InvoiceTaxCase"];
