@@ -65,7 +65,7 @@ function renderPanel(legalEntityId = 'le-1') {
   )
 }
 
-const t = (key: string, options?: Record<string, unknown>) => i18n.t(`finance:dunning.${key}`, options) as string
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(`finance:dunning.${key}` as 'finance:dunning.title', options) as string
 
 async function createProposal() {
   fireEvent.click(screen.getByRole('button', { name: t('proposal.create') }))
@@ -153,6 +153,7 @@ describe('ProposalPanel', () => {
     renderPanel()
     fireEvent.click(screen.getByRole('button', { name: t('proposal.create') }))
     fireEvent.click(await screen.findByRole('button', { name: t('retry') }))
-    expect(await screen.findByText(t('proposal.empty'))).toBeTruthy()
+    expect((await screen.findByText(t('proposal.empty'))).textContent).toBe(t('proposal.empty'))
+    expect(fetchWithAuth).toHaveBeenCalledTimes(2)
   })
 })

@@ -32,7 +32,7 @@ const level = (number: number) => ({
 
 const settings: DunningSettings = { b2b_flat_fee_enabled: false, b2b_flat_fee_amount: 40, levels: [level(0), level(1)] }
 
-const t = (key: string) => i18n.t(`finance:dunning.settings.${key}`) as string
+const t = (key: string) => i18n.t(`finance:dunning.settings.${key}` as 'finance:dunning.title') as string
 
 function renderForm() {
   return render(

@@ -32,7 +32,7 @@ const notice = {
   cancelReason: null,
 }
 
-const t = (key: string, options?: Record<string, unknown>) => i18n.t(`finance:dunning.${key}`, options) as string
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(`finance:dunning.${key}` as 'finance:dunning.title', options) as string
 const posts = () => vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'POST')
 
 function renderList() {
@@ -91,6 +91,7 @@ describe('DunningNoticeList', () => {
   it('shows the empty state', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue({ ok: true, json: async () => [] } as Response)
     renderList()
-    expect(await screen.findByText(t('notices.empty'))).toBeTruthy()
+    expect((await screen.findByText(t('notices.empty'))).textContent).toBe(t('notices.empty'))
+    expect(screen.queryAllByTestId('dunning-notice')).toHaveLength(0)
   })
 })

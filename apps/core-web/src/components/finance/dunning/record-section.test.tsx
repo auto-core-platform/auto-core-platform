@@ -19,7 +19,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
   fetchWithAuth: vi.fn(),
 }))
 
-const t = (key: string) => i18n.t(`finance:dunning.${key}`) as string
+const t = (key: string) => i18n.t(`finance:dunning.${key}` as 'finance:dunning.title') as string
 
 function renderSection() {
   return render(
