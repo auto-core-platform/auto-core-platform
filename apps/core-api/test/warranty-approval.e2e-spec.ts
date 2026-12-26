@@ -272,8 +272,9 @@ describe('Warranty approval requests (AUT-4582, e2e)', () => {
     });
 
     await apply(fixture, asked.id, 'CUSTOMER').expect(201);
+    // The unselected line keeps no payer of its own, which bills the customer.
     await expect(bearers(fixture)).resolves.toEqual([
-      ['LABOR-1', 'CUSTOMER', null],
+      ['LABOR-1', null, null],
       ['PART-1', 'GOODWILL', '30.00'],
     ]);
 
