@@ -73,6 +73,25 @@ afterEach(() => {
 })
 
 describe('LegacyHistoryTab', () => {
+  it('shows a negative invoice with minus and a negative credit memo without in list and detail', async () => {
+    const invoice = { ...summary('d1', 'OLD-001'), gross_total: '-120.00' }
+    const memo = { ...summary('d2', 'OLD-002'), doc_type: 'CREDIT_MEMO', gross_total: '-45.00' }
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('/api/legacy-documents/d1') ? { ...detail, ...invoice } : { data: [invoice, memo], next_cursor: null },
+      ),
+    )
+    renderTab()
+    const row = await screen.findByRole('button', { name: /OLD-001/ })
+    expect(row).toHaveTextContent(/-€\s120,00/)
+    expect(screen.getByRole('button', { name: /OLD-002/ })).toHaveTextContent('45,00')
+    expect(screen.getByRole('button', { name: /OLD-002/ })).not.toHaveTextContent(/-€\s45,00/)
+    fireEvent.click(row)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByText(/· 1 h/)).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent(/-€\s120,00/)
+  })
+
   it('follows next_cursor with a load-more control instead of stopping at one page', async () => {
     fetchMock.mockImplementation((url: string) =>
       Promise.resolve(

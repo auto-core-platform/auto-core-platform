@@ -1,6 +1,5 @@
 import {
   hashSourceRow,
-  legacyRetainUntil,
   normalizeLegacyDocumentRow,
   normalizeLegacyLineRow,
 } from './legacy-document-import.logic.js';
@@ -21,12 +20,6 @@ const fields = (r: { issues: { field?: string }[] }) =>
   r.issues.map((i) => i.field);
 
 describe('legacy document normalization', () => {
-  it('computes retain_until as 31 December of the document year plus 7', () => {
-    expect(legacyRetainUntil('2026-09-30')).toBe('2033-12-31');
-    expect(legacyRetainUntil('2019-01-01')).toBe('2026-12-31');
-    expect(doc().row?.retain_until).toBe('2033-12-31');
-  });
-
   it('hashes the source row deterministically and verifiably', () => {
     const row = doc().row!;
     expect(row.payload_sha256).toBe(hashSourceRow(row.source_row));
@@ -65,10 +58,6 @@ describe('legacy document normalization', () => {
     [{ doc_type: 'OPEN_ITEM' }, 'doc_type'],
     [{ currency: 'USD' }, 'currency'],
     [{ gross_total: '121.00' }, 'gross_total'],
-    [
-      { net_total: '-100.00', vat_total: '20.00', gross_total: '-80.00' },
-      'net_total',
-    ],
     [{ vat_breakdown: '[]' }, 'vat_breakdown'],
     [{ vat_breakdown: 'not json' }, 'vat_breakdown'],
     [{ legal_hold: 'maybe' }, 'legal_hold'],
@@ -107,6 +96,84 @@ describe('legacy document normalization', () => {
         summary_text: 'x',
       }).row,
     ).toBeNull();
+  });
+});
+
+describe('negative legacy totals (AUT-4310)', () => {
+  const bucket = (net: string, vat: string, gross: string) =>
+    JSON.stringify([
+      {
+        tax_code: 'VAT20',
+        vat_rate: '20.00',
+        vat_note: null,
+        net,
+        vat,
+        gross,
+      },
+    ]);
+  const negative = {
+    net_total: '-100.00',
+    vat_total: '-20.00',
+    gross_total: '-120.00',
+    vat_breakdown: bucket('-100.00', '-20.00', '-120.00'),
+  };
+
+  it.each([
+    'INVOICE',
+    'CREDIT_MEMO',
+    'SERVICE_ORDER',
+    'QUOTE',
+    'WARRANTY_CLAIM',
+    'SERVICE_CONTRACT',
+    'TYRE_ORDER',
+  ])('keeps the exact negative amounts of a %s', (doc_type) => {
+    const result = doc({ doc_type, ...negative });
+    expect(result.issues).toEqual([]);
+    expect(result.row).toMatchObject({
+      net_total: '-100.00',
+      vat_total: '-20.00',
+      gross_total: '-120.00',
+    });
+  });
+
+  it.each([
+    ['-100.00', '20.00', '-80.00'],
+    ['100.00', '-20.00', '80.00'],
+    ['10.00', '-20.00', '-10.00'],
+  ])('accepts mixed signs %s + %s = %s', (net, vat, gross) => {
+    const result = doc({
+      net_total: net,
+      vat_total: vat,
+      gross_total: gross,
+      vat_breakdown: bucket(net, vat, gross),
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('rejects a negative gross that is not net + VAT', () => {
+    expect(fields(doc({ ...negative, gross_total: '-121.00' }))).toContain(
+      'gross_total',
+    );
+  });
+
+  it('rejects a VAT breakdown that does not sum to the negative totals', () => {
+    const vat_breakdown = bucket('100.00', '20.00', '120.00');
+    expect(fields(doc({ ...negative, vat_breakdown }))).toContain(
+      'vat_breakdown',
+    );
+  });
+
+  it('rejects a history summary with negative amounts', () => {
+    expect(
+      fields(
+        doc({
+          ...negative,
+          doc_type: 'VEHICLE_HISTORY_SUMMARY',
+          detail_level: 'SUMMARY',
+          summary_text: 'x',
+        }),
+      ),
+    ).toContain('net_total');
   });
 });
 

@@ -2388,6 +2388,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LEGACY_NEGATIVE_TOTAL": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_LEGACY_PDF_PENDING": {
       "public": true,
       "params": []
@@ -2595,6 +2599,12 @@
       "public": true,
       "params": [
         "orderNumber"
+      ]
+    },
+    "IMPORT_ORDER_PAYER_INFERRED": {
+      "public": true,
+      "params": [
+        "payerName"
       ]
     },
     "IMPORT_ORDER_PAYER_MISMATCH": {

@@ -45,8 +45,11 @@ function toApplyRow(plan: {
   };
 }
 
-function fakeTx() {
+function fakeTx(country: 'AT' | 'DE' = 'AT') {
   return {
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue({ country_iso: country }),
+    },
     legacyDocument: {
       create: jest.fn().mockResolvedValue({ id: 'doc-new' }),
       findFirst: jest.fn().mockResolvedValue({ id: 'doc-1' }),
@@ -96,6 +99,36 @@ describe('applyLegacyDocumentImportRow', () => {
     expect(data.retain_until.toISOString().slice(0, 10)).toBe('2033-12-31');
     expect(tx.externalIdMapping.create).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['DE', 'INVOICE', 'S1', '2034-12-31'],
+    ['DE', 'SERVICE_ORDER', 'S1', '2032-12-31'],
+    ['AT', 'SERVICE_ORDER', 'S1', '2033-12-31'],
+    // No legal entity: the longest period of both countries.
+    ['AT', 'INVOICE', '', '2034-12-31'],
+  ] as const)(
+    'retains a %s %s (site "%s") until %s',
+    async (country, docType, siteCode, until) => {
+      const tx = fakeTx(country);
+      const plan = planLegacyDocumentRow(
+        2,
+        legacyDocRecord({ doc_type: docType, site_code: siteCode }),
+        LEGACY_DOC_MAPPING,
+        {
+          ...ctxPlan,
+          entityType:
+            docType === 'INVOICE'
+              ? ImportEntityType.LEGACY_INVOICE
+              : ImportEntityType.LEGACY_SERVICE_ORDER,
+          documents: new Map(),
+          seenExternalIds: new Map(),
+        },
+      );
+      await apply(tx, toApplyRow(plan));
+      const data = tx.legacyDocument.create.mock.calls[0][0].data;
+      expect(data.retain_until.toISOString().slice(0, 10)).toBe(until);
+    },
+  );
 
   it('writes a line with its cost bearer under the parent', async () => {
     const tx = fakeTx();
