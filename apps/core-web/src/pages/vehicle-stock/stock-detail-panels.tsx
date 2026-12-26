@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -11,6 +12,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createVehicleCostActions, type VehicleCostActionContext } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
+import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Table, TableBody, TableFooter, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { VehicleRegulatorySection, type VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
@@ -25,7 +27,7 @@ import { StockReservation } from './stock-reservation-panel'
 import { useVehicleStockFieldSaves } from './useVehicleStockFieldSaves'
 import { VehicleCostDialog, useCostCategoryLabel } from './VehicleCostDialog'
 import { isReversibleCost } from './vehicle-cost-form'
-import { ledgerReceipt } from './stock-ledger'
+import { groupLedgerByPurchase, ledgerReceipt } from './stock-ledger'
 
 function RegistrationCertificateField({
   value,
@@ -170,6 +172,66 @@ function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   )
 }
 
+/** A car bought more than once: rows sit under their Ankauf, earlier ones closed (AUT-3580). */
+function LedgerGroups({
+  entries,
+  vehicle,
+  columns,
+  renderRow,
+}: {
+  entries: VehicleLedgerEntry[]
+  vehicle: VehicleStockDetail
+  columns: number
+  renderRow: (entry: VehicleLedgerEntry) => ReactNode
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set())
+  const groups = groupLedgerByPurchase(entries)
+  if (groups.length < 2) return <>{entries.map(renderRow)}</>
+  const toggle = (index: number) =>
+    setOpened((current) => {
+      const next = new Set(current)
+      if (!next.delete(index)) next.add(index)
+      return next
+    })
+  return (
+    <>
+      {groups.map((group, index) => {
+        const current = index === groups.length - 1
+        const open = current || opened.has(index)
+        const label = t('stockDetail.ledgerPurchaseGroup', {
+          number: vehicle.purchases?.find((p) => p.id === group.purchaseId)?.purchase_number ?? '–',
+        })
+        return (
+          <Fragment key={group.entries[0].id}>
+            <TableRow>
+              <TableCell colSpan={columns} className="bg-muted/50 font-medium">
+                {current ? (
+                  label
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="max-sm:min-h-11 -ml-2"
+                    aria-expanded={open}
+                    data-action-exempt="ui-state"
+                    onClick={() => toggle(index)}
+                  >
+                    {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+                    {label}
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+            {open ? group.entries.map(renderRow) : null}
+          </Fragment>
+        )
+      })}
+    </>
+  )
+}
+
 /** The cost ledger is internal: the API omits `ledger_entries` without `vehicle_stock.cost.read`, then no panel shows. */
 export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; vehicle: VehicleStockDetail }) {
   if (!vehicle.ledger_entries) return null
@@ -234,34 +296,39 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
             </TableRow>
           </TableHeader>
           <TableBody>
-            {entries.map((entry) => (
-              <TableRow key={entry.id}>
-                <TableCell>{formatDate(entry.posting_date)}</TableCell>
-                <TableCell>
-                  <LedgerEntryLabel entry={entry} />
-                </TableCell>
-                <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
-                <TableCell>
-                  <LedgerReceiptCell entry={entry} vehicle={vehicle} />
-                </TableCell>
-                {canReverse ? (
-                  <TableCell className="text-right">
-                    {isReversibleCost(entry, entries) ? (
-                      <RegistryActionButton
-                        action={actions.reverse}
-                        record={{ ...vehicle, entryId: entry.id }}
-                        runContext={runContext}
-                        access={access}
-                        variant="ghost"
-                        showIcon={false}
-                        size="sm"
-                        className="max-sm:min-h-11"
-                      />
-                    ) : null}
+            <LedgerGroups
+              entries={entries}
+              vehicle={vehicle}
+              columns={canReverse ? 5 : 4}
+              renderRow={(entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell>{formatDate(entry.posting_date)}</TableCell>
+                  <TableCell>
+                    <LedgerEntryLabel entry={entry} />
                   </TableCell>
-                ) : null}
-              </TableRow>
-            ))}
+                  <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
+                  <TableCell>
+                    <LedgerReceiptCell entry={entry} vehicle={vehicle} />
+                  </TableCell>
+                  {canReverse ? (
+                    <TableCell className="text-right">
+                      {isReversibleCost(entry, entries) ? (
+                        <RegistryActionButton
+                          action={actions.reverse}
+                          record={{ ...vehicle, entryId: entry.id }}
+                          runContext={runContext}
+                          access={access}
+                          variant="ghost"
+                          showIcon={false}
+                          size="sm"
+                          className="max-sm:min-h-11"
+                        />
+                      ) : null}
+                    </TableCell>
+                  ) : null}
+                </TableRow>
+              )}
+            />
           </TableBody>
           <TableFooter>
             <TableRow data-testid="ledger-total">
