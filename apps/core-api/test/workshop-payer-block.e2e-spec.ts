@@ -311,6 +311,11 @@ describe('Blocked payer of a workshop order (e2e, AUT-4624)', () => {
       id: orderId,
       status: 'INTAKE',
       bill_to_customer_id: other.id,
+    });
+    const takenOver = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+    });
+    expect(takenOver).toMatchObject({
       payer_order_number: null,
       payer_approval_number: null,
       payer_approval_limit_cents: null,

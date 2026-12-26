@@ -119,8 +119,7 @@ export function intakeCommitmentData(dto: CreateWorkshopOrderDto) {
  */
 async function checkInPayerData(
   tx: Prisma.TransactionClient,
-  tenantId: string,
-  orderId: string,
+  order: { id: string; tenantId: string; siteId: string },
   { billToCustomerId, purpose }: CreateWorkshopOrderDto,
 ): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
   if (
@@ -130,7 +129,7 @@ async function checkInPayerData(
     return {};
   }
   const booked = await tx.workshopOrder.findFirst({
-    where: { id: orderId, tenant_id: tenantId },
+    where: { id: order.id, tenant_id: order.tenantId, site_id: order.siteId },
     select: { bill_to_customer_id: true },
   });
   return booked?.bill_to_customer_id === billToCustomerId
@@ -149,7 +148,11 @@ export async function tryPromoteScheduledOrder(
   if (!target) {
     return null;
   }
-  const payerChange = await checkInPayerData(tx, tenantId, target.id, dto);
+  const payerChange = await checkInPayerData(
+    tx,
+    { id: target.id, tenantId, siteId },
+    dto,
+  );
   const promoted = await tx.workshopOrder.updateMany({
     where: {
       id: target.id,
