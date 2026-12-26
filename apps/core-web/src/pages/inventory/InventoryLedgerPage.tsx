@@ -13,6 +13,7 @@ import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInven
 import { InventoryOtherSitesCard } from '@/components/inventory/InventoryOtherSitesCard'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
+import { InventoryLifecycleActions } from '@/components/inventory/InventoryLifecycleActions'
 import { resolveInventoryListReturn } from '@/features/inventory/inventory-list-return'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { Button } from '@/components/ui/button'
@@ -318,6 +319,8 @@ export default function InventoryLedgerPage() {
           onEdit={() => setEditOpen(true)}
         />
       </motion.div>
+
+      {canManage && item ? <InventoryLifecycleActions item={item} listPath={listReturnTo} /> : null}
 
       <InventoryLocationCards
         item={item}

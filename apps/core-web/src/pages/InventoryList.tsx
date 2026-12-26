@@ -9,6 +9,7 @@ import { AddItemDialog } from '@/components/AddItemDialog'
 import { DataTable } from '@/components/data-table/DataTable'
 import { BulkPriceDialog, InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
 import { useInventoryRowMove } from '@/components/inventory/useInventoryRowMove'
+import { useInventoryRowLifecycle } from '@/components/inventory/useInventoryRowLifecycle'
 import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryPriceOperationsPanel'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { canEditInventoryItems } from '@/features/actions/action-role-predicates'
@@ -17,6 +18,7 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { InventoryBrandFilterChip } from './inventory-brand-filter'
 import { InventoryLocationFilter } from './inventory-location-filter'
+import { InventoryInactiveToggle, useShowInactiveParts } from './inventory-inactive-filter'
 import { useInventoryColumns } from './inventory-list-columns'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -37,15 +39,18 @@ export default function InventoryList() {
     const locationFilter = queryParams.filters.find((f) => f.field === 'location')?.value
 
     const brandFilter = queryParams.filters.find((f) => f.field === 'brand')?.value
+    const showInactive = useShowInactiveParts()
     const list = useInventoryListState(queryParams, {
         search: queryParams.search ?? searchFromNameFilter,
         location: locationFilter,
         brand: brandFilter,
+        includeInactive: showInactive.value ? 'true' : undefined,
     })
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
     const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList, list.episodeKey)
-    const rowMove = useInventoryRowMove({ openLedger, queryClient, access })
+    const lifecycle = useInventoryRowLifecycle(access)
+    const rowMove = useInventoryRowMove({ openLedger, queryClient, access, extraActions: lifecycle.rowActions })
     const columns = useInventoryColumns({ dismiss: pending.dismiss, edit: pending.edit })
 
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
@@ -82,12 +87,14 @@ export default function InventoryList() {
             ) : null}
 
             {rowMove.dialog}
+            {lifecycle.dialog}
 
             <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
             <InventoryBrandFilterChip
                 brand={brandFilter}
                 onRemove={() => setColumnFilters((previous) => previous.filter((filter) => filter.id !== 'brand'))}
             />
+            <InventoryInactiveToggle checked={showInactive.value} onChange={showInactive.set} />
 
             <InventoryScannerScope list={list} columnFilters={columnFilters} queryParams={queryParams} onOpen={openLedger}>
             <DataTable

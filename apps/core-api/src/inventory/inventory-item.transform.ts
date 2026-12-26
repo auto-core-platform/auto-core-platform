@@ -151,6 +151,7 @@ export function transformInventoryListItem(
     default_location: pickListDefaultLocationName(item.defaultLocations),
     default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),
+    ...(item.deactivated_at ? { inactive: true } : {}),
     superseded_by: item.superseded_by
       ? { id: item.superseded_by.id, sku: item.superseded_by.sku }
       : null,

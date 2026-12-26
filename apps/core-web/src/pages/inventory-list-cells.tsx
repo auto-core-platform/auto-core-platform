@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { InventoryItem } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
+import { PartStatusBadge } from '@/components/inventory/PartStatusBadge'
 import { SupersededByLink } from '@/components/inventory/SupersededByLink'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
@@ -49,7 +50,14 @@ export function InventoryDescriptionCell({
   onEdit: (localId: string) => void
 }) {
   const { t } = useTranslation('inventory')
-  if (!isDataTablePendingRow(item)) return <span className="text-foreground">{item.name}</span>
+  if (!isDataTablePendingRow(item)) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2 text-foreground">
+        {item.name}
+        <PartStatusBadge inactive={item.inactive} stock={item.quantity_available} />
+      </span>
+    )
+  }
   const failure = (item as PendingCreateRow<InventoryItem>).pendingFailure
   if (!failure) return null
   return (

@@ -23,6 +23,7 @@ import {
 import { catalogCodeWhere } from '../inventory/catalog-code-match.js';
 import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
+import { onlyVisibleCatalogItems } from '../inventory/catalog-item-lifecycle.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -310,15 +311,16 @@ export class CatalogService {
         take: SEARCH_LIMIT,
       }),
       this.prisma.catalogItem.findMany({
-        where: {
+        where: onlyVisibleCatalogItems(tenantId, {
           tenant_id: tenantId,
           ...buildCatalogItemSearchFilter(query),
-        },
+        }),
         select: {
           id: true,
           sku: true,
           name: true,
           cost_price: true,
+          deactivated_at: true,
           retail_price: true,
           brand: {
             select: {
@@ -365,6 +367,7 @@ export class CatalogService {
       sku: string;
       name: string;
       cost_price: Prisma.Decimal | null;
+      deactivated_at?: Date | null;
       retail_price: Prisma.Decimal;
       brand: { name: string } | null;
       stocks: Array<{
@@ -391,6 +394,7 @@ export class CatalogService {
       binLocation: string | null;
       costPrice: number | null;
       retailPrice: number | null;
+      discontinued?: boolean;
     }> = [];
     const seenPartNumbers = new Set<string>();
 
@@ -413,6 +417,7 @@ export class CatalogService {
         supplierPartNumber: item.sku,
         oemNumber: null,
         description: item.name,
+        ...(item.deactivated_at ? { discontinued: true } : {}),
         brand: item.brand?.name ?? null,
         quantityOnHand,
         binLocation: preferredLocation?.location.code ?? null,

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { InventoryService } from './inventory.service.js';
 import { InventoryController } from './inventory.controller.js';
+import { CatalogItemLifecycleController } from './catalog-item-lifecycle.controller.js';
+import { CatalogItemLifecycleService } from './catalog-item-lifecycle.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { LedgerService } from './ledger.service.js';
@@ -35,9 +37,11 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
     InventoryPriceOperationsController,
     InventoryRevaluationController,
     InventoryController,
+    CatalogItemLifecycleController,
   ],
   providers: [
     InventoryService,
+    CatalogItemLifecycleService,
     InventoryItemMutationsService,
     RevalueUnvaluedAdjustmentsService,
     GuardedPriceService,

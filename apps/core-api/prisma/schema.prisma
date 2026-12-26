@@ -2568,6 +2568,8 @@ model CatalogItem {
   core_charge_net          Decimal?                     @db.Decimal(10, 2)
   is_starter_battery       Boolean                      @default(false)
   revision                 BigInt                       @default(0)
+  /// AUT-3143: set when the part is deactivated; hidden from search and selection once no stock is left.
+  deactivated_at           DateTime?
   vehicle_sale_lines  VehicleSaleLine[]
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt

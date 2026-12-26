@@ -10,7 +10,8 @@ import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { assertOtherBrandsConfirmed } from './vendor-brand.js';
 
 /** A deactivated vendor takes no new orders and no dispatch; open orders stay serviceable (AUT-2574). */
-/** The vendor exists (404) and may take orders (409 while inactive). */
+/** The vendor exists (404) and may take orders (409 while inactive). */ import { assertCatalogItemsOrderable } from '../inventory/catalog-item-lifecycle.js';
+
 export function assertVendorOrderable<T extends { is_active?: boolean }>(
   vendor: T | null,
 ): asserts vendor is T {
@@ -133,6 +134,7 @@ export async function fetchAndValidateCatalogItems(
   }
 
   const itemIds = items.map((i) => i.catalogItemId);
+  await assertCatalogItemsOrderable(prisma, tenantId, itemIds);
   const catalogItems = await prisma.catalogItem.findMany({
     where: { tenant_id: tenantId, id: { in: itemIds } },
     include: { brand: true },

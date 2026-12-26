@@ -6,6 +6,7 @@ import type { MechanicPartSuggestionDto } from './dto/request-part.dto.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { assertTaskAccessible } from './mechanic-task-access.js';
 import { NON_SELLABLE_LOCATION_TYPES } from '../inventory/non-sellable-location-types.js';
+import { onlyVisibleCatalogItems } from '../inventory/catalog-item-lifecycle.js';
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_SUGGESTIONS = 8;
@@ -55,7 +56,7 @@ export class MechanicPartSuggestionService {
 
     const words = query.split(/\s+/).filter(Boolean).slice(0, 5);
     const items = await this.prisma.catalogItem.findMany({
-      where: {
+      where: onlyVisibleCatalogItems(tenantId, {
         tenant_id: tenantId,
         superseded_by_id: null,
         AND: words.map((word) => ({
@@ -65,7 +66,7 @@ export class MechanicPartSuggestionService {
             { ean: { contains: word, mode: 'insensitive' as const } },
           ],
         })),
-      },
+      }),
       select: { id: true, sku: true, name: true, ean: true },
       orderBy: { sku: 'asc' },
       take: MAX_SUGGESTIONS,

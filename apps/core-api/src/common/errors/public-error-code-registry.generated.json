@@ -849,6 +849,14 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "CATALOG_ITEM_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "CATALOG_ITEM_NAME_BLANK": {
       "public": true,
       "params": []
