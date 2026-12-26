@@ -1,3 +1,4 @@
+import type { IssueOverride } from './useWorkshopCheckout.helpers'
 import { draftNotApprovedToast, estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
@@ -335,10 +336,10 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     mutateAsync: (
       input:
         | string
-        | { invoiceId: string; overrideCustomerBlock?: boolean; blockOverrideReason?: string },
+        | ({ invoiceId: string } & IssueOverride),
     ) => Promise<Invoice>
   }
-  override?: { overrideCustomerBlock: true; blockOverrideReason: string }
+  override?: IssueOverride
   /** Receives the missing customer fields of a 422 customer-incomplete answer, instead of the generic toast. */
   onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
   /** Receives a taken invoice number, which the dialog shows with the way to the settings. */

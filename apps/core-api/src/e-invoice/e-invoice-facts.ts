@@ -1,4 +1,5 @@
-import type { DiscountType, Prisma } from '@prisma/client';
+import type { CostBearer, DiscountType, Prisma } from '@prisma/client';
+import { payerReferenceOf } from '../invoices/invoice-payer-reference.helpers.js';
 import type {
   EInvoiceFrozenFacts,
   EInvoiceSnapshot,
@@ -11,6 +12,9 @@ export type EInvoiceFactSource = {
   id: string | null;
   customer_id: string;
   vehicle_sale_id: string | null;
+  /** AUT-4588: the workshop order whose payer numbers are the order reference. */
+  workshop_order_id?: string | null;
+  cost_bearer?: CostBearer | null;
   global_discount_type: DiscountType | null;
   global_discount_value: Prisma.Decimal | null;
   items: {
@@ -67,6 +71,29 @@ function buyerEndpoint(override: Endpoint | null, recipient: Endpoint | null) {
   };
 }
 
+/** AUT-4588: the payer's order number, or else the approval number, of the workshop order. */
+async function payerOrderReference(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: EInvoiceFactSource,
+): Promise<string | null> {
+  if (!invoice.workshop_order_id) return null;
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: invoice.workshop_order_id, tenant_id: tenantId },
+    select: {
+      payer_order_number: true,
+      payer_approval_number: true,
+      payer_approval_date: true,
+      payer_approval_name: true,
+    },
+  });
+  const reference = payerReferenceOf({
+    cost_bearer: invoice.cost_bearer,
+    workshop_order: order,
+  });
+  return reference?.order_number ?? reference?.approval_number ?? null;
+}
+
 export async function loadEInvoiceFacts(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -114,7 +141,9 @@ export async function loadEInvoiceFacts(
     buyer: buyerEndpoint(override, recipient),
     buyerReference:
       override?.buyer_reference ?? recipient?.buyer_reference ?? null,
-    purchaseOrderReference: override?.purchase_order_reference ?? null,
+    purchaseOrderReference:
+      override?.purchase_order_reference ??
+      (await payerOrderReference(tx, tenantId, invoice)),
     lineUnits: await lineUnits(tx, tenantId, invoice),
     grossUnitPrices,
     // Absent without one, so the facts of other invoices stay as they were.

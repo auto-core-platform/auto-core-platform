@@ -25,6 +25,7 @@ import {
   buildWorkshopEstimateValidityWindow,
   type WorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import { loadLatestWorkshopEstimateTyreReport } from './workshop-estimate-tyre-report.js';
 import {
   findOrderInScope,
@@ -95,18 +96,20 @@ export async function buildEstimateSnapshotInTx(
   }
   // Preview and send stop here, before a total can overflow the Decimal(10,2) columns (AUT-2495).
   assertDocumentTotalsWithinCap(buildWorkshopEstimateTotals(lines));
-  if (!order.customer) {
+  // AUT-4588: the estimate is addressed to whoever approves it.
+  const recipient = resolveEstimateRecipient(order);
+  if (!recipient) {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_REQUIRED',
       message: 'The workshop order needs a customer before sending.',
     });
   }
-  const missingCustomer = collectCustomerMissingFields(order.customer);
+  const missingCustomer = collectCustomerMissingFields(recipient);
   if (missingCustomer.length > 0 && mode === 'send') {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
       message: 'Customer details are incomplete for the estimate.',
-      customerId: order.customer.id,
+      customerId: recipient.id,
       missingFields: missingCustomer,
     });
   }
@@ -148,7 +151,7 @@ export async function buildEstimateSnapshotInTx(
   const totals = buildWorkshopEstimateTotals(lines);
   const tenantDefaultLocale = await loadTenantDefaultLocale(tx, scope.tenantId);
   const documentLocale = resolveCustomerDocumentLanguage(
-    order.customer,
+    recipient,
     tenantDefaultLocale,
   );
   const tyreReport = await loadLatestWorkshopEstimateTyreReport(
@@ -161,11 +164,11 @@ export async function buildEstimateSnapshotInTx(
   const snapshotCustomer =
     missingCustomer.length > 0
       ? withCustomerPlaceholders(
-          order.customer,
+          recipient,
           missingCustomer,
           documentLocale,
         )
-      : order.customer;
+      : recipient;
   const snapshot = buildWorkshopEstimateSnapshot({
     estimateNumber: version.estimate.estimate_number,
     version: version.version,
@@ -189,7 +192,8 @@ export async function buildEstimateSnapshotInTx(
     lines,
     totals,
     hidePartsDiscount:
-      (order.bill_to_customer ?? order.customer).show_parts_discount === false,
+      (order.bill_to_customer ?? order.customer ?? recipient)
+        .show_parts_discount === false,
     branding,
     documentLocale,
     tyreReport,
@@ -200,7 +204,7 @@ export async function buildEstimateSnapshotInTx(
     totals,
     logo: branding.logo,
     order,
-    customer: order.customer,
+    customer: recipient,
     legalEntity: { id: legalEntity.id, name: legalEntity.name },
     issuedAt,
     validFrom,

@@ -195,6 +195,33 @@ function supplyRows(parts: Parts): TypstField[] {
       ];
 }
 
+/** AUT-4588: without these numbers many payers send the invoice back. */
+function payerReferenceRows(parts: Parts): TypstField[] {
+  const { snapshot, copy } = parts;
+  const reference = snapshot.payer_reference;
+  if (!reference) return [];
+  const approval = [
+    reference.approval_number,
+    reference.approval_date && day(parts, reference.approval_date),
+    reference.approval_name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return [
+    ...(reference.order_number
+      ? [
+          field(
+            copy.t('invoice.payerOrderNumberLabel'),
+            reference.order_number,
+          ),
+        ]
+      : []),
+    ...(approval
+      ? [field(copy.t('invoice.payerApprovalLabel'), approval)]
+      : []),
+  ];
+}
+
 function metaBlock(parts: Parts): TypstBlock {
   const { snapshot, copy, number, formatDate } = parts;
   const credit = isCreditNoteSnapshot(snapshot);
@@ -222,6 +249,7 @@ function metaBlock(parts: Parts): TypstBlock {
             ),
           ]),
       ...supplyRows(parts),
+      ...payerReferenceRows(parts),
       ...(terms ? [field(copy.t('invoice.paymentTermsLabel'), terms)] : []),
     ],
   };

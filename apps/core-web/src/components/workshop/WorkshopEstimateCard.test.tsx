@@ -261,7 +261,7 @@ afterEach(() => {
 
 describe('WorkshopEstimateCard', () => {
   it('shows the exceeded intake approval limit of the order, also before an estimate exists (AUT-3894)', () => {
-    approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false }
+    approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
     renderCard()
 
     expect(screen.getByTestId('approval-limit-line').textContent).toContain('Rückfrage nötig')

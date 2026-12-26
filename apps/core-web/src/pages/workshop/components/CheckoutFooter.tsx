@@ -21,6 +21,7 @@ import { OrderPrimaryAction } from "./OrderMainAction";
 import { checkoutRounding, checkoutVatBuckets, formatCheckoutAmount, type CheckoutFixedTotals } from "./checkout-vat";
 import { CheckoutVatRatesError } from "./CheckoutVatRatesError";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
+import { PayerReferenceIssueControl, type PayerReferenceMissing } from "./PayerReferenceIssueControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
 export interface CheckoutFooterProps extends CheckoutSummaryProps {
@@ -31,8 +32,10 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   customerBlockLevel?: string | null;
   customerBlockReason?: string | null;
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void;
-  issueBlocked?: boolean;
   overrideKey?: string;
+  /** AUT-4588: numbers the payer asks for that the order lacks. */
+  payerMissing?: PayerReferenceMissing;
+  onPayerReasonChange?: (reason: string) => void;
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
@@ -110,12 +113,21 @@ function CheckoutPanel({
   customerBlockLevel,
   customerBlockReason,
   onIssueOverrideChange,
+  payerMissing,
+  onPayerReasonChange,
   overrideKey,
   draftBlockReason,
   summaryProps,
 }: Pick<
   CheckoutFooterProps,
-  'onClose' | 'customerBlockLevel' | 'customerBlockReason' | 'onIssueOverrideChange' | 'overrideKey' | 'draftBlockReason'
+  | 'onClose'
+  | 'customerBlockLevel'
+  | 'customerBlockReason'
+  | 'onIssueOverrideChange'
+  | 'payerMissing'
+  | 'onPayerReasonChange'
+  | 'overrideKey'
+  | 'draftBlockReason'
 > & { summaryProps: FooterSummaryProps }) {
   const { t } = useTranslation('workshop')
   return (
@@ -143,6 +155,9 @@ function CheckoutPanel({
           blockReason={customerBlockReason}
           onChange={onIssueOverrideChange}
         />
+      ) : null}
+      {payerMissing && onPayerReasonChange ? (
+        <PayerReferenceIssueControl key={overrideKey} missing={payerMissing} onReasonChange={onPayerReasonChange} />
       ) : null}
       <CheckoutDraftBlockReason
         reason={draftBlockReason}
@@ -176,6 +191,8 @@ export function CheckoutFooter({
   customerBlockLevel,
   customerBlockReason,
   onIssueOverrideChange,
+  payerMissing,
+  onPayerReasonChange,
   overrideKey,
   draftBlockReason,
   fixedTotals,
@@ -235,6 +252,8 @@ export function CheckoutFooter({
           customerBlockLevel={customerBlockLevel}
           customerBlockReason={customerBlockReason}
           onIssueOverrideChange={onIssueOverrideChange}
+          payerMissing={payerMissing}
+          onPayerReasonChange={onPayerReasonChange}
           overrideKey={overrideKey}
           draftBlockReason={draftBlockReason}
           summaryProps={summaryProps}

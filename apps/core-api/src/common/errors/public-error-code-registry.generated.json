@@ -6928,6 +6928,22 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_PAYER_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_APPROVAL_PDF_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_OVERRIDE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_PDF_NOT_GENERATED": {
       "public": true,
       "params": []

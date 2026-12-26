@@ -103,6 +103,11 @@ export async function moveCustomerRecords(
     where: { tenant_id: tenantId, bill_to_customer_id: sourceId },
     data: { bill_to_customer_id: targetId },
   });
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.workshopOrder.updateMany({
+    where: { tenant_id: tenantId, approver_customer_id: sourceId },
+    data: { approver_customer_id: targetId },
+  });
   await tx.invoice.updateMany({ where, data });
   // The stored snapshot keeps the customer data of the approval.
   await tx.dunningNotice.updateMany({ where, data });

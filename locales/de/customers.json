@@ -819,5 +819,13 @@
     "paymentTermsKept": "Die Zielakte behält ihre Werte.",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage"
+  },
+  "payerRequirements": {
+    "title": "Rechnung an diesen Kunden",
+    "orderNumber": "Bestellnummer verlangt",
+    "approval": "Freigabe verlangt",
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen"
   }
 }

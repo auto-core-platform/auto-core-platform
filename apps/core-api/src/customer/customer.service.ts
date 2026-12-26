@@ -233,6 +233,7 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    approverOrders,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -283,11 +284,16 @@ async function getCustomerReferenceCounts(
     prisma.dunningNotice.count({ where: tenantScoped }),
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleDeposit.count({ where: tenantScoped }),
+    // AUT-4588: orders that name the customer as approver keep the record, too.
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.workshopOrder.count({
+      where: { tenant_id: tenantId, approver_customer_id: customerId },
+    }),
   ]);
   return {
     salesOrders,
     invoices,
-    workshopOrders,
+    workshopOrders: workshopOrders + approverOrders,
     vehicles,
     vehiclePurchases,
     vehicleSales,

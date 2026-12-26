@@ -359,7 +359,15 @@ function withoutPurchasePrice<L extends object>(line: L): L {
 }
 
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
-  const { loaner_bookings, online_booking_request, site, ...rest } = order;
+  const {
+    loaner_bookings,
+    online_booking_request,
+    site,
+    // Storage internals of the payer approval PDF stay on the server; the name is enough to offer it.
+    payer_approval_document_bucket: _bucket,
+    payer_approval_document_key: _key,
+    ...rest
+  } = order;
   return {
     ...rest,
     ...orderTaxRateFields(site),
