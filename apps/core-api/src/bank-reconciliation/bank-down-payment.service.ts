@@ -1,0 +1,202 @@
+import { Injectable } from '@nestjs/common';
+import {
+  SalesOrderStatus,
+  VehicleSaleStatus,
+  WorkshopOrderStatus,
+} from '@prisma/client';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DownPaymentsService } from '../down-payments/down-payments.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { BankAllocationService } from './bank-allocation.service.js';
+import { isAllocatableCredit } from './bank-outstanding.js';
+import {
+  assertBankVersion,
+  bankMatchConflict,
+} from './bank-matching.errors.js';
+import {
+  bankVersionOf,
+  type BankCustomerOrderDto,
+  type BankCustomerOrdersDto,
+  type BankDownPaymentDto,
+  type BankTransactionActionDto,
+} from './bank-matching.dto.js';
+import { loadBankAccess, loadBankTransaction } from './bank-matching.query.js';
+
+/**
+ * AUT-2925: customer money for a known order. The down payment invoice (AUT-3338) is issued for the received amount
+ * and the transfer is allocated to it, so the tax arises with the receipt.
+ */
+@Injectable()
+export class BankDownPaymentService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly downPayments: DownPaymentsService,
+    private readonly allocations: BankAllocationService,
+  ) {}
+
+  /** Orders of the customer that can still take a down payment. */
+  async customerOrders(customerId: string): Promise<BankCustomerOrdersDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const { siteIds } = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const newest = { orderBy: { createdAt: 'desc' as const }, take: 25 };
+    const [salesOrders, workshopOrders, vehicleSales] = await Promise.all([
+      this.prisma.salesOrder.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          customer_id: customerId,
+          status: {
+            notIn: [SalesOrderStatus.INVOICED, SalesOrderStatus.CANCELLED],
+          },
+        },
+        select: { id: true, order_number: true },
+        ...newest,
+      }),
+      this.prisma.workshopOrder.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          OR: [
+            { bill_to_customer_id: customerId },
+            { bill_to_customer_id: null, customer_id: customerId },
+          ],
+          status: {
+            notIn: [
+              WorkshopOrderStatus.INVOICED,
+              WorkshopOrderStatus.CANCELLED,
+            ],
+          },
+        },
+        select: { id: true, order_number: true },
+        ...newest,
+      }),
+      this.prisma.vehicleSale.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          customer_id: customerId,
+          status: VehicleSaleStatus.DRAFT,
+        },
+        select: {
+          id: true,
+          vehicle: { select: { make: true, model: true, plate: true } },
+        },
+        ...newest,
+      }),
+    ]);
+    const items: BankCustomerOrderDto[] = [
+      ...salesOrders.map((order) => ({
+        id: order.id,
+        kind: 'SALES_ORDER' as const,
+        label: order.order_number,
+      })),
+      ...workshopOrders.map((order) => ({
+        id: order.id,
+        kind: 'WORKSHOP_ORDER' as const,
+        label: order.order_number,
+      })),
+      ...vehicleSales.map((sale) => ({
+        id: sale.id,
+        kind: 'VEHICLE_SALE' as const,
+        label: [sale.vehicle.make, sale.vehicle.model, sale.vehicle.plate]
+          .filter(Boolean)
+          .join(' '),
+      })),
+    ];
+    return { items };
+  }
+
+  async createAndAllocate(
+    id: string,
+    dto: BankDownPaymentDto,
+  ): Promise<BankTransactionActionDto> {
+    await this.assertOpenCredit(id, dto);
+    const downPayment = await this.downPayments.create({
+      salesOrderId: dto.salesOrderId,
+      workshopOrderId: dto.workshopOrderId,
+      vehicleSaleId: dto.vehicleSaleId,
+      amount: await this.transferAmount(id),
+    });
+    return this.allocations.confirm(id, {
+      expectedVersion: bankVersionOf(dto),
+      invoiceId: downPayment.invoiceId,
+    });
+  }
+
+  /** Checked before the invoice is issued, so a stale screen leaves no invoice behind. */
+  private async assertOpenCredit(id: string, dto: BankDownPaymentDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const transfer = await loadBankTransaction(this.prisma, tenantId, id);
+    assertBankVersion(transfer.version, bankVersionOf(dto));
+    const order = await this.orderSite(tenantId, dto, access.siteIds);
+    if (
+      transfer.status !== 'UNMATCHED' ||
+      transfer.currency !== 'EUR' ||
+      !isAllocatableCredit(transfer) ||
+      order?.legal_entity_id !== transfer.legal_entity_id ||
+      (await this.prisma.payment.count({
+        where: {
+          tenant_id: tenantId,
+          bank_transaction_id: id,
+          status: 'SETTLED',
+        },
+      }))
+    ) {
+      throw bankMatchConflict();
+    }
+  }
+
+  private async orderSite(
+    tenantId: string,
+    dto: BankDownPaymentDto,
+    siteIds: string[],
+  ) {
+    const select = { site: { select: { legal_entity_id: true } } };
+    let order: { site: { legal_entity_id: string } | null } | null = null;
+    if (dto.salesOrderId) {
+      order = await this.prisma.salesOrder.findFirst({
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          id: dto.salesOrderId,
+        },
+        select,
+      });
+    } else if (dto.workshopOrderId) {
+      order = await this.prisma.workshopOrder.findFirst({
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          id: dto.workshopOrderId,
+        },
+        select,
+      });
+    } else if (dto.vehicleSaleId) {
+      order = await this.prisma.vehicleSale.findFirst({
+        where: {
+          tenant_id: tenantId,
+          site_id: { in: siteIds },
+          id: dto.vehicleSaleId,
+        },
+        select,
+      });
+    }
+    return order?.site;
+  }
+
+  private async transferAmount(id: string): Promise<number> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const transfer = await loadBankTransaction(this.prisma, tenantId, id);
+    return transfer.amount.toNumber();
+  }
+}

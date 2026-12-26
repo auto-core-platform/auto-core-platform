@@ -32,7 +32,7 @@ import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { WarrantyBrandSettings } from "@/components/settings/warranty-brand-settings"
 import { EstimateOverrunSettings } from "@/components/settings/estimate-overrun-settings"
-import { WriteOffLimitSettings } from '@/components/settings/write-off-limit-settings'
+import { CustomerAdvanceDaysSetting, WriteOffLimitSettings } from '@/components/settings/write-off-limit-settings'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -391,6 +391,7 @@ export function FinanceSettingsTab({
                 <WarrantyBrandSettings canEdit={canEdit} />
                 {canEdit ? <EstimateOverrunSettings /> : null}
                 {canEdit ? <WriteOffLimitSettings /> : null}
+                {canEdit ? <CustomerAdvanceDaysSetting /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
                 {canEdit ? <CustomerPaymentDefaultSettings /> : null}

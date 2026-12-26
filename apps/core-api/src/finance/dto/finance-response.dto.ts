@@ -105,6 +105,11 @@ export class FinanceSettingsResponseDto {
   write_off_small_amount_limit!: string;
 
   @ApiProperty({
+    description: 'AUT-2925: days before open customer credit is due.',
+  })
+  customer_advance_due_days!: number;
+
+  @ApiProperty({
     type: String,
     description: 'AUT-2915: Skonto write-off limit in percent of the invoice.',
   })

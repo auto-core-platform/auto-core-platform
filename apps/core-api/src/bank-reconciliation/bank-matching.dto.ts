@@ -217,6 +217,95 @@ export class IgnoreBankTransactionDto extends BankTransactionVersionDto {
   @Matches(/\S/)
   @MaxLength(240)
   reason!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-2925: treat later transfers from the same IBAN and direction the same way.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  remember?: boolean;
+}
+
+export class FileBankCustomerCreditDto extends BankTransactionVersionDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  customerId!: string;
+}
+
+export class FileBankSupplierBonusDto extends BankTransactionVersionDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Untouched supplier credit notes that add up to the transfer.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  creditNoteIds!: string[];
+}
+
+export class BankDownPaymentDto extends BankTransactionVersionDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  salesOrderId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  vehicleSaleId?: string;
+}
+
+export class BankCustomerOrderDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: ['SALES_ORDER', 'WORKSHOP_ORDER', 'VEHICLE_SALE'] })
+  kind!: 'SALES_ORDER' | 'WORKSHOP_ORDER' | 'VEHICLE_SALE';
+
+  @ApiProperty()
+  label!: string;
+}
+
+export class BankCustomerOrdersDto {
+  @ApiProperty({ type: [BankCustomerOrderDto] })
+  items!: BankCustomerOrderDto[];
+}
+
+export class BankIgnoreRuleDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  counterpartyName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  ibanLast4!: string | null;
+
+  @ApiProperty()
+  isCredit!: boolean;
+
+  @ApiProperty()
+  reason!: string;
+}
+
+export class BankIgnoreRulesDto {
+  @ApiProperty({ type: [BankIgnoreRuleDto] })
+  items!: BankIgnoreRuleDto[];
+}
+
+export class UpdateBankIgnoreRuleDto {
+  @ApiProperty({ maxLength: 240 })
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(240)
+  reason!: string;
 }
 
 export const BANK_RETURN_REASONS = [

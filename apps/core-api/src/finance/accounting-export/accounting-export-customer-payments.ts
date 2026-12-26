@@ -189,6 +189,8 @@ export async function loadPaymentEvents(
       where: {
         tenant_id: tenantId,
         id: { in: [...new Set(entries.map((entry) => entry.paymentId))] },
+        // AUT-2925: the receipt of credit without an invoice is not booked, so its offset is not either.
+        customer_advance_id: null,
       },
       select: PAYMENT_SELECT,
     }),

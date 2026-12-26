@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { OpenCustomerAdvances } from '@/components/finance/open-customer-advances'
 import { OpenVehicleDeposits } from '@/components/finance/open-vehicle-deposits'
 import { ReceivablesExportButton } from '@/components/finance/receivables-export'
 import { ReceivablesFilterBar } from '@/components/finance/receivables-filter-bar'
@@ -105,6 +106,7 @@ export default function ReceivablesPage() {
         onBucketChange={(bucket) => setFilter({ ...filter, bucket })}
       />
       <OpenVehicleDeposits />
+      <OpenCustomerAdvances />
       <ReceivablesFilterBar filter={filter} onChange={setFilter} onSearchChange={setSearch} />
       <Tabs value={tab} onValueChange={(value) => setTab(value === 'customers' ? 'customers' : 'invoices')}>
         <TabsList>

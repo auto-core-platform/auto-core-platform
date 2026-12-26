@@ -99,6 +99,8 @@ export const bankReconciliationKeys = {
   matchOverviewAll: ['bank-reconciliation', 'match-overview'] as const,
   matchOverview: (scopeDigest: string | undefined, filters: BankTransactionFilters = NO_BANK_FILTERS) =>
     [...bankReconciliationKeys.matchOverviewAll, scopeDigest ?? 'default', filters] as const,
+  customerOrders: (customerId: string | undefined) => [...bankReconciliationKeys.all, 'customer-orders', customerId ?? 'none'] as const,
+  ignoreRules: () => [...bankReconciliationKeys.all, 'ignore-rules'] as const,
   importAccountsAll: () => [...bankReconciliationKeys.all, 'import-accounts'] as const,
   importHistoryAll: () => [...bankReconciliationKeys.all, 'import-history'] as const,
   importAccounts: (scopeDigest: string | undefined) =>
@@ -577,7 +579,7 @@ function useMoveToIgnoredOptions<Input extends { transactionId: string; expected
 }
 
 export function useIgnoreBankTransaction() {
-  const options = useMoveToIgnoredOptions<{ transactionId: string; expectedVersion: number; reason: string }>(
+  const options = useMoveToIgnoredOptions<{ transactionId: string; expectedVersion: number; reason: string; remember?: boolean }>(
     'ignore',
     'finance:bankReconciliation.toast.ignoreFailed',
   )

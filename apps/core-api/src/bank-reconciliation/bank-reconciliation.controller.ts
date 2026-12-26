@@ -11,6 +11,8 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  Delete,
+  Patch,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -19,6 +21,7 @@ import {
   ApiOkResponse,
   ApiProduces,
   ApiTags,
+  ApiNoContentResponse,
 } from '@nestjs/swagger';
 import {
   BankImportAccountsResponseDto,
@@ -58,8 +61,17 @@ import {
   FileBankLegacyItemDto,
   IgnoreBankTransactionDto,
   LinkBankPaymentDto,
+  BankCustomerOrdersDto,
+  BankDownPaymentDto,
+  BankIgnoreRulesDto,
+  FileBankCustomerCreditDto,
+  FileBankSupplierBonusDto,
+  UpdateBankIgnoreRuleDto,
   UndoBankTransactionDto,
 } from './bank-matching.dto.js';
+import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
+import { BankDownPaymentService } from './bank-down-payment.service.js';
+import { BankIgnoreRulesService } from './bank-ignore-rules.service.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
@@ -84,6 +96,8 @@ export class BankReconciliationController {
     private readonly exportService: BankExportService,
     private readonly followUp: BankFollowUpService,
     private readonly overview: BankMatchOverviewService,
+    private readonly downPayment: BankDownPaymentService,
+    private readonly ignoreRules: BankIgnoreRulesService,
   ) {}
 
   @Get('transactions/:id/suggestions')
@@ -161,6 +175,65 @@ export class BankReconciliationController {
   @ApiOkResponse({ type: BankTransactionActionDto })
   ignore(@Param('id') id: string, @Body() dto: IgnoreBankTransactionDto) {
     return this.allocations.ignore(id, dto);
+  }
+
+  @Post('transactions/:id/customer-credit')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  fileCustomerCredit(
+    @Param('id') id: string,
+    @Body() dto: FileBankCustomerCreditDto,
+  ) {
+    return this.allocations.fileCustomerCredit(id, dto);
+  }
+
+  @Post('transactions/:id/down-payment')
+  @HttpCode(HttpStatus.OK)
+  @DryRunRefused()
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  bookDownPayment(@Param('id') id: string, @Body() dto: BankDownPaymentDto) {
+    return this.downPayment.createAndAllocate(id, dto);
+  }
+
+  @Get('customers/:customerId/orders')
+  @ApiOkResponse({ type: BankCustomerOrdersDto })
+  listCustomerOrders(
+    @Param('customerId') customerId: string,
+  ): Promise<BankCustomerOrdersDto> {
+    return this.downPayment.customerOrders(customerId);
+  }
+
+  @Post('transactions/:id/supplier-bonus')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  fileSupplierBonus(
+    @Param('id') id: string,
+    @Body() dto: FileBankSupplierBonusDto,
+  ) {
+    return this.allocations.fileSupplierBonus(id, dto);
+  }
+
+  @Get('ignore-rules')
+  @ApiOkResponse({ type: BankIgnoreRulesDto })
+  listIgnoreRules(): Promise<BankIgnoreRulesDto> {
+    return this.ignoreRules.list();
+  }
+
+  @Patch('ignore-rules/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  updateIgnoreRule(
+    @Param('id') id: string,
+    @Body() dto: UpdateBankIgnoreRuleDto,
+  ): Promise<void> {
+    return this.ignoreRules.update(id, dto);
+  }
+
+  @Delete('ignore-rules/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse()
+  deleteIgnoreRule(@Param('id') id: string): Promise<void> {
+    return this.ignoreRules.remove(id);
   }
 
   @Post('transactions/:id/file-legacy')

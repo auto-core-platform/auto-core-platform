@@ -1436,6 +1436,34 @@
       "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
     },
     {
+      "operationId": "bankReconciliation.fileMoney",
+      "owningHook": "useFileBankMoney",
+      "sourceFile": "api/useBankCustomerMoney.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Filing money without an invoice books customer credit, a down payment invoice or a supplier bonus on the server under a version lock."
+    },
+    {
+      "operationId": "bankReconciliation.changeIgnoreRule",
+      "owningHook": "useChangeBankIgnoreRule",
+      "sourceFile": "api/useBankCustomerMoney.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "An ignore rule steers later imports; the list changes only once the server has stored it."
+    },
+    {
+      "operationId": "customerAdvance.payBack",
+      "owningHook": "usePayBackCustomerAdvance",
+      "sourceFile": "api/useCustomerAdvances.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Paying credit back is a money record that checks the fiscal lock and the open amount on the server."
+    },
+    {
+      "operationId": "customerAdvance.offset",
+      "owningHook": "useOffsetCustomerAdvance",
+      "sourceFile": "api/useCustomerAdvances.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Offsetting credit books a payment on the invoice; the server decides the open amounts."
+    },
+    {
       "operationId": "bankReconciliation.fileLegacy",
       "owningHook": "useFileBankLegacyItem",
       "sourceFile": "api/useBankReconciliation.ts",

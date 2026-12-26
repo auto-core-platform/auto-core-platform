@@ -324,6 +324,11 @@
       "title": "Payment of new customers",
       "label": "New customers pay",
       "info": "Existing customers stay as they are."
+    },
+    "customerAdvanceDays": {
+      "title": "Credit without invoice",
+      "label": "Task after days",
+      "info": "Older customer money without invoice is shown in open items as “Assign or pay back”."
     }
   },
   "revenueGroups": {

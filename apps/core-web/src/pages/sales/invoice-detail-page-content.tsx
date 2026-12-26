@@ -10,6 +10,7 @@ import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-
 import { CreditNoteRequestDialog } from '@/components/finance/credit-note-request-dialog'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import { InvoicePaymentsCard } from '@/components/finance/InvoicePaymentsCard'
+import { InvoiceAdvanceOffset } from '@/components/finance/invoice-advance-offset'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import type { SettlementResponse } from '@/api/useInvoiceSettlement'
@@ -213,6 +214,7 @@ function InvoiceSettlementSection({
             rksvMode={settlement?.rksvMode}
             siteTimezone={settlement?.siteTimezone}
           />
+          <InvoiceAdvanceOffset invoiceId={invoice.id} invoiceStatus={invoice.status} />
           <InvoicePaymentsCard
             settlement={settlement}
             invoiceId={invoice.id}
