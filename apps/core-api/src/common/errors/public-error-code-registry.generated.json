@@ -4035,6 +4035,18 @@
       "public": false,
       "params": []
     },
+    "PARTS_PRICING_CODE_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "PARTS_PRICING_REFERENCE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "PARTS_PRICING_RULE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PARTS_RETURN_LOCATION_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -4288,6 +4300,38 @@
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_ACCOUNT_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_COUNTRY_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_DETAILS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_LOAN_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_MILEAGE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_SELLER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_VIN_REQUIRED": {
       "public": true,
       "params": []
     },

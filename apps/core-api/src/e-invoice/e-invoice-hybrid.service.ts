@@ -144,6 +144,7 @@ export class EInvoiceHybridService {
       invoice.id,
       invoice.snapshot,
       tenantId,
+      { showDiscount: true },
     );
     const logoPng = await loadFrozenLogo(
       this.prisma,

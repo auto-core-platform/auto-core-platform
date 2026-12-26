@@ -8,6 +8,7 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
   order_number: true,
   odometer: true,
   customer: true,
+  bill_to_customer: { select: { show_parts_discount: true } },
   vehicle: {
     select: { make: true, model: true, year: true, vin: true, plate: true },
   },
@@ -26,6 +27,8 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
           quantity: true,
           unit_price: true,
           gross_unit_price: true,
+          line_discount_type: true,
+          line_discount_value: true,
           tax_rate: true,
           part_execution_status: true,
           fitment_notes: true,

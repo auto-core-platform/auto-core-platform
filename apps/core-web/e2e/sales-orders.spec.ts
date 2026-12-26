@@ -13,6 +13,9 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import { mockPartPrices } from './utils/mock-part-prices'
+
+test.beforeEach(({ page }) => mockPartPrices(page))
 
 // AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
 test.beforeEach(async ({ page }) => {
@@ -723,7 +726,7 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
     await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
     await page.getByRole('combobox').first().click()
     await page.getByRole('option', { name: /Ada Lovelace/i }).click()
-    const created = page.waitForResponse((res) => res.request().method() === 'POST')
+    const created = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes('/api/sales-orders'))
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OIL-1/ }).click()
     await created
@@ -799,7 +802,7 @@ test.describe('Sales order line validation (AUT-1616)', () => {
       await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
       await page.getByRole('combobox').first().click()
       await page.getByRole('option', { name: /Ada Lovelace/i }).click()
-      const created = page.waitForResponse((res) => res.request().method() === 'POST')
+      const created = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes('/api/sales-orders'))
       await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
       await page.getByRole('option', { name: /OIL-1/ }).click()
       await created
@@ -984,7 +987,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
     await page.getByRole('combobox').first().click()
     await page.getByRole('option', { name: /Ada Lovelace/i }).click()
-    const created = page.waitForResponse((res) => res.request().method() === 'POST')
+    const created = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes('/api/sales-orders'))
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OIL-1/ }).click()
     await created

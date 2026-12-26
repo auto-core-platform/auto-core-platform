@@ -1,3 +1,5 @@
+import { orderPartPriceColumns } from '../workshop/workshop-line-pricing.js';
+import { linePriceFields } from '../parts-pricing/parts-pricing.load.js';
 import { PICKERL_TEMPLATE_CODE } from '../workshop/workshop-pickerl.helpers.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
@@ -1042,7 +1044,7 @@ export class MechanicExecutionService {
             sku: { equals: itemNo, mode: 'insensitive' },
             superseded_by_id: null,
           },
-          select: { id: true, sku: true, name: true, retail_price: true },
+          select: { id: true, sku: true, name: true },
         })
       : null;
 
@@ -1067,7 +1069,18 @@ export class MechanicExecutionService {
           catalog_item_id: catalogItem?.id ?? null,
           // Mechanics never set or see prices (ADR-0014 §6.3): catalog lines take the catalog price,
           // free-text lines stay at zero until parts staff price them in the back office.
-          unit_price: catalogItem?.retail_price ?? new Prisma.Decimal(0),
+          ...(catalogItem
+            ? await orderPartPriceColumns(
+                tx,
+                {
+                  tenantId,
+                  siteId: task.workshop_order.site_id,
+                  orderId: task.workshop_order_id,
+                  taskId,
+                },
+                catalogItem.id,
+              )
+            : { unit_price: new Prisma.Decimal(0), ...linePriceFields() }),
         },
         select: {
           id: true,

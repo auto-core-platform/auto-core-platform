@@ -52,7 +52,22 @@ export function toPayablePayments(purchase: PayablePurchase) {
   }));
 }
 
-export function toPayableContract(purchase: PayablePurchase) {
+/** The open loan the seller declared: accounting settles it before paying out (AUT-4509). */
+export function toPayableLoan(purchase: PayablePurchase) {
+  const { loan_open: open, loan_bank: bank, loan_amount: amount } = purchase;
+  // A declared loan is shown even while bank or amount are still missing.
+  return open ? { bank, amount: amount?.toFixed(2) ?? null } : null;
+}
+
+export function toPayableContract(
+  purchase: Pick<
+    PayablePurchase,
+    | 'contract_filename'
+    | 'contract_content_type'
+    | 'contract_size_bytes'
+    | 'contract_uploaded_at'
+  >,
+) {
   const {
     contract_filename: filename,
     contract_content_type: contentType,

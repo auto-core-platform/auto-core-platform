@@ -95,6 +95,7 @@ function toCreated(
       type: line.type,
       item_no: line.item_no,
       quantity: payload.quantity,
+      price_source: 'MANUAL',
       unit_price: payload.unit_price,
       issued_before_cutover: payload.issued,
     },

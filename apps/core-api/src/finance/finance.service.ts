@@ -100,6 +100,8 @@ export type GetRevenueReportParams = {
   enforce_report_role?: boolean;
   /** Adds the per-document amounts behind the totals (AUT-4415). */
   include_documents?: boolean;
+  /** Adds the net per invoice line to every document (AUT-4519 gross profit). */
+  include_lines?: boolean;
 };
 
 /** A lock date must lie strictly before today (site time zone); it cannot be undone. */
@@ -834,6 +836,7 @@ export class FinanceService {
       range,
       subtractCreditNotes,
       includeDocuments: params.include_documents,
+      includeLines: params.include_lines,
     });
     if (!params.compare_previous) {
       return core;
@@ -962,6 +965,7 @@ export class FinanceService {
     to: string;
     subtractCreditNotes: boolean;
     includeDocuments?: boolean;
+    includeLines?: boolean;
     range: {
       start: Date;
       end: Date;
@@ -997,6 +1001,7 @@ export class FinanceService {
       creditNotes,
       groupNames: new Map(groups.map((group) => [group.id, group.name])),
       includeDocuments: input.includeDocuments,
+      includeLines: input.includeLines,
     });
   }
 
@@ -1071,7 +1076,7 @@ export class FinanceService {
         select: {
           snapshot: true,
           original_invoice_item: {
-            select: { revenue_group_id: true },
+            select: { id: true, revenue_group_id: true },
           },
         },
       },

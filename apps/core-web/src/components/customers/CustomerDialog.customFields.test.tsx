@@ -8,6 +8,7 @@ import * as customersApi from '@/api/customers'
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/customers')
+vi.mock('@/api/parts-pricing', () => ({ usePartsPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/labor', () => ({ useLaborPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { activeRole: 'OWNER', customFieldsEnabled: true } }),

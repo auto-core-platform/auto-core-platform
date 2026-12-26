@@ -20,6 +20,7 @@ import {
 } from '../../common/utils/status-transition.js';
 import type { CreateSalesOrderItemDto } from '../sales-order/dto/create-sales-order.dto.js';
 import type { UpdateSalesOrderItemDto } from '../sales-order/dto/update-sales-order.dto.js';
+import type { LinePriceFields } from '../../parts-pricing/parts-pricing.load.js';
 import {
   assertCatalogItemsBelongToTenant,
   type TenantScopedPrisma,
@@ -60,6 +61,8 @@ export type SalesOrderItemCreateData = {
   /** Net of the line discount. */
   total: Prisma.Decimal;
   position?: number;
+  /** AUT-4354: why the line got its price; absent = keep the stored reason. */
+  reason?: LinePriceFields;
 };
 
 export function assertSalesOrderStatusTransition(
@@ -256,6 +259,7 @@ export function formatSalesOrderItem(
     tax_rate: resolveSalesOrderTaxRate(item.tax_rate, taxPolicy, storedRate),
     ...discount,
     total,
+    ...('reason' in item ? { reason: item.reason as LinePriceFields } : {}),
   };
 }
 
@@ -378,6 +382,7 @@ async function updateReconciledLines(
             tax_rate: item.tax_rate,
             line_discount_type: item.line_discount_type,
             line_discount_value: item.line_discount_value,
+            ...item.reason,
             total: item.total,
             position: item.position,
           },
@@ -487,6 +492,7 @@ export async function reconcileSalesOrderItems(
         tax_rate: item.tax_rate,
         line_discount_type: item.line_discount_type,
         line_discount_value: item.line_discount_value,
+        ...item.reason,
         total: item.total,
         position: item.position,
         sales_order_id: params.salesOrderId,

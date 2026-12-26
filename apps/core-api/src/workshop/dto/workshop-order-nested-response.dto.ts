@@ -5,6 +5,7 @@ import {
   CustomerType,
   InvoiceStatus,
   LaborStandardTimeSource,
+  PriceSource,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -204,6 +205,31 @@ export class WorkshopTaskLineItemResponseDto {
 
   @ApiProperty()
   unitPrice!: number;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'Line discount in percent (AUT-4354); absent without one.',
+  })
+  lineDiscountPercent?: number;
+
+  @ApiProperty({ enum: PriceSource, enumName: 'PriceSource', required: false })
+  priceSource?: PriceSource;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Code of the parts price group that set the price.',
+  })
+  priceGroupCode?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description: 'Name of the rule that set the price; absent without one.',
+  })
+  priceRuleName?: string;
 
   @ApiProperty({
     type: Boolean,

@@ -3,7 +3,10 @@ import { InvoiceStatus } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 import { INVOICE_BRANDED_TEMPLATE_VERSION } from './invoice-snapshot-v2.js';
-import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
+import {
+  toRenderableInvoiceSnapshot,
+  type InvoiceRenderOptions,
+} from './invoice-snapshot-render.adapter.js';
 import { isInvoiceSnapshot } from './invoice-snapshot.validation.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 
@@ -19,6 +22,7 @@ export async function resolveInvoiceSnapshot(
   invoiceId: string,
   existingSnapshot: unknown,
   tenantId: string,
+  options?: InvoiceRenderOptions,
 ): Promise<InvoiceSnapshot> {
   if (
     isRecord(existingSnapshot) &&
@@ -53,6 +57,7 @@ export async function resolveInvoiceSnapshot(
     existingSnapshot,
     invoice.invoice_number,
     invoice.id,
+    options,
   );
   if (v2Renderable) {
     return v2Renderable;

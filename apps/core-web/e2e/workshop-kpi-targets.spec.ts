@@ -79,6 +79,7 @@ async function mockLaborSettingsApi(page: Page) {
   await json(page, '/api/inventory/locations/tree', [])
   await json(page, '/api/labor/packages', { items: [], nextCursor: null })
   await json(page, '/api/labor/price-groups', { data: [] })
+  await json(page, '/api/parts-price-groups', [])
   await json(page, '/api/labor/categories', { data: [], meta: { total: 0, topLevelCount: 0, childCount: 0 } })
   await json(page, '/api/labor/operations', { data: [], meta: { total: 0, page: 1, limit: 25, totalPages: 1 } })
 }

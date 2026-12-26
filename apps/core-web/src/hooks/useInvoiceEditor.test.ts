@@ -104,3 +104,33 @@ describe('useInvoiceEditor price agreed incl. VAT (AUT-3985)', () => {
         expect(result.current.totals.total).toBeCloseTo(total, 2)
     })
 })
+
+describe('useInvoiceEditor typed price (AUT-4354)', () => {
+  const priced = (price_source: 'GROUP_RULE' | 'MANUAL') => {
+    const hook = validEditor()
+    act(() => hook.result.current.updateItem(0, { unit_price: 50, price_source, line_discount_type: 'PERCENTAGE', line_discount_value: 10 }))
+    act(() => hook.result.current.updateItem(0, { unit_price: 40 }))
+    return hook.result.current.items[0]
+  }
+
+  it('replaces the price group together with its discount', () => {
+    expect(priced('GROUP_RULE')).toMatchObject({ price_source: 'MANUAL', line_discount_value: null })
+  })
+
+  // Each step is one keystroke of the price field, as its parsed value (AUT-4354).
+  it.each([
+    ['50,00 → 50,50', [50, 50, 50.5, 50.5], 50.5, null, 'MANUAL'],
+    ['"50" typed over 50,00', [5, 50], 45, 10, 'GROUP_RULE'],
+  ])('shows what the server stores after %s', (_typed, keystrokes, total, discount, source) => {
+    const hook = validEditor()
+    act(() => hook.result.current.updateItem(0, { unit_price: 50, price_source: 'GROUP_RULE', line_discount_type: 'PERCENTAGE', line_discount_value: 10 }))
+    for (const unit_price of keystrokes) act(() => hook.result.current.updateItem(0, { unit_price }))
+
+    expect(hook.result.current.totals.subtotal).toBeCloseTo(total)
+    expect(hook.result.current.items[0]).toMatchObject({ line_discount_value: discount, price_source: source })
+  })
+
+  it('keeps a discount on a line that was manual already', () => {
+    expect(priced('MANUAL')).toMatchObject({ unit_price: 40, line_discount_value: 10 })
+  })
+})

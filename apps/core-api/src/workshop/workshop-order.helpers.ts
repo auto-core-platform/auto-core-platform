@@ -29,6 +29,7 @@ import {
   WORKSHOP_ORDER_ALREADY_INVOICED_MESSAGE,
   workshopOrderAlreadyInvoiced,
 } from '../common/errors/invoice-state-errors.js';
+import { linePriceResponseFields } from './workshop-line-pricing.js';
 
 export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
   include: {
@@ -261,13 +262,14 @@ function belowCostField(
   line: LineWithCatalogItem & {
     unit_price: Prisma.Decimal | number;
     cost_price_est?: Prisma.Decimal | null;
+    line_discount_value?: Prisma.Decimal | number | null;
   },
 ) {
   const cost = line.catalog_item?.cost_price ?? line.cost_price_est;
   const price = new Prisma.Decimal(line.unit_price);
-  return cost != null && price.gt(0) && price.lt(cost)
-    ? { belowCost: true }
-    : {};
+  // The line discount (percent, AUT-4354) counts: what is billed is compared with the cost.
+  const net = price.mul(100 - Number(line.line_discount_value ?? 0)).div(100);
+  return cost != null && price.gt(0) && net.lt(cost) ? { belowCost: true } : {};
 }
 
 /** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
@@ -403,6 +405,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),
             ...lineTaxResponseFields(line),
+            ...linePriceResponseFields(line),
             catalogItemId: line.catalog_item_id,
             ...(line.standard_fee_auto ? { standardFeeAuto: true } : {}),
             ...(line.standard_fee_id

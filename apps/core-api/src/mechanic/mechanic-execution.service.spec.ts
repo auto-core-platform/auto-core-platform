@@ -1,3 +1,4 @@
+import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
@@ -64,7 +65,12 @@ describe('MechanicExecutionService', () => {
     (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue({
       status: 'INTAKE',
       site_id: 'site-1',
+      tasks: [],
     });
+    (mockPrisma.catalogItem.findMany as jest.Mock).mockImplementation(
+      (args?: { where?: { id?: { in?: string[] } } }) =>
+        Promise.resolve(pricedCatalogRows(args?.where, '12.50')),
+    );
     // Clocked in by default (AUT-1492); the attendance tests below override it.
     (mockPrisma.attendanceEvent.findFirst as jest.Mock).mockResolvedValue({
       type: 'CLOCK_IN',

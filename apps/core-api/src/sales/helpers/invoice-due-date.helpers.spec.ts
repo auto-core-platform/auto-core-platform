@@ -22,7 +22,11 @@ describe('resolveDueDateUpdate', () => {
   });
 
   it.each([
-    ['before the invoice date', '2026-12-13', 'INVOICE_DUE_BEFORE_INVOICE_DATE'],
+    [
+      'before the invoice date',
+      '2026-12-13',
+      'INVOICE_DUE_BEFORE_INVOICE_DATE',
+    ],
     ['not a calendar date', '2026-02-30', 'INVOICE_DUE_DATE_INVALID'],
   ])('rejects a due date %s with its own code', (_label, input, code) => {
     expect(() => resolveDueDateUpdate(input, invoiceDate)).toThrow(
