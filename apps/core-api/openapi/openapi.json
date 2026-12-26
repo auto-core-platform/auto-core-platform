@@ -48435,6 +48435,10 @@
               "NEW"
             ],
             "description": "Customer price when nothing was approved and the new part costs more."
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens the complaint for replaced goods that are billed but not delivered (AUT-4594)."
           }
         },
         "required": [

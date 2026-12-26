@@ -19,6 +19,7 @@ import {
   lockWorkshopTaskLineItems,
   lockWorkshopTasks,
 } from './purchase-lock.helpers.js';
+import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
 import { purchaseOrderNotFound } from './purchase-order-not-found.js';
 import { recordPurchaseOrderAudit } from './purchase-order-audit.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
@@ -68,6 +69,27 @@ type ReplacedLine = { item: OrderItem; units: Decimal; sku: string };
 
 const openQuantity = (item: OrderItem) =>
   Decimal.max(item.quantity.sub(item.quantity_received), 0);
+
+/** AUT-4594: a replaced part never comes under its old number, so billed, missing goods need the complaint. */
+async function complainAboutReplacedGoods(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  lines: ReplacedLine[],
+  dto: CreateReplacementDto,
+): Promise<void> {
+  await complainAboutCancelledGoods(
+    tx,
+    tenantId,
+    lines.map(({ item, units }) => ({
+      itemId: item.id,
+      stillExpected: Decimal.max(
+        item.quantity.sub(units).sub(item.quantity_received),
+        0,
+      ),
+    })),
+    dto.complaintForBilledGoods === true,
+  );
+}
 
 function changed(): ConflictException {
   return new ConflictException({
@@ -139,6 +161,7 @@ export class PurchaseReplacementService {
       );
       assertOpen(order);
       const lines = replacedLines(order, dto);
+      await complainAboutReplacedGoods(tx, scope.tenantId, lines, dto);
       const snapshot = emptySnapshot();
       const parts = await this.createNewLines(
         tx,

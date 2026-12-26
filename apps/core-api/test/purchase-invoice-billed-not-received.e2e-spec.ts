@@ -270,6 +270,42 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     expect(await unbilled(itemId)).toBeUndefined();
   });
 
+  it('WHEN a billed, missing part is replaced by the supplier THEN a complaint must be chosen', async () => {
+    const { orderId, itemId } = await orderTenFilters();
+    await receive(orderId, itemId, 6);
+    const billId = await draftBill(itemId, 10);
+    await post(billId, {
+      differences: [
+        { purchaseOrderItemId: itemId, shortageChoice: 'GOODS_FOLLOW' },
+      ],
+    }).expect(200);
+    const replace = (body: object = {}) =>
+      auth(api().post(`/api/purchase-orders/${orderId}/replacements`)).send({
+        source: 'SUPPLIER_CONFIRMATION',
+        oldLines: [{ itemId, quantity: 4, expectedReplaced: 0 }],
+        newParts: [
+          {
+            sku: `REPL-4594-${Date.now()}`,
+            name: 'Replacement filter',
+            quantity: 4,
+            unitCost: 10,
+            salesPrice: 20,
+          },
+        ],
+        ...body,
+      });
+
+    const refused = await replace().expect(409);
+    expect(refused.body.code).toBe('PURCHASE_ORDER_BILLED_NOT_RECEIVED');
+
+    await replace({ complaintForBilledGoods: true }).expect(201);
+
+    const bill = await readBill(billId);
+    expect(bill.expected_credit_open).toBe('48.00');
+    expect(bill.lines[0].missing_quantity).toBe('0');
+    expect(await unbilled(itemId)).toBeUndefined();
+  });
+
   it('WHEN the order with billed, missing goods is cancelled THEN a complaint must be chosen', async () => {
     const { orderId, itemId } = await orderTenFilters();
     await receive(orderId, itemId, 6);

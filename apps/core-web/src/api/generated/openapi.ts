@@ -15619,6 +15619,8 @@ export interface components {
              * @enum {string}
              */
             priceDecision?: "KEEP" | "NEW";
+            /** @description Opens the complaint for replaced goods that are billed but not delivered (AUT-4594). */
+            complaintForBilledGoods?: boolean;
         };
         /** @enum {string} */
         PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
