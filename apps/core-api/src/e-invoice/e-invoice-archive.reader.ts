@@ -157,7 +157,7 @@ export class EInvoiceArchiveReader {
     });
   }
 
-  async require(parent: EInvoiceParent): Promise<OwnedEInvoice> {
+  async requireDocument(parent: EInvoiceParent): Promise<OwnedEInvoice> {
     const document = await this.find(parent);
     if (!document) throw new NotFoundException('E-invoice not found');
     return document;
@@ -167,7 +167,11 @@ export class EInvoiceArchiveReader {
     parent: EInvoiceParent,
     kind: EInvoiceArtifactKind,
   ): Promise<EInvoiceFile> {
-    return readArchivedArtifact(this.storage, await this.require(parent), kind);
+    return readArchivedArtifact(
+      this.storage,
+      await this.requireDocument(parent),
+      kind,
+    );
   }
 
   /**

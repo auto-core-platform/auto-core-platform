@@ -417,7 +417,11 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
     expect(mail.sent).toHaveLength(2);
     expect(
       await suite.prisma.auditLog.count({
-        where: { entity_id: doc.document.id },
+        where: {
+          entity_type: 'Invoice',
+          entity_id: doc.document.invoice_id!,
+          after: { path: ['event'], equals: 'E_INVOICE_DELIVERY_REQUESTED' },
+        },
       }),
     ).toBe(2);
   }, 180_000);

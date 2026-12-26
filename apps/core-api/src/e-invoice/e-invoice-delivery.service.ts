@@ -112,7 +112,7 @@ export class EInvoiceDeliveryService {
         message: 'Send the Idempotency-Key header.',
       });
     }
-    const document = await this.archive.require(parent);
+    const document = await this.archive.requireDocument(parent);
     const sha256 = createHash('sha256')
       .update(`${E_INVOICE_EMAIL_CHANNEL}:${recipientCustomerId}`)
       .digest('hex');
@@ -187,8 +187,9 @@ export class EInvoiceDeliveryService {
         });
         await this.audit.recordTenantMutation(
           {
-            entityType: 'EInvoiceDocument',
-            entityId: document.id,
+            // On the document itself, so the send shows in its change history.
+            entityType: document.invoice_id ? 'Invoice' : 'CreditNote',
+            entityId: (document.invoice_id ?? document.credit_note_id)!,
             action: AuditLogAction.UPDATE,
             after: { event: 'E_INVOICE_DELIVERY_REQUESTED', delivery_id: id },
           },
