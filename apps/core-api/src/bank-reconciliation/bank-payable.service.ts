@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { NOT_REVERSED_WHERE } from '../purchase/purchase-invoice-payment.helpers.js';
+import { assertBillPeriodOpen } from '../purchase/purchase-invoice-period.js';
 import {
   bankAllocationExceedsBalance,
   bankForeignCurrency,
@@ -596,6 +597,13 @@ export class BankPayableService {
     plan: { amount: Prisma.Decimal; discount: Prisma.Decimal },
   ): Promise<string> {
     const { tx, transfer, access } = context;
+    // AUT-4614: the lock date of the bill's company, like a payment recorded by hand.
+    await assertBillPeriodOpen(
+      tx,
+      access.tenantId,
+      invoice.id,
+      transfer.booking_date,
+    );
     const created = await tx.purchaseInvoicePayment.create({
       data: {
         tenant_id: access.tenantId,

@@ -18,6 +18,7 @@ export const vehiclePayableKeys = {
     all: ROOT,
     list: (params: { status: 'open' | 'all'; page: number }) => [...ROOT, 'list', params] as const,
     detail: (id: string) => [...ROOT, 'detail', id] as const,
+    missingBills: (page: number) => [...ROOT, 'missing-bills', page] as const,
 }
 
 export function useVehiclePayables(params: { status: 'open' | 'all'; page: number }) {

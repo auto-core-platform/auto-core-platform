@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { PartsShortage } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { PartCancellationsCard } from '@/features/part-cancellations/PartCancellationsCard'
 import { CounterDemandSection, CounterPickupSection } from '@/features/counter-parts/CounterDemandSections'
 import type { AlreadyOrderedLine } from './already-ordered'
 import { AlreadyOrderedNotice } from './AlreadyOrderedNotice'
@@ -156,6 +157,7 @@ export default function PartsShortageQueue() {
         title={t('shortages.title')}
       />
       <AlreadyOrderedNotice lines={alreadyOrdered} />
+      <PartCancellationsCard />
       <CounterPickupSection />
       <CounterDemandSection />
       <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} onOrderReady={register} onAlreadyOrdered={setAlreadyOrdered} />

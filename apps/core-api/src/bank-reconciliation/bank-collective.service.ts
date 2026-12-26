@@ -12,6 +12,7 @@ import {
   openAmount,
   skontoViolatesTerms,
 } from '../purchase/purchase-invoice-payment.helpers.js';
+import { assertBillPeriodOpen } from '../purchase/purchase-invoice-period.js';
 import {
   assertSkontoOverride,
   auditSkontoOverride,
@@ -218,6 +219,15 @@ export class BankCollectiveService {
       restReason,
     });
     await this.checkDiscounts(context, dto, bills, canOverrideSkonto);
+    // AUT-4614: the lock date of each bill's company, like the single-bill debit.
+    for (const { row } of bills) {
+      await assertBillPeriodOpen(
+        context.tx,
+        context.access.tenantId,
+        row.id,
+        context.transfer.booking_date,
+      );
+    }
     const rows = await this.write(context, plan);
     for (const credit of credits) {
       await context.tx.vendorCreditNote.updateMany({

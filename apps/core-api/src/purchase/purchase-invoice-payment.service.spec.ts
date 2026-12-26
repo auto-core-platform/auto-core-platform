@@ -29,6 +29,12 @@ describe('PurchaseInvoicePaymentService', () => {
         findFirst: jest.fn(),
         findFirstOrThrow: jest.fn().mockResolvedValue(invoice()),
       },
+      // Lock date check (AUT-4614): open unless a test sets a lock date.
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+      purchaseInvoiceLine: { findMany: jest.fn().mockResolvedValue([]) },
+      legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
+      legalEntityFinanceSettings: { findFirst: jest.fn() },
       purchaseInvoicePayment: {
         create: jest.fn(),
         findFirst: jest.fn(),
@@ -303,11 +309,15 @@ describe('PurchaseInvoicePaymentService', () => {
 
       await expect(
         service.record('t-1', 'u-1', 'inv-1', {}, false, NOW),
-      ).rejects.toMatchObject({ response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' } });
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_PAYMENT_AMOUNT_INVALID' },
+      });
       expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
       expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledTimes(1); // only the touch-lock, never PAID
       expect(prisma.purchaseInvoice.updateMany).not.toHaveBeenCalledWith(
-        expect.objectContaining({ data: { status: PurchaseInvoiceStatus.PAID } }),
+        expect.objectContaining({
+          data: { status: PurchaseInvoiceStatus.PAID },
+        }),
       );
     });
 
@@ -424,10 +434,19 @@ describe('PurchaseInvoicePaymentService', () => {
     it('cancels with reason and reopens a PAID bill', async () => {
       prisma.purchaseInvoicePayment.findFirst.mockResolvedValue({
         id: 'p-1',
+        paid_at: new Date('2026-12-02T00:00:00.000Z'),
         cancelled_at: null,
       });
 
-      await service.cancel('t-1', 'u-1', 'inv-1', 'p-1', ' Fehlbuchung ', NOW);
+      await service.cancel(
+        't-1',
+        'u-1',
+        'inv-1',
+        'p-1',
+        ' Fehlbuchung ',
+        undefined,
+        NOW,
+      );
 
       expect(prisma.purchaseInvoicePayment.updateMany).toHaveBeenCalledWith({
         where: { id: 'p-1', tenant_id: 't-1', cancelled_at: null },
@@ -455,7 +474,7 @@ describe('PurchaseInvoicePaymentService', () => {
       prisma.purchaseInvoicePayment.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.cancel('t-1', 'u-1', 'inv-1', 'p-9', 'x', NOW),
+        service.cancel('t-1', 'u-1', 'inv-1', 'p-9', 'x', undefined, NOW),
       ).rejects.toThrow(NotFoundException);
       expect(prisma.purchaseInvoicePayment.findFirst).toHaveBeenCalledWith({
         where: { id: 'p-9', purchase_invoice_id: 'inv-1', tenant_id: 't-1' },
@@ -466,7 +485,7 @@ describe('PurchaseInvoicePaymentService', () => {
       'rejects a blank reason %j and keeps the payment active',
       async (reason) => {
         await expect(
-          service.cancel('t-1', 'u-1', 'inv-1', 'p-1', reason, NOW),
+          service.cancel('t-1', 'u-1', 'inv-1', 'p-1', reason, undefined, NOW),
         ).rejects.toMatchObject({
           response: { code: 'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED' },
         });
@@ -481,8 +500,106 @@ describe('PurchaseInvoicePaymentService', () => {
       });
 
       await expect(
-        service.cancel('t-1', 'u-1', 'inv-1', 'p-1', 'x', NOW),
+        service.cancel('t-1', 'u-1', 'inv-1', 'p-1', 'x', undefined, NOW),
       ).rejects.toThrow(BadRequestException);
     });
+  });
+
+  describe('lock date (AUT-4614)', () => {
+    // January is locked, today is 10 February.
+    const TODAY = new Date('2027-02-10T09:00:00.000Z');
+    const january = {
+      ...invoice(),
+      invoice_date: new Date('2027-01-05T00:00:00.000Z'),
+      skonto_percent: null,
+      skonto_deadline: null,
+    };
+    const locked = {
+      status: 422,
+      response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2027-01-31' },
+    };
+
+    beforeEach(() => {
+      prisma.financeSettings.findFirst.mockResolvedValue({
+        lock_date: new Date('2027-01-31T00:00:00.000Z'),
+      });
+      prisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue(january);
+      prisma.purchaseInvoicePayment.findFirst.mockResolvedValue({
+        id: 'p-1',
+        paid_at: new Date('2027-01-20T00:00:00.000Z'),
+        cancelled_at: null,
+      });
+    });
+
+    const pay = (paidAt: string | undefined, now = TODAY) =>
+      service.record('t-1', 'u-1', 'inv-1', { amount: 10, paidAt }, false, now);
+    const cancel = (cancelledOn?: string) =>
+      service.cancel('t-1', 'u-1', 'inv-1', 'p-1', 'x', cancelledOn, TODAY);
+    const storedCancelledAt = () =>
+      prisma.purchaseInvoicePayment.updateMany.mock.calls[0][0].data
+        .cancelled_at;
+
+    it.each(['2027-01-30', '2027-01-31'])(
+      'refuses a payment dated %s',
+      async (paidAt) => {
+        await expect(pay(paidAt)).rejects.toMatchObject(locked);
+        expect(prisma.purchaseInvoicePayment.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('accepts the day after the lock day', async () => {
+      await pay('2027-02-01');
+      expect(prisma.purchaseInvoicePayment.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('dates a payment without a day by the company time zone, not UTC', async () => {
+      // 1 February 00:30 in Vienna, still 31 January in UTC.
+      await pay(undefined, new Date('2027-01-31T23:30:00.000Z'));
+      const data = prisma.purchaseInvoicePayment.create.mock.calls[0][0].data;
+      expect(data.paid_at.toISOString()).toBe('2027-02-01T00:00:00.000Z');
+    });
+
+    it('checks the lock date of the company of the bill', async () => {
+      prisma.purchaseInvoice.findFirst.mockResolvedValue({
+        legal_entity_id: 'le-2',
+      });
+      prisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: null,
+      });
+      await pay('2027-01-30');
+      expect(prisma.legalEntityFinanceSettings.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 't-1', legal_entity_id: 'le-2' },
+        }),
+      );
+      expect(prisma.purchaseInvoicePayment.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels a January payment today and dates it today', async () => {
+      await cancel();
+      expect(storedCancelledAt()).toBe(TODAY);
+    });
+
+    it('stores a chosen open day on that day', async () => {
+      await cancel('2027-02-03');
+      expect(storedCancelledAt().toISOString()).toBe(
+        '2027-02-03T12:00:00.000Z',
+      );
+    });
+
+    it('refuses a cancellation dated into the locked month', async () => {
+      await expect(cancel('2027-01-31')).rejects.toMatchObject(locked);
+      expect(prisma.purchaseInvoicePayment.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each(['2027-02-11', '2027-01-19', '2027-02-30', 'abc', ''])(
+      'rejects the cancellation day %j',
+      async (day) => {
+        await expect(cancel(day)).rejects.toMatchObject({
+          response: { code: 'PURCHASE_PAYMENT_CANCEL_DATE_INVALID' },
+        });
+        expect(prisma.purchaseInvoicePayment.updateMany).not.toHaveBeenCalled();
+      },
+    );
   });
 });

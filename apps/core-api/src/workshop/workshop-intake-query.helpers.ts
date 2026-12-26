@@ -48,6 +48,8 @@ import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
+import { hasExpiredApproval } from '../warranty-claim/warranty-approval.rules.js';
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
@@ -76,6 +78,16 @@ export const ORDER_LIST_INCLUDE = {
   // AUT-4022: check-in and estimate dates carry the reason an order hangs on.
   check_in: WORKSHOP_ORDER_BLOCKER_SELECT.check_in,
   estimates: WORKSHOP_ORDER_BLOCKER_SELECT.estimates,
+  // AUT-4582: an expired manufacturer approval shows in the list.
+  warranty_approval_requests: {
+    select: {
+      id: true,
+      status: true,
+      previous_request_id: true,
+      valid_until: true,
+      claims: { select: { id: true } },
+    },
+  },
 } as const;
 
 export function mapWorkshopOrderListRow(
@@ -83,11 +95,23 @@ export function mapWorkshopOrderListRow(
     estimates?: Parameters<typeof orderEstimateState>[0]['estimates'];
     mechanic?: { name: string } | null;
     check_in?: WorkshopOrderBlockerInput['check_in'];
+    warranty_approval_requests?: Parameters<typeof hasExpiredApproval>[1];
   },
 ) {
-  const { estimates, mechanic, check_in: _checkIn, ...rest } = order;
+  const {
+    estimates,
+    mechanic,
+    check_in: _checkIn,
+    warranty_approval_requests: approvals,
+    ...rest
+  } = order;
   return {
     ...normalizeWorkshopOrder(rest),
+    warrantyApprovalExpired: hasExpiredApproval(
+      order.status,
+      approvals ?? [],
+      toViennaDayString(new Date()),
+    ),
     mechanic_name: mechanic?.name ?? null,
     estimateState: orderEstimateState({ estimates }),
     // List rows only: the detail read does not load the check-in.

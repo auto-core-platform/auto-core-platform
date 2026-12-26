@@ -16,6 +16,8 @@ vi.mock("@/api/warranty-claims", () => ({
   useWarrantyClaim: vi.fn(),
   useCreateWarrantyClaim: vi.fn(),
 }));
+// The approval requests above the claims have their own tests (ApprovalsSection.test.tsx).
+vi.mock("@/features/workshop/warranty-approvals/ApprovalsSection", () => ({ ApprovalsSection: () => null }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
 }));

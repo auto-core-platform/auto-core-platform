@@ -2,6 +2,16 @@ import type { TFunction } from 'i18next'
 
 import { ENTITY_ACTION_IDS } from '../entity-action'
 import { createPurchaseBillFormActions, createPurchaseBillRemoveLineAction } from '../page-control-actions'
+import {
+  createPartCancellationConfirmedAction,
+  createPartCancellationDoneAction,
+  createPartCancellationDropDraftAction,
+  createPartCancellationKeepAction,
+  createPartCancellationReassignAction,
+  createPartCancellationRefusedAction,
+  createPartCancellationRequestAction,
+  createPartCancellationReturnAction,
+} from '../part-cancellation-actions'
 import { createPurchaseBillQuickCostActions } from '../purchase-bill-actions'
 import { createPurchaseInvoiceCancelActions } from '../purchase-invoice-cancel-actions'
 import { createPurchaseInvoiceDeleteDraftAction } from '../purchase-invoice-delete-actions'
@@ -20,6 +30,14 @@ import { createVendorCreditNoteActions } from '../vendor-credit-note-actions'
 const t = ((key: string) => key) as TFunction<'finance'>
 
 export const registeredPurchasingActions = () => [
+  createPartCancellationRequestAction(t),
+  createPartCancellationDropDraftAction(t),
+  createPartCancellationKeepAction(t),
+  createPartCancellationReturnAction(t),
+  createPartCancellationReassignAction(t),
+  createPartCancellationConfirmedAction(t),
+  createPartCancellationRefusedAction(t),
+  createPartCancellationDoneAction(t),
   ...Object.values(createPurchaseBillFormActions(t)),
   ...createPurchaseBillQuickCostActions(t),
   createPurchaseBillRemoveLineAction(t),

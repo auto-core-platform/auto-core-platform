@@ -146,3 +146,27 @@ describe('CancelOrderDialog (AUT-3124)', () => {
     expect(confirm).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
   })
 })
+
+describe('CancelOrderDialog parts on order (AUT-4593)', () => {
+  const part = {
+    purchaseOrderItemId: 'item-1',
+    workshopLineItemId: 'line-1',
+    salesOrderItemId: null,
+    partName: 'Bremsbeläge',
+    sku: 'BP-1',
+    vendorName: 'Stahlgruber',
+    state: 'ORDERED' as const,
+    expectedDate: null,
+    quantity: '1',
+    unit: 'pcs',
+  }
+
+  it('lists the part with its supplier and takes the wish', () => {
+    const onWishChange = vi.fn()
+    render(<CancelOrderDialog open isCancelling={false} onClose={vi.fn()} onConfirm={vi.fn()} onOrder={{ parts: [part], wish: 'CANCEL', onWishChange }} />)
+
+    expect(screen.getByTestId('on-order-parts')).toHaveTextContent('Stahlgruber')
+    fireEvent.click(screen.getByRole('radio', { name: 'partCancellation.wish.ANY' }))
+    expect(onWishChange).toHaveBeenCalledWith('ANY')
+  })
+})
