@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { type LeaveRequest, useCancelLeave, useHrMe, useMyLeave } from '@/api/hr'
 import { leaveCancelDescription, leaveCancelTitle } from '@/features/actions/hr-actions'
 import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
+import { LeaveReminderAlert } from '@/components/hr/LeaveReminderAlert'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
@@ -243,6 +244,8 @@ function MechanicLeaveContent() {
           </Button>
         </div>
       </div>
+
+      <LeaveReminderAlert leave={myLeave.data} />
 
       {leave.isLoading ? (
         <PageLoader />

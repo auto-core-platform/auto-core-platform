@@ -1,3 +1,4 @@
+import { MyLeaveReminderDto } from './hr-leave-year-end.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   EmployeeRole,
@@ -419,6 +420,8 @@ export class MyLeaveResponseDto {
 
   @ApiProperty({ type: [LeaveRequestResponseDto] })
   bookings!: LeaveRequestResponseDto[];
+  @ApiPropertyOptional({ type: () => MyLeaveReminderDto, nullable: true })
+  reminder?: MyLeaveReminderDto | null;
 }
 
 export class LeaveBalanceResponseDto {

@@ -11665,6 +11665,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/leave/year-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Year-end overview: rest, carry-over state, expiry hints (OWNER/ADMIN only) */
+        get: operations["HrLeaveYearEndController_getLeaveYearEnd"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/year-end/carryover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Carry over the open leave of several employees (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_applyLeaveCarryover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/year-end/{employeeId}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask an employee to use up leave (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_sendLeaveReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/year-end/{employeeId}/forfeit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Strike carried leave with a reason (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_forfeitLeave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/forfeitures/{id}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a strike (OWNER/ADMIN only) */
+        post: operations["HrLeaveYearEndController_revertLeaveForfeiture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/employees/{employeeId}/inspection-evidence": {
         parameters: {
             query?: never;
@@ -31112,6 +31197,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        MyLeaveReminderDto: {
+            year: number;
+            minutes: number;
+            expiresOn: string | null;
+            /** Format: date-time */
+            sentAt: string;
+        };
         MyLeaveResponseDto: {
             /** @example 2026 */
             year: number;
@@ -31129,6 +31221,7 @@ export interface components {
             /** @description Tenant setting: self-booked leave needs approval */
             requiresApproval: boolean;
             bookings: components["schemas"]["LeaveRequestResponseDto"][];
+            reminder?: components["schemas"]["MyLeaveReminderDto"] | null;
         };
         CreateMyLeaveDto: {
             /**
@@ -31490,6 +31583,70 @@ export interface components {
             employeeId: string;
             hints: components["schemas"]["AttendanceHintDto"][];
             weeks: components["schemas"]["AttendanceWeekDto"][];
+        };
+        LeaveYearEndLotDto: {
+            originYear: number;
+            minutes: number;
+            /** @example 2028-12-31 */
+            expiresOn: string;
+            /** @description Within six months of the expiry date */
+            expiring: boolean;
+            /** @description Carried leave that may be struck */
+            strikable: boolean;
+        };
+        LeaveForfeitureDto: {
+            id: string;
+            originYear: number;
+            minutes: number;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LeaveYearEndEmployeeDto: {
+            employeeId: string;
+            name: string;
+            averageWorkdayMinutes: number;
+            /** @description Sees reminders in the app */
+            hasLogin: boolean;
+            /** @description Rest of fromYear in minutes of the following working week, may be negative */
+            restMinutes: number;
+            /** @description Open rest less strikes of the following year */
+            proposedMinutes: number;
+            /** @description Carryover stored in the following year */
+            carryoverMinutes: number;
+            /**
+             * @description MANUAL: a differing carryover was typed by hand
+             * @enum {string}
+             */
+            status: "OPEN" | "DONE" | "OUTDATED" | "MANUAL" | "NONE";
+            lots: components["schemas"]["LeaveYearEndLotDto"][];
+            forfeitures: components["schemas"]["LeaveForfeitureDto"][];
+            /** Format: date-time */
+            lastReminderAt: string | null;
+        };
+        LeaveYearEndResponseDto: {
+            fromYear: number;
+            toYear: number;
+            currentYear: number;
+            /** @enum {string} */
+            country: "AT" | "DE";
+            employees: components["schemas"]["LeaveYearEndEmployeeDto"][];
+        };
+        LeaveCarryoverItemDto: {
+            employeeId: string;
+            /** @description Changed value, net of strikes; without it the open rest is carried over */
+            minutes?: number;
+        };
+        ApplyLeaveCarryoverDto: {
+            /** @example 2026 */
+            fromYear: number;
+            items: components["schemas"]["LeaveCarryoverItemDto"][];
+        };
+        CreateLeaveForfeitureDto: {
+            /** @example 2025 */
+            originYear: number;
+            minutes: number;
+            reason: string;
         };
         InspectorEvidenceRevisionResponseDto: {
             id: string;
@@ -57768,6 +57925,112 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttendanceEmployeeHintsDto"][];
                 };
+            };
+        };
+    };
+    HrLeaveYearEndController_getLeaveYearEnd: {
+        parameters: {
+            query?: {
+                /** @description Year to carry over from */
+                fromYear?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveYearEndResponseDto"];
+                };
+            };
+        };
+    };
+    HrLeaveYearEndController_applyLeaveCarryover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyLeaveCarryoverDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveYearEndResponseDto"];
+                };
+            };
+        };
+    };
+    HrLeaveYearEndController_sendLeaveReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HrLeaveYearEndController_forfeitLeave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeaveForfeitureDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HrLeaveYearEndController_revertLeaveForfeiture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

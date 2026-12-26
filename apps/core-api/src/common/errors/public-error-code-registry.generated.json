@@ -3599,7 +3599,19 @@
       "public": true,
       "params": []
     },
+    "LEAVE_CARRYOVER_YEAR_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_END_BEFORE_START": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_FORFEIT_ALREADY_REVERTED": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_FORFEIT_EXCEEDS_REST": {
       "public": true,
       "params": []
     },
@@ -3632,6 +3644,10 @@
       ]
     },
     "LEAVE_REJECT_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_REMINDER_NOTHING_OPEN": {
       "public": true,
       "params": []
     },
