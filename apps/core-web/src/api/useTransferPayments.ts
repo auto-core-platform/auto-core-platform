@@ -56,9 +56,10 @@ export function useReverseTransferPayment(invoiceId: string) {
   const refresh = useRefreshInvoice(invoiceId)
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'transfer', 'reverse'],
-    mutationFn: (input: { paymentId: string; reason: string }) =>
+    mutationFn: (input: { paymentId: string; reason: string; reversalDate?: string }) =>
       postTransfer(`/api/invoices/${invoiceId}/transfer-payments/${input.paymentId}/reverse`, {
         reason: input.reason,
+        ...(input.reversalDate ? { reversalDate: input.reversalDate } : {}),
       }),
     onSuccess: refresh,
   })

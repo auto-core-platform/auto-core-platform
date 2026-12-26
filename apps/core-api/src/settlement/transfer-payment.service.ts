@@ -29,6 +29,8 @@ import {
   invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import { paymentDayOf } from '../finance/receivables/receivables-items.js';
+import { resolveReversalDay } from '../finance/reversal-day.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -38,6 +40,7 @@ import {
 } from '../site/site.authorization.js';
 import type {
   RecordTransferPaymentDto,
+  ReverseRecordedTransferDto,
   ReverseTransferPaymentDto,
 } from './dto/transfer-payment.dto.js';
 import {
@@ -119,8 +122,11 @@ function assertTransferAmount(invoice: FreshInvoice, amount: Prisma.Decimal) {
 
 type ReversalRule = {
   source: 'MANUAL_TRANSFER' | 'EXTERNAL_SETTLEMENT';
-  /** Day the payment is booked on; decides the period lock (else the day it was recorded). */
-  bookingDay: (payment: Payment) => Date | null;
+  /** Day whose period lock decides, and the booking day stored with the reversal (null = none stored). */
+  days: (
+    payment: Payment,
+    requested: string | undefined,
+  ) => { lockDay: Date; reversedOn: Date | null };
   isReversible: (payment: Payment) => boolean;
   refusal: string;
   refuse: (message: string) => ConflictException;
@@ -128,7 +134,13 @@ type ReversalRule = {
 
 const MANUAL_TRANSFER_REVERSAL: ReversalRule = {
   source: 'MANUAL_TRANSFER',
-  bookingDay: (payment) => payment.transfer_date,
+  // AUT-4612: the reversal has its own booking day; the month of the transfer may be locked.
+  days: (payment, requested) => {
+    const day = resolveReversalDay(requested, [
+      paymentDayOf({ ...payment, bank_transaction: null }),
+    ]);
+    return { lockDay: day, reversedOn: day };
+  },
   isReversible: (payment) =>
     payment.method === PaymentMethod.BANK_TRANSFER &&
     payment.bank_transaction_id === null &&
@@ -144,7 +156,11 @@ const MANUAL_TRANSFER_REVERSAL: ReversalRule = {
 /** ACP cash register payments are SETTLED with a fiscal receipt and need a cancellation receipt instead. */
 const EXTERNAL_SETTLEMENT_REVERSAL: ReversalRule = {
   source: 'EXTERNAL_SETTLEMENT',
-  bookingDay: (payment) => payment.external_receipt_date,
+  days: (payment) => ({
+    // AUT-2907: booked on the day of the external receipt, not the invoice date.
+    lockDay: payment.external_receipt_date ?? payment.createdAt,
+    reversedOn: null,
+  }),
   isReversible: (payment) =>
     (payment.method === PaymentMethod.CASH ||
       payment.method === PaymentMethod.CARD) &&
@@ -310,7 +326,7 @@ export class TransferPaymentService {
   async reverse(
     invoiceId: string,
     paymentId: string,
-    dto: ReverseTransferPaymentDto,
+    dto: ReverseRecordedTransferDto,
   ) {
     assertBankReconciliationRole(this.tenantContext);
     return this.reverseRecorded(
@@ -339,7 +355,7 @@ export class TransferPaymentService {
   private async reverseRecorded(
     invoiceId: string,
     paymentId: string,
-    dto: ReverseTransferPaymentDto,
+    dto: ReverseRecordedTransferDto,
     rule: ReversalRule,
   ) {
     const { tenantId, siteId } = await this.scope();
@@ -366,11 +382,11 @@ export class TransferPaymentService {
         },
       });
       if (!payment) throw new NotFoundException('Payment not found');
-      // AUT-2907: reversing is booked on the payment's booking day, not the invoice date.
+      const { lockDay, reversedOn } = rule.days(payment, dto.reversalDate);
       await lockFinanceSettingsAndAssertOpen(
         tx,
         tenantId,
-        rule.bookingDay(payment) ?? payment.createdAt,
+        lockDay,
         pre.legal_entity_id,
       );
       if (!rule.isReversible(payment)) {
@@ -386,6 +402,7 @@ export class TransferPaymentService {
           status: PaymentStatus.REVERSED,
           reversal_reason: dto.reason,
           reversed_at: new Date(),
+          reversed_on: reversedOn,
         },
       });
       if (updated.count !== 1) {
@@ -413,6 +430,9 @@ export class TransferPaymentService {
           source: rule.source,
           status: PaymentStatus.REVERSED,
           reversal_reason: dto.reason,
+          ...(reversedOn
+            ? { reversal_date: reversedOn.toISOString().slice(0, 10) }
+            : {}),
           outstanding_after: balance.outstanding.toFixed(2),
         },
       });

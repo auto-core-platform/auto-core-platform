@@ -48,9 +48,10 @@ function caseApi(context: () => BankSuite) {
       ...body,
     });
 
-  const undo = (id: string) =>
+  const undo = (id: string, reversalDate?: string) =>
     api('post', `/bank-reconciliation/transactions/${id}/undo`).send({
       expectedVersion: 2,
+      reversalDate,
     });
 
   const settlement = async (invoiceId: string) =>
@@ -256,6 +257,11 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
   it('undo takes payment, write-off and VAT back; after an export it books a counter entry', async () => {
     const skipped = await openCase();
     const exported = await openCase();
+    // Booked and undone on the same Vienna day, also shortly before midnight UTC.
+    await context.suite.tenantPrisma.bankTransaction.update({
+      where: { id: skipped.transfer.id },
+      data: { booking_date: new Date(`${viennaToday()}T00:00:00.000Z`) },
+    });
     await confirm(skipped.transfer.id, {
       invoiceId: skipped.invoice.id,
       writeOff: 'SKONTO',
@@ -276,7 +282,7 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
     const booked = rowsWith(first, `Skonto ${exported.number}`);
     expect(booked).toHaveLength(1);
     expect(booked[0]).toMatch(/^51,30;"H";/);
-    // Undone before the first export: nothing to book and nothing to take back.
+    // Booked and undone on the same day, before any export: nothing to book and nothing to take back.
     expect(rowsWith(first, `Skonto ${skipped.number}`)).toEqual([]);
 
     await seedTenantLockDate(
@@ -304,5 +310,52 @@ describe('Bank reconciliation write-off in the accounting export (AUT-2915, e2e)
       context.suite.tenant.tenantId,
       null,
     );
+  });
+
+  it('AUT-4612: a write-off of a locked month undone later is exported in both months', async () => {
+    const { tenantPrisma, tenant } = context.suite;
+    const daysAgo = (days: number) =>
+      new Date(Date.parse(`${viennaToday()}T00:00:00.000Z`) - days * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const lock = (day: string) =>
+      seedTenantLockDate(
+        tenantPrisma,
+        tenant.tenantId,
+        new Date(`${day}T00:00:00.000Z`),
+      );
+    // More than a month apart, so payment and reversal fall into different months.
+    const [bookedOn, reversedOn] = [daysAgo(70), daysAgo(3)];
+    const { invoice, number, transfer } = await openCase();
+    await tenantPrisma.bankTransaction.update({
+      where: { id: transfer.id },
+      data: { booking_date: new Date(`${bookedOn}T00:00:00.000Z`) },
+    });
+    await confirm(transfer.id, {
+      invoiceId: invoice.id,
+      writeOff: 'SKONTO',
+    }).expect(200);
+
+    try {
+      await lock(daysAgo(40));
+      await undo(transfer.id, reversedOn).expect(200);
+      const writeOff = await tenantPrisma.invoiceWriteOff.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, invoice_id: invoice.id },
+      });
+      expect(writeOff.reversed_on).toEqual(
+        new Date(`${reversedOn}T00:00:00.000Z`),
+      );
+
+      await lock(viennaToday());
+      const booked = rowsWith(await exportCsv(bookedOn), number);
+      const countered = rowsWith(await exportCsv(reversedOn), number);
+
+      expect(booked).toHaveLength(1);
+      expect(booked[0]).toMatch(/^51,30;"H";/);
+      expect(countered).toHaveLength(1);
+      expect(countered[0]).toMatch(/^51,30;"S";/);
+    } finally {
+      await seedTenantLockDate(tenantPrisma, tenant.tenantId, null);
+    }
   });
 });
