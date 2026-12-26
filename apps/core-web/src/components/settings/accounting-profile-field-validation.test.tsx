@@ -80,6 +80,7 @@ function values(overrides: Record<string, unknown> = {}) {
     vehiclePurchaseSellerAccount: '',
     vehicleWorkAccount: '',
     passThroughAccount: '',
+    novaAccount: '',
     vehicleExternalCostAccount: '',
     vehicleCostOfSaleAccount: '',
     customerPaymentSource: '',

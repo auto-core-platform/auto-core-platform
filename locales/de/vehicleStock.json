@@ -373,7 +373,8 @@
         "TRANSFER": "Überstellung",
         "REGISTRATION_FEE": "Zulassungsgebühr",
         "OTHER": "Sonstiges",
-        "DISCOUNT": "Rabatt"
+        "DISCOUNT": "Rabatt",
+        "NOVA": "NoVA"
       },
       "accessory": {
         "search": "Artikel aus dem Lager suchen",
@@ -610,6 +611,31 @@
       "paymentMethod": "Zahlungsart",
       "paymentTerms": "Abweichende Zahlungsfrist",
       "oralPromises": "Mündliche Zusagen"
+    },
+    "nova": {
+      "add": "NoVA",
+      "keep": "Betrag behalten",
+      "title": "NoVA",
+      "source": "Herkunft",
+      "fromCalculator": "Aus Rechner übernehmen",
+      "byHand": "Von Hand",
+      "netBase": "Grundlage (netto)",
+      "taxDate": "Datum der Lieferung",
+      "contractDate": "Datum des Vertrags",
+      "calculate": "Berechnen",
+      "amount": "NoVA-Betrag",
+      "sourceText": "Quelle",
+      "take": "Übernehmen",
+      "missingBase": "Grundlage oder Datum fehlt",
+      "missingAmount": "Betrag oder Quelle fehlt",
+      "missingReason": "Grund fehlt",
+      "alreadyPaid": "NoVA schon bezahlt: {{amount}} am {{date}}.",
+      "reason": "Grund für erneute NoVA",
+      "calculatedDetail": "Satz {{rate}} % · CO₂ {{co2}} g/km · Malus {{malus}} · Abzug {{deduction}}",
+      "sourceDetail": "Quelle: {{source}}",
+      "check": "NoVA prüfen: Grundlage, Datum oder CO₂ geändert",
+      "missingHint": "Neuwagen ohne NoVA-Position.",
+      "loadFailed": "NoVA konnte nicht geladen werden"
     }
   },
   "reports": {

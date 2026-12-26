@@ -472,7 +472,7 @@ export type VehicleSaleTradeInPurchase = {
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
   Pick<VehicleStockDetail, 'first_registration_date' | 'co2_wltp_g_km' | 'co2_nedc_g_km' | 'typenschein_no' | 'nova_class'>
 
-export type VehicleSaleLineType = 'VEHICLE' | 'ACCESSORY' | 'FITTING' | 'TRANSFER' | 'REGISTRATION_FEE' | 'OTHER' | 'DISCOUNT'
+export type VehicleSaleLineType = 'VEHICLE' | 'ACCESSORY' | 'FITTING' | 'TRANSFER' | 'REGISTRATION_FEE' | 'OTHER' | 'DISCOUNT' | 'NOVA'
 
 export type VehicleSaleLine = {
   /** Null for the car's position of a sale that has no stored positions yet. */
@@ -487,11 +487,25 @@ export type VehicleSaleLine = {
   /** Set on an accessory picked from the parts store (AUT-4551). */
   catalog_item_id?: string | null
   /** AUT-4550: money paid in the buyer's name carries no VAT and is no revenue. */
-  tax_rule?: 'STANDARD' | 'PASS_THROUGH'
+  tax_rule?: 'STANDARD' | 'PASS_THROUGH' | 'NOVA'
   /** Receipt number of that money. */
   pass_through_reference?: string | null
   /** The internal order this position was put on; `open` until the order is finished. */
   internal_order?: { id: string; order_number: string; open: boolean } | null
+  /** AUT-4555: how the NoVA amount was made; `CHECK` until it fits the sale again. */
+  nova?: {
+    source: 'CALCULATOR' | 'MANUAL'
+    state: 'OK' | 'CHECK'
+    rate: number | null
+    co2: number | null
+    malus: string | null
+    deduction: string | null
+    source_text: string | null
+    net_base: string | null
+    tax_date: string | null
+    paid_reason: string | null
+    warnings: string[]
+  } | null
 }
 
 export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFields> & SaleWarrantyResponseFields & {

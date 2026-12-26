@@ -228,7 +228,8 @@
       "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Wareneinsatzkonto fehlt",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Herkunft der Bankzahlungen fehlt",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bankkonto fehlt",
-      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Verrechnungskonto fehlt"
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Verrechnungskonto fehlt",
+      "NOVA_ACCOUNT_MISSING": "NoVA-Konto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -296,7 +297,8 @@
       "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Im Exportprofil das Wareneinsatzkonto für Fahrzeuge setzen.",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Im Exportprofil wählen, woher die Bankzahlungen kommen.",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Im Exportprofil das Bank- oder Geldtransitkonto setzen.",
-      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Im Exportprofil das Verrechnungskonto setzen."
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Im Exportprofil das Verrechnungskonto setzen.",
+      "NOVA_ACCOUNT_MISSING": "NoVA-Konto im Exportprofil eintragen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",

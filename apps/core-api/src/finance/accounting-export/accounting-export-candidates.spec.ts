@@ -9,6 +9,7 @@ import {
 import {
   buildCreditRows,
   buildInvoiceRows,
+  novaIssue,
   passThroughIssue,
   buildStockAdjustmentRows,
 } from './accounting-export-booking-rows.js';
@@ -648,6 +649,15 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
         ...DATEV_ALLOCATION_RULES,
         passThroughAccount: '1590',
       }),
+    ).toBeNull();
+  });
+
+  it('AUT-4555 case 24: names the missing NoVA account in the readiness check', () => {
+    expect(novaIssue(DATEV_ALLOCATION_RULES)?.code).toBe(
+      'NOVA_ACCOUNT_MISSING',
+    );
+    expect(
+      novaIssue({ ...DATEV_ALLOCATION_RULES, novaAccount: '3540' }),
     ).toBeNull();
   });
 

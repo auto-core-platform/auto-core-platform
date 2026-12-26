@@ -41,6 +41,8 @@ The on-screen copy references DATEV Buchungsstapel CSV because that is the defau
 Rounding from VAT-inclusive workshop prices gets a separate booking row without VAT. Under **Settings → Finance → Accounting export**, enter a **Rounding account** without automatic VAT in the **Rounding** section of the legal entity profile. RZL and BMD also require the **Tax code without VAT**. A missing entry blocks export runs containing affected invoices or credits with the reason **Rounding account missing**. Negative rounding amounts are exported on the opposite debit/credit side, without a minus sign.
 
 Money paid for a buyer on a vehicle sale is booked without a tax code to its own account. Enter it as **Account for money paid for buyers** in the same section. Without it, affected documents are blocked with the reason **Account for money paid for buyers is missing**.
+
+NoVA from vehicle sales is booked to its own account in the same way, the **NoVA account**. Without it, affected documents are blocked with the reason **NoVA account is missing**.
 </Tip>
 
 <Warning>

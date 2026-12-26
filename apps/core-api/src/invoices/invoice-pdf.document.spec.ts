@@ -473,3 +473,31 @@ describe('fixed-price lines (AUT-4352)', () => {
     expect(blocksOf(localized('de'))).not.toContain('Festpreis');
   });
 });
+
+describe('NoVA line (AUT-4555)', () => {
+  const line = (
+    nova_details: InvoiceSnapshot['items'][number]['nova_details'],
+  ) =>
+    blocksOf(
+      localized('de', {
+        items: [{ ...legacy().items[0], nova_details }],
+      }),
+    );
+
+  it('shows rate, CO2 value, malus and deduction below a calculated amount', () => {
+    const text = line({
+      source: 'CALCULATOR',
+      rate: 13,
+      co2: 160,
+      malus: '1800.00',
+      deduction: '350.00',
+    });
+    expect(text).toMatch(/13[^"]*160[^"]*1\.800,00[^"]*350,00/);
+  });
+
+  it('shows only the source below a typed amount', () => {
+    const text = line({ source: 'MANUAL', source_text: 'Finanzamt Linz' });
+    expect(text).toContain('Finanzamt Linz');
+    expect(text).not.toContain('CO₂');
+  });
+});

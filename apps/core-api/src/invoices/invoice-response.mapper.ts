@@ -273,6 +273,7 @@ function resolveVatPresentation(
     ...(issued?.pass_through_total
       ? { pass_through_total: issued.pass_through_total }
       : {}),
+    ...(issued?.nova_total ? { nova_total: issued.nova_total } : {}),
   };
 }
 

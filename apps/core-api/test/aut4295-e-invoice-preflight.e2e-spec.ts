@@ -548,7 +548,28 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
       })
       .expect(201);
     const refused = await draft.issue().expect(422);
+      console.log(JSON.stringify(refused.body));
     expect(refused.body.code).toBe('VEHICLE_SALE_PASS_THROUGH_E_INVOICE');
+    await assertDraftUntouched('vehicle', draft.id);
+  });
+
+  it('AUT-4555: refuses NoVA on a sale that must be an e-invoice', async () => {
+    // A NoVA line can only be added under an Austrian seller; the suite's e-invoice setup is German.
+    const draft = await vehicleDraft();
+    const setSellerCountry = (country_iso: 'AT' | 'DE') =>
+      suite.prisma.legalEntity.update({
+        where: { id: suite.legalEntityId },
+        data: { country_iso },
+      });
+    await setSellerCountry('AT');
+    await send('put', `/api/vehicle-sales/${draft.id}/nova-line`)
+      .send({ source: 'MANUAL', amount: 100, source_text: 'Tax office' })
+      .expect(200);
+    await setSellerCountry('DE');
+
+    const refused = await draft.issue().expect(422);
+
+    expect(refused.body.code).toBe('VEHICLE_SALE_NOVA_E_INVOICE');
     await assertDraftUntouched('vehicle', draft.id);
   });
 

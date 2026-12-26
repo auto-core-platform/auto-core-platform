@@ -228,7 +228,8 @@
       "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Cost of sale account missing",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Bank payment source missing",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bank account missing",
-      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Clearing account missing"
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Clearing account missing",
+      "NOVA_ACCOUNT_MISSING": "NoVA account is missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -296,7 +297,8 @@
       "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Set the cost of sale account for vehicles in the export profile.",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Choose in the export profile where bank payments come from.",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Set the bank or transit account in the export profile.",
-      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Set the clearing account in the export profile."
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Set the clearing account in the export profile.",
+      "NOVA_ACCOUNT_MISSING": "Enter the NoVA account in the export profile."
     },
     "profileGaps": {
       "editProfile": "Edit profile",

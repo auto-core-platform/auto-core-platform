@@ -232,6 +232,11 @@
     "de": "Diese Position hat schon einen Rabatt.",
     "public": true
   },
+  "VEHICLE_SALE_DISCOUNT_ON_NOVA": {
+    "en": "NoVA cannot have a discount. Remove the discount first.",
+    "de": "NoVA kann keinen Rabatt haben. Zuerst den Rabatt entfernen.",
+    "public": true
+  },
   "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
     "en": "Money paid for the customer cannot have a discount. Remove the discount first.",
     "de": "Ein durchlaufender Posten kann keinen Rabatt haben. Zuerst den Rabatt entfernen.",
@@ -276,6 +281,31 @@
   "VEHICLE_SALE_LINE_NOT_FOUND": {
     "en": "Position not found.",
     "de": "Die Position wurde nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOVA_CHECK": {
+    "en": "The tax base, the date or the CO₂ value changed. Check the NoVA before the invoice.",
+    "de": "Grundlage, Datum oder CO₂-Wert wurden geändert. NoVA vor der Rechnung prüfen.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOVA_E_INVOICE": {
+    "en": "This customer needs an e-invoice. NoVA cannot be on it yet.",
+    "de": "Dieser Kunde braucht eine E-Rechnung. NoVA geht dort noch nicht.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOVA_INCOMPLETE": {
+    "en": "Enter the tax base and tax date, or the amount and its source.",
+    "de": "Grundlage und Datum oder Betrag und Quelle eingeben.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOVA_PAID_CONFIRM": {
+    "en": "NoVA is already paid for this car. Enter a reason to charge it again.",
+    "de": "Für dieses Fahrzeug ist die NoVA schon bezahlt. Grund angeben, um sie erneut zu verrechnen.",
+    "public": true
+  },
+  "VEHICLE_SALE_NOVA_STANDARD_ONLY": {
+    "en": "NoVA is only possible on a standard VAT sale.",
+    "de": "NoVA geht nur bei einem Verkauf mit Regelbesteuerung.",
     "public": true
   },
   "VEHICLE_SALE_PASS_THROUGH_E_INVOICE": {

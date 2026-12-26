@@ -26,9 +26,13 @@ import {
   buildStockAdjustmentRows,
   isCreditNoteSnapshotV2,
   parseAllocation,
+  novaIssue,
   passThroughIssue,
 } from './accounting-export-booking-rows.js';
-import { isPassThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
+import {
+  isNovaAllocation,
+  isPassThroughAllocation,
+} from '../accounting-profile/pass-through-allocation.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import { readSnapshotDocumentFacts as documentFacts } from './accounting-export-document-facts.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
@@ -237,10 +241,12 @@ function lineRateIssues(
 ): AccountingExportRuleIssue[] {
   const issues = isPassThroughAllocation(allocation)
     ? [passThroughIssue(rules)]
-    : [
-        rules.taxRateIssue(allocation.taxRate, allocation.sourceCategoryKey),
-        rules.allocationIssue?.(allocation) ?? null,
-      ];
+    : isNovaAllocation(allocation)
+      ? [novaIssue(rules)]
+      : [
+          rules.taxRateIssue(allocation.taxRate, allocation.sourceCategoryKey),
+          rules.allocationIssue?.(allocation) ?? null,
+        ];
   return issues.filter((issue) => issue !== null);
 }
 

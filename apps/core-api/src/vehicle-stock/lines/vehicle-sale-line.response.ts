@@ -2,7 +2,15 @@ import {
   Prisma,
   VehicleSaleLineTaxRule,
   VehicleSaleLineType,
+  type VehicleSaleNovaSource,
 } from '@prisma/client';
+import {
+  isNovaLine,
+  novaNeedsCheck,
+  readNovaInput,
+  type NovaBasisInput,
+  type NovaVehicle,
+} from './vehicle-sale-line.nova.js';
 import type { SaleLine } from './vehicle-sale-line.rules.js';
 import {
   internalOrderOf,
@@ -15,16 +23,64 @@ export type SaleLineResponse = Omit<SaleLine, 'id'> & {
   tax_rule: VehicleSaleLineTaxRule;
   pass_through_reference: string | null;
   internal_order: ReturnType<typeof internalOrderOf>;
+  nova: NovaLineView | null;
 };
+
+/** AUT-4555: the NoVA position as the sale page shows it. */
+export type NovaLineView = {
+  source: VehicleSaleNovaSource;
+  state: 'OK' | 'CHECK';
+  rate: number | null;
+  co2: number | null;
+  malus: string | null;
+  deduction: string | null;
+  source_text: string | null;
+  net_base: string | null;
+  tax_date: string | null;
+  paid_reason: string | null;
+  warnings: string[];
+};
+
+type NovaColumns = {
+  nova_source?: VehicleSaleNovaSource | null;
+  nova_input?: Prisma.JsonValue;
+  nova_warnings?: Prisma.JsonValue;
+};
+
+function novaView(
+  line: SaleLine & NovaColumns,
+  sale: Omit<NovaBasisInput, 'lines'> & { lines: readonly SaleLine[] },
+): NovaLineView | null {
+  if (!isNovaLine(line) || !line.nova_source) return null;
+  const input = readNovaInput({ nova_input: line.nova_input ?? null });
+  return {
+    source: line.nova_source,
+    state: novaNeedsCheck({ nova_input: line.nova_input ?? null }, sale)
+      ? 'CHECK'
+      : 'OK',
+    rate: input.explanation?.rate ?? null,
+    co2: input.explanation?.co2 ?? null,
+    malus: input.explanation?.malus ?? null,
+    deduction: input.explanation?.deduction ?? null,
+    source_text: input.source_text ?? null,
+    net_base: input.net_base ?? null,
+    tax_date: input.tax_date ?? null,
+    paid_reason: input.paid_reason ?? null,
+    warnings: (line.nova_warnings as string[] | null | undefined) ?? [],
+  };
+}
 
 /** The lines of the sale page. A sale without lines is read as one vehicle line with `sale_price`. */
 export function toSaleLineResponses(sale: {
   sale_price: Prisma.Decimal;
-  lines: readonly (SaleLine & {
-    catalog_item_id?: string | null;
-    pass_through_reference?: string | null;
-    workshop_task_line_item?: InternalOrderLink;
-  })[];
+  vehicle?: NovaVehicle;
+  handed_over_at?: Date | null;
+  lines: readonly (SaleLine &
+    NovaColumns & {
+      catalog_item_id?: string | null;
+      pass_through_reference?: string | null;
+      workshop_task_line_item?: InternalOrderLink;
+    })[];
 }): SaleLineResponse[] {
   if (sale.lines.length === 0) {
     return [
@@ -41,6 +97,7 @@ export function toSaleLineResponses(sale: {
         tax_rule: VehicleSaleLineTaxRule.STANDARD,
         pass_through_reference: null,
         internal_order: null,
+        nova: null,
       },
     ];
   }
@@ -57,5 +114,10 @@ export function toSaleLineResponses(sale: {
     tax_rule: line.tax_rule ?? VehicleSaleLineTaxRule.STANDARD,
     pass_through_reference: line.pass_through_reference ?? null,
     internal_order: internalOrderOf(line.workshop_task_line_item),
+    nova: novaView(line, {
+      lines: sale.lines,
+      vehicle: sale.vehicle ?? {},
+      handed_over_at: sale.handed_over_at ?? null,
+    }),
   }));
 }

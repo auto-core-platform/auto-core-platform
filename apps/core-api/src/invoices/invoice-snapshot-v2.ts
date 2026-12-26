@@ -37,6 +37,7 @@ import {
   DEFAULT_INVOICE_TIME_ZONE,
 } from '../sales/helpers/invoice-number.helpers.js';
 import { CORE_VAT_LINE_KINDS } from './core-lines.js';
+import type { NovaDetails } from './invoice-nova.js';
 
 export const INVOICE_PAYMENT_TERMS_MISSING_CODE =
   'INVOICE_PAYMENT_TERMS_MISSING';
@@ -165,6 +166,8 @@ export type InvoiceSnapshotV2Item = {
   accounting_allocation: ResolvedAccountingAllocation;
   /** AUT-4550: money that is not revenue; absent on every other line. */
   non_revenue?: InvoiceItemNonRevenue;
+  /** AUT-4555: NoVA lines only. */
+  nova_details?: NovaDetails;
   /** AUT-644: absent on ordinary lines. */
   line_kind?: InvoiceLineKind;
   linked_line_id?: string;
@@ -297,6 +300,7 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
   nonRevenue?: InvoiceItemNonRevenue | null;
+  novaDetails?: unknown;
   lineKind?: InvoiceLineKind | null;
   linkedLineId?: string | null;
   refundAllocation?: ResolvedAccountingAllocation;
@@ -943,6 +947,9 @@ export function buildInvoiceSnapshotV2(
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
         ...(line.nonRevenue ? { non_revenue: line.nonRevenue } : {}),
+        ...(line.novaDetails
+          ? { nova_details: line.novaDetails as NovaDetails }
+          : {}),
         ...coreSnapshotFields(line),
         ...line.references,
       };

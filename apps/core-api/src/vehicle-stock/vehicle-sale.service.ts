@@ -70,7 +70,7 @@ function previewLineTotals(
     taxRate: vatRate,
     groups: {},
   });
-  // Net of the taxed supply: money paid for the customer is no proceeds (AUT-4550).
+  // Net of the taxed supply: money paid for the customer and NoVA are no proceeds (AUT-4550, AUT-4555).
   return {
     totalNet: totals.totalNet.sub(nonRevenueTotal),
     totalTax: totals.totalTax,

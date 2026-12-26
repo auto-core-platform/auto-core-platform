@@ -60,6 +60,7 @@ export type AccountingExportAllocationRules = {
   roundingSteuercode?: string;
   /** AUT-4550: account for money paid in the customer's name. No default. */
   passThroughAccount?: string;
+  novaAccount?: string;
   stockAdjustmentAccount?: string;
   /** BMD has no approved booking of a negative line on the opposite side (AUT-2942). */
   blocksReversedLines?: boolean;
