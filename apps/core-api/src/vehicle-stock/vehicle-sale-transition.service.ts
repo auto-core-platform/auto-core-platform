@@ -100,7 +100,10 @@ export class VehicleSaleTransitionService {
         sale.vehicle_id,
         dto.customer_id,
         undefined,
-        sale.financing?.driver_customer_id,
+        {
+          allowPreparation: true,
+          driverId: sale.financing?.driver_customer_id,
+        },
       );
     }
 

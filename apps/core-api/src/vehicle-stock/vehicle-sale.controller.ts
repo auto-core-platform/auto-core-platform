@@ -7,13 +7,15 @@ import {
   HttpException,
   Logger,
   Param,
+  ParseEnumPipe,
   Patch,
   Post,
   Put,
+  Query,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiProduces, ApiQuery, ApiTags } from '@nestjs/swagger';
 import * as Sentry from '@sentry/node';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { PdfWorker } from '../common/pdf/index.js';
@@ -23,6 +25,16 @@ import {
   CreateVehicleSaleLineDto,
   PatchVehicleSaleLineDto,
 } from './dto/vehicle-sale-line.dto.js';
+import {
+  CreateVehicleSaleInternalOrderDto,
+  VehicleSaleAccessoryDto,
+} from './dto/vehicle-sale-internal-order.dto.js';
+import { VehicleSaleInternalOrderService } from './lines/vehicle-sale-internal-order.service.js';
+import { VehicleSaleAccessoryService } from './lines/vehicle-sale-accessory.service.js';
+import {
+  INTERNAL_ORDER_RESOLUTIONS,
+  type InternalOrderResolution,
+} from './lines/vehicle-sale-internal-order.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
@@ -84,6 +96,8 @@ export class VehicleSaleController {
     private readonly cancellation: VehicleSaleCancelService,
     private readonly lines: VehicleSaleLineService,
     private readonly financing: VehicleSaleFinancingService,
+    private readonly internalOrders: VehicleSaleInternalOrderService,
+    private readonly accessories: VehicleSaleAccessoryService,
   ) {}
 
   @Post()
@@ -116,8 +130,38 @@ export class VehicleSaleController {
   }
 
   @Delete(':id/lines/:lineId')
-  removeLine(@Param('id') id: string, @Param('lineId') lineId: string) {
-    return this.costVisibility.project(this.lines.remove(id, lineId));
+  @ApiQuery({
+    name: 'internal_order',
+    required: false,
+    enum: INTERNAL_ORDER_RESOLUTIONS,
+  })
+  removeLine(
+    @Param('id') id: string,
+    @Param('lineId') lineId: string,
+    @Query(
+      'internal_order',
+      new ParseEnumPipe(INTERNAL_ORDER_RESOLUTIONS, { optional: true }),
+    )
+    internalOrder?: InternalOrderResolution,
+  ) {
+    return this.costVisibility.project(
+      this.lines.remove(id, lineId, internalOrder),
+    );
+  }
+
+  @Get(':id/accessories')
+  @ApiQuery({ name: 'search', required: false })
+  @ApiOkResponse({ type: [VehicleSaleAccessoryDto] })
+  searchAccessories(@Param('id') id: string, @Query('search') search?: string) {
+    return this.accessories.search(id, search);
+  }
+
+  @Post(':id/internal-order')
+  createInternalOrder(
+    @Param('id') id: string,
+    @Body() dto: CreateVehicleSaleInternalOrderDto,
+  ) {
+    return this.costVisibility.project(this.internalOrders.create(id, dto));
   }
 
   @Put(':id/margin-waiver')
@@ -157,6 +201,7 @@ export class VehicleSaleController {
         id,
         dto.reason,
         dto.reservation_deposit_resolution,
+        dto.internal_order_resolution,
       ),
     );
   }

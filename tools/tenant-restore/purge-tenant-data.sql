@@ -243,7 +243,6 @@ VALUES
   ('vehicle_ledger_entries'),
   ('vehicle_listing_channels'),
   ('vehicle_listing_photos'),
-  ('vehicle_sale_lines'),
   ('workshop_estimate_versions'),
   ('workshop_tasks'),
   ('credit_notes'),
@@ -283,6 +282,7 @@ VALUES
   ('tyre_sets'),
   ('vehicle_deposits'),
   ('vehicle_purchase_payments'),
+  ('vehicle_sale_lines'),
   ('warranty_claim_lines'),
   ('workshop_check_ins'),
   ('workshop_estimate_approvals'),
@@ -1065,10 +1065,12 @@ VALUES
   ('vehicle_purchases', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_purchases', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_purchases', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicle_sale_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sale_lines', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sale_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sale_lines', 'vehicle_sale_lines', 'tenant_id,discount_target_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_sale_lines', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('vehicle_sale_lines', 'workshop_task_line_items', 'tenant_id,workshop_task_line_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_sales', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'employees', 'tenant_id,seller_employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1446,6 +1448,8 @@ DELETE FROM public."workshop_check_ins"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."warranty_claim_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_sale_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchase_payments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_deposits"
@@ -1523,8 +1527,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_tasks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_versions"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."vehicle_sale_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_listing_photos"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

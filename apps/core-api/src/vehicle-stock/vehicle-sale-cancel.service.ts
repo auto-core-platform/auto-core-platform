@@ -10,6 +10,15 @@ import {
   VehicleStockStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AtpService } from '../inventory/atp.service.js';
+import { LedgerService } from '../inventory/ledger.service.js';
+import {
+  internalOrderDecisionRequired,
+  internalOrderOf,
+  removeFromInternalOrder,
+  type InternalOrderResolution,
+} from './lines/vehicle-sale-internal-order.js';
+import { findSaleLines } from './lines/vehicle-sale-line.store.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -55,7 +64,8 @@ type DraftSale = {
 
 /**
  * Cancels a DRAFT vehicle sale (AUT-4543). In one transaction the buyer's reservation ends and the
- * draft trade-in is removed. A stored contract PDF and open internal orders on the car stay.
+ * draft trade-in is removed. A stored contract PDF and open internal orders on the car stay; the sale's own
+ * positions on such an order are removed there or kept on the car, as the user says (AUT-4551).
  * A held deposit needs the decision what happens to the money (AUT-4444).
  */
 @Injectable()
@@ -67,12 +77,15 @@ export class VehicleSaleCancelService {
     private readonly sales: VehicleSaleService,
     private readonly auditService: AuditService,
     private readonly requestContext: RequestContextService,
+    private readonly atp: AtpService,
+    private readonly ledger: LedgerService,
   ) {}
 
   async cancel(
     id: string,
     reason: string,
     depositResolution?: DepositResolution,
+    internalOrder?: InternalOrderResolution,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const sale = await this.findDraftSale(tenantId, id);
@@ -91,6 +104,7 @@ export class VehicleSaleCancelService {
       const scope = { tenantId, siteId, actorUserId };
       // The sale row first, as at finalize: a save or an invoice cannot slip in between.
       await this.markCancelled(tx, scope, sale, reason);
+      await this.letGoOfInternalOrder(tx, scope, sale, internalOrder);
       const tradeIn = await this.removeTradeIn(tx, scope, sale);
       await this.releaseReservation(tx, scope, sale, depositResolution);
       await this.auditService.recordTenantMutation(
@@ -162,6 +176,26 @@ export class VehicleSaleCancelService {
     if (cancelled.count !== 1) {
       throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
     }
+  }
+
+  private async letGoOfInternalOrder(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId }: CancelScope,
+    sale: DraftSale,
+    resolution: InternalOrderResolution | undefined,
+  ): Promise<void> {
+    const lines = await findSaleLines(tx, tenantId, sale.id);
+    const onOpenOrder = lines
+      .map((line) => line.workshop_task_line_item)
+      .filter((link) => internalOrderOf(link)?.open);
+    if (onOpenOrder.length === 0) return;
+    // Refusing rolls the whole cancellation back.
+    if (!resolution) throw internalOrderDecisionRequired();
+    if (resolution === 'keep') return;
+    await removeFromInternalOrder(
+      { tx, tenantId, siteId, atp: this.atp, ledger: this.ledger },
+      onOpenOrder,
+    );
   }
 
   /** Returns what the removed trade-in was, for the audit log. */

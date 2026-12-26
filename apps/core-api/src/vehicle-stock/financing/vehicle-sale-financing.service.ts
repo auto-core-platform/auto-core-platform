@@ -238,7 +238,8 @@ export class VehicleSaleFinancingService {
       sale.vehicle_id,
       next.buyerId,
       tx,
-      next.driverId,
+      // Only the draft is saved here; the invoice checks the preparation itself.
+      { allowPreparation: true, driverId: next.driverId },
     );
     if (next.driverId) {
       await this.assertCustomer(tx, tenantId, next.driverId);

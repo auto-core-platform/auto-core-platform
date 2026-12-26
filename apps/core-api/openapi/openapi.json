@@ -20804,6 +20804,18 @@
             }
           },
           {
+            "name": "internal_order",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "remove",
+                "keep"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "lineId",
             "required": true,
             "in": "path",
@@ -20814,6 +20826,80 @@
         ],
         "responses": {
           "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/accessories": {
+      "get": {
+        "operationId": "VehicleSaleController_searchAccessories",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleSaleAccessoryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/internal-order": {
+      "post": {
+        "operationId": "VehicleSaleController_createInternalOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleSaleInternalOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
             "description": ""
           }
         },
@@ -75488,6 +75574,11 @@
             "type": "number",
             "description": "Gross unit price. A discount is entered as a positive amount."
           },
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Accessory only: the article of the parts store."
+          },
           "discount_target_line_id": {
             "type": "string",
             "format": "uuid",
@@ -75514,6 +75605,51 @@
             "type": "number"
           }
         }
+      },
+      "VehicleSaleAccessoryDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "free_stock": {
+            "type": "string",
+            "description": "Free (unreserved) stock of the sale’s site.",
+            "example": "2"
+          },
+          "unit_price_gross": {
+            "type": "string",
+            "description": "Gross sales price for the buyer of this sale.",
+            "example": "595.00"
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "sku",
+          "name",
+          "free_stock",
+          "unit_price_gross"
+        ]
+      },
+      "CreateVehicleSaleInternalOrderDto": {
+        "type": "object",
+        "properties": {
+          "task_title": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Title of the task on the internal order, in the language of the user."
+          }
+        },
+        "required": [
+          "task_title"
+        ]
       },
       "SetVehicleSaleMarginWaiverDto": {
         "type": "object",
@@ -75704,6 +75840,13 @@
             "enum": [
               "PAID_BACK",
               "CUSTOMER_CREDIT"
+            ]
+          },
+          "internal_order_resolution": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "keep"
             ]
           }
         },

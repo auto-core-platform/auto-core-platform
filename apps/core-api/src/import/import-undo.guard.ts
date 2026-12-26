@@ -548,6 +548,15 @@ function catalogItemRefChecks(
         }),
     ),
     byCatalogItem(
+      'vehicleSaleLine',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_SALES_ORDER,
+      (ids) =>
+        client.vehicleSaleLine.findMany({
+          where: catalogItemWhere(ids),
+          select,
+        }),
+    ),
+    byCatalogItem(
       'salesOrderItem',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_SALES_ORDER,
       (ids) =>

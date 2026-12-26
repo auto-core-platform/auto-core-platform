@@ -1,8 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { useChangeVehicleSaleLine, type VehicleSale, type VehicleSaleLine, type VehicleSaleLineChange } from '@/api/vehicle-stock'
+import {
+  useChangeVehicleSaleLine,
+  useCreateVehicleSaleInternalOrder,
+  type VehicleSale,
+  type VehicleSaleLine,
+  type VehicleSaleLineChange,
+} from '@/api/vehicle-stock'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
@@ -14,9 +21,10 @@ import {
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
-import { extraLines, signedLineTotal } from './vehicle-sale-lines'
+import { awaitsInternalOrder, extraLines, signedLineTotal } from './vehicle-sale-lines'
 import { useLineTypeLabel } from './vehicle-sale-line-form'
 import { VehicleSaleLineDialog } from './VehicleSaleLineDialog'
+import { VehicleSaleRemoveLineDialog } from './VehicleSaleRemoveLineDialog'
 
 type LinesProps = {
   sale: VehicleSale | undefined
@@ -37,40 +45,85 @@ function discountTargets(sale: VehicleSale | undefined): VehicleSaleLine[] {
 }
 
 /** Which dialog is open, and the requests behind it and the remove buttons. */
-function useLineChanges(saleId: string, beforeChange: LinesProps['beforeChange']) {
+function useLineChanges(sale: VehicleSale | undefined, saleId: string, beforeChange: LinesProps['beforeChange']) {
   const { t } = useTranslation('vehicleStock')
   const mutation = useChangeVehicleSaleLine(saleId)
+  const createOrder = useCreateVehicleSaleInternalOrder(saleId)
   const [dialog, setDialog] = useState<{ lineId: string | null } | null>(null)
+  /** The position whose removal needs an answer about the open internal order. */
+  const [removal, setRemoval] = useState<VehicleSaleLine | null>(null)
   const [pending, setPending] = useState(false)
 
-  const apply = async (change: VehicleSaleLineChange) => {
+  const run = async (request: () => Promise<unknown>, failed: string) => {
     setPending(true)
     try {
       await beforeChange()
-      await mutation.mutateAsync(change)
-      setDialog(null)
+      await request()
     } catch (error) {
-      toast.error(getErrorMessage(error, t('sale.lines.failed')))
+      toast.error(getErrorMessage(error, failed))
     } finally {
       setPending(false)
     }
   }
+  const apply = (change: VehicleSaleLineChange) =>
+    run(async () => {
+      await mutation.mutateAsync(change)
+      setDialog(null)
+      setRemoval(null)
+    }, t('sale.lines.failed'))
+  const remove = (lineId: string) => {
+    const line = sale?.lines?.find((row) => row.id === lineId)
+    if (line?.internal_order?.open) setRemoval(line)
+    else void apply({ type: 'remove', lineId })
+  }
+  const createInternalOrder = () =>
+    void run(async () => {
+      const updated = await createOrder.mutateAsync({
+        task_title: t('sale.lines.internalOrder.taskTitle', { saleNumber: sale?.sale_number ?? '' }),
+      })
+      toast.success(t('sale.lines.internalOrder.created', { number: updated.open_internal_order?.order_number ?? '' }))
+    }, t('sale.lines.internalOrder.failed'))
 
-  // Cmd+K keeps the context it got first, so the context stays the same and reaches the current request here.
-  const latestApply = useRef(apply)
+  // Cmd+K keeps the context it got first, so the context stays the same and reaches the current requests here.
+  const latest = useRef({ remove, createInternalOrder })
   useEffect(() => {
-    latestApply.current = apply
+    latest.current = { remove, createInternalOrder }
   })
   const context = useMemo<VehicleSaleLineRunContext>(
     () => ({
       openAdd: () => setDialog({ lineId: null }),
       openEdit: (lineId) => setDialog({ lineId }),
-      remove: (lineId) => void latestApply.current({ type: 'remove', lineId }),
+      remove: (lineId) => latest.current.remove(lineId),
+      createInternalOrder: () => latest.current.createInternalOrder(),
     }),
     [],
   )
 
-  return { dialog, pending, apply, context, close: () => setDialog(null) }
+  return {
+    dialog,
+    removal,
+    pending,
+    apply,
+    context,
+    close: () => setDialog(null),
+    closeRemoval: () => setRemoval(null),
+  }
+}
+
+/** The internal order a position is on. */
+function LineOrderLink({ order }: { order: VehicleSaleLine['internal_order'] }) {
+  const { t } = useTranslation('vehicleStock')
+  if (!order) return null
+  return (
+    <Link
+      to={`/workshop/orders/${order.id}`}
+      className="inline-flex min-h-11 items-center text-xs underline underline-offset-4"
+    >
+      {order.open
+        ? t('sale.lines.internalOrder.onOrder', { number: order.order_number })
+        : t('sale.lines.internalOrder.done', { number: order.order_number })}
+    </Link>
+  )
 }
 
 function LineRow({
@@ -105,6 +158,7 @@ function LineRow({
       <div className="min-w-0 flex-1">
         <div className="break-words font-medium">{line.description}</div>
         <div className="text-xs text-muted-foreground">{detail.filter(Boolean).join(' · ')}</div>
+        <LineOrderLink order={line.internal_order} />
       </div>
       <span className="whitespace-nowrap">{formatCurrency(signedLineTotal(line))}</span>
       {editable ? (
@@ -137,7 +191,9 @@ function LineList({
         {extras.map((line) =>
           locked ? (
             <li key={line.id} className="flex items-center gap-2 py-2">
-              <span className="min-w-0 flex-1 break-words">{line.description}</span>
+              <span className="min-w-0 flex-1 break-words">
+                {line.description} <LineOrderLink order={line.internal_order} />
+              </span>
               <span className="whitespace-nowrap">{formatCurrency(signedLineTotal(line))}</span>
             </li>
           ) : (
@@ -187,18 +243,62 @@ function AddLine({ saleId, pending, context }: { saleId: string; pending: boolea
   )
 }
 
+/** Puts what is not on the car's internal order yet on it (AUT-4551). Also in Cmd+K. */
+function InternalOrderButton({
+  sale,
+  pending,
+  context,
+}: {
+  sale: VehicleSale
+  pending: boolean
+  context: VehicleSaleLineRunContext
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const access = useActionAccess()
+  const actions = useMemo(() => createVehicleSaleLineActions(t), [t])
+  const record = useMemo(() => ({ id: sale.id, canChange: !pending }), [sale.id, pending])
+  const published = useMemo(() => [actions.createInternalOrder], [actions.createInternalOrder])
+  usePublishCurrentRecordActions('vehicle_sale', record, published, context, access, t('sale.title'))
+  if (!actions.createInternalOrder.isAllowed(access)) return null
+  return (
+    <RegistryActionButton
+      action={actions.createInternalOrder}
+      label={sale.open_internal_order ? t('sale.lines.internalOrder.addTo') : undefined}
+      record={record}
+      runContext={context}
+      access={access}
+      variant="outline"
+      className="min-h-11"
+    />
+  )
+}
+
 /** The positions below the price field, which is the car's own row. A sale with only the car needs no click here. */
 export function VehicleSaleLines({ sale, saleId, locked, standard, beforeChange }: LinesProps) {
-  const changes = useLineChanges(saleId, beforeChange)
+  const changes = useLineChanges(sale, saleId, beforeChange)
   const { dialog, context } = changes
   const canAdd = standard && !locked
   if (!canAdd && extraLines(sale).length === 0) return null
   return (
     <div className="space-y-2 text-sm">
       <LineList sale={sale} locked={locked} standard={standard} pending={changes.pending} context={context} />
-      {canAdd ? <AddLine saleId={saleId} pending={changes.pending} context={context} /> : null}
+      <div className="flex flex-wrap items-start gap-2">
+        {canAdd ? <AddLine saleId={saleId} pending={changes.pending} context={context} /> : null}
+        {!locked && sale && extraLines(sale).some(awaitsInternalOrder) ? (
+          <InternalOrderButton sale={sale} pending={changes.pending} context={context} />
+        ) : null}
+      </div>
+      {changes.removal ? (
+        <VehicleSaleRemoveLineDialog
+          line={changes.removal}
+          pending={changes.pending}
+          onSubmit={(change) => void changes.apply(change)}
+          onClose={changes.closeRemoval}
+        />
+      ) : null}
       {dialog ? (
         <VehicleSaleLineDialog
+          saleId={saleId}
           // No id means adding: the car of a sale without stored lines has none either.
           line={dialog.lineId === null ? null : (sale?.lines?.find((line) => line.id === dialog.lineId) ?? null)}
           targets={discountTargets(sale)}

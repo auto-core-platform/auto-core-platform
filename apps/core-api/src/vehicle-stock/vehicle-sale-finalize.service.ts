@@ -251,7 +251,7 @@ export class VehicleSaleFinalizeService {
       sale.vehicle_id,
       sale.customer_id,
       tx,
-      sale.financing?.driver_customer_id,
+      { driverId: sale.financing?.driver_customer_id },
     );
     await assertVehicleNotOnLoan(tx, tenantId, sale.vehicle_id);
 

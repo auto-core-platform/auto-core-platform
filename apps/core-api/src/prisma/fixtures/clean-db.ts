@@ -520,6 +520,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.warrantyClaimLine.deleteMany(),
   },
   {
+    table: 'vehicle_sale_lines',
+    clean: (p) => p.vehicleSaleLine.deleteMany(),
+  },
+  {
     table: 'workshop_task_line_items',
     clean: (p) => p.workshopTaskLineItem.deleteMany(),
   },
@@ -695,10 +699,6 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'vehicle_sale_financings',
     clean: (p) => p.vehicleSaleFinancing.deleteMany(),
-  },
-  {
-    table: 'vehicle_sale_lines',
-    clean: (p) => p.vehicleSaleLine.deleteMany(),
   },
   {
     // ON DELETE RESTRICT on trade_in_purchase_id, vehicle_id and customer_id:

@@ -6525,6 +6525,38 @@ export interface paths {
         patch: operations["VehicleSaleController_updateLine"];
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/accessories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_searchAccessories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/internal-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_createInternalOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/margin-waiver": {
         parameters: {
             query?: never;
@@ -23597,6 +23629,11 @@ export interface components {
             unit_price_gross: number;
             /**
              * Format: uuid
+             * @description Accessory only: the article of the parts store.
+             */
+            catalog_item_id?: string;
+            /**
+             * Format: uuid
              * @description Discount only. Omitted: the vehicle line.
              */
             discount_target_line_id?: string;
@@ -23605,6 +23642,26 @@ export interface components {
             description?: string;
             quantity?: number;
             unit_price_gross?: number;
+        };
+        VehicleSaleAccessoryDto: {
+            /** Format: uuid */
+            catalog_item_id: string;
+            sku: string;
+            name: string;
+            /**
+             * @description Free (unreserved) stock of the sale’s site.
+             * @example 2
+             */
+            free_stock: string;
+            /**
+             * @description Gross sales price for the buyer of this sale.
+             * @example 595.00
+             */
+            unit_price_gross: string;
+        };
+        CreateVehicleSaleInternalOrderDto: {
+            /** @description Title of the task on the internal order, in the language of the user. */
+            task_title: string;
         };
         SetVehicleSaleMarginWaiverDto: {
             waived: boolean;
@@ -23667,6 +23724,8 @@ export interface components {
             reason: string;
             /** @enum {string} */
             reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
+            /** @enum {string} */
+            internal_order_resolution?: "remove" | "keep";
         };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
@@ -44504,7 +44563,9 @@ export interface operations {
     };
     VehicleSaleController_removeLine: {
         parameters: {
-            query?: never;
+            query?: {
+                internal_order?: "remove" | "keep";
+            };
             header?: never;
             path: {
                 id: string;
@@ -44539,6 +44600,52 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_searchAccessories: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleAccessoryDto"][];
+                };
+            };
+        };
+    };
+    VehicleSaleController_createInternalOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleSaleInternalOrderDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
