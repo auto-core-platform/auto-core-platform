@@ -53,22 +53,14 @@ export class TradeInStatementService {
       orderBy: [{ applied_at: 'desc' }, { id: 'desc' }],
       include: { vehicle_purchase: true },
     });
-    const invoice = sale.invoice
-      ? await this.prisma.invoice.findFirst({
-          where: { ...where, id: sale.invoice.id },
-          select: { date: true, snapshot: true },
-        })
-      : null;
+    const invoice = await this.findInvoice(scope.tenantId, sale.invoice?.id);
     const snapshot = invoice?.snapshot;
     if (
       sale.status !== VehicleSaleStatus.INVOICED ||
       !change ||
       !isInvoiceSnapshotV2(snapshot)
     ) {
-      throw new ConflictException({
-        code: 'VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE',
-        message: 'There is no changed trade-in value on this invoice.',
-      });
+      throw noStatement();
     }
     const balance = computeInvoiceBalance(sale.invoice!);
     const offset = await this.prisma.payment.aggregate({
@@ -82,25 +74,60 @@ export class TradeInStatementService {
     });
     const value = offset._sum.amount ?? new Prisma.Decimal(0);
     const purchase = change.vehicle_purchase;
-    const customer = snapshot.customer;
     return {
       invoiceNumber: sale.invoice!.invoice_number ?? '',
       invoiceDate: invoice!.date.toISOString().slice(0, 10),
       statementDate: new Date(),
       dealer: snapshot.seller.name,
-      customer:
-        customer.company_name ||
-        `${customer.first_name} ${customer.last_name}`.trim(),
+      customer: customerName(snapshot.customer),
       vehicle: `${purchase.year} ${purchase.make} ${purchase.model} · ${purchase.vin ?? ''}`,
       invoiceTotal: balance.gross.toFixed(2),
-      printedValue: snapshot.in_kind_offset?.amount ?? '0.00',
+      printedValue: printedTradeInValue(snapshot),
       agreedValue: value.toFixed(2),
       otherPayments: balance.paid.sub(value).toFixed(2),
       openAmount: balance.outstanding.toFixed(2),
       reason: change.reason,
-      loan: change.new_value.gt(0)
-        ? loanSplit(purchase, change.new_value)
-        : null,
+      loan: agreedLoanSplit(purchase, change.new_value),
     };
   }
+
+  private findInvoice(tenantId: string, invoiceId: string | undefined) {
+    if (!invoiceId) return null;
+    return this.prisma.invoice.findFirst({
+      where: { tenant_id: tenantId, id: invoiceId },
+      select: { date: true, snapshot: true },
+    });
+  }
+}
+
+function noStatement(): ConflictException {
+  return new ConflictException({
+    code: 'VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE',
+    message: 'There is no changed trade-in value on this invoice.',
+  });
+}
+
+function customerName(customer: {
+  company_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+}): string {
+  return (
+    customer.company_name ||
+    `${customer.first_name} ${customer.last_name}`.trim()
+  );
+}
+
+function printedTradeInValue(snapshot: {
+  in_kind_offset?: { amount: string } | null;
+}): string {
+  return snapshot.in_kind_offset?.amount ?? '0.00';
+}
+
+/** A trade-in that was taken out has no value left to split with the bank. */
+function agreedLoanSplit(
+  purchase: Parameters<typeof loanSplit>[0],
+  value: Prisma.Decimal,
+) {
+  return value.gt(0) ? loanSplit(purchase, value) : null;
 }

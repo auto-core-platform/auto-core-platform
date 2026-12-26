@@ -108,6 +108,48 @@ function correctionIssues(
   return issues;
 }
 
+/** The counter entries: what the customer owes again, and what the car in stock is worth less. */
+function correctionRows(
+  correction: ExportTradeInCorrection,
+  rules: AccountingExportAllocationRules,
+) {
+  const purchase = correction.vehicle_purchase;
+  const tradeInAccount = rules.marginScheme.tradeInAccount ?? '';
+  const invoiceNumber = correction.vehicle_sale.invoice?.invoice_number ?? '';
+  const row = (line: string, account: string, counterAccount: string) => ({
+    ...plainRow({
+      id: correction.id,
+      kind: 'VEHICLE_TRADE_IN_CORRECTION' as const,
+      number: purchase.purchase_number,
+      date: calendarDateInTimeZone(correction.applied_at!),
+      amount: correction.old_value.sub(correction.new_value),
+      account,
+      counterAccount,
+      text: `Korr. ${purchase.purchase_number} ${invoiceNumber}`,
+    }),
+    lineId: `${correction.id}:${line}`,
+  });
+  return [
+    ...(correction.invoiced
+      ? [row('debtor', debtorAccountOf(correction), tradeInAccount)]
+      : []),
+    ...(booksStock(correction, rules)
+      ? [row('stock', tradeInAccount, rules.vehiclePurchaseStockAccount ?? '')]
+      : []),
+  ];
+}
+
+function partyName(
+  customer: {
+    company_name?: string | null;
+    first_name?: string | null;
+    last_name?: string | null;
+  } | null,
+): string {
+  if (customer?.company_name) return customer.company_name;
+  return [customer?.first_name, customer?.last_name].filter(Boolean).join(' ');
+}
+
 export function buildTradeInCorrectionCandidate(
   correction: ExportTradeInCorrection,
   rules: AccountingExportAllocationRules,
@@ -123,26 +165,6 @@ export function buildTradeInCorrectionCandidate(
   const tradeInAccount = rules.marginScheme.tradeInAccount ?? '';
   const debtorAccount = debtorAccountOf(correction);
   const blockers = toBlockers(correctionIssues(correction, rules), head);
-  const row = (line: string, account: string, counterAccount: string) => ({
-    ...plainRow({
-      ...head,
-      date,
-      amount,
-      account,
-      counterAccount,
-      text: `Korr. ${purchase.purchase_number} ${correction.vehicle_sale.invoice?.invoice_number ?? ''}`,
-    }),
-    lineId: `${correction.id}:${line}`,
-  });
-  const rows = [
-    ...(correction.invoiced
-      ? [row('debtor', debtorAccount, tradeInAccount)]
-      : []),
-    ...(booksStock(correction, rules)
-      ? [row('stock', tradeInAccount, rules.vehiclePurchaseStockAccount ?? '')]
-      : []),
-  ];
-  const customer = purchase.customer;
   return {
     ...head,
     date,
@@ -155,11 +177,9 @@ export function buildTradeInCorrectionCandidate(
       debtorAccount,
       creditor: tradeInAccount,
     }),
-    rows: blockers.length > 0 ? [] : rows,
+    rows: blockers.length > 0 ? [] : correctionRows(correction, rules),
     blockers,
-    partyName:
-      customer?.company_name ||
-      [customer?.first_name, customer?.last_name].filter(Boolean).join(' '),
+    partyName: partyName(purchase.customer),
     grossTotal: amount.toFixed(2),
   };
 }

@@ -35,6 +35,10 @@ const {
   employees: { list: [] as Array<{ id: string; name: string; isActive: boolean; userId: string | null }> },
 }))
 
+// The handover card has its own tests (TradeInValueCard.test.tsx).
+vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
+  useTradeInValueState: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))
