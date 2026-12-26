@@ -421,4 +421,87 @@ describe('Catalog Module (e2e)', () => {
       await prisma.customer.deleteMany({ where: { id: customer.id } });
     }
   });
+
+  it('search finds a stock article by its number with and without separators like the warehouse list', async () => {
+    const ts = Date.now();
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { code: 'MAIN' },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        vin: `${PREFIX}sep-${ts}`,
+        make: 'Toyota',
+        model: 'Corolla',
+        year: 2020,
+      },
+    });
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Catalog',
+        last_name: 'Separator',
+        email: `${PREFIX}sep-${ts}@test.com`,
+      },
+    });
+    const workshopOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSite.id,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        order_number: `WO-${PREFIX}sep-${ts}`,
+        status: 'INTAKE',
+        odometer: 0,
+        fuel_level: 50,
+      },
+    });
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: '0 986 494 123',
+        name: 'Separator brake pads',
+        retail_price: 10,
+      },
+    });
+    const get = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+    const orderHits = async (term: string) => {
+      const res = await get(
+        `/api/catalog/search?q=${encodeURIComponent(term)}&workshopOrderId=${workshopOrder.id}`,
+      );
+      return (res.body.parts as Array<{ catalogItemId: string | null }>).map(
+        (part) => part.catalogItemId,
+      );
+    };
+    try {
+      for (const term of [
+        '0986494123',
+        '0 986 494 123',
+        '0-986-494-123',
+        '0.986.494.123',
+        '0/986/494/123',
+      ]) {
+        expect(await orderHits(term)).toContain(item.id);
+        const list = await get(
+          `/api/inventory?search=${encodeURIComponent(term)}`,
+        );
+        const listIds = (list.body.data as Array<{ id: string }>).map(
+          (row) => row.id,
+        );
+        expect(listIds).toContain(item.id);
+      }
+      expect(await orderHits('0986494999')).not.toContain(item.id);
+    } finally {
+      await prisma.catalogItem.deleteMany({ where: { id: item.id } });
+      await prisma.workshopOrder.deleteMany({
+        where: { id: workshopOrder.id },
+      });
+      await prisma.vehicle.deleteMany({ where: { id: vehicle.id } });
+      await prisma.customer.deleteMany({ where: { id: customer.id } });
+    }
+  });
 });

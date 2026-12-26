@@ -5,6 +5,7 @@ import { NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { LocationType } from '@prisma/client';
+import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 
 describe('CatalogService Search (Mocked)', () => {
   let service: CatalogService;
@@ -294,19 +295,7 @@ describe('CatalogService Search (Mocked)', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           tenant_id: 'test-tenant-id',
-          OR: expect.arrayContaining([
-            expect.objectContaining({
-              sku: expect.objectContaining({ contains: query }),
-            }),
-            expect.objectContaining({
-              name: expect.objectContaining({ contains: query }),
-            }),
-            expect.objectContaining({
-              brand: {
-                name: expect.objectContaining({ contains: query }),
-              },
-            }),
-          ]),
+          OR: expect.arrayContaining([inventoryTermWhere(query)]),
         }),
       }),
     );
@@ -500,5 +489,32 @@ describe('CatalogService Search (Mocked)', () => {
     const [first, second] = mockPrisma.laborOperation.findMany.mock.calls;
     expect(first[0].where.AND).toContainEqual(makeFilter(7));
     expect(second[0].where.AND).toContainEqual(makeFilter(9));
+  });
+
+  it('matches stock articles on the separator-free SKU, EAN and OEM number like the warehouse', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+
+    await service.search('0986.494-123', 'mock-order-id');
+
+    const where = mockPrisma.catalogItem.findMany.mock.calls[0][0].where;
+    expect(where.tenant_id).toBe('test-tenant-id');
+    expect(where.OR).toEqual([
+      inventoryTermWhere('0986.494-123'),
+      { ean: '0986.494-123' },
+      { oem_normalized: { has: '0986494123' } },
+    ]);
+    expect(JSON.stringify(where)).toContain(
+      '"sku_search":{"contains":"0986494123"',
+    );
   });
 });
