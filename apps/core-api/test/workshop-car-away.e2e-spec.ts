@@ -172,6 +172,11 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
       where: { tenant_id: tenantId },
     });
     siteId = site.id;
+    // Slots here start "in an hour": on any day of the week, also shortly before a Sunday.
+    await prisma.workshopOpeningHour.updateMany({
+      where: { site_id: siteId },
+      data: { is_closed: false },
+    });
     const customer = await prisma.customer.create({
       data: {
         address_street: 'Teststraße 1',
