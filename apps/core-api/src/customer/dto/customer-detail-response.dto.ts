@@ -211,6 +211,12 @@ export class CustomerDetailResponseDto {
   @ApiProperty({ required: false })
   show_parts_discount?: boolean;
 
+  @ApiProperty({ required: false })
+  requires_order_number?: boolean;
+
+  @ApiProperty({ required: false })
+  requires_approval?: boolean;
+
   @ApiProperty({
     type: Object,
     additionalProperties: true,

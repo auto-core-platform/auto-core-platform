@@ -1,3 +1,4 @@
+import { CustomerPayerRequirements } from './CustomerPayerRequirements'
 import { useId, useState } from 'react'
 import { Phone, Mail, MapPin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -337,6 +338,14 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             mode={customer.payment_mode}
             creditLimit={customer.credit_limit}
           />
+          {customer.type === 'COMPANY' && !readOnly && (
+            <CustomerPayerRequirements
+              key={customer.id}
+              customerId={customer.id}
+              orderNumber={customer.requires_order_number ?? false}
+              approval={customer.requires_approval ?? false}
+            />
+          )}
         </ContactCardMoreSection>
         <ContactCardMoreToggle controls={moreIds} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />
       </CardContent>

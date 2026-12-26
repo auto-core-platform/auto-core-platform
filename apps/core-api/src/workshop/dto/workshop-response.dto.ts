@@ -6,6 +6,7 @@ import {
   WorkshopOrderPriority,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
+  WorkshopApproverKind,
 } from '@prisma/client';
 import {
   WORKSHOP_ORDER_ESTIMATE_STATES,
@@ -90,6 +91,15 @@ export class WorkshopApprovalLimitCheckDto {
       'The limit counts as approval: no cost estimate was sent and the order is within it.',
   })
   covers_approval!: boolean;
+
+  @ApiProperty({
+    enum: ['INTAKE', 'PAYER'],
+    description: 'AUT-4588: PAYER for the limit of a recorded payer approval.',
+  })
+  source!: 'INTAKE' | 'PAYER';
+
+  @ApiProperty({ description: 'Gross amount above the limit, "0.00" within.' })
+  missing_gross!: string;
 }
 
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
@@ -122,6 +132,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders.',
   })
   blocker?: WorkshopOrderBlockerDto | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'List rows only: a manufacturer approval of this order is past its last valid day.',
+  })
+  warrantyApprovalExpired?: boolean;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   customer_id?: string | null;
@@ -238,6 +255,46 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     description: 'Payer (Rechnungsempfänger) when different from the customer.',
   })
   bill_to_customer?: WorkshopBillToCustomerDto | null;
+
+  @ApiProperty({
+    enum: WorkshopApproverKind,
+    required: false,
+    description: 'AUT-4588: who approves the estimate.',
+  })
+  approver_kind?: WorkshopApproverKind;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  approver_customer_id?: string | null;
+
+  @ApiProperty({
+    type: () => WorkshopBillToCustomerDto,
+    required: false,
+    nullable: true,
+  })
+  approver_customer?: WorkshopBillToCustomerDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  payer_order_number?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  payer_approval_number?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  payer_approval_limit_cents?: number | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+  })
+  payer_approval_date?: Date | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  payer_approval_name?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  payer_approval_document_name?: string | null;
 
   @ApiProperty({ type: () => WorkshopVehicleSummaryDto })
   vehicle!: WorkshopVehicleSummaryDto;

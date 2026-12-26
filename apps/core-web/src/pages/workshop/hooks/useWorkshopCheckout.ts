@@ -1,3 +1,6 @@
+import { missingPayerReferences } from '@/features/workshop/payer-references'
+import type { CheckoutSummaryProps } from '../components/CheckoutSummary'
+import type { IssueOverride } from './useWorkshopCheckout.helpers'
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -137,7 +140,7 @@ export function useWorkshopCheckout({
     beginIssueRequest: issueConfirm.beginRequest,
     endIssueRequest: issueConfirm.endRequest,
     issueInvoice,
-    issueOverride: issueBlock.override,
+    issueOverride: issueBlock.combined,
     clearIssueOverride: issueBlock.clearOverride,
     regenerateDraft: draftMaintenance.handleRegenerateDraft,
     setExpandedTaskGroups: discounts.setExpandedTaskGroups,
@@ -170,7 +173,8 @@ export function useWorkshopCheckout({
     customerBlockLevel: customerBlock.blockLevel,
     customerBlockReason: customerBlock.blockReason,
     onIssueOverrideChange: issueBlock.setOverride,
-    issueBlocked: issueNeedsOverride(customerBlock.blockLevel, issueBlock.override),
+    issueBlocked: issueBlock.blockedBy(customerBlock.blockLevel),
+    payer: issueBlock.payer,
     overrideKey: checkoutCustomerKey(order),
     onCommitDiscounts: discountSave.requestSave,
   })
@@ -264,6 +268,28 @@ function useCheckoutDiscountDraft() {
   }
 }
 
+const NOTHING_MISSING = { orderNumber: false, approval: false }
+
+function combineIssueOverrides(
+  block: CustomerBlockOverridePayload | undefined,
+  payerReason: string,
+): IssueOverride | undefined {
+  if (!payerReason) return block
+  return { ...block, payerReferenceOverrideReason: payerReason }
+}
+
+/** `true` is the customer block; `payerReferences` names the missing numbers of the payer (AUT-4588). */
+function issueBlockedBy(
+  blockLevel: string | null | undefined,
+  override: CustomerBlockOverridePayload | undefined,
+  missing: typeof NOTHING_MISSING,
+  payerReason: string,
+): CheckoutSummaryProps['issueBlocked'] {
+  if (issueNeedsOverride(blockLevel, override)) return true
+  if ((missing.orderNumber || missing.approval) && !payerReason) return 'payerReferences'
+  return false
+}
+
 function issueNeedsOverride(
   blockLevel: string | null | undefined,
   override: CustomerBlockOverridePayload | undefined,
@@ -277,15 +303,24 @@ function checkoutCustomerKey(order: WorkshopOrder | undefined): string {
 
 function useCheckoutIssueOverride(order: WorkshopOrder | undefined) {
   const [override, setOverride] = useState<CustomerBlockOverridePayload | undefined>()
+  const [payerReason, setPayerReason] = useState('')
   const key = checkoutCustomerKey(order)
+  const missing = order ? missingPayerReferences(order) : NOTHING_MISSING
   const [seenKey, setSeenKey] = useState(key)
   if (seenKey !== key) {
     setSeenKey(key)
     setOverride(undefined)
+    setPayerReason('')
   }
   return {
-    override,
     setOverride,
-    clearOverride: () => setOverride(undefined),
+    payer: { missing, onReasonChange: setPayerReason },
+    blockedBy: (blockLevel: string | null | undefined) => issueBlockedBy(blockLevel, override, missing, payerReason),
+    /** Both overrides as the issue request sends them. */
+    combined: combineIssueOverrides(override, payerReason),
+    clearOverride: () => {
+      setOverride(undefined)
+      setPayerReason('')
+    },
   }
 }

@@ -37,6 +37,8 @@ import { OrderFileController } from './order-file/order-file.controller.js';
 import { OrderSetupController } from './order-file/order-setup.controller.js';
 import { OrderFileService } from './order-file/order-file.service.js';
 import { OrderSetupService } from './order-file/order-setup.service.js';
+import { PartCancellationController } from './part-cancellation/part-cancellation.controller.js';
+import { PartCancellationService } from './part-cancellation/part-cancellation.service.js';
 
 @Module({
   imports: [
@@ -61,6 +63,7 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     VendorCreditNoteController,
     OrderFileController,
     OrderSetupController,
+    PartCancellationController,
   ],
   providers: [
     PurchaseService,
@@ -80,6 +83,7 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     PurchaseProposeDraftService,
     OrderFileService,
     OrderSetupService,
+    PartCancellationService,
   ],
   exports: [
     PurchaseService,

@@ -4167,6 +4167,22 @@
       "public": true,
       "params": []
     },
+    "PART_CANCELLATION_ARRIVED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_CONTACT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_JOB_NOT_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_NOTHING_OPEN": {
+      "public": true,
+      "params": []
+    },
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []
@@ -5140,6 +5156,10 @@
       "params": []
     },
     "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_CANCEL_REQUEST_NEEDED": {
       "public": true,
       "params": []
     },
@@ -6136,6 +6156,34 @@
         "ownerCustomerId"
       ]
     },
+    "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DOCUMENT_NOT_PDF": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_VAT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
       "params": []
@@ -6833,6 +6881,42 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_APPROVAL_ANSWER_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_CLAIM_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_DEALER_NEEDS_REFUSAL": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_LINE_NOT_ON_ORDER": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_ANSWERED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_APPROVED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NO_DONE_LINES": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_REPLACED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []
@@ -7226,6 +7310,22 @@
       "params": []
     },
     "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_APPROVAL_PDF_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_OVERRIDE_FORBIDDEN": {
       "public": true,
       "params": []
     },

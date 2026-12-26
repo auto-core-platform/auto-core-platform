@@ -21,6 +21,7 @@ import { OrderPrimaryAction } from "./OrderMainAction";
 import { checkoutRounding, checkoutVatBuckets, formatCheckoutAmount, type CheckoutFixedTotals } from "./checkout-vat";
 import { CheckoutVatRatesError } from "./CheckoutVatRatesError";
 import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
+import { PayerReferenceIssueControl, type PayerReferenceMissing } from "./PayerReferenceIssueControl";
 import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
 export interface CheckoutFooterProps extends CheckoutSummaryProps {
@@ -31,8 +32,9 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   customerBlockLevel?: string | null;
   customerBlockReason?: string | null;
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void;
-  issueBlocked?: boolean;
   overrideKey?: string;
+  /** AUT-4588: numbers the payer asks for that the order lacks. */
+  payer?: { missing: PayerReferenceMissing; onReasonChange: (reason: string) => void };
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
@@ -47,7 +49,7 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
 
 type FooterSummaryProps = CheckoutSummaryProps &
   CheckoutActionBindingProps &
-  Pick<CheckoutFooterProps, 'onCommitDiscounts'>
+  Pick<CheckoutFooterProps, 'onCommitDiscounts' | 'payer'>
 
 /** The rounding line below VAT, only when net + VAT do not add up to gross. */
 function roundingLines(t: TFunction<'workshop'>, net: number, tax: number, gross: number): DocumentTotalLine[] {
@@ -115,7 +117,12 @@ function CheckoutPanel({
   summaryProps,
 }: Pick<
   CheckoutFooterProps,
-  'onClose' | 'customerBlockLevel' | 'customerBlockReason' | 'onIssueOverrideChange' | 'overrideKey' | 'draftBlockReason'
+  | 'onClose'
+  | 'customerBlockLevel'
+  | 'customerBlockReason'
+  | 'onIssueOverrideChange'
+  | 'overrideKey'
+  | 'draftBlockReason'
 > & { summaryProps: FooterSummaryProps }) {
   const { t } = useTranslation('workshop')
   return (
@@ -144,6 +151,7 @@ function CheckoutPanel({
           onChange={onIssueOverrideChange}
         />
       ) : null}
+      <PayerReferenceIssueControl key={overrideKey} {...summaryProps.payer} />
       <CheckoutDraftBlockReason
         reason={draftBlockReason}
         onOpenTask={summaryProps.onReopenTask}
