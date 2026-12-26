@@ -48503,6 +48503,11 @@
           "reason": {
             "type": "string",
             "description": "Blank values are rejected with a specific error code."
+          },
+          "cancelledOn": {
+            "type": "string",
+            "description": "Day of the cancellation (YYYY-MM-DD), checked against the lock date. Defaults to today.",
+            "example": "2026-12-10"
           }
         },
         "required": [

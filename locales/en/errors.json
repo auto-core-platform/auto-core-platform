@@ -1088,6 +1088,7 @@
     "PURCHASE_ORDER_VENDOR_INACTIVE": "The vendor is inactive. Reactivate it to order.",
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": "The payment is already cancelled.",
     "PURCHASE_PAYMENT_AMOUNT_INVALID": "The payment amount must be greater than zero.",
+    "PURCHASE_PAYMENT_CANCEL_DATE_INVALID": "The cancellation day is invalid, in the future or before the payment day.",
     "PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED": "Please enter a cancel reason.",
     "PURCHASE_PAYMENT_DATE_INVALID": "The payment date is invalid, in the future or before the invoice date.",
     "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": "The payment exceeds the open amount of the bill.",

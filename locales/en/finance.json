@@ -1238,7 +1238,9 @@
         "amountForSkonto": "Skonto needs an amount above 0.",
         "skontoNotAllowed": "Skonto above rate or after deadline not allowed.",
         "noteRequired": "A deviating Skonto needs a note.",
-        "reasonRequired": "Enter a reason."
+        "reasonRequired": "Enter a reason.",
+        "periodLocked": "{{month}} is locked (up to {{date}}). Pick an open day; note the real payment day.",
+        "cancelPeriodLocked": "{{month}} is locked (up to {{date}}). Pick an open day."
       },
       "skonto": {
         "offer": "Discount {{percent}} until {{deadline}}: {{discount}} off",
@@ -1247,7 +1249,8 @@
         "partial": "Partial payment: no discount.",
         "without": "Pay without discount",
         "with": "Pay with discount"
-      }
+      },
+      "cancelDate": "Cancellation date"
     },
     "taxCode": {
       "DOMESTIC": "Domestic",

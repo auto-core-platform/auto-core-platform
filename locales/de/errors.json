@@ -1088,6 +1088,7 @@
     "PURCHASE_ORDER_VENDOR_INACTIVE": "Der Lieferant ist inaktiv. Zum Bestellen zuerst aktivieren.",
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": "Die Zahlung wurde bereits storniert.",
     "PURCHASE_PAYMENT_AMOUNT_INVALID": "Der Zahlungsbetrag muss größer als null sein.",
+    "PURCHASE_PAYMENT_CANCEL_DATE_INVALID": "Das Stornodatum ist ungültig, liegt in der Zukunft oder vor dem Zahlungsdatum.",
     "PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED": "Bitte einen Stornogrund angeben.",
     "PURCHASE_PAYMENT_DATE_INVALID": "Das Zahlungsdatum ist ungültig, liegt in der Zukunft oder vor dem Rechnungsdatum.",
     "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": "Die Zahlung übersteigt den offenen Betrag der Rechnung.",

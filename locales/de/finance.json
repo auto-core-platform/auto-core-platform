@@ -1238,7 +1238,9 @@
         "amountForSkonto": "Skonto braucht einen Betrag über 0.",
         "skontoNotAllowed": "Skonto über Satz oder nach Frist nicht erlaubt.",
         "noteRequired": "Abweichendes Skonto braucht eine Notiz.",
-        "reasonRequired": "Bitte einen Grund angeben."
+        "reasonRequired": "Bitte einen Grund angeben.",
+        "periodLocked": "{{month}} ist gesperrt (bis {{date}}). Offenen Tag wählen, echten Zahltag in die Notiz.",
+        "cancelPeriodLocked": "{{month}} ist gesperrt (bis {{date}}). Offenen Tag wählen."
       },
       "skonto": {
         "offer": "Skonto {{percent}} bis {{deadline}}: {{discount}} Abzug",
@@ -1247,7 +1249,8 @@
         "partial": "Teilzahlung: kein Skonto.",
         "without": "Ohne Skonto zahlen",
         "with": "Mit Skonto zahlen"
-      }
+      },
+      "cancelDate": "Stornodatum"
     },
     "taxCode": {
       "DOMESTIC": "Inland",
