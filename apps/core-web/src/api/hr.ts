@@ -86,8 +86,9 @@ export const hrKeys = {
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL', excludeLeaveId: string | null = null) =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart, excludeLeaveId] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
+  /** Under the planner prefix: whatever moves or reassigns an order (mutations, realtime events) refreshes it. */
   leavePlannedOrders: (employeeId: string | undefined, startOn: string, endOn: string) =>
-    [...hrKeys.all, 'leave-planned-orders', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
+    [...workshopKeys.planner(), 'leave-planned-orders', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
   workScheduleLeavePreview: (employeeId: string, payload: unknown, scheduleId?: string | null) =>
     [...hrKeys.all, 'work-schedule', employeeId, 'leave-preview', scheduleId ?? 'new', payload] as const,
 }
