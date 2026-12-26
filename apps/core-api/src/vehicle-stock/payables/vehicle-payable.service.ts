@@ -34,6 +34,7 @@ import {
 } from './vehicle-payable.helpers.js';
 import {
   toPayableContract,
+  toPayableLoan,
   toPayablePayments,
   toPayableRow,
 } from './vehicle-payable.mapper.js';
@@ -136,6 +137,7 @@ export class VehiclePayableService {
         : [],
       methods: row.status === 'OPEN' ? methods : [],
       contract: toPayableContract(purchase),
+      open_loan: toPayableLoan(purchase),
     };
   }
 

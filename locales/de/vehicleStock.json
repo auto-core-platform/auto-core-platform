@@ -885,5 +885,52 @@
   "tax": {
     "margin": "Differenzbesteuerung",
     "standard": "Regelbesteuerung"
+  },
+  "purchaseContract": {
+    "title": "Ankaufvertrag",
+    "paymentWay": "Zahlungsart",
+    "choose": "Bitte wählen",
+    "BANK_TRANSFER": "Überweisung",
+    "CASH": "Barzahlung",
+    "loan": "Offener Kredit",
+    "loanNo": "Nein",
+    "loanYes": "Ja",
+    "loanBank": "Kreditgeber",
+    "loanAmount": "Offener Betrag",
+    "accidents": "Bekannte Unfallschäden",
+    "defects": "Bekannte Mängel",
+    "emptyMeansNone": "Leer = keine bekannt",
+    "keyCount": "Anzahl Schlüssel",
+    "documents": "Übergebene Papiere",
+    "create": "Vertrag erstellen",
+    "created": "Vertrag erstellt",
+    "saveFailed": "Angaben nicht gespeichert",
+    "createFailed": "Vertrag nicht erstellt",
+    "loadFailed": "Vertrag nicht ladbar",
+    "retry": "Erneut laden",
+    "empty": "Noch kein Vertrag erstellt.",
+    "version": "Version {{version}} · {{date}}",
+    "download": "PDF",
+    "downloadFailed": "Download fehlgeschlagen",
+    "signed": {
+      "title": "Unterschriebene Kopie",
+      "none": "Noch keine Kopie gespeichert.",
+      "stored": "{{name}} · {{date}}",
+      "upload": "Kopie hochladen",
+      "download": "Kopie laden",
+      "file": "Unterschriebener Vertrag",
+      "saved": "Kopie gespeichert",
+      "uploadFailed": "Kopie nicht gespeichert",
+      "missingWarning": "Unterschriebener Ankaufvertrag fehlt.",
+      "receivedWithout": "Ohne unterschriebenen Ankaufvertrag übernommen"
+    },
+    "outdated": "Seit Version {{version}} geändert.",
+    "missing": {
+      "paymentWay": "Zahlungsart fehlt",
+      "loan": "Angabe zum Kredit fehlt",
+      "loanDetails": "Kreditgeber und Betrag fehlen",
+      "keyCount": "Anzahl Schlüssel fehlt",
+      "mileage": "Kilometerstand fehlt"
+    }
   }
 }

@@ -34,6 +34,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { CustomerMoreDetails } from './CustomerMoreDetails'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
+import { CustomerPartsPricingFields } from './CustomerPartsPricingFields'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 import { useCompanyCountry } from './use-company-country'
@@ -284,6 +285,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <CustomerAddressFields control={form.control} />
                             <CustomerPaymentTermsFields control={form.control} />
                             <CustomerPriceGroupField control={form.control} enabled={isOpen} />
+                            <CustomerPartsPricingFields control={form.control} enabled={isOpen} isNew={!isEdit} />
                             {canEditBlock ? (
                                 <CustomerDialogBlockFields control={form.control} blockLevel={blockLevel} />
                             ) : null}

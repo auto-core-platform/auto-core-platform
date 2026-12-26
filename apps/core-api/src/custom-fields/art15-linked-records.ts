@@ -434,6 +434,7 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
   const [
     communicationStates,
     dunningBlocks,
+    dunningNotices,
     mergedRecords,
     privacyReceipts,
     signatureRequests,
@@ -456,6 +457,18 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
         createdAt: true,
         updatedAt: true,
       },
+    }),
+    prisma.dunningNotice.findMany({
+      where,
+      select: {
+        notice_number: true,
+        level: true,
+        notice_date: true,
+        retain_until: true,
+        cancelled_at: true,
+        snapshot: true,
+      },
+      orderBy: { notice_number: 'asc' },
     }),
     prisma.customerMerge.findMany({
       where: { tenant_id: tenantId, target_customer_id: customerId },
@@ -515,6 +528,7 @@ async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
     e_invoice_requirements: eInvoiceRequirements,
     communication_states: communicationStates,
     dunning_blocks: dunningBlocks,
+    dunning_notices: dunningNotices,
     merged_records: mergedRecords,
     privacy_notice_receipts: privacyReceipts,
     signature_requests: signatureRequests,

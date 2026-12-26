@@ -188,6 +188,8 @@ export async function buildEstimateSnapshotInTx(
     },
     lines,
     totals,
+    hidePartsDiscount:
+      (order.bill_to_customer ?? order.customer).show_parts_discount === false,
     branding,
     documentLocale,
     tyreReport,

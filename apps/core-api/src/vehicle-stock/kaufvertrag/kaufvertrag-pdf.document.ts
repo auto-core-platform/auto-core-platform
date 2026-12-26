@@ -1,19 +1,17 @@
 import type { VehicleSaleStatus } from '@prisma/client';
 import { resolveDocumentLanguage } from '../../common/i18n/locale-resolution.js';
 import { createPdfTranslator } from '../../common/i18n/pdf-i18n.js';
-import { DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS } from '../../document-branding/document-branding-limits.js';
 import {
   isoDay,
-  letterheadBranding,
   type TypstBlock,
   type TypstDocument,
 } from '../../pdf-typst/typst-document.js';
 import {
+  contractLetterhead,
   formatDeDay,
   KAUFVERTRAG_GARANTIE_HEADING,
   KAUFVERTRAG_GARANTIE_NOTE,
   kaufvertragBuyerLines,
-  kaufvertragColors,
   kaufvertragGarantieDuration,
   kaufvertragSellerLines,
   kaufvertragVehicleRows,
@@ -109,25 +107,6 @@ function legalNoticeBlocks(snapshot: KaufvertragSnapshot): TypstBlock[] {
   return [{ type: 'box', blocks: [{ type: 'text', text, style: 'small' }] }];
 }
 
-/** Header: logo and seller name; footer: seller, contract number and page numbers. */
-function branding(snapshot: KaufvertragSnapshot) {
-  const headerText = [...snapshot.seller.name]
-    .slice(0, DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS)
-    .join('');
-  const colors = kaufvertragColors(snapshot);
-  return letterheadBranding({
-    tokens: {
-      primary_color: colors.primary,
-      secondary_color: colors.secondary,
-      header_band: 'none',
-      footer_band: 'none',
-      header_text: headerText,
-      footer_text: '',
-    },
-    logo: snapshot.branding.logo,
-  });
-}
-
 /** The frozen Kaufvertrag facts as a document; nothing outside the snapshot is read. */
 export function buildKaufvertragDocument(
   tenantId: string,
@@ -153,7 +132,7 @@ export function buildKaufvertragDocument(
         page_numbers: true,
       },
       watermark: null,
-      branding: branding(snapshot),
+      branding: contractLetterhead(snapshot.seller.name, snapshot),
       blocks: [
         ...(t ? legalNoticeBlocks(snapshot) : []),
         { type: 'title', text: label('titleFull') },

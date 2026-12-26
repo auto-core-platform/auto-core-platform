@@ -335,6 +335,46 @@
     ],
     "note": "AUT-4413: stock preparation names the lines that lack a cost."
   },
+  "PURCHASE_CONTRACT_UNAVAILABLE": {
+    "en": "A contract is only available for a direct purchase that is not cancelled.",
+    "de": "Ein Vertrag ist nur für einen direkten, nicht stornierten Ankauf möglich.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_COUNTRY_UNSUPPORTED": {
+    "en": "Purchase contracts exist only for Austria and Germany.",
+    "de": "Ankaufverträge gibt es nur für Österreich und Deutschland.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_SELLER_REQUIRED": {
+    "en": "Choose the seller first.",
+    "de": "Zuerst den Verkäufer wählen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_VIN_REQUIRED": {
+    "en": "Enter the VIN first.",
+    "de": "Zuerst die FIN eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_MILEAGE_REQUIRED": {
+    "en": "Enter the mileage first.",
+    "de": "Zuerst den Kilometerstand eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_DETAILS_REQUIRED": {
+    "en": "Enter way of payment, loan and number of keys first.",
+    "de": "Zuerst Zahlungsart, Kredit und Schlüsselanzahl eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_LOAN_INCOMPLETE": {
+    "en": "An open loan needs the bank and the amount.",
+    "de": "Ein offener Kredit braucht Bank und Betrag.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_ACCOUNT_NUMBER": {
+    "en": "Do not enter a bank account number.",
+    "de": "Bitte keine Kontonummer eintragen.",
+    "public": true
+  },
   "VEHICLE_PAYABLE_NOT_PAYABLE": {
     "en": "This purchase has no open amount.",
     "de": "Bei diesem Ankauf ist nichts offen.",

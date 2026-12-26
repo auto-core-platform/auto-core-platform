@@ -87,6 +87,13 @@ describe('TaskLineItemEditor prices (AUT-4066)', () => {
     expect(onChange.mock.calls[0]![0]).toMatchObject([{ qty: 1, unitPrice: 5 }, { qty: 1, unitPrice: 8 }])
   })
 
+  it('WHEN a stored part was priced by a group THEN its row names group and rule', () => {
+    renderEditor([
+      { ...feeLine, type: 'PART', priceSource: 'GROUP_RULE', priceGroupCode: 'WERK', priceRuleName: 'Bremsen' },
+    ])
+    expect(screen.getByTestId('parts-price-note')).toHaveTextContent(/WERK · Bremsen/)
+  })
+
   it('WHEN a line is at 0 or below cost THEN its row says so, without the purchase price', () => {
     renderEditor([
       { ...feeLine, unitPrice: 0 },

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
+  DiscountType,
   PartsReservationKind,
   PartsReservationStatus,
   Prisma,
@@ -30,6 +31,7 @@ import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
 } from './workshop-line-item-type.helpers.js';
+import type { PricedSubmittedLine } from './workshop-line-pricing.js';
 import { auditChosenLaborTimes } from './workshop-labor-time-audit.js';
 
 export interface DeleteLineItemsContext {
@@ -195,6 +197,8 @@ export async function validateSubmittedLineItemIds(
         part_execution_status: true,
         catalog_item_id: true,
         item_no: true,
+        line_discount_value: true,
+        price_source: true,
         description: true,
         standard_fee_auto: true,
         standard_fee_id: true,
@@ -652,7 +656,17 @@ type StoredLine = {
   unit_price: Prisma.Decimal;
   gross_unit_price: Prisma.Decimal | null;
   tax_rate?: Prisma.Decimal | null;
+  line_discount_value?: Prisma.Decimal | null;
 };
+
+function keepsStoredDiscount(line: StoredLine, item: SubmittedLineItem) {
+  return (
+    item.lineDiscountPercent === undefined ||
+    new Prisma.Decimal(item.lineDiscountPercent ?? 0).equals(
+      line.line_discount_value ?? 0,
+    )
+  );
+}
 
 function keepsStoredPrice(line: StoredLine, item: SubmittedLineItem): boolean {
   const { grossUnitPrice } = item;
@@ -675,6 +689,7 @@ function isRepricedOrRemoved(
   if (!item) return true;
   if (!line.quantity.equals(item.qty) || !keepsStoredPrice(line, item))
     return true;
+  if (!keepsStoredDiscount(line, item)) return true;
   return item.taxRate !== undefined && !line.tax_rate?.equals(item.taxRate);
 }
 
@@ -776,10 +791,22 @@ function lineTaxFields(item: SubmittedLineItem) {
   };
 }
 
+/**
+ * Workshop lines take a percentage only; undefined keeps what is stored. 0 or null on a saved line stores 0 %,
+ * so an invoice draft sees that the order's discount was removed.
+ */
+function lineDiscountColumns(percent: number | null | undefined) {
+  if (percent === undefined) return {};
+  return {
+    line_discount_type: DiscountType.PERCENTAGE,
+    line_discount_value: new Prisma.Decimal(percent ?? 0),
+  };
+}
+
 export function buildNewTaskLineItemRecord(
   tenantId: string,
   taskId: string,
-  item: ReplaceWorkshopTaskLineItemsDto['items'][number],
+  item: PricedSubmittedLine,
   createdAt?: Date,
   tax?: LineTaxContext,
   fee?: PickedStandardFee,
@@ -805,6 +832,8 @@ export function buildNewTaskLineItemRecord(
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
     ...workshopLinePrice(item, undefined, tax),
+    ...lineDiscountColumns(item.lineDiscountPercent || undefined),
+    ...item.reason,
     ...lineTaxFields(item),
     ...standardFeeFields(item, fee),
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
@@ -1014,6 +1043,7 @@ export function buildExistingLineItemUpdateData(
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
     ...workshopLinePrice(item, previousPrice, tax),
+    ...lineDiscountColumns(item.lineDiscountPercent),
     ...lineTaxFields(item),
   };
   assignLaborLineFields(data, item);

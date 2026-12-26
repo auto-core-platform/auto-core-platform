@@ -3,7 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, WorkshopLineItemType } from '@prisma/client';
+import { PriceSource, Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
@@ -215,6 +215,8 @@ export async function addLineItemWithoutSync(
           : 'Proposed line item',
       quantity: new Prisma.Decimal(quantity),
       unit_price: new Prisma.Decimal(unitPrice),
+      // AUT-4354: the approved proposal's price is kept as it is.
+      price_source: PriceSource.MANUAL,
       labor_operation_id: isLabor
         ? ((line.labor_operation_id as string | undefined) ?? null)
         : null,

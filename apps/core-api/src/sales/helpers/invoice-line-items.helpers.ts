@@ -1,6 +1,14 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  linePriceFields,
+  type LinePriceFields,
+} from '../../parts-pricing/parts-pricing.load.js';
+import {
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   DiscountType,
+  PriceSource,
   Prisma,
   type CatalogItem,
   type RevenueGroup,
@@ -22,6 +30,10 @@ export type InvoiceLineInput = {
   taxRate: Prisma.Decimal | number | string;
   lineDiscountType?: DiscountType | null;
   lineDiscountValue?: Prisma.Decimal | number | string | null;
+  /** AUT-4354: set when the server priced this new line. */
+  priceReason?: LinePriceFields;
+  /** AUT-4354: the draft line this one continues, when already matched; `null` = a new line. */
+  storedLine?: ExistingDraftItemDiscountSource | null;
 };
 
 export type ExistingDraftItemDiscountSource = {
@@ -35,6 +47,11 @@ export type ExistingDraftItemDiscountSource = {
   line_discount_value?: Prisma.Decimal | null;
   is_shop_supplies?: boolean;
   tax_reason?: string | null;
+  price_source?: PriceSource | null;
+  price_group_code?: string | null;
+  price_rule_id?: string | null;
+  price_rule_name?: string | null;
+  priced_at?: Date | null;
 };
 
 export type BuildFormattedInvoiceItemsOptions = {
@@ -137,40 +154,99 @@ async function assertWorkshopLineItemsBelongToTenant(
   }
 }
 
-function consumeMatchingItem(
+/** Takes the stored draft line that `item` continues out of the pool, so no line is matched twice. */
+export function takeStoredLine(
   item: InvoiceLineInput,
   pool: ExistingDraftItemDiscountSource[],
-): {
-  lineDiscountType: DiscountType | null;
-  lineDiscountValue: Prisma.Decimal | null;
-  isShopSupplies: boolean;
-  taxReason: string | null;
-  grossUnitPrice: Prisma.Decimal | null;
-} {
+): ExistingDraftItemDiscountSource | null {
   const index = findMatchingExistingItemIndex(item, pool);
-  const matched = index === -1 ? null : pool.splice(index, 1)[0];
-  const isShopSupplies = matched?.is_shop_supplies === true;
-  const taxReason = matched?.tax_reason ?? null;
-  const grossUnitPrice = keptGrossUnitPrice(item, matched);
-  if (
-    item.lineDiscountType &&
-    item.lineDiscountValue !== undefined &&
-    item.lineDiscountValue !== null
-  ) {
-    return {
-      lineDiscountType: item.lineDiscountType,
-      lineDiscountValue: new Prisma.Decimal(item.lineDiscountValue),
-      isShopSupplies,
-      taxReason,
-      grossUnitPrice,
-    };
+  return index === -1 ? null : pool.splice(index, 1)[0];
+}
+
+/** AUT-4354: a typed price or discount replaces what the price group set. */
+function editedPrice(
+  item: InvoiceLineInput,
+  matched: ExistingDraftItemDiscountSource | null,
+) {
+  if (!matched?.price_source) return { manual: false, dropDiscount: false };
+  const priceChanged =
+    !!matched.unit_price && !matched.unit_price.equals(item.unitPrice);
+  const discountChanged =
+    item.lineDiscountType !== undefined &&
+    !new Prisma.Decimal(item.lineDiscountValue ?? 0).equals(
+      matched.line_discount_value ?? 0,
+    );
+  return {
+    manual: priceChanged || discountChanged,
+    // The group's discount belongs to the group's price; a manual one stays.
+    dropDiscount: priceChanged && matched.price_source !== PriceSource.MANUAL,
+  };
+}
+
+function storedReason(
+  item: InvoiceLineInput,
+  matched: ExistingDraftItemDiscountSource | null,
+  manual: boolean,
+) {
+  if (!matched?.price_source) return item.priceReason ?? {};
+  if (manual) return linePriceFields();
+  return {
+    price_source: matched.price_source,
+    price_group_code: matched.price_group_code ?? null,
+    price_rule_id: matched.price_rule_id ?? null,
+    price_rule_name: matched.price_rule_name ?? null,
+    priced_at: matched.priced_at ?? null,
+  };
+}
+
+function lineDiscount(
+  item: InvoiceLineInput,
+  matched: ExistingDraftItemDiscountSource | null,
+) {
+  // AUT-4354: a sent discount, also "none", is what the user saw.
+  if (item.lineDiscountType !== undefined) {
+    return sentDiscount(item);
   }
   return {
     lineDiscountType: matched?.line_discount_type ?? null,
     lineDiscountValue: matched?.line_discount_value ?? null,
-    isShopSupplies,
-    taxReason,
-    grossUnitPrice,
+  };
+}
+
+function sentDiscount(item: InvoiceLineInput) {
+  const type = item.lineDiscountType ?? null;
+  const value = new Prisma.Decimal(item.lineDiscountValue ?? 0);
+  if (!type || value.isZero()) {
+    return { lineDiscountType: null, lineDiscountValue: null };
+  }
+  const max =
+    type === DiscountType.PERCENTAGE
+      ? new Prisma.Decimal(100)
+      : new Prisma.Decimal(item.quantity).mul(item.unitPrice);
+  if (value.gt(max)) {
+    throw new UnprocessableEntityException({
+      code: 'INVOICE_DISCOUNT_INVALID',
+      message: 'The line discount is larger than the line.',
+    });
+  }
+  return { lineDiscountType: type, lineDiscountValue: value };
+}
+
+function consumeMatchingItem(
+  item: InvoiceLineInput,
+  pool: ExistingDraftItemDiscountSource[],
+) {
+  const matched =
+    item.storedLine !== undefined
+      ? item.storedLine
+      : takeStoredLine(item, pool);
+  const { manual, dropDiscount } = editedPrice(item, matched);
+  return {
+    ...lineDiscount(item, dropDiscount ? null : matched),
+    isShopSupplies: matched?.is_shop_supplies === true,
+    taxReason: matched?.tax_reason ?? null,
+    grossUnitPrice: keptGrossUnitPrice(item, matched),
+    reason: storedReason(item, matched, manual),
   };
 }
 
@@ -196,12 +272,20 @@ function findMatchingExistingItemIndex(
     );
   }
   if (item.catalogItemId) {
-    const byCatalogAndDesc = pool.findIndex(
-      (candidate) =>
-        candidate.catalog_item_id === item.catalogItemId &&
-        candidate.description === item.description,
-    );
-    if (byCatalogAndDesc !== -1) return byCatalogAndDesc;
+    const sameArticle = (candidate: ExistingDraftItemDiscountSource) =>
+      candidate.catalog_item_id === item.catalogItemId;
+    const samePrice = (candidate: ExistingDraftItemDiscountSource) =>
+      !!candidate.unit_price?.equals(item.unitPrice);
+    const sameText = (candidate: ExistingDraftItemDiscountSource) =>
+      candidate.description === item.description;
+    // AUT-4354: two lines of one article differ by their price.
+    for (const tests of [[sameText, samePrice], [sameText], [samePrice]]) {
+      const found = pool.findIndex(
+        (candidate) =>
+          sameArticle(candidate) && tests.every((test) => test(candidate)),
+      );
+      if (found !== -1) return found;
+    }
     const catalogMatches = pool.reduce<number[]>((acc, candidate, idx) => {
       if (candidate.catalog_item_id === item.catalogItemId) acc.push(idx);
       return acc;
@@ -298,6 +382,7 @@ export async function buildFormattedInvoiceItems(
       isShopSupplies,
       taxReason,
       grossUnitPrice,
+      reason,
     } = consumeMatchingItem(item, existingPool);
 
     formattedItems.push({
@@ -314,6 +399,7 @@ export async function buildFormattedInvoiceItems(
       line_discount_type: lineDiscountType,
       line_discount_value: lineDiscountValue,
       line_total: quantity.mul(unitPrice),
+      ...reason,
       ...revenueGroupColumns(revenueGroup),
       is_shop_supplies: isShopSupplies,
       position: index,
