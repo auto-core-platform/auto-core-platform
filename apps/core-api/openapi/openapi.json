@@ -23714,6 +23714,208 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/warranty-approvals": {
+      "get": {
+        "operationId": "WarrantyApprovalController_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyApprovalListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WarrantyApprovalController_create",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWarrantyApprovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-approvals/{requestId}/answer": {
+      "put": {
+        "operationId": "WarrantyApprovalController_answer",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerWarrantyApprovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-approvals/{requestId}/apply": {
+      "post": {
+        "operationId": "WarrantyApprovalController_apply",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyWarrantyApprovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-approvals/{requestId}/claim": {
+      "post": {
+        "operationId": "WarrantyApprovalController_createClaim",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/warranty-settings": {
       "get": {
         "operationId": "WarrantyFieldsController_listSettings",
@@ -69476,6 +69678,10 @@
               }
             ]
           },
+          "warrantyApprovalExpired": {
+            "type": "boolean",
+            "description": "List rows only: a manufacturer approval of this order is past its last valid day."
+          },
           "customer_id": {
             "type": "string",
             "nullable": true
@@ -79802,6 +80008,313 @@
             "maxLength": 2000
           }
         }
+      },
+      "WarrantyApprovalLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "lineItemId": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "FEE"
+            ]
+          },
+          "itemNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "netAmount": {
+            "type": "string",
+            "example": "89.90",
+            "description": "EUR, net, when asked"
+          }
+        },
+        "required": [
+          "lineItemId",
+          "taskId",
+          "type",
+          "itemNo",
+          "description",
+          "netAmount"
+        ]
+      },
+      "WarrantyApprovalProposalDto": {
+        "type": "object",
+        "properties": {
+          "workNet": {
+            "type": "string",
+            "description": "EUR, net; current lines of the repair tasks"
+          },
+          "manufacturerNet": {
+            "type": "string"
+          },
+          "manufacturerPartsNet": {
+            "type": "string"
+          },
+          "manufacturerLaborNet": {
+            "type": "string"
+          },
+          "restNet": {
+            "type": "string",
+            "description": "What the customer or the dealer pays"
+          },
+          "overMaximumNet": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workNet",
+          "manufacturerNet",
+          "manufacturerPartsNet",
+          "manufacturerLaborNet",
+          "restNet",
+          "overMaximumNet"
+        ]
+      },
+      "WarrantyApprovalResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ASKED",
+              "APPROVED",
+              "APPROVED_IN_PART",
+              "REFUSED"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "plannedLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyApprovalLineResponseDto"
+            }
+          },
+          "plannedAmountNet": {
+            "type": "string"
+          },
+          "askedOn": {
+            "type": "string",
+            "example": "2026-12-26"
+          },
+          "approvalNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true
+          },
+          "partsSharePct": {
+            "type": "string",
+            "nullable": true
+          },
+          "laborSharePct": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxAmountNet": {
+            "type": "string",
+            "nullable": true
+          },
+          "previousRequestId": {
+            "type": "string",
+            "nullable": true
+          },
+          "claimId": {
+            "type": "string",
+            "nullable": true
+          },
+          "superseded": {
+            "type": "boolean",
+            "description": "A later, approved request replaces this one"
+          },
+          "coveredLineIds": {
+            "description": "Order lines the request covers now: the planned ones and those added to their tasks later",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AWAITING_ANSWER",
+                "WORK_STARTED_WITHOUT_ANSWER",
+                "ENDS_SOON",
+                "EXPIRED",
+                "OVER_MAXIMUM"
+              ]
+            }
+          },
+          "proposal": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WarrantyApprovalProposalDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workshopOrderId",
+          "type",
+          "status",
+          "reason",
+          "plannedLines",
+          "plannedAmountNet",
+          "askedOn",
+          "approvalNumber",
+          "validUntil",
+          "partsSharePct",
+          "laborSharePct",
+          "maxAmountNet",
+          "previousRequestId",
+          "claimId",
+          "superseded",
+          "coveredLineIds",
+          "hints",
+          "proposal"
+        ]
+      },
+      "WarrantyApprovalListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyApprovalResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWarrantyApprovalDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "lineItemIds": {
+            "description": "Planned labor and part lines of this workshop order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "plannedAmountNet": {
+            "type": "number",
+            "description": "EUR, net; defaults to the sum of the planned lines."
+          },
+          "askedOn": {
+            "type": "string",
+            "description": "Day asked, YYYY-MM-DD; defaults to today."
+          },
+          "previousRequestId": {
+            "type": "string",
+            "description": "The earlier request this one asks a higher amount for."
+          }
+        },
+        "required": [
+          "type",
+          "reason",
+          "lineItemIds"
+        ]
+      },
+      "AnswerWarrantyApprovalDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "APPROVED_IN_PART",
+              "REFUSED"
+            ]
+          },
+          "approvalNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-31"
+          },
+          "partsSharePct": {
+            "type": "number",
+            "nullable": true
+          },
+          "laborSharePct": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Highest work amount in EUR, net, the approval covers."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ApplyWarrantyApprovalDto": {
+        "type": "object",
+        "properties": {
+          "restPayer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "DEALER"
+            ],
+            "description": "Who pays what the manufacturer does not. DEALER only after a refusal."
+          }
+        },
+        "required": [
+          "restPayer"
+        ]
       },
       "WarrantyFieldSettingDto": {
         "type": "object",

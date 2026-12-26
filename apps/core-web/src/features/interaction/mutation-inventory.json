@@ -2046,6 +2046,34 @@
       "sourceFile": "api/order-files.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create",
+      "owningHook": "useCreateWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the planned lines against the order and assigns the request; the list shows it only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-approval.answer",
+      "owningHook": "useAnswerWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses an answer once a claim was made and recalculates the shares; they show only after it answers."
+    },
+    {
+      "operationId": "workshop.warranty-approval.apply",
+      "owningHook": "useApplyWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Changes who pays order lines; the server alone computes the shares and refuses billed lines."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create-claim",
+      "owningHook": "useCreateClaimFromApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides which lines were done and computes the claimed amount before the claim exists."
     }
   ]
 }

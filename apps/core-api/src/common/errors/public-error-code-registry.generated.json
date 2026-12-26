@@ -6826,6 +6826,42 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_APPROVAL_ANSWER_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_CLAIM_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_DEALER_NEEDS_REFUSAL": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_LINE_NOT_ON_ORDER": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_ANSWERED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_APPROVED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NO_DONE_LINES": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_REPLACED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []

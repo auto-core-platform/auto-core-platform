@@ -7,6 +7,7 @@ import { createWorkOrderCreateAction } from '../page-control-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
+import { createWarrantyApprovalActions } from '../warranty-approval-actions'
 import { createWarrantyClaimActions } from '../warranty-claim-actions'
 import { createWorkOrderDetailActions } from '../work-order-detail-actions'
 import { createWorkOrderHandoverActions } from '../work-order-handover-actions'
@@ -29,6 +30,7 @@ export const registeredWorkshopActions = () => [
   ...createPlannerNavActions(tWorkshop),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
+  ...createWarrantyApprovalActions(tWorkshop),
   ...createWarrantyClaimActions(tWorkshop),
   createWorkOrderCreateAction(tWorkshop),
   ...createWorkOrderDetailActions(tWorkshop),
