@@ -13,7 +13,7 @@ import {
 
 const MIGRATION = resolve(
   process.cwd(),
-  'prisma/migrations/20270104110000_aut4647_audit_vehicle_custom_fields/migration.sql',
+  'prisma/migrations/20270104130000_aut4647_audit_vehicle_custom_fields/migration.sql',
 );
 const OLD_VALUE = 'Tankkarte-ALT-4647';
 const NEW_VALUE = 'Tankkarte-NEU-4647';
