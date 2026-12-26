@@ -4,6 +4,7 @@ import {
   deviatingRequester,
   type RequesterCustomer,
 } from '../online-booking/online-booking-requester.js';
+import { findOtherEmailHolders } from '../customer/customer-shared-email.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
 import { ERASED_BOOKING_EMAIL } from './customer-erasure-residue.js';
 
@@ -27,6 +28,9 @@ const without = (row: object, ...keys: string[]) =>
  * - An anonymised request says nothing about who sent it, so it counts as another requester.
  *
  * Whatever is withheld is marked with `requester_withheld: true`.
+ *
+ * If other customers share the e-mail address (AUT-4311), it identifies nobody: a request under another name
+ * without an own order is left out, and for a namesake on that address only the phone number counts.
  */
 type Scope = {
   prisma: PrismaService;
@@ -102,12 +106,19 @@ async function loadCandidates(
 const isSameName = (name: string, customer: Customer) =>
   deviatingRequester({ customer_name: name, phone: null }, customer) === null;
 
-function isCustomer(request: Request, customer: Customer): boolean {
+type Address = { shared: boolean; namesake: boolean };
+
+function isCustomer(
+  request: Request,
+  customer: Customer,
+  address: Address,
+): boolean {
   if (request.email_normalized === ERASED_BOOKING_EMAIL) return false;
   if (!isSameName(request.customer_name, customer)) return false;
   const phone = normalizePhone(request.phone);
   return (
-    request.email_normalized === customer.email?.trim().toLowerCase() ||
+    (!address.namesake &&
+      request.email_normalized === customer.email?.trim().toLowerCase()) ||
     (phone !== null && phone === normalizePhone(customer.phone))
   );
 }
@@ -118,6 +129,7 @@ function disclose(
   attachedOwners: Map<string, string | null>,
   customerId: string,
   customer: Customer,
+  address: Address,
 ) {
   const { order, attached_order_id } = request;
   const shown = without(
@@ -133,7 +145,8 @@ function disclose(
       ? [attachedOwners.get(attached_order_id)]
       : []),
   ];
-  if (isCustomer(request, customer)) return { row: shown, withheld: false };
+  if (isCustomer(request, customer, address))
+    return { row: shown, withheld: false };
   const onOwnOrder = owners.includes(customerId);
   if (owners.length > 0 && !onOwnOrder) return null;
   if (onOwnOrder) {
@@ -145,6 +158,7 @@ function disclose(
       withheld: true,
     };
   }
+  if (address.shared) return null;
   const { id, status, email, requested_start_at, scheduled_start_at } = request;
   return {
     row: {
@@ -165,6 +179,18 @@ export async function fetchBookingRequests(scope: Scope, customer: Customer) {
     scope,
     customer.email?.trim().toLowerCase(),
   );
+  const others = await findOtherEmailHolders(
+    scope.prisma,
+    scope.tenantId,
+    scope.customerId,
+    customer.email,
+  );
+  const address = {
+    shared: others.length > 0,
+    namesake: others.some((other) =>
+      isSameName(`${other.first_name} ${other.last_name}`, customer),
+    ),
+  };
   const exported: object[] = [];
   /** Requests shown with all their details: only their e-mails are exported too. */
   const fullIds: string[] = [];
@@ -176,6 +202,7 @@ export async function fetchBookingRequests(scope: Scope, customer: Customer) {
       attachedOwners,
       scope.customerId,
       customer,
+      address,
     );
     if (!result) continue;
     exported.push(result.row);
@@ -199,7 +226,12 @@ export async function fetchBookingRequests(scope: Scope, customer: Customer) {
       }
     }
   }
-  return { exported, fullIds, withheldPhones };
+  return {
+    exported,
+    fullIds,
+    withheldPhones,
+    sharedAddress: address.shared,
+  };
 }
 
 /**

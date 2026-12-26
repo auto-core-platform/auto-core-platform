@@ -2860,7 +2860,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Existing customers with the same phone number (any spelling) or UID */
+        /** Existing customers with the same phone number (any spelling), UID or e-mail */
         get: operations["CustomerController_duplicateCheck"];
         put?: never;
         post?: never;
@@ -19154,7 +19154,7 @@ export interface components {
             display_name: string;
             phone: string | null;
             vat_id: string | null;
-            match_reasons: ("phone" | "vat_id")[];
+            match_reasons: ("email" | "phone" | "vat_id")[];
         };
         CustomerDuplicateCheckResponseDto: {
             data: components["schemas"]["CustomerDuplicateDto"][];
@@ -31624,6 +31624,8 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            /** @description Customer dry run: rows whose e-mail another customer uses too; they keep it. */
+            shared_email?: number;
             price_below_cost?: number;
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
@@ -40169,6 +40171,10 @@ export interface operations {
     CustomerController_duplicateCheck: {
         parameters: {
             query?: {
+                /** @description E-mail, case is ignored */
+                email?: string;
+                /** @description Customer to leave out (the edited one) */
+                exclude_id?: string;
                 /** @description Phone number in any spelling */
                 phone?: string;
                 /** @description UID, spaces and case are ignored */

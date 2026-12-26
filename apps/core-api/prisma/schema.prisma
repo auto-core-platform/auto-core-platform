@@ -3901,7 +3901,7 @@ model Customer {
   vehicle_order_customer_changes VehicleOrderCustomerChange[]
 
   @@unique([tenant_id, id])
-  @@unique([tenant_id, email]) // tenant-scoped
+  @@index([tenant_id, email]) // tenant-scoped
   @@index([tenant_id])
   @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_search_key_trgm_idx")
   @@index([phonetic_codes], type: Gin, map: "customers_phonetic_codes_idx")

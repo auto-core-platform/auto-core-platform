@@ -667,7 +667,8 @@ export async function fetchArt15LinkedRecords(
     fetchVehicleContactRecords(scope),
     fetchImportRecords(scope),
   ]);
-  const emails = await fetchCustomerEmails(scope, customer.email, {
+  const emailOnly = booking.sharedAddress ? null : customer.email;
+  const emails = await fetchCustomerEmails(scope, emailOnly, {
     bookingRequestIds: booking.fullIds,
     tyreSetIds: tyreSets.map((set) => set.id),
     disposalMailIds: tyreSetDisposals.flatMap(

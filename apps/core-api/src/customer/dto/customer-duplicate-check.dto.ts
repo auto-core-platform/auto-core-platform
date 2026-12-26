@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CustomerDuplicateCheckQueryDto {
   @ApiPropertyOptional({ description: 'Phone number in any spelling' })
@@ -13,6 +13,19 @@ export class CustomerDuplicateCheckQueryDto {
   @IsString()
   @MaxLength(50)
   vat_id?: string;
+
+  @ApiPropertyOptional({ description: 'E-mail, case is ignored' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(254)
+  email?: string;
+
+  @ApiPropertyOptional({
+    description: 'Customer to leave out (the edited one)',
+  })
+  @IsOptional()
+  @IsUUID()
+  exclude_id?: string;
 }
 
 export class CustomerDuplicateDto {
@@ -28,8 +41,8 @@ export class CustomerDuplicateDto {
   @ApiProperty({ type: String, nullable: true })
   vat_id!: string | null;
 
-  @ApiProperty({ enum: ['phone', 'vat_id'], isArray: true })
-  match_reasons!: Array<'phone' | 'vat_id'>;
+  @ApiProperty({ enum: ['email', 'phone', 'vat_id'], isArray: true })
+  match_reasons!: Array<'email' | 'phone' | 'vat_id'>;
 }
 
 export class CustomerDuplicateCheckResponseDto {

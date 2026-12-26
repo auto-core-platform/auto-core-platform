@@ -74,7 +74,29 @@ describe('lookupCustomerDuplicates (AUT-2822)', () => {
     }
   });
 
-  it('returns nothing without phone or UID', async () => {
+  it('AUT-4311: names every holder of an e-mail and leaves the edited customer out', async () => {
+    const holders = [
+      duplicateCheckCustomerRow({ id: 'c-max', email: 'familie@example.at' }),
+      duplicateCheckCustomerRow({ id: 'c-eva', email: 'Familie@Example.at' }),
+    ];
+    const prisma = createDuplicateCheckPrisma(holders);
+    const lookup = (exclude_id?: string) =>
+      lookupCustomerDuplicates(prisma, DUPLICATE_CHECK_TENANT_ID, {
+        email: 'familie@example.at',
+        exclude_id,
+      });
+
+    const all = await lookup();
+    expect(all.data.map((hit) => hit.match_reasons)).toEqual([
+      ['email'],
+      ['email'],
+    ]);
+    expect((await lookup('c-max')).data.map((hit) => hit.id)).not.toContain(
+      'c-max',
+    );
+  });
+
+  it('returns nothing without phone, UID or e-mail', async () => {
     const prisma = createDuplicateCheckPrisma([stored]);
 
     await expect(

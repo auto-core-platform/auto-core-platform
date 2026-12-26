@@ -1,4 +1,3 @@
-import { CUSTOMER_EMAIL_TAKEN_MESSAGE } from '../customer/customer-email-taken.js';
 import {
   CUSTOMER_DUPLICATE_CODE,
   CUSTOMER_STALE_PROPOSAL_CODE,
@@ -41,7 +40,7 @@ const REASON_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [
     new RegExp(
-      `^${CUSTOMER_DUPLICATE_CODE}:|${CUSTOMER_EMAIL_TAKEN_MESSAGE}|Unique constraint failed on the fields:.*email`,
+      `^${CUSTOMER_DUPLICATE_CODE}:|Unique constraint failed on the fields:.*email`,
     ),
     AGENT_PROPOSAL_REASON_CODES.EMAIL_TAKEN,
   ],

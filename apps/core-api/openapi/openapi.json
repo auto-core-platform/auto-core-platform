@@ -8576,6 +8576,24 @@
         "operationId": "CustomerController_duplicateCheck",
         "parameters": [
           {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "description": "E-mail, case is ignored",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "required": false,
+            "in": "query",
+            "description": "Customer to leave out (the edited one)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "phone",
             "required": false,
             "in": "query",
@@ -8606,7 +8624,7 @@
             }
           }
         },
-        "summary": "Existing customers with the same phone number (any spelling) or UID",
+        "summary": "Existing customers with the same phone number (any spelling), UID or e-mail",
         "tags": [
           "Customer"
         ]
@@ -59505,6 +59523,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "email",
                 "phone",
                 "vat_id"
               ]
@@ -101511,6 +101530,10 @@
           },
           "flagged_jumps": {
             "type": "number"
+          },
+          "shared_email": {
+            "type": "number",
+            "description": "Customer dry run: rows whose e-mail another customer uses too; they keep it."
           },
           "price_below_cost": {
             "type": "number"
