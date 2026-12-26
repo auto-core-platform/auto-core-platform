@@ -746,3 +746,58 @@ describe('supplier-price-list-import.logic', () => {
     });
   });
 });
+
+describe('supplier price list: UVP gross or net (AUT-3495)', () => {
+  const context = (): SupplierPriceListMatchContext => ({
+    catalogItemByEan: new Map(),
+    catalogItemByVendorArticleNo: new Map(),
+    catalogItemBySku: new Map(),
+    marginRules: [],
+    taxRateFor: () => 20,
+  });
+  const row = {
+    supplier_article_no: 'UVP-1',
+    ean: null,
+    description: 'Wischerblatt',
+    brand: null,
+    cost_price: 12.35,
+    rrp: 24.9,
+    unit: 'pcs',
+  };
+
+  it('reads the UVP as gross by default: net part price, UVP kept', () => {
+    const planned = planSupplierPriceListDryRunRow(1, row, context(), {
+      create_new_catalog_items: true,
+    });
+    expect(planned.normalized).toMatchObject({
+      retail_price: 20.75,
+      rrp: 24.9,
+    });
+  });
+
+  it('adds VAT to a net UVP and takes it as the net part price', () => {
+    const planned = planSupplierPriceListDryRunRow(1, row, context(), {
+      create_new_catalog_items: true,
+      rrp_is_net: true,
+    });
+    expect(planned.normalized).toMatchObject({
+      retail_price: 24.9,
+      rrp: 29.88,
+    });
+  });
+
+  it('rounds the rule price on the gross price', () => {
+    const planned = planSupplierPriceListDryRunRow(
+      1,
+      row,
+      {
+        ...context(),
+        marginRules: [
+          { priority: 1, markup_percent: 50, rounding: 'ROUND_90' },
+        ],
+      },
+      { create_new_catalog_items: true },
+    );
+    expect(planned.normalized).toMatchObject({ retail_price: 19.08 });
+  });
+});

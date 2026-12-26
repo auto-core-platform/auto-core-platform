@@ -9,6 +9,8 @@ export type ImportJobOptions = {
   create_new_catalog_items?: boolean;
   /** Supplier price list: also write part prices when the supplier is not the part's main supplier. */
   use_as_part_price?: boolean;
+  /** Supplier price list: the file's UVP excludes VAT (default: it includes VAT). */
+  rrp_is_net?: boolean;
   include_returned_history?: boolean;
   allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;

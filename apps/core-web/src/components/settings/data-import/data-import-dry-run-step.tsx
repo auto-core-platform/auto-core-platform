@@ -87,7 +87,8 @@ function hasSupplierOptionChanged(options: ImportWizardOptions, job: ImportJob):
   const planned = (job.options ?? {}) as ImportWizardOptions
   return (
     options.create_new_catalog_items !== Boolean(planned.create_new_catalog_items) ||
-    Boolean(options.use_as_part_price) !== Boolean(planned.use_as_part_price)
+    Boolean(options.use_as_part_price) !== Boolean(planned.use_as_part_price) ||
+    Boolean(options.rrp_is_net) !== Boolean(planned.rrp_is_net)
   )
 }
 

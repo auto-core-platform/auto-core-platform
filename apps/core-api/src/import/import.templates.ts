@@ -165,12 +165,12 @@ export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
     { key: 'ean', label_de: 'EAN', required: false },
     { key: 'description', label_de: 'Beschreibung', required: true },
     { key: 'brand', label_de: 'Marke', required: false },
-    { key: 'cost_price', label_de: 'Einkaufspreis', required: true },
+    { key: 'cost_price', label_de: 'Einkaufspreis netto', required: true },
     { key: 'rrp', label_de: 'UVP', required: false },
     { key: 'unit', label_de: 'Einheit', required: false },
   ],
   csv_header:
-    'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit',
+    'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis netto;UVP;Einheit',
   example_row: 'BR-4711;;Bremsbelagsatz vorne;Bosch;12,50;29,90;Stk',
 };
 

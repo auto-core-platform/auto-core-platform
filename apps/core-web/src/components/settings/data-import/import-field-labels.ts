@@ -331,6 +331,7 @@ export const SUPPLIER_PRICE_LIST_IMPORT_FIELDS: ImportFieldDefinition[] = [
     required: true,
     headerAliases: [
       'einkaufspreis (netto)',
+      'einkaufspreis netto',
       'einkaufspreis',
       'ek',
       'ek netto',
