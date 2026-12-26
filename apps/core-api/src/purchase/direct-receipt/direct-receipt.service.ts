@@ -69,6 +69,51 @@ function orderLineInvalid(): ConflictException {
   });
 }
 
+const CHOSEN_ITEM_SELECT = {
+  id: true,
+  purchase_order_id: true,
+  catalog_item_id: true,
+  quantity: true,
+  quantity_received: true,
+  unit_cost: true,
+  sales_order_item_id: true,
+  parts_reservation: { select: { id: true } },
+  catalog_item: { select: { sku: true, name: true } },
+} satisfies Prisma.PurchaseOrderItemSelect;
+
+type ChosenItem = Prisma.PurchaseOrderItemGetPayload<{
+  select: typeof CHOSEN_ITEM_SELECT;
+}>;
+
+/** Books the open rest of the line for its order and returns what is left for the new order. */
+function takeFromOpenLine(
+  byOrder: Map<string, Omit<ExistingReceipt, 'orderId'>>,
+  item: ChosenItem,
+  quantity: number,
+): Prisma.Decimal {
+  const open = item.quantity.sub(item.quantity_received);
+  if (!open.gt(0)) throw orderLineInvalid();
+  const taken = Prisma.Decimal.min(open, quantity);
+  const receipt = byOrder.get(item.purchase_order_id) ?? {
+    items: [],
+    forJob: [],
+  };
+  byOrder.set(item.purchase_order_id, receipt);
+  receipt.items.push({ itemId: item.id, quantity: taken.toNumber() });
+  // A reservation on only a part of the rest would take later deliveries of the line into the job too.
+  if (!item.parts_reservation && !item.sales_order_item_id && taken.eq(open)) {
+    receipt.forJob.push({
+      purchaseOrderItemId: item.id,
+      catalogItemId: item.catalog_item_id,
+      sku: item.catalog_item.sku,
+      name: item.catalog_item.name,
+      quantity: taken,
+      unitCost: item.unit_cost,
+    });
+  }
+  return new Prisma.Decimal(quantity).sub(taken);
+}
+
 /**
  * AUT-4595: goods bought without a purchase order. ACP creates an order that is sent and received in one step (marked
  * "without order"), so bill matching, price check, history and accounting work as for any order.
@@ -226,34 +271,7 @@ export class DirectReceiptService {
     tx: Prisma.TransactionClient,
     { tenantId, siteId, dto }: BookingContext,
   ): Promise<SplitLines> {
-    const chosenIds = dto.lines.flatMap((line) =>
-      line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [],
-    );
-    const chosen = chosenIds.length
-      ? await tx.purchaseOrderItem.findMany({
-          where: {
-            tenant_id: tenantId,
-            id: { in: chosenIds },
-            purchase_order: {
-              vendor_id: dto.vendorId,
-              site_id: siteId,
-              status: { in: OPEN_ORDER_STATUSES },
-            },
-          },
-          select: {
-            id: true,
-            purchase_order_id: true,
-            catalog_item_id: true,
-            quantity: true,
-            quantity_received: true,
-            unit_cost: true,
-            sales_order_item_id: true,
-            parts_reservation: { select: { id: true } },
-            catalog_item: { select: { sku: true, name: true } },
-          },
-        })
-      : [];
-    const chosenById = new Map(chosen.map((item) => [item.id, item]));
+    const chosen = await this.loadChosenItems(tx, { tenantId, siteId, dto });
     const byOrder = new Map<string, Omit<ExistingReceipt, 'orderId'>>();
     const fresh: DirectReceiptLineDto[] = [];
     for (const line of dto.lines) {
@@ -261,38 +279,11 @@ export class DirectReceiptService {
         fresh.push(line);
         continue;
       }
-      const item = chosenById.get(line.purchaseOrderItemId);
-      const open = item?.quantity.sub(item.quantity_received);
-      if (
-        !item ||
-        !open?.gt(0) ||
-        item.catalog_item_id !== line.catalogItemId
-      ) {
+      const item = chosen.get(line.purchaseOrderItemId);
+      if (!item || item.catalog_item_id !== line.catalogItemId) {
         throw orderLineInvalid();
       }
-      const taken = Prisma.Decimal.min(open, line.quantity);
-      const receipt = byOrder.get(item.purchase_order_id) ?? {
-        items: [],
-        forJob: [],
-      };
-      receipt.items.push({ itemId: item.id, quantity: taken.toNumber() });
-      // A reservation on only a part of the rest would take later deliveries of the line into the job too.
-      if (
-        !item.parts_reservation &&
-        !item.sales_order_item_id &&
-        taken.eq(open)
-      ) {
-        receipt.forJob.push({
-          purchaseOrderItemId: item.id,
-          catalogItemId: item.catalog_item_id,
-          sku: item.catalog_item.sku,
-          name: item.catalog_item.name,
-          quantity: taken,
-          unitCost: item.unit_cost,
-        });
-      }
-      byOrder.set(item.purchase_order_id, receipt);
-      const rest = new Prisma.Decimal(line.quantity).sub(taken);
+      const rest = takeFromOpenLine(byOrder, item, line.quantity);
       if (rest.gt(0)) {
         fresh.push({ ...line, quantity: rest.toNumber() });
       }
@@ -302,6 +293,34 @@ export class DirectReceiptService {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([orderId, receipt]) => ({ orderId, ...receipt }));
     return { existing, fresh };
+  }
+
+  /** The chosen order lines that can still take goods of this supplier in this site, by id. */
+  private async loadChosenItems(
+    tx: Prisma.TransactionClient,
+    {
+      tenantId,
+      siteId,
+      dto,
+    }: Pick<BookingContext, 'tenantId' | 'siteId' | 'dto'>,
+  ): Promise<Map<string, ChosenItem>> {
+    const ids = dto.lines.flatMap((line) =>
+      line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [],
+    );
+    if (ids.length === 0) return new Map();
+    const items = await tx.purchaseOrderItem.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: ids },
+        purchase_order: {
+          vendor_id: dto.vendorId,
+          site_id: siteId,
+          status: { in: OPEN_ORDER_STATUSES },
+        },
+      },
+      select: CHOSEN_ITEM_SELECT,
+    });
+    return new Map(items.map((item) => [item.id, item]));
   }
 
   private async receive(
