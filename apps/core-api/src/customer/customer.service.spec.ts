@@ -76,6 +76,7 @@ describe('CustomerService', () => {
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     customerMerge: { findFirst: jest.fn() },
+    partsPriceGroup: { findFirst: jest.fn() },
     registrationDocumentIntake,
     customer,
     auditLog,

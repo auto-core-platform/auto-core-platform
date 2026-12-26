@@ -55,6 +55,7 @@ const SIDE_PANELS: Answers = [
   ['/api/workshop/holidays', EMPTY],
   ['/api/labor/packages', { items: [], nextCursor: null }],
   ['/api/labor/price-groups', EMPTY],
+  ['/api/parts-price-groups', { status: 200, contentType: 'application/json', body: '[]' }],
   ['/api/vendors/payables', []],
   ['/api/brands', createMockListResponse([])],
   ['/api/inventory/locations', []],

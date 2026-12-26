@@ -39,6 +39,7 @@ import { LaborCategoriesReadOnly } from "@/components/labor/LaborCategoriesReadO
 import { LaborCategoriesTab } from "@/components/labor/LaborCategoriesTab"
 import { LaborOperationsSection } from "@/components/labor/LaborOperationsSection"
 import { LaborPriceGroupsSection } from "@/components/labor/LaborPriceGroupsSection"
+import { PartsPricingSection } from "@/components/settings/parts-pricing/PartsPricingSection"
 import { LaborPackagesSection } from "@/components/labor/LaborPackagesSection"
 import { PageLoader } from "@/components/ui/PageLoader"
 import { EmployeeSettingsTab } from "@/components/settings/EmployeeSettingsTab"
@@ -311,7 +312,12 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
       </SettingsForbiddenGuard>
     ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,
-    "margin-rules": () => <MarginRulesTab />,
+    "margin-rules": () => (
+      <div className="space-y-8">
+        <MarginRulesTab />
+        <PartsPricingSection />
+      </div>
+    ),
     "data-import": () => <DataImportSettingsTab />,
     "custom-fields": () => <CustomFieldsSettingsTab />,
     "online-booking": () => <OnlineBookingSettingsTab />,

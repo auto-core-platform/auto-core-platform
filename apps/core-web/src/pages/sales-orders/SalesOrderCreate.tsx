@@ -33,6 +33,8 @@ import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
+import { priceNoteFor, usePartLinePrices, type StoredPriceReasons } from './usePartLinePrices'
+import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
@@ -117,6 +119,7 @@ function LineRow({
   allowedRates,
   stock,
   sku,
+  priceNote,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
@@ -127,6 +130,7 @@ function LineRow({
   stock?: PartStock
   /** Part number of the picked part, shown once under the description. */
   sku?: string
+  priceNote: PriceNoteProps
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -147,6 +151,14 @@ function LineRow({
   const fieldLabel = (column: 'description' | 'qty' | 'price') =>
     t('orders.create.fieldAria', { field: t(`orders.create.columns.${column}`), label })
   const lineTotal = lineNetAmount(form.watch(`items.${index}`))
+  /** A typed price or discount is the user's own: the server keeps it instead of pricing the line. */
+  const typedOver =
+    <T,>(change: (value: T) => void) =>
+    (value: T) => {
+      // Stored lines carry no source; adding one would mark an untouched order as changed.
+      if (form.getValues(`items.${index}.price_source`)) form.setValue(`items.${index}.price_source`, 'MANUAL')
+      change(value)
+    }
   const at: LineTableAt = picks ? '@3xl' : '@xl'
   const table = LINE_TABLE_CELLS[at]
 
@@ -166,6 +178,7 @@ function LineRow({
                   {sku}
                 </p>
               ) : null}
+              <PriceNote {...priceNote} />
               {stock && <SalesOrderStockBadge {...stock} />}
             </>
           )}
@@ -190,7 +203,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-price`} at={at}>{t('orders.create.columns.price')}</CardLabel>
-              <LineDecimalInput {...field} kind="price" onValueChange={field.onChange} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" error={errorText('unit_price')} />
+              <LineDecimalInput {...field} kind="price" onValueChange={typedOver(field.onChange)} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" error={errorText('unit_price')} />
             </>
           )}
         />
@@ -262,7 +275,7 @@ function LineRow({
                   kind="price"
                   optional
                   value={field.value}
-                  onValueChange={field.onChange}
+                  onValueChange={typedOver(field.onChange)}
                   id={`${id}-discount`}
                   className="min-h-11 min-w-0"
                   aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
@@ -278,7 +291,7 @@ function LineRow({
               <select
                 className={`${mobileNativeSelectClass} min-h-11`}
                 value={field.value ?? 'PERCENTAGE'}
-                onChange={field.onChange}
+                onChange={typedOver(field.onChange)}
                 aria-label={t('orders.create.discountTypeAria', { index: index + 1 })}
               >
                 <option value="PERCENTAGE">{t('orders.create.discountType.PERCENTAGE')}</option>
@@ -293,6 +306,25 @@ function LineRow({
   )
 }
 
+/** Subtotal and discount above the totals, only while a line has a discount. */
+function DiscountSummary({ items }: { items: SalesOrderForm['items'] }) {
+  const { t } = useTranslation('sales')
+  const discountTotal = calculateOrderDiscount(items)
+  if (discountTotal <= 0) return null
+  return (
+    <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50">
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.create.subtotal')}</dt>
+        <dd>{formatCurrency(calculateOrderSubtotal(items))}</dd>
+      </div>
+      <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
+        <dt>{t('orders.create.discountTotal')}</dt>
+        <dd>−{formatCurrency(discountTotal)}</dd>
+      </div>
+    </dl>
+  )
+}
+
 /** Line items of the new sales order: part search, editable rows and the running total. */
 export function SalesOrderLinesCard({
   form,
@@ -301,6 +333,7 @@ export function SalesOrderLinesCard({
   initialSkus,
   siteId,
   orderId,
+  storedReasons,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -311,6 +344,8 @@ export function SalesOrderLinesCard({
   siteId?: string | null
   /** Set for a stored order: the part search shows the stock of that order's site. */
   orderId?: string
+  /** Price group of stored lines, by line id. */
+  storedReasons?: StoredPriceReasons
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
@@ -329,13 +364,14 @@ export function SalesOrderLinesCard({
   const allowedRates = inferred.length > 0 ? inferred : kept
   // Net of every line after its discount, so the footer matches the totals the API stores.
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
-  const discountTotal = calculateOrderDiscount(items)
 
   const [addedSkus, setSkus] = useState<Record<string, string>>({})
   // Stored part numbers follow the order: another person's new line brings its own.
   const skus = { ...initialSkus, ...addedSkus }
 
   const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
+
+  const prices = usePartLinePrices(form)
 
   const addItem = (item: InventoryItem) => {
     rememberPart(item)
@@ -345,6 +381,7 @@ export function SalesOrderLinesCard({
       description: item.name,
       quantity: 1,
       unit_price: Number(item.price),
+      price_source: 'COMMON_PRICE',
       ...EMPTY_LINE_DISCOUNT,
     })
   }
@@ -390,22 +427,12 @@ export function SalesOrderLinesCard({
                 allowedRates={allowedRates}
                 stock={stocks.get(item.catalog_item_id ?? '')}
                 sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
+                priceNote={priceNoteFor(items[index], prices, storedReasons)}
               />
             ))
           )}
         </div>
-        {discountTotal > 0 && (
-          <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50">
-            <div className="flex justify-end gap-4">
-              <dt>{t('orders.create.subtotal')}</dt>
-              <dd>{formatCurrency(calculateOrderSubtotal(items))}</dd>
-            </div>
-            <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
-              <dt>{t('orders.create.discountTotal')}</dt>
-              <dd>−{formatCurrency(discountTotal)}</dd>
-            </div>
-          </dl>
-        )}
+        <DiscountSummary items={items} />
         <OrderTotalsFooter summary={summary} />
       </CardContent>
     </Card>

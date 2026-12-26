@@ -9,6 +9,7 @@ import {
   useUpsertCostBearerPayer,
   type UpsertCostBearerPayerPayload,
 } from '@/api/useCostBearerPayers'
+import { usePartsPriceGroups } from '@/api/parts-pricing'
 import { useBrands } from '@/api/brands'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
@@ -26,12 +27,21 @@ type PayerDraft = {
   bearer: PayerBearer
   brandId: number | undefined
   payer: { id: string; name: string } | null
+  partsGroupId: string
 }
+
+const NO_GROUP = 'none'
 
 function PayerAddForm() {
   const { t } = useTranslation(['settings', 'enums'])
   const upsert = useUpsertCostBearerPayer()
-  const [draft, setDraft] = useState<PayerDraft>({ bearer: 'WARRANTY', brandId: undefined, payer: null })
+  const [draft, setDraft] = useState<PayerDraft>({
+    bearer: 'WARRANTY',
+    brandId: undefined,
+    payer: null,
+    partsGroupId: NO_GROUP,
+  })
+  const { data: partsGroups = [] } = usePartsPriceGroups()
 
   const save = async () => {
     if (!draft.payer) return
@@ -40,9 +50,10 @@ function PayerAddForm() {
         cost_bearer: draft.bearer,
         brand_id: draft.brandId ?? null,
         payer_customer_id: draft.payer.id,
+        ...(draft.partsGroupId === NO_GROUP ? {} : { parts_price_group_id: draft.partsGroupId }),
       })
       toast.success(t('settings:finance.splitInvoicing.payers.saved'))
-      setDraft((prev) => ({ ...prev, brandId: undefined, payer: null }))
+      setDraft((prev) => ({ ...prev, brandId: undefined, payer: null, partsGroupId: NO_GROUP }))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('settings:finance.splitInvoicing.payers.saveFailed')))
     }
@@ -99,6 +110,22 @@ function PayerAddForm() {
           }}
         />
       </div>
+      {partsGroups.length > 0 ? (
+        <div className="grid gap-2 sm:col-span-2">
+          <Label htmlFor="payer-parts-group">{t('settings:finance.splitInvoicing.payers.partsGroup')}</Label>
+          <Select value={draft.partsGroupId} onValueChange={(partsGroupId) => setDraft((prev) => ({ ...prev, partsGroupId }))}>
+            <SelectTrigger id="payer-parts-group" className="min-h-11 sm:min-h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_GROUP}>{t('settings:finance.splitInvoicing.payers.partsGroupKeep')}</SelectItem>
+              {partsGroups.map((group) => (
+                <SelectItem key={group.id} value={group.id}>{`${group.code} · ${group.name}`}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
       <div className="sm:col-span-2">
         <Button type="button" className="min-h-11 sm:min-h-9" disabled={!draft.payer || upsert.isPending} onClick={() => void save()}>
           {t('settings:finance.splitInvoicing.payers.add')}
@@ -114,6 +141,11 @@ function PayerList() {
   // Deactivated brands keep their payer rules, so the name lookup must include them.
   const { data: brands } = useBrands({ includeInactive: true })
   const remove = useDeleteCostBearerPayer()
+  const { data: partsGroups = [] } = usePartsPriceGroups()
+  const partsGroupCode = (groupId: string | null | undefined) => {
+    const code = partsGroups.find((group) => group.id === groupId)?.code
+    return code ? ` · ${code}` : ''
+  }
 
   const brandName = (brandId: number | null) =>
     brandId === null
@@ -139,6 +171,7 @@ function PayerList() {
         <li key={payer.id} className="flex items-center justify-between gap-2 p-3 text-sm">
           <span className="min-w-0 truncate">
             {t(`enums:costBearer.${payer.cost_bearer}`)} · {brandName(payer.brand_id)} · {payer.payer_name ?? payer.payer_customer_id}
+            {partsGroupCode(payer.parts_price_group_id)}
           </span>
           <Button
             type="button"

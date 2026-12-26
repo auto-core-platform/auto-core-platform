@@ -12,6 +12,7 @@ import {
   type WorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
 import type { WorkshopEstimateLine } from './workshop-estimate-lines.helpers.js';
+import { netUnitPrice } from './workshop-estimate-lines.helpers.js';
 
 const LEGACY_LINE_TYPE_LABEL: Record<WorkshopLineItemType, string> = {
   LABOR: 'Arbeitsleistung',
@@ -256,10 +257,23 @@ export type EstimateLineValues = {
   figures: string[];
 };
 
+const UNIT_PRICE_FORMAT = new Intl.NumberFormat('de-AT', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+
+function discountNote(percent: string, t: TFunction | null): string {
+  const value = DECIMAL_FORMAT.format(Number(percent));
+  return t
+    ? t('estimate.lineDiscount', { percent: value })
+    : `${value} % Rabatt`;
+}
+
 export function estimateLineValues(
   line: WorkshopEstimateLine,
   grossDisplay: boolean,
   t: TFunction | null,
+  hideDiscount = false,
 ): EstimateLineValues {
   const quantity = DECIMAL_FORMAT.format(Number(line.quantity));
   const hours = t ? t('estimate.hoursUnit') : 'Std.';
@@ -271,12 +285,17 @@ export function estimateLineValues(
     kind: t
       ? t(ESTIMATE_LINE_TYPE_KEY[line.type])
       : LEGACY_LINE_TYPE_LABEL[line.type],
-    description: line.description,
+    description:
+      line.discount_percent && !hideDiscount
+        ? `${line.description}\n${discountNote(line.discount_percent, t)}`
+        : line.description,
     figures: grossDisplay
       ? [quantityText, rate, formatEstimateMoney(line.gross)]
       : [
           quantityText,
-          formatEstimateMoney(line.unit_price),
+          hideDiscount && line.discount_percent
+            ? `${UNIT_PRICE_FORMAT.format(Number(netUnitPrice(line)))} €`
+            : formatEstimateMoney(line.unit_price),
           rate,
           formatEstimateMoney(line.net),
         ],

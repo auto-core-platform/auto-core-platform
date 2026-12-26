@@ -1,0 +1,20 @@
+{
+  "PARTS_PRICING_CODE_TAKEN": {
+    "en": "This code is already in use.",
+    "de": "Dieser Code ist bereits vergeben.",
+    "public": true,
+    "note": "AUT-4354: part groups, price lists and parts price groups."
+  },
+  "PARTS_PRICING_REFERENCE_UNKNOWN": {
+    "en": "The brand, part group, revenue group or price list of a rule was not found.",
+    "de": "Marke, Teilegruppe, Erlösgruppe oder Preisliste einer Regel wurde nicht gefunden.",
+    "public": true,
+    "note": "AUT-4354: parts price rules."
+  },
+  "PARTS_PRICING_RULE_INVALID": {
+    "en": "A price rule is invalid. Check sequence, price list, range, dates and percentages.",
+    "de": "Eine Preisregel ist ungültig. Prüfen Sie Reihenfolge, Preisliste, Bereich, Datum und Prozentwerte.",
+    "public": true,
+    "note": "AUT-4354: parts price rules."
+  }
+}

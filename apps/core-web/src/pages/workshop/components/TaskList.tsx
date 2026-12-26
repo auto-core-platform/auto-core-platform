@@ -192,6 +192,7 @@ function RepairTasksCard({
   const laborContext = {
     vehicleId: order.vehicle_id,
     customerId: order.customer_id,
+    billToCustomerId: order.bill_to_customer_id,
     date: serviceDateOf(order.scheduled_start_at ?? order.scheduledStartAt),
   }
   const totalsOf = (task: WorkshopTask) => rawTaskTotals.get(task.id) ?? EMPTY_TASK_TOTALS

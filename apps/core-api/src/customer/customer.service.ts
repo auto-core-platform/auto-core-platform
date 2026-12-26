@@ -40,7 +40,11 @@ import {
   normalizeCustomerVatId,
 } from './customer-vat-id.validation.js';
 import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
-import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
+import {
+  assertCustomerPriceGroupWrite,
+  assertPartsPriceGroupWrite,
+  newCustomerPartsPriceGroup,
+} from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
@@ -379,6 +383,11 @@ export class CustomerService {
       tenantId,
       createCustomerDto.labor_price_group_id,
     );
+    const partsPriceGroupId = await newCustomerPartsPriceGroup(
+      this.prisma,
+      tenantId,
+      createCustomerDto.parts_price_group_id,
+    );
     const validatedCustomFields =
       createCustomerDto.custom_fields !== undefined && this.customFields
         ? await this.customFields.prepareEntityCustomFieldsWrite(
@@ -394,6 +403,7 @@ export class CustomerService {
         this.prisma.customer.create({
           data: withPhoneDigits({
             ...restCreateDto,
+            parts_price_group_id: partsPriceGroupId,
             // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
             first_name: createCustomerDto.first_name ?? '',
             last_name: createCustomerDto.last_name ?? '',
@@ -615,6 +625,12 @@ export class CustomerService {
       tenantId,
       updateCustomerDto.labor_price_group_id,
       existing.labor_price_group_id,
+    );
+    await assertPartsPriceGroupWrite(
+      this.prisma,
+      tenantId,
+      updateCustomerDto.parts_price_group_id,
+      existing.parts_price_group_id,
     );
 
     const blockUpdate = resolveCustomerBlockUpdate(

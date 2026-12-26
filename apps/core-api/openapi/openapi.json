@@ -25735,6 +25735,421 @@
         ]
       }
     },
+    "/api/parts-prices/resolve": {
+      "post": {
+        "operationId": "PartsPricingController_resolve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolvePartsPricesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvePartsPricesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-groups": {
+      "get": {
+        "operationId": "PartsPricingController_listGroups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceGroupResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "PartsPricingController_createGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-groups/preview": {
+      "post": {
+        "operationId": "PartsPricingController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPartsPriceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewPartsPriceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-groups/{id}": {
+      "patch": {
+        "operationId": "PartsPricingController_updateGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-groups": {
+      "get": {
+        "operationId": "PartsPricingController_listPartGroups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NamedCodeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "PartsPricingController_createPartGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedCodeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-groups/{id}": {
+      "patch": {
+        "operationId": "PartsPricingController_updatePartGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedCodeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-lists": {
+      "get": {
+        "operationId": "PartsPricingController_listPriceLists",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceListResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      },
+      "post": {
+        "operationId": "PartsPricingController_createPriceList",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-lists/{id}": {
+      "patch": {
+        "operationId": "PartsPricingController_updatePriceList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNamedCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
+    "/api/parts-price-import": {
+      "post": {
+        "operationId": "PriceImportController_run",
+        "parameters": [
+          {
+            "name": "apply",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parts_groups": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_lists": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_list_items": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_groups": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts_price_rules": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "parts": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "customers": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceImportResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "parts-pricing"
+        ]
+      }
+    },
     "/api/catalog/search": {
       "get": {
         "operationId": "CatalogController_search",
@@ -48643,6 +49058,24 @@
           "confirmation"
         ]
       },
+      "PriceSource": {
+        "type": "string",
+        "enum": [
+          "MANUAL",
+          "PACKAGE",
+          "GROUP_RULE",
+          "COMMON_PRICE"
+        ],
+        "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server."
+      },
+      "DiscountType": {
+        "type": "string",
+        "enum": [
+          "PERCENTAGE",
+          "FLAT_AMOUNT"
+        ],
+        "description": "Line discount as shown to the user; null means none. Omitted keeps the stored one."
+      },
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
@@ -48665,6 +49098,27 @@
           "workshopTaskLineItemId": {
             "type": "string",
             "format": "uuid"
+          },
+          "priceSource": {
+            "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "lineDiscountType": {
+            "nullable": true,
+            "description": "Line discount as shown to the user; null means none. Omitted keeps the stored one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "lineDiscountValue": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -48855,6 +49309,13 @@
           "labor_price_group_id": {
             "type": "string",
             "nullable": true
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "show_parts_discount": {
+            "type": "boolean"
           },
           "address_street": {
             "type": "string",
@@ -49798,13 +50259,6 @@
           "MARGIN_SCHEME"
         ]
       },
-      "DiscountType": {
-        "type": "string",
-        "enum": [
-          "PERCENTAGE",
-          "FLAT_AMOUNT"
-        ]
-      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -49852,6 +50306,22 @@
             ]
           },
           "line_discount_value": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_name": {
             "type": "string",
             "nullable": true
           },
@@ -51715,6 +52185,16 @@
             "nullable": true,
             "description": "Labor price group (hourly rate); null clears it."
           },
+          "parts_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Parts price group; null clears it. A new customer without the field gets the default group."
+          },
+          "show_parts_discount": {
+            "type": "boolean",
+            "description": "Whether parts discounts are printed on documents."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -52342,6 +52822,13 @@
             "type": "string",
             "nullable": true
           },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "show_parts_discount": {
+            "type": "boolean"
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -52475,6 +52962,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "Labor price group (hourly rate); null clears it."
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Parts price group; null clears it. A new customer without the field gets the default group."
+          },
+          "show_parts_discount": {
+            "type": "boolean",
+            "description": "Whether parts discounts are printed on documents."
           },
           "custom_fields": {
             "type": "object",
@@ -54289,6 +54786,10 @@
           "labor_price_group_id": {
             "type": "string",
             "nullable": true
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -54297,7 +54798,8 @@
           "brand_id",
           "payer_customer_id",
           "payer_name",
-          "labor_price_group_id"
+          "labor_price_group_id",
+          "parts_price_group_id"
         ]
       },
       "UpsertCostBearerPayerDto": {
@@ -54323,6 +54825,11 @@
             "type": "string",
             "nullable": true,
             "description": "Labor price group (e.g. warranty rate) applied to the lines."
+          },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Parts price group applied to the lines; omitted keeps the stored one."
           }
         },
         "required": [
@@ -59321,6 +59828,14 @@
             "type": "number",
             "nullable": true,
             "description": "Line discount: percent (0-100) or flat amount up to the line value."
+          },
+          "price_source": {
+            "description": "Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
           }
         },
         "required": [
@@ -59423,6 +59938,22 @@
             "nullable": true,
             "example": "10.00"
           },
+          "price_source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_name": {
+            "type": "string",
+            "nullable": true
+          },
           "picked_quantity": {
             "type": "string",
             "example": "0.000",
@@ -59486,6 +60017,10 @@
                 "$ref": "#/components/schemas/VehicleResponseDto"
               }
             ]
+          },
+          "price_changed": {
+            "type": "boolean",
+            "description": "A server price differs from the one the client sent."
           },
           "id": {
             "type": "string"
@@ -59639,6 +60174,14 @@
             "type": "number",
             "nullable": true,
             "description": "Line discount: percent (0-100) or flat amount up to the line value."
+          },
+          "price_source": {
+            "description": "Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
           },
           "id": {
             "type": "string",
@@ -62727,6 +63270,13 @@
             "type": "string",
             "nullable": true
           },
+          "parts_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "show_parts_discount": {
+            "type": "boolean"
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -63112,6 +63662,10 @@
           },
           "unitPrice": {
             "type": "number"
+          },
+          "lineDiscountPercent": {
+            "type": "number",
+            "description": "Line discount in percent (AUT-4354); absent without one."
           },
           "partExecutionStatus": {
             "type": "string",
@@ -63860,6 +64414,26 @@
           },
           "unitPrice": {
             "type": "number"
+          },
+          "lineDiscountPercent": {
+            "type": "number",
+            "description": "Line discount in percent (AUT-4354); absent without one."
+          },
+          "priceSource": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "priceGroupCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the parts price group that set the price."
+          },
+          "priceRuleName": {
+            "type": "string",
+            "description": "Name of the rule that set the price; absent without one."
           },
           "belowCost": {
             "type": "boolean",
@@ -66013,6 +66587,21 @@
             "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
+          },
+          "lineDiscountPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Line discount in percent; 0 or null removes it, omit to keep it."
+          },
+          "priceSource": {
+            "description": "Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
           },
           "taxRate": {
             "type": "number",
@@ -78279,6 +78868,731 @@
           "packageGroupId",
           "lines",
           "lineItemsVersion"
+        ]
+      },
+      "ResolvePartsPricesDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "bill_to_customer_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bill-to customer of the document; decides before customer_id."
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Needed for the payer of warranty and internal lines."
+          },
+          "cost_bearer": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "part_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "part_ids"
+        ]
+      },
+      "ResolvedPartsPriceDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string",
+            "description": "Unit price before the line discount."
+          },
+          "discount_percent": {
+            "type": "string",
+            "description": "Line discount in percent; 0 = none."
+          },
+          "price_source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "below_cost": {
+            "type": "boolean",
+            "description": "Net price per piece is below the part cost."
+          },
+          "no_price": {
+            "type": "boolean",
+            "description": "The part has no price at all."
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "unit_price",
+          "discount_percent",
+          "price_source",
+          "price_group_code",
+          "price_rule_id",
+          "rule_name",
+          "below_cost",
+          "no_price"
+        ]
+      },
+      "ResolvePartsPricesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedPartsPriceDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "PartsPriceRangeBasis": {
+        "type": "string",
+        "enum": [
+          "COST",
+          "SALES_PRICE"
+        ]
+      },
+      "PartsPriceBasis": {
+        "type": "string",
+        "enum": [
+          "SALES_PRICE",
+          "COST",
+          "PRICE_LIST"
+        ]
+      },
+      "PriceRuleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing rule; omit for a new one."
+          },
+          "sequence": {
+            "type": "number",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "parts_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_basis": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceRangeBasis"
+              }
+            ]
+          },
+          "range_min": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_max": {
+            "type": "number",
+            "nullable": true
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "basis": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceBasis"
+              }
+            ]
+          },
+          "price_list_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "markup_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "discount_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "sequence",
+          "name",
+          "basis"
+        ]
+      },
+      "RuleOverlapDto": {
+        "type": "object",
+        "properties": {
+          "first_sequence": {
+            "type": "number"
+          },
+          "second_sequence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "first_sequence",
+          "second_sequence"
+        ]
+      },
+      "PriceGroupResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "customer_count": {
+            "type": "number"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleResponseDto"
+            }
+          },
+          "overlaps": {
+            "description": "Rules that can match the same part; a warning, not an error.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleOverlapDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active",
+          "is_default",
+          "customer_count",
+          "rules",
+          "overlaps"
+        ]
+      },
+      "PriceRuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing rule; omit for a new one."
+          },
+          "sequence": {
+            "type": "number",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "parts_group_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_basis": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceRangeBasis"
+              }
+            ]
+          },
+          "range_min": {
+            "type": "number",
+            "nullable": true
+          },
+          "range_max": {
+            "type": "number",
+            "nullable": true
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "basis": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsPriceBasis"
+              }
+            ]
+          },
+          "price_list_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "markup_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "discount_percent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "sequence",
+          "name",
+          "basis"
+        ]
+      },
+      "CreatePriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Group given to new customers."
+          },
+          "rules": {
+            "description": "The whole ordered rule list; replaces the stored one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "PreviewPartsPriceDto": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string",
+            "description": "Article number (SKU) of the part to test."
+          },
+          "day": {
+            "type": "string",
+            "description": "Day to test, YYYY-MM-DD."
+          }
+        },
+        "required": [
+          "group_id",
+          "sku"
+        ]
+      },
+      "SkippedRuleDto": {
+        "type": "object",
+        "properties": {
+          "rule_name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NO_COST",
+              "NO_LIST_PRICE",
+              "NO_SALES_PRICE"
+            ]
+          }
+        },
+        "required": [
+          "rule_name",
+          "reason"
+        ]
+      },
+      "PreviewPartsPriceResponseDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string",
+            "description": "Unit price before the line discount."
+          },
+          "discount_percent": {
+            "type": "string",
+            "description": "Line discount in percent; 0 = none."
+          },
+          "price_source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              }
+            ]
+          },
+          "price_group_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "price_rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "below_cost": {
+            "type": "boolean",
+            "description": "Net price per piece is below the part cost."
+          },
+          "no_price": {
+            "type": "boolean",
+            "description": "The part has no price at all."
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedRuleDto"
+            }
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "unit_price",
+          "discount_percent",
+          "price_source",
+          "price_group_code",
+          "price_rule_id",
+          "rule_name",
+          "below_cost",
+          "no_price",
+          "skipped"
+        ]
+      },
+      "UpdatePriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Group given to new customers."
+          },
+          "rules": {
+            "description": "The whole ordered rule list; replaces the stored one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleDto"
+            }
+          }
+        }
+      },
+      "NamedCodeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active"
+        ]
+      },
+      "CreateNamedCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "UpdateNamedCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PriceListResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "newest_price_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "Newest valid_from of the prices in this list (YYYY-MM-DD)."
+          },
+          "price_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active",
+          "newest_price_date",
+          "price_count"
+        ]
+      },
+      "PriceImportCountsDto": {
+        "type": "object",
+        "properties": {
+          "part_groups": {
+            "type": "number"
+          },
+          "price_lists": {
+            "type": "number"
+          },
+          "list_prices": {
+            "type": "number"
+          },
+          "groups": {
+            "type": "number"
+          },
+          "rules": {
+            "type": "number"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "customers": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "part_groups",
+          "price_lists",
+          "list_prices",
+          "groups",
+          "rules",
+          "parts",
+          "customers"
+        ]
+      },
+      "PriceImportIssueDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "File name without .csv."
+          },
+          "row": {
+            "type": "number",
+            "description": "Line in the file, the header being line 1."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "row",
+          "reason",
+          "value"
+        ]
+      },
+      "PriceImportOverlapDto": {
+        "type": "object",
+        "properties": {
+          "group_code": {
+            "type": "string"
+          },
+          "first_sequence": {
+            "type": "number"
+          },
+          "second_sequence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "group_code",
+          "first_sequence",
+          "second_sequence"
+        ]
+      },
+      "PriceImportGroupCustomersDto": {
+        "type": "object",
+        "properties": {
+          "group_code": {
+            "type": "string"
+          },
+          "customer_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "group_code",
+          "customer_count"
+        ]
+      },
+      "PriceImportResultDto": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview or when a row failed."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PriceImportCountsDto"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportIssueDto"
+            }
+          },
+          "expired_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportIssueDto"
+            }
+          },
+          "overlaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportOverlapDto"
+            }
+          },
+          "customers_per_group": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportGroupCustomersDto"
+            }
+          }
+        },
+        "required": [
+          "applied",
+          "counts",
+          "errors",
+          "expired_rules",
+          "overlaps",
+          "customers_per_group"
         ]
       },
       "CatalogExternalPartsItemDto": {

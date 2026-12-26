@@ -109,6 +109,7 @@ for (const width of [1280, 375]) {
         ['/api/me/sites', []],
         ['/api/saved-views', []],
         ['/api/labor/price-groups', { data: [] }],
+        ['/api/parts-price-groups', []],
         ['/api/customers/capped-count', { count: 0, isCapped: false }],
         [`/api/customers/${newId}`, createMockCustomerDetailResponse({ id: newId, first_name: 'Petra', last_name: 'Pendler' })],
         [`/api/customers/${newId}/notes`, { data: [] }],

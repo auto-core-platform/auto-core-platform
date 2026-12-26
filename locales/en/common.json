@@ -833,6 +833,11 @@
   "pdfPreview": {
     "openInNewTab": "Open in new tab"
   },
+  "partsPrice": {
+    "group": "Price group {{code}}",
+    "belowCost": "Below cost",
+    "noPrice": "No price stored"
+  },
   "eInvoice": {
     "title": "E-invoice",
     "none": "–",

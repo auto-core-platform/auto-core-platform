@@ -33,6 +33,7 @@ for (const width of WIDTHS) {
       await mockBase(page)
       await mockCursorList(page, { path: '/api/customers', rows: [] })
       await mockJson(page, '/api/labor/price-groups', { data: [] })
+      await mockJson(page, '/api/parts-price-groups', [])
       const corePage = new AutoCorePage(page, deCustomers.list.addCustomer)
       await corePage.navigate('/customers')
       await corePage.createButton.click()

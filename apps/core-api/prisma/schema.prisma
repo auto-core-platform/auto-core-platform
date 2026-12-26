@@ -328,6 +328,12 @@ model Tenant {
   dunningNoticeSequences DunningNoticeSequence[]
   vehicle_deposits VehicleDeposit[]
 
+  parts_groups           PartsGroup[]
+  parts_price_lists      PartsPriceList[]
+  parts_price_list_items PartsPriceListItem[]
+  parts_price_groups     PartsPriceGroup[]
+  parts_price_rules      PartsPriceRule[]
+
   @@map("tenants")
 }
 
@@ -1817,6 +1823,8 @@ model RevenueGroup {
   updatedAt DateTime @updatedAt
   standardFees StandardFee[]
 
+  parts_price_rules PartsPriceRule[]
+
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -2055,6 +2063,8 @@ model Brand {
   laborPackages            LaborPackage[]
   costBearerPayers         CostBearerPayer[]
 
+  parts_price_rules PartsPriceRule[]
+
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
   @@unique([tenant_id, id])
@@ -2222,6 +2232,11 @@ model CatalogItem {
   salesOrderItemPicks SalesOrderItemPick[]
   scannerWrites       ScannerWrite[]
   putawayLines        PutawayLine[]
+
+  /// AUT-4354: part group for parts price rules (not the revenue group, which decides account and tax).
+  parts_group_id      String?              @db.Uuid
+  parts_group         PartsGroup?          @relation(fields: [tenant_id, parts_group_id], references: [tenant_id, id], onDelete: Restrict)
+  parts_price_entries PartsPriceListItem[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -3411,6 +3426,10 @@ model Customer {
   eInvoiceRequirements EInvoiceRecipientRequirement[]
   dunningNotices DunningNotice[]
   vehicle_deposits VehicleDeposit[]
+
+  parts_price_group_id String?          @db.Uuid
+  parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
+  show_parts_discount  Boolean          @default(true)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -5205,6 +5224,9 @@ model SalesOrder {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  /// AUT-4354: copied from the deciding customer; null = show.
+  show_parts_discount Boolean?
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
@@ -5240,6 +5262,13 @@ model SalesOrderItem {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source     PriceSource?
+  price_group_code String?
+  price_rule_id    String?      @db.Uuid
+  price_rule_name  String?
+  priced_at        DateTime?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5376,6 +5405,9 @@ model Invoice {
   dunningPositions DunningNoticePosition[]
   vehicle_deposits VehicleDeposit[]
 
+  /// AUT-4354: copied from the deciding customer; null = show.
+  show_parts_discount Boolean?
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@unique([tenant_id, draft_number])
@@ -5486,6 +5518,17 @@ model InvoiceItem {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source     PriceSource?
+  price_group_code String?
+  price_rule_id    String?      @db.Uuid
+  price_rule_name  String?
+  priced_at        DateTime?
+  /// AUT-4354: the discount was changed on the draft; `order_discount_*` is what the order had then.
+  discount_overridden  Boolean       @default(false)
+  order_discount_type  DiscountType?
+  order_discount_value Decimal?      @db.Decimal(10, 2)
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -7642,6 +7685,15 @@ model WorkshopTaskLineItem {
   updatedAt DateTime @updatedAt
   loaner_fee_bookings LoanerBooking[] @relation("LoanerFeeLineItem")
 
+  line_discount_type  DiscountType?
+  line_discount_value Decimal?      @db.Decimal(10, 2)
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source        PriceSource?
+  price_group_code    String?
+  price_rule_id       String?       @db.Uuid
+  price_rule_name     String?
+  priced_at           DateTime?
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
@@ -8303,6 +8355,10 @@ model CostBearerPayer {
   labor_price_group    LaborPriceGroup? @relation(fields: [tenant_id, labor_price_group_id], references: [tenant_id, id], onDelete: Restrict)
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
+
+  /// AUT-4354: parts price group for warranty and internal lines.
+  parts_price_group_id String?          @db.Uuid
+  parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, cost_bearer])
@@ -9767,6 +9823,128 @@ model EInvoiceRecipientRequirement {
   @@unique([tenant_id, legal_entity_id, customer_id])
   @@index([tenant_id, customer_id])
   @@map("e_invoice_recipient_requirements")
+}
+
+/// AUT-4354 (ADR-0056): source of the price of a document line.
+enum PriceSource {
+  MANUAL
+  PACKAGE
+  GROUP_RULE
+  COMMON_PRICE
+}
+
+enum PartsPriceBasis {
+  SALES_PRICE
+  COST
+  PRICE_LIST
+}
+
+enum PartsPriceRangeBasis {
+  COST
+  SALES_PRICE
+}
+
+model PartsGroup {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenant_id String
+  tenant    Tenant           @relation(fields: [tenant_id], references: [id])
+  code      String
+  name      String
+  is_active Boolean          @default(true)
+  items     CatalogItem[]
+  rules     PartsPriceRule[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_groups")
+}
+
+model PartsPriceList {
+  id        String               @id @default(uuid()) @db.Uuid
+  tenant_id String
+  tenant    Tenant               @relation(fields: [tenant_id], references: [id])
+  code      String
+  name      String
+  is_active Boolean              @default(true)
+  items     PartsPriceListItem[]
+  rules     PartsPriceRule[]
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_price_lists")
+}
+
+model PartsPriceListItem {
+  id              String         @id @default(uuid()) @db.Uuid
+  tenant_id       String
+  tenant          Tenant         @relation(fields: [tenant_id], references: [id])
+  price_list_id   String         @db.Uuid
+  price_list      PartsPriceList @relation(fields: [tenant_id, price_list_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id String
+  catalog_item    CatalogItem    @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade)
+  price           Decimal        @db.Decimal(10, 2)
+  valid_from      DateTime       @db.Date
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([tenant_id, price_list_id, catalog_item_id, valid_from])
+  @@index([tenant_id, catalog_item_id])
+  @@map("parts_price_list_items")
+}
+
+model PartsPriceGroup {
+  id                 String            @id @default(uuid()) @db.Uuid
+  tenant_id          String
+  tenant             Tenant            @relation(fields: [tenant_id], references: [id])
+  code               String
+  name               String
+  is_active          Boolean           @default(true)
+  is_default         Boolean           @default(false)
+  rules              PartsPriceRule[]
+  customers          Customer[]
+  cost_bearer_payers CostBearerPayer[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_price_groups")
+}
+
+model PartsPriceRule {
+  id               String                @id @default(uuid()) @db.Uuid
+  tenant_id        String
+  tenant           Tenant                @relation(fields: [tenant_id], references: [id])
+  group_id         String                @db.Uuid
+  group            PartsPriceGroup       @relation(fields: [tenant_id, group_id], references: [tenant_id, id], onDelete: Cascade)
+  sequence         Int
+  name             String
+  brand_id         Int?
+  brand            Brand?                @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Restrict)
+  parts_group_id   String?               @db.Uuid
+  parts_group      PartsGroup?           @relation(fields: [tenant_id, parts_group_id], references: [tenant_id, id], onDelete: Restrict)
+  revenue_group_id Int?
+  revenue_group    RevenueGroup?         @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  range_basis      PartsPriceRangeBasis?
+  range_min        Decimal?              @db.Decimal(10, 2)
+  range_max        Decimal?              @db.Decimal(10, 2)
+  valid_from       DateTime?             @db.Date
+  valid_to         DateTime?             @db.Date
+  basis            PartsPriceBasis
+  price_list_id    String?               @db.Uuid
+  price_list       PartsPriceList?       @relation(fields: [tenant_id, price_list_id], references: [tenant_id, id], onDelete: Restrict)
+  markup_percent   Decimal               @default(0) @db.Decimal(7, 2)
+  discount_percent Decimal               @default(0) @db.Decimal(5, 2)
+  is_active        Boolean               @default(true)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([tenant_id, group_id, sequence])
+  @@map("parts_price_rules")
 }
 
 enum EInvoiceReleaseGate {

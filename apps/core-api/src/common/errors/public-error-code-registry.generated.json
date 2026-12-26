@@ -3995,6 +3995,18 @@
       "public": false,
       "params": []
     },
+    "PARTS_PRICING_CODE_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "PARTS_PRICING_REFERENCE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "PARTS_PRICING_RULE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "PARTS_RETURN_LOCATION_UNAVAILABLE": {
       "public": true,
       "params": []
