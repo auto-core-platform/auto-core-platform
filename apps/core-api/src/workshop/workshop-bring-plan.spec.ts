@@ -95,6 +95,16 @@ describe('planBringTime (AUT-4622)', () => {
     });
   });
 
+  it('offers a waiting customer no other quarter hour', async () => {
+    const refused = plan(
+      { request: { customerWaits: true } },
+      fakeTx({ limit: 1, taken: [WORK] }),
+    );
+    await expect(refused).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_BRING_SLOT_FULL', nextBringAt: undefined },
+    });
+  });
+
   it.each([
     ['a time typed before', '2027-01-11T07:00:00.000Z', true],
     ['no own time', null, false],

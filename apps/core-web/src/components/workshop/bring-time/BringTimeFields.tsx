@@ -15,6 +15,8 @@ type Props = {
   timezone: string
   /** A running order is not booked anew, so there is no time to choose. */
   hidden?: boolean
+  /** For a form that must not send while the typed date or time cannot be read. */
+  onInvalidChange?: (invalid: boolean) => void
 }
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
@@ -27,7 +29,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 }
 
 /** "Auto bringen um" with its two marks; a waiting customer has no own time. */
-export function BringTimeFields({ value, onChange, startAt, timezone, hidden }: Props) {
+export function BringTimeFields({ value, onChange, startAt, timezone, hidden, onInvalidChange }: Props) {
   const { t } = useTranslation('workshop')
   const id = React.useId()
   const [date, time] = splitLocal(value.bringAt, timezone)
@@ -35,6 +37,13 @@ export function BringTimeFields({ value, onChange, startAt, timezone, hidden }: 
   // A date chosen before the time has no instant yet, so it is kept here until a time is typed.
   const [pickedDate, setPickedDate] = React.useState('')
   const day = date || pickedDate || startDate
+  const [dateInvalid, setDateInvalid] = React.useState(false)
+  const [timeInvalid, setTimeInvalid] = React.useState(false)
+  // A waiting customer has no fields, so nothing typed there can block.
+  const invalid = !value.customerWaits && (dateInvalid || timeInvalid)
+  React.useEffect(() => {
+    onInvalidChange?.(invalid)
+  }, [invalid, onInvalidChange])
   const set = (nextDate: string, nextTime: string) =>
     onChange({ ...value, bringAt: nextDate && nextTime ? fromLocal(nextDate, nextTime, timezone) : '' })
   if (hidden) return null
@@ -48,6 +57,7 @@ export function BringTimeFields({ value, onChange, startAt, timezone, hidden }: 
               id={id}
               aria-label={t('bringTime.date')}
               value={day}
+              onInvalidChange={onInvalidChange && setDateInvalid}
               onChange={(next) => {
                 setPickedDate(next)
                 set(next, time)
@@ -57,6 +67,7 @@ export function BringTimeFields({ value, onChange, startAt, timezone, hidden }: 
               aria-label={t('bringTime.time')}
               className="w-24 shrink-0"
               value={time}
+              onInvalidChange={onInvalidChange && setTimeInvalid}
               onChange={(next) => {
                 setPickedDate(day)
                 set(day, next)

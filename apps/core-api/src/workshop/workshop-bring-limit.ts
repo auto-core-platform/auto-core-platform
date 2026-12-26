@@ -54,7 +54,14 @@ async function receivedBetween(
   );
 }
 
-type Wanted = { bringAt: Date; start: Date; limit: number; now: Date };
+type Wanted = {
+  bringAt: Date;
+  start: Date;
+  limit: number;
+  now: Date;
+  /** A waiting customer comes at the start of the work, so there is no other time to offer. */
+  customerWaits: boolean;
+};
 
 /** The next quarter hour with room up to the start of the work, else the nearest earlier one of that day; never past. */
 async function nextFreeQuarter(
@@ -120,7 +127,9 @@ export async function assertBringQuarterHasRoom(
     new Date(slot + QUARTER_MS),
   );
   if (taken.length < wanted.limit) return;
-  const next = await nextFreeQuarter(input, wanted, calendar);
+  const next = wanted.customerWaits
+    ? null
+    : await nextFreeQuarter(input, wanted, calendar);
   throw new ConflictException({
     code: WORKSHOP_BRING_SLOT_FULL_CODE,
     message: 'No more cars can be received at this time.',

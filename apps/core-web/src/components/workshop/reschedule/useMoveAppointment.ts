@@ -68,6 +68,7 @@ export function useMoveAppointment(input: {
   const [fields, setFields] = React.useState(() => moveFieldsFrom(target, timezone))
   const [dateInvalid, setDateInvalid] = React.useState(false)
   const [timeInvalid, setTimeInvalid] = React.useState(false)
+  const [bringInvalid, setBringInvalid] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const update = useUpdateWorkshopOrder()
   // What the user saw when the dialog opened: a background reload must not become the expected appointment.
@@ -84,7 +85,7 @@ export function useMoveAppointment(input: {
     target,
     fields,
     window,
-    invalidInput: dateInvalid || timeInvalid,
+    invalidInput: dateInvalid || timeInvalid || bringInvalid,
     check,
     loadFailed: planner.isError,
   })
@@ -135,6 +136,7 @@ export function useMoveAppointment(input: {
     change,
     setDateInvalid,
     setTimeInvalid,
+    setBringInvalid,
     planner,
     bookedBay,
     check,

@@ -147,6 +147,7 @@ export function MoveAppointmentFields({ form, target, currentMinutes, minDate, m
         <BringTimeFields
           value={form.fields.bring}
           onChange={(bring) => form.change({ bring })}
+          onInvalidChange={form.setBringInvalid}
           startAt={moveWindow(form.fields, timezone)?.startAt ?? target.startIso}
           timezone={timezone}
         />

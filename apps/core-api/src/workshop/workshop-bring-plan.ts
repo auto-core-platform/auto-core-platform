@@ -268,6 +268,7 @@ export async function planBringTime(input: {
         start,
         limit: site.limit,
         now,
+        customerWaits: columns.customer_waits,
       },
       site,
     );
