@@ -6299,6 +6299,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_COST_EARLIER_PURCHASE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_COST_ENTRY_NOT_FOUND": {
       "public": true,
       "params": []

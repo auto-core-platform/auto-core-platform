@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { currentPurchaseReceivedAt } from './vehicle-cost.js';
 import type { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
 
 const DEALER_ROLES: VehicleInventoryRole[] = [
@@ -79,6 +80,7 @@ export class VehicleCostService {
             message: `Cost entry ${entryId} not found`,
           });
         }
+        await this.assertOfCurrentPurchase(tx, tenantId, entry);
         const existing = await tx.vehicleLedgerEntry.findFirst({
           where: { tenant_id: tenantId, reversal_of_id: entry.id },
           select: { id: true },
@@ -107,6 +109,32 @@ export class VehicleCostService {
         throw this.alreadyReversed();
       }
       throw error;
+    }
+  }
+
+  /** A counter row counts in the current cycle, so an earlier purchase's cost stays (AUT-3580). */
+  private async assertOfCurrentPurchase(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    entry: { vehicle_id: string; createdAt: Date },
+  ) {
+    const receipts = await tx.vehicleLedgerEntry.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: entry.vehicle_id,
+        entry_type: VehicleLedgerEntryType.PURCHASE,
+        vehicle_purchase_id: { not: null },
+        reversal_of_id: null,
+        amount: { gte: 0 },
+      },
+      select: { vehicle_purchase_id: true, createdAt: true },
+    });
+    const receivedAt = currentPurchaseReceivedAt(receipts);
+    if (receivedAt && entry.createdAt < receivedAt) {
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_COST_EARLIER_PURCHASE',
+        message: 'A cost of an earlier purchase cannot be cancelled',
+      });
     }
   }
 

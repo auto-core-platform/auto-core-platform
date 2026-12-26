@@ -41,6 +41,14 @@ describe('Vehicle sale cost basis per acquisition (e2e)', () => {
     return Number(detail.body.cost_basis);
   }
 
+  async function grossProfitPreview(saleId: string) {
+    const sale = await request(http())
+      .get(`/api/vehicle-sales/${saleId}`)
+      .set('Authorization', auth())
+      .expect(200);
+    return Number(sale.body.gross_profit_preview);
+  }
+
   async function createSale(vehicleId: string) {
     const created = await request(http())
       .post('/api/vehicle-sales')
@@ -145,6 +153,52 @@ describe('Vehicle sale cost basis per acquisition (e2e)', () => {
     expect(await detailCostBasis(vehicleId)).toBe(11250);
     expect((await preview(saleId)).basis).toBe(11250);
     expect((await finalize(saleId)).basis).toBe(11250);
+  });
+
+  it('counts only the buy-back on detail, preview, invoice and report (AUT-3580)', async () => {
+    const carVin = vin('COST-BUYBACK');
+    const first = await suite.createAndReceive({
+      vin: carVin,
+      sellerType: 'VENDOR',
+    });
+    const vehicleId = first.received.vehicle_id as string;
+    await bookCost(vehicleId, 2400, viennaDay(0));
+    await finalize(await createSale(vehicleId));
+    await suite.createAndReceive({
+      vin: carVin,
+      sellerType: 'CUSTOMER',
+      price: 12000,
+      extra: { customer_id: suite.buyerId },
+    });
+    const oldCost = await suite.prisma.vehicleLedgerEntry.findFirstOrThrow({
+      where: {
+        tenant_id: suite.tenantId,
+        vehicle_id: vehicleId,
+        entry_type: 'ADJUSTMENT',
+        cost_category: 'TRANSPORT',
+      },
+      select: { id: true },
+    });
+    const refused = await request(http())
+      .post(`/api/vehicle-stock/${vehicleId}/costs/${oldCost.id}/reverse`)
+      .set('Authorization', auth())
+      .expect(422);
+    expect(refused.body.code).toBe('VEHICLE_COST_EARLIER_PURCHASE');
+    const saleId = await createSale(vehicleId);
+
+    expect(await detailCostBasis(vehicleId)).toBe(12000);
+    // Margin VAT of 15000 - 12000 at 20 %.
+    expect(await preview(saleId)).toEqual({ basis: 12000, vat: 500 });
+    expect(await grossProfitPreview(saleId)).toBe(2500);
+
+    const sold = await finalize(saleId);
+
+    expect(sold).toMatchObject({ basis: 12000, invoiceVat: 500 });
+    expect(await preview(saleId)).toEqual({ basis: 12000, vat: 500 });
+    expect(await grossProfitPreview(saleId)).toBe(2500);
+    const row = await reportRow(saleId);
+    expect(Number(row.cost_basis_snapshot)).toBe(12000);
+    expect(Number(row.gross_margin_eur)).toBe(2500);
   });
 
   it('keeps the vehicle and its sale hidden from another tenant', async () => {

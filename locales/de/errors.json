@@ -1450,6 +1450,7 @@
     "VEHICLE_CO2_NEDC_OUT_OF_RANGE": "CO₂-NEDC des Fahrzeugs außerhalb des gültigen Bereichs.",
     "VEHICLE_CO2_WLTP_OUT_OF_RANGE": "CO₂-WLTP des Fahrzeugs außerhalb des gültigen Bereichs.",
     "VEHICLE_COST_ALREADY_REVERSED": "Diese Kostenbuchung ist bereits storniert.",
+    "VEHICLE_COST_EARLIER_PURCHASE": "Diese Kosten gehören zu einem früheren Ankauf und sind nicht stornierbar.",
     "VEHICLE_COST_ENTRY_NOT_FOUND": "Die Kostenbuchung wurde nicht gefunden.",
     "VEHICLE_COST_NOT_ALLOWED": "Auf dieses Fahrzeug können keine Kosten mehr gebucht werden, weil es nicht im Bestand ist.",
     "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Das Wareneinsatzkonto für Fahrzeuge fehlt im Exportprofil.",
