@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
 import { useAddPOItems, useUpdatePOItem } from "@/api/purchase-orders";
 import { usePartSuggestions } from "./usePartSuggestions";
+import { useOtherBrandConfirm } from "@/features/vendor-brand/use-other-brand-confirm";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import { checkQuantity } from "./quantity-input";
 import { formatQuantity } from "@/lib/format";
@@ -96,7 +97,9 @@ export function usePurchaseOrderQuickAdd({
   const { filteredInventory, otherBrandSuggestions } = usePartSuggestions(
     debouncedSearchQuery,
     po?.vendor_id,
+    vendorBrandNames.length > 0,
   );
+  const otherBrand = useOtherBrandConfirm();
 
   const addItems = useAddPOItems();
   const updateItem = useUpdatePOItem();
@@ -154,10 +157,12 @@ export function usePurchaseOrderQuickAdd({
     item: StagedPOItem,
     unitCost: number | null,
     qty: number,
+    confirmOtherBrands?: boolean,
   ) {
     addItems.mutate(
       {
         orderId,
+        confirmOtherBrands,
         items: [
           {
             catalogItemId: item.id,
@@ -173,6 +178,7 @@ export function usePurchaseOrderQuickAdd({
           clearQuickEntry();
         },
         onError: (error) => {
+          if (otherBrand.ask(error, () => addNewLine(orderId, item, unitCost, qty, true))) return;
           toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.addItemFailed")));
         },
       },
@@ -235,6 +241,7 @@ export function usePurchaseOrderQuickAdd({
     qtyInputRef,
     filteredInventory,
     otherBrandSuggestions,
+    otherBrand,
     vendorName: po?.vendor?.name,
     hasVendorBrands: vendorBrandNames.length > 0,
     vendorId: po?.vendor_id,

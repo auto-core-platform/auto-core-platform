@@ -13,7 +13,9 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }))
 
 vi.mock('@/lib/toast-actions', () => ({ toastSuccessWithUndo: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
-vi.mock('@/api/workshop', () => ({ useUpdateWorkshopOrderNotes: vi.fn(), fetchLatestWorkshopOrder: vi.fn() }))
+vi.mock('@/api/workshop', () => ({
+  useUpdateWorkshopTask: () => ({ mutateAsync: vi.fn() }),
+  useUpdateWorkshopOrderNotes: vi.fn(), fetchLatestWorkshopOrder: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/features/interaction/use-run-workshop-order-notes-undo', () => ({ useRunWorkshopOrderNotesUndo: () => vi.fn() }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -27,7 +29,7 @@ describe('useWorkshopOrderActions concurrent change (AUT-4018)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    for (const field of ['notes', 'reportedIssue', 'priority'] as const) removeOrderFieldConflict(order.id, field)
+    for (const field of ['notes', 'reportedIssue', 'priority'] as const) removeOrderFieldConflict(order.id, { field })
     mutateAsync.mockReset().mockRejectedValueOnce(stale).mockResolvedValue(stored({}))
     vi.mocked(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue({
       mutateAsync,

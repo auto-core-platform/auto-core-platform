@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -112,6 +112,38 @@ describe('DirectReceiptPage', () => {
     })
     expect(toast.success).toHaveBeenCalledWith('Gebucht: PO-9')
     expect(screen.getByText('order-detail')).toBeInTheDocument()
+  })
+
+  it('AUT-4351: searches every part for a supplier without brands', () => {
+    renderPage()
+    fillReceipt()
+    expect(inventoryApi.useInventory).toHaveBeenCalledWith({ search: 'Schlauch', vendorId: undefined, pageSize: 8 }, { enabled: true })
+    expect(inventoryApi.useInventory).not.toHaveBeenCalledWith(expect.objectContaining({ notVendorId: 'vendor-1' }), { enabled: true })
+  })
+
+  it('AUT-4351: offers other brands too, warns on booking and books after the confirmation', () => {
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [{ ...vendor, supportedBrands: [{ id: 1, name: 'Bosch' }] }] }, isLoading: false })
+    const wiper = { id: 'part-2', sku: 'OTH-1', name: 'Wischer', unit: 'pcs', brand: 'Mann' }
+    asMock(inventoryApi.useInventory).mockImplementation((params: { notVendorId?: string }) => ({
+      data: { data: params.notVendorId ? [wiper] : [hose] },
+      isFetching: false,
+    }))
+    createMutate.mockImplementation((input: { payload: { confirmOtherBrands?: boolean } }, options: { onError: (error: Error) => void }) => {
+      if (!input.payload.confirmOtherBrands) options.onError(Object.assign(new Error('refused'), {
+        status: 400,
+        data: { code: 'VENDOR_BRAND_NOT_SUPPORTED', vendorName: 'Birner', brandName: 'Mann', itemNo: 'OTH-1' },
+      }))
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('option', { name: /Birner/ }))
+    fireEvent.change(screen.getByLabelText(/Lieferschein-Nr/), { target: { value: 'LS-1' } })
+    fireEvent.change(screen.getByLabelText('Teil hinzufügen'), { target: { value: 'Wisch' } })
+    fireEvent.click(screen.getByRole('button', { name: /Wischer.*Mann/ }))
+    fireEvent.click(submitButton())
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(/Birner.*Mann.*OTH-1/)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Trotzdem bestellen' }))
+    expect((createMutate.mock.calls.at(-1)![0] as { payload: directReceiptApi.DirectReceiptPayload }).payload.confirmOtherBrands).toBe(true)
   })
 
   it('takes the typed price and refuses an unreadable quantity', () => {

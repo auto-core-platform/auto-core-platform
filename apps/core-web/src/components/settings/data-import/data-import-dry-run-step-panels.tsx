@@ -89,6 +89,11 @@ export function DataImportDryRunTotalsBadges({ job }: { job: ImportJob }) {
         <Badge variant="secondary">
           {t('dataImport.dryRun.totals.skip', { value: formatNumber(job.totals.skip) })}
         </Badge>
+        {job.totals.shared_email ? (
+          <Badge variant="outline">
+            {t('dataImport.dryRun.totals.sharedEmail', { value: formatNumber(job.totals.shared_email) })}
+          </Badge>
+        ) : null}
         <Badge variant={job.totals.error > 0 ? 'destructive' : 'outline'}>
           {t('dataImport.dryRun.totals.error', { value: formatNumber(job.totals.error) })}
         </Badge>

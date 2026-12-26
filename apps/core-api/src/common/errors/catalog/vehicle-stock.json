@@ -16,6 +16,11 @@
     "public": true,
     "note": "Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox."
   },
+  "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": {
+    "en": "The warranty can only be excluded for a business customer.",
+    "de": "Die Gewährleistung kann nur bei Firmenkunden ausgeschlossen werden.",
+    "public": true
+  },
   "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": {
     "en": "First registration must be more than one year before handover.",
     "de": "Die Erstzulassung muss mehr als ein Jahr vor der Übergabe liegen.",
@@ -750,6 +755,11 @@
     "de": "Die Erstattung dieser Reklamation ist schon erfasst.",
     "public": true
   },
+  "VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID": {
+    "en": "The actual value cannot exceed the agreed amount.",
+    "de": "Der tatsächliche Wert darf den vereinbarten Betrag nicht übersteigen.",
+    "public": true
+  },
   "VEHICLE_TRADE_IN_CAR_SOLD": {
     "en": "The traded-in car is already sold. Book the difference by hand.",
     "de": "Der Gebrauchte ist bereits verkauft. Differenz bitte von Hand buchen.",
@@ -768,6 +778,16 @@
   "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
     "en": "The new value needs the customer's signature.",
     "de": "Der neue Wert braucht die Unterschrift des Kunden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT": {
+    "en": "The margin VAT depends on this value. Credit the invoice and take the sale back.",
+    "de": "Die Differenz-USt hängt an diesem Wert. Rechnung gutschreiben und Verkauf zurücknehmen.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_ACTUAL_VALUE_CAR_SOLD": {
+    "en": "The traded-in car is already sold at its actual value. Invoice under the margin scheme.",
+    "de": "Der Gebrauchte ist schon zum tatsächlichen Wert verkauft. Bitte mit Differenz-USt abrechnen.",
     "public": true
   },
   "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE": {

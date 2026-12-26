@@ -148,17 +148,41 @@ export function marginDocumentIssue(input: {
   return null;
 }
 
+export function isDownPaymentLine(
+  snapshot: { down_payments?: { line_id: string }[] },
+  lineId: string | undefined,
+): boolean {
+  return !!snapshot.down_payments?.some((line) => line.line_id === lineId);
+}
+
+/** AUT-3338: a credit of a final invoice names the lines it takes back; some are down payment deductions. */
+export function isCreditedDownPaymentLine(
+  creditNote: { original_invoice?: { snapshot?: unknown } | null },
+  /** A stored credit line; it names the invoice line in `original_item_id`. */
+  line: object,
+): boolean {
+  const original = creditNote.original_invoice?.snapshot as {
+    down_payments?: { line_id: string }[];
+  } | null;
+  const { original_item_id: id } = line as { original_item_id?: string };
+  return isDownPaymentLine(original ?? {}, id);
+}
+
 /**
  * AUT-3583: the amounts a margin invoice books. A trade-in taken as part payment is frozen beside the
  * lines and books like a negative line, so the postings still sum to the amount due.
  */
 export function invoiceLineGrosses(snapshot: {
-  items: { gross: string }[];
+  items: { id?: string; gross: string }[];
   in_kind_offset?: { amount: string };
+  down_payments?: { line_id: string }[];
 }): string[] {
   const offset = snapshot.in_kind_offset;
   return [
-    ...snapshot.items.map((line) => line.gross),
+    // AUT-3338: deducted down payments book on their own and carry no VAT of this document.
+    ...snapshot.items
+      .filter((line) => !isDownPaymentLine(snapshot, line.id))
+      .map((line) => line.gross),
     ...(offset ? [`-${offset.amount}`] : []),
   ];
 }

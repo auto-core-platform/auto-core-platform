@@ -102,3 +102,11 @@ describe('line discount', () => {
     expect(calculateOrderTotal([over])).toBe(100)
   })
 })
+
+describe('orderItemsToForm labor lines (AUT-4369)', () => {
+  it('keeps the labor mark of a stored line so the next save does not clear it', () => {
+    const stored = { id: 'i1', description: 'Felge richten', quantity: '1.5', unit_price: '90' }
+    expect(orderItemsToForm([{ ...stored, is_labor: true }])[0].is_labor).toBe(true)
+    expect(orderItemsToForm([{ ...stored, is_labor: false }])[0]).not.toHaveProperty('is_labor')
+  })
+})

@@ -420,7 +420,8 @@ export type VehiclePurchase = {
 }
 
 type SaleWarrantyInputs = Partial<Pick<components['schemas']['CreateVehicleSaleDto'],
-  'contract_concluded_at' | 'handed_over_at' | 'buyer_is_consumer' | 'gewaehrleistung_shortened_negotiated' | 'garantie_months' | 'garantie_terms'>>
+  'contract_concluded_at' | 'handed_over_at' | 'buyer_is_consumer' | 'gewaehrleistung_shortened_negotiated' | 'garantie_months' | 'garantie_terms' |
+  'known_defects' | 'shortening_reason' | 'warranty_excluded' | 'eu_warranty_notice_shown' | 'previous_owner_count' | 'handover_items' | 'payment_method_note' | 'payment_terms_note' | 'oral_promises'>>
 type SaleWarrantyResponseFields = {
   contract_concluded_at?: string | null
   handed_over_at?: string | null
@@ -435,6 +436,15 @@ type SaleWarrantyResponseFields = {
   presumption_ends_on_expired?: boolean
   garantie_months?: number | null
   garantie_terms?: string | null
+  known_defects?: string | null
+  shortening_reason?: string | null
+  warranty_excluded?: boolean
+  eu_warranty_notice_shown?: boolean
+  previous_owner_count?: number | null
+  handover_items?: string | null
+  payment_method_note?: string | null
+  payment_terms_note?: string | null
+  oral_promises?: string | null
   kaufvertrag_generated_at?: string | null
   kaufvertrag_generation_error?: string | null
 }
@@ -455,6 +465,8 @@ export type VehicleSaleTradeInPurchase = {
   plate: string | null
   color: string | null
   purchase_price: string | number
+  /** AUT-4240: set only when an AT trade-in is worth less than the allowance. */
+  trade_in_actual_value?: string | number | null
 }
 
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
@@ -516,6 +528,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  /** AUT-4240: AT margin draft, the trade-in asks for its actual value. */
+  trade_in_actual_value_applies?: boolean
   /** AUT-4601: how the trade-in value splits between bank and buyer; null without a loan. */
   trade_in_loan?: components['schemas']['VehicleLoanSplitDto'] | null
   /** AUT-4601: the bank has not sent the papers of the sold car yet. */

@@ -1,9 +1,11 @@
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
+vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { userId: 'user-1', effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } } }),
 }))
+import { contractFacts, EMPTY_CONTRACT_VALUES } from './vehicle-sale-contract-form'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -171,6 +173,9 @@ function clickFinalizeAndConfirm() {
   fireEvent.click(screen.getByRole('button', { name: sale.confirm.confirmLabel }))
 }
 
+/** The Kaufvertrag entries (AUT-3587) of a sale that has none. */
+const EMPTY_CONTRACT_REQUEST = contractFacts(EMPTY_CONTRACT_VALUES, false)
+
 describe('VehicleSalePage new sale', () => {
   beforeEach(() => {
     asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: undefined })
@@ -199,6 +204,7 @@ describe('VehicleSalePage new sale', () => {
       gewaehrleistung_note: null,
       garantie_months: null,
       garantie_terms: null,
+      ...EMPTY_CONTRACT_REQUEST,
     })
     expect(currentLocation()).toBe('/vehicle-stock/sales/sale-new')
     expect(screen.getByText(sale.saveStatus.saved)).toBeInTheDocument()
@@ -274,6 +280,7 @@ describe('VehicleSalePage new sale', () => {
         gewaehrleistung_note: 'Gebrauchtwagen',
         garantie_months: null,
         garantie_terms: null,
+        ...EMPTY_CONTRACT_REQUEST,
       },
     })
   })

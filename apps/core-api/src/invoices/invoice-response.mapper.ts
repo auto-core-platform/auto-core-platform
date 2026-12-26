@@ -18,6 +18,7 @@ import {
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
 import {
   computeStandardInvoiceBilledLineAmounts,
+  downPaymentLineIds,
   computeStandardInvoiceTaxBreakdown,
   type InvoiceBilledLineInput,
   type InvoiceSnapshotV2TaxBucket,
@@ -129,7 +130,11 @@ function withItemNetAmounts<T extends DraftLineInput>(
   invoice: InvoiceResponseWithPrivateFields,
   items: readonly T[],
 ): Array<T & { net_amount: string }> {
-  const lines = toBilledLines(items);
+  const deductions = downPaymentLineIds(invoice.snapshot);
+  const lines = toBilledLines(items).map((line) => ({
+    ...line,
+    discountExempt: deductions.has(line.id),
+  }));
   const amounts = computeStandardInvoiceBilledLineAmounts(
     lines,
     invoice.global_discount_type ?? null,

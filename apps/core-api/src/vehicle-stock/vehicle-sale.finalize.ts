@@ -39,7 +39,17 @@ export const PURCHASE_PRICE_MISSING_CODE =
   'VEHICLE_SALE_PURCHASE_PRICE_MISSING';
 
 export type FinalizeSale = Prisma.VehicleSaleGetPayload<{
-  include: { vehicle: true; customer: true; financing: true };
+  include: {
+    vehicle: true;
+    customer: true;
+    financing: true;
+    site: {
+      select: {
+        address_city: true;
+        legal_entity: { select: { country_iso: true; address_city: true } };
+      };
+    };
+  };
 }>;
 
 type LedgerEntries = Awaited<
@@ -61,7 +71,17 @@ export async function findSaleForFinalize(
       vehicle: { is: { tenant_id: tenantId, site_id: siteId } },
       customer: { is: { tenant_id: tenantId } },
     },
-    include: { vehicle: true, customer: true, financing: true },
+    include: {
+      vehicle: true,
+      customer: true,
+      financing: true,
+      site: {
+        select: {
+          address_city: true,
+          legal_entity: { select: { country_iso: true, address_city: true } },
+        },
+      },
+    },
   });
   if (!sale) {
     throw new NotFoundException(`Vehicle sale ${id} not found`);
@@ -95,7 +115,17 @@ export async function findLockedDraftForFinalize(
       vehicle: { is: { tenant_id: tenantId, site_id: lockSiteId } },
       customer: { is: { tenant_id: tenantId } },
     },
-    include: { vehicle: true, customer: true, financing: true },
+    include: {
+      vehicle: true,
+      customer: true,
+      financing: true,
+      site: {
+        select: {
+          address_city: true,
+          legal_entity: { select: { country_iso: true, address_city: true } },
+        },
+      },
+    },
   });
   if (!lockedSale) {
     throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
@@ -178,6 +208,8 @@ export function buildFinalizeFigures(
   entries: LedgerEntries,
   taxRate: Prisma.Decimal,
   tax: { standard: boolean; basis: VehiclePurchaseTaxBasis | null },
+  /** AUT-4240: the part of the price that the trade-in is not worth; margin sales only. */
+  tradeInExcess = new Prisma.Decimal(0),
 ) {
   const purchasePrice = taxPurchasePrice(entries);
   if (purchasePrice === null) {
@@ -190,7 +222,11 @@ export function buildFinalizeFigures(
   const basis = costBasisOfCurrentCycle(entries).sub(inputVat);
   const vat = tax.standard
     ? vatInGross(sale.sale_price, taxRate)
-    : marginVatGross(sale.sale_price, purchasePrice, taxRate);
+    : marginVatGross(
+        sale.sale_price.sub(tradeInExcess),
+        purchasePrice,
+        taxRate,
+      );
   return {
     standard: tax.standard,
     basis,
@@ -218,6 +254,9 @@ export function buildFinalizeFigures(
           margin_tax: vat.toFixed(2),
           tax_rate: taxRate.toFixed(2),
           calculation_profile: 'vehicle-margin-v2',
+          ...(tradeInExcess.gt(0)
+            ? { trade_in_excess: tradeInExcess.toFixed(2) }
+            : {}),
         },
   };
 }

@@ -34,6 +34,8 @@ export type ShortageOrderInput = {
   /** Open draft of the vendor to extend; omitted creates a new order (AUT-2781). */
   purchaseOrderId?: string
   lines: ShortageOrderLine[]
+  /** The user confirmed parts of a brand the vendor is not assigned (AUT-4351). */
+  confirmOtherBrands?: boolean
 }
 
 async function postJson<T>(url: string, body: unknown, fallback: string): Promise<T> {
@@ -54,12 +56,13 @@ export function useOrderShortages() {
   const queryClient = useQueryClient()
   return useMutation<PurchaseOrder, Error, ShortageOrderInput>({
     mutationKey: [...partsShortageKeys.all, 'order'],
-    mutationFn: async ({ vendorId, purchaseOrderId, lines }) => {
+    mutationFn: async ({ vendorId, purchaseOrderId, lines, confirmOtherBrands }) => {
       return postJson<PurchaseOrder>(
         `${REQUISITIONS_API}/order`,
         {
           vendorId,
           ...(purchaseOrderId ? { purchaseOrderId } : {}),
+          confirmOtherBrands,
           items: lines.map(({ shortage, unitCost }) => ({
             workshopTaskLineItemId: shortage.workshopTaskLineItemId,
             quantity: Number(shortage.shortageQuantity),

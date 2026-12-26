@@ -173,7 +173,7 @@ export class CustomerController {
   @Get('duplicate-check')
   @ApiOperation({
     summary:
-      'Existing customers with the same phone number (any spelling) or UID',
+      'Existing customers with the same phone number (any spelling), UID or e-mail',
   })
   @ApiOkResponse({ type: CustomerDuplicateCheckResponseDto })
   duplicateCheck(@Query() query: CustomerDuplicateCheckQueryDto) {

@@ -606,7 +606,7 @@ describe('CustomerDetail characterization', () => {
       fireEvent.keyDown(screen.getByLabelText(ariaLabel), { key: 'Enter' })
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.updated))
-      expect(mutateAsync).toHaveBeenCalledWith({ id: '12345678-aaaa-bbbb', data: { [field]: 'next value' } })
+      expect(mutateAsync).toHaveBeenCalledWith({ id: '12345678-aaaa-bbbb', data: { [field]: 'next value' }, seen: expect.any(Object) })
     })
 
     it.each([
@@ -621,7 +621,7 @@ describe('CustomerDetail characterization', () => {
       fireEvent.keyDown(screen.getByLabelText(ariaLabel), { key: 'Enter' })
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.updated))
-      expect(mutateAsync).toHaveBeenCalledWith({ id: '12345678-aaaa-bbbb', data: { [field]: 'next value' } })
+      expect(mutateAsync).toHaveBeenCalledWith({ id: '12345678-aaaa-bbbb', data: { [field]: 'next value' }, seen: expect.any(Object) })
     })
 
     it('shows the translated message, never the API text, when the save fails with an Error', async () => {

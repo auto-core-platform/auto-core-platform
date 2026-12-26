@@ -85,6 +85,7 @@ import {
   processVoiceNoteDraft,
   updateInspectionItems,
   updateTaskNotes,
+  appendTaskNotes,
 } from './mechanic-diagnostics.helpers.js';
 import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
 import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
@@ -909,15 +910,16 @@ export class MechanicExecutionService {
         );
       }
 
-      const effectiveMechanicNotes =
-        dto.mechanicNotes !== undefined
-          ? dto.mechanicNotes
-          : acceptedDraftText !== null
-            ? acceptedDraftText
-            : undefined;
-
-      if (effectiveMechanicNotes !== undefined) {
-        await updateTaskNotes(tx, tenantId, taskId, effectiveMechanicNotes);
+      if (dto.mechanicNotes !== undefined) {
+        await updateTaskNotes(
+          tx,
+          tenantId,
+          taskId,
+          dto.mechanicNotes,
+          dto.expectedMechanicNotes,
+        );
+      } else if (acceptedDraftText !== null) {
+        await appendTaskNotes(tx, tenantId, taskId, acceptedDraftText);
       }
 
       // Upsert inspection item values when provided.

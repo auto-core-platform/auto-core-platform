@@ -758,7 +758,8 @@
       "from": "Von",
       "to": "Bis"
     },
-    "retiredOption": "{{value}} (nicht mehr wählbar)"
+    "retiredOption": "{{value}} (nicht mehr wählbar)",
+    "kept": "Nicht überschrieben."
   },
   "legacyHistory": {
     "banner": "Altbeleg aus Vorsystem, nicht in ACP erstellt",
@@ -768,8 +769,11 @@
     "emptyCustomer": "Keine Altbelege (offene Posten siehe oben)",
     "loadError": "Altbelege konnten nicht geladen werden",
     "openAria": "Altbeleg {{number}} öffnen",
+    "corrects": "Korrigiert Rechnung",
+    "creditedBy": "Gutgeschrieben durch",
     "priorSystem": "Aus Vorsystem",
     "date": "Datum",
+    "dueDate": "Fällig am",
     "total": "Brutto",
     "retainUntil": "Aufbewahren bis",
     "legalHold": "Rechtliche Sperre",

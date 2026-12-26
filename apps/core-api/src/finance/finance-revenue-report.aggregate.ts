@@ -4,7 +4,10 @@ import {
   InvoiceTaxMode,
   Prisma,
 } from '@prisma/client';
-import { computeStandardInvoiceBilledLineAmounts } from '../invoices/invoice-snapshot-v2.js';
+import {
+  computeStandardInvoiceBilledLineAmounts,
+  downPaymentLineIds,
+} from '../invoices/invoice-snapshot-v2.js';
 import type {
   RevenueReportAmounts,
   RevenueReportCore,
@@ -26,6 +29,8 @@ export type RevenueInvoiceRow = {
   total_net: Prisma.Decimal;
   total_tax: Prisma.Decimal;
   total_gross: Prisma.Decimal;
+  /** AUT-3338: names the down payment lines, which the invoice discount leaves alone. */
+  snapshot?: unknown;
   items: Array<{
     id: string;
     revenue_group_id: number | null;
@@ -132,8 +137,10 @@ function standardInvoiceLineAmounts(
 function standardInvoiceBilledLines(
   invoice: RevenueInvoiceRow,
 ): Map<string, RevenueReportAmounts> {
+  const deductions = downPaymentLineIds(invoice.snapshot);
   const billed = computeStandardInvoiceBilledLineAmounts(
     invoice.items.map((item) => ({
+      discountExempt: deductions.has(item.id),
       id: item.id,
       quantity: item.quantity,
       unitPrice: item.unit_price,

@@ -8338,6 +8338,84 @@
         ]
       }
     },
+    "/api/down-payments": {
+      "get": {
+        "operationId": "DownPaymentsController_list",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleSaleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshopOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownPaymentListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "DownPayments"
+        ]
+      },
+      "post": {
+        "operationId": "DownPaymentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDownPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "DownPayments"
+        ]
+      }
+    },
     "/api/customers": {
       "post": {
         "operationId": "CustomerController_create",
@@ -8576,6 +8654,24 @@
         "operationId": "CustomerController_duplicateCheck",
         "parameters": [
           {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "description": "E-mail, case is ignored",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "required": false,
+            "in": "query",
+            "description": "Customer to leave out (the edited one)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "phone",
             "required": false,
             "in": "query",
@@ -8606,7 +8702,7 @@
             }
           }
         },
-        "summary": "Existing customers with the same phone number (any spelling) or UID",
+        "summary": "Existing customers with the same phone number (any spelling), UID or e-mail",
         "tags": [
           "Customer"
         ]
@@ -49479,6 +49575,10 @@
             "items": {
               "$ref": "#/components/schemas/DirectReceiptLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -49558,6 +49658,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -50526,6 +50630,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53598,6 +53706,10 @@
             "items": {
               "$ref": "#/components/schemas/OrderRequisitionShortageItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53636,6 +53748,10 @@
             "items": {
               "$ref": "#/components/schemas/RequisitionPurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -59491,6 +59607,96 @@
           "meta"
         ]
       },
+      "DownPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "net": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "PAID",
+              "CANCELLED",
+              "DEDUCTED"
+            ]
+          },
+          "deductedOnNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "invoiceId",
+          "number",
+          "date",
+          "net",
+          "tax",
+          "gross",
+          "status",
+          "deductedOnNumber"
+        ]
+      },
+      "DownPaymentListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DownPaymentDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CreateDownPaymentDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleSaleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Gross amount. Without amount and percent the held reservation deposit of a vehicle sale is taken over."
+          },
+          "percent": {
+            "type": "number",
+            "description": "Share of the order total in percent."
+          }
+        }
+      },
       "CreateCustomerDto": {
         "type": "object",
         "properties": {
@@ -59682,6 +59888,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "email",
                 "phone",
                 "vat_id"
               ]
@@ -60494,6 +60701,11 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },
@@ -60525,6 +60737,11 @@
             "minimum": 0,
             "maximum": 9999999999.99,
             "description": "Credit limit, gross; null removes it."
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },
@@ -67651,6 +67868,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
+          },
           "description": {
             "type": "string",
             "description": "Line description; trimmed, must not be blank."
@@ -67749,6 +67970,10 @@
             "type": "string",
             "nullable": true
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours."
+          },
           "catalog_item": {
             "nullable": true,
             "type": "object",
@@ -67821,6 +68046,7 @@
         },
         "required": [
           "id",
+          "is_labor",
           "description",
           "quantity",
           "unit_price",
@@ -68004,6 +68230,10 @@
           "catalog_item_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
           },
           "description": {
             "type": "string",
@@ -68230,6 +68460,10 @@
             "items": {
               "$ref": "#/components/schemas/CounterOrderLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -74798,6 +75032,11 @@
       "UpdateWorkshopTaskDto": {
         "type": "object",
         "properties": {
+          "expectedMechanicNotes": {
+            "type": "string",
+            "nullable": true,
+            "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
+          },
           "costBearer": {
             "type": "string",
             "enum": [
@@ -82128,6 +82367,49 @@
       "CreateVehicleSaleDto": {
         "type": "object",
         "properties": {
+          "known_defects": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "shortening_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "warranty_excluded": {
+            "type": "boolean",
+            "description": "Only for a business buyer."
+          },
+          "eu_warranty_notice_shown": {
+            "type": "boolean"
+          },
+          "previous_owner_count": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "handover_items": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "payment_method_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "payment_terms_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "oral_promises": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
           "vehicle_id": {
             "type": "string"
           },
@@ -82184,6 +82466,49 @@
       "PatchVehicleSaleDto": {
         "type": "object",
         "properties": {
+          "known_defects": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "shortening_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "warranty_excluded": {
+            "type": "boolean",
+            "description": "Only for a business buyer."
+          },
+          "eu_warranty_notice_shown": {
+            "type": "boolean"
+          },
+          "previous_owner_count": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "handover_items": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "payment_method_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "payment_terms_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "oral_promises": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
           "customer_id": {
             "type": "string"
           },
@@ -82575,6 +82900,10 @@
             ],
             "nullable": true
           },
+          "correctByHand": {
+            "type": "boolean",
+            "description": "Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240)"
+          },
           "bankPayment": {
             "description": "Only when the bank was paid: that payment (AUT-4601)",
             "allOf": [
@@ -82586,7 +82915,8 @@
         },
         "required": [
           "vehicleLabel",
-          "returnBlockedCode"
+          "returnBlockedCode",
+          "correctByHand"
         ]
       },
       "VehicleSaleReversalStatusDto": {
@@ -82661,6 +82991,11 @@
           "allowance": {
             "type": "number",
             "description": "Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price.",
+            "minimum": 0.01
+          },
+          "actual_value": {
+            "type": "number",
+            "description": "AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE.",
             "minimum": 0.01
           },
           "vin": {
@@ -82928,7 +83263,8 @@
             "nullable": true,
             "enum": [
               "VEHICLE_TRADE_IN_CAR_SOLD",
-              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE"
+              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE",
+              "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT"
             ]
           },
           "invoice_number": {
@@ -86491,6 +86827,11 @@
             "nullable": true,
             "description": "Free-text mechanic diagnostic notes saved to the task."
           },
+          "expectedMechanicNotes": {
+            "type": "string",
+            "nullable": true,
+            "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
+          },
           "voiceNoteDraftId": {
             "type": "string",
             "format": "uuid",
@@ -89078,7 +89419,9 @@
               "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED",
               "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD",
               "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
-              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED"
+              "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED",
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED",
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED"
             ]
           },
           "paidOutAmount": {
@@ -93810,6 +94153,22 @@
           "next_cursor"
         ]
       },
+      "LegacyDocumentLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_no": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_no"
+        ]
+      },
       "LegacyDocumentVatBucketDto": {
         "type": "object",
         "properties": {
@@ -94042,10 +94401,35 @@
           "legal_hold": {
             "type": "boolean"
           },
+          "corrected_doc_no": {
+            "type": "string",
+            "nullable": true,
+            "description": "Number of the invoice a credit memo corrects, as imported"
+          },
+          "corrected_document": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+              }
+            ]
+          },
+          "credited_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+            }
+          },
           "bill_to_customer_id": {
             "type": "string",
             "nullable": true,
             "format": "uuid"
+          },
+          "due_date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
           },
           "source_system": {
             "type": "string"
@@ -94093,7 +94477,11 @@
           "summary_text",
           "has_pdf",
           "legal_hold",
+          "corrected_doc_no",
+          "corrected_document",
+          "credited_by",
           "bill_to_customer_id",
+          "due_date",
           "source_system",
           "payload_sha256",
           "file_sha256",
@@ -101791,6 +102179,10 @@
           },
           "flagged_jumps": {
             "type": "number"
+          },
+          "shared_email": {
+            "type": "number",
+            "description": "Customer dry run: rows whose e-mail another customer uses too; they keep it."
           },
           "price_below_cost": {
             "type": "number"

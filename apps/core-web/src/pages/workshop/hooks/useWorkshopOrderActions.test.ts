@@ -21,6 +21,8 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('@/api/workshop', () => ({
+  useUpdateWorkshopTask: () => ({ mutateAsync: vi.fn() }),
+ 
   useUpdateWorkshopOrderNotes: vi.fn(),
   useUndoWorkshopOrderNotes: vi.fn(),
 }))

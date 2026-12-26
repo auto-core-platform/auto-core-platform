@@ -2833,6 +2833,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/down-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownPaymentsController_list"];
+        put?: never;
+        post: operations["DownPaymentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -2860,7 +2876,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Existing customers with the same phone number (any spelling) or UID */
+        /** Existing customers with the same phone number (any spelling), UID or e-mail */
         get: operations["CustomerController_duplicateCheck"];
         put?: never;
         post?: never;
@@ -16058,6 +16074,8 @@ export interface components {
             /** Format: uuid */
             warehouseRootId?: string;
             lines: components["schemas"]["DirectReceiptLineDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         DirectReceiptOrderDto: {
             id: string;
@@ -16092,6 +16110,8 @@ export interface components {
             vendorId: string;
             /** @description Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists. */
             items: components["schemas"]["PurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         VendorContactResponseDto: {
             name: string;
@@ -16402,6 +16422,8 @@ export interface components {
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
             items: components["schemas"]["PurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         UpdatePurchaseOrderItemDto: {
             /**
@@ -17360,6 +17382,8 @@ export interface components {
              */
             purchaseOrderId?: string;
             items: components["schemas"]["OrderRequisitionShortageItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         RequisitionPurchaseOrderItemDto: {
             /** Format: uuid */
@@ -17374,6 +17398,8 @@ export interface components {
             /** Format: uuid */
             vendorId: string;
             items: components["schemas"]["RequisitionPurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         LegalEntitySellerReadinessDto: {
             is_ready: boolean;
@@ -19148,6 +19174,34 @@ export interface components {
             data: components["schemas"]["DomainEventEnvelopeResponseDto"][];
             meta: components["schemas"]["DomainEventFeedMetaDto"];
         };
+        DownPaymentDto: {
+            id: string;
+            invoiceId: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            net: string;
+            tax: string;
+            gross: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "CANCELLED" | "DEDUCTED";
+            deductedOnNumber: string | null;
+        };
+        DownPaymentListDto: {
+            items: components["schemas"]["DownPaymentDto"][];
+        };
+        CreateDownPaymentDto: {
+            /** Format: uuid */
+            salesOrderId?: string;
+            /** Format: uuid */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            vehicleSaleId?: string;
+            /** @description Gross amount. Without amount and percent the held reservation deposit of a vehicle sale is taken over. */
+            amount?: number;
+            /** @description Share of the order total in percent. */
+            percent?: number;
+        };
         CreateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
             company_name?: string;
@@ -19210,7 +19264,7 @@ export interface components {
             display_name: string;
             phone: string | null;
             vat_id: string | null;
-            match_reasons: ("phone" | "vat_id")[];
+            match_reasons: ("email" | "phone" | "vat_id")[];
         };
         CustomerDuplicateCheckResponseDto: {
             data: components["schemas"]["CustomerDuplicateDto"][];
@@ -19422,6 +19476,10 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         UpdateCustomerPaymentTermsDto: {
             payment_terms_days?: number | null;
@@ -19430,6 +19488,10 @@ export interface components {
             payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Credit limit, gross; null removes it. */
             credit_limit?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         ErasureBlockerPageDto: {
             id: string;
@@ -21501,6 +21563,8 @@ export interface components {
         CreateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Labor line: quantity is hours. Ignored for a line with a catalog_item_id. */
+            is_labor?: boolean;
             /** @description Line description; trimmed, must not be blank. */
             description: string;
             /** @description Quantity, must be greater than 0. */
@@ -21530,6 +21594,8 @@ export interface components {
         SalesOrderItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
+            /** @description Labor line: quantity is hours. */
+            is_labor: boolean;
             catalog_item?: components["schemas"]["CatalogItemResponseDto"] | null;
             description: string;
             /** @example 1.00 */
@@ -21606,6 +21672,8 @@ export interface components {
         UpdateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Labor line: quantity is hours. Ignored for a line with a catalog_item_id. */
+            is_labor?: boolean;
             /** @description Line description; trimmed, must not be blank. */
             description: string;
             /** @description Quantity, must be greater than 0. */
@@ -21686,6 +21754,8 @@ export interface components {
         CreateCounterSupplierOrderDto: {
             vendorId: string;
             lines: components["schemas"]["CounterOrderLineDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         CounterSupplierOrderResultDto: {
             purchaseOrderId: string;
@@ -23730,6 +23800,8 @@ export interface components {
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
         UpdateWorkshopTaskDto: {
+            /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
+            expectedMechanicNotes?: string | null;
             /**
              * @description Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.
              * @enum {string}
@@ -25837,6 +25909,16 @@ export interface components {
             meta: components["schemas"]["PaginationMetaDto"];
         };
         CreateVehicleSaleDto: {
+            known_defects?: string | null;
+            shortening_reason?: string | null;
+            /** @description Only for a business buyer. */
+            warranty_excluded?: boolean;
+            eu_warranty_notice_shown?: boolean;
+            previous_owner_count?: number | null;
+            handover_items?: string | null;
+            payment_method_note?: string | null;
+            payment_terms_note?: string | null;
+            oral_promises?: string | null;
             vehicle_id: string;
             customer_id: string;
             /**
@@ -25858,6 +25940,16 @@ export interface components {
             garantie_terms?: string | null;
         };
         PatchVehicleSaleDto: {
+            known_defects?: string | null;
+            shortening_reason?: string | null;
+            /** @description Only for a business buyer. */
+            warranty_excluded?: boolean;
+            eu_warranty_notice_shown?: boolean;
+            previous_owner_count?: number | null;
+            handover_items?: string | null;
+            payment_method_note?: string | null;
+            payment_terms_note?: string | null;
+            oral_promises?: string | null;
             customer_id?: string;
             sale_price?: number;
             /** @description Target site ID to retarget vehicle sale to (DRAFT only) */
@@ -25996,6 +26088,8 @@ export interface components {
             vehicleLabel: string;
             /** @enum {string|null} */
             returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            /** @description Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240) */
+            correctByHand: boolean;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
             bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
         };
@@ -26020,6 +26114,8 @@ export interface components {
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
             allowance: number;
+            /** @description AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE. */
+            actual_value?: number;
             /** @description VIN of the trade-in vehicle (17 characters). */
             vin: string;
             make: string;
@@ -26095,7 +26191,7 @@ export interface components {
             /** @enum {string} */
             sale_status: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
             /** @enum {string|null} */
-            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | null;
+            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT" | null;
             invoice_number: string | null;
             /** @description Still open on the invoice; null for a draft. */
             open_amount: string | null;
@@ -27047,6 +27143,8 @@ export interface components {
         SaveDiagnosticsDto: {
             /** @description Free-text mechanic diagnostic notes saved to the task. */
             mechanicNotes?: string | null;
+            /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
+            expectedMechanicNotes?: string | null;
             /**
              * Format: uuid
              * @description Optional voice-note draft id to accept while saving diagnostics.
@@ -27811,7 +27909,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -29194,6 +29292,11 @@ export interface components {
             data: components["schemas"]["LegacyDocumentSummaryDto"][];
             next_cursor: string | null;
         };
+        LegacyDocumentLinkDto: {
+            /** Format: uuid */
+            id: string;
+            doc_no: string;
+        };
         LegacyDocumentVatBucketDto: {
             tax_code: string;
             vat_rate: string;
@@ -29251,8 +29354,14 @@ export interface components {
             summary_text: string | null;
             has_pdf: boolean;
             legal_hold: boolean;
+            /** @description Number of the invoice a credit memo corrects, as imported */
+            corrected_doc_no: string | null;
+            corrected_document: components["schemas"]["LegacyDocumentLinkDto"] | null;
+            credited_by: components["schemas"]["LegacyDocumentLinkDto"][];
             /** Format: uuid */
             bill_to_customer_id: string | null;
+            /** Format: date */
+            due_date: string | null;
             source_system: string;
             payload_sha256: string;
             file_sha256: string | null;
@@ -31706,6 +31815,8 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            /** @description Customer dry run: rows whose e-mail another customer uses too; they keep it. */
+            shared_email?: number;
             price_below_cost?: number;
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
@@ -40173,6 +40284,52 @@ export interface operations {
             };
         };
     };
+    DownPaymentsController_list: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+                vehicleSaleId?: string;
+                workshopOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentListDto"];
+                };
+            };
+        };
+    };
+    DownPaymentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDownPaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentDto"];
+                };
+            };
+        };
+    };
     CustomerController_findAll: {
         parameters: {
             query?: {
@@ -40251,6 +40408,10 @@ export interface operations {
     CustomerController_duplicateCheck: {
         parameters: {
             query?: {
+                /** @description E-mail, case is ignored */
+                email?: string;
+                /** @description Customer to leave out (the edited one) */
+                exclude_id?: string;
                 /** @description Phone number in any spelling */
                 phone?: string;
                 /** @description UID, spaces and case are ignored */

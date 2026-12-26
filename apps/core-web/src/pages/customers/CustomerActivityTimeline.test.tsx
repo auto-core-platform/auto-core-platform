@@ -97,3 +97,53 @@ describe('CustomerActivityTimeline auto-load (AUT-2837)', () => {
     expect(observe).toHaveBeenCalledTimes(observed)
   })
 })
+
+describe('CustomerActivityTimeline old and new value (AUT-4447)', () => {
+  const change = (summary: Record<string, unknown>) => ({
+    ...item,
+    id: 'audit-1',
+    type: 'audit',
+    title: 'UPDATE',
+    ref_link: null,
+    summary: { action: 'UPDATE', ...summary },
+  })
+
+  it('shows old and new value of a changed field and only the name where none is kept', async () => {
+    renderTimeline([
+      change({
+        changed_fields: ['phone', 'contact_email_ok', 'custom_fields'],
+        values: { phone: { from: '0664 1', to: '0664 2' }, contact_email_ok: { from: false, to: true } },
+      }),
+    ])
+
+    const line = await screen.findByText(/0664 2/)
+    expect(line).toHaveTextContent(`${deCustomers.detail.fieldLabels.phone}: 0664 1 → 0664 2`)
+    expect(line).toHaveTextContent(`${deCustomers.detail.fieldLabels.contact_email_ok}: Nein → Ja`)
+    expect(line).toHaveTextContent(deCustomers.detail.fieldLabels.custom_fields)
+  })
+
+  it('shows old and new value of the payer requirements and the default payer', async () => {
+    renderTimeline([
+      change({
+        changed_fields: ['requires_order_number', 'requires_approval', 'default_bill_to_customer_id'],
+        values: {
+          requires_order_number: { from: false, to: true },
+          requires_approval: { from: true, to: false },
+          default_bill_to_customer_id: { from: null, to: 'Leasing GmbH' },
+        },
+      }),
+    ])
+
+    const labels = deCustomers.detail.fieldLabels
+    const line = await screen.findByText(/Leasing GmbH/)
+    expect(line).toHaveTextContent(`${labels.requires_order_number}: Nein → Ja`)
+    expect(line).toHaveTextContent(`${labels.requires_approval}: Ja → Nein`)
+    expect(line).toHaveTextContent(`${labels.default_bill_to_customer_id}: — → Leasing GmbH`)
+  })
+
+  it('shows no value for an erased customer', async () => {
+    renderTimeline([change({ changed_fields: ['phone'] })])
+
+    expect(await screen.findByText(deCustomers.detail.fieldLabels.phone)).not.toHaveTextContent('→')
+  })
+})

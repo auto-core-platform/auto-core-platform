@@ -1,3 +1,4 @@
+import { pickEmailHolder } from '../customer/customer-shared-email.js';
 import { z } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -109,13 +110,15 @@ async function findOrCreateCustomer(
   commandKey: string,
 ): Promise<Linked> {
   const email = input.customer.email.toLowerCase();
-  const existing = await deps.prisma.customer.findFirst({
+  const holders = await deps.prisma.customer.findMany({
     where: {
       tenant_id: tenantId,
       email: { equals: email, mode: 'insensitive' },
     },
-    select: { id: true },
+    select: { id: true, first_name: true, last_name: true, company_name: true },
   });
+  // On a shared address without a unique name, a new customer is created rather than one picked (AUT-4311).
+  const existing = pickEmailHolder(holders, input.customer.name);
   if (existing) {
     return { id: existing.id, created: false };
   }

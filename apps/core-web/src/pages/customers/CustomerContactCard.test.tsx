@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { MemoryRouter } from 'react-router-dom'
 import * as customersApi from '@/api/customers'
+import { findCustomersByEmail } from '@/api/customer-duplicates'
 import { CUSTOMER_FIELD_MAX_LENGTH, type CustomerField } from '@/constants/field-limits'
 import { deCustomers } from '@/test/de-customers'
 import enCustomers from '../../../../../locales/en/customers.json'
@@ -12,6 +13,7 @@ import errorsDe from '../../../../../locales/de/errors.json'
 import { CustomerContactCard } from './CustomerContactCard'
 
 vi.mock('@/api/customers')
+vi.mock('@/api/customer-duplicates', () => ({ findCustomersByEmail: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -80,6 +82,7 @@ describe('CustomerContactCard', () => {
     vi.clearAllMocks()
     tyreSummary.hidden = false
     signedIn.role = 'ADMIN'
+    vi.mocked(findCustomersByEmail).mockResolvedValue([])
     mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
     vi.mocked(customersApi.useUpdateCustomerPaymentTerms).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
   })
@@ -111,7 +114,38 @@ describe('CustomerContactCard', () => {
     fireEvent.change(input, { target: { value: '+43 1 5550000' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' } }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' }, seen: expect.any(Object) }))
+  })
+
+  it('WHEN a used e-mail is saved THEN there is no error and the other customer is named and linked (AUT-4311)', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    mockUpdate({ mutateAsync })
+    vi.mocked(findCustomersByEmail).mockImplementation(async (email) =>
+      email === 'familie@example.test'
+        ? [{ id: 'cust-9', display_name: 'Eva Muster', phone: null, vat_id: null, match_reasons: ['email'] }]
+        : [],
+    )
+    const card = (email: string) => (
+      <MemoryRouter>
+        <CustomerContactCard customer={{ ...CUSTOMER, email } as never} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(card(CUSTOMER.email))
+
+    fireEvent.click(screen.getByRole('button', { name: editLabel(deCustomers.detail.aria.email) }))
+    const input = screen.getByLabelText(deCustomers.detail.aria.email)
+    fireEvent.change(input, { target: { value: 'familie@example.test' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { email: 'familie@example.test' }, seen: expect.any(Object) }),
+    )
+    rerender(card('familie@example.test'))
+
+    const link = await screen.findByRole('link', { name: 'Adresse schon bei Eva Muster' })
+    expect(link).toHaveAttribute('href', '/customers/cust-9')
+    expect(findCustomersByEmail).toHaveBeenLastCalledWith('familie@example.test', 'cust-1')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('marks an empty Ort as needed for orders and the card as incomplete, and saves the empty value (AUT-2711)', async () => {
@@ -125,7 +159,7 @@ describe('CustomerContactCard', () => {
     const input = screen.getByLabelText(deCustomers.detail.aria.city)
     fireEvent.change(input, { target: { value: '' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { address_city: '' } }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { address_city: '' }, seen: expect.any(Object) }))
 
     rerender(<CustomerContactCard customer={{ ...CUSTOMER, address_city: '' } as never} />)
     expect(screen.getByTestId('address_city-needed-for-orders')).toHaveTextContent(deCustomers.detail.neededForOrders)
@@ -289,7 +323,7 @@ describe('CustomerContactCard', () => {
       fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.loading.retry }))
 
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
-      expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'cust-1', data: { address_city: 'Bratislava' } })
+      expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'cust-1', data: { address_city: 'Bratislava' }, seen: expect.any(Object) })
       await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     })
 
@@ -338,25 +372,6 @@ describe('CustomerContactCard', () => {
       await screen.findByRole('alert')
       return mutateAsync
     }
-
-    it('keeps the e-mail editor open, names the existing customer with a link and sends one request without a toast', async () => {
-      const mutateAsync = await saveEmail(
-        apiError(409, {
-          code: 'CUSTOMER_EMAIL_TAKEN',
-          message: 'Another customer already uses this email address.',
-          existingCustomerId: 'c-max',
-          existingCustomerName: 'Max Mustermann',
-        }),
-        'max@example.at',
-      )
-
-      const alert = screen.getByRole('alert')
-      expect(alert).toHaveTextContent('Diese E-Mail gehört bereits zu Max Mustermann.')
-      expect(within(alert).getByRole('link', { name: deCustomers.dialog.openExisting })).toHaveAttribute('href', '/customers/c-max')
-      expect(screen.getByLabelText(deCustomers.detail.aria.email)).toHaveValue('max@example.at')
-      expect(mutateAsync).toHaveBeenCalledTimes(1)
-      expect(toast.error).not.toHaveBeenCalled()
-    })
 
     it('shows a German text at the e-mail field for a 400 on email, without the generic toast', async () => {
       const mutateAsync = await saveEmail(
@@ -489,7 +504,7 @@ describe('CustomerContactCard', () => {
       expect(box).toHaveAttribute('aria-checked', String(stored))
       fireEvent.click(box)
 
-      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { contact_email_ok: sent } })
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { contact_email_ok: sent }, seen: expect.any(Object) })
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deCustomers.detail.updated))
     })
 
@@ -537,6 +552,7 @@ describe('CustomerContactCard of a company without a contact person (AUT-2994)',
   beforeEach(() => {
     vi.clearAllMocks()
     signedIn.role = 'ADMIN'
+    vi.mocked(findCustomersByEmail).mockResolvedValue([])
     mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
   })
   afterEach(cleanup)

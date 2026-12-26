@@ -1,3 +1,4 @@
+import { listDownPaymentSiteIds } from './accounting-export-down-payments.js';
 import { ForbiddenException } from '@nestjs/common';
 import { InvoiceStatus, TransactionType } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -40,6 +41,7 @@ export async function listAccountingExportSites(
     vehicleSiteIds,
     vehicleCostSiteIds,
     paymentSiteIds,
+    downPaymentSiteIds,
   ] = await Promise.all([
     prisma.invoice.findMany({
       where: {
@@ -115,6 +117,7 @@ export async function listAccountingExportSites(
       dateFrom,
       dateTo,
     ),
+    listDownPaymentSiteIds(prisma, tenantId, legalEntityId, dateFrom, dateTo),
   ]);
 
   const siteIds = [
@@ -131,6 +134,7 @@ export async function listAccountingExportSites(
           vehicleSiteIds,
           vehicleCostSiteIds,
           paymentSiteIds,
+          downPaymentSiteIds,
         )
         .filter((siteId): siteId is string => Boolean(siteId)),
     ),

@@ -99,7 +99,7 @@ async function loadCustomerMatchContext(
   );
   const customerByEmail = new Map<
     string,
-    { id: string; record: Record<string, unknown> }
+    Array<{ id: string; record: Record<string, unknown> }>
   >();
   const customerById = new Map<string, Record<string, unknown>>();
   const duplicateNameKeys = new Set<string>();
@@ -121,10 +121,9 @@ async function loadCustomerMatchContext(
     customerById.set(customer.id, snapshot);
     const emailKey = normalizeMatchEmail(customer.email);
     if (emailKey) {
-      customerByEmail.set(emailKey, {
-        id: customer.id,
-        record: snapshot,
-      });
+      const holders = customerByEmail.get(emailKey) ?? [];
+      holders.push({ id: customer.id, record: snapshot });
+      customerByEmail.set(emailKey, holders);
     }
     duplicateNameKeys.add(existingCustomerNameKey(customer));
   }
@@ -135,7 +134,6 @@ async function loadCustomerMatchContext(
     customerById,
     duplicateNameKeys,
     externalIdSeenInFile: new Map<string, number>(),
-    emailSeenInFile: new Map<string, number>(),
     emailHoldersInFile: new Map(),
     externalIdByEntityId,
     priceGroupCodes: priceGroups

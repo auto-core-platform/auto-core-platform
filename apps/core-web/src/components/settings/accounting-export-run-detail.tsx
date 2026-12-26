@@ -25,7 +25,7 @@ function RunDocuments({ documents }: { documents: AccountingExportDetailDto['doc
       <p className="font-medium">{t('accountingExport.detail.documents')}</p>
       <ul className="divide-y rounded-md border" data-testid="accounting-export-run-documents">
         {documents.map((document) => (
-          <li key={document.id} className="flex flex-wrap items-baseline justify-between gap-x-3 p-2">
+          <li key={`${document.id}:${document.date}`} className="flex flex-wrap items-baseline justify-between gap-x-3 p-2">
             <span className="min-w-0 break-all">
               {document.number ?? t('accountingExport.leftOut.noNumber')}
             </span>

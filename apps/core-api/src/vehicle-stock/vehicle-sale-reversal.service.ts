@@ -61,6 +61,12 @@ const BLOCKED_MESSAGES: Record<VehicleSaleReversalBlockedCode, string> = {
 
 type VehicleSaleReversalStatus = VehicleSaleReversalStatusDto;
 
+type TradeInOutcome = {
+  tradeInChoice: VehicleSaleTradeInChoice;
+  /** AUT-4240: excess still booked apart on the kept car, to correct by hand. */
+  excessByHand: Prisma.Decimal | null;
+};
+
 /** Takes a vehicle back into stock after its sale invoice was fully credited. Never runs automatically. */
 @Injectable()
 export class VehicleSaleReversalService {
@@ -121,7 +127,14 @@ export class VehicleSaleReversalService {
           message: BLOCKED_MESSAGES[current.blockedCode],
         });
       }
-      await this.applyReversal(tx, found, tenantId, siteId, tradeInChoice);
+      const excessByHand =
+        tradeInChoice === 'KEEP'
+          ? await this.tradeInReturn.keepCarTx(tx, found, tenantId, siteIds)
+          : null;
+      await this.applyReversal(tx, found, tenantId, siteId, {
+        tradeInChoice,
+        excessByHand,
+      });
       return returnsCar
         ? this.tradeInReturn.returnCarTx(tx, found, tenantId, siteIds)
         : null;
@@ -135,7 +148,7 @@ export class VehicleSaleReversalService {
     sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
     tenantId: string,
     siteId: string,
-    tradeInChoice: VehicleSaleTradeInChoice,
+    tradeIn: TradeInOutcome,
   ): Promise<void> {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.vehicleSale), {
       id: sale.id,
@@ -226,14 +239,14 @@ export class VehicleSaleReversalService {
       { purchasePrice, corrected },
       takenBackAt,
     );
-    await this.recordReversalAudit(tx, sale, tenantId, tradeInChoice);
+    await this.recordReversalAudit(tx, sale, tenantId, tradeIn);
   }
 
   private async recordReversalAudit(
     tx: Prisma.TransactionClient,
     sale: Awaited<ReturnType<VehicleSaleReversalService['loadSale']>>,
     tenantId: string,
-    tradeInChoice: VehicleSaleTradeInChoice,
+    { tradeInChoice, excessByHand }: TradeInOutcome,
   ): Promise<void> {
     await this.auditService.recordTenantMutation(
       {
@@ -248,6 +261,9 @@ export class VehicleSaleReversalService {
           stock_cost_basis: sale.cost_basis_snapshot?.toFixed(2) ?? null,
           input_vat: sale.input_vat_snapshot?.toFixed(2) ?? null,
           ...(sale.trade_in_purchase_id ? { trade_in: tradeInChoice } : {}),
+          ...(excessByHand
+            ? { trade_in_excess_by_hand: excessByHand.toFixed(2) }
+            : {}),
         },
         diff: { status: VehicleSaleStatus.REVERSED },
       },

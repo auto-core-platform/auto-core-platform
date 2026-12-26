@@ -13,8 +13,9 @@ import {
 } from 'class-validator';
 import { MaxVehiclePrice, SalePriceNumber } from './vehicle-price-limit.js';
 import { Type } from 'class-transformer';
+import { VehicleSaleContractDto } from './vehicle-sale-contract.dto.js';
 
-export class CreateVehicleSaleDto {
+export class CreateVehicleSaleDto extends VehicleSaleContractDto {
   @ApiProperty()
   @IsUUID()
   vehicle_id!: string;

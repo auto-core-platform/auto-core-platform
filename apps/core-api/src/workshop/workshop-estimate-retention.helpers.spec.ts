@@ -25,39 +25,52 @@ describe('workshop estimate retention', () => {
     );
   });
 
-  it('extends sent versions of an invoiced order to year plus seven and never shortens them', async () => {
-    const updateMany = jest.fn().mockResolvedValue({ count: 2 });
-    const tx = {
-      workshopEstimate: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'estimate-1' }),
-      },
-      workshopEstimateVersion: {
-        findMany: jest.fn().mockResolvedValue([
-          { sent_at: new Date('2026-06-01T10:00:00.000Z') },
-          { sent_at: new Date('2026-09-01T10:00:00.000Z') },
-        ]),
-        updateMany,
-      },
-    } as unknown as Prisma.TransactionClient;
+  it.each([
+    ['AT', 7],
+    ['DE', 8],
+  ])(
+    'extends sent versions of an invoiced order (%s) by %i years and never shortens them',
+    async (country, years) => {
+      const updateMany = jest.fn().mockResolvedValue({ count: 2 });
+      const tx = {
+        workshopEstimate: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'estimate-1',
+            site: { legal_entity: { country_iso: country } },
+          }),
+        },
+        workshopEstimateVersion: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              { sent_at: new Date('2026-06-01T10:00:00.000Z') },
+              { sent_at: new Date('2026-09-01T10:00:00.000Z') },
+            ]),
+          updateMany,
+        },
+      } as unknown as Prisma.TransactionClient;
 
-    const changed = await extendEstimateRetentionForInvoicedOrder(
-      tx,
-      'tenant-1',
-      'order-1',
-    );
+      const changed = await extendEstimateRetentionForInvoicedOrder(
+        tx,
+        'tenant-1',
+        'order-1',
+      );
 
-    expect(changed).toBe(2);
-    expect(updateMany).toHaveBeenCalledTimes(1);
-    const call = updateMany.mock.calls[0][0];
-    expect(call.data).toEqual({ retain_until: endOfDecemberRetention(2026, 7) });
-    expect(call.where.tenant_id).toBe('tenant-1');
-    expect(call.where.estimate_id).toBe('estimate-1');
-    expect(call.where.status).toEqual({ not: 'DRAFT' });
-    expect(call.where.OR).toEqual([
-      { retain_until: null },
-      { retain_until: { lt: endOfDecemberRetention(2026, 7) } },
-    ]);
-  });
+      expect(changed).toBe(2);
+      expect(updateMany).toHaveBeenCalledTimes(1);
+      const call = updateMany.mock.calls[0][0];
+      expect(call.data).toEqual({
+        retain_until: endOfDecemberRetention(2026, years),
+      });
+      expect(call.where.tenant_id).toBe('tenant-1');
+      expect(call.where.estimate_id).toBe('estimate-1');
+      expect(call.where.status).toEqual({ not: 'DRAFT' });
+      expect(call.where.OR).toEqual([
+        { retain_until: null },
+        { retain_until: { lt: endOfDecemberRetention(2026, years) } },
+      ]);
+    },
+  );
 
   it('does nothing when the order has no estimate', async () => {
     const updateMany = jest.fn();

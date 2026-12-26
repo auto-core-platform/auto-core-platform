@@ -72,6 +72,15 @@ describe('PurchaseOrderCreate vendor search', () => {
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Alle Marken', 'Bosch', 'Fiat'])
   })
 
+  it('AUT-4351: the brand filter keeps a supplier without brands, it may supply every brand', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Marke filtern' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Fiat' }))
+    expect(screen.getByText('Birner')).toBeInTheDocument()
+    expect(screen.getByText('Mahle Filter')).toBeInTheDocument()
+    expect(screen.queryByText('Bosch Automotive')).not.toBeInTheDocument()
+  })
+
   it('picking a vendor queues no create, even after the autosave delay', async () => {
     renderPage()
     fireEvent.click(screen.getByText('Birner'))

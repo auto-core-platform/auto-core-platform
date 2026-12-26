@@ -30,6 +30,9 @@ export class SalesOrderItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   catalog_item_id?: string | null;
 
+  @ApiProperty({ description: 'Labor line: quantity is hours.' })
+  is_labor!: boolean;
+
   @ApiProperty({
     type: () => CatalogItemResponseDto,
     required: false,

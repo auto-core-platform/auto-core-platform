@@ -138,7 +138,7 @@ function createCustomerContext(
 ): CustomerMatchContext {
   const candidatesByEmail = new Map<
     string,
-    { id: string; record: Record<string, unknown> }
+    Array<{ id: string; record: Record<string, unknown> }>
   >();
   const candidatesById = new Map<string, Record<string, unknown>>();
   const mappingByExternalId = new Map<string, string>();
@@ -146,7 +146,10 @@ function createCustomerContext(
     candidatesById.set(candidate.id, candidate);
     const email = optionalString(candidate.email)?.toLowerCase();
     if (email) {
-      candidatesByEmail.set(email, { id: candidate.id, record: candidate });
+      candidatesByEmail.set(email, [
+        ...(candidatesByEmail.get(email) ?? []),
+        { id: candidate.id, record: candidate },
+      ]);
     }
     if (candidate.external_id === row.external_id) {
       mappingByExternalId.set(row.external_id, candidate.id);
@@ -158,7 +161,6 @@ function createCustomerContext(
     customerById: candidatesById,
     duplicateNameKeys: new Set(),
     externalIdSeenInFile: new Map(),
-    emailSeenInFile: new Map(),
     emailHoldersInFile: new Map(),
   };
 }

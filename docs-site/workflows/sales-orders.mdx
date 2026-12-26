@@ -11,6 +11,16 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
+## Arbeit ohne Fahrzeug
+
+Ein Werkstattauftrag braucht immer ein Fahrzeug. Für Arbeit an einem losen Teil, etwa Rad, Motor oder Anhängerteil, nutzen Sie einen Kundenauftrag und lassen **Fahrzeug (optional)** leer.
+
+1. **Position hinzufügen** → **Arbeit hinzufügen**. Der Text im Suchfeld wird zur Beschreibung.
+2. Stunden als Menge und Stundensatz als Preis eintragen. Teile als weitere Positionen ergänzen.
+3. Wie gewohnt **Rechnung erstellen**. Arbeitspositionen gehen in die Standard-Erlösgruppe für Arbeit, siehe [Finanzen](/settings/finance).
+
+Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Import offener Werkstattaufträge übernimmt Aufträge ohne Fahrzeug nicht: Erfassen Sie diese als Kundenaufträge.
+
 <Steps>
   <Step title="Neuer Auftrag">
     **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist.
@@ -33,3 +43,7 @@ Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rech
 Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
 Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
+
+## Anzahlung verlangen
+
+Auf Kundenauftrag, Werkstattauftrag und Fahrzeugverkauf erstellt **Anzahlung verlangen** (auch über Strg+K) eine Anzahlungsrechnung über einen Bruttobetrag oder einen Prozentsatz. Sie erhält eine Nummer aus dem normalen Rechnungskreis. Die Schlussrechnung zieht bezahlte Anzahlungen mit Nummer, Datum, Netto und Steuer ab. Eine offene Anzahlungsrechnung zuerst bezahlen oder per Gutschrift stornieren. Bei einem Fahrzeugverkauf übernimmt ein leerer Dialog die erhaltene Reservierungsanzahlung. Für E-Rechnungen gibt es den Abzug noch nicht.

@@ -32,6 +32,7 @@ Unknown historical customer/bill-to/vehicle references are retained as opaque va
 | origin | R enum | SOURCE or PRIOR_SYSTEM; latter means the source had itself imported older history. |
 | doc_no | R text | Original number, including leading zeroes; no ACP sequence. A condensed summary without a source number uses a stable explicit `summary:<external_id>` display reference, not a fabricated invoice number. |
 | doc_date | R date | Original business date, <= cutover_date; never extraction date substituted for missing evidence. Missing date is error. |
+| due_date | O date | INVOICE and CREDIT_MEMO only; on other types a value is a row error. The due date the source states, blank = unknown; never calculated from doc_date or payment terms. The column may be left out entirely (files written before AUT-4370); when present it stands here. |
 | order_no | O text | Original order number. |
 | legal_entity_code | R code | Verified historical seller. |
 | site_code | O code | Explicit historical ownership, no inferred current site. |
@@ -49,10 +50,13 @@ Unknown historical customer/bill-to/vehicle references are retained as opaque va
 | summary_text | O multiline | Required for SUMMARY; source-present service/work narrative, no generated financial reconstruction. |
 | pdf_asset_name | O text | Exact name in manifest.assets; blank means unavailable original PDF. |
 | legal_hold | R boolean | Source-known hold; true blocks deletion. false cannot release an existing ACP hold. |
+| corrected_doc_no | O text | CREDIT_MEMO only; on other types a value is a row error. `doc_no` of the corrected invoice. An unknown or ambiguous number is kept as text with a warning; row order does not matter. The column may be left out entirely (files written before AUT-4371); when present it stands last. |
 
 VAT breakdown elements have exactly `tax_code` (nonempty plain historical label <=64), `vat_rate` (pct), `vat_note` (text or null), `net`, `vat`, `gross` (signed_money). Each `(tax_code, vat_rate, vat_note)` is unique. Each bucket gross = net + vat; sums equal header totals exactly. Do not map to today's tax/accounting profiles. Zero-rated buckets need source-present explanation in vat_note; unsupported historic wording is preserved, not rewritten as a certified tax exemption.
 
 Header totals are normally positive magnitudes. CREDIT_MEMO polarity is applied **once** when presenting signed balance/revenue comparisons, so a negative source credit header that only expresses the credit polarity is converted upstream into a positive magnitude. A total that is really negative in the document's own polarity (for example an invoice after an offset deposit, or differential taxation) is supplied with its minus sign (AUT-4310): net, VAT and gross may each be negative on every financial document type, net + VAT = gross stays enforced, and the dry run warns with `IMPORT_LEGACY_NEGATIVE_TOTAL`. Lines and VAT buckets may be signed (e.g. a return within a positive invoice); their algebraic sum must equal the header totals. Do not apply absolute-value conversion to reach a positive header. Financial document types other than invoices and credit memos use documentary amounts without creating postings. A VEHICLE_HISTORY_SUMMARY has all totals zero and no VAT buckets; do not invent amounts when detail is missing.
+
+The link between a credit memo and its invoice is not stored: it is resolved on every read, between documents of the same tenant, `source_system` and company (`legal_entity_code`, not the legal entity resolved from the site), and only when exactly one INVOICE carries the number. An invoice imported in a later run is therefore linked too. Documents already imported keep no number: the record is write-once.
 
 ## `legacy_document_lines.csv`
 
@@ -112,7 +116,7 @@ Asset names and CSV names occupy disjoint unique spaces. Every listed asset must
 
 For each header and child, preserve the exact UTF-8 record byte slice as received, including its record terminator when present, before CSV parsing, normalization or formula escaping. Keep the header bytes, format_version and file hash alongside those record bytes so interpretation is reproducible. Compute per-record payload_sha256 from that slice; do not hash reserialized JSON as a substitute. CSV quoting/multiline boundaries must be byte-accurate. The payload_json draft in AUT-628 needs an exact-byte/base64-backed evidence field or equivalent object storage; normalized fields are a separate projection.
 
-Write-once rows/PDF object generations have `retain_until = 31 December of (doc_date.year + 7)` and legal_hold. A source-known longer hold/retention can extend, never shorten. Open-item evidence uses original doc_date; outstanding business/hold rules can require longer retention. Each asset inherits its sole document's retention/hold; legal_hold changes are audited privileged commands, not import fields overwriting existing holds. Keep evidence outside the 180-day staging purge; DB/object guards must survive application rollback. For an already expired minimum date, storage still remains write-once and ordinary import cannot delete it; legal basis/minimization and later deletion need explicit review.
+Write-once rows/PDF object generations have `retain_until = 31 December of (doc_date.year + N)`, with N from the legal entity's country and the document type ([ADR-0059](../../01-ADR/2026-12-26-statutory-document-retention.md)), and legal_hold. A source-known longer hold/retention can extend, never shorten. Open-item evidence uses original doc_date; outstanding business/hold rules can require longer retention. Each asset inherits its sole document's retention/hold; legal_hold changes are audited privileged commands, not import fields overwriting existing holds. Keep evidence outside the 180-day staging purge; DB/object guards must survive application rollback. For an already expired minimum date, storage still remains write-once and ordinary import cannot delete it; legal basis/minimization and later deletion need explicit review.
 
 Immutable identity is `(tenant, source_system, doc_type, external_id)` for historical headers. First publication atomically freezes the header, exact complete child-ID/hash membership (including an empty set for SUMMARY) and PDF association/bytes. Store that aggregate manifest/hash with evidence. Existing-parent submissions may only replay the exact frozen child set; no new TEXT row, zero-sum pair, omitted child or late asset attachment is accepted, even under a new run. Same bytes and membership replay no-op; any change conflicts without overwrite. Open-item identity additionally includes the snapshot/run, as described above. Original dates/numbers are never rewritten. Show **Altbeleg aus Vorsystem (incadea), nicht in ACP erstellt** and origin PRIOR_SYSTEM badge when applicable. Corrections are new ACP documents referencing the old number; no fabricated ACP predecessor, no legacy cancel/credit/re-render action.
 
@@ -124,12 +128,12 @@ The main schema's `counts_by_type` counts physical logical rows per CSV. Additio
 
 ## Synthetic examples
 
-These short examples have every header. Codes SELLER_A, S1, C001 and V001 are synthetic preconfigured references; `asset_example.pdf` must have a real manifest entry/hash if used in a complete fixture. Here pdf_asset_name is blank, honestly recording a missing PDF.
+These short examples have every header except the optional `corrected_doc_no`. Codes SELLER_A, S1, C001 and V001 are synthetic preconfigured references; `asset_example.pdf` must have a real manifest entry/hash if used in a complete fixture. Here pdf_asset_name is blank, honestly recording a missing PDF.
 
 ```csv
-external_id,doc_type,origin,doc_no,doc_date,order_no,legal_entity_code,site_code,customer_external_id,bill_to_customer_external_id,vehicle_external_id,vin_snapshot,mileage,currency,net_total,vat_total,gross_total,vat_breakdown,detail_level,summary_text,pdf_asset_name,legal_hold
-H001,INVOICE,SOURCE,OLD-001,2026-09-30,,SELLER_A,S1,C001,,V001,,10000,EUR,100.00,20.00,120.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""100.00"",""vat"":""20.00"",""gross"":""120.00""}]",LINES,,,false
-H002,CREDIT_MEMO,PRIOR_SYSTEM,OLD-C01,2026-09-30,,SELLER_A,S1,C001,,,,,EUR,10.00,2.00,12.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""10.00"",""vat"":""2.00"",""gross"":""12.00""}]",SUMMARY,Original credit summary,,false
+external_id,doc_type,origin,doc_no,doc_date,due_date,order_no,legal_entity_code,site_code,customer_external_id,bill_to_customer_external_id,vehicle_external_id,vin_snapshot,mileage,currency,net_total,vat_total,gross_total,vat_breakdown,detail_level,summary_text,pdf_asset_name,legal_hold
+H001,INVOICE,SOURCE,OLD-001,2026-09-30,2026-10-14,,SELLER_A,S1,C001,,V001,,10000,EUR,100.00,20.00,120.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""100.00"",""vat"":""20.00"",""gross"":""120.00""}]",LINES,,,false
+H002,CREDIT_MEMO,PRIOR_SYSTEM,OLD-C01,2026-09-30,,,SELLER_A,S1,C001,,,,,EUR,10.00,2.00,12.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""10.00"",""vat"":""2.00"",""gross"":""12.00""}]",SUMMARY,Original credit summary,,false
 ```
 
 ```csv

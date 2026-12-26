@@ -655,7 +655,7 @@ describe('MechanicTaskDetailPage', () => {
 
       expect(mutateMock).toHaveBeenCalledWith({
         taskId: TASK_ID,
-        payload: { mechanicNotes: 'Oil dark.' },
+        payload: { mechanicNotes: 'Oil dark.', expectedMechanicNotes: '' },
       })
     })
 
@@ -703,7 +703,7 @@ describe('MechanicTaskDetailPage', () => {
       expect(mutateMock).toHaveBeenCalledTimes(1)
       expect(mutateMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          payload: { mechanicNotes: 'Final.' },
+          payload: { mechanicNotes: 'Final.', expectedMechanicNotes: '' },
         }),
       )
     })
@@ -863,6 +863,31 @@ describe('MechanicTaskDetailPage', () => {
       })
     })
 
+    it('shows both texts when the notes changed elsewhere and keeps both (AUT-4382)', async () => {
+      const stale = Object.assign(new Error('stale'), { status: 409, data: { code: 'WORKSHOP_TASK_NOTES_STALE' } })
+      const saveMock = vi.fn().mockRejectedValueOnce(stale).mockResolvedValue({ taskId: TASK_ID })
+      setupDefaultMocks(makeTask({ taskStatus: 'IN_PROGRESS', mechanicNotes: 'Start' }))
+      asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock({ mutateAsync: saveMock }))
+      asMock(mechanicApi.useFetchLatestMechanicNotes).mockReturnValue(vi.fn().mockResolvedValue('From the office'))
+      renderDetailPage()
+
+      const notes = screen.getByPlaceholderText(/record diagnostic findings/i)
+      fireEvent.change(notes, { target: { value: 'Start\nBrake pipe leaks' } })
+
+      const dialog = await screen.findByTestId('order-field-conflict', undefined, { timeout: 3000 })
+      expect(within(dialog).getByTestId('conflict-theirs')).toHaveTextContent('From the office')
+      expect(within(dialog).getByTestId('conflict-mine')).toHaveTextContent('Brake pipe leaks')
+      fireEvent.click(within(dialog).getByRole('button', { name: /keep both/i }))
+
+      await waitFor(() =>
+        expect(saveMock).toHaveBeenLastCalledWith({
+          taskId: TASK_ID,
+          payload: { mechanicNotes: 'From the office\nBrake pipe leaks', expectedMechanicNotes: 'From the office' },
+        }),
+      )
+      expect(notes).toHaveValue('From the office\nBrake pipe leaks')
+    })
+
     it('accepts edited draft into diagnostics notes and keeps autosave path', async () => {
       installMediaRecorderMock()
       const saveMock = vi.fn().mockResolvedValue({ taskId: TASK_ID, mechanicNotes: '' })
@@ -899,7 +924,10 @@ describe('MechanicTaskDetailPage', () => {
       await waitFor(() => {
         expect(saveMock).toHaveBeenCalledWith({
           taskId: TASK_ID,
-          payload: { mechanicNotes: 'Existing typed note\n\nEdited draft' },
+          payload: {
+            mechanicNotes: 'Existing typed note\n\nEdited draft',
+            expectedMechanicNotes: 'Existing typed note',
+          },
         })
       }, { timeout: VOICE_NOTE_AUTOSAVE_TIMEOUT_MS })
     })

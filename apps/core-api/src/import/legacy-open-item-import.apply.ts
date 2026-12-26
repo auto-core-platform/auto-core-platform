@@ -13,6 +13,7 @@ import {
 } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import { recordImportRowEntityId } from './import-row-snapshot.util.js';
+import { legacyRetainUntil } from './legacy-document-retention.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import type { NormalizedOpenItemRow } from './legacy-open-item-import.logic.js';
 
@@ -22,11 +23,6 @@ export type OpenItemApplyContext = {
   actorUserId: string;
   audit: ImportAuditWriter;
 };
-
-/** Retention: 31 December of the original document year plus seven years. */
-export function openItemRetainUntil(docDate: string): Date {
-  return new Date(`${Number(docDate.slice(0, 4)) + 7}-12-31T00:00:00.000Z`);
-}
 
 /** Earliest open (remaining > 0) instalment due date; the SQL overdue filter reads it instead of the JSON payload. */
 export function firstInstalmentDate(
@@ -104,7 +100,11 @@ export async function applyLegacyOpenItemRow(
   }
   const run = await tx.migrationRun.findFirst({
     where: { id: job.migration_run_id, tenant_id: ctx.tenantId },
-    select: { legal_entity_id: true, manifest_json: true },
+    select: {
+      legal_entity_id: true,
+      manifest_json: true,
+      legal_entity: { select: { country_iso: true } },
+    },
   });
   // Planning only compares rows within one slice; the run is the authority for the whole file.
   if (
@@ -168,7 +168,11 @@ export async function applyLegacyOpenItemRow(
       instalment_due_date: firstInstalmentDate(item.instalments),
       payload_json: payload,
       payload_sha256: sha,
-      retain_until: openItemRetainUntil(item.doc_date),
+      retain_until: legacyRetainUntil(
+        item.doc_date,
+        LegacyDocumentType.OPEN_ITEM,
+        run.legal_entity.country_iso,
+      ),
       legal_hold: item.legal_hold,
       import_job_id: ctx.job.id,
       migration_run_id: job.migration_run_id,

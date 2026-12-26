@@ -47,51 +47,62 @@ export class FiskalyTokenClient {
     private readonly authUrl: string,
     private readonly fetchImpl: FiskalyFetch,
     private readonly timeoutMs: number,
+    /** Sees every new token answer and throws to refuse it; a refused token is not kept. */
+    private readonly acceptToken?: (body: Record<string, unknown>) => void,
   ) {}
 
-  /** Runs `request` with a bearer token; on `401` renews the token and repeats it once. */
+  /**
+   * Runs `request` with a bearer token; on `401` renews the token and repeats it once.
+   * A `deadline` (epoch ms) also limits the logins made on the way.
+   */
   async send(
     credentials: FiskalyCredentials,
     request: (accessToken: string) => Promise<FiskalyHttpResponse>,
+    deadline = Number.POSITIVE_INFINITY,
   ): Promise<FiskalyHttpResponse> {
     const cached = this.tokens.get(credentials.apiKey);
     const accessToken =
       cached && cached.expiresAt > Date.now()
         ? cached.accessToken
-        : await this.renew(credentials);
+        : await this.renew(credentials, deadline);
     const response = await request(accessToken);
     if (response.status !== 401) return response;
-    return request(await this.renew(credentials));
+    return request(await this.renew(credentials, deadline));
   }
 
   /** Refresh token first; a refused refresh token falls back to key and secret. */
-  private async renew(credentials: FiskalyCredentials): Promise<string> {
+  private async renew(
+    credentials: FiskalyCredentials,
+    deadline: number,
+  ): Promise<string> {
     const refreshToken = this.tokens.get(credentials.apiKey)?.refreshToken;
     this.tokens.delete(credentials.apiKey);
     let response = refreshToken
-      ? await this.authenticate({ refresh_token: refreshToken })
+      ? await this.authenticate({ refresh_token: refreshToken }, deadline)
       : null;
     if (!response || response.status === 401) {
-      response = await this.authenticate({
-        api_key: credentials.apiKey,
-        api_secret: credentials.apiSecret,
-      });
+      response = await this.authenticate(
+        { api_key: credentials.apiKey, api_secret: credentials.apiSecret },
+        deadline,
+      );
     }
     const tokens = response.status === 200 ? toTokens(response.body) : null;
     if (!tokens) throw new FiskalyAuthError();
+    this.acceptToken?.(response.body!);
     this.tokens.set(credentials.apiKey, tokens);
     return tokens.accessToken;
   }
 
   private async authenticate(
     body: Record<string, string>,
+    deadline: number,
   ): Promise<FiskalyHttpResponse> {
     try {
       return await fiskalyHttp(
         this.fetchImpl,
         this.authUrl,
         { method: 'POST', body },
-        this.timeoutMs,
+        Math.max(1, Math.min(this.timeoutMs, deadline - Date.now())),
       );
     } catch {
       throw new FiskalyAuthError();

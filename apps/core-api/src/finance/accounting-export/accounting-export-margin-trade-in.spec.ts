@@ -115,6 +115,7 @@ function load(
   creditNotes: unknown[] = [],
 ): Promise<AccountingExportCandidate[]> {
   const prisma = {
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: { findMany: jest.fn().mockResolvedValue(invoices) },
     creditNote: { findMany: jest.fn().mockResolvedValue(creditNotes) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },

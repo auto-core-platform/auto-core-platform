@@ -1246,6 +1246,9 @@ describe('WorkshopIntakeService', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-matched' });
+    mockPrisma.customer.findMany.mockResolvedValueOnce([
+      { id: 'c-matched', first_name: '', last_name: '' },
+    ]);
     mockPrisma.vehicle.create.mockResolvedValue({
       id: 'v-1',
       plate: 'PL-1',
@@ -1265,12 +1268,14 @@ describe('WorkshopIntakeService', () => {
       }),
     );
 
-    expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith({
-      where: {
-        tenant_id: '00000000-0000-0000-0000-000000000001',
-        email: { equals: 'john@example.com', mode: 'insensitive' },
-      },
-    });
+    expect(mockPrisma.customer.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: '00000000-0000-0000-0000-000000000001',
+          email: { equals: 'john@example.com', mode: 'insensitive' },
+        },
+      }),
+    );
     expect(mockPrisma.vehicleParty.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         vehicle_id: 'v-1',
@@ -1285,9 +1290,8 @@ describe('WorkshopIntakeService', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
     // The email lookup finds nobody; the party writer then finds the created customer.
-    mockPrisma.customer.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue({ id: 'c-new' });
+    mockPrisma.customer.findMany.mockResolvedValue([]);
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-new' });
     mockPrisma.customer.create.mockResolvedValue({ id: 'c-new' });
     mockPrisma.vehicle.create.mockResolvedValue({
       id: 'v-1',

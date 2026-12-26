@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { VehicleSale } from '@/api/vehicle-stock'
+import { EMPTY_CONTRACT_VALUES } from './vehicle-sale-contract-form'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { buildVehicleSaleDraftFacts } from './vehicle-sale-draft'
 
@@ -15,7 +16,7 @@ vi.mock('@/api/vehicle-stock', () => ({
 const existing = { id: 'sale-1', vehicle_id: 'vehicle-1', customer_id: 'buyer-1', sale_price: 14990 } as unknown as VehicleSale
 const facts = (salePrice: number) => buildVehicleSaleDraftFacts({
   vehicleId: 'vehicle-1', customerId: 'buyer-1', sellerEmployeeId: null, salePrice, contractDate: '', handoverDate: '',
-  buyerIsConsumer: true, shorteningNegotiated: false, warrantyNote: '', garantieMonths: null, garantieTerms: '',
+  buyerIsConsumer: true, shorteningNegotiated: false, warrantyNote: '', garantieMonths: null, garantieTerms: '', contract: EMPTY_CONTRACT_VALUES, warrantyExcludable: false,
 })
 
 beforeEach(() => {

@@ -166,4 +166,23 @@ describe('computeGewaehrleistung', () => {
     computeGewaehrleistung(input);
     expect(input.handedOverAt.toISOString()).toBe('2026-10-08T18:00:00.000Z');
   });
+
+  it.each([
+    ['allows a German seller to shorten for a young used car', 'USED', undefined],
+    ['allows it for a demonstration car', 'DEMO', undefined],
+    [
+      'refuses it for a new car',
+      'NEW',
+      'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
+    ],
+  ])('%s', (_label, inventoryRole, code) => {
+    const result = computeGewaehrleistung({
+      ...sale,
+      shortenedNegotiated: true,
+      firstRegistrationDate: null,
+      seller: { countryIso: 'DE', inventoryRole },
+    });
+
+    expect(result.error?.code).toBe(code);
+  });
 });

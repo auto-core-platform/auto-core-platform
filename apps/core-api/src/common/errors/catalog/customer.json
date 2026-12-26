@@ -54,6 +54,11 @@
     "de": "Für diesen Kunden dürfen keine neuen Aufträge oder Kostenvoranschläge angelegt werden, da eine Vollsperre aktiv ist.",
     "public": true
   },
+  "CUSTOMER_FIELD_CONFLICT": {
+    "en": "Changed by someone else in the meantime.",
+    "de": "Inzwischen von jemand anderem geändert.",
+    "public": true
+  },
   "CUSTOMER_PAYER_BLOCKED_ORDERS": {
     "en": "The payer {{name}} is fully blocked. Choose another payer.",
     "de": "Der Rechnungsempfänger {{name}} hat eine Vollsperre. Bitte einen anderen Zahler wählen.",
@@ -80,19 +85,9 @@
     "public": true
   },
   "CUSTOMER_EMAIL_IN_USE": {
-    "en": "The email already belongs to another customer. The row is created as its own customer without email.",
-    "de": "Die E-Mail gehört schon zu einem anderen Kunden. Die Zeile wird als eigener Kunde ohne E-Mail angelegt.",
+    "en": "The email is also used by another customer. The row is imported with the email.",
+    "de": "Die E-Mail nutzt auch ein anderer Kunde. Die Zeile wird mit E-Mail importiert.",
     "public": true
-  },
-  "CUSTOMER_EMAIL_TAKEN": {
-    "en": "This email already belongs to {{existingCustomerName}}.",
-    "de": "Diese E-Mail gehört bereits zu {{existingCustomerName}}.",
-    "public": true,
-    "params": [
-      "existingCustomerId",
-      "existingCustomerName"
-    ],
-    "note": "Names the customer of the same tenant that already uses the email (AUT-1238)."
   },
   "CUSTOMER_ERASE_LOANER_OUT": {
     "en": "Loaner {{plates}} is still with the customer.",
@@ -284,8 +279,8 @@
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
   "DUPLICATE_CUSTOMER": {
-    "en": "A customer with this email or VAT ID already exists.",
-    "de": "Ein Kunde mit derselben E-Mail oder UID existiert bereits.",
+    "en": "A customer with this VAT ID already exists.",
+    "de": "Ein Kunde mit derselben UID existiert bereits.",
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },

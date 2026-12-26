@@ -108,6 +108,7 @@ describe('CustomerService', () => {
           staffTask: typeof staffTask;
           signatureRequest: typeof signatureRequest;
           signatureRequestEvent: typeof signatureRequestEvent;
+          $queryRaw: jest.Mock;
         }) => Promise<unknown>,
       ) =>
         fn({
@@ -123,6 +124,8 @@ describe('CustomerService', () => {
           staffTask,
           signatureRequest,
           signatureRequestEvent,
+          // The row lock of a customer write (AUT-4447).
+          $queryRaw: jest.fn().mockResolvedValue([]),
         }),
     ),
     salesOrder: { count: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
@@ -775,130 +778,18 @@ describe('CustomerService', () => {
     expect(mockPrisma.customer.create).not.toHaveBeenCalled();
   });
 
-  describe('email already taken (AUT-1238)', () => {
-    const uniqueViolation = {
-      code: 'P2002',
-      meta: { target: ['tenant_id', 'email'] },
-    };
-    const existing = {
-      id: 'c-existing',
-      first_name: 'Petra',
-      last_name: 'Pendler',
-      company_name: null,
-    };
+  it('AUT-4311: creates a customer with an address another customer already uses', async () => {
+    mockPrisma.customer.create.mockResolvedValueOnce({ id: 'c-2' });
 
-    it('names the existing customer of the same tenant when create hits the unique email', async () => {
-      mockPrisma.customer.create.mockRejectedValueOnce(uniqueViolation);
-      mockPrisma.customer.findFirst.mockResolvedValueOnce(existing);
-
-      await expect(
-        service.create({
-          first_name: 'Petra',
-          last_name: 'Pendler',
-          email: 'petra.pendler@example.at',
-        }),
-      ).rejects.toMatchObject({
-        status: 409,
-        response: {
-          code: 'CUSTOMER_EMAIL_TAKEN',
-          existingCustomerId: 'c-existing',
-          existingCustomerName: 'Petra Pendler',
-        },
-      });
-      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            tenant_id: 'tenant-1',
-            email: { equals: 'petra.pendler@example.at', mode: 'insensitive' },
-          },
-        }),
-      );
-    });
-
-    it('rejects a different spelling of a taken email with the existing customer (AUT-2370)', async () => {
-      mockPrisma.customer.create.mockRejectedValueOnce(uniqueViolation);
-      mockPrisma.customer.findFirst.mockResolvedValueOnce(existing);
-
-      await expect(
-        service.create({
-          first_name: 'Petra',
-          last_name: 'Pendler',
-          email: 'MAX@Example.at',
-        }),
-      ).rejects.toMatchObject({
-        status: 409,
-        response: {
-          code: 'CUSTOMER_EMAIL_TAKEN',
-          existingCustomerName: 'Petra Pendler',
-        },
-      });
-      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            tenant_id: 'tenant-1',
-            email: { equals: 'MAX@Example.at', mode: 'insensitive' },
-          },
-        }),
-      );
-    });
-
-    it('excludes the edited customer when update hits the unique email', async () => {
-      mockPrisma.customer.findFirst
-        .mockResolvedValueOnce({
-          id: 'c-1',
-          type: 'PRIVATE',
-          first_name: 'Max',
-          last_name: 'Muster',
-        })
-        .mockResolvedValueOnce(existing);
-      mockPrisma.customer.update.mockRejectedValueOnce(uniqueViolation);
-
-      await expect(
-        service.update('c-1', { email: 'petra.pendler@example.at' }),
-      ).rejects.toMatchObject({
-        response: {
-          code: 'CUSTOMER_EMAIL_TAKEN',
-          existingCustomerId: 'c-existing',
-        },
-      });
-      expect(mockPrisma.customer.findFirst).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          where: {
-            tenant_id: 'tenant-1',
-            email: { equals: 'petra.pendler@example.at', mode: 'insensitive' },
-            id: { not: 'c-1' },
-          },
-        }),
-      );
-    });
-
-    it('maps the violation without meta.target (Prisma adapter error shape)', async () => {
-      mockPrisma.customer.create.mockRejectedValueOnce({ code: 'P2002' });
-      mockPrisma.customer.findFirst.mockResolvedValueOnce(existing);
-
-      await expect(
-        service.create({
-          first_name: 'Petra',
-          last_name: 'Pendler',
-          email: 'petra.pendler@example.at',
-        }),
-      ).rejects.toMatchObject({
-        response: { code: 'CUSTOMER_EMAIL_TAKEN' },
-      });
-    });
-
-    it('rethrows a unique violation when no customer of the tenant holds the email', async () => {
-      const other = { code: 'P2002', meta: { target: ['tenant_id', 'sku'] } };
-      mockPrisma.customer.create.mockRejectedValueOnce(other);
-      mockPrisma.customer.findFirst.mockResolvedValueOnce(null);
-
-      await expect(
-        service.create({
-          first_name: 'Petra',
-          last_name: 'Pendler',
-          email: 'petra.pendler@example.at',
-        }),
-      ).rejects.toBe(other);
+    await expect(
+      service.create({
+        first_name: 'Petra',
+        last_name: 'Pendler',
+        email: 'familie@example.at',
+      }),
+    ).resolves.toMatchObject({ id: 'c-2' });
+    expect(mockPrisma.customer.create.mock.calls.at(-1)?.[0]).toMatchObject({
+      data: { email: 'familie@example.at', tenant_id: 'tenant-1' },
     });
   });
 
@@ -1253,7 +1144,7 @@ describe('CustomerService', () => {
 
     expect(mockPrisma.customer.update).toHaveBeenCalledWith({
       where: { id: 'c-1' },
-      data: { phone: '123', phone_digits: '123' },
+      data: expect.objectContaining({ phone: '123', phone_digits: '123' }),
     });
   });
 
@@ -1553,13 +1444,14 @@ describe('CustomerService', () => {
         .mockResolvedValueOnce({
           id: BILL_TO_ID,
           default_bill_to_customer_id: null,
-        });
+        })
+        .mockResolvedValueOnce({ id: 'c-1' }); // read under the row lock
       customer.count.mockResolvedValue(0);
       customer.update.mockResolvedValue({ id: 'c-1' });
 
       await service.update('c-1', { default_bill_to_customer_id: BILL_TO_ID });
 
-      expect(customer.findFirst).toHaveBeenLastCalledWith({
+      expect(customer.findFirst).toHaveBeenNthCalledWith(2, {
         where: { id: BILL_TO_ID, tenant_id: 'tenant-1' },
         select: { id: true, default_bill_to_customer_id: true },
       });
@@ -1572,12 +1464,12 @@ describe('CustomerService', () => {
     });
 
     it('clears the default bill-to with null without a lookup', async () => {
-      customer.findFirst.mockResolvedValueOnce({ id: 'c-1' });
+      customer.findFirst.mockResolvedValue({ id: 'c-1' });
       customer.update.mockResolvedValue({ id: 'c-1' });
 
       await service.update('c-1', { default_bill_to_customer_id: null });
 
-      expect(customer.findFirst).toHaveBeenCalledTimes(1);
+      expect(customer.findFirst).toHaveBeenCalledTimes(2); // the customer, twice: no lookup
       expect(customer.update).toHaveBeenCalledWith({
         where: { id: 'c-1' },
         data: expect.objectContaining({ default_bill_to_customer_id: null }),

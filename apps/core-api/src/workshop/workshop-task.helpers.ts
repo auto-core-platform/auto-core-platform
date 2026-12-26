@@ -32,6 +32,11 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
+import {
+  assertTaskNotesNotStale,
+  expectedTaskNotesWhere,
+  type TaskNotesChange,
+} from './workshop-task-notes-conflict.helpers.js';
 import { carWithCustomerConflict } from './workshop-car-away.guard.js';
 import {
   assertOrderEditable,
@@ -189,10 +194,31 @@ async function performGuardedTaskStatusUpdate(
     extraWhere: {
       workshop_order_id: params.orderId,
       workshop_order: { site_id: params.siteId },
+      ...expectedTaskNotesWhere(notesChangeOf(params.dto)),
     },
     extraData: fieldData,
     conflictMessage: `Task ${params.taskId} status changed concurrently. Please refresh and try again.`,
   });
+}
+
+function notesChangeOf(dto: UpdateWorkshopTaskDto): TaskNotesChange {
+  return { next: dto.mechanicNotes, expected: dto.expectedMechanicNotes };
+}
+
+/** A refused write caused by other notes answers with the notes code instead. */
+async function assertNotesUnchanged(
+  params: ExecuteTaskUpdateParams,
+): Promise<void> {
+  await assertTaskNotesNotStale(
+    params.tx,
+    {
+      id: params.taskId,
+      tenant_id: params.tenantId,
+      workshop_order_id: params.orderId,
+      workshop_order: { site_id: params.siteId },
+    },
+    notesChangeOf(params.dto),
+  );
 }
 
 export async function executeTaskUpdate(params: ExecuteTaskUpdateParams) {
@@ -201,7 +227,13 @@ export async function executeTaskUpdate(params: ExecuteTaskUpdateParams) {
   const nextStatus = dto.status;
 
   if (nextStatus !== undefined && nextStatus !== currentStatus) {
-    await performGuardedTaskStatusUpdate(params, nextStatus, fieldData);
+    try {
+      await performGuardedTaskStatusUpdate(params, nextStatus, fieldData);
+    } catch (error) {
+      if (error instanceof ConflictException)
+        await assertNotesUnchanged(params);
+      throw error;
+    }
     return;
   }
 
@@ -215,11 +247,13 @@ export async function executeTaskUpdate(params: ExecuteTaskUpdateParams) {
       tenant_id: tenantId,
       workshop_order_id: orderId,
       workshop_order: { site_id: siteId },
+      ...expectedTaskNotesWhere(notesChangeOf(dto)),
     },
     data: fieldData,
   });
 
   if (taskUpdate.count === 0) {
+    await assertNotesUnchanged(params);
     throw new NotFoundException(`Task ${taskId} not found for this order`);
   }
 }

@@ -7,6 +7,7 @@ import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
+import { assertOtherBrandsConfirmed } from './vendor-brand.js';
 
 /** A deactivated vendor takes no new orders and no dispatch; open orders stay serviceable (AUT-2574). */
 /** The vendor exists (404) and may take orders (409 while inactive). */
@@ -76,7 +77,9 @@ export function validateCatalogItemsForVendor(
     supportedBrands: Array<{ id: number | string; name: string }>;
   },
   existingPoItems?: Array<{ catalog_item_id: string }>,
+  confirmOtherBrands?: boolean,
 ): void {
+  const ordered = [];
   for (const item of items) {
     const catalogItem = catalogItemsMap.get(item.catalogItemId);
     if (!catalogItem) {
@@ -92,17 +95,7 @@ export function validateCatalogItemsForVendor(
       });
     }
 
-    if (
-      catalogItem.brand &&
-      !vendor.supportedBrands.some((b) => b.id === catalogItem.brand_id)
-    ) {
-      const supportedNames = vendor.supportedBrands
-        .map((b) => b.name)
-        .join(', ');
-      throw new BadRequestException(
-        `Vendor ${vendor.name} does not support brand ${catalogItem.brand.name}. Supported: ${supportedNames}`,
-      );
-    }
+    ordered.push(catalogItem);
 
     if (existingPoItems) {
       const existingItem = existingPoItems.find(
@@ -115,6 +108,7 @@ export function validateCatalogItemsForVendor(
       }
     }
   }
+  assertOtherBrandsConfirmed(vendor, ordered, confirmOtherBrands);
 }
 
 export async function fetchAndValidateCatalogItems(
@@ -126,6 +120,7 @@ export async function fetchAndValidateCatalogItems(
     supportedBrands: Array<{ id: number | string; name: string }>;
   },
   existingPoItems?: Array<{ catalog_item_id: string }>,
+  confirmOtherBrands?: boolean,
 ): Promise<void> {
   const seenIds = new Set<string>();
   for (const item of items) {
@@ -149,6 +144,7 @@ export async function fetchAndValidateCatalogItems(
     catalogItemsMap,
     vendor,
     existingPoItems,
+    confirmOtherBrands,
   );
 }
 

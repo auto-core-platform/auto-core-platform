@@ -187,7 +187,7 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
       await page.getByRole('option', { name: 'Leasing Beispiel GmbH' }).click()
 
       await expect.poll(() => bodies.length).toBe(1)
-      expect(bodies[0]).toEqual({ default_bill_to_customer_id: PAYER.id })
+      expect(bodies[0]).toEqual({ default_bill_to_customer_id: PAYER.id, expected_values: { default_bill_to_customer_id: null } })
       await expect(page.getByTestId('customer-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
       await attach(page, testInfo, `customer-bill-to-saved-de-${viewport.width}`, field)
     })

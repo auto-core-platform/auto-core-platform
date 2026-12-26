@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { formatCustomerValue } from '@/components/customers/customer-values'
 import {
   AlertTriangle,
   Car,
@@ -96,12 +98,29 @@ function ActivityStatusBadge({ type, status }: { type: CustomerActivityItem['typ
   return <Badge variant='outline'>{formatStatusLabel(status)}</Badge>
 }
 
+type ValueChanges = Partial<Record<string, { from: unknown; to: unknown }>>
+
+/** The changed fields of an audit entry; with old and new value where the history holds them (AUT-4447). */
+function auditSummaryParts(summary: Record<string, unknown>, t: TFunction<'customers'>, language: string): string[] {
+  const values = (summary.values ?? {}) as ValueChanges
+  return auditChangedFieldNames(summary).map((field) => {
+    const label = t(AUDIT_FIELD_LABEL_KEYS[field])
+    const change = values[field]
+    if (!change) return label
+    return t('activity.valueChange', {
+      field: label,
+      from: formatCustomerValue(field, change.from, t, language),
+      to: formatCustomerValue(field, change.to, t, language),
+    })
+  })
+}
+
 function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
-  const { t } = useTranslation('customers')
+  const { t, i18n } = useTranslation('customers')
   useTranslation('enums')
   const parts =
     item.type === 'audit'
-      ? auditChangedFieldNames(item.summary).map((field) => t(AUDIT_FIELD_LABEL_KEYS[field]))
+      ? auditSummaryParts(item.summary, t, i18n.language)
       : buildActivitySummaryParts(
           item.summary,
           formatCurrency,
@@ -110,7 +129,7 @@ function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
   if (parts.length === 0) {
     return null
   }
-  return <p className='text-xs text-muted-foreground'>{parts.join(' · ')}</p>
+  return <p className='break-words text-xs text-muted-foreground'>{parts.join(' · ')}</p>
 }
 
 function formatConsentTitle(item: CustomerActivityItem): string {

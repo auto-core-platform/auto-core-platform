@@ -4,7 +4,6 @@ import { ImportAuditWriter } from './import-audit.writer.js';
 import {
   applyLegacyOpenItemRow,
   firstInstalmentDate,
-  openItemRetainUntil,
   publishOpenItemSnapshot,
 } from './legacy-open-item-import.apply.js';
 import type { NormalizedOpenItemRow } from './legacy-open-item-import.logic.js';
@@ -29,7 +28,10 @@ const ITEM: NormalizedOpenItemRow = {
   legal_hold: false,
 };
 
-function makeTx(existing: { id: string; payload_sha256: string } | null) {
+function makeTx(
+  existing: { id: string; payload_sha256: string } | null,
+  country: 'AT' | 'DE' = 'AT',
+) {
   const created: Prisma.LegacyDocumentUncheckedCreateInput[] = [];
   const tx = {
     importJob: {
@@ -59,6 +61,7 @@ function makeTx(existing: { id: string; payload_sha256: string } | null) {
     migrationRun: {
       findFirst: jest.fn().mockResolvedValue({
         legal_entity_id: 'entity-1',
+        legal_entity: { country_iso: country },
         manifest_json: {
           kind: 'open_items_snapshot',
           open_items_as_of: ITEM.balance_as_of,
@@ -118,6 +121,18 @@ describe('applyLegacyOpenItemRow', () => {
     expect(tx.invoice.create).not.toHaveBeenCalled();
     expect(tx.payment.create).not.toHaveBeenCalled();
     expect(tx.invoiceSettlement.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps the open item of a German company one year longer', async () => {
+    const { tx, created } = makeTx(null, 'DE');
+    await applyLegacyOpenItemRow(
+      tx as unknown as Prisma.TransactionClient,
+      ctx,
+      row,
+    );
+    expect(created[0].retain_until).toEqual(
+      new Date('2034-12-31T00:00:00.000Z'),
+    );
   });
 
   it('treats an identical replay as a no-op and a changed row as stale', async () => {
@@ -254,12 +269,6 @@ describe('publishOpenItemSnapshot', () => {
     ).rejects.toBeInstanceOf(ApplyRowStaleError);
     expect(tx.migrationRun.updateMany).not.toHaveBeenCalled();
   });
-});
-
-it('retains an open item until 31 December seven years after the document year', () => {
-  expect(openItemRetainUntil('2024-02-29')).toEqual(
-    new Date('2031-12-31T00:00:00.000Z'),
-  );
 });
 
 it('stores the earliest instalment due date, null without instalments', () => {

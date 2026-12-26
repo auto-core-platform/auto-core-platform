@@ -192,11 +192,7 @@ export async function applyCustomerCreateProposal(
   payload: unknown,
 ): Promise<CustomerProposalOutcome> {
   const proposal = parseCreatePayload(payload);
-  await assertIdentityIsFree(
-    context,
-    proposal.fields.email,
-    proposal.fields.vat_id,
-  );
+  await assertVatIdIsFree(context, proposal.fields.vat_id);
   const data = toCustomerCreateData(
     proposal.fields,
     context.tenantId,
@@ -214,12 +210,7 @@ export async function applyCustomerUpdateProposal(
   const proposal = parseUpdatePayload(payload);
   const customer = await loadCustomer(context, proposal.customer_id);
   assertProposalIsCurrent(customer, proposal);
-  await assertIdentityIsFree(
-    context,
-    proposal.changes.email,
-    proposal.changes.vat_id,
-    customer.id,
-  );
+  await assertVatIdIsFree(context, proposal.changes.vat_id, customer.id);
   if (proposal.changes.default_bill_to_customer_id) {
     await assertValidDefaultBillTo(
       context.prisma,
@@ -246,20 +237,19 @@ export async function applyCustomerUpdateProposal(
   );
 }
 
-/** The e-mail and the UID stay free per tenant, also when the proposal is applied. */
-async function assertIdentityIsFree(
+/** The UID stays free per tenant, also when the proposal is applied. A shared e-mail is allowed (AUT-4311). */
+async function assertVatIdIsFree(
   context: ProposalContext,
-  email: string | undefined,
   vatId: string | undefined,
   customerId?: string,
 ): Promise<void> {
-  if (!email && !vatId) {
+  if (!vatId) {
     return;
   }
   const candidates = await findBlockingDuplicateCandidates(
     context.prisma,
     context.tenantId,
-    { email, vat_id: vatId },
+    { vat_id: vatId },
   );
   const conflict = candidates.find(
     (candidate) => candidate.customer_id !== customerId,
@@ -269,7 +259,7 @@ async function assertIdentityIsFree(
   }
   throw new UnprocessableEntityException({
     code: CUSTOMER_DUPLICATE_CODE,
-    message: `${CUSTOMER_DUPLICATE_CODE}: another customer already uses this e-mail address or UID (customer_id ${conflict.customer_id}). The customer data was not changed.`,
+    message: `${CUSTOMER_DUPLICATE_CODE}: another customer already uses this UID (customer_id ${conflict.customer_id}). The customer data was not changed.`,
   });
 }
 
@@ -369,17 +359,15 @@ function probeOf(fields: CustomerProposalFields) {
 }
 
 function assertNoBlockingDuplicate(candidates: CustomerMatchCandidate[]): void {
-  const blocking = candidates.find(
-    (candidate) =>
-      candidate.match_reasons.includes(CUSTOMER_MATCH_REASONS.email) ||
-      candidate.match_reasons.includes(CUSTOMER_MATCH_REASONS.vatId),
+  const blocking = candidates.find((candidate) =>
+    candidate.match_reasons.includes(CUSTOMER_MATCH_REASONS.vatId),
   );
   if (!blocking) {
     return;
   }
   throw new UnprocessableEntityException({
     code: CUSTOMER_DUPLICATE_CODE,
-    message: `${CUSTOMER_DUPLICATE_CODE}: a customer with the same e-mail or UID already exists (customer_id ${blocking.customer_id}). Propose an update for that customer instead of a create.`,
+    message: `${CUSTOMER_DUPLICATE_CODE}: a customer with the same UID already exists (customer_id ${blocking.customer_id}). Propose an update for that customer instead of a create.`,
   });
 }
 

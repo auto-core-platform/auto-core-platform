@@ -116,20 +116,24 @@ describe('supplier list cursor helpers', () => {
 });
 
 describe('vendorOffsetBrandWhere (AUT-2782)', () => {
-  it('requires every one of the required brands', () => {
-    expect(vendorOffsetBrandWhere(undefined, '7,5')).toEqual({
-      AND: [
-        { supportedBrands: { some: { id: 5 } } },
-        { supportedBrands: { some: { id: 7 } } },
-      ],
-    });
+  const requiredOrUnrestricted = (...ids: number[]) => ({
+    OR: [
+      { supportedBrands: { none: {} } },
+      { AND: ids.map((id) => ({ supportedBrands: { some: { id } } })) },
+    ],
+  });
+
+  it('requires every one of the required brands, or a supplier without brands (AUT-4351)', () => {
+    expect(vendorOffsetBrandWhere(undefined, '7,5')).toEqual(
+      requiredOrUnrestricted(5, 7),
+    );
   });
 
   it('keeps the any-of restriction next to it and ignores empty values', () => {
     expect(vendorOffsetBrandWhere('9', '5')).toEqual({
       AND: [
         { supportedBrands: { some: { id: { in: [9] } } } },
-        { supportedBrands: { some: { id: 5 } } },
+        requiredOrUnrestricted(5),
       ],
     });
     expect(vendorOffsetBrandWhere('9', '')).toEqual(vendorBrandWhere('9'));
