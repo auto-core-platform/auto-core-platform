@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 /**
  * AUT-4300 (ADR-0054 §3, §7): download and e-mail delivery of archived e-invoices only, with a real
  * AUT-4298 hybrid. Real Typst, pikepdf and KoSIT; GCS and the e-mail transport are fakes.
@@ -270,7 +271,8 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
 
   async function issued(kind: 'invoice' | 'credit note') {
     const { parent } = await documents.issued(kind);
-    const id = 'invoice_id' in parent ? parent.invoice_id : parent.credit_note_id;
+    const id =
+      'invoice_id' in parent ? parent.invoice_id : parent.credit_note_id;
     const path: Parent = 'invoice_id' in parent ? 'invoices' : 'credit-notes';
     const document = await suite.prisma.eInvoiceDocument.findFirstOrThrow({
       where: { tenant_id: suite.tenantId, ...parent },
@@ -369,7 +371,9 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
     };
     await sweep();
     await sweep();
-    const xmlGeneration = gcs.find(`${doc.document.id}/factur-x.xml`)!.generation;
+    const xmlGeneration = gcs.find(
+      `${doc.document.id}/factur-x.xml`,
+    )!.generation;
 
     await send(doc).expect(409);
     await get(`${doc.path}/artifacts/xml`).expect(409);
@@ -402,14 +406,29 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
     expect(await financials(doc)).toEqual(before);
     await sweep(10);
 
-    expect(await emailRows(doc)).toMatchObject([
-      { state: 'SENT', attempt: 2 },
-    ]);
+    expect(await emailRows(doc)).toMatchObject([{ state: 'SENT', attempt: 2 }]);
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0].message.attachments![0].content).toEqual(
       archived(doc, 'hybrid.pdf'),
     );
     expect(await financials(doc)).toEqual(before);
+  }, 180_000);
+
+  it('raises the mail failure alert signal when a dispatch fails for good (AUT-4264)', async () => {
+    const doc = await published();
+    const error = jest.spyOn(Logger.prototype, 'error');
+    mail.failNext(new EmailProviderError('permanent', 'BAD_REQUEST', 'no'));
+
+    await send(doc).expect(202);
+    await sweep();
+
+    expect(await emailRows(doc)).toMatchObject([{ state: 'FAILED' }]);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '"type":"mail_delivery_failed","source":"e_invoice"',
+      ),
+    );
+    error.mockRestore();
   }, 180_000);
 
   it('holds a send with an unknown outcome for review and never repeats it', async () => {

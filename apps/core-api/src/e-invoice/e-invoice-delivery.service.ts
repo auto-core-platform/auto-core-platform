@@ -7,6 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AuditLogAction, type EInvoiceDispatch, Prisma } from '@prisma/client';
+import { mailFailureSignal } from '../common/logging/operational-signals.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -270,6 +271,19 @@ export class EInvoiceDeliveryService {
     });
   }
 
+  /** AUT-4264: a dispatch that will not be tried again raises the mail failure alert. */
+  private signalFinalFailure(row: EInvoiceDispatch, outcome: Outcome): void {
+    if (outcome.state !== 'FAILED') return;
+    this.logger.error(
+      mailFailureSignal({
+        source: 'e_invoice',
+        id: row.id,
+        tenantId: row.tenant_id,
+        code: outcome.error_code ?? 'UNKNOWN',
+      }),
+    );
+  }
+
   private async deliver(row: EInvoiceDispatch, now: Date): Promise<void> {
     let outcome: Outcome;
     try {
@@ -281,6 +295,7 @@ export class EInvoiceDeliveryService {
         error_code: ARCHIVE_UNAVAILABLE,
       };
     }
+    this.signalFinalFailure(row, outcome);
     const backoff = Math.min(2 ** row.attempt, MAX_BACKOFF_MINUTES) * 60_000;
     await this.prisma.eInvoiceDispatch.updateMany({
       where: {

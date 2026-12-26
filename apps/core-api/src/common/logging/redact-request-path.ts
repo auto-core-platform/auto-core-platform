@@ -1,3 +1,5 @@
+import { redactPersonalData } from './redact-personal-data.js';
+
 /**
  * The approval link token is a credential that sits in the URL path (ADR-0025 §7). Anything that logs or reports a
  * request path passes it through here, so the token never reaches application logs or error reports.
@@ -59,7 +61,7 @@ function scrubValue(value: unknown, depth: number): unknown {
     return value;
   }
   if (typeof value === 'string') {
-    return redactRequestPath(value);
+    return redactPersonalData(redactRequestPath(value));
   }
   if (Array.isArray(value)) {
     return value.map((item: unknown) => scrubValue(item, depth + 1));
