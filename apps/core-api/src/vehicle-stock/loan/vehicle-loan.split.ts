@@ -51,3 +51,17 @@ export function invoiceCredit(
 ): Decimal {
   return loan?.amount ? sellerShare(value, { loan }) : value;
 }
+
+/**
+ * The part of a lower trade-in value the sale invoice does not take back, because it had never credited
+ * it: the loan takes it. Zero without a loan.
+ */
+export function uncreditedDrop(
+  oldValue: Decimal,
+  newValue: Decimal,
+  loan: { amount: Decimal | null } | null,
+): Decimal {
+  return oldValue
+    .sub(newValue)
+    .sub(invoiceCredit(oldValue, loan).sub(invoiceCredit(newValue, loan)));
+}

@@ -46,6 +46,24 @@ const correction = (
   ...overrides,
 });
 
+const withDebtor: ExportTradeInCorrection['vehicle_sale'] = {
+  id: 's1',
+  invoice: {
+    invoice_number: 'RE-1',
+    items: [
+      {
+        accounting_snapshot: {
+          revenueAccount: '4000',
+          debtorAccount: '1400',
+          taxMode: 'STANDARD',
+          taxRate: '20',
+          countryIso: 'AT',
+        },
+      },
+    ],
+  },
+};
+
 const draftStage = { invoiced: false } as const;
 const accounts = (rows: ExportTradeInCorrection[], with_ = rules()) =>
   buildTradeInCorrectionCandidates(rows, with_).map((candidate) =>
@@ -70,24 +88,41 @@ describe('trade-in value corrections in the accounting export (AUT-4602)', () =>
         ...financed.vehicle_purchase,
         loan: { amount: new Prisma.Decimal(amount) },
       };
-      financed.vehicle_sale = {
-        id: 's1',
-        invoice: {
-          invoice_number: 'RE-1',
-          items: [
-            {
-              accounting_snapshot: {
-                revenueAccount: '4000',
-                debtorAccount: '1400',
-                taxMode: 'STANDARD',
-                taxRate: '20',
-                countryIso: 'AT',
-              },
-            },
-          ],
-        },
-      };
+      financed.vehicle_sale = withDebtor;
       expect(accounts([financed]).flat()).toEqual(debtorRows);
+    },
+  );
+
+  it.each<[string, Partial<ExportTradeInCorrection>, Date | null, string[]]>([
+    [
+      'for an invoiced value of a car in stock',
+      {},
+      null,
+      ['1200.00 70000 3200'],
+    ],
+    ['nothing before the car is in stock', { stock_booked: false }, null, []],
+    ['nothing for a draft value not exported yet', draftStage, null, []],
+    [
+      'for a draft value of an exported car',
+      draftStage,
+      new Date('2026-03-01'),
+      ['1200.00 70000 3200'],
+    ],
+  ])(
+    'AUT-4601: with one account for both, takes the drop a loan absorbs off the stock account %s',
+    (_what, overrides, exportedAt, rows) => {
+      const financed = correction(overrides);
+      financed.vehicle_purchase = {
+        ...financed.vehicle_purchase,
+        export_booked_at: exportedAt,
+        loan: { amount: new Prisma.Decimal(9000) },
+      };
+      financed.vehicle_sale = withDebtor;
+      const shared = {
+        ...rules({ tradeInAccount: '3200' }),
+        vehiclePurchaseSellerAccount: '70000',
+      };
+      expect(accounts([financed], shared).flat()).toEqual(rows);
     },
   );
 

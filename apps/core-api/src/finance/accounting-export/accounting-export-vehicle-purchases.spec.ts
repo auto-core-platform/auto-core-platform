@@ -158,6 +158,104 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
     ]);
   });
 
+  const revalued = (
+    stock_booked: boolean,
+    invoiced: boolean,
+  ): ExportVehiclePurchase['trade_in_revaluations'] => [
+    {
+      old_value: new Prisma.Decimal(8000),
+      new_value: new Prisma.Decimal(6800),
+      stock_booked,
+      invoiced,
+    },
+  ];
+  const revaluedTradeIn = (
+    loan: number | null,
+    offset: string | null,
+    revaluations: ExportVehiclePurchase['trade_in_revaluations'],
+  ) =>
+    purchase({
+      acquisition_kind: 'TRADE_IN',
+      purchase_price: new Prisma.Decimal(6800),
+      loan: loan ? { amount: new Prisma.Decimal(loan) } : null,
+      trade_in_revaluations: revaluations,
+      trade_in_sales: [
+        {
+          invoice: {
+            snapshot: offset ? { in_kind_offset: { amount: offset } } : {},
+            payments: [],
+          },
+        },
+      ],
+    });
+
+  it.each([
+    [
+      'nothing without a loan, revalued as a draft',
+      null,
+      '6800.00',
+      revalued(true, false),
+      [],
+    ],
+    [
+      'the loan, revalued as a draft',
+      5000,
+      '1800.00',
+      revalued(true, false),
+      ['5000.00'],
+    ],
+    [
+      'the loan, revalued before the receipt',
+      5000,
+      '3000.00',
+      revalued(false, true),
+      ['5000.00'],
+    ],
+    [
+      'the invoiced value, revalued in stock',
+      9000,
+      null,
+      revalued(true, true),
+      ['8000.00'],
+    ],
+    [
+      'the new value, a higher loan revalued before the receipt',
+      9000,
+      null,
+      revalued(false, true),
+      ['6800.00'],
+    ],
+  ])(
+    'AUT-4601: with one account for both, books %s',
+    async (_what, loan, offset, revaluations, gross) => {
+      const row = revaluedTradeIn(loan, offset, revaluations);
+      const prisma = {
+        site: { findMany: async () => [{ id: 'site-1' }] },
+        vehiclePurchase: {
+          findMany: async (args: {
+            where: Prisma.VehiclePurchaseWhereInput;
+          }) => (args.where.received_at ? [row] : []),
+        },
+        vehiclePurchasePayment: { findMany: async () => [] },
+        vehicleTradeInRevaluation: { findMany: async () => [] },
+        vehicleLedgerEntry: { findMany: async () => [] },
+      } as unknown as Parameters<typeof loadVehiclePurchaseCandidates>[0];
+
+      const candidates = await loadVehiclePurchaseCandidates(
+        prisma,
+        't1',
+        'entity-1',
+        new Date('2026-03-01'),
+        new Date('2026-03-31'),
+        withTradeInAccount('3200'),
+      );
+
+      expect(
+        candidates.flatMap((candidate) => candidate.rows.map((r) => r.gross)),
+      ).toEqual(gross);
+    },
+  );
+
   it.each([
     ['its own trade-in account', withTradeInAccount('3980'), 1],
     ['one account for both', withTradeInAccount('3200'), 0],

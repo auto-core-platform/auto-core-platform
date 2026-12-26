@@ -12,6 +12,7 @@ import {
 import { vatInGross } from '../../vehicle-stock/vehicle-tax.js';
 import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import { uncreditedDrop } from '../../vehicle-stock/loan/vehicle-loan.split.js';
 import { parseAllocation } from './accounting-export-booking-rows.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import {
@@ -57,8 +58,13 @@ const PURCHASE_SELECT = {
   vendor_id: true,
   seller_invoice_number: true,
   trade_in_revaluations: {
-    where: { stock_booked: true, applied_at: { not: null } },
-    select: { old_value: true, new_value: true },
+    where: { applied_at: { not: null } },
+    select: {
+      old_value: true,
+      new_value: true,
+      stock_booked: true,
+      invoiced: true,
+    },
   },
   vendor: { select: { id: true, name: true, account_number: true } },
   customer: {
@@ -193,15 +199,22 @@ function sellerAccountIssue(purchase: ExportVehiclePurchase): {
   };
 }
 
+/** `current_price` is set once `atBookedPrice` has put the booked price in `purchase_price`. */
+type PricedPurchase = ExportVehiclePurchase & {
+  current_price?: Prisma.Decimal;
+};
+
 /**
  * AUT-4601: the part of a financed trade-in that goes to the bank, which the sale invoice does not book.
  * The invoice decides once there is one; until then the loan itself.
  */
-function bankShare(purchase: ExportVehiclePurchase): Prisma.Decimal {
-  const price = purchase.purchase_price;
+function bankShare(purchase: PricedPurchase): Prisma.Decimal {
   const invoice = purchase.trade_in_sales?.[0]?.invoice;
   if (invoice?.snapshot) return invoicedBankShare(purchase, invoice);
-  return Prisma.Decimal.min(purchase.loan?.amount ?? 0, price);
+  return Prisma.Decimal.min(
+    purchase.loan?.amount ?? 0,
+    purchase.current_price ?? purchase.purchase_price,
+  );
 }
 
 /**
@@ -209,18 +222,48 @@ function bankShare(purchase: ExportVehiclePurchase): Prisma.Decimal {
  * nothing when there is a loan or a later offset payment (the loan was not below the price).
  */
 function invoicedBankShare(
-  purchase: ExportVehiclePurchase,
+  purchase: PricedPurchase,
   invoice: NonNullable<
     ExportVehiclePurchase['trade_in_sales'][number]['invoice']
   >,
 ): Prisma.Decimal {
-  const price = purchase.purchase_price;
+  // The offset is frozen, so it compares with the value the invoice used (AUT-4602).
+  const invoicedValue = purchase.trade_in_revaluations
+    .filter((row) => row.invoiced)
+    .reduce(
+      (sum, row) => sum.add(row.old_value).sub(row.new_value),
+      purchase.current_price ?? purchase.purchase_price,
+    );
   const { in_kind_offset: offset } = invoice.snapshot as {
     in_kind_offset?: { amount: string };
   };
-  if (offset) return price.minus(offset.amount);
+  if (offset) {
+    return lessUncredited(purchase, invoicedValue.minus(offset.amount));
+  }
   const financed = Boolean(purchase.loan) || Boolean(invoice.payments?.length);
-  return financed ? price : new Prisma.Decimal(0);
+  return financed
+    ? lessUncredited(purchase, invoicedValue)
+    : new Prisma.Decimal(0);
+}
+
+/**
+ * A value lowered after the invoice also lowers what reaches the stock account. Before the car was in
+ * stock the purchase row takes that off; afterwards the correction does, and a cancellation takes back
+ * the current figure.
+ */
+function lessUncredited(
+  purchase: PricedPurchase,
+  share: Prisma.Decimal,
+): Prisma.Decimal {
+  if (share.isZero()) return share;
+  const booking = purchase.current_price !== undefined;
+  return purchase.trade_in_revaluations
+    .filter((row) => row.invoiced && !(booking && row.stock_booked))
+    .reduce(
+      (rest, row) =>
+        rest.sub(uncreditedDrop(row.old_value, row.new_value, purchase.loan)),
+      share,
+    );
 }
 
 /** With one account for trade-ins and stock, the sale invoice has already debited the stock account. */
@@ -415,13 +458,16 @@ function untaxedPurchaseCandidate(
  * The price the car was booked in with. A value agreed anew after that is a booking of its own (AUT-4602),
  * so the purchase keeps being exported at the earlier price; a cancellation takes back the current one.
  */
-function atBookedPrice(purchase: ExportVehiclePurchase): ExportVehiclePurchase {
+function atBookedPrice(purchase: ExportVehiclePurchase): PricedPurchase {
   return {
     ...purchase,
-    purchase_price: purchase.trade_in_revaluations.reduce(
-      (sum, row) => sum.add(row.old_value).sub(row.new_value),
-      purchase.purchase_price,
-    ),
+    current_price: purchase.purchase_price,
+    purchase_price: purchase.trade_in_revaluations
+      .filter((row) => row.stock_booked)
+      .reduce(
+        (sum, row) => sum.add(row.old_value).sub(row.new_value),
+        purchase.purchase_price,
+      ),
   };
 }
 
