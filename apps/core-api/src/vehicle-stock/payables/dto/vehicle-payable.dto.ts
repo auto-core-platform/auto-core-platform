@@ -198,6 +198,14 @@ export class VehiclePayableDetailDto extends VehiclePayableRowDto {
   can_enter_bill!: boolean;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'VAT contained in the received price while a bill can be entered (decimal string)',
+  })
+  included_vat!: string | null;
+
+  @ApiProperty({
     type: VehiclePayableLoanDto,
     nullable: true,
     description: 'Loan on the car that the seller declared as open',

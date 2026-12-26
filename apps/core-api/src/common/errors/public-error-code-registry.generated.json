@@ -6090,6 +6090,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_BILL_VAT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
       "params": []

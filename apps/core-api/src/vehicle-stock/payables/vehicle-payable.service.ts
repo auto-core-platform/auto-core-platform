@@ -32,7 +32,11 @@ import {
   summarizePayable,
   type PaymentRequest,
 } from './vehicle-payable.helpers.js';
-import { expectsSupplierBill } from '../bills/vehicle-purchase-bill.helpers.js';
+import {
+  expectsSupplierBill,
+  includedVat,
+} from '../bills/vehicle-purchase-bill.helpers.js';
+import { loadSiteVatRate } from '../vehicle-sale-vat.js';
 import {
   toPayableBill,
   toPayableContract,
@@ -132,6 +136,8 @@ export class VehiclePayableService {
       row.status === 'OPEN' && methods.includes('OFFSET')
         ? await this.offsetScope(this.prisma, scope, purchase)
         : null;
+    const canEnterBill =
+      !bookedAsBill && !purchase.supplier_bill && expectsSupplierBill(purchase);
     return {
       ...row,
       payments: toPayablePayments(purchase),
@@ -141,12 +147,28 @@ export class VehiclePayableService {
       methods: row.status === 'OPEN' ? methods : [],
       contract: toPayableContract(purchase),
       bill: toPayableBill(purchase),
-      can_enter_bill:
-        !bookedAsBill &&
-        !purchase.supplier_bill &&
-        expectsSupplierBill(purchase),
+      can_enter_bill: canEnterBill,
+      included_vat: canEnterBill
+        ? await this.includedVatOf(scope.tenantId, purchase)
+        : null,
       open_loan: toPayableLoan(purchase),
     };
+  }
+
+  private async includedVatOf(
+    tenantId: string,
+    purchase: PayablePurchase,
+  ): Promise<string> {
+    const rate = await loadSiteVatRate(
+      this.prisma,
+      tenantId,
+      purchase.site_id!,
+    );
+    return includedVat(
+      purchase.purchase_price,
+      purchase.tax_basis,
+      rate,
+    ).toFixed(2);
   }
 
   async record(id: string, request: PaymentRequest, now = new Date()) {

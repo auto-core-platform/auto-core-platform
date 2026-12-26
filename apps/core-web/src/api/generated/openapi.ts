@@ -23844,6 +23844,8 @@ export interface components {
             bill: components["schemas"]["VehiclePayableBillDto"] | null;
             /** @description The car takes a supplier bill and has none yet */
             can_enter_bill: boolean;
+            /** @description VAT contained in the received price while a bill can be entered (decimal string) */
+            included_vat: string | null;
             /** @description Loan on the car that the seller declared as open */
             open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };

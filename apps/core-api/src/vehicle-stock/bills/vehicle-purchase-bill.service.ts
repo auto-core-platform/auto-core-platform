@@ -35,6 +35,7 @@ import { VehicleLedgerService } from '../vehicle-ledger.service.js';
 import { loadSiteVatRate } from '../vehicle-sale-vat.js';
 import { vehiclePurchaseScope } from '../vehicle-purchase-scope.js';
 import {
+  assertBillVat,
   billBookingDay,
   billConflict,
   billFigures,
@@ -147,7 +148,9 @@ export class VehiclePurchaseBillService {
       billInvalid('DATE_INVALID', 'The bill date must not be in the future.');
     }
     // Refuse before the upload, so a refused request stores nothing.
-    this.assertOpen(await this.load(this.prisma, scope, purchaseId));
+    const found = await this.load(this.prisma, scope, purchaseId);
+    this.assertOpen(found);
+    assertBillVat(dto.vat, found.tax_basis);
     const document = await this.store(scope.tenantId, purchaseId, file);
     await this.prisma.$transaction(async (tx) => {
       const purchase = await this.lock(tx, scope, purchaseId, now);

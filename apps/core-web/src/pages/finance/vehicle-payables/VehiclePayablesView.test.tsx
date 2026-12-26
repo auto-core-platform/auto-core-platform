@@ -35,6 +35,7 @@ const detail = {
     contract: null,
     bill: null as Record<string, unknown> | null,
     can_enter_bill: false,
+    included_vat: null as string | null,
 }
 const page = (data: unknown[]) => ({
     data,
@@ -231,7 +232,19 @@ describe('supplier bill of a received car (AUT-4605)', () => {
         await waitFor(() => expect(posted()).toHaveLength(1))
         expect(posted()[0][0]).toBe('/api/vehicle-purchase-bills/p1')
         expect(sent().get('net')).toBe('1000')
+        expect(sent().get('vat')).toBe('0')
         expect(sent().get('file')).toMatchObject({ name: 'r.pdf' })
+    })
+
+    it('prefills net and VAT of a car bought with shown VAT', async () => {
+        serve(page([row]), { ...billable, amount: '23800.00', included_vat: '3800.00' })
+        open()
+        await startBill()
+        fill()
+        fireEvent.click(screen.getByRole('button', { name: 'Betrag bestätigen' }))
+        await waitFor(() => expect(posted()).toHaveLength(1))
+        expect(sent().get('net')).toBe('20000')
+        expect(sent().get('vat')).toBe('3800')
     })
 
     it('shows the difference and lets accounting complain about it', async () => {

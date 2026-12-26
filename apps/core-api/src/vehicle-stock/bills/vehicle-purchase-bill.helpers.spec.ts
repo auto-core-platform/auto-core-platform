@@ -4,8 +4,10 @@ import {
   VehiclePurchaseTaxBasis,
 } from '@prisma/client';
 import {
+  assertBillVat,
   billBookingDay,
   billFigures,
+  includedVat,
   payableAmount,
   resultEffect,
 } from './vehicle-purchase-bill.helpers.js';
@@ -21,6 +23,30 @@ describe('vehicle purchase bill (AUT-4605)', () => {
       '-960.00',
     );
     expect(() => billFigures(money(20000), 0, 0)).toThrow();
+  });
+
+  it('takes VAT on the bill only for a purchase with shown VAT', () => {
+    const shown = VehiclePurchaseTaxBasis.VAT_SHOWN;
+    expect(() => assertBillVat(3800, shown)).not.toThrow();
+    expect(() => assertBillVat(0, shown)).toThrow();
+    for (const taxBasis of [
+      VehiclePurchaseTaxBasis.DEALER_MARGIN,
+      VehiclePurchaseTaxBasis.EXEMPT_NO_VAT,
+      VehiclePurchaseTaxBasis.EU_TAX_FREE,
+    ]) {
+      expect(() => assertBillVat(0, taxBasis)).not.toThrow();
+      expect(() => assertBillVat(1, taxBasis)).toThrow();
+    }
+    expect(includedVat(money(23800), shown, money(19)).toFixed(2)).toBe(
+      '3800.00',
+    );
+    expect(
+      includedVat(
+        money(23800),
+        VehiclePurchaseTaxBasis.DEALER_MARGIN,
+        money(19),
+      ).toFixed(2),
+    ).toBe('0.00');
   });
 
   it('owes the accepted bill, and the price while a difference is complained about', () => {

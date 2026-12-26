@@ -19,6 +19,12 @@ import { billBlockReason, billDifference, toBill, type BillValues } from './vehi
 const REASON_ID = 'vehicle-bill-reason'
 const DECISIONS: VehicleBillDecision[] = ['ACCEPTED', 'COMPLAINT']
 
+/** Net and VAT of the received price (the amount while there is no bill): the same bill is then one click. */
+function expectedSplit({ amount, included_vat }: VehiclePayableDetail) {
+    const vat = Number(included_vat ?? 0)
+    return { net: amountToText(Math.round((Number(amount) - vat) * 100) / 100), vat: amountToText(vat) }
+}
+
 function BillDifference({ difference, decision, onDecision }: { difference: number; decision: VehicleBillDecision; onDecision: (value: VehicleBillDecision) => void }) {
     const { t } = useTranslation('finance')
     if (difference === 0) return <p role="status" className="text-sm">{t('vehiclePayables.bill.same')}</p>
@@ -45,9 +51,7 @@ export function VehiclePayableBillForm({ payable, onDone }: { payable: VehiclePa
     const [values, setValues] = useState<BillValues>(() => ({
         invoiceNumber: '',
         invoiceDate: today,
-        // Without a bill the amount is the received price: the same bill is then one click.
-        net: amountToText(payable.amount),
-        vat: amountToText('0'),
+        ...expectedSplit(payable),
         decision: 'ACCEPTED',
         file: null,
     }))

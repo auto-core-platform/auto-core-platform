@@ -81,6 +81,7 @@ test('accounting finds a car without a bill and enters it (AUT-4605)', async ({ 
         contract: null,
         bill: null,
         can_enter_bill: true,
+        included_vat: '0.00',
       },
     }),
   )

@@ -555,6 +555,11 @@
     "de": "Die Rechnung muss eine PDF-Datei sein.",
     "public": true
   },
+  "VEHICLE_BILL_VAT_INVALID": {
+    "en": "The VAT of the bill does not match the tax type of the purchase.",
+    "de": "Die USt der Rechnung passt nicht zur Steuerart des Ankaufs.",
+    "public": true
+  },
   "VEHICLE_BILL_EXISTS": {
     "en": "The bill of this purchase is already entered.",
     "de": "Die Rechnung zu diesem Ankauf ist schon erfasst.",

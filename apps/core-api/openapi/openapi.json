@@ -76355,6 +76355,11 @@
             "type": "boolean",
             "description": "The car takes a supplier bill and has none yet"
           },
+          "included_vat": {
+            "type": "string",
+            "nullable": true,
+            "description": "VAT contained in the received price while a bill can be entered (decimal string)"
+          },
           "open_loan": {
             "nullable": true,
             "description": "Loan on the car that the seller declared as open",
@@ -76386,6 +76391,7 @@
           "contract",
           "bill",
           "can_enter_bill",
+          "included_vat",
           "open_loan"
         ]
       },

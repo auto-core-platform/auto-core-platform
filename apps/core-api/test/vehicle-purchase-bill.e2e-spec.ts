@@ -308,6 +308,9 @@ describe('Vehicle purchase bills (e2e)', () => {
     });
     const entered = await enter(car.id, {}, bearers.ACCOUNTING).expect(201);
     expect(entered.body.bill).toMatchObject({ difference: '230.00' });
+    const document = `/vehicle-purchase-bills/${car.id}/document`;
+    await api('get', document, bearers.TECH).expect(403);
+    await api('get', document, bearers.ACCOUNTING).expect(200);
     await api(
       'get',
       `/vehicle-purchase-bills/${car.id}/document`,
@@ -333,7 +336,7 @@ describe('Vehicle purchase bills (e2e)', () => {
     }
   });
 
-  // Last: closes the period for the export.
+  // Closes the period for the export.
   it('WHEN the period is exported THEN each difference is in it once', async () => {
     await suite.prisma.vendor.updateMany({
       where: { tenant_id: suite.tenantId },
@@ -399,5 +402,33 @@ describe('Vehicle purchase bills (e2e)', () => {
     expect(
       again.filter((fields) => fields[10] === inStock || fields[10] === sold),
     ).toEqual([]);
+  });
+
+  // After the export, so its purchase with shown VAT stays out of that run.
+  it('WHEN the VAT contradicts the tax of the purchase THEN the bill is refused', async () => {
+    await seedTenantLockDate(suite.prisma, suite.tenantId, null);
+    const margin = await receive('BILL11');
+    const shownOnMargin = await enter(margin.id, {
+      net: '16806.72',
+      vat: '3193.28',
+    }).expect(422);
+    expect(shownOnMargin.body.code).toBe('VEHICLE_BILL_VAT_INVALID');
+
+    const car = await receive('BILL12', {
+      tax_basis: 'VAT_SHOWN',
+      seller_invoice_number: 'IT-BILL12',
+    });
+    const open = await api(
+      'get',
+      `/vehicle-purchase-payables/${car.id}`,
+    ).expect(200);
+    expect(open.body.included_vat).toBe('3193.28');
+    const withoutVat = await enter(car.id, { net: '20000.00' }).expect(422);
+    expect(withoutVat.body.code).toBe('VEHICLE_BILL_VAT_INVALID');
+    const res = await enter(car.id, {
+      net: '16806.72',
+      vat: '3193.28',
+    }).expect(201);
+    expect(res.body.bill).toMatchObject({ difference: '0.00' });
   });
 });

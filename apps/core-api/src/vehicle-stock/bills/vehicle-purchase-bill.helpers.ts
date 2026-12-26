@@ -22,6 +22,7 @@ export const VEHICLE_BILL_ERROR_CODES = {
   AMOUNT_INVALID: 'VEHICLE_BILL_AMOUNT_INVALID',
   DATE_INVALID: 'VEHICLE_BILL_DATE_INVALID',
   DOCUMENT_NOT_PDF: 'VEHICLE_BILL_DOCUMENT_NOT_PDF',
+  VAT_INVALID: 'VEHICLE_BILL_VAT_INVALID',
 } as const;
 
 export function billConflict(
@@ -75,6 +76,31 @@ export function billFigures(price: Decimal, net: number, vat: number) {
     gross,
     difference: gross.minus(price),
   };
+}
+
+/** Refuses a bill VAT that contradicts how the car was bought: only a purchase with shown VAT has any. */
+export function assertBillVat(
+  vat: number,
+  taxBasis: VehiclePurchaseTaxBasis | null,
+): void {
+  if (taxBasis === null) return;
+  if ((taxBasis === VehiclePurchaseTaxBasis.VAT_SHOWN) !== vat > 0) {
+    billInvalid(
+      'VAT_INVALID',
+      'The VAT does not match the tax of the purchase.',
+    );
+  }
+}
+
+/** VAT contained in the received price; prefills the bill form. */
+export function includedVat(
+  price: Decimal,
+  taxBasis: VehiclePurchaseTaxBasis | null,
+  vatRate: Decimal,
+): Decimal {
+  return taxBasis === VehiclePurchaseTaxBasis.VAT_SHOWN
+    ? vatInGross(price, vatRate)
+    : new Decimal(0);
 }
 
 /** What the seller is owed: an accepted bill replaces the price, a complaint leaves it. */
