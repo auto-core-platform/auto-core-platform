@@ -66,7 +66,7 @@ export type KaufvertragSnapshotInput = {
   legalTextVersion?: string | null;
 };
 
-/** The frozen shape of template v1; only rebuilt to recognise an archive made with it. */
+/** The frozen shape of template v1, which v2 extends; v1 archives are served as stored. */
 export type KaufvertragSnapshotV1 = {
   schema_version: 1;
   template_version: typeof KAUFVERTRAG_TEMPLATE_VERSION_V1;
@@ -146,7 +146,7 @@ export function buildKaufvertragSnapshot(
   };
 }
 
-export function buildKaufvertragSnapshotV1(
+function buildKaufvertragSnapshotV1(
   input: KaufvertragSnapshotInput,
 ): KaufvertragSnapshotV1 {
   const { sale, vehicle, warranty } = input;

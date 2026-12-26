@@ -43,7 +43,12 @@ export type FinalizeSale = Prisma.VehicleSaleGetPayload<{
     vehicle: true;
     customer: true;
     financing: true;
-    site: { select: { legal_entity: { select: { country_iso: true } } } };
+    site: {
+      select: {
+        address_city: true;
+        legal_entity: { select: { country_iso: true; address_city: true } };
+      };
+    };
   };
 }>;
 
@@ -70,7 +75,12 @@ export async function findSaleForFinalize(
       vehicle: true,
       customer: true,
       financing: true,
-      site: { select: { legal_entity: { select: { country_iso: true } } } },
+      site: {
+        select: {
+          address_city: true,
+          legal_entity: { select: { country_iso: true, address_city: true } },
+        },
+      },
     },
   });
   if (!sale) {
@@ -109,7 +119,12 @@ export async function findLockedDraftForFinalize(
       vehicle: true,
       customer: true,
       financing: true,
-      site: { select: { legal_entity: { select: { country_iso: true } } } },
+      site: {
+        select: {
+          address_city: true,
+          legal_entity: { select: { country_iso: true, address_city: true } },
+        },
+      },
     },
   });
   if (!lockedSale) {

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { VehicleSaleStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { resolveBrandingSnapshot } from '../../invoices/invoice-snapshot-v2.helpers.js';
 import { buildSellerSnapshot } from '../../invoices/invoice-snapshot-v2.js';
@@ -13,39 +13,26 @@ import {
 } from './kaufvertrag-facts.js';
 import {
   buildKaufvertragSnapshot,
-  buildKaufvertragSnapshotV1,
   hashKaufvertragSnapshot,
-  KAUFVERTRAG_TEMPLATE_VERSION,
   KAUFVERTRAG_TEMPLATE_VERSION_V1,
   toKaufvertragSnapshotBranding,
   type KaufvertragSnapshot,
   type KaufvertragSnapshotBranding,
   type KaufvertragSnapshotBuyer,
   type KaufvertragSnapshotInput,
-  type KaufvertragTemplateVersion,
 } from './kaufvertrag-snapshot.js';
 import {
-  hasContractEntries,
+  KAUFVERTRAG_SALE_INCLUDE,
   loadKaufvertragContract,
+  type LoadedSale,
 } from './kaufvertrag-contract.loader.js';
 import { saleWarrantySeller } from '../vehicle-sale.warranty.js';
 
-const SALE_INCLUDE = {
-  vehicle: true,
-  customer: true,
-  site: { include: { legal_entity: true } },
-  financing: { select: { driver_customer_id: true } },
-} satisfies Prisma.VehicleSaleInclude;
-
-export type LoadedSale = Prisma.VehicleSaleGetPayload<{
-  include: typeof SALE_INCLUDE;
-}>;
+export type { LoadedSale };
 
 export type PreparedKaufvertrag = {
   snapshot: KaufvertragSnapshot;
   snapshotSha256: string;
-  /** v1 only while an archive made before AUT-3587 still stands for these facts. */
-  templateVersion: KaufvertragTemplateVersion;
   /** Not part of the frozen facts: it only tells whether their text can still be edited. */
   saleStatus: LoadedSale['status'];
 };
@@ -113,19 +100,6 @@ function snapshotInput(
   };
 }
 
-/**
- * A contract archived before AUT-3587 keeps its text: it stays valid for an invoiced sale whose
- * facts are unchanged and that has none of the newer contract entries. A draft gets the new text.
- */
-function keptLegacyArchiveSha256(
-  sale: LoadedSale,
-  input: KaufvertragSnapshotInput,
-): string | null {
-  if (sale.status === 'DRAFT' || hasContractEntries(sale)) return null;
-  const sha256 = hashKaufvertragSnapshot(buildKaufvertragSnapshotV1(input));
-  return resolveCachedArchive(sale, sha256) ? sha256 : null;
-}
-
 /** The archive a sale already points to for these exact facts, or null when a new one is needed. */
 export function resolveCachedArchive(
   sale: LoadedSale,
@@ -148,6 +122,20 @@ export function resolveCachedArchive(
   };
 }
 
+/**
+ * The archive of an invoiced sale made with the template before AUT-3587. Such a contract was
+ * signed with that text, so it stays the contract whatever the live records say by now.
+ */
+export function standingLegacyArchive(sale: LoadedSale) {
+  if (sale.status !== VehicleSaleStatus.INVOICED) return null;
+  const sha256 = sale.kaufvertrag_snapshot_sha256;
+  const archive = sha256 ? resolveCachedArchive(sale, sha256) : null;
+  return sha256 &&
+    archive?.key.endsWith(`/${KAUFVERTRAG_TEMPLATE_VERSION_V1}.pdf`)
+    ? { ...archive, snapshotSha256: sha256 }
+    : null;
+}
+
 /** Loads a sale and freezes its Kaufvertrag facts into the snapshot the PDF is rendered from. */
 @Injectable()
 export class KaufvertragPdfSnapshotService {
@@ -168,7 +156,7 @@ export class KaufvertragPdfSnapshotService {
         },
         customer: { is: { tenant_id: tenantId } },
       },
-      include: SALE_INCLUDE,
+      include: KAUFVERTRAG_SALE_INCLUDE,
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${saleId} not found`);
@@ -182,7 +170,7 @@ export class KaufvertragPdfSnapshotService {
   ): Promise<LoadedSale> {
     const sale = await this.prisma.client.vehicleSale.findFirst({
       where: { id: saleId, tenant_id: tenantId },
-      include: SALE_INCLUDE,
+      include: KAUFVERTRAG_SALE_INCLUDE,
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${saleId} not found`);
@@ -258,20 +246,19 @@ export class KaufvertragPdfSnapshotService {
       branding,
       documentLocale,
     });
-    const contract = await loadKaufvertragContract(this.prisma.client, {
-      tenantId,
-      sale,
-      country: seller.country_iso,
+    const { contract, mileage } = await loadKaufvertragContract(
+      this.prisma.client,
+      { tenantId, sale },
+    );
+    const snapshot = buildKaufvertragSnapshot({
+      ...input,
+      vehicle: { ...input.vehicle, mileage },
+      contract,
     });
-    const snapshot = buildKaufvertragSnapshot({ ...input, contract });
-    const legacySha256 = keptLegacyArchiveSha256(sale, input);
 
     return {
       snapshot,
-      snapshotSha256: legacySha256 ?? hashKaufvertragSnapshot(snapshot),
-      templateVersion: legacySha256
-        ? KAUFVERTRAG_TEMPLATE_VERSION_V1
-        : KAUFVERTRAG_TEMPLATE_VERSION,
+      snapshotSha256: hashKaufvertragSnapshot(snapshot),
       saleStatus: sale.status,
     };
   }

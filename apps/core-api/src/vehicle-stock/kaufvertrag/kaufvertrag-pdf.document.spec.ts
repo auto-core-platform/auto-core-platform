@@ -10,6 +10,7 @@ import {
   logoPng,
 } from '../../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
+import { MARGIN_SCHEME_LEGAL_NOTES } from '../../invoices/margin-scheme-legal-notes.js';
 import { buildKaufvertragDocument } from './kaufvertrag-pdf.document.js';
 import { KaufvertragPdfRenderer } from './kaufvertrag-pdf.renderer.js';
 import {
@@ -194,9 +195,13 @@ describe('Kaufvertrag document blocks', () => {
   it('gives the agreed one-year period its own signature (AT)', () => {
     const text = textOf({ warranty: shortened });
 
-    expect(text).toContain('dass die Frist ein Jahr ab Übergabe beträgt, also bis 08.10.2027');
+    expect(text).toContain(
+      'dass die Frist ein Jahr ab Übergabe beträgt, also bis 08.10.2027',
+    );
     expect(text).toContain('mehr als ein Jahr vergangen');
-    expect(text).toContain('Gesonderte Unterschrift Käufer (Verkürzung auf ein Jahr)');
+    expect(text).toContain(
+      'Gesonderte Unterschrift Käufer (Verkürzung auf ein Jahr)',
+    );
     expect(text).not.toContain('(bekannte Mängel)');
   });
 
@@ -261,8 +266,10 @@ describe('Kaufvertrag document blocks', () => {
   });
 
   it('prints the margin scheme note, and net and tax only on a standard sale', () => {
-    expect(textOf()).toContain('Differenzbesteuerung gemäß § 24 UStG 1994');
-    expect(germany()).toContain('Differenzbesteuerung gemäß § 25a UStG');
+    // The wording of the invoice, followed by the sentence on the tax.
+    const notShown = 'Die Umsatzsteuer wird nicht gesondert ausgewiesen.';
+    expect(textOf()).toContain(`${MARGIN_SCHEME_LEGAL_NOTES.AT} ${notShown}`);
+    expect(germany()).toContain(`${MARGIN_SCHEME_LEGAL_NOTES.DE} ${notShown}`);
 
     const standard = textOf({
       contract: {
@@ -283,6 +290,11 @@ describe('Kaufvertrag document blocks', () => {
     expect(text).toContain('1234 / ABC');
     expect(text).not.toContain('Erstzulassung mehr als');
     expect(text).not.toContain('Basisfrist');
+    expect(text).toContain('USt-IdNr.: ATU12345678');
+    expect(text).toContain('Handelsregisternummer: FN 123456a');
+    expect(text).toContain('Registergericht: Handelsgericht Wien');
+    expect(text).not.toContain('Firmenbuch');
+    expect(text).not.toContain('UID:');
   });
 
   it('uses Austrian field names and no HSN / TSN for an Austrian seller', () => {
@@ -292,6 +304,8 @@ describe('Kaufvertrag document blocks', () => {
 
     expect(text).toContain('Pickerl gültig bis 05/2027');
     expect(text).toContain('Es gilt österreichisches Recht');
+    expect(text).toContain('UID: ATU12345678');
+    expect(text).toContain('Firmenbuchnummer: FN 123456a');
     expect(text).not.toContain('HSN');
     expect(text).not.toContain('1234 / ABC');
   });

@@ -4918,6 +4918,8 @@ model VehicleSale {
   payment_method_note                  String?
   payment_terms_note                   String?
   oral_promises                        String?
+  /// AUT-3587: contract facts other records keep changing, frozen at finalize.
+  kaufvertrag_signing_facts            Json?
   kaufvertrag_snapshot                 Json?
   kaufvertrag_snapshot_sha256          String?
   kaufvertrag_archive_bucket           String?

@@ -8,4 +8,5 @@ ALTER TABLE "vehicle_sales"
   ADD COLUMN "handover_items" TEXT,
   ADD COLUMN "payment_method_note" TEXT,
   ADD COLUMN "payment_terms_note" TEXT,
-  ADD COLUMN "oral_promises" TEXT;
+  ADD COLUMN "oral_promises" TEXT,
+  ADD COLUMN "kaufvertrag_signing_facts" JSONB;

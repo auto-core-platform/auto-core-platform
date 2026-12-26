@@ -1,4 +1,9 @@
-import { VehicleDepositStatus, type Prisma } from '@prisma/client';
+import {
+  InvoiceTaxMode,
+  VehicleDepositStatus,
+  VehicleSaleStatus,
+  type Prisma,
+} from '@prisma/client';
 import { privatePartyId } from '../financing/vehicle-sale-financing.rules.js';
 import { computeGewaehrleistung } from '../gewaehrleistung/compute-gewaehrleistung.js';
 import { saleReservationDeposit } from '../vehicle-reservation.js';
@@ -11,29 +16,53 @@ import {
   type KaufvertragCountry,
   type KaufvertragTradeIn,
 } from './kaufvertrag-contract.js';
-import type { LoadedSale } from './kaufvertrag-pdf.snapshot.service.js';
 
 const EXTENSION_RULE_VERSION = 'at-used-vehicle-vgg-2026-10-v2';
 
-/** True when the sale holds an entry only the contract template of AUT-3587 prints. */
-export function hasContractEntries(sale: LoadedSale): boolean {
-  return Boolean(
-    sale.known_defects ||
-    sale.shortening_reason ||
-    sale.warranty_excluded ||
-    sale.eu_warranty_notice_shown ||
-    sale.previous_owner_count != null ||
-    sale.handover_items ||
-    sale.payment_method_note ||
-    sale.payment_terms_note ||
-    sale.oral_promises,
-  );
-}
+/** Everything of a sale the Kaufvertrag is built from. */
+export const KAUFVERTRAG_SALE_INCLUDE = {
+  vehicle: true,
+  customer: true,
+  site: { include: { legal_entity: true } },
+  financing: { select: { driver_customer_id: true } },
+  invoice: { select: { tax_mode: true, total_net: true, total_tax: true } },
+} satisfies Prisma.VehicleSaleInclude;
+
+export type LoadedSale = Prisma.VehicleSaleGetPayload<{
+  include: typeof KAUFVERTRAG_SALE_INCLUDE;
+}>;
+
+/** What the frozen facts are read from; a locked draft at finalize carries no invoice yet. */
+export type KaufvertragSigningSource = Omit<LoadedSale, 'site' | 'invoice'> & {
+  site: {
+    address_city: string | null;
+    legal_entity: { country_iso: string; address_city: string | null } | null;
+  } | null;
+  invoice?: LoadedSale['invoice'];
+};
+
+/**
+ * The contract facts other records keep changing after the sale: a later check-in, plate, sticker
+ * or trade-in revaluation must not rewrite a signed contract. Frozen on the sale at finalize.
+ */
+export type KaufvertragSigningFacts = {
+  mileage: number | null;
+  contract: Pick<
+    KaufvertragContract,
+    | 'plate'
+    | 'pickerl_valid_until'
+    | 'handover_city'
+    | 'vat'
+    | 'trade_in'
+    | 'deposit'
+    | 'amount_due'
+  >;
+};
 
 async function loadTradeIn(
   db: Prisma.TransactionClient,
   tenantId: string,
-  sale: LoadedSale,
+  sale: KaufvertragSigningSource,
 ): Promise<{ facts: KaufvertragTradeIn; value: Prisma.Decimal } | null> {
   const { trade_in_purchase_id: id, site_id: siteId } = sale;
   if (!id || !siteId) return null;
@@ -63,7 +92,7 @@ async function loadTradeIn(
 async function loadDepositDay(
   db: Prisma.TransactionClient,
   tenantId: string,
-  sale: LoadedSale,
+  sale: KaufvertragSigningSource,
 ): Promise<string | null> {
   const deposit = await db.vehicleDeposit.findFirst({
     where: {
@@ -109,43 +138,105 @@ function statutoryEndsOn(sale: LoadedSale): string | null {
   return baseEndsOn?.toISOString().slice(0, 10) ?? null;
 }
 
-/** Reads the trade-in, deposit and sticker of a sale and puts them next to the sale's own entries. */
-export async function loadKaufvertragContract(
+/** The invoice decides the tax treatment once it exists; the vehicle may have changed since. */
+function saleVat(
+  sale: KaufvertragSigningSource,
+  country: KaufvertragCountry,
+): KaufvertragContract['vat'] {
+  const rate = vehicleSaleVatRate(country);
+  const { invoice } = sale;
+  if (!invoice) {
+    return isStandardSale(sale.vehicle, sale.margin_waived)
+      ? splitVat(sale.sale_price, rate)
+      : null;
+  }
+  return invoice.tax_mode === InvoiceTaxMode.STANDARD
+    ? {
+        rate: rate.toString(),
+        net: invoice.total_net.toFixed(2),
+        tax: invoice.total_tax.toFixed(2),
+      }
+    : null;
+}
+
+/** Reads the facts that are frozen at finalize from the records that hold them. */
+async function loadSigningFacts(
   db: Prisma.TransactionClient,
-  input: { tenantId: string; sale: LoadedSale; country: string },
-): Promise<KaufvertragContract> {
-  const { tenantId, sale } = input;
-  const country: KaufvertragCountry = input.country === 'DE' ? 'DE' : 'AT';
+  tenantId: string,
+  sale: KaufvertragSigningSource,
+): Promise<KaufvertragSigningFacts> {
   const deposit = saleReservationDeposit(sale);
   const [tradeIn, depositDay, pickerl] = await Promise.all([
     loadTradeIn(db, tenantId, sale),
     deposit ? loadDepositDay(db, tenantId, sale) : null,
     loadPickerlValidUntil(db, tenantId, sale.vehicle_id),
   ]);
-  const standard = isStandardSale(sale.vehicle, sale.margin_waived);
+  const country = contractCountry(sale.site?.legal_entity?.country_iso);
   return {
-    country,
-    plate: sale.vehicle.plate,
-    previous_owner_count: sale.previous_owner_count,
-    handover_items: sale.handover_items,
-    pickerl_valid_until: pickerl,
-    handover_city: sale.site?.legal_entity.address_city ?? null,
-    vat: standard
-      ? splitVat(sale.sale_price, vehicleSaleVatRate(country))
-      : null,
-    trade_in: tradeIn?.facts ?? null,
-    deposit: deposit
-      ? { amount: deposit.toFixed(2), paid_on: depositDay }
-      : null,
-    amount_due: amountDue(sale.sale_price, [tradeIn?.value, deposit]),
-    payment_method: sale.payment_method_note,
-    payment_terms: sale.payment_terms_note,
-    known_defects: sale.known_defects,
-    shortening_reason: sale.shortening_reason,
-    statutory_ends_on: statutoryEndsOn(sale),
-    improvement_extends:
-      sale.gewaehrleistung_rule_version === EXTENSION_RULE_VERSION,
-    warranty_excluded: sale.warranty_excluded,
-    oral_promises: sale.oral_promises,
+    mileage: sale.vehicle.mileage,
+    contract: {
+      plate: sale.vehicle.plate,
+      pickerl_valid_until: pickerl,
+      handover_city:
+        sale.site?.address_city ??
+        sale.site?.legal_entity?.address_city ??
+        null,
+      vat: saleVat(sale, country),
+      trade_in: tradeIn?.facts ?? null,
+      deposit: deposit
+        ? { amount: deposit.toFixed(2), paid_on: depositDay }
+        : null,
+      amount_due: amountDue(sale.sale_price, [tradeIn?.value, deposit]),
+    },
+  };
+}
+
+function contractCountry(iso: string | undefined): KaufvertragCountry {
+  return iso === 'DE' ? 'DE' : 'AT';
+}
+
+/**
+ * The facts to store on a sale that is being invoiced. `sale` is the locked draft as read before the
+ * stock write cleared the reservation and handed the car to the customer.
+ */
+export function freezeKaufvertragSigningFacts(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  sale: KaufvertragSigningSource,
+): Promise<KaufvertragSigningFacts> {
+  return loadSigningFacts(tx, tenantId, sale);
+}
+
+/** The frozen facts of a sale past DRAFT; null for a draft and for sales invoiced before AUT-3587. */
+function frozenSigningFacts(sale: LoadedSale): KaufvertragSigningFacts | null {
+  if (sale.status === VehicleSaleStatus.DRAFT) return null;
+  return sale.kaufvertrag_signing_facts as KaufvertragSigningFacts | null;
+}
+
+/** The sale's own entries next to the trade-in, deposit and vehicle facts. */
+export async function loadKaufvertragContract(
+  db: Prisma.TransactionClient,
+  input: { tenantId: string; sale: LoadedSale },
+): Promise<{ contract: KaufvertragContract; mileage: number | null }> {
+  const { tenantId, sale } = input;
+  const signing =
+    frozenSigningFacts(sale) ?? (await loadSigningFacts(db, tenantId, sale));
+  return {
+    mileage: signing.mileage,
+    contract: {
+      ...signing.contract,
+      country: contractCountry(sale.site?.legal_entity?.country_iso),
+      previous_owner_count: sale.previous_owner_count,
+      handover_items: sale.handover_items,
+      payment_method: sale.payment_method_note,
+      payment_terms: sale.payment_terms_note,
+      known_defects: sale.known_defects,
+      shortening_reason: sale.shortening_reason,
+      statutory_ends_on: statutoryEndsOn(sale),
+      improvement_extends:
+        sale.gewaehrleistung_rule_version === EXTENSION_RULE_VERSION,
+      warranty_excluded: sale.warranty_excluded,
+      oral_promises: sale.oral_promises,
+    },
   };
 }

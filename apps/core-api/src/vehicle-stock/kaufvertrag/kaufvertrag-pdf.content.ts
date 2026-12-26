@@ -117,6 +117,9 @@ function labelled(
   t: TFunction,
   key:
     | 'uidLine'
+    | 'vatIdLineDe'
+    | 'registrationNumberLineDe'
+    | 'registrationCourtLineDe'
     | 'taxNumberLine'
     | 'companyBookNumberLine'
     | 'companyBookCourtLine'
@@ -131,14 +134,23 @@ export function kaufvertragSellerLines(
   t: TFunction,
 ): string[] {
   const { seller } = snapshot;
+  const german = snapshot.contract.country === 'DE';
   return [
     seller.name,
     [seller.address_street, seller.address_line2].filter(Boolean).join(', '),
     [seller.address_zip, seller.address_city].filter(Boolean).join(' '),
-    labelled(seller.vat_id, t, 'uidLine'),
+    labelled(seller.vat_id, t, german ? 'vatIdLineDe' : 'uidLine'),
     labelled(seller.tax_number, t, 'taxNumberLine'),
-    labelled(seller.registration_number, t, 'companyBookNumberLine'),
-    labelled(seller.registration_court, t, 'companyBookCourtLine'),
+    labelled(
+      seller.registration_number,
+      t,
+      german ? 'registrationNumberLineDe' : 'companyBookNumberLine',
+    ),
+    labelled(
+      seller.registration_court,
+      t,
+      german ? 'registrationCourtLineDe' : 'companyBookCourtLine',
+    ),
     labelled(seller.representatives, t, 'representedByLine'),
   ].filter(Boolean);
 }
@@ -169,7 +181,11 @@ export function kaufvertragBuyerLines(
     buyer.address_street ?? '',
     [buyer.address_zip, buyer.address_city].filter(Boolean).join(' '),
     buyerCountry(snapshot),
-    labelled(buyer.vat_id, t, 'uidLine'),
+    labelled(
+      buyer.vat_id,
+      t,
+      snapshot.contract.country === 'DE' ? 'vatIdLineDe' : 'uidLine',
+    ),
     t(
       snapshot.warranty.regime === 'B2B_PER_CONTRACT'
         ? 'kaufvertrag.buyerBusinessCustomer'

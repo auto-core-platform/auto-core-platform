@@ -1,4 +1,5 @@
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
+import { freezeKaufvertragSigningFacts } from './kaufvertrag/kaufvertrag-contract.loader.js';
 import { ConflictException, Injectable } from '@nestjs/common';
 import {
   AuditLogAction,
@@ -191,6 +192,7 @@ export class VehicleSaleFinalizeService {
       locked,
       preflight,
     );
+    await this.storeSigningFacts(tx, tenantId, locked);
     const dmsSaleContext = await this.closeOutVehicle(
       tx,
       tenantId,
@@ -205,6 +207,19 @@ export class VehicleSaleFinalizeService {
       ),
       dmsSaleContext,
     };
+  }
+
+  /** Freezes what the Kaufvertrag prints from records that keep changing after the sale. */
+  private async storeSigningFacts(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    { sale, persistedSiteId }: LockedSale,
+  ): Promise<void> {
+    const facts = await freezeKaufvertragSigningFacts(tx, tenantId, sale);
+    await tx.vehicleSale.updateMany({
+      where: { id: sale.id, tenant_id: tenantId, site_id: persistedSiteId },
+      data: { kaufvertrag_signing_facts: facts },
+    });
   }
 
   /** Locks the site, re-checks the draft and the vehicle, then flips the sale from DRAFT to INVOICED. */

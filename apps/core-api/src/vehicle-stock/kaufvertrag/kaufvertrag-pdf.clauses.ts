@@ -1,4 +1,5 @@
 /** The numbered clauses of the contract (AUT-3587). The German wording is authoritative. */
+import { resolveMarginSchemeLegalNote } from '../../invoices/margin-scheme-legal-notes.js';
 import type { TypstBlock } from '../../pdf-typst/typst-document.js';
 import type { KaufvertragContract } from './kaufvertrag-contract.js';
 import { formatDeDay, formatDeEuro } from './kaufvertrag-pdf.content.js';
@@ -8,13 +9,8 @@ export type KaufvertragClause = { title: string; blocks: TypstBlock[] };
 
 const BLANK = '____________________';
 
-export const MARGIN_SCHEME_CONTRACT_NOTES: Record<
-  KaufvertragContract['country'],
-  string
-> = {
-  AT: 'Differenzbesteuerung gemäß § 24 UStG 1994 (Gebrauchtgegenstände/Sonderregelung). Die Umsatzsteuer wird nicht gesondert ausgewiesen.',
-  DE: 'Gebrauchtgegenstände/Sonderregelung – Differenzbesteuerung gemäß § 25a UStG. Die Umsatzsteuer wird nicht gesondert ausgewiesen.',
-};
+/** Follows the note the invoice prints too (`resolveMarginSchemeLegalNote`). */
+const VAT_NOT_SHOWN = 'Die Umsatzsteuer wird nicht gesondert ausgewiesen.';
 
 const text = (value: string): TypstBlock => ({ type: 'text', text: value });
 
@@ -68,7 +64,11 @@ function priceClause(snapshot: KaufvertragSnapshot): KaufvertragClause {
       fields(rows),
       ...(contract.vat
         ? []
-        : [text(MARGIN_SCHEME_CONTRACT_NOTES[contract.country])]),
+        : [
+            text(
+              `${resolveMarginSchemeLegalNote(contract.country)} ${VAT_NOT_SHOWN}`,
+            ),
+          ]),
       text(
         `Der Restbetrag ist zahlbar bei Übergabe, außer hier steht etwas anderes: ${contract.payment_terms ?? BLANK}`,
       ),
