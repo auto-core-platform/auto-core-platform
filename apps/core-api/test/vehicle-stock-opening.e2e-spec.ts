@@ -7,14 +7,16 @@ import {
   vin,
   type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
-import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { createMemberBearer } from './tenant-test-utils.js';
 import { closeFinancePeriod } from './accounting-export-test-utils.js';
 
 const DAY_MS = 86_400_000;
-// Counted from the Vienna day, like the import: around midnight the UTC day is still the day before.
+const viennaDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Vienna',
+});
+// The app counts days in Vienna, which is a day ahead of UTC just after midnight.
 const daysAgo = (days: number) =>
-  new Date(Date.parse(viennaToday()) - days * DAY_MS)
+  new Date(Date.parse(viennaDay.format(new Date())) - days * DAY_MS)
     .toISOString()
     .slice(0, 10);
 
