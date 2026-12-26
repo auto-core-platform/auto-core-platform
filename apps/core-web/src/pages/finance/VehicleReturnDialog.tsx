@@ -103,6 +103,9 @@ function ReturnForm({ tradeIn, pending, onSubmit }: FormProps) {
           onSelect={setPicked}
         />
         <DisabledReason id={reasonId} reason={reason} />
+        {choice === 'KEEP' && tradeIn.correctByHand ? (
+          <p className="text-sm text-muted-foreground">{t('creditNotes.detail.vehicleReturn.tradeIn.correctByHand')}</p>
+        ) : null}
       </fieldset>
       <DialogFooter className="gap-2">
         <DialogClose asChild>

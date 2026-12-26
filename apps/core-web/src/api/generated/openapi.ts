@@ -25817,6 +25817,8 @@ export interface components {
             vehicleLabel: string;
             /** @enum {string|null} */
             returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            /** @description Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240) */
+            correctByHand: boolean;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
             bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
         };

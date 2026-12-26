@@ -48,6 +48,7 @@ describe('AUT-4240 trade-in actual value', () => {
       },
       vehiclePurchase: {
         findFirst: jest.fn().mockResolvedValue({
+          id: 'p',
           purchase_price: d(5000),
           trade_in_actual_value: actual === null ? null : d(actual),
         }),
@@ -81,7 +82,7 @@ describe('AUT-4240 trade-in actual value', () => {
       );
       expect(excess.toString()).toBe('0');
       expect(tx.vehiclePurchase.updateMany).toHaveBeenCalledWith({
-        where: { id: 'p', tenant_id: 't', site_id: 's' },
+        where: { id: 'p', tenant_id: 't' },
         data: { trade_in_actual_value: null },
       });
     },
@@ -110,7 +111,8 @@ describe('AUT-4240 trade-in actual value', () => {
         findFirst: jest
           .fn()
           .mockResolvedValueOnce({ createdAt: receivedAt })
-          .mockResolvedValueOnce(sold ? { id: 'sale-row' } : null),
+          .mockResolvedValueOnce(sold ? { id: 'sale-row' } : null)
+          .mockResolvedValueOnce({ createdAt: receivedAt }),
       },
     };
   }

@@ -81991,6 +81991,10 @@
             ],
             "nullable": true
           },
+          "correctByHand": {
+            "type": "boolean",
+            "description": "Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240)"
+          },
           "bankPayment": {
             "description": "Only when the bank was paid: that payment (AUT-4601)",
             "allOf": [
@@ -82002,7 +82006,8 @@
         },
         "required": [
           "vehicleLabel",
-          "returnBlockedCode"
+          "returnBlockedCode",
+          "correctByHand"
         ]
       },
       "VehicleSaleReversalStatusDto": {

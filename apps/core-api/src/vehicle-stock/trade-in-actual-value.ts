@@ -102,45 +102,68 @@ export async function claimTradeInExcess(
   ) {
     return tradeInExcess(tradeIn);
   }
-  if (tradeIn.status === VehiclePurchaseStatus.RECEIVED) {
-    await mergeExcessIntoPurchasePrice(tx, ledger, scope.tenantId, {
-      ...tradeIn,
-      excess: tradeInExcess(tradeIn),
+  if (!(await releaseActualValue(tx, ledger, scope.tenantId, tradeIn))) {
+    throw new ConflictException({
+      code: TRADE_IN_ACTUAL_VALUE_CAR_SOLD,
+      message:
+        'The traded-in car is already sold at its actual value. Invoice under the margin scheme.',
     });
   }
-  await tx.vehiclePurchase.updateMany({
-    where,
-    data: { trade_in_actual_value: null },
-  });
   return none;
 }
 
+type StoredTradeIn = TradeInValues & {
+  id: string;
+  status: VehiclePurchaseStatus;
+  vehicle_id: string | null;
+};
+
 /**
- * The receipt booked the excess apart from the purchase price; without an actual value it is purchase price
- * again. Both rows carry the time of the receipt, so the positive one opens no new stock cycle, and the car's
- * stock cost stays. A car sold meanwhile has its margin VAT frozen on the split, so that is refused.
+ * Makes the agreed amount the whole purchase price again, when no sale price is reduced by the excess. False,
+ * with nothing changed, once the received car was sold: its margin VAT is frozen on the split.
  */
-async function mergeExcessIntoPurchasePrice(
+export async function releaseActualValue(
   tx: Prisma.TransactionClient,
   ledger: Ledger,
   tenantId: string,
-  tradeIn: {
-    id: string;
-    vehicle_id: string | null;
-    excess: Prisma.Decimal;
-  },
-): Promise<void> {
-  const receipt = await tx.vehicleLedgerEntry.findFirst({
+  tradeIn: StoredTradeIn,
+): Promise<boolean> {
+  if (!tradeIn.trade_in_actual_value) return true;
+  if (tradeIn.status === VehiclePurchaseStatus.RECEIVED) {
+    if (await isSoldSinceReceipt(tx, tenantId, tradeIn)) return false;
+    await mergeExcessIntoPurchasePrice(tx, ledger, tenantId, tradeIn);
+  }
+  await tx.vehiclePurchase.updateMany({
+    where: { id: tradeIn.id, tenant_id: tenantId },
+    data: { trade_in_actual_value: null },
+  });
+  return true;
+}
+
+function findReceipt(
+  tx: Pick<Prisma.TransactionClient, 'vehicleLedgerEntry'>,
+  tenantId: string,
+  purchaseId: string,
+) {
+  return tx.vehicleLedgerEntry.findFirst({
     where: {
       tenant_id: tenantId,
-      vehicle_purchase_id: tradeIn.id,
+      vehicle_purchase_id: purchaseId,
       entry_type: VehicleLedgerEntryType.PURCHASE,
       reversal_of_id: null,
     },
     orderBy: { createdAt: 'asc' },
     select: { createdAt: true },
   });
-  if (!receipt || !tradeIn.vehicle_id || tradeIn.excess.isZero()) return;
+}
+
+export async function isSoldSinceReceipt(
+  tx: Pick<Prisma.TransactionClient, 'vehicleLedgerEntry'>,
+  tenantId: string,
+  tradeIn: { id: string; vehicle_id: string | null },
+): Promise<boolean> {
+  const receipt = await findReceipt(tx, tenantId, tradeIn.id);
+  if (!receipt || !tradeIn.vehicle_id) return false;
   const sold = await tx.vehicleLedgerEntry.findFirst({
     where: {
       tenant_id: tenantId,
@@ -151,16 +174,25 @@ async function mergeExcessIntoPurchasePrice(
     },
     select: { id: true },
   });
-  if (sold) {
-    throw new ConflictException({
-      code: TRADE_IN_ACTUAL_VALUE_CAR_SOLD,
-      message:
-        'The traded-in car is already sold at its actual value. Invoice under the margin scheme.',
-    });
-  }
+  return sold !== null;
+}
+
+/**
+ * The receipt booked the excess apart from the purchase price. Both rows carry the time of the receipt, so the
+ * positive one opens no new stock cycle, and the car's stock cost stays.
+ */
+async function mergeExcessIntoPurchasePrice(
+  tx: Prisma.TransactionClient,
+  ledger: Ledger,
+  tenantId: string,
+  tradeIn: StoredTradeIn,
+): Promise<void> {
+  const receipt = await findReceipt(tx, tenantId, tradeIn.id);
+  const excess = tradeInExcess(tradeIn);
+  if (!receipt || !tradeIn.vehicle_id || excess.isZero()) return;
   const rows = [
-    [VehicleLedgerEntryType.PURCHASE, tradeIn.excess],
-    [VehicleLedgerEntryType.ADJUSTMENT, tradeIn.excess.negated()],
+    [VehicleLedgerEntryType.PURCHASE, excess],
+    [VehicleLedgerEntryType.ADJUSTMENT, excess.negated()],
   ] as const;
   for (const [entryType, amount] of rows) {
     await ledger.append(

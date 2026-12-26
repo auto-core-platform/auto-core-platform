@@ -137,6 +137,75 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
     expect(await ledgerTotal(sold.purchaseId, 'ADJUSTMENT')).toBeCloseTo(0, 2);
   });
 
+  /** Sells the traded-in car for 6000 and returns the margin VAT of that invoice. */
+  async function resell(purchaseId: string) {
+    const { vehicle_id } = await purchaseOf(purchaseId);
+    const sale = await request(http())
+      .post('/api/vehicle-sales')
+      .set('Authorization', auth())
+      .send({
+        vehicle_id,
+        customer_id: suite.buyerId,
+        sale_price: 6000,
+      })
+      .expect(201);
+    const finalized = await request(http())
+      .post(`/api/vehicle-sales/${sale.body.id}/finalize`)
+      .set('Authorization', auth())
+      .expect(201);
+    return Number(finalized.body.invoice.total_tax);
+  }
+
+  it.each([
+    ['booked in before the take-back', 'KEEP2', true],
+    ['booked in after the take-back', 'KEEP3', false],
+  ])(
+    'AUT-4240: a kept car %s costs the agreed amount',
+    async (_name, tag, receiveFirst) => {
+      const sold = await soldAndCredited(tag, receiveFirst, 4000);
+      expect((await status(sold.saleId)).tradeIn.correctByHand).toBe(false);
+
+      await takeBack(sold.saleId, { trade_in: 'KEEP' }).expect(201);
+      if (!receiveFirst) {
+        await request(http())
+          .post(`/api/vehicle-purchases/${sold.purchaseId}/receive`)
+          .set('Authorization', auth())
+          .expect(201);
+      }
+
+      expect(
+        (await purchaseOf(sold.purchaseId)).trade_in_actual_value,
+      ).toBeNull();
+      expect(await ledgerTotal(sold.purchaseId, 'PURCHASE')).toBeCloseTo(
+        5000,
+        2,
+      );
+      expect(await ledgerTotal(sold.purchaseId, 'ADJUSTMENT')).toBeCloseTo(
+        0,
+        2,
+      );
+      // (6000 - 5000) / 6 at 20 %.
+      expect(await resell(sold.purchaseId)).toBeCloseTo(166.67, 2);
+    },
+  );
+
+  it('AUT-4240: keeping a car that is already resold leaves its split to correct by hand', async () => {
+    const sold = await soldAndCredited('KEEP4', true, 4000);
+    expect(await resell(sold.purchaseId)).toBeCloseTo(333.33, 2);
+    expect((await status(sold.saleId)).tradeIn.correctByHand).toBe(true);
+
+    await takeBack(sold.saleId, { trade_in: 'KEEP' }).expect(201);
+
+    expect(await ledgerTotal(sold.purchaseId, 'PURCHASE')).toBeCloseTo(4000, 2);
+    const audit = await suite.prisma.auditLog.findFirstOrThrow({
+      where: { entity_type: 'VehicleSale', entity_id: sold.saleId },
+      orderBy: { occurred_at: 'desc' },
+    });
+    expect(audit.after).toMatchObject({
+      trade_in_excess_by_hand: '1000.00',
+    });
+  });
+
   it('returns a booked-in car: purchase cancelled, owner set back, nothing owed for it', async () => {
     const sold = await soldAndCredited('RET01', true);
     const { vehicle_id: tradeInVehicleId } = await purchaseOf(sold.purchaseId);
