@@ -70,6 +70,8 @@ import {
   loadSalePurchaseTax,
 } from './vehicle-sale-tax.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
+import { findSaleLines } from './lines/vehicle-sale-line.store.js';
+import { assertNoExtraLines } from './lines/vehicle-sale-line.guards.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { assertDraftAsConfirmed } from './vehicle-sale.confirmed.js';
 import type { ConfirmedVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
@@ -82,6 +84,7 @@ type LockedSale = {
   >;
   invoiceDate: Date;
   figures: ReturnType<typeof buildFinalizeFigures>;
+  lines: Awaited<ReturnType<typeof findSaleLines>>;
   /** Read before the row lock, whose no-op write bumps the sale's version. */
   draftUpdatedAt: Date;
 };
@@ -267,6 +270,8 @@ export class VehicleSaleFinalizeService {
     );
     assertTaxConfirmed(purchase);
     const standard = isStandardSale(sale.vehicle, sale.margin_waived);
+    const lines = await findSaleLines(tx, tenantId, sale.id);
+    if (!standard) assertNoExtraLines(lines);
     const figures = buildFinalizeFigures(
       sale,
       entries,
@@ -297,6 +302,7 @@ export class VehicleSaleFinalizeService {
       commitmentContext,
       invoiceDate,
       figures,
+      lines,
       draftUpdatedAt: draft.updatedAt,
     };
   }
@@ -339,8 +345,8 @@ export class VehicleSaleFinalizeService {
         dueDate,
         figures,
         salePrice: sale.sale_price,
-        revenueGroup:
-          (await loadDefaultRevenueGroups(tx, tenantId)).vehicle_margin ?? null,
+        groups: await loadDefaultRevenueGroups(tx, tenantId),
+        lines: locked.lines,
       }),
       include: { items: true, customer: true, vehicle: true },
     });

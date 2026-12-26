@@ -194,6 +194,7 @@ export class KaufvertragPdfSnapshotService {
       status: sale.status,
       vin: sale.vehicle.vin,
       seller: sale.site?.legal_entity ?? null,
+      price: sale,
     });
     const warranty = resolveKaufvertragGewaehrleistung({
       contractConcludedAt: sale.contract_concluded_at,

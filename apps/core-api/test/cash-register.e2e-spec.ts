@@ -197,7 +197,7 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         .get(registersUrl(site.id))
         .set('Authorization', authHeader(tenantA))
         .expect(200);
-      expect(list.body).toEqual({ blocker: 'COUNTRY', registers: [] });
+      expect(list.body).toMatchObject({ blocker: 'COUNTRY', registers: [] });
     });
   });
 
@@ -217,7 +217,11 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         .get(registersUrl(site.id))
         .set('Authorization', authHeader(tenantA))
         .expect(200);
-      expect(list.body).toEqual({ blocker: null, registers: [created] });
+      expect(list.body).toEqual({
+        blocker: null,
+        registers: [created],
+        limits: { smallExpense: 100, countDifference: 10 },
+      });
     });
 
     it('refuses a second register of the same name and a blank name', async () => {

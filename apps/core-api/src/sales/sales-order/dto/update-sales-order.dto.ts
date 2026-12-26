@@ -5,7 +5,9 @@ import {
   IsEnum,
   IsISO8601,
   IsOptional,
+  IsString,
   IsUUID,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { SalesOrderStatus } from '@prisma/client';
@@ -34,6 +36,16 @@ export class UpdateSalesOrderDto extends PartialType(
   @Type(() => UpdateSalesOrderItemDto)
   @IsOptional()
   items?: UpdateSalesOrderItemDto[];
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged.',
+  })
+  @IsString()
+  @MaxLength(500)
+  @IsOptional()
+  creditLimitReason?: string;
 
   @ApiPropertyOptional({ enum: SalesOrderStatus, enumName: 'SalesOrderStatus' })
   @IsEnum(SalesOrderStatus)

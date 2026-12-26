@@ -212,11 +212,11 @@ export function useAdvanceSalesOrderStatus() {
 
     return useMutation({
         mutationKey: ADVANCE_STATUS_MUTATION_KEY,
-        mutationFn: async ({ orderId, status }: { orderId: string; status: SalesOrder['status'] }) => {
+        mutationFn: async ({ orderId, status, creditLimitReason }: { orderId: string; status: SalesOrder['status']; creditLimitReason?: string }) => {
             const response = await fetchWithAuth(`/api/sales-orders/${orderId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status }),
+                body: JSON.stringify({ status, creditLimitReason }),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to change sales order status')
             return orderId
@@ -229,19 +229,27 @@ export function useAdvanceSalesOrderStatus() {
     })
 }
 
+export type CreateInvoiceFromOrderRequest = string | { orderId: string; creditLimitReason: string }
+
 export function useCreateInvoiceFromOrder() {
     const queryClient = useQueryClient()
     
     return useMutation({
         mutationKey: [...invoiceKeys.all, 'create-from-order'],
-        mutationFn: async (id: string) => {
-            const response = await fetchWithAuth(`/api/sales-orders/${id}/create-invoice`, {
+        // AUT-4520: the object form repeats a create that was refused above the credit limit, with the reason.
+        mutationFn: async (request: CreateInvoiceFromOrderRequest) => {
+            const { orderId, creditLimitReason } = typeof request === 'string' ? { orderId: request, creditLimitReason: undefined } : request
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/create-invoice`, {
                 method: 'POST',
+                ...(creditLimitReason
+                    ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ creditLimitReason }) }
+                    : {}),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to create invoice from order')
             return response.json() as Promise<Invoice>
         },
-        onSuccess: (_invoice, orderId) => {
+        onSuccess: (_invoice, request) => {
+            const orderId = typeof request === 'string' ? request : request.orderId
             queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
             refreshCounterParts(queryClient)
             // Not awaited: the invoice confirmation must not wait for the extra status read.

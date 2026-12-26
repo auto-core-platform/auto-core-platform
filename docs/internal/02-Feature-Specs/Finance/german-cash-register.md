@@ -48,6 +48,29 @@ ACP is the cash register of a German site. Cash and card payments are recorded i
 
 Before the first cutover of a real site where ACP is the register, these slices are finished: in Germany 1 to 7; in Austria 1, the shared part of 3, 4, 5 and 7, together with AT 1 to AT 3.
 
+## Who May Do What
+
+Applies to Austria too (AUT-4575). The columns are the tenant roles; "Sales" also holds service and parts.
+
+| Action | Owner, admin | Accounting | Sales, service, parts |
+| -- | -- | -- | -- |
+| Take a payment, print the receipt again | yes | yes | yes |
+| Small expense, other money in | yes | yes | up to the limit |
+| Bank deposit, change money, transfer | yes | yes | yes |
+| Pay out a customer credit | yes | yes | no |
+| Correct a payment | yes | yes | only the own one, on the same day, before the closing |
+| Count and close the day | yes | yes | yes; a difference above the limit needs a second person from the first two columns |
+| Private movement | yes | no | no |
+| Set up a register, change limits | yes | no | no |
+
+- Each register has a list of users who may use it. Empty means: all users of the site with the right role. A list that is not empty applies to every role, also to owners. A listed user who loses eligibility (deactivated, other role, no longer at the site) stays on the list, marked as such, until removed; emptying the list needs an explicit confirmation.
+- Limits per company (legal entity): small expense (default 100.00) and count difference (default 10.00). Exactly the limit needs no second person.
+- Above a limit ACP does not only refuse: another allowed person confirms in their own session. Both names are stored. Nobody confirms their own request.
+- Every action is its own operation in the permission table. Technicians, the demo user and agents have none of them.
+- "Same day" is the calendar day in the time zone of the register's country.
+
+Each action asks `POST /sites/{siteId}/cash-registers/{registerId}/clearances/{action}` or the service behind it. The answer is "allowed", a refusal, or an `approvalId` that waits in `.../approvals` for the second person (newest first, 50 per page, `cursor`). The slices that book money (3 to 5) call this before they book; they must also bind the confirmed approval to their movement or closing and use it only once.
+
 ## Slice 1: Mode and Data Model
 
 - `RksvMode` gets the value `REQUIRED_ACP_TSE`. Germany only; `REQUIRED_ACP_RKSV` is Austria only. A wrong pair is refused when saving: `422 FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY`.

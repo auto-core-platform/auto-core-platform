@@ -829,6 +829,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "null"
         ]
       },
+      "payment_mode": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "IMMEDIATE",
+              "ON_ACCOUNT"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "credit_limit": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "default_bill_to_customer_id": {
         "anyOf": [
           {
@@ -3192,6 +3217,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "null"
                 ]
               },
+              "payment_mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "IMMEDIATE",
+                      "ON_ACCOUNT"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "credit_limit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "default_bill_to_customer_id": {
                 "anyOf": [
                   {
@@ -3437,6 +3487,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "payment_mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "IMMEDIATE",
+                      "ON_ACCOUNT"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "credit_limit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "default_bill_to_customer_id": {
@@ -9319,6 +9394,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "null"
               ]
             },
+            "payment_mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "IMMEDIATE",
+                    "ON_ACCOUNT"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "credit_limit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "default_bill_to_customer_id": {
               "anyOf": [
                 {
@@ -11269,6 +11369,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "type": [
           "string",
           "null"
+        ]
+      },
+      "payment_mode": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "IMMEDIATE",
+              "ON_ACCOUNT"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "credit_limit": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "default_bill_to_customer_id": {
@@ -13890,6 +14015,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "null"
                 ]
               },
+              "payment_mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "IMMEDIATE",
+                      "ON_ACCOUNT"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "credit_limit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "default_bill_to_customer_id": {
                 "anyOf": [
                   {
@@ -14135,6 +14285,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "payment_mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "IMMEDIATE",
+                      "ON_ACCOUNT"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "credit_limit": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "default_bill_to_customer_id": {
@@ -21172,6 +21347,31 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "payment_mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "IMMEDIATE",
+                    "ON_ACCOUNT"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "credit_limit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "default_bill_to_customer_id": {

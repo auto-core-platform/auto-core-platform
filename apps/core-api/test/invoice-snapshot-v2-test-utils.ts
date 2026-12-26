@@ -119,6 +119,25 @@ export async function seedInvoiceReadyCustomer(
       address_city: 'Wien',
       address_country: 'AT',
       type: 'PRIVATE',
+      // AUT-4520: a new company's customers pay "sofort"; these specs test payment terms in days.
+      payment_mode: 'ON_ACCOUNT',
     },
   });
+}
+
+/** The lines of a stored draft as `PATCH /api/sales/invoices/:id` takes them. */
+export function draftItemPayload(
+  items: ReadonlyArray<{
+    description: string;
+    quantity: unknown;
+    unit_price: unknown;
+    tax_rate: unknown;
+  }>,
+) {
+  return items.map((item) => ({
+    description: item.description,
+    quantity: Number(item.quantity),
+    unitPrice: Number(item.unit_price),
+    taxRate: Number(item.tax_rate),
+  }));
 }
