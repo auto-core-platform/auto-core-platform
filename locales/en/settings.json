@@ -227,7 +227,10 @@
         "labor": "Labor",
         "fee": "Ancillary service",
         "vehicleMargin": "Vehicle sale (margin)",
-        "manual": "Manual lines"
+        "manual": "Manual lines",
+        "vehicleStandard": "Vehicle sale (standard)",
+        "accessory": "Vehicle sale accessories",
+        "transfer": "Vehicle transfer"
       }
     },
     "estimateOverrun": {
@@ -263,6 +266,11 @@
       "failed": "Unlock failed",
       "needReason": "Enter a reason.",
       "needDate": "Pick a new date before the lock date."
+    },
+    "customerPayment": {
+      "title": "Payment of new customers",
+      "label": "New customers pay",
+      "info": "Existing customers stay as they are."
     }
   },
   "revenueGroups": {

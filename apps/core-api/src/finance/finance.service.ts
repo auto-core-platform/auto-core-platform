@@ -502,6 +502,21 @@ export class FinanceService {
 
   /** Tenant-wide settings with number series and lock date of one legal entity (AUT-1651). */
   async getSettings(legalEntityId?: string) {
+    return this.withCustomerPaymentDefault(
+      await this.readSettings(legalEntityId),
+    );
+  }
+
+  /** AUT-4520: the setting lives on the tenant (companies from before keep "on account"). */
+  private async withCustomerPaymentDefault<T extends object>(settings: T) {
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({
+      where: { id: await this.tenantContext.getTenantId() },
+      select: { default_customer_payment_mode: true },
+    });
+    return { ...settings, ...tenant };
+  }
+
+  private async readSettings(legalEntityId?: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const tenantSettings = await this.ensureTenantSettings(tenantId);
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
@@ -541,6 +556,21 @@ export class FinanceService {
 
   async updateSettings(data: UpdateFinanceSettingsDto, legalEntityId?: string) {
     assertTenantAdmin(this.tenantContext);
+    const { default_customer_payment_mode, ...settings } = data;
+    const saved = await this.writeSettings(settings, legalEntityId);
+    if (default_customer_payment_mode) {
+      await this.prisma.tenant.update({
+        where: { id: await this.tenantContext.getTenantId() },
+        data: { default_customer_payment_mode },
+      });
+    }
+    return this.withCustomerPaymentDefault(saved);
+  }
+
+  private async writeSettings(
+    data: Omit<UpdateFinanceSettingsDto, 'default_customer_payment_mode'>,
+    legalEntityId?: string,
+  ) {
     if (OWNER_ONLY_SETTINGS.some((key) => data[key] !== undefined)) {
       assertTenantOwner(this.tenantContext);
     }
@@ -564,6 +594,9 @@ export class FinanceService {
       labor: tenantWide.default_revenue_group_labor_id,
       fee: tenantWide.default_revenue_group_fee_id,
       vehicle_margin: tenantWide.default_revenue_group_vehicle_margin_id,
+      vehicle_standard: tenantWide.default_revenue_group_vehicle_standard_id,
+      accessory: tenantWide.default_revenue_group_accessory_id,
+      transfer: tenantWide.default_revenue_group_transfer_id,
       manual: tenantWide.default_revenue_group_manual_id,
     });
     const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;

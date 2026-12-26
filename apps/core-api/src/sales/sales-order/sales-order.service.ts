@@ -68,6 +68,8 @@ import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
 import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
+import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
+import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
 import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 
 /** Optional on purpose: an idempotent replay returns the stored order without it. */
@@ -501,6 +503,11 @@ export class SalesOrderService {
     const lockOrderSites =
       isRetargeting || statusChanging ? lockSitesAndAssertActive : lockSites;
 
+    const actorUserId = await this.findCreditOverrideActor(
+      tenantId,
+      updateDto.creditLimitReason,
+    );
+
     return this.prisma.$transaction(async (tx) => {
       // Sites before the order row, the order invoice finalization takes them in. Every edit takes
       // the site lock: it writes the order row more than once, and each later write re-checks the
@@ -563,6 +570,18 @@ export class SalesOrderService {
         throw new NotFoundException('Sales order not found');
       }
 
+      if (statusChanging) {
+        await assertSalesOrderCreditAcknowledged({
+          tx,
+          tenantId,
+          salesOrderId: id,
+          nextStatus,
+          reason: updateDto.creditLimitReason,
+          actorUserId,
+          auditService: this.auditService,
+        });
+      }
+
       return {
         ...sortItemsByRequest(refreshed, replacement?.items),
         price_changed: repriced?.priceChanged ?? false,
@@ -570,7 +589,18 @@ export class SalesOrderService {
     });
   }
 
-  async createInvoiceFromOrder(orderId: string) {
+  /** Only an override of the credit limit is logged with its actor (AUT-4520). */
+  private async findCreditOverrideActor(tenantId: string, reason?: string) {
+    return reason
+      ? findActorUserId({
+          prisma: this.prisma,
+          tenantContext: this.tenantContext,
+          tenantId,
+        })
+      : null;
+  }
+
+  async createInvoiceFromOrder(orderId: string, creditLimitReason?: string) {
     const tenantId = await this.tenantContext.getTenantId();
     // Validate transaction date against lock period
     await this.financeService.validateTransactionDate(new Date());
@@ -597,12 +627,26 @@ export class SalesOrderService {
       order.site_id,
       'Sales order site ownership is required',
     );
+    const actorUserId = await this.findCreditOverrideActor(
+      tenantId,
+      creditLimitReason,
+    );
     try {
       return await this.prisma.$transaction((tx) =>
         createDraftInvoiceFromOrder(tx, {
           tenantId,
           siteId,
           orderId: order.id,
+          assertCreditLimit: () =>
+            assertSalesOrderCreditAcknowledged({
+              tx,
+              tenantId,
+              salesOrderId: order.id,
+              nextStatus: SalesOrderStatus.COMPLETED,
+              reason: creditLimitReason,
+              actorUserId,
+              auditService: this.auditService,
+            }),
         }),
       );
     } catch (error) {

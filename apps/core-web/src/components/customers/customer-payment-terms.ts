@@ -22,3 +22,14 @@ export function toPaymentTermsText(value: string | null | undefined, isEdit: boo
   const text = value?.trim() ?? ''
   return text || (isEdit ? null : undefined)
 }
+
+/** Form value of the credit limit: blank is no limit; comma and point both separate the cents. */
+export function toCreditLimit(value: unknown, isEdit: boolean): number | null | undefined {
+  if (value === null || value === undefined || value === '') return isEdit ? null : undefined
+  return Number(String(value).replace(',', '.'))
+}
+
+export function isValidCreditLimit(value: unknown): boolean {
+  if (value === null || value === undefined || value === '') return true
+  return /^\d{1,10}([.,]\d{1,2})?$/.test(String(value).trim())
+}
