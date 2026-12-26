@@ -18107,6 +18107,142 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/car-away": {
+      "get": {
+        "operationId": "WorkshopCarAwayController_getState",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopCarAwayController_takeAway",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeCarAwayDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "delete": {
+        "operationId": "WorkshopCarAwayController_undo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayUndoDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/car-away/arrival": {
+      "post": {
+        "operationId": "WorkshopCarAwayController_recordArrival",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarArrivalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAwayStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/reschedule-notice": {
       "post": {
         "operationId": "WorkshopOrderRescheduleNoticeController_record",
@@ -65638,6 +65774,10 @@
             "type": "boolean",
             "description": "True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise."
           },
+          "carWithCustomer": {
+            "type": "boolean",
+            "description": "True while the customer has the car although the order stays open (AUT-4621); absent otherwise."
+          },
           "reportedIssue": {
             "type": "string",
             "description": "Reason for the visit as reported on the order; absent when empty."
@@ -65749,6 +65889,10 @@
                 "$ref": "#/components/schemas/PlannerVehicleDto"
               }
             ]
+          },
+          "carWithCustomer": {
+            "type": "boolean",
+            "description": "True while the customer has the car although the order stays open (AUT-4621); absent otherwise."
           }
         },
         "required": [
@@ -68021,6 +68165,10 @@
             "type": "string",
             "nullable": true
           },
+          "carWithCustomer": {
+            "type": "boolean",
+            "description": "The customer has the car; the order is not on the yard (AUT-4621)."
+          },
           "pickupPromisedAt": {
             "format": "date-time",
             "type": "string",
@@ -68326,7 +68474,9 @@
               "NO_TASKS",
               "WORK_RUNNING",
               "WAITING_FOR_ARRIVAL",
-              "WAITING_TO_START"
+              "WAITING_TO_START",
+              "CAR_WITH_CUSTOMER",
+              "CALL_CUSTOMER"
             ]
           },
           "since": {
@@ -69216,6 +69366,12 @@
             "type": "string",
             "nullable": true,
             "description": "When the vehicle was handed to the customer; null = not handed over (AUT-2650)."
+          },
+          "car_with_customer_since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the customer has the car (AUT-4621)."
           },
           "vehicle_handed_over_by": {
             "type": "string",
@@ -73329,6 +73485,215 @@
           "orderId",
           "vehicleHandedOverAt",
           "vehicleHandedOverBy"
+        ]
+      },
+      "CarAwayVisitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "plannedStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "plannedEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "leftAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "leftOdometer": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PART_MISSING",
+              "CUSTOMER_NEEDS_CAR",
+              "AWAITING_APPROVAL",
+              "OTHER"
+            ]
+          },
+          "reasonNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "takenBy": {
+            "type": "string"
+          },
+          "drivable": {
+            "type": "boolean"
+          },
+          "safetyNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "managerReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "loanerReturns": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "returnedOdometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "odometerLowerReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "newDamageNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "plannedStartAt",
+          "plannedEndAt",
+          "bayName",
+          "mechanicName",
+          "leftAt",
+          "leftOdometer",
+          "reason",
+          "reasonNote",
+          "takenBy",
+          "drivable",
+          "safetyNote",
+          "managerReason",
+          "loanerReturns",
+          "returnedAt",
+          "returnedOdometer",
+          "odometerLowerReason",
+          "newDamageNote"
+        ]
+      },
+      "CarAwayStateDto": {
+        "type": "object",
+        "properties": {
+          "carWithCustomerSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "loanerOut": {
+            "type": "boolean",
+            "description": "A loaner car of this order is out right now."
+          },
+          "callCustomer": {
+            "type": "boolean",
+            "description": "No next visit is planned and no part is missing: call the customer."
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarAwayVisitDto"
+            }
+          }
+        },
+        "required": [
+          "carWithCustomerSince",
+          "loanerOut",
+          "callCustomer",
+          "visits"
+        ]
+      },
+      "TakeCarAwayDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PART_MISSING",
+              "CUSTOMER_NEEDS_CAR",
+              "AWAITING_APPROVAL",
+              "OTHER"
+            ]
+          },
+          "reasonNote": {
+            "type": "string",
+            "description": "Required for reason OTHER."
+          },
+          "odometer": {
+            "type": "number",
+            "minimum": 0
+          },
+          "takenBy": {
+            "type": "string",
+            "description": "Who takes the car."
+          },
+          "drivable": {
+            "type": "boolean",
+            "description": "The signed-in workshop person confirms the car may (true) or must not (false) be driven."
+          },
+          "safetyNote": {
+            "type": "string"
+          },
+          "managerReason": {
+            "type": "string",
+            "description": "Required when drivable is false; only a workshop manager, owner or admin may give it."
+          },
+          "loanerReturns": {
+            "type": "boolean",
+            "description": "Whether the loaner car comes back now; asked while one is out."
+          }
+        },
+        "required": [
+          "reason",
+          "odometer",
+          "takenBy",
+          "drivable"
+        ]
+      },
+      "CarArrivalDto": {
+        "type": "object",
+        "properties": {
+          "odometer": {
+            "type": "number",
+            "minimum": 0
+          },
+          "odometerLowerReason": {
+            "type": "string",
+            "description": "Required when the reading is below the one at departure."
+          },
+          "newDamageNote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "odometer"
+        ]
+      },
+      "CarAwayUndoDto": {
+        "type": "object",
+        "properties": {
+          "bayRestored": {
+            "type": "boolean",
+            "description": "False when the previous bay was taken in the meantime."
+          }
+        },
+        "required": [
+          "bayRestored"
         ]
       },
       "RecordRescheduleNoticeDto": {

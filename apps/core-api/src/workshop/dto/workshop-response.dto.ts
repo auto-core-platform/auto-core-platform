@@ -167,6 +167,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   vehicle_handed_over_at?: string | Date | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description: 'Set while the customer has the car (AUT-4621).',
+  })
+  car_with_customer_since?: string | Date | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   vehicle_handed_over_by?: string | null;
 

@@ -286,6 +286,8 @@ function buildWaitingWhere(scope: {
         },
       },
       buildEstimateStatesWhere(scope, ['PENDING']),
+      // AUT-4621: the customer has the car and no next visit is planned.
+      { car_with_customer_since: { not: null }, scheduled_start_at: null },
     ],
   };
 }

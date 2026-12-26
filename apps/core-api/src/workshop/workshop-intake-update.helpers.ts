@@ -96,6 +96,7 @@ export interface ExecuteRescheduleOrderParams {
     scheduled_start_at: Date | null;
     scheduled_end_at: Date | null;
     status: WorkshopOrderStatus;
+    car_with_customer_since?: Date | null;
   } & Pick<
     RescheduleNoticeSubject,
     'purpose' | 'customer_id' | 'reschedule_notice_from_start_at'
@@ -176,6 +177,7 @@ export async function executeRescheduleOrder(
         scheduled_start_at: existing.scheduled_start_at,
         scheduled_end_at: existing.scheduled_end_at,
         status: existing.status,
+        car_with_customer_since: existing.car_with_customer_since,
       },
       dto,
       tx,

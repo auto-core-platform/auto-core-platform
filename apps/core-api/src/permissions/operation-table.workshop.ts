@@ -524,6 +524,31 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  // AUT-4621: the customer takes the car along while the order stays open.
+  'WorkshopCarAwayController.getState': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCarAwayController.takeAway': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCarAwayController.recordArrival': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCarAwayController.undo': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderRescheduleNoticeController.record': op(
     'workshop.order.update',
     BACK_OFFICE,

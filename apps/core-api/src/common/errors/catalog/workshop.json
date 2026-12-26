@@ -541,6 +541,46 @@
     "de": "Inzwischen geändert. Beide Fassungen prüfen.",
     "public": true
   },
+  "WORKSHOP_CAR_ARRIVAL_ODOMETER_LOWER": {
+    "en": "The mileage is lower than when the car left. Give a reason.",
+    "de": "Der Kilometerstand ist niedriger als bei der Abfahrt. Bitte begründen.",
+    "public": true
+  },
+  "WORKSHOP_CAR_AWAY_ALREADY": {
+    "en": "The customer already has the car.",
+    "de": "Der Kunde hat das Auto bereits.",
+    "public": true
+  },
+  "WORKSHOP_CAR_AWAY_LOANER_ANSWER_REQUIRED": {
+    "en": "Say whether the loaner car comes back.",
+    "de": "Bitte angeben, ob der Leihwagen zurückkommt.",
+    "public": true
+  },
+  "WORKSHOP_CAR_AWAY_MANAGER_REQUIRED": {
+    "en": "Only the workshop manager may release a car that must not be driven.",
+    "de": "Nur die Werkstattleitung darf ein Auto freigeben, das nicht gefahren werden darf.",
+    "public": true
+  },
+  "WORKSHOP_CAR_AWAY_NOT_IN_PROGRESS": {
+    "en": "Only an order in work can be left with the customer.",
+    "de": "Nur bei einem Auftrag in Bearbeitung kann der Kunde das Auto mitnehmen.",
+    "public": true
+  },
+  "WORKSHOP_CAR_AWAY_TIME_RUNNING": {
+    "en": "Stop the running time entries first.",
+    "de": "Bitte zuerst die laufende Zeiterfassung beenden.",
+    "public": true
+  },
+  "WORKSHOP_CAR_NOT_AWAY": {
+    "en": "The car is not with the customer.",
+    "de": "Das Auto ist nicht beim Kunden.",
+    "public": true
+  },
+  "WORKSHOP_CAR_WITH_CUSTOMER": {
+    "en": "The car is with the customer. Record its arrival before completing the order.",
+    "de": "Das Auto ist beim Kunden. Bitte vor dem Abschließen die Ankunft erfassen.",
+    "public": true
+  },
   "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
     "en": "The vehicle can only be handed over on a completed or invoiced order.",
     "de": "Das Fahrzeug kann nur bei einem abgeschlossenen oder verrechneten Auftrag übergeben werden.",

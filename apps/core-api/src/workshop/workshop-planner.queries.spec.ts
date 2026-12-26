@@ -21,6 +21,7 @@ describe('workshop-planner.queries', () => {
       const now = new Date('2026-12-09T07:50:00.000Z');
       expect(plannerOrderFilter(range, undefined, now).OR?.[0]).toEqual({
         scheduled_end_at: { lte: now },
+        car_with_customer_since: null,
         status: {
           in: [WorkshopOrderStatus.INTAKE, WorkshopOrderStatus.IN_PROGRESS],
         },
@@ -54,6 +55,7 @@ describe('workshop-planner.queries', () => {
           {
             scheduled_start_at: null,
             scheduled_end_at: null,
+            car_with_customer_since: null,
             status: {
               in: [WorkshopOrderStatus.INTAKE, WorkshopOrderStatus.IN_PROGRESS],
             },

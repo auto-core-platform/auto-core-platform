@@ -16,6 +16,7 @@ import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estim
 import { assertTaskPartsComplete } from '../parts-requisition/task-parts-conflict.js';
 import { lockOrderForTaskCompletion } from '../workshop/workshop-order-completion-lock.js';
 import { assertPickerlChecklistComplete } from '../workshop/workshop-inspection-completion.gate.js';
+import { assertCarNotWithCustomer } from '../workshop/workshop-car-away.guard.js';
 
 export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
 
@@ -352,9 +353,14 @@ export async function completeLaborAndTask(
         id: orderId,
         tenant_id: tenantId,
         status: WorkshopOrderStatus.IN_PROGRESS,
+        car_with_customer_since: null,
       },
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
+    if (completed.count === 0) {
+      // AUT-4621: with the car away the whole task completion is refused.
+      await assertCarNotWithCustomer(tx, tenantId, orderId);
+    }
     if (completed.count > 0) {
       await appendWorkshopOrderStatusChangedIfSited(tx, domainEventStore, {
         tenantId,
