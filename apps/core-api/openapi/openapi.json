@@ -10725,6 +10725,65 @@
         ]
       }
     },
+    "/api/finance/dunning/notices/{id}/pdf": {
+      "post": {
+        "operationId": "DunningNoticePdfController_generate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticePdfDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      },
+      "get": {
+        "operationId": "DunningNoticePdfController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -16719,6 +16778,31 @@
         ]
       }
     },
+    "/api/workshop/deduction-accounts": {
+      "get": {
+        "operationId": "WorkshopController_listDeductionAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopDeductionAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Revenue accounts for a deduction line on a workshop order",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks": {
       "post": {
         "operationId": "WorkshopController_createTask",
@@ -16948,6 +17032,120 @@
           }
         },
         "summary": "Cancel an open free-text part request",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines": {
+      "post": {
+        "operationId": "WorkshopController_addCoreLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopCoreLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a core charge, battery deposit or core value line to a part",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-value": {
+      "patch": {
+        "operationId": "WorkshopController_setCoreValue",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopCoreValueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "DE: actual core value of an exchange part line",
         "tags": [
           "Workshop"
         ]
@@ -43502,6 +43700,369 @@
         ]
       }
     },
+    "/api/sites/{siteId}/register-payments/options": {
+      "get": {
+        "operationId": "RegisterPaymentController_options",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Registers and open invoices of the customer",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments": {
+      "get": {
+        "operationId": "RegisterPaymentController_list",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Register entries of an invoice",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/registers/{registerId}": {
+      "post": {
+        "operationId": "RegisterPaymentController_open",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenRegisterPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentOpenedDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start a payment (TSE recording starts)",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/pay": {
+      "post": {
+        "operationId": "RegisterPaymentController_pay",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayRegisterPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Money taken: book and sign",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/cancel": {
+      "post": {
+        "operationId": "RegisterPaymentController_cancel",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Dialog closed without payment",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/correct": {
+      "post": {
+        "operationId": "RegisterPaymentController_correct",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectRegisterPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct a payment by a counter entry",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/print": {
+      "post": {
+        "operationId": "RegisterPaymentController_print",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintRegisterReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Receipt PDF; printed again it says \"Kopie\"",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/offer": {
+      "post": {
+        "operationId": "RegisterPaymentController_offer",
+        "parameters": [
+          {
+            "name": "movementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferRegisterReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPaymentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Electronic receipt, not taken, printer broken",
+        "tags": [
+          "register-payments"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -48361,6 +48922,16 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean"
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -48389,6 +48960,18 @@
           },
           "retail_price": {
             "type": "number"
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "Exchange part (Austauschteil): a core charge line is proposed."
+          },
+          "core_charge_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net core charge (Pfand) per unit; null clears it."
+          },
+          "is_starter_battery": {
+            "type": "boolean"
           },
           "unit": {
             "type": "string",
@@ -48968,6 +49551,18 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
@@ -49258,6 +49853,16 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean"
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -49335,6 +49940,18 @@
           "revenue_group_id": {
             "type": "number",
             "nullable": true
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
           },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
@@ -49439,6 +50056,18 @@
       "CreateInventoryItemDto": {
         "type": "object",
         "properties": {
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "Exchange part (Austauschteil): a core charge line is proposed."
+          },
+          "core_charge_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net core charge (Pfand) per unit; null clears it."
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "unit": {
             "type": "string",
             "enum": [
@@ -54171,6 +54800,9 @@
             "type": "string",
             "nullable": true
           },
+          "at_core_value_taxation": {
+            "type": "boolean"
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -54223,6 +54855,7 @@
           "country_iso",
           "is_active",
           "payment_terms_days",
+          "at_core_value_taxation",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -54944,6 +55577,10 @@
             "minimum": 12,
             "maximum": 36,
             "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
+          "atCoreValueTaxation": {
+            "type": "boolean",
+            "description": "AT only: allow the manual taxable \"Wert Altteil (Tausch)\" line. Default off."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -57040,6 +57677,9 @@
             "type": "boolean"
           },
           "is_warranty_payer": {
+            "type": "boolean"
+          },
+          "vat_flat_rate_farmer": {
             "type": "boolean"
           },
           "requires_order_number": {
@@ -60347,6 +60987,10 @@
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean",
+            "description": "DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser)."
+          },
           "is_warranty_payer": {
             "type": "boolean",
             "description": "AUT-4587: offered first as payer of warranty and goodwill work."
@@ -61011,6 +61655,9 @@
           "is_warranty_payer": {
             "type": "boolean"
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -61175,6 +61822,10 @@
           "show_parts_discount": {
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
+          },
+          "vat_flat_rate_farmer": {
+            "type": "boolean",
+            "description": "DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser)."
           },
           "is_warranty_payer": {
             "type": "boolean",
@@ -61909,6 +62560,10 @@
           "show_as_column": {
             "type": "boolean"
           },
+          "reserved_key": {
+            "type": "boolean",
+            "description": "The key is reserved by the system: values are no longer saved, create a replacement field."
+          },
           "sort_order": {
             "type": "number"
           },
@@ -61933,6 +62588,7 @@
           "archived",
           "searchable",
           "show_as_column",
+          "reserved_key",
           "sort_order",
           "createdAt",
           "updatedAt"
@@ -64044,6 +64700,35 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "DunningNoticePdfDto": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "generatedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "noticeId",
+          "status",
+          "sha256",
+          "generatedAt"
         ]
       },
       "ReceivableBucket": {
@@ -72159,6 +72844,9 @@
           "is_warranty_payer": {
             "type": "boolean"
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -73326,11 +74014,45 @@
           "year"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "WorkshopTaskLineItemResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string"
+          },
+          "line_kind": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "PART_EXCHANGE",
+              "CORE_CHARGE",
+              "CORE_REFUND",
+              "BATTERY_DEPOSIT",
+              "ALTTEIL_VAT",
+              "CORE_VALUE_AT"
+            ],
+            "nullable": true,
+            "description": "AUT-644: core, deposit and exchange-part lines."
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true
           },
           "type": {
             "type": "string",
@@ -73515,9 +74237,35 @@
             "type": "boolean",
             "description": "ACP added this standard fee line and nobody changed it since."
           },
+          "lineKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linkedLineId": {
+            "type": "string"
+          },
+          "starterBattery": {
+            "type": "boolean",
+            "description": "AUT-644: the article is a starter battery."
+          },
+          "coreValueNet": {
+            "type": "number",
+            "description": "AUT-644: actual core value entered for the line (DE)."
+          },
           "standardFeeId": {
             "type": "string",
             "description": "Standard fee behind a fee line."
+          },
+          "deductionReason": {
+            "type": "string",
+            "description": "Reason of a deduction line (negative price)."
+          },
+          "revenueAccountName": {
+            "type": "string",
+            "description": "Revenue account (group name) of a deduction line."
           }
         },
         "required": [
@@ -73667,6 +74415,29 @@
           "message",
           "vehicleLabel",
           "requester"
+        ]
+      },
+      "WorkshopCoreLineSettingsDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "coreValueAt": {
+            "type": "boolean"
+          },
+          "flatRateFarmer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "country",
+          "coreValueAt",
+          "flatRateFarmer"
         ]
       },
       "WorkshopInvoiceCreditNoteDto": {
@@ -74225,6 +74996,14 @@
             "items": {
               "type": "number"
             }
+          },
+          "coreLineSettings": {
+            "description": "AUT-644: which core and Altteil lines the order may offer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCoreLineSettingsDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -75012,6 +75791,25 @@
           "status"
         ]
       },
+      "WorkshopDeductionAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accountNumber"
+        ]
+      },
       "CreateWorkshopTaskDto": {
         "type": "object",
         "properties": {
@@ -75256,6 +76054,50 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "AddWorkshopCoreLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CORE_CHARGE",
+              "BATTERY_DEPOSIT",
+              "CORE_VALUE_AT"
+            ]
+          },
+          "amountNet": {
+            "type": "number",
+            "description": "Net amount per unit. Never prefilled for CORE_VALUE_AT; optional where a default exists."
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "WorkshopCoreLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "SetWorkshopCoreValueDto": {
+        "type": "object",
+        "properties": {
+          "coreValueNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "DE: actual net core value of the line; null goes back to 10 % of the net list price."
+          }
+        },
+        "required": [
+          "coreValueNet"
         ]
       },
       "UndoIssuePartLineDto": {
@@ -75868,13 +76710,14 @@
           },
           "unitPrice": {
             "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
+            "minimum": -99999999.99,
+            "maximum": 99999999.99,
+            "description": "Negative only on a free-text FEE line (deduction)."
           },
           "grossUnitPrice": {
             "type": "number",
             "nullable": true,
-            "minimum": 0,
+            "minimum": -99999999.99,
             "maximum": 99999999.99,
             "multipleOf": 0.01,
             "description": "Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing."
@@ -75903,6 +76746,15 @@
             "nullable": true,
             "maxLength": 300,
             "description": "Reason for 0 % VAT, printed on the invoice."
+          },
+          "deductionReason": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Why a deduction line is given; required for a new one."
+          },
+          "revenueGroupId": {
+            "type": "integer",
+            "description": "Revenue group (account) of a deduction line; required for a new one."
           },
           "laborOperationId": {
             "type": "string",
@@ -96258,6 +97110,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Effective workshop plannability."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -96382,6 +97238,7 @@
           "id",
           "name",
           "role",
+          "plannable",
           "isActive",
           "sortOrder",
           "leaveCountry",
@@ -96532,6 +97389,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Plannable in the workshop (board, planner, capacity). Default: mechanics only."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -96610,6 +97471,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Plannable in the workshop (board, planner, capacity). Default: mechanics only."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -96617,10 +97482,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Only with isActive=false or a role change away from MECHANIC: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment. Required for such a role change while open orders exist."
+            "description": "Only with isActive=false or when the employee stops being plannable (role change or plannable=false): hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment. Required for the latter while open orders exist."
           },
           "reassignOpenOrdersBySite": {
-            "description": "Only with isActive=false or a role change away from MECHANIC, instead of reassignOpenOrdersTo: one mechanic per site of the open orders.",
+            "description": "Only with isActive=false or when the employee stops being plannable, instead of reassignOpenOrdersTo: one plannable employee per site of the open orders.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EmployeeSiteHandoverDto"
@@ -108145,6 +109010,395 @@
         "required": [
           "data",
           "nextCursor"
+        ]
+      },
+      "RegisterPaymentRegisterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "testEnvironment": {
+            "type": "boolean"
+          },
+          "tseDown": {
+            "type": "boolean",
+            "description": "The last signature failed."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "testEnvironment",
+          "tseDown"
+        ]
+      },
+      "RegisterPaymentInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "outstanding": {
+            "type": "string"
+          },
+          "cashPaid": {
+            "type": "string",
+            "description": "Cash already taken for this invoice."
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "date",
+          "outstanding",
+          "cashPaid"
+        ]
+      },
+      "RegisterPaymentOptionsDto": {
+        "type": "object",
+        "properties": {
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentRegisterDto"
+            }
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentInvoiceDto"
+            }
+          }
+        },
+        "required": [
+          "registers",
+          "customerName",
+          "customerEmail",
+          "invoices"
+        ]
+      },
+      "RegisterPaymentShareDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "amount"
+        ]
+      },
+      "RegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SIGNED",
+              "UNSIGNED_TSE_FAILURE",
+              "CANCELLED",
+              "DRAFT"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentShareDto"
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "cash": {
+            "type": "string"
+          },
+          "card": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string",
+            "nullable": true
+          },
+          "qrCodeData": {
+            "type": "string",
+            "nullable": true
+          },
+          "testEnvironment": {
+            "type": "boolean"
+          },
+          "isCorrection": {
+            "type": "boolean",
+            "description": "Set on a correction entry."
+          },
+          "corrected": {
+            "type": "boolean",
+            "description": "A correction of this entry exists."
+          },
+          "receiptOffered": {
+            "type": "boolean",
+            "description": "A print or an electronic offer is recorded."
+          },
+          "printed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "registerName",
+          "state",
+          "createdAt",
+          "invoices",
+          "total",
+          "cash",
+          "card",
+          "change",
+          "qrCodeData",
+          "testEnvironment",
+          "isCorrection",
+          "corrected",
+          "receiptOffered",
+          "printed"
+        ]
+      },
+      "RegisterPaymentListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentDto"
+            }
+          },
+          "usesRegister": {
+            "type": "boolean"
+          },
+          "outstanding": {
+            "type": "string"
+          },
+          "siteTimezone": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "usesRegister",
+          "outstanding",
+          "siteTimezone",
+          "customerEmail"
+        ]
+      },
+      "OpenRegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "invoiceIds": {
+            "description": "In the order shown.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "invoiceIds"
+        ]
+      },
+      "RegisterPaymentOpenedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "tseAvailable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "tseAvailable"
+        ]
+      },
+      "RegisterPaymentLineDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "example": "119.00"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "amount"
+        ]
+      },
+      "LateEntryDto": {
+        "type": "object",
+        "properties": {
+          "paperTime": {
+            "type": "string",
+            "description": "Time written on the paper receipt."
+          },
+          "paperNumber": {
+            "type": "string"
+          },
+          "outageStart": {
+            "type": "string"
+          },
+          "outageEnd": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "paperTime",
+          "paperNumber",
+          "outageStart",
+          "outageEnd",
+          "reason"
+        ]
+      },
+      "PayRegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentLineDto"
+            }
+          },
+          "cashAmount": {
+            "type": "string",
+            "example": "119.00"
+          },
+          "cardAmount": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "cashGiven": {
+            "type": "string",
+            "description": "Cash handed over; change is computed."
+          },
+          "amlConfirmed": {
+            "type": "boolean"
+          },
+          "lateEntry": {
+            "$ref": "#/components/schemas/LateEntryDto"
+          }
+        },
+        "required": [
+          "lines",
+          "cashAmount",
+          "cardAmount"
+        ]
+      },
+      "CorrectRegisterPaymentDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "reason"
+        ]
+      },
+      "PrintRegisterReceiptDto": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "THERMAL",
+              "A4"
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "OfferRegisterReceiptDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NOT_TAKEN",
+              "SCREEN",
+              "EMAIL",
+              "PRINTER_BROKEN"
+            ]
+          },
+          "consent": {
+            "type": "boolean",
+            "description": "Customer agrees to an electronic receipt."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the printer does not work."
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "SearchResultDto": {

@@ -24,6 +24,7 @@ Lock helper: `SystemPrismaService.withCronJobLock(jobName, fn)` pins one connect
 | `notification-outbox-body-purge` | `17 3 * * *` | `NotificationOutboxRetentionService` | Clear terminal notification bodies after retention. |
 | `registration-intake-byte-purge` | Every minute | `RegistrationIntakeBytePurgeService` | Delete registration intake page bytes after apply (outbox claim). |
 | `registration-intake-expiry` | Every hour | `RegistrationIntakeExpiryService` | Abort unapplied registration intakes past TTL. |
+| `cash-movement-recovery` | Every minute | `RegisterRecoveryService` | Finish register movements after a crash, cancel abandoned payment dialogs, close open TSE transactions after an outage (never signs later). |
 | `workshop-check-in-orphan-upload-cleanup` | Every minute | `WorkshopCheckInOrphanUploadCleanupService` | Purge unattached workshop check-in media (env gated). |
 | `workshop-command-session-purge` | Every hour | `WorkshopCommandSessionRetentionService` | Delete expired Cmd+K command replay rows (surname, plate, VIN tokens) per tenant. |
 

@@ -221,6 +221,7 @@ VALUES
   ('workshop_booking_request_idempotency'),
   ('workshop_orders'),
   ('cash_movement_tenders'),
+  ('cash_receipt_events'),
   ('external_inspection_results'),
   ('inspection_exchange_events'),
   ('inspection_measurement_identities'),
@@ -412,6 +413,8 @@ VALUES
   ('cash_movements', 'cash_movements', 'tenant_id,corrects_movement_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('cash_movements', 'cash_registers', 'tenant_id,site_id,register_id,country', 'tenant_id,site_id,id,country', 'RESTRICT', 'CASCADE'),
   ('cash_movements', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('cash_receipt_events', 'cash_movements', 'tenant_id,site_id,movement_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
+  ('cash_receipt_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('cash_register_users', 'cash_registers', 'tenant_id,register_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('cash_register_users', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('cash_register_users', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
@@ -1269,6 +1272,7 @@ VALUES
   ('workshop_task_line_items', 'labor_package_versions', 'tenant_id,package_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'standard_fees', 'tenant_id,standard_fee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_task_line_items', 'workshop_task_line_items', 'tenant_id,linked_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_task_line_items', 'workshop_tasks', 'tenant_id,workshop_task_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_tasks', 'bays', 'tenant_id,bay_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_tasks', 'customers', 'tenant_id,payer_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1486,6 +1490,9 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."attendance_events"
 SET "corrects_event_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."workshop_task_line_items"
+SET "linked_line_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."labor_categories"
 SET "parent_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1699,6 +1706,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."external_inspection_results"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."cash_receipt_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_movement_tenders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

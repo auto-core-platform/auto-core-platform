@@ -34,7 +34,7 @@ import { formatInvoiceNumber } from '@/lib/format'
 import { isDraftStale } from './draft-stale'
 import { CheckoutShopSuppliesRow } from './CheckoutShopSupplies'
 import type { CheckoutBilling } from './checkout-billing'
-import { sharedTaskPercent } from './shared-task-discount'
+import { sharedTaskPercent, takesDiscount } from './shared-task-discount'
 import type { Invoice, WorkshopInvoiceSummary } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
@@ -485,7 +485,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
                               inputMode='decimal'
                               placeholder='0'
                               aria-label={t('checkoutSummary.taskDiscountFor', { task: task.title })}
-                              disabled={isLocked || lines.length === 0}
+                              disabled={isLocked || !lines.some(takesDiscount)}
                             />
                             <span aria-hidden='true' className='pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground'>%</span>
                             </span>
@@ -518,7 +518,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
                             <Select
                               value={line.discount.type ?? 'NONE'}
                               onValueChange={(value) => onLineDiscountTypeChange(line.rowKey, value)}
-                              disabled={isLocked}
+                              disabled={isLocked || !takesDiscount(line)}
                             >
                               <SelectTrigger className='h-8 w-full min-w-0 text-xs max-md:h-11 md:w-[110px]'>
                                 <SelectValue placeholder={t('checkoutSummary.noDiscount')} />
@@ -535,7 +535,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
                             className='h-8 w-full min-w-0 text-right max-md:h-11 md:w-[110px]'
                             inputMode='decimal'
                             placeholder='0'
-                            disabled={isLocked}
+                            disabled={isLocked || !takesDiscount(line)}
                           />
                         </div>
                       </TableCell>

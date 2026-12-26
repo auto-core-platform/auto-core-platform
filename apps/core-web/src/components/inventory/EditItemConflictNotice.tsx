@@ -34,6 +34,9 @@ export function EditItemConflictNotice({
         ? (groups?.find((group) => group.id === current.revenue_group_id)?.name ?? '–')
         : t('revenueGroup.none'),
     ],
+    exchangePart: [t('coreParts.exchange'), current.is_exchange_part ? t('coreParts.yes') : t('coreParts.no')],
+    coreCharge: [t('coreParts.charge'), current.core_charge_net ? formatCurrency(Number(current.core_charge_net)) : '–'],
+    starterBattery: [t('coreParts.battery'), current.is_starter_battery ? t('coreParts.yes') : t('coreParts.no')],
   }
   return (
     <div ref={ref} role="alert" className="rounded-md border border-destructive/50 p-2 text-sm text-destructive">

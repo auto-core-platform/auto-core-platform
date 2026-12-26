@@ -151,6 +151,31 @@ describe('open order line rows', () => {
     expect(fieldsOf(result)).toEqual(fields);
   });
 
+  const deductionCells = (overrides: Cells = {}) =>
+    laborCells({
+      line_kind: 'FEE',
+      labor_operation_external_id: '',
+      unit: 'pcs',
+      unit_price_net: '-20.00',
+      net_amount: '-20.00',
+      ...overrides,
+    });
+
+  it('accepts a deduction: a free fee line with a negative price (AUT-4378)', () => {
+    const result = line(deductionCells());
+    expect(result.issues).toEqual([]);
+    expect(result.row).not.toBeNull();
+  });
+
+  it.each<Cells>([
+    { quantity: '-1.000' },
+    { net_amount: '20.00' },
+    { line_kind: 'LABOR', labor_operation_external_id: 'OP001' },
+    { cost_bearer: 'WARRANTY' },
+  ])('refuses a deduction with %j', (overrides) => {
+    expect(line(deductionCells(overrides)).row).toBeNull();
+  });
+
   it.each<Cells>([
     { quantity: '-1.000' },
     { unit_price_net: '-10.00' },

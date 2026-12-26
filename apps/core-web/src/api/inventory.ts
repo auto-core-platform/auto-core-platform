@@ -475,6 +475,10 @@ export function useUpdateInventoryItem(itemId: string) {
             brandId?: number
             /** Omitted keeps the group, null clears it. */
             revenue_group_id?: number | null
+            /** AUT-644: null clears the core charge. */
+            is_exchange_part?: boolean
+            core_charge_net?: number | null
+            is_starter_battery?: boolean
             /** Revision the edit is based on; an outdated one is refused with 409. */
             revision?: number
         }) => {

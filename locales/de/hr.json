@@ -189,6 +189,10 @@
       "title": "{{name}}: Rolle ändern?",
       "confirm": "Rolle ändern"
     },
+    "unplanDialog": {
+      "title": "{{name}}: Aus der Planung nehmen?",
+      "confirm": "Speichern"
+    },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
       "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
@@ -203,6 +207,11 @@
       "inactive": "Es gibt bereits einen inaktiven Mitarbeiter „{{name}}“.",
       "open": "Öffnen",
       "reactivate": "Reaktivieren"
+    },
+    "plannable": {
+      "label": "In der Werkstatt planbar",
+      "note": "Kapazität laut Anteil unter „Produktiv“.",
+      "noCapacity": "Planbar, aber 0 % Kapazität."
     },
     "productivity": {
       "current": "Heute produktiv: {{percent}} %",

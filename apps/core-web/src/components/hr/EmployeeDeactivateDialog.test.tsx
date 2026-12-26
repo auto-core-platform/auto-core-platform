@@ -18,12 +18,14 @@ const employee = {
   id: 'e1',
   name: 'Lukas Hofer',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
 } as Employee
 const other = {
   id: 'e2',
   name: 'Mia Mechanikerin',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
 } as Employee
 
@@ -54,6 +56,29 @@ const confirmButton = () =>
 
 describe('EmployeeDeactivateDialog', () => {
   afterEach(cleanup)
+
+  it('AUT-3066: offers only plannable employees as handover target', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED' }] },
+    })
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [
+          employee,
+          { ...other, name: 'Lena Lehrling', role: 'APPRENTICE' },
+          { ...other, id: 'e3', name: 'Berta Büro', role: 'ACCOUNTING', plannable: false },
+        ],
+      },
+    } as ReturnType<typeof useEmployees>)
+    renderDialog()
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
+
+    expect(screen.getByRole('option', { name: 'Lena Lehrling' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Berta Büro' })).not.toBeInTheDocument()
+  })
 
   it('lists the open orders and defaults to removing the assignment', () => {
     mockQueries({
@@ -195,7 +220,7 @@ describe('EmployeeDeactivateDialog', () => {
     })
     const { onConfirm } = renderDialog()
 
-    expect(useEmployees).toHaveBeenCalledWith(expect.objectContaining({ role: 'MECHANIC', fetchAll: true }))
+    expect(useEmployees).toHaveBeenCalledWith(expect.objectContaining({ fetchAll: true }))
     const search = screen.getByRole('searchbox', { name: 'Name suchen' })
     fireEvent.change(search, { target: { value: 'nobody' } })
     expect(screen.getByRole('status')).toHaveTextContent('Keine Treffer')
@@ -226,6 +251,20 @@ describe('EmployeeDeactivateDialog', () => {
     expect(screen.getByText('A-1')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.roleChangeDialog.confirm }))
+    expect(onConfirm).toHaveBeenCalledWith('e1', null)
+  })
+
+  it('AUT-3066: opens with its own title when only "plannable" is switched off', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED' }] },
+    })
+    const onConfirm = vi.fn()
+    render(<EmployeeDeactivateDialog roleChange unplanOnly employee={employee} onCancel={vi.fn()} onConfirm={onConfirm} />)
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lukas Hofer: Aus der Planung nehmen?')
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.unplanDialog.confirm }))
     expect(onConfirm).toHaveBeenCalledWith('e1', null)
   })
 

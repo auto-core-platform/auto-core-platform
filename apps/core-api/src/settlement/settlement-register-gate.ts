@@ -24,13 +24,13 @@ const REFUSALS: Record<RegisterBlocker, { code: string; message: string }> = {
   },
 };
 
-type GateDb = Pick<
+export type GateDb = Pick<
   Prisma.TransactionClient,
   'cashRegister' | 'fiscalRegister' | 'tenant'
 >;
 
 /** Test registers work outside production, and in tenants marked as test tenants. */
-async function testRegistersAllowed(db: GateDb, tenantId: string) {
+export async function testRegistersAllowed(db: GateDb, tenantId: string) {
   if (process.env.NODE_ENV !== 'production') return true;
   const tenant = await db.tenant.findUnique({
     where: { id: tenantId },

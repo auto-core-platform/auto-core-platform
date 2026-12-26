@@ -136,6 +136,10 @@
       "public": true,
       "params": []
     },
+    "ALTTEIL_VAT_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "ANNAHME_CHECK": {
       "public": false,
       "params": []
@@ -761,6 +765,10 @@
       "public": true,
       "params": []
     },
+    "CASH_AML_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CASH_APPROVAL_ALREADY_CONFIRMED": {
       "public": true,
       "params": []
@@ -938,6 +946,22 @@
       "params": []
     },
     "CONTRACT_VERSION_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "CORE_AMOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CORE_LINE_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "CORE_LINE_NOT_EXCHANGE_PART": {
+      "public": true,
+      "params": []
+    },
+    "CORE_VALUE_AT_NOT_ENABLED": {
       "public": true,
       "params": []
     },
@@ -1325,6 +1349,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_KEY_RESERVED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_LIMIT_EXCEEDED": {
       "public": true,
       "params": []
@@ -1440,6 +1468,10 @@
       "params": []
     },
     "DRY_RUN_NOT_SUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_BANK_DETAILS_MISSING": {
       "public": true,
       "params": []
     },
@@ -4014,6 +4046,10 @@
       "public": true,
       "params": []
     },
+    "MARGIN_SCHEME_CORE_LINE": {
+      "public": true,
+      "params": []
+    },
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": {
       "public": false,
       "params": []
@@ -5162,6 +5198,46 @@
       "public": false,
       "params": []
     },
+    "REGISTER_PAYMENT_ALREADY_CORRECTED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_ALREADY_FINISHED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_CUSTOMER_MIXED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_NOT_CORRECTABLE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_TSE_ENVIRONMENT": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_TSE_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_CONSENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_EMAIL_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "REGISTRATION_EXTRACTION_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -5801,6 +5877,24 @@
       "params": [
         "max"
       ]
+    },
+    "STOCK_RECEIPT_REVERSAL_CONSUMED": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_RECEIPT_REVERSAL_NOT_MANUAL": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_RECEIPT_REVERSAL_PURCHASE_ORDER": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
+    "STOCK_RECEIPT_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
     },
     "STOCK_TRANSFER_ACCEPT_BIN_REQUIRED": {
       "public": true,
@@ -7568,6 +7662,18 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_DEDUCTION_ACCOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_DEDUCTION_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_DEDUCTION_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_DURATION_TOO_LONG": {
       "public": true,
       "params": []
@@ -7642,6 +7748,10 @@
       ]
     },
     "WORKSHOP_INVALID_CATALOG_ITEM": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INVOICE_BELOW_ZERO": {
       "public": true,
       "params": []
     },

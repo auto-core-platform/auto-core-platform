@@ -52,7 +52,9 @@ describe('custom-fields.validation', () => {
   ];
 
   it('normalizes and validates slug keys', () => {
-    expect(normalizeCustomFieldKey('Flotten Nummer-1')).toBe('flotten_nummer_1');
+    expect(normalizeCustomFieldKey('Flotten Nummer-1')).toBe(
+      'flotten_nummer_1',
+    );
     expect(() => normalizeCustomFieldKey('123invalid')).toThrow(
       UnprocessableEntityException,
     );
@@ -63,9 +65,9 @@ describe('custom-fields.validation', () => {
       'A',
       'B',
     ]);
-    expect(() =>
-      validateSelectOptions(CustomFieldType.SELECT, []),
-    ).toThrow(UnprocessableEntityException);
+    expect(() => validateSelectOptions(CustomFieldType.SELECT, [])).toThrow(
+      UnprocessableEntityException,
+    );
 
     const tooMany = Array.from(
       { length: MAX_CUSTOM_FIELD_SELECT_OPTIONS + 1 },
@@ -112,11 +114,19 @@ describe('custom-fields.validation', () => {
     ).toThrow(UnprocessableEntityException);
 
     expect(() =>
-      validateAndMergeCustomFieldValues(definitions, {}, { fahrzeuganzahl: 'five' }),
+      validateAndMergeCustomFieldValues(
+        definitions,
+        {},
+        { fahrzeuganzahl: 'five' },
+      ),
     ).toThrow(UnprocessableEntityException);
 
     expect(() =>
-      validateAndMergeCustomFieldValues(definitions, {}, { naechster_kontakt: '2026-02-30' }),
+      validateAndMergeCustomFieldValues(
+        definitions,
+        {},
+        { naechster_kontakt: '2026-02-30' },
+      ),
     ).toThrow(UnprocessableEntityException);
 
     expect(() =>
@@ -138,5 +148,50 @@ describe('custom-fields.validation', () => {
       definitions.filter((d) => !d.archived),
     );
     expect(visible).toEqual({ flottennummer: 'FL-1' });
+  });
+});
+
+describe('reserved keys in stored custom_fields', () => {
+  const reserved = [
+    'mail_stop',
+    'mail_stop_origin',
+    'mail_stop_at',
+    'mail_stop_by',
+    'mail_stop_removed_at',
+    'mail_stop_removed_by',
+    'mail_stop_removed_reason',
+    'mail_stop_removed_consent_id',
+    'privacy_objection',
+    'privacy_objection_origin',
+    'privacy_objection_at',
+    'privacy_objection_by',
+    'privacy_objection_removed_at',
+    'privacy_objection_removed_by',
+    'privacy_objection_removed_reason',
+    'privacy_objection_removed_consent_id',
+  ];
+  const stored = Object.fromEntries(reserved.map((key) => [key, `old-${key}`]));
+  const definitions = reserved.map((key) => ({
+    key,
+    type: CustomFieldType.TEXT,
+    options: null,
+    archived: false,
+  }));
+
+  it.each(['new', '', null])(
+    'keeps every flag and history value when %p is sent for it',
+    (value) => {
+      const incoming = Object.fromEntries(reserved.map((key) => [key, value]));
+
+      expect(
+        validateAndMergeCustomFieldValues(definitions, stored, incoming),
+      ).toEqual(stored);
+    },
+  );
+
+  it('does not set a flag that was not stored', () => {
+    expect(
+      validateAndMergeCustomFieldValues(definitions, {}, { mail_stop: 'x' }),
+    ).toEqual({});
   });
 });

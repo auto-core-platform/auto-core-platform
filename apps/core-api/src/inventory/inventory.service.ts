@@ -701,6 +701,9 @@ export class InventoryService {
       brandId?: number;
       revenue_group_id?: number;
       confirm_similar_sku?: boolean;
+      is_exchange_part?: boolean;
+      core_charge_net?: number | null;
+      is_starter_battery?: boolean;
     },
     tx?: Prisma.TransactionClient,
   ) {
@@ -753,6 +756,9 @@ export class InventoryService {
           unit,
           brand_id: data.brandId,
           revenue_group_id: revenueGroupId,
+          is_exchange_part: data.is_exchange_part,
+          core_charge_net: data.core_charge_net,
+          is_starter_battery: data.is_starter_battery,
         },
       });
       return toCatalogItemResponseDto(catalogItem);

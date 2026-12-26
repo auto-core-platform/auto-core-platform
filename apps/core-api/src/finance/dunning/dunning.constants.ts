@@ -14,33 +14,37 @@ export type DefaultDunningLevel = {
   text_en: string;
 };
 
+/**
+ * The texts are empty on purpose: the letter then prints the neutral default intro of the PDF locale files
+ * (`dunning.intro0` / `dunning.introLevel`), the one source of the default wording. A tenant's own text replaces it.
+ */
 export const DEFAULT_DUNNING_LEVELS: readonly DefaultDunningLevel[] = [
   {
     level: 0,
     days_after_due: 7,
     payment_deadline_days: 7,
-    text_de: 'Zahlungserinnerung: Die Rechnung ist noch offen.',
-    text_en: 'Payment reminder: the invoice is still open.',
+    text_de: '',
+    text_en: '',
   },
   {
     level: 1,
     days_after_due: 21,
     payment_deadline_days: 7,
-    text_de: '1. Mahnung: Bitte begleichen Sie die offene Rechnung.',
-    text_en: '1st reminder: please settle the open invoice.',
+    text_de: '',
+    text_en: '',
   },
   {
     level: 2,
     days_after_due: 35,
     payment_deadline_days: 7,
-    text_de: '2. Mahnung: Bitte begleichen Sie die offene Rechnung.',
-    text_en: '2nd reminder: please settle the open invoice.',
+    text_de: '',
+    text_en: '',
   },
   {
     level: 3,
     days_after_due: 49,
     payment_deadline_days: 7,
-    text_de: '3. Mahnung: Bitte begleichen Sie die offene Rechnung.',
-    text_en: '3rd reminder: please settle the open invoice.',
+    text_de: '',
+    text_en: '',
   },
 ];
