@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
 import { can } from '@/access/access'
-import { ROUNDING_ACCOUNT_FIELD_ID } from '@/components/settings/rounding-account-anchor'
+import { PASS_THROUGH_ACCOUNT_FIELD_ID, ROUNDING_ACCOUNT_FIELD_ID } from '@/components/settings/rounding-account-anchor'
 import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
@@ -22,6 +22,7 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   EXPORT_PROFILE_COUNTRY_MISMATCH: 'none',
   ACCOUNTING_MAPPING_INCOMPLETE: 'settings',
   ROUNDING_ACCOUNT_MISSING: 'settings',
+  PASS_THROUGH_ACCOUNT_MISSING: 'settings',
   MISSING_OWNERSHIP_EVIDENCE: 'document',
   CANCELLED_DOCUMENT: 'none',
   INACTIVE_SITE_BLOCKED: 'document',
@@ -45,9 +46,14 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   CUSTOMER_OFFSET_ACCOUNT_MISSING: 'settings',
 }
 
+const PROFILE_FIELD_BY_CODE: Partial<Record<AccountingExportBlockerCode, string>> = {
+  ROUNDING_ACCOUNT_MISSING: ROUNDING_ACCOUNT_FIELD_ID,
+  PASS_THROUGH_ACCOUNT_MISSING: PASS_THROUGH_ACCOUNT_FIELD_ID,
+}
+
 const settingsHref = (legalEntityId: string, code: AccountingExportBlockerCode) =>
   `${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(legalEntityId)}` +
-  (code === 'ROUNDING_ACCOUNT_MISSING' ? `#${ROUNDING_ACCOUNT_FIELD_ID}` : '')
+  (PROFILE_FIELD_BY_CODE[code] ? `#${PROFILE_FIELD_BY_CODE[code]}` : '')
 
 /** "What to do?" text per blocker code (literal keys, so the i18n check sees every one). */
 export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> {
@@ -62,6 +68,7 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
       UNSUPPORTED_EXPORT_COUNTRY: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY'),
       ACCOUNTING_MAPPING_INCOMPLETE: t('accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE'),
       ROUNDING_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.ROUNDING_ACCOUNT_MISSING'),
+      PASS_THROUGH_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.PASS_THROUGH_ACCOUNT_MISSING'),
       MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),
       CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
       INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),

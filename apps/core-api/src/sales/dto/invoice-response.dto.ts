@@ -27,6 +27,14 @@ export class InvoiceItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   sku?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'AUT-4656: warranty claim of this line.',
+  })
+  warranty_claim_id?: string | null;
+
   @ApiProperty()
   description!: string;
 
@@ -219,7 +227,8 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
     type: String,
     required: false,
     nullable: true,
-    description: 'Warranty claim shown on WARRANTY/GOODWILL invoices.',
+    description:
+      'The warranty claim all linked lines of the invoice share; null with several claims (see the items).',
   })
   warranty_claim_id?: string | null;
 
@@ -311,6 +320,14 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiPropertyOptional({ type: [InvoiceTaxBucketDto] })
   tax_breakdown?: InvoiceTaxBucketDto[];
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '180.00',
+    description:
+      'Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket.',
+  })
+  pass_through_total?: string;
 
   @ApiPropertyOptional({ type: InvoicePaymentTermsDto, nullable: true })
   payment_terms?: InvoicePaymentTermsDto | null;

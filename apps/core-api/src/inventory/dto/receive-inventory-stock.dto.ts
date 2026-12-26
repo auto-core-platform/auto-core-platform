@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsNumber,
   IsOptional,
   IsString,
@@ -36,6 +37,11 @@ export class ReceiveInventoryStockDto {
   @IsString()
   @MaxLength(100)
   reference?: string;
+
+  /** Book although this delivery note number is already booked for the part (partial delivery). */
+  @IsOptional()
+  @IsBoolean()
+  confirmDuplicateDeliveryNote?: boolean;
 
   /**
    * Customer return for this finalized credit note: the receipt is referenced by the credit note number

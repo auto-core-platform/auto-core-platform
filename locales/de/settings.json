@@ -282,6 +282,7 @@
       "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen",
       "brand": "Marke",
+      "invoicePerClaim": "Eine Rechnung je Garantiefall",
       "dealerNumber": "Händlernummer",
       "fields": "Felder in Portal-Reihenfolge",
       "addField": "Feld hinzufügen",
@@ -2412,7 +2413,8 @@
         "infoAria": "Hinweis zum Rundungskonto",
         "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
         "accountLabel": "Rundungskonto",
-        "steuercodeLabel": "Steuercode ohne USt"
+        "steuercodeLabel": "Steuercode ohne USt",
+        "passThroughLabel": "Konto für durchlaufende Posten"
       },
       "vehicleAccounts": {
         "title": "Fahrzeugkonten",
@@ -2620,7 +2622,8 @@
       "legalEntities": "Einstellungen für Rechtsträger öffnen",
       "sites": "Standorteinstellungen öffnen",
       "default": "Einstellungen öffnen",
-      "roundingAccount": "Rundungskonto eintragen"
+      "roundingAccount": "Rundungskonto eintragen",
+      "passThroughAccount": "Konto für durchlaufende Posten eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {

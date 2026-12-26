@@ -129,6 +129,87 @@ describe('Inventory item mutations (e2e)', () => {
     expect(JSON.stringify(history.body)).not.toContain('@');
   });
 
+  describe('delivery note booked twice (AUT-3133)', () => {
+    const book = (body: Record<string, unknown>, key?: string) => {
+      const pending = request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`);
+      if (key) pending.set('Idempotency-Key', key);
+      return pending.send({ locationId: binLocationId, quantity: 10, ...body });
+    };
+    const receipts = () =>
+      createTenantAwarePrisma(prisma, tenantId).inventoryTransaction.count({
+        where: { tenant_id: tenantId, item_id: catalogItemId },
+      });
+
+    it('WHEN the same request is sent twice THEN it books once', async () => {
+      await book({ reference: 'LS 4711' }, 'aut3133-repeat').expect(204);
+      await book({ reference: 'LS 4711' }, 'aut3133-repeat').expect(204);
+
+      expect(await receipts()).toBe(1);
+    });
+
+    it('WHEN the number is booked again THEN date, quantity and person are named until it is confirmed', async () => {
+      await runWithTenantContext(tenantId, () =>
+        prisma.user.update({
+          where: { id: adminUserId },
+          data: { firstName: 'Anna', lastName: 'Huber' },
+        }),
+      );
+      await book({ reference: 'LS 4711' }).expect(204);
+
+      const refused = await book({ reference: ' ls 4711 ' }).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'DELIVERY_NOTE_ALREADY_BOOKED',
+        params: { reference: 'ls 4711', quantity: '10', bookedBy: 'Anna Huber' },
+      });
+      expect(Date.parse(refused.body.params.bookedAt)).not.toBeNaN();
+      expect(await receipts()).toBe(1);
+
+      await book({
+        reference: 'LS 4711',
+        confirmDuplicateDeliveryNote: true,
+      }).expect(204);
+      expect(await receipts()).toBe(2);
+    });
+
+    it('WHEN two people book the number at the same time THEN one of them is asked', async () => {
+      const answers = await Promise.all([
+        book({ reference: 'LS 4712' }, 'aut3133-person-a'),
+        book({ reference: 'LS 4712' }, 'aut3133-person-b'),
+      ]);
+
+      expect(answers.map((a) => a.status).sort()).toEqual([204, 409]);
+      expect(await receipts()).toBe(1);
+    });
+
+    it('WHEN the earlier receipt was reversed THEN nothing is asked', async () => {
+      await book({ reference: 'LS 4713' }).expect(204);
+      const receipt = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).inventoryTransaction.findFirstOrThrow({
+        where: { tenant_id: tenantId, reference_id: 'LS 4713' },
+        select: { id: true },
+      });
+      await request(app.getHttpServer())
+        .post(`/api/inventory/transactions/${receipt.id}/reverse`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .expect(201);
+
+      await book({ reference: 'LS 4713' }).expect(204);
+    });
+
+    it('WHEN there is no number or the number differs THEN nothing is asked', async () => {
+      await book({}).expect(204);
+      await book({}).expect(204);
+      await book({ reference: 'LS_1' }).expect(204);
+      await book({ reference: 'LSX1' }).expect(204);
+
+      expect(await receipts()).toBe(4);
+    });
+  });
+
   describe('who booked (AUT-2558)', () => {
     const setUserNames = (firstName: string | null, lastName: string | null) =>
       runWithTenantContext(tenantId, () =>

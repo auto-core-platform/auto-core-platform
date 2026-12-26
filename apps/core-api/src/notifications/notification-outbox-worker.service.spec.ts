@@ -344,6 +344,30 @@ describe('NotificationOutboxWorkerService', () => {
     expect(wakeUps.enqueueWakeUp).not.toHaveBeenCalled();
   });
 
+  it('raises the mail failure alert signal for a final failure, without the recipient (AUT-4264)', async () => {
+    arrange();
+    const logger = (service as unknown as { logger: { error: () => void } })
+      .logger;
+    const error = jest.spyOn(logger, 'error').mockImplementation(() => {});
+    provider.send.mockRejectedValueOnce(
+      new EmailProviderError('permanent', 'BAD_REQUEST', 'kunde@example.at'),
+    );
+
+    await service.deliver('outbox-1', 'tenant-1', NOW, LIVE_OFF);
+
+    expect(error.mock.calls).toEqual([
+      [
+        JSON.stringify({
+          type: 'mail_delivery_failed',
+          source: 'notification_outbox',
+          id: 'outbox-1',
+          tenantId: 'tenant-1',
+          code: 'BAD_REQUEST',
+        }),
+      ],
+    ]);
+  });
+
   it('clears the email confirmation of the customer when the address is permanently refused', async () => {
     arrange(
       makeRow({

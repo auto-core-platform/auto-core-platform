@@ -726,3 +726,27 @@ describe('InvoiceDetailPage site gating (AUT-2848)', () => {
     expect(mockUseInvoiceSettlement.mock.calls.some(([id]) => id === 'inv-1')).toBe(reads)
   })
 })
+
+describe('InvoiceDetailPage, money paid for the customer (AUT-4550)', () => {
+  afterEach(cleanup)
+
+  it('shows it on its own, not in the VAT table or the net amount', () => {
+    renderPage(
+      makeInvoice({
+        status: 'FINALIZED',
+        total_net: '10180.00',
+        total_tax: '1900.00',
+        total_gross: '12080.00',
+        tax_breakdown: [{ rate: '19.00', net: '10000.00', tax: '1900.00', gross: '11900.00' }],
+        pass_through_total: '180.00',
+      }),
+    )
+
+    const totals = deSales.invoices.detail.totals
+    const row = (label: string) => screen.getByText(label).parentElement?.textContent
+    expect(row(totals.net)).toBe(`${totals.net}${formatCurrency(10000)}`)
+    expect(row(totals.passThrough)).toBe(`${totals.passThrough}${formatCurrency(180)}`)
+    expect(screen.queryByText(/^0 % USt/)).toBeNull()
+  })
+})
+

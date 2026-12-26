@@ -378,6 +378,44 @@ describe('omitInvoiceSnapshot', () => {
     },
   );
 
+  it('AUT-4550: returns money paid for the customer apart from the VAT table', () => {
+    const vat = {
+      rate: '19.00',
+      net: '10000.00',
+      tax: '1900.00',
+      gross: '11900.00',
+    };
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-pass-through',
+      status: 'ISSUED',
+      tax_mode: InvoiceTaxMode.STANDARD,
+      snapshot: {
+        ...marginV2SnapshotBase,
+        seller: { name: 'Garage GmbH' },
+        tax_mode: 'STANDARD',
+        items: [
+          { ...marginV2SnapshotBase.items[0], net: '10000.00' },
+          {
+            ...marginV2SnapshotBase.items[0],
+            id: 'fee',
+            net: '180.00',
+            non_revenue: 'PASS_THROUGH',
+          },
+        ],
+        tax_breakdown: [
+          { rate: '0.00', net: '180.00', tax: '0.00', gross: '180.00' },
+          vat,
+        ],
+        total_net: '10180.00',
+        total_tax: '1900.00',
+        total_gross: '12080.00',
+      },
+    });
+
+    expect(response.tax_breakdown).toEqual([vat]);
+    expect(response).toMatchObject({ pass_through_total: '180.00' });
+  });
+
   // AUT-1094 S1 & S2: issued invoice exposes frozen per-rate tax_breakdown and payment_terms from v2 snapshot
   it('AUT-1094: exposes tax_breakdown and payment_terms from v2 snapshot on issued invoices', () => {
     const taxBreakdown = [
@@ -597,7 +635,10 @@ describe('omitInvoiceSnapshot', () => {
               line_discount_value: '5.00',
             },
           ],
-          { global_discount_type: 'FLAT_AMOUNT', global_discount_value: '10.00' },
+          {
+            global_discount_type: 'FLAT_AMOUNT',
+            global_discount_value: '10.00',
+          },
         ) as never,
       ) as { items: Array<{ net_amount: string }> };
 
@@ -622,4 +663,3 @@ describe('omitInvoiceSnapshot', () => {
     });
   });
 });
-

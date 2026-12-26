@@ -362,6 +362,25 @@ describe('AccountingExportSettingsPanel', () => {
     for (const link of found) expect(link).toHaveAttribute('href', '#profile-rounding-account')
   })
 
+  it('AUT-4550: a missing pass-through account blocker links to the field', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      canGenerate: false,
+      blockers: [{ code: 'PASS_THROUGH_ACCOUNT_MISSING', message: 'pass', documentId: 'inv-1' }],
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    const link = await screen.findByRole('link', { name: deSettings.accountingExport.settingsLinks.passThroughAccount })
+    expect(link).toHaveAttribute('href', '#profile-pass-through-account')
+  })
+
   it('AUT-2876: names count, numbers and amount of left-out documents and keeps Generate enabled', async () => {
     previewMutateAsync.mockResolvedValue({
       ...previewResult,

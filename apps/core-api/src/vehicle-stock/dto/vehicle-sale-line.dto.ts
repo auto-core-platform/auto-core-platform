@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { VehicleSaleLineType } from '@prisma/client';
+import { VehicleSaleLineTaxRule, VehicleSaleLineType } from '@prisma/client';
 import {
+  IsBoolean,
+  IsEnum,
   IsIn,
   IsNumber,
   IsOptional,
@@ -20,9 +22,39 @@ export const ADDABLE_LINE_TYPES = [
   VehicleSaleLineType.TRANSFER,
   VehicleSaleLineType.OTHER,
   VehicleSaleLineType.DISCOUNT,
+  VehicleSaleLineType.REGISTRATION_FEE,
 ] as const;
 
-export class CreateVehicleSaleLineDto {
+/** AUT-4550: the VAT rule of a registration fee or other position. */
+export class VehicleSaleLineTaxDto {
+  @ApiPropertyOptional({
+    enum: VehicleSaleLineTaxRule,
+    description:
+      'PASS_THROUGH: money paid in the name of the customer, only for registration fee and other.',
+  })
+  @IsOptional()
+  @IsEnum(VehicleSaleLineTaxRule)
+  tax_rule?: VehicleSaleLineTaxRule;
+
+  @ApiPropertyOptional({
+    maxLength: 60,
+    description: 'PASS_THROUGH only: receipt number of the authority.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  pass_through_reference?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'PASS_THROUGH only: the user confirms the amount is collected in the name of the customer.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  pass_through_confirmed?: boolean;
+}
+
+export class CreateVehicleSaleLineDto extends VehicleSaleLineTaxDto {
   @ApiProperty({ enum: ADDABLE_LINE_TYPES })
   @IsIn(ADDABLE_LINE_TYPES)
   line_type!: (typeof ADDABLE_LINE_TYPES)[number];
@@ -65,7 +97,7 @@ export class CreateVehicleSaleLineDto {
   discount_target_line_id?: string;
 }
 
-export class PatchVehicleSaleLineDto {
+export class PatchVehicleSaleLineDto extends VehicleSaleLineTaxDto {
   @ApiPropertyOptional({ maxLength: 200 })
   // Not `IsOptional`: that also lets `null` through, which is no description.
   @ValidateIf((_dto, value) => value !== undefined)

@@ -1409,6 +1409,18 @@
       "public": true,
       "params": []
     },
+    "DELIVERY_NOTE_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "reference",
+        "quantity",
+        "bookedAt",
+        "bookedBy"
+      ],
+      "nullableParams": [
+        "bookedBy"
+      ]
+    },
     "DEMO_ACTION_FORBIDDEN": {
       "public": true,
       "params": []
@@ -4506,6 +4518,10 @@
         "field_issues"
       ]
     },
+    "PASS_THROUGH_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -7062,6 +7078,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
       "public": true,
       "params": []
@@ -7136,6 +7156,14 @@
         "customerName",
         "returnDate"
       ]
+    },
+    "VEHICLE_SALE_PASS_THROUGH_E_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_PRICE_FROM_LINES": {
       "public": true,

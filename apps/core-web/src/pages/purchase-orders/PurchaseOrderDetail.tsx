@@ -75,6 +75,7 @@ import {
   usePurchaseOrderQuickAdd,
 } from "./usePurchaseOrderQuickAdd";
 import { useReceiveSubmit } from "./useReceiveSubmit";
+import { BookedDeliveryNoteWarning } from "@/components/inventory/BookedDeliveryNoteWarning";
 import { ReplacementDialog } from "./ReplacementDialog";
 import {
   ReplacementLineActionsContext,
@@ -446,6 +447,8 @@ function ReceiveGoodsDialog({
       undecided,
     }),
     offlineHint: t("purchaseOrders.detail.receiveDialog.offlineQueued"),
+    deliveryNoteNumber: receiveDocument.values.deliveryNoteNumber,
+    submitLabel: t("actions.confirmReceipt"),
   });
   const hasExcess = po.items.some(
     (item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0,
@@ -553,6 +556,7 @@ function ReceiveGoodsDialog({
           values={receiveDocument.values}
           onChange={receiveDocument.setValues}
         />
+        <BookedDeliveryNoteWarning booked={receipt.booked} />
 
         <DialogFooter>
           <Button
@@ -565,7 +569,7 @@ function ReceiveGoodsDialog({
           <div className="grid gap-1 sm:justify-items-end">
             <SubmitButtonPending
               pending={receipt.isPending}
-              label={t("actions.confirmReceipt")}
+              label={receipt.submitLabel}
               onClick={guardDateSave(handleSubmit)}
               disabled={locations.isLoading || receipt.blockedReason !== null}
               describedBy={disabledReasonDescribedBy(

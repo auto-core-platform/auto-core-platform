@@ -346,10 +346,19 @@ export function useReceiveInventoryStock(itemId: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...inventoryKeys.all, 'receive-stock'],
-        mutationFn: async (data: { locationId: string; quantity: number; unitCost?: number; reference?: string; creditNoteId?: string }) => {
+        mutationFn: async ({ idempotencyKey, ...data }: {
+            locationId: string
+            quantity: number
+            unitCost?: number
+            reference?: string
+            creditNoteId?: string
+            confirmDuplicateDeliveryNote?: boolean
+            /** One per opened dialog: the server books it once (AUT-3133). */
+            idempotencyKey?: string
+        }) => {
             const response = await fetchWithAuth(`/api/inventory/${itemId}/receive`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
                 body: JSON.stringify(data),
             })
             if (!response.ok) {

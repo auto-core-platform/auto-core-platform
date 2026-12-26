@@ -56,6 +56,7 @@ import {
   MoveInventoryStockDto,
   MoveInventoryStockResponseDto,
 } from './dto/move-inventory-stock.dto.js';
+import { IDEMPOTENCY_KEY_HEADER } from '../customer/customer-create-idempotency.service.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { StockMoveService } from './stock-move.service.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
@@ -253,11 +254,18 @@ export class InventoryController {
 
   @Post(':id/receive')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key (per tenant) with the same body books once.',
+  })
   async receiveStock(
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: ReceiveInventoryStockDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    await this.inventoryItemMutations.receiveStock(id, dto);
+    await this.inventoryItemMutations.receiveStock(id, dto, idempotencyKey);
   }
 
   @Get(':id/adjustment-valuation')

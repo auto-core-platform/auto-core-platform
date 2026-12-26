@@ -157,6 +157,7 @@ export class DashboardRevenueService {
             line_discount_type: true,
             line_discount_value: true,
             tax_rate: true,
+            non_revenue: true,
             ...lineKindSelect,
           },
           orderBy: { id: 'asc' },
@@ -211,7 +212,9 @@ export class DashboardRevenueService {
             where: { tenant_id: tenantId },
             select: {
               snapshot: true,
-              original_invoice_item: { select: lineKindSelect },
+              original_invoice_item: {
+                select: { ...lineKindSelect, non_revenue: true },
+              },
             },
           },
         },
@@ -235,6 +238,7 @@ export class DashboardRevenueService {
       items: note.items.map((item) => ({
         snapshot: item.snapshot,
         original_invoice_item: {
+          non_revenue: item.original_invoice_item.non_revenue,
           revenue_group_id: note.original_invoice.vehicle_sale_id
             ? null
             : revenueLineKind(item.original_invoice_item),

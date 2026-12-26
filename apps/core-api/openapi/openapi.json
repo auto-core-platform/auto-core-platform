@@ -1060,6 +1060,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body books once.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -12031,6 +12040,7 @@
                 "EXPORT_PROFILE_COUNTRY_MISMATCH",
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "ROUNDING_ACCOUNT_MISSING",
+                "PASS_THROUGH_ACCOUNT_MISSING",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
@@ -51262,6 +51272,10 @@
             "maxLength": 100,
             "description": "Delivery note number of the paper delivery."
           },
+          "confirmDuplicateDeliveryNote": {
+            "type": "boolean",
+            "description": "Book although this delivery note number is already booked for the supplier (DELIVERY_NOTE_ALREADY_BOOKED)."
+          },
           "receivedOn": {
             "type": "string",
             "example": "2026-12-09",
@@ -55182,6 +55196,11 @@
             "nullable": true,
             "description": "Non-VAT posting account for document rounding. Use an account without automatic VAT."
           },
+          "passThroughAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for money paid in the name of the customer (AUT-4550), booked without a tax code. No default."
+          },
           "roundingSteuercode": {
             "type": "string",
             "nullable": true,
@@ -58771,6 +58790,11 @@
             "type": "string",
             "nullable": true
           },
+          "warranty_claim_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4656: warranty claim of this line."
+          },
           "description": {
             "type": "string"
           },
@@ -58965,7 +58989,7 @@
           "warranty_claim_id": {
             "type": "string",
             "nullable": true,
-            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+            "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
           },
           "date": {
             "format": "date-time",
@@ -59041,6 +59065,11 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceTaxBucketDto"
             }
+          },
+          "pass_through_total": {
+            "type": "string",
+            "example": "180.00",
+            "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
           "payment_terms": {
             "nullable": true,
@@ -59435,7 +59464,7 @@
           "warranty_claim_id": {
             "type": "string",
             "nullable": true,
-            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+            "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
           },
           "date": {
             "format": "date-time",
@@ -59511,6 +59540,11 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceTaxBucketDto"
             }
+          },
+          "pass_through_total": {
+            "type": "string",
+            "example": "180.00",
+            "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
           "payment_terms": {
             "nullable": true,
@@ -59652,6 +59686,10 @@
             "nullable": true,
             "description": "Net value of internal work: no invoice."
           },
+          "warranty_lines_without_claim": {
+            "type": "number",
+            "description": "AUT-4656: warranty lines not yet on an issued invoice that are in no warranty claim."
+          },
           "recall_tasks_without_payer": {
             "description": "AUT-4590: recall tasks whose cost bearer has no payer set up.",
             "type": "array",
@@ -59664,6 +59702,7 @@
           "split_invoicing",
           "groups",
           "internal_net",
+          "warranty_lines_without_claim",
           "recall_tasks_without_payer"
         ]
       },
@@ -59927,7 +59966,7 @@
           "warranty_claim_id": {
             "type": "string",
             "nullable": true,
-            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+            "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
           },
           "date": {
             "format": "date-time",
@@ -60003,6 +60042,11 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceTaxBucketDto"
             }
+          },
+          "pass_through_total": {
+            "type": "string",
+            "example": "180.00",
+            "description": "Money paid in the name of the customer (AUT-4550): part of the totals, in no VAT bucket."
           },
           "payment_terms": {
             "nullable": true,
@@ -66444,6 +66488,7 @@
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
+              "PASS_THROUGH_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -66554,6 +66599,7 @@
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
+              "PASS_THROUGH_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -84146,6 +84192,23 @@
       "CreateVehicleSaleLineDto": {
         "type": "object",
         "properties": {
+          "tax_rule": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "PASS_THROUGH"
+            ],
+            "description": "PASS_THROUGH: money paid in the name of the customer, only for registration fee and other."
+          },
+          "pass_through_reference": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "PASS_THROUGH only: receipt number of the authority."
+          },
+          "pass_through_confirmed": {
+            "type": "boolean",
+            "description": "PASS_THROUGH only: the user confirms the amount is collected in the name of the customer."
+          },
           "line_type": {
             "type": "string",
             "enum": [
@@ -84153,7 +84216,8 @@
               "FITTING",
               "TRANSFER",
               "OTHER",
-              "DISCOUNT"
+              "DISCOUNT",
+              "REGISTRATION_FEE"
             ]
           },
           "description": {
@@ -84188,6 +84252,23 @@
       "PatchVehicleSaleLineDto": {
         "type": "object",
         "properties": {
+          "tax_rule": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "PASS_THROUGH"
+            ],
+            "description": "PASS_THROUGH: money paid in the name of the customer, only for registration fee and other."
+          },
+          "pass_through_reference": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "PASS_THROUGH only: receipt number of the authority."
+          },
+          "pass_through_confirmed": {
+            "type": "boolean",
+            "description": "PASS_THROUGH only: the user confirms the amount is collected in the name of the customer."
+          },
           "description": {
             "type": "string",
             "maxLength": 200
@@ -87487,6 +87568,10 @@
         "properties": {
           "dealerNumber": {
             "type": "string"
+          },
+          "invoicePerClaim": {
+            "type": "boolean",
+            "description": "AUT-4656: one warranty invoice per claim; absent or false = one per payer."
           },
           "fields": {
             "description": "In the order of the manufacturer portal.",

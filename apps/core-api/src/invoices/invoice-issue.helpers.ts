@@ -49,6 +49,8 @@ import {
   resolveInvoiceTaxCountry,
 } from '../sales/helpers/invoice-item-validation.helpers.js';
 import { orderPayerOf } from './payer/order-payer.js';
+import { refreshDraftClaimLinks } from './invoice-claim-links.js';
+import { isSplitInvoicingEnabled } from './invoice-split-creation.helpers.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
   status: InvoiceStatus;
@@ -200,6 +202,13 @@ export async function executeIssueInvoice(
   assertInvoicePayerMatchesOrder(invoice);
   await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
   assertOrderCompletedForIssue(lockedOrder);
+  await refreshDraftClaimLinks(
+    tx,
+    tenantId,
+    invoice,
+    lockedOrder,
+    await isSplitInvoicingEnabled(tx, tenantId),
+  );
   // AUT-4343: after the staleness check, so a draft with an outdated rate is told to regenerate first.
   const allowedRates = allowedInvoiceTaxRates(
     await resolveInvoiceTaxCountry(tx, tenantId, invoice),
