@@ -4,7 +4,6 @@ import {
   Prisma,
   type Payment,
 } from '@prisma/client';
-import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import {
   computeWriteOffTax,
   type WriteOffTax,
@@ -151,6 +150,7 @@ export async function reverseWriteOffs(
   tx: Prisma.TransactionClient,
   tenantId: string,
   paymentIds: string[],
+  day: Date,
 ): Promise<void> {
   await tx.invoiceWriteOff.updateMany({
     where: {
@@ -158,6 +158,6 @@ export async function reverseWriteOffs(
       payment_id: { in: paymentIds },
       reversed_on: null,
     },
-    data: { reversed_on: new Date(`${viennaToday()}T00:00:00.000Z`) },
+    data: { reversed_on: day },
   });
 }

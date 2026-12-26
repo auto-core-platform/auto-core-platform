@@ -45,6 +45,8 @@ import {
   findReversalBlock,
   type VehicleSaleReversalBlockedCode,
 } from './vehicle-sale.reversal.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
+import { endLeasingPartiesInTx } from './financing/vehicle-sale-financing.parties.js';
 
 const BLOCKED_MESSAGES: Record<VehicleSaleReversalBlockedCode, string> = {
   VEHICLE_SALE_REVERSAL_NOT_INVOICED:
@@ -163,7 +165,8 @@ export class VehicleSaleReversalService {
         tenant_id: tenantId,
         inventory_role: VehicleInventoryRole.CUSTOMER,
         stock_status: null,
-        customer_id: sale.customer_id,
+        // A leasing sale's main contact is the driver.
+        customer_id: privatePartyId(sale),
       },
       data: {
         inventory_role:
@@ -189,6 +192,13 @@ export class VehicleSaleReversalService {
       null,
       VehicleRecordSource.MANUAL,
     );
+    if (sale.financing?.driver_customer_id) {
+      await endLeasingPartiesInTx(
+        tx,
+        partyWriteContext(tenantId),
+        sale.vehicle_id,
+      );
+    }
     const saleEntry = await tx.vehicleLedgerEntry.findFirst({
       where: {
         tenant_id: tenantId,
@@ -310,6 +320,7 @@ export class VehicleSaleReversalService {
         },
         include: {
           vehicle: true,
+          financing: true,
           invoice: {
             include: {
               credit_notes: {
@@ -354,7 +365,7 @@ export class VehicleSaleReversalService {
         : 'total_net';
     const blockedCode = findReversalBlock({
       status: sale.status,
-      customer_id: sale.customer_id,
+      customer_id: privatePartyId(sale),
       inventory_role_snapshot: sale.inventory_role_snapshot,
       cost_basis_snapshot: sale.cost_basis_snapshot,
       invoiceTotalNet: sale.invoice?.[amount] ?? null,

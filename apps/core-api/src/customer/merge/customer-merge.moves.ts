@@ -33,6 +33,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'VehicleParty',
   'VehiclePurchase',
   'VehicleSale',
+  'VehicleSaleFinancing',
   'WorkshopOrder',
 ] as const;
 
@@ -95,6 +96,10 @@ export async function moveCustomerRecords(
   });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.vehicleSale.updateMany({ where, data });
+  await tx.vehicleSaleFinancing.updateMany({
+    where: { tenant_id: tenantId, driver_customer_id: sourceId },
+    data: { driver_customer_id: targetId },
+  });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.salesOrder.updateMany({ where, data });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)

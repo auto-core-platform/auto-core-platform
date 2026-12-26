@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -30,6 +30,8 @@ import {
   transferAmountPrefill,
   transferBlocker,
 } from './transfer-payment-form'
+import { ReversalDateField } from './reversal-date-field'
+import { chosenReversalDate } from './reversal-date'
 import { guardDateSave } from '@/components/ui/date-guard'
 import { useSingleFlight } from '@/components/workshop/use-single-flight'
 
@@ -38,10 +40,12 @@ type RecordProps = {
   outstanding: number | undefined
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** AUT-4600: the money comes from the bank that finances the sale, not from the customer. */
+  fromFinancer?: boolean
 }
 
 /** "Überweisung erfassen": value date, amount up to the open rest and a short reference (AUT-2640). */
-export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange }: RecordProps) {
+export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer }: RecordProps) {
   const { t } = useTranslation('finance')
   const ids = { amount: useId(), reference: useId(), reason: useId() }
   const today = todayInputValue()
@@ -60,7 +64,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
     if (blocker || !parsed || flight.isBusy()) return
     void flight.run(async () => {
       try {
-        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim() })
+        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
       } catch (error) {
         toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
         return
@@ -143,10 +147,12 @@ type ReasonDialogProps = {
   hint?: { label: string; text: string }
   /** Names the record being reversed, where the user may not have picked it from its row. */
   subject?: string
+  /** Extra fields below the reason. */
+  children?: ReactNode
 }
 
 /** Dialog that asks for a required reason before a reversal (shared by transfers and credit bookings). */
-export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint, subject }: ReasonDialogProps) {
+export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint, subject, children }: ReasonDialogProps) {
   const { t } = useTranslation('finance')
   const ids = { reason: useId(), hint: useId() }
   const [text, setText] = useState('')
@@ -177,6 +183,7 @@ export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint, su
             onChange={(event) => setText(event.target.value)}
           />
         </div>
+        {children}
         <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
           <div className="flex flex-col gap-1 sm:items-end">
             <Button
@@ -184,7 +191,7 @@ export function ReasonDialog({ open, title, pending, onClose, onSubmit, hint, su
               variant="destructive"
               disabled={Boolean(reason) || pending}
               aria-describedby={disabledReasonDescribedBy(ids.hint, reason)}
-              onClick={submit}
+              onClick={guardDateSave(submit)}
             >
               {t('settlement.transfer.reverseSubmit')}
             </Button>
@@ -202,13 +209,22 @@ type ReverseProps = {
   onClose: () => void
 }
 
+type ReverseTransferProps = ReverseProps & {
+  /** Booking day of the transfer: the reversal cannot be booked before it. */
+  paymentDay?: string
+}
+
 /** Reverses a manual transfer; the reason is required (trimmed, not empty). */
-export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: ReverseProps) {
+export function ReverseTransferDialog(props: ReverseTransferProps) {
+  return <ReverseTransferForm key={props.paymentId ?? 'none'} {...props} />
+}
+
+function ReverseTransferForm({ invoiceId, paymentId, paymentDay, onClose }: ReverseTransferProps) {
   const { t } = useTranslation('finance')
   const reverse = useReverseTransferPayment(invoiceId)
+  const [date, setDate] = useState(todayInputValue)
   return (
     <ReasonDialog
-      key={paymentId ?? 'none'}
       open={paymentId !== null}
       title={t('settlement.transfer.reverseTitle')}
       pending={reverse.isPending}
@@ -216,7 +232,7 @@ export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: Reverse
       onSubmit={(reason) => {
         if (!paymentId) return
         reverse.mutate(
-          { paymentId, reason },
+          { paymentId, reason, reversalDate: chosenReversalDate(date) },
           {
             onSuccess: () => {
               toast.success(t('settlement.transfer.reversed'))
@@ -226,7 +242,9 @@ export function ReverseTransferDialog({ invoiceId, paymentId, onClose }: Reverse
           },
         )
       }}
-    />
+    >
+      <ReversalDateField value={date} onChange={setDate} minDate={paymentDay} />
+    </ReasonDialog>
   )
 }
 

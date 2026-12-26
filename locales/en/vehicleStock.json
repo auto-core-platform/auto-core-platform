@@ -494,7 +494,9 @@
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open.",
-      "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}."
+      "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}.",
+      "financingNotApproved": "Warning: the financing is not approved. Continue anyway?",
+      "financingNotPaid": "Warning: the bank has not paid yet."
     },
     "purchasePriceMissing": "Blocked: no purchase price recorded",
     "priceUnclear": "Check the sale price.",
@@ -508,7 +510,59 @@
     },
     "taxUnconfirmed": "The purchase has no tax case yet.",
     "taxUnconfirmedLink": "Open purchase",
-    "blockedTaxUnconfirmed": "Tax case of the purchase is open"
+    "blockedTaxUnconfirmed": "Tax case of the purchase is open",
+    "financing": {
+      "heading": "Payment",
+      "ownMoney": "Own money",
+      "edit": "Loan or leasing",
+      "change": "Change financing",
+      "title": "Loan or leasing",
+      "hintLabel": "About financing",
+      "invoiceRule": "Loan: the invoice goes to the buyer and the bank pays a part. Leasing: the invoice goes to the leasing company and the driver stays the contact of the vehicle. Leasing can only be set before the invoice.",
+      "kindLabel": "Kind",
+      "kind": {
+        "LOAN": "Loan",
+        "LEASING": "Leasing"
+      },
+      "stateLabel": "State",
+      "state": {
+        "REQUESTED": "Requested",
+        "APPROVED": "Approved",
+        "REFUSED": "Refused",
+        "PAPERS_SENT": "Papers sent",
+        "PAID_OUT": "Paid out"
+      },
+      "bank": "Bank",
+      "amount": "Amount paid by the bank",
+      "company": "Leasing company",
+      "driver": "Driver",
+      "contractNumber": "Contract number",
+      "contractEndsOn": "Contract end",
+      "validUntil": "Approval valid until",
+      "handoverOn": "Planned handover",
+      "save": "Save",
+      "back": "Back",
+      "failed": "The financing could not be saved",
+      "driverLine": "Driver: {{name}}",
+      "contractLine": "Contract {{number}}",
+      "validUntilLine": "Approval valid until {{date}}",
+      "openLine": "Open: customer {{customer}} · bank {{bank}}",
+      "refused": "The financing was refused.",
+      "expiresBeforeHandover": "The approval ends before the planned handover.",
+      "otherBank": "Other bank",
+      "customerPays": "Customer pays",
+      "customerPaysTitle": "Customer pays?",
+      "customerPaysDescription": "The financing is removed. The customer owes the whole open amount.",
+      "recordBankPayment": "Record bank payment",
+      "blocked": {
+        "bank": "Bank is missing",
+        "amount": "Amount of the bank is missing",
+        "amountTooHigh": "Amount is above the price",
+        "company": "Leasing company is missing",
+        "driver": "Driver is missing",
+        "sameParty": "Driver and company are the same"
+      }
+    }
   },
   "reports": {
     "title": "Vehicle reports",

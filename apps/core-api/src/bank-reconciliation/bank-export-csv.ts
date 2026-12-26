@@ -25,7 +25,7 @@ export type BankExportLine = {
   /** Unallocated remainder of the related transfer when the batch was created. */
   transferRemainder: string;
   entryAt: Date;
-  /** Booking day of the bank transaction, `YYYY-MM-DD`. */
+  /** Booking day, `YYYY-MM-DD`: of the bank transaction, or of the reversal or correction (AUT-4612). */
   bookingDate: string | null;
 };
 

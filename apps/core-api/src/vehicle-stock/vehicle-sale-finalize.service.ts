@@ -73,6 +73,8 @@ import { findAuditActorId } from './vehicle-sale.audit.js';
 import { findSaleLines } from './lines/vehicle-sale-line.store.js';
 import { assertNoExtraLines } from './lines/vehicle-sale-line.guards.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
+import { writeSaleLeasingParties } from './financing/vehicle-sale-financing.parties.js';
 import { assertDraftAsConfirmed } from './vehicle-sale.confirmed.js';
 import type { ConfirmedVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
 
@@ -249,6 +251,7 @@ export class VehicleSaleFinalizeService {
       sale.vehicle_id,
       sale.customer_id,
       tx,
+      { driverId: sale.financing?.driver_customer_id },
     );
     await assertVehicleNotOnLoan(tx, tenantId, sale.vehicle_id);
 
@@ -545,14 +548,17 @@ export class VehicleSaleFinalizeService {
     if (stockGuard.count === 0) {
       throw new ConflictException('Vehicle is no longer sellable');
     }
-    // The buyer becomes the OWNER. BILL_TO and LEASING parties stay as they are.
+    // The buyer becomes the OWNER; on a leasing sale the driver is the main contact, so reminders reach them.
+    // BILL_TO parties stay as they are.
+    const ctx = partyWriteContext(tenantId);
     await setOwnerInTx(
       tx,
-      partyWriteContext(tenantId),
+      ctx,
       posted.vehicle_id,
-      posted.customer_id,
+      privatePartyId(posted),
       VehicleRecordSource.MANUAL,
     );
+    await writeSaleLeasingParties(tx, ctx, posted);
 
     await this.ledger.append(
       {

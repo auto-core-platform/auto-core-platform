@@ -127,6 +127,7 @@ VALUES
   ('vendor_bank_confirmations'),
   ('vendor_order_settings'),
   ('voice_note_rate_limits'),
+  ('warranty_brand_settings'),
   ('attendance_correction_requests'),
   ('bank_transactions'),
   ('bays'),
@@ -189,6 +190,7 @@ VALUES
   ('labor_package_items'),
   ('purchase_invoice_payments'),
   ('purchase_order_files'),
+  ('purchase_order_replacements'),
   ('purchase_order_uploads'),
   ('purchase_receipts'),
   ('register_exports'),
@@ -247,6 +249,7 @@ VALUES
   ('vehicle_listing_channels'),
   ('vehicle_listing_photos'),
   ('vehicle_purchase_bills'),
+  ('vehicle_sale_financings'),
   ('workshop_estimate_versions'),
   ('workshop_tasks'),
   ('credit_notes'),
@@ -259,6 +262,7 @@ VALUES
   ('labor_entries'),
   ('payments'),
   ('purchase_invoice_lines'),
+  ('purchase_order_replacement_lines'),
   ('purchase_receipt_lines'),
   ('putaway_lines'),
   ('scanner_receipts'),
@@ -824,6 +828,13 @@ VALUES
   ('purchase_order_items', 'sales_order_items', 'tenant_id,sales_order_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('purchase_order_items', 'sales_orders', 'tenant_id,sales_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('purchase_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'purchase_order_items', 'tenant_id,new_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'purchase_order_items', 'tenant_id,old_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'purchase_order_replacements', 'tenant_id,replacement_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_order_replacements', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacements', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_order_replacements', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_order_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_uploads', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('purchase_order_uploads', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1080,6 +1091,9 @@ VALUES
   ('vehicle_purchases', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_purchases', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_purchases', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicle_sale_financings', 'customers', 'tenant_id,driver_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_sale_financings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_sale_financings', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_sale_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sale_lines', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sale_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1118,6 +1132,8 @@ VALUES
   ('voice_note_rate_limits', 'employees', 'tenant_id,mechanic_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('voice_note_rate_limits', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('voice_translation_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('warranty_brand_settings', 'brands', 'tenant_id,brand_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('warranty_brand_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claim_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claim_lines', 'warranty_claims', 'tenant_id,warranty_claim_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1519,6 +1535,8 @@ DELETE FROM public."putaway_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_receipt_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_order_replacement_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoice_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."payments"
@@ -1542,6 +1560,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_tasks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_versions"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_sale_financings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchase_bills"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1658,6 +1678,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_uploads"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_order_replacements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_files"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1782,6 +1804,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."bank_transactions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."attendance_correction_requests"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."warranty_brand_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."voice_note_rate_limits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
