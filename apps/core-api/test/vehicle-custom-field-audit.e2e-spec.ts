@@ -177,6 +177,8 @@ describe('Vehicle custom field values stay out of the audit log (AUT-4647, e2e)'
 
   it('WHEN the migration runs THEN stored vehicle values are removed, the rest stays and the chain verifies', async () => {
     const tenantId = suite.tenant.tenantId;
+    // Distinct, ascending times: rows of the same millisecond would be chained in random id order.
+    let seeded = 0;
     const insert = (
       entityType: string,
       data: { before?: object; after?: object; diff?: object },
@@ -188,6 +190,7 @@ describe('Vehicle custom field values stay out of the audit log (AUT-4647, e2e)'
           entity_id: `${entityType}-1`,
           action: 'UPDATE',
           actor_type: 'USER',
+          occurred_at: new Date(Date.now() - 60_000 + (seeded += 1) * 1000),
           ...data,
         },
       });
@@ -241,6 +244,18 @@ describe('Vehicle custom field values stay out of the audit log (AUT-4647, e2e)'
     expect(maintenance).toHaveLength(1);
     expect(maintenance[0].after).toMatchObject({ changedRows: 2 });
     expect((await checkChain()).body.status).toBe('OK');
+
+    // The post-rollout run: a row the old revision wrote after the first run is cleaned and re-chained too.
+    await insert('Vehicle', { after: { custom_fields: { card: NEW_VALUE } } });
+    await suite.basePrisma.$executeRawUnsafe(migration);
+
+    expectNoValue(await allAuditRows());
+    expect(
+      (await allAuditRows()).filter(
+        (entry) => entry.source === 'AUDIT_HISTORY_REDACTION',
+      ),
+    ).toHaveLength(2);
+    expect((await checkChain()).body.status).toBe('OK');
   });
 
   it('WHEN the chain was tampered with before THEN the migration removes the values but keeps the break visible', async () => {
@@ -263,6 +278,48 @@ describe('Vehicle custom field values stay out of the audit log (AUT-4647, e2e)'
     await suite.basePrisma.$executeRawUnsafe(readFileSync(MIGRATION, 'utf8'));
 
     expectNoValue(await allAuditRows());
+    expect((await checkChain()).body.status).toBe('BROKEN');
+  });
+
+  it('WHEN head rows were deleted and newer rows are pending THEN the migration does not re-chain and keeps the evidence', async () => {
+    const tenantId = suite.tenant.tenantId;
+    const insert = (name: string, ageSeconds: number) =>
+      suite.prisma.auditLog.create({
+        data: {
+          tenant_id: tenantId,
+          entity_type: 'Vehicle',
+          entity_id: name,
+          action: 'UPDATE',
+          actor_type: 'USER',
+          occurred_at: new Date(Date.now() - ageSeconds * 1000),
+          after: { custom_fields: { card: OLD_VALUE } },
+        },
+      });
+    await insert('checked-1', 60);
+    await insert('checked-2', 50);
+    await checkChain();
+    const storedCheck = () =>
+      suite.prisma.auditIntegrityCheck.findFirstOrThrow({
+        where: { tenant_id: tenantId },
+      });
+    const before = await storedCheck();
+    await suite.basePrisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
+      await tx.$executeRaw`DELETE FROM "audit_logs" WHERE "tenant_id" = ${tenantId} AND "chain_index" = ${before.verified_index}`;
+    });
+    // At least as many pending rows as deleted ones: chained, they reach the stored head position again.
+    await insert('pending-1', 40);
+    await insert('pending-2', 30);
+
+    await suite.basePrisma.$executeRawUnsafe(readFileSync(MIGRATION, 'utf8'));
+
+    expectNoValue(await allAuditRows());
+    expect(
+      (await allAuditRows()).filter(
+        (entry) => entry.source === 'AUDIT_HISTORY_REDACTION',
+      ),
+    ).toEqual([]);
+    expect((await storedCheck()).verified_hash).toBe(before.verified_hash);
     expect((await checkChain()).body.status).toBe('BROKEN');
   });
 });

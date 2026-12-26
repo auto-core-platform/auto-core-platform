@@ -2,7 +2,9 @@
 -- their values. Replace them by the marker of the field policy in before/after/diff; every other key stays.
 -- audit_logs is hash-chained (AUT-2197), so each affected tenant with a valid chain is re-chained from the first
 -- changed row, gets one maintenance row (counts and old head only) and loses its stored integrity result, so the next
--- check walks the whole chain. A chain that is already broken or truncated is cleaned but never re-chained.
+-- check walks the whole chain. A chain that is already broken,
+-- truncated or recomputed (it no longer matches the last checked head) is cleaned but never re-chained.
+-- Idempotent: run it again after the rollout, because the old revision logs raw values until it stops (ADR-0048).
 -- The external anchor (AUT-2668) of a re-chained tenant has to be renewed with `audit:redact-history --anchor-only`.
 DO $$
 DECLARE
@@ -15,6 +17,7 @@ DECLARE
   first_changed INTEGER;
   changed_rows INTEGER;
   rechained_rows INTEGER;
+  head_matches BOOLEAN;
   intact BOOLEAN;
   last_hash TEXT;
 BEGIN
@@ -32,10 +35,14 @@ BEGIN
   FOR tenant IN SELECT DISTINCT "tenant_id" FROM aut4647_rows ORDER BY 1 LOOP
     PERFORM audit_logs_chain_pending(tenant."tenant_id");
     SELECT * INTO chain FROM audit_logs_verify_chain(tenant."tenant_id", 0, NULL);
-    -- A truncated chain walks without a break; only the stored head of the last check still shows it.
-    intact := chain.broken_chain_index IS NULL AND NOT EXISTS (
+    -- A truncated or fully recomputed chain walks without a break; only the head stored by the last check still
+    -- shows it. The row at that position has to carry the stored hash (a missing row does not).
+    head_matches := NOT EXISTS (
       SELECT 1 FROM "audit_integrity_checks" c
-      WHERE c."tenant_id" = tenant."tenant_id" AND c."verified_index" > chain.verified_index);
+      LEFT JOIN "audit_logs" a ON a."tenant_id" = c."tenant_id" AND a."chain_index" = c."verified_index"
+      WHERE c."tenant_id" = tenant."tenant_id" AND c."verified_index" > 0
+        AND a."hash" IS DISTINCT FROM c."verified_hash");
+    intact := chain.broken_chain_index IS NULL AND head_matches;
 
     SELECT min(a."chain_index"), count(*) INTO first_changed, changed_rows
     FROM "audit_logs" a JOIN aut4647_rows r ON r."id" = a."id"
@@ -54,7 +61,8 @@ BEGIN
     WHERE r."id" = a."id" AND r."tenant_id" = tenant."tenant_id";
 
     -- The next check has to walk the whole chain: after a re-chain, and to report a break in a cleaned one.
-    IF intact OR chain.broken_chain_index IS NOT NULL THEN
+    -- A stored head that does not match is evidence, so that check row stays.
+    IF head_matches THEN
       DELETE FROM "audit_integrity_checks" WHERE "tenant_id" = tenant."tenant_id";
     END IF;
     CONTINUE WHEN NOT intact;
