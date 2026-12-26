@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsString,
   IsNumber,
   IsOptional,
@@ -67,6 +68,14 @@ export class CreateInventoryItemDto {
   @Min(1)
   @IsOptional()
   revenue_group_id?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Create although an item of the same brand has a number that differs only in separators.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  confirm_similar_sku?: boolean;
 
   /** Optional opening stock, booked in the same transaction as the create (same ledger path as "receive"). */
   @IsOptional()

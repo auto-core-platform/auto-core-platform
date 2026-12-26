@@ -678,7 +678,7 @@
             }
           }
         },
-        "summary": "Find the item that already holds a part number (trimmed, case-insensitive)",
+        "summary": "Find the item that already holds a part number (trimmed, case-insensitive) and items whose number differs only in separators",
         "tags": [
           "Inventory"
         ]
@@ -48465,6 +48465,35 @@
           "is_superseded"
         ]
       },
+      "SimilarSkuItemDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantityAvailable": {
+            "type": "number",
+            "description": "Sellable stock at the active site"
+          }
+        },
+        "required": [
+          "itemId",
+          "sku",
+          "brandId",
+          "unit",
+          "quantityAvailable"
+        ]
+      },
       "SkuLookupResultDto": {
         "type": "object",
         "properties": {
@@ -48474,11 +48503,18 @@
           "itemId": {
             "type": "string",
             "nullable": true
+          },
+          "similar": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimilarSkuItemDto"
+            }
           }
         },
         "required": [
           "exists",
-          "itemId"
+          "itemId",
+          "similar"
         ]
       },
       "InventorySiteItemStockDto": {
@@ -49414,6 +49450,10 @@
             ],
             "default": "pcs",
             "description": "Unit of measure; defaults to pcs."
+          },
+          "confirm_similar_sku": {
+            "type": "boolean",
+            "description": "Create although an item of the same brand has a number that differs only in separators."
           }
         }
       },

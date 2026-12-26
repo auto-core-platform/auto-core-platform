@@ -23,6 +23,7 @@ import {
   findSkuHolder,
   isUniqueViolation,
 } from './catalog-item-sku.js';
+import { findSimilarSkuItems } from './catalog-item-similar-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -699,6 +700,7 @@ export class InventoryService {
       unit?: string;
       brandId?: number;
       revenue_group_id?: number;
+      confirm_similar_sku?: boolean;
     },
     tx?: Prisma.TransactionClient,
   ) {
@@ -738,6 +740,9 @@ export class InventoryService {
     );
     const sku = data.sku.trim();
     await this.assertSkuFree(db, tenantId, sku);
+    if (!data.confirm_similar_sku) {
+      await this.assertNoSimilarSku(db, tenantId, sku, data.brandId ?? null);
+    }
 
     try {
       const catalogItem = await db.catalogItem.create({
@@ -770,6 +775,45 @@ export class InventoryService {
     const tenantId = await this.tenantContext.getTenantId();
     const trimmed = sku.trim();
     return trimmed ? await findSkuHolder(this.prisma, tenantId, trimmed) : null;
+  }
+
+  /**
+   * Parts with a number that differs only in separators (AUT-3130), with the stock of the active
+   * site, for the create dialog's hint.
+   */
+  async findSimilarBySku(sku: string) {
+    const { tenantId, siteId } = await this.getInventoryContext();
+    const items = await findSimilarSkuItems(this.prisma, tenantId, sku);
+    if (items.length === 0) return [];
+    const stock = await findStockAtSite(this.prisma, this.atpService, {
+      tenantId,
+      siteId,
+      itemIds: items.map((item) => item.id),
+    });
+    return items.map((item, index) => ({
+      itemId: item.id,
+      sku: item.sku,
+      brandId: item.brand_id,
+      unit: item.unit,
+      quantityAvailable: stock[index].quantity_available,
+    }));
+  }
+
+  /** The same brand needs an explicit confirmation; other brands may share a number. */
+  private async assertNoSimilarSku(
+    db: Pick<Prisma.TransactionClient, 'catalogItem'>,
+    tenantId: string,
+    sku: string,
+    brandId: number | null,
+  ): Promise<void> {
+    const [similar] = await findSimilarSkuItems(db, tenantId, sku, brandId);
+    if (!similar) return;
+    throw new ConflictException({
+      code: 'INVENTORY_ITEM_SKU_SIMILAR',
+      message: `A similar item exists: ${similar.sku}.`,
+      sku: similar.sku,
+      itemId: similar.id,
+    });
   }
 
   private async assertSkuFree(

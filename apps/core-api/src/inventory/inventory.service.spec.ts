@@ -222,7 +222,12 @@ describe('InventoryService', () => {
       });
 
       await expect(
-        service.createItem({ ...base, sku: 'AB_1007' }),
+        // AB-1007 is a similar number (AUT-3130); confirmed here, the case under test is the escaping.
+        service.createItem({
+          ...base,
+          sku: 'AB_1007',
+          confirm_similar_sku: true,
+        }),
       ).resolves.toBeDefined();
       expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -264,6 +269,7 @@ describe('InventoryService', () => {
     it('maps a unique-index race to INVENTORY_ITEM_SKU_EXISTS', async () => {
       mockPrismaService.catalogItem.findMany
         .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([])
         .mockResolvedValueOnce([{ id: 'x', sku: 'ABC' }]);
       mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
 
@@ -292,6 +298,126 @@ describe('InventoryService', () => {
         sku: '0986',
         itemId: null,
       });
+    });
+  });
+
+  describe('similar part numbers (AUT-3130)', () => {
+    const base = { name: 'Öl', cost_price: 10, retail_price: 15 };
+    const holder = {
+      id: 'x',
+      sku: 'AU-OEL-5W30',
+      brand_id: null,
+      unit: 'l',
+    };
+    /** Answers the separator-free lookup only; the exact duplicate check finds nothing. */
+    const holding = (rows: object[]) =>
+      mockPrismaService.catalogItem.findMany.mockImplementation(
+        async ({ where }: { where: { sku_search?: unknown } }) =>
+          where.sku_search ? rows : [],
+      );
+
+    beforeEach(() => {
+      mockPrismaService.catalogItem.create.mockResolvedValue({
+        id: 'new',
+        sku: 'AUOEL5W30',
+        name: 'Öl',
+        cost_price: 10,
+        retail_price: 15,
+        unit: 'l',
+        revision: BigInt(1),
+      });
+    });
+
+    afterEach(() => {
+      mockPrismaService.catalogItem.findMany.mockReset();
+    });
+
+    it.each(['AUOEL5W30', 'au oel 5w30'])(
+      'refuses %s of the same brand with INVENTORY_ITEM_SKU_SIMILAR',
+      async (sku) => {
+        holding([holder]);
+
+        const error: unknown = await service
+          .createItem({ ...base, sku })
+          .catch((e: unknown) => e);
+
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'INVENTORY_ITEM_SKU_SIMILAR',
+          sku: 'AU-OEL-5W30',
+          itemId: 'x',
+        });
+        expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              tenant_id: 'tenant-1',
+              sku_search: { equals: expect.any(String), mode: 'insensitive' },
+              brand_id: null,
+            },
+          }),
+        );
+        expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('creates after an explicit confirmation', async () => {
+      holding([holder]);
+
+      await service.createItem({
+        ...base,
+        sku: 'AUOEL5W30',
+        confirm_similar_sku: true,
+      });
+
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalled();
+    });
+
+    it('creates when only another brand holds the number', async () => {
+      mockPrismaService.brand.findFirst.mockResolvedValue({ id: 7 });
+      holding([]);
+
+      await service.createItem({ ...base, sku: 'AUOEL5W30', brandId: 7 });
+
+      expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ brand_id: 7 }),
+        }),
+      );
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalled();
+    });
+
+    it('lists similar parts of every brand with the stock of the active site', async () => {
+      holding([{ ...holder, brand_id: 3 }]);
+      (mockPrismaService as unknown as { site: object }).site = {
+        findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }),
+      };
+      mockPrismaService.inventoryStock.findMany.mockResolvedValue([
+        {
+          id: 's1',
+          catalog_item_id: 'x',
+          location_id: 'l1',
+          quantity_on_hand: new Prisma.Decimal('20.8'),
+          quantity_reserved: new Prisma.Decimal('0'),
+        },
+      ]);
+
+      await expect(service.findSimilarBySku('au oel 5w30')).resolves.toEqual([
+        {
+          itemId: 'x',
+          sku: 'AU-OEL-5W30',
+          brandId: 3,
+          unit: 'l',
+          quantityAvailable: 20.8,
+        },
+      ]);
+    });
+
+    it('lists nothing for the exact number (that is the hard duplicate) or a number without letters and digits', async () => {
+      holding([holder]);
+
+      await expect(service.findSimilarBySku('au-oel-5w30')).resolves.toEqual(
+        [],
+      );
+      await expect(service.findSimilarBySku('---')).resolves.toEqual([]);
     });
   });
 

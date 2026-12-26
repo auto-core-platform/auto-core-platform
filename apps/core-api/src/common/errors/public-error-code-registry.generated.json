@@ -3243,6 +3243,13 @@
         "itemId"
       ]
     },
+    "INVENTORY_ITEM_SKU_SIMILAR": {
+      "public": true,
+      "params": [
+        "sku",
+        "itemId"
+      ]
+    },
     "INVENTORY_MUTATION_FORBIDDEN": {
       "public": true,
       "params": []

@@ -35,12 +35,32 @@ export class AvailabilityCheckResultDto {
   is_superseded!: boolean;
 }
 
+export class SimilarSkuItemDto {
+  @ApiProperty()
+  itemId!: string;
+
+  @ApiProperty()
+  sku!: string;
+
+  @ApiProperty({ type: Number, nullable: true })
+  brandId!: number | null;
+
+  @ApiProperty()
+  unit!: string;
+
+  @ApiProperty({ description: 'Sellable stock at the active site' })
+  quantityAvailable!: number;
+}
+
 export class SkuLookupResultDto {
   @ApiProperty()
   exists!: boolean;
 
   @ApiProperty({ type: String, nullable: true })
   itemId!: string | null;
+
+  @ApiProperty({ type: [SimilarSkuItemDto] })
+  similar!: SimilarSkuItemDto[];
 }
 
 export class InventoryVendorCostDto {

@@ -303,7 +303,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find the item that already holds a part number (trimmed, case-insensitive) */
+        /** Find the item that already holds a part number (trimmed, case-insensitive) and items whose number differs only in separators */
         get: operations["InventoryController_lookupSku"];
         put?: never;
         post?: never;
@@ -15719,9 +15719,18 @@ export interface components {
             quantity_available: number;
             is_superseded: boolean;
         };
+        SimilarSkuItemDto: {
+            itemId: string;
+            sku: string;
+            brandId: number | null;
+            unit: string;
+            /** @description Sellable stock at the active site */
+            quantityAvailable: number;
+        };
         SkuLookupResultDto: {
             exists: boolean;
             itemId: string | null;
+            similar: components["schemas"]["SimilarSkuItemDto"][];
         };
         InventorySiteItemStockDto: {
             catalog_item_id: string;
@@ -15974,6 +15983,8 @@ export interface components {
              * @enum {string}
              */
             unit: "pcs" | "l" | "m" | "kg" | "set";
+            /** @description Create although an item of the same brand has a number that differs only in separators. */
+            confirm_similar_sku?: boolean;
         };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
