@@ -25,15 +25,15 @@ function Absences({ request, teamLeave }: { request: LeaveRequest; teamLeave: Pe
 
 function PlannedOrders({ request, context }: { request: LeaveRequest; context: PendingLeaveContext }) {
   const { t } = useTranslation('hr')
-  const { planner, timezone } = context
+  const { planner, timezone, severalSites } = context
   if (!planner) return null
   if (planner.isError) return <p>{t('leave.pending.ordersFailed')}</p>
-  if (!planner.bookings) return null
+  if (!planner.bookings || severalSites === undefined) return null
   const orders = findPlannedOrderConflicts(planner.bookings, request.employeeId, request.startOn, request.endOn, timezone)
-  if (orders.length === 0) return <p>{t('leave.pending.noOrders')}</p>
+  if (orders.length === 0) return <p>{t(severalSites ? 'leave.pending.noOrdersHere' : 'leave.pending.noOrders')}</p>
   return (
     <div>
-      <p className='font-medium text-foreground'>{t('leave.pending.orders', { count: orders.length })}</p>
+      <p className='font-medium text-foreground'>{t(severalSites ? 'leave.pending.ordersHere' : 'leave.pending.orders', { count: orders.length })}</p>
       <ul>
         {orders.map((order) => (
           <li key={order.orderId}>
@@ -54,13 +54,14 @@ function PlannedOrders({ request, context }: { request: LeaveRequest; context: P
 /**
  * Open requests already reserve the balance, so today's remaining leave is the rest after approval. The employee
  * list only knows the current year; another year asks the preview, whose "before" figure includes the request.
+ * Nothing is asked while the list still loads, else every row would send a preview on a cold page load.
  */
-function useRestAfter(request: LeaveRequest, remaining: EmployeeRemainingLeave | undefined) {
+function useRestAfter(request: LeaveRequest, remaining: EmployeeRemainingLeave | undefined, employeesLoading: boolean) {
   const year = Number(request.startOn.slice(0, 4))
   const listed = remaining?.year === year ? remaining.minutes : undefined
   const preview = useLeavePreview(
     { employeeId: request.employeeId, startOn: request.startOn, endOn: request.endOn, dayPart: request.dayPart },
-    request.leaveType === 'VACATION' && listed === undefined,
+    request.leaveType === 'VACATION' && !employeesLoading && listed === undefined,
   )
   if (listed !== undefined) return { minutes: listed, isError: false }
   return {
@@ -73,13 +74,15 @@ function RestAfter({
   request,
   remaining,
   avgMinutes,
+  employeesLoading,
 }: {
   request: LeaveRequest
   remaining: EmployeeRemainingLeave | undefined
   avgMinutes: number
+  employeesLoading: boolean
 }) {
   const { t } = useTranslation('hr')
-  const { minutes, isError } = useRestAfter(request, remaining)
+  const { minutes, isError } = useRestAfter(request, remaining, employeesLoading)
   if (request.leaveType !== 'VACATION') return null
   if (isError) return <p>{t('leave.pending.restFailed')}</p>
   if (minutes === undefined) return null
@@ -107,7 +110,7 @@ export function LeavePendingDetails({
     <div className='space-y-0.5 break-words text-sm text-muted-foreground' data-testid={`leave-pending-details-${request.id}`}>
       <Absences request={request} teamLeave={context.teamLeave} />
       <PlannedOrders request={request} context={context} />
-      <RestAfter request={request} remaining={remaining} avgMinutes={avgMinutes} />
+      <RestAfter request={request} remaining={remaining} avgMinutes={avgMinutes} employeesLoading={context.employeesLoading} />
     </div>
   )
 }

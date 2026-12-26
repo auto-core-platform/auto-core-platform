@@ -174,7 +174,7 @@ export default function HrLeavePage() {
         </div>
       </div>
 
-      <LeavePendingSection employees={leaveEmployees} timezone={timezone} onShowPeriod={showPeriod} />
+      <LeavePendingSection employees={leaveEmployees} timezone={timezone} employeesLoading={employeesQuery.isLoading} onShowPeriod={showPeriod} />
 
       <section className='space-y-4' aria-labelledby='my-leave-heading'>
         <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>

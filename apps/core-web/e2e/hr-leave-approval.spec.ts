@@ -177,6 +177,7 @@ test('AUT-3087: WHEN a manager reads an open request THEN absences, orders and r
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) =>
     route.fulfill(json([...state.pending, colleague('emp-b', 'Stefan Wallner'), colleague('emp-c', 'Anna Berger', 'REQUESTED')])),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([{ id: 'site-1', name: 'Wien' }])))
   await mockEmptyPlanner(page, [
     {
       orderId: 'order-61',

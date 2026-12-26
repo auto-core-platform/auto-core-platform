@@ -41,11 +41,13 @@ type LeavePendingRequestsProps = {
   /** Current remaining leave per employee; unknown without figures. */
   remainingLeave: (employeeId: string) => EmployeeRemainingLeave | undefined
   timezone: string
+  /** True until the employee list (source of the remaining leave) has settled. */
+  employeesLoading: boolean
   /** Shows the given date in the team calendar. */
   onShowPeriod: (startOn: string) => void
 }
 
-type LeavePendingSectionProps = Pick<LeavePendingRequestsProps, 'timezone' | 'onShowPeriod'> & {
+type LeavePendingSectionProps = Pick<LeavePendingRequestsProps, 'timezone' | 'employeesLoading' | 'onShowPeriod'> & {
   employees: readonly Pick<LeaveEmployee, 'id' | 'averageWorkdayMinutes' | 'remainingLeave'>[]
 }
 
@@ -207,8 +209,8 @@ type LeavePendingListProps = LeavePendingRequestsProps & {
   actions: ReturnType<typeof useDecisionActions>
 }
 
-function LeavePendingRows({ pending, timezone, averageWorkdayMinutes, remainingLeave, ...rowProps }: LeavePendingListProps) {
-  const facts = usePendingLeaveContext(pending, timezone)
+function LeavePendingRows({ pending, timezone, employeesLoading, averageWorkdayMinutes, remainingLeave, ...rowProps }: LeavePendingListProps) {
+  const facts = usePendingLeaveContext(pending, timezone, employeesLoading)
   return (
     <ul className='space-y-2'>
       {pending.map((request) => (

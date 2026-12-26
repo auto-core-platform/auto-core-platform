@@ -22,9 +22,11 @@ const mocks = vi.hoisted(() => ({
   useTeamLeave: vi.fn(),
   useLeavePreview: vi.fn(),
   usePlannerBookingsResult: vi.fn(),
+  useSiteDirectory: vi.fn(),
 }))
 
 vi.mock('@/api/hr', () => mocks)
+vi.mock('@/api/sites', () => ({ useSiteDirectory: mocks.useSiteDirectory }))
 vi.mock('./usePlannerBookings', () => ({ usePlannerBookingsResult: mocks.usePlannerBookingsResult }))
 // AUT-2866: the site scope note is covered by SiteScopeNote.test.tsx.
 vi.mock('@/features/site-scope/SiteScopeNote', () => ({ SiteScopeNote: () => null, ListSiteScopeNote: () => null }))
@@ -65,8 +67,10 @@ const booking = {
 function View({
   remaining,
   onShowPeriod = () => {},
+  employeesLoading = false,
 }: {
   remaining?: EmployeeRemainingLeave
+  employeesLoading?: boolean
   onShowPeriod?: (startOn: string) => void
 }) {
   return (
@@ -75,6 +79,7 @@ function View({
         averageWorkdayMinutes={() => 480}
         remainingLeave={() => remaining}
         timezone='Europe/Vienna'
+        employeesLoading={employeesLoading}
         onShowPeriod={onShowPeriod}
       />
       <EntityActionConfirmHost />
@@ -100,6 +105,7 @@ describe('LeavePendingRequests', () => {
     mocks.useTeamLeave.mockReturnValue({ data: [request], isError: false })
     mocks.useLeavePreview.mockReturnValue({ data: undefined, isError: false })
     mocks.usePlannerBookingsResult.mockReturnValue({ bookings: [], isError: false })
+    mocks.useSiteDirectory.mockReturnValue({ data: [{ id: 'site-a' }], isError: false })
   })
   afterEach(cleanup)
 
@@ -136,6 +142,34 @@ describe('LeavePendingRequests', () => {
     expect(screen.getByTestId('leave-pending-details-leave-1').textContent).toBe(
       'Sonst niemand wegKeine Aufträge geplantRest danach: 19,5 Tage',
     )
+  })
+
+  it.each([
+    ['several sites', { data: [{ id: 'site-a' }, { id: 'site-b' }], isError: false }],
+    ['a failed site list', { data: undefined, isError: true }],
+  ])('limits the order statement to the active site with %s', (_case, directory) => {
+    mocks.useSiteDirectory.mockReturnValue(directory)
+    const { unmount } = render(<View />)
+    expect(screen.getByText('Keine Aufträge an diesem Standort')).toBeTruthy()
+    expect(screen.queryByText('Keine Aufträge geplant')).toBeNull()
+    unmount()
+
+    mocks.usePlannerBookingsResult.mockReturnValue({ bookings: [booking], isError: false })
+    render(<View />)
+    expect(screen.getByText('1 geplanter Auftrag an diesem Standort')).toBeTruthy()
+  })
+
+  it('makes no order statement while the site list loads', () => {
+    mocks.useSiteDirectory.mockReturnValue({ data: undefined, isError: false })
+    render(<View />)
+    expect(screen.queryByText(/Aufträge/)).toBeNull()
+  })
+
+  it('asks no preview while the employee list loads', () => {
+    render(<View employeesLoading />)
+    expect(mocks.useLeavePreview).toHaveBeenCalled()
+    expect(mocks.useLeavePreview.mock.calls.every(([, enabled]) => enabled === false)).toBe(true)
+    expect(screen.queryByText(/Rest danach/)).toBeNull()
   })
 
   it('takes the rest of another year from the preview', () => {
