@@ -660,6 +660,7 @@
     "IMPORT_OWNER_CONTACT_CONFLICT": "The owner assignment conflicts with the vehicle main contact. Check the owner and validity period.",
     "IMPORT_PACKAGE_VERSION_OVERLAP": "The validity period overlaps another version of this package. Check the dates.",
     "IMPORT_PART_BRAND_UNCONFIRMED": "The part has no brand. Confirm the brand in the preview.",
+    "IMPORT_PART_BRAND_UNKNOWN": "The part has no brand and the brand {{brand}} is unknown. Create the brand or correct it in the file.",
     "IMPORT_PART_NAME_REQUIRED": "The item name is missing. Enter a name for this row.",
     "IMPORT_PART_NAME_TOO_LONG": "The name is too long (max. 200 characters). Please shorten it in this row.",
     "IMPORT_PART_NUMBER_TAKEN": "Part number {{sku}} is already taken.",

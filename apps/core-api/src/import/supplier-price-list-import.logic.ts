@@ -20,7 +20,10 @@ import {
   withBrandFields,
 } from './supplier-price-list-brand-confirm.js';
 import {
-  fileDuplicateKey,
+  claimFileNumber,
+  claimFilePart,
+  duplicateInFileIssue,
+  unknownBrandPartIssue,
   matchSupplierRow,
   missingBrandIssue,
   newPartSku,
@@ -161,20 +164,15 @@ function identifyPart(
   const missing = missingBrandIssue(brand, context);
   if (missing) return { issue: missing };
 
-  if (context.articleNoSeenInFile) {
-    const key = fileDuplicateKey(brand, row.supplier_article_no);
-    const priorRow = context.articleNoSeenInFile.get(key);
-    if (priorRow !== undefined && priorRow !== rowNo) {
-      return {
-        issue: {
-          code: IMPORT_ERROR_CODES.DUPLICATE_ARTICLE_NO_IN_FILE,
-          message: `Doppelte Artikelnummer in Datei (zuerst in Zeile ${priorRow})`,
-          field: 'supplier_article_no',
-        },
-      };
-    }
-    context.articleNoSeenInFile.set(key, rowNo);
-  }
+  const priorRow =
+    context.articleNoSeenInFile &&
+    claimFileNumber(
+      brand,
+      row.supplier_article_no,
+      context.articleNoSeenInFile,
+      rowNo,
+    );
+  if (priorRow !== undefined) return { issue: duplicateInFileIssue(priorRow) };
 
   const match = matchSupplierRow(row, brand, context);
   return match.kind === 'error' ? { issue: match.issue } : { brand, match };
@@ -340,6 +338,10 @@ export function planSupplierPriceListDryRunRow(
   const matchedItem = match.kind === 'match' ? match.item : null;
   const matchMethod = match.kind === 'match' ? match.method : null;
   unknownBrandWarning(brand, context, rowWarnings);
+  const unknownBrand = unknownBrandPartIssue(matchedItem, brand, context);
+  if (unknownBrand) {
+    return errorRow(rowNo, row.supplier_article_no, unknownBrand, rowWarnings);
+  }
 
   const assignBrandId = brandToAssign(matchedItem, brand, context);
   if (assignBrandId !== null && options?.confirm_unbranded_brand !== true) {
@@ -347,6 +349,19 @@ export function planSupplierPriceListDryRunRow(
   }
   if (assignBrandId !== null) {
     context.claimedBrandByItemId?.set(matchedItem!.id, assignBrandId);
+  }
+  const priorPartRow =
+    matchedItem &&
+    context.articleNoSeenInFile &&
+    claimFilePart(
+      matchedItem,
+      row.supplier_article_no,
+      context.articleNoSeenInFile,
+      rowNo,
+    );
+  if (typeof priorPartRow === 'number') {
+    const issue = duplicateInFileIssue(priorPartRow);
+    return errorRow(rowNo, row.supplier_article_no, issue, rowWarnings);
   }
 
   const brandId = matchedItem?.brand_id ?? brand.id;

@@ -8,7 +8,6 @@ import { serializeCsv } from '../src/import/csv-parse.util.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
-  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -111,10 +110,7 @@ describe('AUT-4668 supplier price list: brand of the row (e2e)', () => {
       .field('entityType', 'SUPPLIER_PRICE_LIST')
       .field('sourceSystem', 'supplier')
       .field('mapping', JSON.stringify(mapping))
-      .field(
-        'options',
-        JSON.stringify({ vendor_id: vendorId, ...options }),
-      )
+      .field('options', JSON.stringify({ vendor_id: vendorId, ...options }))
       .attach(
         'file',
         Buffer.from(serializeCsv(SUPPLIER_CSV_HEADERS, rows, ';'), 'utf8'),
@@ -235,6 +231,31 @@ describe('AUT-4668 supplier price list: brand of the row (e2e)', () => {
     ]);
   });
 
+  it('WHEN a confirmation at an unchanged price is undone THEN the supplier article is removed again', async () => {
+    const item = await addPart('E6006', null);
+    // The part already costs what the list says, so only brand and supplier article are written.
+    const confirmed = await upload([row('E6006', 'BMW', '10,00')], {
+      confirm_unbranded_brand: true,
+    }).expect(201);
+    await apply(confirmed.body.id);
+    await expect(parts('E6006')).resolves.toEqual([
+      { sku: item.sku, brand: bmwId, cost: 10, links: ['E6006'] },
+    ]);
+
+    const post = (path: string) =>
+      request(app.getHttpServer())
+        .post(`/api/imports/${confirmed.body.id}/${path}`)
+        .set('Authorization', `Bearer ${token}`);
+    const preview = await post('undo/preview').expect(200);
+    expect(preview.body.counts).toMatchObject({ blocked: 0, conflicts: 0 });
+    const undone = await post('undo').expect(200);
+    expect(undone.body.status).toBe('UNDONE');
+
+    await expect(parts('E6006')).resolves.toEqual([
+      { sku: item.sku, brand: bmwId, cost: 10, links: [] },
+    ]);
+  });
+
   it('WHEN the migration runs over numbers that conflict THEN it lists them and keeps every row', async () => {
     const first = await addPart('E5005-A', audiId);
     const second = await addPart('E5005-B', audiId);
@@ -260,9 +281,7 @@ describe('AUT-4668 supplier price list: brand of the row (e2e)', () => {
       await client.end();
     }
 
-    const own = warnings.filter((message) =>
-      message.includes(tenant.tenantId),
-    );
+    const own = warnings.filter((message) => message.includes(tenant.tenantId));
     expect(own).toHaveLength(1);
     expect(own[0]).toContain('e5005 -> E5005-A');
     expect(own[0]).toContain('E5005 -> E5005-B');

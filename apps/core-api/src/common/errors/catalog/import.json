@@ -530,6 +530,12 @@
     "de": "Das Teil hat keine Marke. Bitte bestätigen Sie die Marke in der Vorschau.",
     "public": true
   },
+  "IMPORT_PART_BRAND_UNKNOWN": {
+    "en": "The part has no brand and the brand {{brand}} is unknown. Create the brand or correct it in the file.",
+    "de": "Das Teil hat keine Marke und die Marke {{brand}} ist unbekannt. Bitte legen Sie die Marke an oder korrigieren Sie sie in der Datei.",
+    "public": true,
+    "params": ["brand"]
+  },
   "IMPORT_PART_NAME_REQUIRED": {
     "en": "The item name is missing. Enter a name for this row.",
     "de": "Die Bezeichnung fehlt. Bitte ergänzen Sie sie in dieser Zeile.",

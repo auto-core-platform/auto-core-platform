@@ -172,7 +172,7 @@ async function updateCatalogPricesIfChanged(
   ctx: SupplierApplyContext,
   item: CatalogPriceFields,
   prices: SupplierPrices,
-): Promise<void> {
+): Promise<boolean> {
   const currentCost = currentCostOf(item);
   const currentRetail = Number(item.retail_price);
   const costChanged =
@@ -181,7 +181,7 @@ async function updateCatalogPricesIfChanged(
   const retailChanged =
     Math.abs(prices.newRetail - currentRetail) >= PRICE_EPSILON;
   if (!costChanged && !retailChanged) {
-    return;
+    return false;
   }
 
   await tx.catalogItem.update({
@@ -199,6 +199,7 @@ async function updateCatalogPricesIfChanged(
       import_job_id: ctx.jobId,
     },
   });
+  return true;
 }
 
 /**
@@ -230,7 +231,13 @@ async function writePartPrices(
     return;
   }
   await assertCatalogPricesUnchanged(tx, ctx, item, payload, prices);
-  await updateCatalogPricesIfChanged(tx, ctx, item, prices);
+  const written = await updateCatalogPricesIfChanged(tx, ctx, item, prices);
+  // A row that only confirms the brand still writes the article, which the undo must find.
+  if (!written && payload.assign_brand_id != null) {
+    await tx.catalogPriceHistory.create({
+      data: offerOnlyHistory(ctx, item.id),
+    });
+  }
 }
 
 /**
@@ -709,6 +716,8 @@ function buildSupplierChunkWrites(
       });
       item.cost_price = op.prices.newCost;
       item.retail_price = op.prices.newRetail;
+    } else if (op.payload.assign_brand_id != null) {
+      priceHistoryCreates.push(offerOnlyHistory(ctx, item.id));
     }
   }
 

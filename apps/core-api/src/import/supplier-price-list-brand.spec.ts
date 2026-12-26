@@ -231,6 +231,66 @@ describe('AUT-4668 supplier price list: brand of the row', () => {
   });
 });
 
+describe('AUT-4668 unknown brand and duplicates', () => {
+  const unbranded = () => part('p', '1001', null);
+  const create = { create_new_catalog_items: true };
+
+  it('WHEN a part has no brand and the row names an unknown one THEN nothing is written', () => {
+    const ctx = context([unbranded()]);
+
+    const known = plan(ctx, 'BMW');
+    const unknown = plan(ctx, 'Foo', create, 2);
+
+    expect(known.action).toBe(ImportRowAction.SKIP);
+    expect(unknown.action).toBe(ImportRowAction.ERROR);
+    expect(unknown.errors[0]).toMatchObject({
+      code: IMPORT_ERROR_CODES.PART_BRAND_UNKNOWN,
+      params: { brand: 'Foo' },
+    });
+  });
+
+  it('WHEN two unknown brands list the number of an unbranded part THEN neither writes', () => {
+    const ctx = context([unbranded()]);
+
+    const rows = [plan(ctx, 'Foo'), plan(ctx, 'Bar', create, 2)];
+
+    expect(rows.map((row) => row.action)).toEqual([
+      ImportRowAction.ERROR,
+      ImportRowAction.ERROR,
+    ]);
+  });
+
+  it.each([
+    ['existing part, empty row first', [audiPart], [null, 'Audi']],
+    ['existing part, named row first', [audiPart], ['Audi', null]],
+    ['new part, empty row first', [], [null, 'BMW']],
+    ['new part, named row first', [], ['BMW', null]],
+  ])(
+    'WHEN one number has a row with and one without a brand (%s) THEN the second is a duplicate',
+    (_label, parts, [first, second]) => {
+      const ctx = context(parts);
+      plan(ctx, first);
+
+      const row = plan(ctx, second, create, 2);
+
+      expect(row.errors[0]?.code).toBe(
+        IMPORT_ERROR_CODES.DUPLICATE_ARTICLE_NO_IN_FILE,
+      );
+    },
+  );
+
+  it('WHEN two spellings of a number hit one part THEN the second is a duplicate', () => {
+    const ctx = context([part('a', 'AB1', AUDI)]);
+    plan(ctx, 'Audi', create, 1, 'AB1');
+
+    const second = plan(ctx, 'Audi', create, 2, 'ab1');
+
+    expect(second.errors[0]?.code).toBe(
+      IMPORT_ERROR_CODES.DUPLICATE_ARTICLE_NO_IN_FILE,
+    );
+  });
+});
+
 describe('AUT-4668 brand for the whole file', () => {
   const prisma = (supplied: number, chosen = 1) =>
     ({
@@ -274,10 +334,7 @@ describe('AUT-4668 brand for the whole file', () => {
   });
 
   it('counts only the brands of the importing supplier', () => {
-    const brands = [
-      { vendors: [{ id: 'v' }] },
-      { vendors: [{ id: 'other' }] },
-    ];
+    const brands = [{ vendors: [{ id: 'v' }] }, { vendors: [{ id: 'other' }] }];
     expect(suppliesSeveralBrands(brands, 'v')).toBe(false);
     expect(
       suppliesSeveralBrands([...brands, { vendors: [{ id: 'v' }] }], 'v'),

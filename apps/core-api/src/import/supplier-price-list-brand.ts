@@ -52,10 +52,68 @@ export function resolveRowBrand(
     : { name: brandName(context, chosen), id: chosen };
 }
 
-/** Rows are duplicates only when brand and article number are both the same. */
-export function fileDuplicateKey(brand: RowBrand, articleNo: string): string {
-  const brandKey = brand.id ?? brand.name?.toLowerCase() ?? '';
-  return JSON.stringify([brandKey, articleNo]);
+/**
+ * The earlier row this one duplicates. Two rows share a number only when both name a brand and the
+ * brands differ; a row without a brand could mean any of them.
+ */
+export function claimFileNumber(
+  brand: RowBrand,
+  articleNo: string,
+  seen: Map<string, number>,
+  rowNo: number,
+): number | undefined {
+  const anyKey = JSON.stringify([articleNo]);
+  const unbrandedKey = JSON.stringify(['', articleNo]);
+  const ownKey =
+    brand.name === null
+      ? unbrandedKey
+      : JSON.stringify([brand.id ?? brand.name.toLowerCase(), articleNo]);
+  const priorRow =
+    brand.name === null
+      ? seen.get(anyKey)
+      : (seen.get(ownKey) ?? seen.get(unbrandedKey));
+  if (priorRow !== undefined && priorRow !== rowNo) return priorRow;
+  seen.set(ownKey, rowNo);
+  seen.set(anyKey, rowNo);
+  return undefined;
+}
+
+/** The earlier row that already writes to this part under the same number, however it is spelled. */
+export function claimFilePart(
+  item: SupplierPriceListCatalogItem,
+  articleNo: string,
+  seen: Map<string, number>,
+  rowNo: number,
+): number | undefined {
+  const key = JSON.stringify(['part', item.id, articleNo.toUpperCase()]);
+  const priorRow = seen.get(key);
+  if (priorRow !== undefined && priorRow !== rowNo) return priorRow;
+  seen.set(key, rowNo);
+  return undefined;
+}
+
+export function duplicateInFileIssue(priorRow: number): ImportRowIssue {
+  return {
+    code: IMPORT_ERROR_CODES.DUPLICATE_ARTICLE_NO_IN_FILE,
+    message: `Doppelte Artikelnummer in Datei (zuerst in Zeile ${priorRow})`,
+    field: 'supplier_article_no',
+  };
+}
+
+/** A part without a brand takes only a brand the tenant knows; a person could confirm no other. */
+export function unknownBrandPartIssue(
+  item: SupplierPriceListCatalogItem | null,
+  brand: RowBrand,
+  context: SupplierPriceListMatchContext,
+): ImportRowIssue | null {
+  if (!item || item.brand_id != null || !context.brandByName) return null;
+  if (brand.name === null || brand.id !== null) return null;
+  return {
+    code: IMPORT_ERROR_CODES.PART_BRAND_UNKNOWN,
+    message: `Teil ohne Marke und Marke '${brand.name}' unbekannt; Marke anlegen oder korrigieren`,
+    field: 'brand',
+    params: { brand: brand.name },
+  };
 }
 
 export function missingBrandIssue(

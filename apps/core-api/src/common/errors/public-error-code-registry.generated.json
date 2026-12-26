@@ -2824,6 +2824,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_PART_BRAND_UNKNOWN": {
+      "public": true,
+      "params": [
+        "brand"
+      ]
+    },
     "IMPORT_PART_NAME_REQUIRED": {
       "public": true,
       "params": []
