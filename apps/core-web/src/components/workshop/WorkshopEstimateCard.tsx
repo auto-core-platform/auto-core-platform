@@ -127,8 +127,10 @@ export interface WorkshopEstimateCardProps {
    * DRAFT totals depend on them, so the estimate is re-read when this value changes.
    */
   orderRevision?: string
-  /** The order's customer. The send dialog shows its email and checks the contact confirmation. */
+  /** Who gets the estimate (AUT-4588). The send dialog shows its email and checks the contact confirmation. */
   customer?: EstimateSendCustomer | null
+  /** The order's customer, whose block the API checks on create; `customer` unless someone else approves. */
+  blockSubject?: EstimateSendCustomer | null
   /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
   vehicleId?: string | null
 }
@@ -1202,6 +1204,7 @@ export function WorkshopEstimateCard({
   isLocked,
   orderRevision,
   customer = null,
+  blockSubject = customer,
   vehicleId = null,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
@@ -1252,7 +1255,7 @@ export function WorkshopEstimateCard({
     onNotifySync,
     onReviseAndSendSync,
     onDownloadSync,
-  } = useEstimateCardHandlers({ orderId, estimate, t, customer, latest })
+  } = useEstimateCardHandlers({ orderId, estimate, t, customer: blockSubject, latest })
 
   const { access, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,

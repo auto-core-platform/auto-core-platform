@@ -363,8 +363,11 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
   return {
     // Storage internals of the payer approval PDF stay on the server; the name is enough to offer it.
     ...omitColumn(
-      omitColumn(rest, 'payer_approval_document_bucket'),
-      'payer_approval_document_key',
+      omitColumn(
+        omitColumn(rest, 'payer_approval_document_bucket'),
+        'payer_approval_document_key',
+      ),
+      'payer_approval_recorded_at',
     ),
     ...orderTaxRateFields(site),
     onlineBookingRequest: online_booking_request

@@ -13,6 +13,7 @@ ALTER TABLE "workshop_orders"
   ADD COLUMN "payer_approval_limit_cents" INTEGER,
   ADD COLUMN "payer_approval_date" DATE,
   ADD COLUMN "payer_approval_name" VARCHAR(120),
+  ADD COLUMN "payer_approval_recorded_at" TIMESTAMP(3),
   ADD COLUMN "payer_approval_document_bucket" TEXT,
   ADD COLUMN "payer_approval_document_key" TEXT,
   ADD COLUMN "payer_approval_document_name" TEXT;

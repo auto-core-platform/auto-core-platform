@@ -26,6 +26,9 @@ export type ApprovalLimitCheck = {
 export type ApprovalLimitVersion = {
   status: WorkshopEstimateStatus;
   sent_at?: Date | null;
+  updatedAt?: Date;
+  /** The latest decision first. */
+  approvals?: { decided_at: Date }[];
 };
 
 const UNSENT_STATUSES: ReadonlySet<WorkshopEstimateStatus> = new Set([
@@ -35,6 +38,21 @@ const UNSENT_STATUSES: ReadonlySet<WorkshopEstimateStatus> = new Set([
 
 function wasSent(version: ApprovalLimitVersion): boolean {
   return Boolean(version.sent_at) || !UNSENT_STATUSES.has(version.status);
+}
+
+/**
+ * AUT-4588: a KVA declined after the payer approval was entered takes that approval back. Without a time to compare,
+ * the decline counts.
+ */
+function declinedSince(
+  versions: ApprovalLimitVersion[],
+  recordedAt: Date | null | undefined,
+): boolean {
+  return versions.some((version) => {
+    if (version.status !== WorkshopEstimateStatus.DECLINED) return false;
+    const declinedAt = version.approvals?.[0]?.decided_at ?? version.updatedAt;
+    return !recordedAt || !declinedAt || declinedAt > recordedAt;
+  });
 }
 
 /** AUT-4588: the limit of a recorded payer approval, or null. */
@@ -70,6 +88,7 @@ export async function loadApprovalLimitCheck(
       approval_limit_cents: true,
       payer_approval_date: true,
       payer_approval_limit_cents: true,
+      payer_approval_recorded_at: true,
       ...ORDER_LINES_SELECT,
     },
   });
@@ -92,9 +111,12 @@ export async function loadApprovalLimitCheck(
     limit_cents: limitCents,
     current_gross: gross,
     exceeded,
-    // The payer's approval holds whatever was sent; the intake limit only while nothing was.
+    // The payer's approval holds until a later decline; the intake limit only while nothing was sent.
     covers_approval:
-      !exceeded && (payerLimit !== null || !versions.some(wasSent)),
+      !exceeded &&
+      (payerLimit !== null
+        ? !declinedSince(versions, order.payer_approval_recorded_at)
+        : !versions.some(wasSent)),
     source: payerLimit !== null ? 'PAYER' : 'INTAKE',
     missing_gross: exceeded ? over.toFixed(2) : '0.00',
   };
@@ -120,7 +142,20 @@ export async function loadOrderApprovalLimitCheck(
   }
   const estimate = await tx.workshopEstimate.findFirst({
     where: { tenant_id: tenantId, workshop_order_id: order.id },
-    select: { versions: { select: { status: true, sent_at: true } } },
+    select: {
+      versions: {
+        select: {
+          status: true,
+          sent_at: true,
+          updatedAt: true,
+          approvals: {
+            orderBy: { decided_at: 'desc' },
+            take: 1,
+            select: { decided_at: true },
+          },
+        },
+      },
+    },
   });
   return loadApprovalLimitCheck(tx, {
     tenantId,

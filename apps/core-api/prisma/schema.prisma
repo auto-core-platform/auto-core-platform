@@ -6773,6 +6773,8 @@ model WorkshopOrder {
   payer_approval_limit_cents      Int?
   payer_approval_date             DateTime?            @db.Date
   payer_approval_name             String?              @db.VarChar(120)
+  /// AUT-4588: when the approval was entered; a KVA declined later goes before it.
+  payer_approval_recorded_at      DateTime?
   payer_approval_document_bucket  String?
   payer_approval_document_key     String?
   payer_approval_document_name    String?

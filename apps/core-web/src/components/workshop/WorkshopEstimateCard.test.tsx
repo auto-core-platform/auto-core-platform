@@ -170,6 +170,8 @@ const CUSTOMER = { id: 'cust-1', type: 'PRIVATE' as const, first_name: 'Erika', 
 /** The customer record the send dialog reads. `contact_email_ok` is the stored contact confirmation. */
 const customerRecord: { contact_email_ok: boolean } = { contact_email_ok: false }
 let orderCustomer: typeof CUSTOMER | null = null
+/** Set when someone else than the order's customer gets the estimate (AUT-4588). */
+let blockSubject: typeof CUSTOMER | undefined
 
 function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: string): ReactElement {
   return (
@@ -179,6 +181,7 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
       isLocked={isLocked}
       orderRevision={orderRevision}
       customer={orderCustomer}
+      blockSubject={blockSubject}
       vehicleId='veh-1'
     />
   )
@@ -227,6 +230,7 @@ function rerenderCard(view: ReturnType<typeof render>, orderStatus = 'IN_PROGRES
 
 beforeEach(() => {
   queryClient = new QueryClient()
+  blockSubject = undefined
   initialPath = '/'
   approvalLimit = null
   store.versions = null
@@ -294,6 +298,24 @@ describe('WorkshopEstimateCard', () => {
         blockOverrideReason: 'Barzahlung',
       }),
     )
+  })
+
+  it('asks for the override for a blocked driver although the leasing company is not blocked (AUT-4588)', () => {
+    authRole.role = 'OWNER'
+    orderCustomer = CUSTOMER
+    blockSubject = { ...CUSTOMER, block_level: 'ALL', block_reason: 'Zahlungsverzug' } as typeof CUSTOMER
+    renderCard('INTAKE')
+
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeDisabled()
+    expect(screen.getByLabelText('Sperre als Inhaber übersteuern')).toBeTruthy()
+  })
+
+  it('does not stop the creation for a blocked leasing company, as the API accepts it (AUT-4588)', () => {
+    orderCustomer = { ...CUSTOMER, block_level: 'ALL', block_reason: 'Zahlungsverzug' } as typeof CUSTOMER
+    blockSubject = CUSTOMER
+    renderCard('INTAKE')
+
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeEnabled()
   })
 
   it('keeps an invoiced order read-only: old versions stay downloadable, nothing new can be created', () => {

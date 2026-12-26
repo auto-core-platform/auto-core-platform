@@ -8,6 +8,7 @@ const CLEARED_PAYER_REFERENCES = {
   payer_approval_limit_cents: null,
   payer_approval_date: null,
   payer_approval_name: null,
+  payer_approval_recorded_at: null,
   payer_approval_document_bucket: null,
   payer_approval_document_key: null,
   payer_approval_document_name: null,

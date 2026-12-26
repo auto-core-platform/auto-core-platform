@@ -34,6 +34,7 @@ export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; 
           isLocked={isLocked}
           orderRevision={JSON.stringify(order.tasks ?? [])}
           customer={estimateRecipientOf(order)}
+          blockSubject={order.customer ?? null}
           vehicleId={order.vehicle_id}
         />
       </ApprovalLimitContext>

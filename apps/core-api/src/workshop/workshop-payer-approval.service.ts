@@ -84,6 +84,7 @@ export class WorkshopPayerApprovalService {
         : null,
       payer_approval_date: new Date(`${dto.date}T00:00:00.000Z`),
       payer_approval_name: dto.name,
+      payer_approval_recorded_at: new Date(),
     };
     await this.prisma.$transaction(async (tx) => {
       // A correction without a new file keeps the stored PDF.
