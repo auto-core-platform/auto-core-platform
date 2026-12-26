@@ -42,6 +42,9 @@ export function toLineSiblings(
         ? `round-${invoice.billing_round}`
         : 'open',
       net: line_total ?? quantity.mul(unit_price),
+      ...(invoice.fully_credited_at
+        ? { credited: { at: invoice.fully_credited_at, quantity } }
+        : {}),
       ...(split &&
       (invoice.cost_bearer === CostBearer.CUSTOMER ||
         invoice.cost_bearer === CostBearer.GOODWILL)

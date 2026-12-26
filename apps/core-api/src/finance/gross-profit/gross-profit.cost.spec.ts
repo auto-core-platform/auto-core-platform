@@ -8,9 +8,14 @@ import {
 } from './gross-profit.siblings.js';
 
 const d = (value: number) => new Prisma.Decimal(value);
-const issue = (quantity: number, cost: number | null) => ({
+const issue = (
+  quantity: number,
+  cost: number | null,
+  createdAt = new Date(0),
+) => ({
   quantity: d(quantity),
   cost_basis: cost === null ? null : d(cost),
+  createdAt,
 });
 const plain = (costs: ReturnType<typeof shareLineCost>) =>
   [...costs].map(([id, { cost, coverage }]) => [
@@ -182,6 +187,73 @@ describe('gross profit cost of a goodwill split (AUT-4519)', () => {
         billed('g', CostBearer.GOODWILL, 70, round),
       ),
     ).toEqual({ old: '50.00', c: '15.00', g: '35.00' });
+  });
+});
+
+describe('gross profit cost of a credited invoice (AUT-4519)', () => {
+  const creditedAt = new Date();
+  const later = new Date(creditedAt.getTime() + 60_000);
+  const item = (
+    id: string,
+    quantity: number,
+    over: { credited?: boolean; bearer?: CostBearer; net?: number } = {},
+  ): BilledLineItem => ({
+    id,
+    quantity: d(quantity),
+    unit_price: d((over.net ?? quantity * 50) / quantity),
+    line_total: d(over.net ?? quantity * 50),
+    invoice: {
+      status: InvoiceStatus.ISSUED,
+      cost_bearer: over.bearer ?? CostBearer.CUSTOMER,
+      billing_round: over.credited ? 0 : 1,
+      fully_credited_at: over.credited ? creditedAt : null,
+    },
+    workshop_task_line_item: {
+      cost_bearer: over.bearer ? CostBearer.GOODWILL : null,
+      customer_share_pct: over.bearer ? d(30) : null,
+      workshop_task: { cost_bearer: CostBearer.CUSTOMER },
+    },
+  });
+  const costs = (
+    items: BilledLineItem[],
+    issues: ReturnType<typeof issue>[],
+    lineQuantity: number,
+  ) => plain(shareLineCost(toLineSiblings(items), issues, d(lineQuantity)));
+  const first = issue(-2, 20);
+  const undo = issue(2, 20, later);
+
+  it('keeps the cost of a credited invoice when the issue is undone', () => {
+    const credited = item('a', 2, { credited: true });
+
+    expect(costs([credited], [first, undo], 2)).toEqual([
+      ['a', '40.00', '1.00'],
+    ]);
+    expect(costs([credited], [first, undo, issue(-1, 20, later)], 2)).toEqual([
+      ['a', '40.00', '1.00'],
+    ]);
+  });
+
+  it('keeps it when the quantity changes and the line is billed again', () => {
+    const items = [item('a', 2, { credited: true }), item('b', 3)];
+
+    expect(costs(items, [first, issue(-1, 20, later)], 3)).toEqual([
+      ['a', '40.00', '1.00'],
+      ['b', '60.00', '1.00'],
+    ]);
+  });
+
+  it('takes the issued quantity when no split part kept the line quantity', () => {
+    const part = (id: string, bearer: CostBearer, net: number) =>
+      item(id, 1, { credited: true, bearer, net });
+    const items = [
+      part('c', CostBearer.CUSTOMER, 30),
+      part('g', CostBearer.GOODWILL, 70),
+    ];
+
+    expect(costs(items, [issue(-3, 20), issue(3, 20, later)], 5)).toEqual([
+      ['c', '18.00', '1.00'],
+      ['g', '42.00', '1.00'],
+    ]);
   });
 });
 

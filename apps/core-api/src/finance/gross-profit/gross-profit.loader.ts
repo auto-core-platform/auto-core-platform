@@ -235,6 +235,7 @@ async function loadLineCosts(
       select: {
         quantity: true,
         cost_basis: true,
+        createdAt: true,
         parts_reservation: { select: { workshop_task_line_item_id: true } },
       },
     }),

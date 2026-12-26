@@ -9,6 +9,9 @@ export type StockIssue = {
   cost_basis: Prisma.Decimal | null;
 };
 
+/** A stock booking of an order line, with the time it was made. */
+export type LineIssue = StockIssue & { createdAt: Date };
+
 /** Quantity and value of issues that have a cost; returns (positive quantities) take both back. */
 export function sumIssues(issues: readonly StockIssue[]) {
   return issues.reduce(
@@ -36,6 +39,8 @@ export type LineSibling = {
   /** Items sharing this key bill the same work once. */
   group: string;
   net: Prisma.Decimal;
+  /** Set for a fully credited item: when it was credited, and the quantity it billed. */
+  credited?: { at: Date; quantity: Prisma.Decimal };
   /** Set for an item of a line that a goodwill split spreads over two payers. */
   payer?: { bearer: CostBearer; round: number };
 };
@@ -60,14 +65,22 @@ function counterpartOf(
     .sort((a, b) => b.payer!.round - a.payer!.round)[0];
 }
 
-function shareOf(
+/** The items that bill the same work as this one, itself included. */
+function peersOf(
   item: LineSibling,
   siblings: readonly LineSibling[],
-): Prisma.Decimal {
+): LineSibling[] {
+  if (!item.payer) {
+    return siblings.filter((other) => other.group === item.group);
+  }
   const counterpart = counterpartOf(item, siblings);
-  const peers = item.payer
-    ? [item, ...(counterpart ? [counterpart] : [])]
-    : siblings.filter((other) => other.group === item.group);
+  return counterpart ? [item, counterpart] : [item];
+}
+
+function shareOf(
+  item: LineSibling,
+  peers: readonly LineSibling[],
+): Prisma.Decimal {
   const total = peers.reduce((sum, peer) => sum.add(peer.net.abs()), ZERO);
   return total.isZero()
     ? ONE.dividedBy(peers.length)
@@ -75,22 +88,48 @@ function shareOf(
 }
 
 /**
+ * The line quantity a credited billing covered. A split part that could not keep it is booked as
+ * quantity 1; when no part kept it, it is what the stock had issued by then.
+ */
+function creditedQuantity(
+  peers: readonly LineSibling[],
+  issues: readonly LineIssue[],
+): Prisma.Decimal {
+  const quantities = peers.flatMap((peer) => peer.credited?.quantity ?? []);
+  const kept = quantities.find((quantity) => !quantity.eq(ONE));
+  if (kept) return kept;
+  if (peers.length === 1) return ONE;
+  return issues.reduce((sum, issue) => sum.sub(issue.quantity), ZERO);
+}
+
+/**
  * The cost of an order line, shared over the invoice items that bill it, by net amount
  * (evenly when all are zero). A goodwill split keeps each payer's share when one invoice is
- * credited and billed again.
+ * credited and billed again. A fully credited item keeps the cost it had then: parts may be
+ * undone or changed only after the credit note.
  */
 export function shareLineCost(
   siblings: readonly LineSibling[],
-  issues: readonly StockIssue[],
+  issues: readonly LineIssue[],
   lineQuantity: Prisma.Decimal,
 ): Map<string, ItemCost> {
-  const { quantity, cost } = sumIssues(issues);
-  const coverage = coverageOf(quantity, lineQuantity);
   return new Map(
-    siblings.map((sibling) => [
-      sibling.id,
-      { cost: cost.mul(shareOf(sibling, siblings)), coverage },
-    ]),
+    siblings.map((sibling) => {
+      const peers = peersOf(sibling, siblings);
+      const until = sibling.credited?.at;
+      const booked = until
+        ? issues.filter((issue) => issue.createdAt <= until)
+        : issues;
+      const { quantity, cost } = sumIssues(booked);
+      const billed = until ? creditedQuantity(peers, booked) : lineQuantity;
+      return [
+        sibling.id,
+        {
+          cost: cost.mul(shareOf(sibling, peers)),
+          coverage: coverageOf(quantity, billed),
+        },
+      ];
+    }),
   );
 }
 
