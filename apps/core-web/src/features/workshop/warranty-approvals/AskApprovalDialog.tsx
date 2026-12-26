@@ -2,11 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { CreateWarrantyApprovalPayload, WarrantyApproval, WarrantyClaimType } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField, guardDateSubmit } from '@/components/ui/date-field'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -14,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { readAmount } from '@/lib/amount-input'
 import { formatEur, TEXTAREA_CLASS_NAME } from '../warranty-claims/warranty-claim-form'
 import { WarrantyClaimTypeField } from '../warranty-claims/WarrantyClaimTypeField'
+import { ApprovalDialogFooter } from './ApprovalDialogFooter'
 import type { ApprovalLineOption } from './approval-form'
 
 type AskApprovalDialogProps = {
@@ -127,29 +126,13 @@ export function AskApprovalDialog({ lines, previous, isSubmitting, onClose, onCr
             <Label htmlFor="approval-asked-on">{t('warranty.approval.ask.askedOn')}</Label>
             <DateField id="approval-asked-on" value={askedOn} onChange={setAskedOn} />
           </div>
-          <DialogFooter className="max-sm:gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              data-action-exempt="ui-state"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="max-sm:min-h-11"
-            >
-              {t('warrantyClaimsPage.dialog.cancel')}
-            </Button>
-            <div className="flex flex-col gap-1 sm:items-end">
-              <Button
-                type="submit"
-                disabled={isSubmitting || blocked !== undefined}
-                aria-describedby={disabledReasonDescribedBy(REASON_ID, blocked)}
-                className="max-sm:min-h-11"
-              >
-                {t('warranty.approval.ask.save')}
-              </Button>
-              <DisabledReason id={REASON_ID} reason={blocked} />
-            </div>
-          </DialogFooter>
+          <ApprovalDialogFooter
+            reasonId={REASON_ID}
+            blocked={blocked}
+            isSubmitting={isSubmitting}
+            saveLabel={t('warranty.approval.ask.save')}
+            onClose={onClose}
+          />
         </form>
       </DialogContent>
     </Dialog>

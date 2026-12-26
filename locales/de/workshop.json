@@ -1327,6 +1327,7 @@
       "proposalSplit": "Teile {{parts}} · Arbeit {{labor}} · Auftragswert {{work}}",
       "tellCustomer": "Kunde vor Arbeitsbeginn informieren.",
       "splitOff": "Geteilte Abrechnung ist ausgeschaltet.",
+      "dealerSplitOff": "„Zum Händler“ braucht die geteilte Abrechnung (Finanzeinstellungen).",
       "action": {
         "answer": "Antwort erfassen",
         "applyShares": "Anteile übernehmen",

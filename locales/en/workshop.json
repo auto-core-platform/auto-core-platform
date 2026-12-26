@@ -1327,6 +1327,7 @@
       "proposalSplit": "Parts {{parts}} · Labour {{labor}} · Work value {{work}}",
       "tellCustomer": "Tell the customer before work starts.",
       "splitOff": "Split invoicing is switched off.",
+      "dealerSplitOff": "\"To dealer\" needs split invoicing (finance settings).",
       "action": {
         "answer": "Record answer",
         "applyShares": "Apply shares",

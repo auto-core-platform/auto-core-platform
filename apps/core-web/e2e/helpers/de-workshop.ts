@@ -101,6 +101,8 @@ export const DE_WORKSHOP = {
     type: deWorkshop.warranty.type,
     list: deWorkshop.warranty.list,
     claimsPage: deWorkshop.warrantyClaimsPage,
+    approval: deWorkshop.warranty.approval,
+    askApproval: deWorkshop.registryActions.askWarrantyApproval,
   },
 } as const
 

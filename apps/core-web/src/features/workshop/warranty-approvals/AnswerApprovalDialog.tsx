@@ -2,15 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { AnswerWarrantyApprovalPayload, WarrantyApproval } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { DateField, guardDateSubmit } from '@/components/ui/date-field'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ApprovalDialogFooter } from './ApprovalDialogFooter'
 import { answerDraftOf, answerGap, answerPayload, type AnswerDraft, type AnswerStatus } from './approval-form'
 
 type AnswerApprovalDialogProps = {
@@ -111,29 +110,13 @@ export function AnswerApprovalDialog({ approval, isSubmitting, onClose, onSave }
               </div>
             </>
           ) : null}
-          <DialogFooter className="max-sm:gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              data-action-exempt="ui-state"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="max-sm:min-h-11"
-            >
-              {t('warrantyClaimsPage.dialog.cancel')}
-            </Button>
-            <div className="flex flex-col gap-1 sm:items-end">
-              <Button
-                type="submit"
-                disabled={isSubmitting || blocked !== undefined}
-                aria-describedby={disabledReasonDescribedBy(REASON_ID, blocked)}
-                className="max-sm:min-h-11"
-              >
-                {t('warranty.approval.answer.save')}
-              </Button>
-              <DisabledReason id={REASON_ID} reason={blocked} />
-            </div>
-          </DialogFooter>
+          <ApprovalDialogFooter
+            reasonId={REASON_ID}
+            blocked={blocked}
+            isSubmitting={isSubmitting}
+            saveLabel={t('warranty.approval.answer.save')}
+            onClose={onClose}
+          />
         </form>
       </DialogContent>
     </Dialog>

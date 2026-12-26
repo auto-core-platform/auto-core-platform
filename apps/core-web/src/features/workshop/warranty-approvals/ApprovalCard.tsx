@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import { Link } from 'react-router-dom'
@@ -32,6 +33,12 @@ type ApprovalCardProps = {
   splitEnabled: boolean
 }
 
+/** Why a button for the order lines is disabled while split invoicing is off. */
+function splitOffHint(t: TFunction<'workshop'>, approval: WarrantyApproval, settled: boolean, splitEnabled: boolean) {
+  if (splitEnabled || settled || approval.superseded || approval.status === 'ASKED') return null
+  return approval.status === 'REFUSED' ? t('warranty.approval.dealerSplitOff') : t('warranty.approval.splitOff')
+}
+
 export function ApprovalCard({
   approval,
   previous,
@@ -48,6 +55,8 @@ export function ApprovalCard({
   const approved = approval.status === 'APPROVED' || approval.status === 'APPROVED_IN_PART'
   // Without split invoicing only the customer can pay, so approved shares cannot go on the lines.
   const splitMissing = approved && !splitEnabled
+
+  const splitHint = splitOffHint(t, approval, record.settled, splitEnabled)
 
   const button = (parentId: string, label: string, disabled = false) => (
     <RegistryActionByIdButton
@@ -100,9 +109,7 @@ export function ApprovalCard({
           </Link>
         ) : null}
       </div>
-      {splitMissing && !record.settled && !approval.superseded ? (
-        <p className="text-xs text-muted-foreground">{t('warranty.approval.splitOff')}</p>
-      ) : null}
+      {splitHint ? <p className="text-xs text-muted-foreground">{splitHint}</p> : null}
     </li>
   )
 }

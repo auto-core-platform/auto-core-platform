@@ -210,6 +210,34 @@ function signaturePaletteItems(
   )
 }
 
+/** The claims and the approval requests of the order; both open on the order page. */
+function warrantyPaletteItems(
+  input: PaletteSectionInput,
+  order: NonNullable<PaletteSectionInput['records']['order']>,
+  describeOrder: () => string,
+): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const claimItems = mapRegistryActionsToPalette(
+    createWarrantyClaimActions(workshop),
+    input.access,
+    { id: order.id, claims: input.records.warrantyClaims ?? [] },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const approvalItems = mapRegistryActionsToPalette(
+    createWarrantyApprovalActions(workshop),
+    input.access,
+    {
+      id: order.id,
+      settled: order.status === 'INVOICED' || order.status === 'CANCELLED',
+      approvals: input.records.warrantyApprovals ?? [],
+    },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  return [...claimItems, ...approvalItems]
+}
+
 function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const order = input.records.order
   if (!order) return []
@@ -286,24 +314,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
-  const warrantyItems = mapRegistryActionsToPalette(
-    createWarrantyClaimActions(workshop),
-    input.access,
-    { id: order.id, claims: input.records.warrantyClaims ?? [] },
-    input.runContexts.workshop,
-    describeOrder,
-  )
-  const approvalItems = mapRegistryActionsToPalette(
-    createWarrantyApprovalActions(workshop),
-    input.access,
-    {
-      id: order.id,
-      settled: order.status === 'INVOICED' || order.status === 'CANCELLED',
-      approvals: input.records.warrantyApprovals ?? [],
-    },
-    input.runContexts.workshop,
-    describeOrder,
-  )
+  const warrantyItems = warrantyPaletteItems(input, order, describeOrder)
   // The order page decides on open: a stored set of the vehicle is not part of the palette record.
   const swapItems = mapRegistryActionsToPalette(
     [createTyreSwapAction(input.translations.inventory)],
@@ -365,7 +376,6 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...handoverItems,
     ...rescheduleNoticeItems,
     ...warrantyItems,
-    ...approvalItems,
     ...swapItems,
     ...outboundItems,
     ...bookLoanerItems,

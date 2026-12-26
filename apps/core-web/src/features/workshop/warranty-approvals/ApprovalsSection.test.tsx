@@ -15,10 +15,10 @@ const text = deWorkshop.warranty.approval
 const fetchMock = vi.mocked(fetchWithAuth)
 const onClaimCreated = vi.fn()
 
-function mockApi(approvals: WarrantyApproval[], options: { fail?: boolean } = {}) {
+function mockApi(approvals: WarrantyApproval[], options: { fail?: boolean; splitOff?: boolean } = {}) {
   fetchMock.mockImplementation(async (input, init) => {
     const url = String(input)
-    if (url.includes('/api/finance/settings')) return jsonResponse({ split_invoicing_enabled: true })
+    if (url.includes('/api/finance/settings')) return jsonResponse({ split_invoicing_enabled: !options.splitOff })
     if (options.fail) return jsonResponse({ message: 'boom' }, 500)
     if (init?.method === 'POST' && url.endsWith('/claim')) return jsonResponse({ id: 'claim-9' }, 201)
     if (init?.method) return jsonResponse(approvals[0] ?? {}, 201)
@@ -172,6 +172,15 @@ describe('ApprovalsSection (AUT-4582)', () => {
         ['POST', `${base}/request-1/apply`, { restPayer: 'CUSTOMER' }],
       ]),
     )
+  })
+
+  it('says why the dealer button is disabled while split invoicing is off', async () => {
+    mockApi([approvalFixture({ status: 'REFUSED', proposal: null })], { splitOff: true })
+    renderSection()
+
+    expect(await screen.findByText(text.dealerSplitOff)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: text.action.toDealer })).toBeDisabled()
+    expect(screen.getByRole('button', { name: text.action.toCustomer })).toBeEnabled()
   })
 
   it('creates the claim from the approval and opens it', async () => {
