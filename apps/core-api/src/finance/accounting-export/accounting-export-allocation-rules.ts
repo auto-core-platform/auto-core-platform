@@ -10,6 +10,7 @@ import {
   type DatevPurchaseTaxKeys,
   type CustomerPaymentSource,
   type MarginSchemeSerializerParams,
+  type PurchaseCostTypeAccounts,
   type RzlSteuercodes,
   type SteuercodesByRate,
 } from '../accounting-profile/accounting-profile.serializer-params.js';
@@ -77,6 +78,8 @@ export type AccountingExportAllocationRules = {
   customerOffsetAccount?: string;
   /** P&L account that receives the net of incoming bills (AUT-1541). */
   purchaseExpenseAccount?: string;
+  /** AUT-3274: accounts per cost type of bill lines. */
+  purchaseCostTypeAccounts?: PurchaseCostTypeAccounts;
   /** DATEV purchase tax keys for IG and RC at 19 % and 7 % (AUT-2885). */
   datevPurchaseTaxKeys?: Record<keyof DatevPurchaseTaxKeys, string | null>;
   /** DATEV expense account for third-country (Drittland) incoming bills (AUT-2885). */

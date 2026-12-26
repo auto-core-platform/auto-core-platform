@@ -16,6 +16,10 @@ Accounting export turns finalized invoices, credit notes and posted incoming bil
   </Card>
 </CardGroup>
 
+## Cost types
+
+In the legal entity profile (DATEV, RZL), **Accounts per cost type** names one account per cost type: **Spare parts**, **Freight**, **Rent**, **Energy**, **External service**, **Other**. **Default cost type** on the supplier sets the suggestion, and each bill line can change it. Lines with a purchase order are always **Spare parts**. Without a cost type, or without an account for it, the export books to the expense account of the profile. Third-country lines (DATEV) stay on the third-country account. Supplier credit notes book to the expense account.
+
 <Steps>
   <Step title="Clear Export Readiness">
     Open **Export Readiness** in the sidebar. Pick the legal entity and period. Fix every blocked invoice, credit note or incoming bill. Document type **Incoming bill** is in the same list.

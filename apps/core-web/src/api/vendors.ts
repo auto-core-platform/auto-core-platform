@@ -129,6 +129,8 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         paymentTermDays?: number | null
         skontoDays?: number | null
         skontoPercent?: number | null
+        /** AUT-3274: null clears the preset cost type. */
+        defaultCostType?: Vendor['default_cost_type']
         /** AUT-1835: false deactivates the vendor, true reactivates it. */
         isActive?: boolean
         /** AUT-1829: an empty string clears the value. */
@@ -181,6 +183,7 @@ export function useUpdateVendor() {
                     paymentTermDays: data.paymentTermDays,
                     skontoDays: data.skontoDays,
                     skontoPercent: data.skontoPercent,
+                    defaultCostType: data.defaultCostType,
                     isActive: data.isActive,
                     addressStreet: data.addressStreet,
                     addressZip: data.addressZip,

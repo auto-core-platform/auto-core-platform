@@ -666,6 +666,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
             tax_code: 'INTRA_COMMUNITY',
             export_tax_rate: new Prisma.Decimal('7'),
             line_total: new Prisma.Decimal('100.00'),
+            cost_type: 'RENT',
           },
         ],
       });
@@ -681,6 +682,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       expect(data.lines.create[0].export_tax_rate).toEqual(
         new Prisma.Decimal('7'),
       );
+      expect(data.lines.create[0].cost_type).toBe('RENT');
     });
 
     it('createCounterEntry: creates posted negative counter-entry in open month and releases PO quantities', async () => {

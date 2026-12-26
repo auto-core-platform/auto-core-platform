@@ -66,6 +66,7 @@ describe('PurchaseController', () => {
       claim_follow_up_days: null,
       skonto_days: null,
       skonto_percent: null,
+      default_cost_type: null,
       phonetic_codes: [],
       phone: null,
       contacts: [],

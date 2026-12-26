@@ -14,6 +14,7 @@ import {
   Max,
 } from 'class-validator';
 import {
+  PurchaseCostType,
   PurchasePriceChoice,
   PurchaseShortageChoice,
   PurchaseTaxCode,
@@ -73,6 +74,17 @@ export class CreatePurchaseInvoiceLineDto {
   @IsIn([19, 7])
   @IsOptional()
   exportTaxRate?: number | null;
+
+  @ApiPropertyOptional({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    description:
+      'Omitted: the supplier default. A line with a purchase order item is always PARTS.',
+  })
+  @IsEnum(PurchaseCostType)
+  @IsOptional()
+  costType?: PurchaseCostType | null;
 }
 
 export class CreatePurchaseInvoiceDto {

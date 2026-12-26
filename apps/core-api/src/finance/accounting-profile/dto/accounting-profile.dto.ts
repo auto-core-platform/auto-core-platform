@@ -209,7 +209,56 @@ export class DatevSerializerParamsDto {
   writeSupplyPeriod?: boolean;
 }
 
+export class PurchaseCostTypeAccountsDto {
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  PARTS?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  FREIGHT?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  RENT?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  ENERGY?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  EXTERNAL_SERVICE?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  OTHER?: string | null;
+}
+
 export class AccountingProfileSerializerParamsDto {
+  @ApiPropertyOptional({
+    type: PurchaseCostTypeAccountsDto,
+    nullable: true,
+    description:
+      'Expense account per cost type of incoming bill lines (AUT-3274). A sent object replaces the stored one.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PurchaseCostTypeAccountsDto)
+  purchaseCostTypeAccounts?: PurchaseCostTypeAccountsDto | null;
+
   @ApiPropertyOptional({
     type: String,
     nullable: true,
