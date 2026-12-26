@@ -2,6 +2,7 @@
  * Invoices and credit notes (schema 1 and 2) as Typst blocks. Built only from the frozen
  * snapshot and its frozen logo, so an issued document never follows live master data.
  */
+import { Prisma } from '@prisma/client';
 import { findCountryPack } from '../common/country-pack/country-pack.registry.js';
 import {
   isoDay,
@@ -396,6 +397,26 @@ function partPaymentRows({ snapshot, copy, numbers, formatDate }: Parts) {
   ];
 }
 
+function netWithoutPassThrough({
+  total_net,
+  pass_through_total,
+}: InvoiceSnapshot): string {
+  return pass_through_total
+    ? new Prisma.Decimal(total_net).sub(pass_through_total).toFixed(2)
+    : total_net;
+}
+
+function passThroughRows({ snapshot, copy, numbers }: Parts) {
+  return snapshot.pass_through_total
+    ? [
+        field(
+          copy.t('invoice.passThroughLabel'),
+          numbers.formatAmount(snapshot.pass_through_total),
+        ),
+      ]
+    : [];
+}
+
 /** Margin scheme shows the gross amount and the legal note only, never net or tax. */
 function totalsBlocks(parts: Parts): TypstBlock[] {
   const { snapshot, copy, numbers } = parts;
@@ -440,12 +461,13 @@ function totalsBlocks(parts: Parts): TypstBlock[] {
           rows: [
             field(
               copy.t('invoice.netLabel'),
-              numbers.formatAmount(snapshot.total_net),
+              numbers.formatAmount(netWithoutPassThrough(snapshot)),
             ),
             field(
               copy.t('invoice.taxLabel'),
               numbers.formatAmount(snapshot.total_tax),
             ),
+            ...passThroughRows(parts),
             ...rounding,
             gross,
           ],

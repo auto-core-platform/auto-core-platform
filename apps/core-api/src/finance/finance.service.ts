@@ -1072,6 +1072,7 @@ export class FinanceService {
             line_discount_type: true,
             line_discount_value: true,
             tax_rate: true,
+            non_revenue: true,
           },
           orderBy: { id: 'asc' },
         },
@@ -1109,7 +1110,7 @@ export class FinanceService {
         select: {
           snapshot: true,
           original_invoice_item: {
-            select: { id: true, revenue_group_id: true },
+            select: { id: true, revenue_group_id: true, non_revenue: true },
           },
         },
       },

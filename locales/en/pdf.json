@@ -66,6 +66,7 @@
     "unitPriceHeader": "Unit price",
     "totalHeader": "Total",
     "netLabel": "Net",
+    "passThroughLabel": "Paid in your name (no VAT)",
     "taxLabel": "VAT",
     "roundingLabel": "Rounding",
     "grossLabel": "Gross",

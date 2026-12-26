@@ -273,6 +273,17 @@ export class AccountingProfileSerializerParamsDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
+    description:
+      'Account for money paid in the name of the customer (AUT-4550), booked without a tax code. No default.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  passThroughAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
     description: 'Non-VAT posting code for document rounding in RZL or BMD.',
   })
   @IsOptional()

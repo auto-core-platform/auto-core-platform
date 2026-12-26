@@ -1,4 +1,8 @@
-import { InvoiceTaxMode, Prisma } from '@prisma/client';
+import {
+  InvoiceTaxMode,
+  Prisma,
+  type InvoiceItemNonRevenue,
+} from '@prisma/client';
 import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import {
   halfUpTax,
@@ -46,6 +50,8 @@ export type CreditNoteLineSnapshot = {
   accounting_allocation: unknown;
   /** Set on amount-only credit lines (price reduction); absent on quantity credits. */
   credit_amount_net?: string;
+  /** AUT-4550: the credited line is money that is not revenue. */
+  non_revenue?: InvoiceItemNonRevenue;
 };
 
 const AMOUNT_CREDIT_LABEL = { de: 'Preisnachlass', en: 'Price reduction' };
@@ -355,6 +361,7 @@ export function buildCreditNoteSnapshot(input: {
       gross: line.gross,
       revenue_group_name: line.revenue_group_name,
       accounting_allocation: line.accounting_allocation as never,
+      ...(line.non_revenue ? { non_revenue: line.non_revenue } : {}),
     })),
     // Margin-scheme documents carry no VAT buckets, mirroring the original snapshot (ADR-0023).
     tax_breakdown: taxBreakdown,
@@ -389,6 +396,8 @@ export function buildCreditNoteLineSnapshot(input: {
   isAmountCredit?: boolean;
   language?: 'de' | 'en';
 }): CreditNoteLineSnapshot {
+  const { non_revenue } = input.originalSnapshotItem;
+  const marker = non_revenue ? { non_revenue } : {};
   if (input.isAmountCredit) {
     const label = AMOUNT_CREDIT_LABEL[input.language ?? 'de'];
     return {
@@ -405,9 +414,11 @@ export function buildCreditNoteLineSnapshot(input: {
       revenue_group_name: input.originalSnapshotItem.revenue_group_name,
       accounting_allocation: input.originalSnapshotItem.accounting_allocation,
       credit_amount_net: moneyString(input.net),
+      ...marker,
     };
   }
   return {
+    ...marker,
     original_item_id: input.originalItemId,
     description: input.originalSnapshotItem.description,
     quantity: quantityString(input.quantity),
@@ -421,6 +432,16 @@ export function buildCreditNoteLineSnapshot(input: {
     revenue_group_name: input.originalSnapshotItem.revenue_group_name,
     accounting_allocation: input.originalSnapshotItem.accounting_allocation,
   };
+}
+
+/** AUT-4550: what a note takes back of money that is not revenue, frozen on the note when issued. */
+export function creditNonRevenueTotal(
+  lines: readonly CreditNoteLineSnapshot[],
+): Prisma.Decimal {
+  return lines.reduce(
+    (sum, line) => (line.non_revenue ? sum.add(line.net) : sum),
+    new Prisma.Decimal(0),
+  );
 }
 
 export function isMarginSchemeSnapshot(snapshot: InvoiceSnapshotV2): boolean {

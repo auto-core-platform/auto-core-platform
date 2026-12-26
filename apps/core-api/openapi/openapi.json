@@ -11663,6 +11663,7 @@
                 "EXPORT_PROFILE_COUNTRY_MISMATCH",
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "ROUNDING_ACCOUNT_MISSING",
+                "PASS_THROUGH_ACCOUNT_MISSING",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
                 "INACTIVE_SITE_BLOCKED",
@@ -53841,6 +53842,11 @@
             "nullable": true,
             "description": "Non-VAT posting account for document rounding. Use an account without automatic VAT."
           },
+          "passThroughAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for money paid in the name of the customer (AUT-4550), booked without a tax code. No default."
+          },
           "roundingSteuercode": {
             "type": "string",
             "nullable": true,
@@ -64600,6 +64606,7 @@
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
+              "PASS_THROUGH_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -64710,6 +64717,7 @@
               "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "ROUNDING_ACCOUNT_MISSING",
+              "PASS_THROUGH_ACCOUNT_MISSING",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
               "INACTIVE_SITE_BLOCKED",
@@ -81967,6 +81975,23 @@
       "CreateVehicleSaleLineDto": {
         "type": "object",
         "properties": {
+          "tax_rule": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "PASS_THROUGH"
+            ],
+            "description": "PASS_THROUGH: money paid in the name of the customer, only for registration fee and other."
+          },
+          "pass_through_reference": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "PASS_THROUGH only: receipt number of the authority."
+          },
+          "pass_through_confirmed": {
+            "type": "boolean",
+            "description": "PASS_THROUGH only: the user confirms the amount is collected in the name of the customer."
+          },
           "line_type": {
             "type": "string",
             "enum": [
@@ -81974,7 +81999,8 @@
               "FITTING",
               "TRANSFER",
               "OTHER",
-              "DISCOUNT"
+              "DISCOUNT",
+              "REGISTRATION_FEE"
             ]
           },
           "description": {
@@ -82009,6 +82035,23 @@
       "PatchVehicleSaleLineDto": {
         "type": "object",
         "properties": {
+          "tax_rule": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "PASS_THROUGH"
+            ],
+            "description": "PASS_THROUGH: money paid in the name of the customer, only for registration fee and other."
+          },
+          "pass_through_reference": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "PASS_THROUGH only: receipt number of the authority."
+          },
+          "pass_through_confirmed": {
+            "type": "boolean",
+            "description": "PASS_THROUGH only: the user confirms the amount is collected in the name of the customer."
+          },
           "description": {
             "type": "string",
             "maxLength": 200

@@ -71,6 +71,8 @@ export type AccountingProfileSerializerParams = {
   marginScheme?: MarginSchemeSerializerParams;
   roundingAccount?: string;
   roundingSteuercode?: string;
+  /** AUT-4550: account for money paid in the customer's name. No default. */
+  passThroughAccount?: string;
   stockAdjustmentAccount?: string;
   stockAdjustmentStockAccount?: string;
   purchaseExpenseAccount?: string;
@@ -101,6 +103,7 @@ export type AccountingProfileSerializerParamsInput = {
   marginScheme?: Partial<MarginSchemeSerializerParams> | null;
   roundingAccount?: string | null;
   roundingSteuercode?: string | null;
+  passThroughAccount?: string | null;
   stockAdjustmentAccount?: string | null;
   stockAdjustmentStockAccount?: string | null;
   purchaseExpenseAccount?: string | null;
@@ -137,6 +140,7 @@ export function parseRoundingSerializerParams(
   AccountingProfileSerializerParams,
   | 'roundingAccount'
   | 'roundingSteuercode'
+  | 'passThroughAccount'
   | 'stockAdjustmentAccount'
   | 'stockAdjustmentStockAccount'
   | 'purchaseExpenseAccount'
@@ -154,6 +158,10 @@ export function parseRoundingSerializerParams(
   const roundingAccount = parseOptionalAccountDigitParam(
     value.roundingAccount,
     'serializerParams.roundingAccount',
+  );
+  const passThroughAccount = parseOptionalAccountDigitParam(
+    value.passThroughAccount,
+    'serializerParams.passThroughAccount',
   );
   const stockAdjustmentAccount = parseOptionalAccountDigitParam(
     value.stockAdjustmentAccount,
@@ -194,6 +202,7 @@ export function parseRoundingSerializerParams(
   return {
     ...(roundingAccount ? { roundingAccount } : {}),
     ...(steuercode === null ? {} : { roundingSteuercode: steuercode }),
+    ...(passThroughAccount ? { passThroughAccount } : {}),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
     ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
@@ -674,6 +683,7 @@ function mergeAccountAndRoundingFields(
   const keys = [
     'roundingAccount',
     'roundingSteuercode',
+    'passThroughAccount',
     'stockAdjustmentAccount',
     'stockAdjustmentStockAccount',
     'purchaseExpenseAccount',

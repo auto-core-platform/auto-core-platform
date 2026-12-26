@@ -1,6 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   Prisma,
+  VehicleSaleLineTaxRule,
   VehicleSaleLineType,
   type VehicleSaleLine,
 } from '@prisma/client';
@@ -9,6 +10,16 @@ export const VEHICLE_SALE_DISCOUNT_TOO_HIGH = 'VEHICLE_SALE_DISCOUNT_TOO_HIGH';
 export const VEHICLE_SALE_DISCOUNT_EXISTS = 'VEHICLE_SALE_DISCOUNT_EXISTS';
 export const VEHICLE_SALE_LINE_INVALID = 'VEHICLE_SALE_LINE_INVALID';
 export const VEHICLE_SALE_TOTAL_INVALID = 'VEHICLE_SALE_TOTAL_INVALID';
+export const VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH =
+  'VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH';
+export const VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED =
+  'VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED';
+
+/** AUT-4550: the line types that may be money paid in the customer's name. */
+export const PASS_THROUGH_LINE_TYPES: readonly VehicleSaleLineType[] = [
+  VehicleSaleLineType.REGISTRATION_FEE,
+  VehicleSaleLineType.OTHER,
+];
 
 /** Largest amount an invoice line can hold (`invoice_items` is Decimal(10,2)). */
 export const MAX_LINE_AMOUNT = 99_999_999.99;
@@ -23,10 +34,13 @@ export type SaleLine = Pick<
   | 'unit_price_gross'
   | 'total_gross'
   | 'discount_target_line_id'
->;
+> & { tax_rule?: VehicleSaleLineTaxRule };
 
 export const isDiscount = (line: Pick<SaleLine, 'line_type'>): boolean =>
   line.line_type === VehicleSaleLineType.DISCOUNT;
+
+export const isPassThrough = (line: Pick<SaleLine, 'tax_rule'>): boolean =>
+  line.tax_rule === VehicleSaleLineTaxRule.PASS_THROUGH;
 
 /** Every line except the car itself. A sale with none behaves like a sale with one price. */
 export const extraLines = <T extends Pick<SaleLine, 'line_type'>>(
@@ -43,8 +57,8 @@ export function lineTotalGross(
     .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
-/** The agreed price of the sale: all lines, discounts counting as minus. */
-export function salePriceOfLines(
+/** What the customer pays: all lines, discounts counting as minus (`total_gross`). */
+export function totalGrossOfLines(
   lines: readonly Pick<SaleLine, 'line_type' | 'total_gross'>[],
 ): Prisma.Decimal {
   return lines.reduce(
@@ -52,6 +66,13 @@ export function salePriceOfLines(
       isDiscount(line) ? sum.sub(line.total_gross) : sum.add(line.total_gross),
     new Prisma.Decimal(0),
   );
+}
+
+/** The taxed price of the sale (`sale_price`): without money paid in the customer's name. */
+export function salePriceOfLines(
+  lines: readonly Pick<SaleLine, 'line_type' | 'total_gross' | 'tax_rule'>[],
+): Prisma.Decimal {
+  return totalGrossOfLines(lines.filter((line) => !isPassThrough(line)));
 }
 
 function refuse(code: string, message: string): never {
@@ -71,6 +92,13 @@ export function assertDiscountsFit(lines: readonly SaleLine[]): void {
       refuse(VEHICLE_SALE_DISCOUNT_EXISTS, 'Position already has a discount.');
     }
     discounted.add(target.id);
+    // The discount would lower the taxed price of the car instead.
+    if (isPassThrough(target)) {
+      refuse(
+        VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH,
+        'Money paid for the customer cannot have a discount.',
+      );
+    }
     if (discount.total_gross.gt(target.total_gross)) {
       refuse(
         VEHICLE_SALE_DISCOUNT_TOO_HIGH,

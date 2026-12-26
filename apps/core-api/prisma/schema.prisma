@@ -4891,10 +4891,17 @@ enum VehicleSaleLineType {
   TRANSFER
   OTHER
   DISCOUNT
+  REGISTRATION_FEE
 }
 
 enum VehicleSaleLineTaxRule {
   STANDARD
+  PASS_THROUGH
+}
+
+/// AUT-4550: money on an invoice that is not the seller's revenue. NOVA comes with slice B4.
+enum InvoiceItemNonRevenue {
+  PASS_THROUGH
 }
 
 /// AUT-4545: one position of a vehicle sale. A discount is stored positive and counts as minus.
@@ -4914,6 +4921,10 @@ model VehicleSaleLine {
   total_gross             Decimal                @db.Decimal(12, 2)
   tax_rule                VehicleSaleLineTaxRule @default(STANDARD)
   tax_rate                Decimal                @db.Decimal(5, 2)
+  /// AUT-4550 pass-through only: receipt number of the authority and who confirmed it.
+  pass_through_reference  String?
+  tax_confirmed_by        String?
+  tax_confirmed_at        DateTime?
   /// Discount only: the line the discount belongs to.
   discount_target_line_id String?
   discount_target_line    VehicleSaleLine?       @relation("VehicleSaleLineDiscount", fields: [tenant_id, discount_target_line_id], references: [tenant_id, id], onDelete: Cascade)
@@ -6103,6 +6114,8 @@ model Invoice {
   total_net   Decimal @db.Decimal(10, 2)
   total_tax   Decimal @db.Decimal(10, 2)
   total_gross Decimal @db.Decimal(10, 2)
+  /// AUT-4550: the part of the totals that is not revenue, frozen when issued.
+  non_revenue_total Decimal @default(0) @db.Decimal(12, 2)
 
   notes          String?
   internal_notes String?
@@ -6235,6 +6248,8 @@ model InvoiceItem {
   line_discount_value Decimal?      @db.Decimal(10, 2)
   /// AUT-4545: the agreed gross discount of a vehicle sale line; the rounding uses it instead of the net one.
   line_discount_gross Decimal?      @db.Decimal(10, 2)
+  /// AUT-4550: not revenue; reports leave the line out.
+  non_revenue InvoiceItemNonRevenue?
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
   /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").
@@ -6287,6 +6302,8 @@ model CreditNote {
   total_net            Decimal          @default(0) @db.Decimal(10, 2)
   total_tax            Decimal          @default(0) @db.Decimal(10, 2)
   total_gross          Decimal          @default(0) @db.Decimal(10, 2)
+  /// AUT-4550: the part of the totals that is not revenue, frozen when issued.
+  non_revenue_total Decimal @default(0) @db.Decimal(12, 2)
   snapshot             Json?
   idempotency_key      String?
   request_hash         String?

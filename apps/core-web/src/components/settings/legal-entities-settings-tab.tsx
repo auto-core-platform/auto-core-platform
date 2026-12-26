@@ -384,6 +384,7 @@ export function LegalEntityAccountingProfileForm({
         systemCountry={findAccountingSystem(form.profileCode)?.country}
         account={form.roundingAccount}
         steuercode={form.roundingSteuercode}
+        passThroughAccount={form.passThroughAccount}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 

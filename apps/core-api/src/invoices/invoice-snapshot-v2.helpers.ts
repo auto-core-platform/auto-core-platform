@@ -9,6 +9,7 @@ import {
   CustomerType,
   type CustomerSalutation,
   DiscountType,
+  InvoiceItemNonRevenue,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -22,6 +23,7 @@ import {
   validateDocumentBrandTheme,
 } from '../document-branding/theme-v1.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
+import { passThroughAllocation } from '../finance/accounting-profile/pass-through-allocation.js';
 import {
   resolveAccountingAllocation,
   type AccountingLineResolutionInput,
@@ -898,6 +900,19 @@ export async function loadLineCategorySources(
   });
 }
 
+/**
+ * AUT-4550: money that is not revenue needs no mapping rule of its own (it must not be booked as 0 % revenue).
+ * It takes the debtor of the invoice's first revenue line; the export books it to the profile's own account.
+ */
+function nonRevenueAllocation(
+  items: InvoiceItem[],
+  allocationOf: (item: InvoiceItem) => ResolvedAccountingAllocation | null,
+): ResolvedAccountingAllocation | null {
+  const revenueItem = items.find((item) => !item.non_revenue);
+  const base = revenueItem ? allocationOf(revenueItem) : null;
+  return base && passThroughAllocation(base);
+}
+
 export async function resolveInvoiceLineAllocations(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -916,20 +931,25 @@ export async function resolveInvoiceLineAllocations(
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
     lineDiscountGross: Prisma.Decimal | null;
+    nonRevenue: InvoiceItemNonRevenue | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
   }>
 > {
   const sourcesOf = await loadLineCategorySources(tx, tenantId, invoice.items);
-
-  return invoice.items.map((item, index) => {
-    const allocation = resolveLineAllocation({
+  const allocationOf = (item: InvoiceItem) =>
+    resolveLineAllocation({
       invoice,
       item,
       profile,
       seller,
       ...sourcesOf(item),
     });
+
+  return invoice.items.map((item, index) => {
+    const allocation = item.non_revenue
+      ? nonRevenueAllocation(invoice.items, allocationOf)
+      : allocationOf(item);
     if (!allocation) {
       const taxRate = item.tax_rate.toFixed(2);
       throw new UnprocessableEntityException({
@@ -953,6 +973,7 @@ export async function resolveInvoiceLineAllocations(
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
       lineDiscountGross: item.line_discount_gross,
+      nonRevenue: item.non_revenue,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
     };

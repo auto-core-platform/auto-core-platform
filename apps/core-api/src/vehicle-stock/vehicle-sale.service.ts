@@ -59,12 +59,17 @@ function previewLineTotals(
   vatRate: Prisma.Decimal | null,
 ) {
   if (!vatRate || extraLines(lines).length === 0) return null;
-  return buildSaleLineInvoice({
+  const { totals, nonRevenueTotal } = buildSaleLineInvoice({
     lines,
     vehicleDescription: '',
     taxRate: vatRate,
     groups: {},
-  }).totals;
+  });
+  // Net of the taxed supply: money paid for the customer is no proceeds (AUT-4550).
+  return {
+    totalNet: totals.totalNet.sub(nonRevenueTotal),
+    totalTax: totals.totalTax,
+  };
 }
 
 /**
@@ -238,6 +243,8 @@ export class VehicleSaleService {
       tenantId,
       tradeIn,
     );
+    // AUT-4550: what the buyer pays, money paid for them included.
+    const amountToPay = sale.total_gross ?? sale.sale_price;
     return {
       ...omitKaufvertragArchiveInternals(sale),
       ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
@@ -249,11 +256,11 @@ export class VehicleSaleService {
       financing,
       lines: toSaleLineResponses(sale),
       open_internal_order: await this.findOpenInternalOrder(sale, tenantId),
-      total_gross: sale.total_gross ?? sale.sale_price,
+      total_gross: amountToPay,
       reservation_deposit: saleReservationDeposit(sale),
       // AUT-4601: with a loan only the seller's part of the trade-in comes off the price.
       amount_due_preview: netAmountDue(
-        sale.sale_price,
+        amountToPay,
         tradeInLoan?.customerShare ?? tradeIn?.purchase_price ?? null,
       ),
       trade_in_loan: toSplitDto(tradeInLoan),

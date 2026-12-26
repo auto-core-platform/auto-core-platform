@@ -9,12 +9,14 @@ import {
 import {
   buildCreditRows,
   buildInvoiceRows,
+  passThroughIssue,
   buildStockAdjustmentRows,
 } from './accounting-export-booking-rows.js';
 import {
   computeSignedTotals,
   loadAccountingExportCandidates,
 } from './accounting-export-candidates.js';
+import { passThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
 import { listAccountingExportSites } from './accounting-export-scope.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 import { buildBmdNtcsBookingFields } from './bmd-ntcs-import.serializer.js';
@@ -587,6 +589,66 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     ]);
   });
 
+  const withPassThrough = () => {
+    const fee = passThroughAllocation(allocation);
+    const base = baseSnapshot('6.01', '36.07');
+    const snapshot = {
+      ...base,
+      items: [
+        ...base.items,
+        {
+          ...makeLine('fee'),
+          unit_price: '180.00',
+          tax_rate: '0.00',
+          net: '180.00',
+          tax: '0.00',
+          gross: '180.00',
+          accounting_allocation: fee,
+        },
+      ],
+      tax_breakdown: [
+        { rate: '0.00', net: '180.00', tax: '0.00', gross: '180.00' },
+        ...base.tax_breakdown,
+      ],
+      total_net: '210.06',
+      total_gross: '216.07',
+    };
+    return {
+      id: 'inv-1',
+      invoice_number: 'RE-2026-0001',
+      snapshot,
+      items: snapshot.items.map((item) => ({
+        id: item.id,
+        accounting_snapshot: item.accounting_allocation,
+      })),
+    };
+  };
+
+  it('AUT-4550: books money paid for the customer to its own account without a tax code', () => {
+    const rows = buildInvoiceRows(withPassThrough(), '2026-10-01', {
+      ...DATEV_ALLOCATION_RULES,
+      passThroughAccount: '1590',
+    });
+    const fee = rows.find((row) => row.revenueAccount === '1590');
+    expect(fee).toMatchObject({ roundingSteuercode: '' });
+    expect(computeSignedTotals(rows).map((row) => row.account)).toEqual([
+      '1590',
+      '8400',
+    ]);
+  });
+
+  it('AUT-4550: names the missing pass-through account in the readiness check', () => {
+    expect(passThroughIssue(DATEV_ALLOCATION_RULES)?.code).toBe(
+      'PASS_THROUGH_ACCOUNT_MISSING',
+    );
+    expect(
+      passThroughIssue({
+        ...DATEV_ALLOCATION_RULES,
+        passThroughAccount: '1590',
+      }),
+    ).toBeNull();
+  });
+
   it('AUT-1087 Anti-criterion 2: keeps pre-change issued invoice export totals unchanged (6.00 / 36.06)', () => {
     const rows = buildInvoiceRows(
       {
@@ -951,7 +1013,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1001,7 +1065,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1172,7 +1238,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: {
@@ -1256,7 +1324,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },

@@ -87,6 +87,7 @@ import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
   buildCreditNoteLineSnapshot,
   buildCreditNoteSnapshot,
+  creditNonRevenueTotal,
   computeCreditNoteTaxSummary,
   extractOriginalLineSnapshots,
   isMarginSchemeSnapshot,
@@ -971,6 +972,9 @@ export class CreditNotesService {
           total_net: totals.net,
           total_tax: totals.tax,
           total_gross: totals.gross,
+          non_revenue_total: creditNonRevenueTotal(
+            itemPayloads.map((item) => item.snapshot),
+          ),
           snapshot: sealed as unknown as Prisma.InputJsonValue,
           idempotency_key: dto.idempotencyKey,
           request_hash: requestHash,

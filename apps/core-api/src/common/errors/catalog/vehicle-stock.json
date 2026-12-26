@@ -227,6 +227,11 @@
     "de": "Diese Position hat schon einen Rabatt.",
     "public": true
   },
+  "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
+    "en": "Money paid for the customer cannot have a discount. Remove the discount first.",
+    "de": "Ein durchlaufender Posten kann keinen Rabatt haben. Zuerst den Rabatt entfernen.",
+    "public": true
+  },
   "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
     "en": "The discount cannot be higher than its position.",
     "de": "Der Rabatt darf nicht höher als die Position sein.",
@@ -266,6 +271,16 @@
   "VEHICLE_SALE_LINE_NOT_FOUND": {
     "en": "Position not found.",
     "de": "Die Position wurde nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_SALE_PASS_THROUGH_E_INVOICE": {
+    "en": "This customer needs an e-invoice. Money paid for the customer cannot be on it yet.",
+    "de": "Dieser Kunde braucht eine E-Rechnung. Durchlaufende Posten gehen dort noch nicht.",
+    "public": true
+  },
+  "VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED": {
+    "en": "Enter the receipt number and confirm the pass-through amount.",
+    "de": "Belegnummer eingeben und den durchlaufenden Posten bestätigen.",
     "public": true
   },
   "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {

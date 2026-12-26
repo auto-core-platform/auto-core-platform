@@ -421,6 +421,7 @@ describe('invoice document sections', () => {
         workshop_order_id: null,
         vehicle_sale_id: 'vs-1',
         show_parts_discount: null,
+        non_revenue_total: new Prisma.Decimal(0),
         site_id: 'site-1',
         legal_entity_id: 'le-1',
         tax_mode: InvoiceTaxMode.MARGIN_SCHEME,

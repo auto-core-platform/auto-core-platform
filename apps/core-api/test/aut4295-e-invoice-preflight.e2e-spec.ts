@@ -535,6 +535,23 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
       await tx.$queryRaw`SELECT id FROM legal_entity_finance_settings WHERE legal_entity_id = ${suite.legalEntityId} FOR UPDATE NOWAIT`;
     });
 
+  it('AUT-4550: refuses money paid for the buyer on a sale that must be an e-invoice', async () => {
+    const draft = await vehicleDraft();
+    await send('post', `/api/vehicle-sales/${draft.id}/lines`)
+      .send({
+        line_type: 'REGISTRATION_FEE',
+        description: 'Registration fee',
+        unit_price_gross: 30,
+        tax_rule: 'PASS_THROUGH',
+        pass_through_reference: 'B-17',
+        pass_through_confirmed: true,
+      })
+      .expect(201);
+    const refused = await draft.issue().expect(422);
+    expect(refused.body.code).toBe('VEHICLE_SALE_PASS_THROUGH_E_INVOICE');
+    await assertDraftUntouched('vehicle', draft.id);
+  });
+
   async function assertIssuedOnce(path: Path) {
     const draft = await draftFor(path);
     validator.calls = [];

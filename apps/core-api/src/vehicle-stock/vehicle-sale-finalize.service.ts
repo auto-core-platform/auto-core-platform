@@ -345,7 +345,8 @@ export class VehicleSaleFinalizeService {
     // AUT-4601: only the seller's part of the trade-in value lowers what is still open.
     const credit = await loadTradeInCredit(tx, tenantId, tradeIn);
 
-    const amountDue = netAmountDue(sale.sale_price, credit);
+    // Money paid for the customer is owed too, although it is no part of the price (AUT-4550).
+    const amountDue = netAmountDue(sale.total_gross ?? sale.sale_price, credit);
     const invoice = await tx.invoice.create({
       data: buildVehicleSaleInvoiceData({
         tenantId,

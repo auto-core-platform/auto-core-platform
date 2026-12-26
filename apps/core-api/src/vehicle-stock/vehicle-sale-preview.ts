@@ -25,7 +25,10 @@ import {
 
 export type PreviewSale = VehicleSale & {
   vehicle: Pick<Vehicle, 'inventory_role' | 'tax_scheme'>;
-  invoice: Pick<Invoice, 'tax_mode' | 'total_net' | 'total_tax'> | null;
+  invoice:
+    | (Pick<Invoice, 'tax_mode' | 'total_net' | 'total_tax'> &
+        Partial<Pick<Invoice, 'non_revenue_total'>>)
+    | null;
 };
 
 type LedgerEntries = Parameters<typeof taxPurchasePrice>[0];
@@ -51,6 +54,9 @@ function unconfirmedPurchaseId(purchase: SalePurchaseTax | null) {
 /** A sale past DRAFT froze its figures and its invoice (AUT-2946). */
 function frozenPreview(sale: PreviewSale, costBasis: Prisma.Decimal) {
   const standard = sale.invoice?.tax_mode === InvoiceTaxMode.STANDARD;
+  const net =
+    sale.invoice &&
+    sale.invoice.total_net.sub(sale.invoice.non_revenue_total ?? 0);
   return {
     cost_basis_preview: costBasis,
     purchase_price_preview: sale.purchase_price_snapshot,
@@ -59,11 +65,9 @@ function frozenPreview(sale: PreviewSale, costBasis: Prisma.Decimal) {
     tax_scheme_preview: scheme(standard),
     vehicle_tax_scheme: vehicleTaxScheme(sale.vehicle),
     tax_unconfirmed_purchase_id: null,
-    net_price_preview: standard ? sale.invoice!.total_net : null,
+    net_price_preview: standard ? net : null,
     vat_preview: standard ? sale.invoice!.total_tax : null,
-    gross_profit_preview: sale.invoice
-      ? sale.invoice.total_net.sub(costBasis)
-      : null,
+    gross_profit_preview: net ? net.sub(costBasis) : null,
   };
 }
 

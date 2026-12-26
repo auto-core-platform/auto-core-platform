@@ -1,4 +1,5 @@
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
+import { presentPassThrough } from '../invoices/invoice-pass-through.js';
 import type { CreditNoteSnapshotV2 } from './credit-note-snapshot.js';
 import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
 
@@ -74,7 +75,7 @@ export function toRenderableCreditNoteSnapshot(
     currency: snapshot.currency,
     ...(snapshot.tax_mode === 'MARGIN_SCHEME'
       ? {}
-      : { tax_breakdown: snapshot.tax_breakdown }),
+      : presentPassThrough(snapshot)),
     document_kind: 'CREDIT_NOTE',
     credit_title: snapshot.credit_title,
     ...(record.reversed_credit_note

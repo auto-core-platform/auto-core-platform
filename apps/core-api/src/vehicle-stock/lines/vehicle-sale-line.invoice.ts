@@ -1,4 +1,8 @@
-import { Prisma, VehicleSaleLineType } from '@prisma/client';
+import {
+  InvoiceItemNonRevenue,
+  Prisma,
+  VehicleSaleLineType,
+} from '@prisma/client';
 import {
   revenueGroupColumns,
   type DefaultRevenueGroups,
@@ -9,7 +13,11 @@ import {
   convertGrossUnitPriceToNet,
   lineNetBeforeGlobalDiscount,
 } from '../../invoices/invoice-snapshot-v2.js';
-import { isDiscount, type SaleLine } from './vehicle-sale-line.rules.js';
+import {
+  isDiscount,
+  isPassThrough,
+  type SaleLine,
+} from './vehicle-sale-line.rules.js';
 
 /** Which default revenue group (export account) each line type takes. */
 export const LINE_REVENUE_SOURCE: Record<
@@ -21,7 +29,28 @@ export const LINE_REVENUE_SOURCE: Record<
   FITTING: 'labor',
   TRANSFER: 'transfer',
   OTHER: 'manual',
+  REGISTRATION_FEE: 'manual',
 };
+
+/**
+ * AUT-4550: money paid in the customer's name. No VAT and no revenue group (the export books it to its own
+ * account), and no gross unit price, so it takes no part in the gross rounding.
+ */
+function passThroughItem(line: SaleLine) {
+  return {
+    line_discount_type: null,
+    line_discount_value: null,
+    line_discount_gross: null,
+    description: line.description,
+    quantity: line.quantity,
+    unit_price: line.unit_price_gross,
+    gross_unit_price: null,
+    tax_rate: new Prisma.Decimal(0),
+    line_total: line.total_gross,
+    position: line.position,
+    non_revenue: InvoiceItemNonRevenue.PASS_THROUGH,
+  };
+}
 
 function invoiceItem(
   line: SaleLine,
@@ -88,7 +117,9 @@ export function buildSaleLineInvoice(input: {
   const items = input.lines
     .filter((line) => !isDiscount(line))
     .map((line, position) => ({
-      ...invoiceItem(line, discounts.get(line.id), input),
+      ...(isPassThrough(line)
+        ? passThroughItem(line)
+        : invoiceItem(line, discounts.get(line.id), input)),
       position,
     }));
   const totals = computeStandardInvoiceTotals(
@@ -103,5 +134,9 @@ export function buildSaleLineInvoice(input: {
       lineDiscountGross: item.line_discount_gross ?? null,
     })),
   );
-  return { items, totals };
+  const nonRevenueTotal = items.reduce(
+    (sum, item) => ('non_revenue' in item ? sum.add(item.line_total) : sum),
+    new Prisma.Decimal(0),
+  );
+  return { items, totals, nonRevenueTotal };
 }
