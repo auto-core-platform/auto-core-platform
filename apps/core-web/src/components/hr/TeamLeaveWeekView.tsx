@@ -14,6 +14,8 @@ export type TeamLeaveWeekViewProps = Pick<TeamLeaveCellProps, 'canBook' | 'onEmp
   month: string
   /** ISO date of "today" in the tenant zone; the week containing it opens first. */
   today: string
+  /** A date of the shown month whose week opens instead of today's. */
+  focusDate?: string
   /** Day facts of the month (holidays, weekend shading, long dates). */
   days: TeamLeaveDay[]
   employees: WeekViewEmployee[]
@@ -45,10 +47,10 @@ function multiDayBar(booking: TeamLeaveCellProps['booking'], days: string[], dat
   return visibleDays >= 2 ? getBarForDay(booking, days, date) : undefined
 }
 
-export function TeamLeaveWeekView({ month, today, days, employees, getBooking, ...cellHandlers }: TeamLeaveWeekViewProps) {
+export function TeamLeaveWeekView({ month, today, focusDate, days, employees, getBooking, ...cellHandlers }: TeamLeaveWeekViewProps) {
   const { t } = useTranslation('hr')
   const weeks = getMonthWeeks(month)
-  const [selected, setSelected] = useState(() => getInitialWeekIndex(weeks, today))
+  const [selected, setSelected] = useState(() => getInitialWeekIndex(weeks, focusDate?.startsWith(month) ? focusDate : today))
   const weekIndex = Math.min(selected, weeks.length - 1)
   const week = weeks[weekIndex]
   const dayByDate = new Map(days.map((day) => [day.date, day]))

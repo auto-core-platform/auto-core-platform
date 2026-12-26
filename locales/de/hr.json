@@ -576,6 +576,17 @@
       "rejectReasonPlaceholder": "z. B. Besetzung Werkstatt",
       "palette": "Urlaubsantrag",
       "sectionLabel": "Urlaubsfreigabe",
+      "away": "Gleichzeitig weg: {{names}}",
+      "alsoRequested": "Ebenfalls beantragt: {{names}}",
+      "nobodyAway": "Sonst niemand weg",
+      "absencesFailed": "Abwesenheiten nicht geladen",
+      "orders_one": "{{count}} geplanter Auftrag",
+      "orders_other": "{{count}} geplante Aufträge",
+      "noOrders": "Keine Aufträge geplant",
+      "ordersFailed": "Aufträge nicht geladen",
+      "restAfter": "Rest danach: {{amount}}",
+      "restFailed": "Rest nicht geladen",
+      "showInCalendar": "{{period}} im Teamkalender zeigen",
       "reserved": "Vorgemerkt: {{amount}}"
     },
     "dashboard": {

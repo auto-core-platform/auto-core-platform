@@ -576,6 +576,17 @@
       "rejectReasonPlaceholder": "e.g. workshop staffing",
       "palette": "Leave request",
       "sectionLabel": "Leave approval",
+      "away": "Also away: {{names}}",
+      "alsoRequested": "Also requested: {{names}}",
+      "nobodyAway": "Nobody else away",
+      "absencesFailed": "Absences not loaded",
+      "orders_one": "{{count}} planned order",
+      "orders_other": "{{count}} planned orders",
+      "noOrders": "No orders planned",
+      "ordersFailed": "Orders not loaded",
+      "restAfter": "Left after approval: {{amount}}",
+      "restFailed": "Remaining leave not loaded",
+      "showInCalendar": "Show {{period}} in team calendar",
       "reserved": "Reserved: {{amount}}"
     },
     "dashboard": {
