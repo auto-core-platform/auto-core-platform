@@ -42,6 +42,7 @@ import { assertVehicleNotOnLoan } from './vehicle-sale.loaner.js';
 import {
   computeSaleWarrantySnapshot,
   finalizeWarrantyInput,
+  saleWarrantySeller,
 } from './vehicle-sale.warranty.js';
 import { findReceivedStockPurchaseIdForActiveSite } from '../vehicle/equipment/vehicle-equipment-stock-cycle.js';
 import { deactivateVehicleListingsOnSale } from '../vehicle/listing/vehicle-listing-sale-deactivate.js';
@@ -258,6 +259,7 @@ export class VehicleSaleFinalizeService {
     const warrantySnapshot = computeSaleWarrantySnapshot(
       finalizeWarrantyInput(sale),
       sale.vehicle.first_registration_date,
+      saleWarrantySeller(sale),
     );
     const entries = await findFinalizeLedgerEntries(
       tx,

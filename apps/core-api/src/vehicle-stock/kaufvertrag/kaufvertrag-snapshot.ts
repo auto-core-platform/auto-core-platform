@@ -3,6 +3,7 @@ import type {
   InvoiceSnapshotV2Seller,
 } from '../../invoices/invoice-snapshot-v2.js';
 import { hashCanonicalJson } from '../../invoices/invoice-snapshot-hash.js';
+import type { KaufvertragContract } from './kaufvertrag-contract.js';
 import type {
   KaufvertragGewaehrleistung,
   KaufvertragRegime,
@@ -14,8 +15,12 @@ import {
   type DisplayLanguage,
 } from '../../common/i18n/display-language.js';
 
-export const KAUFVERTRAG_TEMPLATE_VERSION = 'kaufvertrag-brand-v1' as const;
-export const KAUFVERTRAG_SNAPSHOT_SCHEMA_VERSION = 1 as const;
+/** The template before AUT-3587; contracts archived with it stay readable as they are. */
+export const KAUFVERTRAG_TEMPLATE_VERSION_V1 = 'kaufvertrag-brand-v1' as const;
+export const KAUFVERTRAG_TEMPLATE_VERSION = 'kaufvertrag-at-de-v2' as const;
+
+export type KaufvertragTemplateVersion =
+  typeof KAUFVERTRAG_TEMPLATE_VERSION_V1 | typeof KAUFVERTRAG_TEMPLATE_VERSION;
 
 export type KaufvertragSnapshotBranding = Omit<
   InvoiceSnapshotV2Branding,
@@ -61,9 +66,10 @@ export type KaufvertragSnapshotInput = {
   legalTextVersion?: string | null;
 };
 
-export type KaufvertragSnapshot = {
-  schema_version: typeof KAUFVERTRAG_SNAPSHOT_SCHEMA_VERSION;
-  template_version: typeof KAUFVERTRAG_TEMPLATE_VERSION;
+/** The frozen shape of template v1; only rebuilt to recognise an archive made with it. */
+export type KaufvertragSnapshotV1 = {
+  schema_version: 1;
+  template_version: typeof KAUFVERTRAG_TEMPLATE_VERSION_V1;
   sale: {
     id: string;
     sale_number: string;
@@ -96,6 +102,15 @@ export type KaufvertragSnapshot = {
   branding: KaufvertragSnapshotBranding;
 } & Partial<DocumentSnapshotLocaleFields>;
 
+export type KaufvertragSnapshot = Omit<
+  KaufvertragSnapshotV1,
+  'schema_version' | 'template_version'
+> & {
+  schema_version: 2;
+  template_version: typeof KAUFVERTRAG_TEMPLATE_VERSION;
+  contract: KaufvertragContract;
+};
+
 function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -121,8 +136,19 @@ export function toKaufvertragSnapshotBranding(
 }
 
 export function buildKaufvertragSnapshot(
-  input: KaufvertragSnapshotInput,
+  input: KaufvertragSnapshotInput & { contract: KaufvertragContract },
 ): KaufvertragSnapshot {
+  return {
+    ...buildKaufvertragSnapshotV1(input),
+    schema_version: 2,
+    template_version: KAUFVERTRAG_TEMPLATE_VERSION,
+    contract: input.contract,
+  };
+}
+
+export function buildKaufvertragSnapshotV1(
+  input: KaufvertragSnapshotInput,
+): KaufvertragSnapshotV1 {
   const { sale, vehicle, warranty } = input;
   const documentLocale = input.documentLocale ?? DEFAULT_DISPLAY_LANGUAGE;
   return {
@@ -130,8 +156,8 @@ export function buildKaufvertragSnapshot(
       documentLocale,
       input.legalTextVersion,
     ),
-    schema_version: KAUFVERTRAG_SNAPSHOT_SCHEMA_VERSION,
-    template_version: KAUFVERTRAG_TEMPLATE_VERSION,
+    schema_version: 1,
+    template_version: KAUFVERTRAG_TEMPLATE_VERSION_V1,
     sale: {
       id: sale.id,
       sale_number: sale.sale_number,
@@ -175,7 +201,9 @@ export function buildKaufvertragSnapshot(
  * it records when the branding was read, not what the document says. Without
  * this exclusion, every regeneration would produce a new archive key.
  */
-export function hashKaufvertragSnapshot(snapshot: KaufvertragSnapshot): string {
+export function hashKaufvertragSnapshot(
+  snapshot: KaufvertragSnapshot | KaufvertragSnapshotV1,
+): string {
   const branding: Record<string, unknown> = { ...snapshot.branding };
   delete branding.resolved_at;
   return hashCanonicalJson({ ...snapshot, branding });
@@ -185,19 +213,22 @@ export function buildKaufvertragArchiveKey(params: {
   tenantId: string;
   saleId: string;
   snapshotSha256: string;
+  templateVersion?: KaufvertragTemplateVersion;
 }): string {
-  return `vehicle-sale-kaufvertrag-archives/${params.tenantId}/${params.saleId}/${params.snapshotSha256}/${KAUFVERTRAG_TEMPLATE_VERSION}.pdf`;
+  const version = params.templateVersion ?? KAUFVERTRAG_TEMPLATE_VERSION;
+  return `vehicle-sale-kaufvertrag-archives/${params.tenantId}/${params.saleId}/${params.snapshotSha256}/${version}.pdf`;
 }
 
 export function buildKaufvertragArchiveIdentity(params: {
   tenantId: string;
   saleId: string;
   snapshotSha256: string;
+  templateVersion?: KaufvertragTemplateVersion;
 }): Record<string, string> {
   return {
     tenant_id: params.tenantId,
     vehicle_sale_id: params.saleId,
     snapshot_sha256: params.snapshotSha256,
-    template_version: KAUFVERTRAG_TEMPLATE_VERSION,
+    template_version: params.templateVersion ?? KAUFVERTRAG_TEMPLATE_VERSION,
   };
 }

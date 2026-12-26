@@ -460,6 +460,7 @@
     "FISCAL_REGISTER_NOT_LIVE": "Das ist eine Testkasse. Ein produktiver Betrieb kann damit nicht kassieren.",
     "FISKALY_SETUP_REJECTED": "Der Signaturanbieter hat diesen Schritt abgelehnt.",
     "FORBIDDEN_PERMISSION": "Dafür fehlt Ihnen die Berechtigung.",
+    "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": "Die Gewährleistung kann nur bei Firmenkunden ausgeschlossen werden.",
     "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": "Für die Verkürzung ist das Datum der Erstzulassung erforderlich.",
     "GEWAEHRLEISTUNG_RULE_NOT_AVAILABLE": "Für Verträge vor dem 01.01.2022 ist keine Regel hinterlegt.",
     "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Eine Verkürzung der gesetzlichen Gewährleistungsfrist setzt einen Verbraucherkauf voraus.",

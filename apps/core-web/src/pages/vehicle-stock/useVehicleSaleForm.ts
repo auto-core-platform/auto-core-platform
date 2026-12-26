@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { todayInputValue } from '@/lib/date-utils'
 import { useVehicleSaleBuyer } from './useVehicleSaleBuyer'
-import { buildVehicleSaleDraftFacts } from './vehicle-sale-draft'
+import { buildVehicleSaleDraftFacts, isWarrantyExcludable } from './vehicle-sale-draft'
+import { EMPTY_CONTRACT_VALUES, type VehicleSaleContractValues } from './vehicle-sale-contract-form'
 import { useVehicleSalePrice } from './useVehicleSalePrice'
 import { useVehicleSaleGarantie } from './useVehicleSaleGarantie'
 import { useVehicleSaleSeller } from './useVehicleSaleSeller'
@@ -26,6 +27,11 @@ export function useVehicleSaleForm(
   const [warrantyNote, setWarrantyNote] = useState('')
   const { garantieMonthsInput, setGarantieMonthsInput, garantieTerms, setGarantieTerms, garantie, changeGarantieMonths } = useVehicleSaleGarantie()
   const seller = useVehicleSaleSeller(existing)
+  const [contract, setContract] = useState(EMPTY_CONTRACT_VALUES)
+  const changeContract = useCallback(
+    (changes: Partial<VehicleSaleContractValues>) => setContract((current) => ({ ...current, ...changes })),
+    [],
+  )
 
   // Only a consumer buyer can agree to a shortened Gewährleistung.
   const changeBuyerIsConsumer = (isConsumer: boolean) => {
@@ -50,11 +56,13 @@ export function useVehicleSaleForm(
     setWarrantyNote,
     setGarantieMonthsInput,
     setGarantieTerms,
+    setContract,
     setCustomer,
     adoptSellerSale: seller.adoptSale,
   })
 
   const priceNumber = Number(salePrice)
+  const warrantyExcludable = isWarrantyExcludable(customer?.type, buyerIsConsumer)
   const facts = useMemo(() => buildVehicleSaleDraftFacts({
     vehicleId,
     customerId,
@@ -67,7 +75,9 @@ export function useVehicleSaleForm(
     warrantyNote,
     garantieMonths: garantie.value,
     garantieTerms,
-  }), [vehicleId, customerId, seller.sellerId, priceNumber, contractDate, handoverDate, buyerIsConsumer, shorteningNegotiated, warrantyNote, garantie.value, garantieTerms])
+    contract,
+    warrantyExcludable,
+  }), [vehicleId, customerId, seller.sellerId, priceNumber, contractDate, handoverDate, buyerIsConsumer, shorteningNegotiated, warrantyNote, garantie.value, garantieTerms, contract, warrantyExcludable])
 
   return {
     adoptSale,
@@ -94,6 +104,9 @@ export function useVehicleSaleForm(
     garantie,
     garantieTerms,
     setGarantieTerms,
+    contract,
+    changeContract,
+    warrantyExcludable,
     facts,
     /** Vehicle, buyer and price are set, so the sale can be saved. */
     hasRequiredFacts: Boolean(vehicleId && customerId && priceNumber),

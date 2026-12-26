@@ -1927,6 +1927,10 @@
       "public": true,
       "params": []
     },
+    "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": {
+      "public": true,
+      "params": []
+    },
     "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": {
       "public": true,
       "params": []

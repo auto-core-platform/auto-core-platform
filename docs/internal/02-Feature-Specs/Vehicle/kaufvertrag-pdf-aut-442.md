@@ -20,6 +20,18 @@ tags:
 
 Generate a branded Kaufvertrag (purchase contract) PDF for a sold or sale-ready vehicle stock unit. The PDF states the statutory Gewährleistung facts from the AUT-408 tracker (handover date, consumer or non-consumer buyer, end date, and whether the 2-year or negotiated 1-year period applies), an optional voluntary Garantie block that is visually separate from Gewährleistung, and a short presumption note written as a research note. Each generated PDF is archived immutably together with a snapshot of the seller's legal and tax identity and its LegalEntity branding.
 
+## AUT-3587: template `kaufvertrag-at-de-v2`
+
+This section replaces the wording and country rules further down where they differ.
+
+- Numbered clauses from the draft in AUT-3587 (legal decision of 2026-12-20; not reviewed by a lawyer): vehicle, price and payment, handover and ownership, trade-in, known defects, warranty, voluntary Garantie, other. Code: `kaufvertrag-pdf.clauses.ts`.
+- Sellers in AT and DE. DE uses the limitation wording and German law, prints HSN / TSN, and allows the one-year period for any used car (refused only for `NEW`). `kaufvertragAt` is on for both country packs.
+- Known defects (consumer) and the one-year period each have their own signature field.
+- Entries on the sale (DRAFT only): known defects, reason for the shortening, warranty excluded (business buyer only), EU notice shown, previous owners, documents and keys, payment method, payment due date, oral promises. Trade-in, deposit, §57a sticker and plate are read from their records.
+- The margin scheme note (AUT-3587 comment) is printed for margin sales; standard sales show net, VAT and gross.
+- Archives made with `kaufvertrag-brand-v1` stay served for an invoiced sale whose facts are unchanged and that has none of the new entries. A draft gets the new template on its next generation; the old object stays in storage.
+- Open: the official EU harmonised notice is not attached by the PDF, and there is no stored privacy-notice link (the contract leaves a blank line).
+
 ## User Stories
 
 - As a dealer, I want to generate the Kaufvertrag for a sold vehicle from the sale page so that the buyer receives the contract with the correct Gewährleistung terms.

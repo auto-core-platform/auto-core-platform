@@ -16,6 +16,11 @@
     "public": true,
     "note": "Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox."
   },
+  "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": {
+    "en": "The warranty can only be excluded for a business customer.",
+    "de": "Die Gewährleistung kann nur bei Firmenkunden ausgeschlossen werden.",
+    "public": true
+  },
   "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": {
     "en": "First registration must be more than one year before handover.",
     "de": "Die Erstzulassung muss mehr als ein Jahr vor der Übergabe liegen.",

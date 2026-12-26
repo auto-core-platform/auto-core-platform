@@ -80076,6 +80076,49 @@
       "CreateVehicleSaleDto": {
         "type": "object",
         "properties": {
+          "known_defects": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "shortening_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "warranty_excluded": {
+            "type": "boolean",
+            "description": "Only for a business buyer."
+          },
+          "eu_warranty_notice_shown": {
+            "type": "boolean"
+          },
+          "previous_owner_count": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "handover_items": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "payment_method_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "payment_terms_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "oral_promises": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
           "vehicle_id": {
             "type": "string"
           },
@@ -80132,6 +80175,49 @@
       "PatchVehicleSaleDto": {
         "type": "object",
         "properties": {
+          "known_defects": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "shortening_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "warranty_excluded": {
+            "type": "boolean",
+            "description": "Only for a business buyer."
+          },
+          "eu_warranty_notice_shown": {
+            "type": "boolean"
+          },
+          "previous_owner_count": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 99
+          },
+          "handover_items": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "payment_method_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "payment_terms_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "oral_promises": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
           "customer_id": {
             "type": "string"
           },

@@ -460,6 +460,7 @@
     "FISCAL_REGISTER_NOT_LIVE": "This is a test register. A production company cannot take payments with it.",
     "FISKALY_SETUP_REJECTED": "The signing provider refused this step.",
     "FORBIDDEN_PERMISSION": "You do not have permission for this.",
+    "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": "The warranty can only be excluded for a business customer.",
     "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": "First registration date is required for shortening.",
     "GEWAEHRLEISTUNG_RULE_NOT_AVAILABLE": "No rule is configured for contracts before 01/01/2022.",
     "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Shortening the statutory warranty period requires a consumer purchase.",

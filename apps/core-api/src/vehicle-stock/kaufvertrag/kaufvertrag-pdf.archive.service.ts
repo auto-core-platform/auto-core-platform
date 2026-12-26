@@ -21,6 +21,7 @@ import {
   buildKaufvertragArchiveIdentity,
   buildKaufvertragArchiveKey,
   type KaufvertragSnapshotBranding,
+  type KaufvertragTemplateVersion,
 } from './kaufvertrag-snapshot.js';
 
 export const KAUFVERTRAG_PDF_CONTENT_TYPE = 'application/pdf';
@@ -110,17 +111,21 @@ export class KaufvertragPdfArchiveService {
       generation: string;
       sha256: string;
     };
+    templateVersion: KaufvertragTemplateVersion;
   }) {
-    const { tenantId, saleId, snapshotSha256, pointer } = params;
+    const { tenantId, saleId, snapshotSha256, pointer, templateVersion } =
+      params;
     const identity = buildKaufvertragArchiveIdentity({
       tenantId,
       saleId,
       snapshotSha256,
+      templateVersion,
     });
     const expectedKey = buildKaufvertragArchiveKey({
       tenantId,
       saleId,
       snapshotSha256,
+      templateVersion,
     });
     if (pointer.key !== expectedKey) {
       throw brandRenderInputUnavailable(

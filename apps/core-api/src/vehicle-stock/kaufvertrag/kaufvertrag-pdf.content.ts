@@ -2,7 +2,6 @@
 import type { TFunction } from 'i18next';
 import { resolveDocumentLanguage } from '../../common/i18n/locale-resolution.js';
 import { createPdfTranslator } from '../../common/i18n/pdf-i18n.js';
-import { snapshotUsesLocalizedPdfResources } from '../../common/i18n/pdf-resource-bundle.js';
 import { DOCUMENT_BRAND_DECORATIVE_TEXT_MAX_CODE_POINTS } from '../../document-branding/document-branding-limits.js';
 import { contrastRatio } from '../../document-branding/theme-v1.js';
 import { letterheadBranding } from '../../pdf-typst/typst-document.js';
@@ -90,146 +89,122 @@ type LabelKey =
   | 'vinLabel'
   | 'hsnTsnLabel'
   | 'firstRegistrationLabel'
+  | 'plateLabel'
   | 'mileageLabel'
   | 'colorLabel'
-  | 'purchasePriceGrossLabel'
+  | 'previousOwnersLabel'
+  | 'previousOwnersUnknown'
+  | 'pickerlLabel'
+  | 'inspectionLabel'
+  | 'handoverItemsLabel'
   | 'signatureSeller'
   | 'signatureBuyer';
 
-/** Wording of snapshots frozen before the localised bundle. */
-const LEGACY_LABELS: Record<LabelKey, string> = {
-  titleFull: 'Kaufvertrag über ein gebrauchtes Kraftfahrzeug',
-  contractNumberLabel: 'Vertragsnummer',
-  contractDateLabel: 'Vertragsdatum',
-  handoverLabel: 'Übergabe',
-  sellerHeading: 'Verkäufer',
-  buyerHeading: 'Käufer',
-  vehicleHeading: 'Fahrzeug',
-  makeModelLabel: 'Marke / Modell',
-  vinLabel: 'Fahrgestellnummer (FIN)',
-  hsnTsnLabel: 'HSN / TSN',
-  firstRegistrationLabel: 'Erstzulassung',
-  mileageLabel: 'Kilometerstand',
-  colorLabel: 'Farbe',
-  purchasePriceGrossLabel: 'Kaufpreis (brutto)',
-  signatureSeller: 'Verkäufer',
-  signatureBuyer: 'Käufer',
-};
-
 export type KaufvertragWording = {
-  t: TFunction | null;
+  t: TFunction;
   label: (key: LabelKey) => string;
 };
 
 export function kaufvertragWording(
   snapshot: KaufvertragSnapshot,
 ): KaufvertragWording {
-  const t = snapshotUsesLocalizedPdfResources(snapshot)
-    ? createPdfTranslator(resolveDocumentLanguage(snapshot))
-    : null;
-  return {
-    t,
-    label: (key) => (t ? t(`kaufvertrag.${key}`) : LEGACY_LABELS[key]),
-  };
+  const t = createPdfTranslator(resolveDocumentLanguage(snapshot));
+  return { t, label: (key) => t(`kaufvertrag.${key}`) };
 }
 
 function labelled(
   value: string | null | undefined,
-  t: TFunction | null,
+  t: TFunction,
   key:
     | 'uidLine'
     | 'taxNumberLine'
     | 'companyBookNumberLine'
     | 'companyBookCourtLine'
     | 'representedByLine',
-  legacyPrefix: string,
 ): string {
-  if (!value) return '';
-  return t ? t(`kaufvertrag.${key}`, { value }) : `${legacyPrefix}: ${value}`;
+  return value ? t(`kaufvertrag.${key}`, { value }) : '';
 }
 
 /** The seller block; the first line is the name. */
 export function kaufvertragSellerLines(
   snapshot: KaufvertragSnapshot,
-  t: TFunction | null,
+  t: TFunction,
 ): string[] {
   const { seller } = snapshot;
   return [
     seller.name,
     [seller.address_street, seller.address_line2].filter(Boolean).join(', '),
     [seller.address_zip, seller.address_city].filter(Boolean).join(' '),
-    labelled(seller.vat_id, t, 'uidLine', 'UID'),
-    labelled(seller.tax_number, t, 'taxNumberLine', 'Steuernummer'),
-    labelled(
-      seller.registration_number,
-      t,
-      'companyBookNumberLine',
-      'Firmenbuchnummer',
-    ),
-    labelled(
-      seller.registration_court,
-      t,
-      'companyBookCourtLine',
-      'Firmenbuchgericht',
-    ),
-    labelled(seller.representatives, t, 'representedByLine', 'Vertreten durch'),
+    labelled(seller.vat_id, t, 'uidLine'),
+    labelled(seller.tax_number, t, 'taxNumberLine'),
+    labelled(seller.registration_number, t, 'companyBookNumberLine'),
+    labelled(seller.registration_court, t, 'companyBookCourtLine'),
+    labelled(seller.representatives, t, 'representedByLine'),
   ].filter(Boolean);
 }
 
-function buyerStatus(
-  snapshot: KaufvertragSnapshot,
-  t: TFunction | null,
-): string {
-  if (snapshot.warranty.regime === 'B2B_PER_CONTRACT') {
-    return t ? t('kaufvertrag.buyerBusinessCustomer') : 'Unternehmer';
-  }
-  return t ? t('kaufvertrag.buyerConsumer') : 'Verbraucher';
+/** The country written out, only when the buyer lives outside the seller's country. */
+function buyerCountry(snapshot: KaufvertragSnapshot): string {
+  const code = snapshot.buyer.address_country?.trim();
+  if (!code || code === snapshot.seller.country_iso) return '';
+  if (!/^[A-Za-z]{2}$/.test(code)) return code;
+  const names = new Intl.DisplayNames([resolveDocumentLanguage(snapshot)], {
+    type: 'region',
+  });
+  return names.of(code.toUpperCase()) ?? code;
 }
 
 /** The buyer block; the first line is the name. */
 export function kaufvertragBuyerLines(
   snapshot: KaufvertragSnapshot,
-  t: TFunction | null,
+  t: TFunction,
 ): string[] {
   const { buyer } = snapshot;
   const name =
     buyer.type === 'COMPANY' && buyer.company_name
       ? buyer.company_name
       : `${buyer.first_name} ${buyer.last_name}`.trim();
-  const country =
-    buyer.address_country && buyer.address_country !== 'AT'
-      ? buyer.address_country
-      : '';
   return [
     name,
     buyer.address_street ?? '',
     [buyer.address_zip, buyer.address_city].filter(Boolean).join(' '),
-    country,
-    labelled(buyer.vat_id, t, 'uidLine', 'UID'),
-    buyerStatus(snapshot, t),
+    buyerCountry(snapshot),
+    labelled(buyer.vat_id, t, 'uidLine'),
+    t(
+      snapshot.warranty.regime === 'B2B_PER_CONTRACT'
+        ? 'kaufvertrag.buyerBusinessCustomer'
+        : 'kaufvertrag.buyerConsumer',
+    ),
   ].filter(Boolean);
 }
 
-/** Label and value of every vehicle row, the purchase price last. */
+/** Label and value of every row of the sold vehicle. */
 export function kaufvertragVehicleRows(
   snapshot: KaufvertragSnapshot,
   label: KaufvertragWording['label'],
 ): { label: string; value: string }[] {
-  const { vehicle, sale } = snapshot;
+  const { vehicle, contract } = snapshot;
+  const german = contract.country === 'DE';
   const row = (key: LabelKey, value: string) => ({ label: label(key), value });
+  const validUntil = contract.pickerl_valid_until;
   return [
     row('makeModelLabel', `${vehicle.make} ${vehicle.model}`),
     row('vinLabel', vehicle.vin),
-    row(
-      'hsnTsnLabel',
-      [vehicle.hsn, vehicle.tsn].filter(Boolean).join(' / ') || '–',
-    ),
+    ...(german
+      ? [
+          row(
+            'hsnTsnLabel',
+            [vehicle.hsn, vehicle.tsn].filter(Boolean).join(' / ') || '–',
+          ),
+        ]
+      : []),
     row(
       'firstRegistrationLabel',
       vehicle.first_registration_date
         ? formatDeDay(vehicle.first_registration_date)
         : '–',
     ),
+    ...(contract.plate ? [row('plateLabel', contract.plate)] : []),
     row(
       'mileageLabel',
       vehicle.mileage !== null
@@ -237,57 +212,15 @@ export function kaufvertragVehicleRows(
         : '–',
     ),
     row('colorLabel', vehicle.color ?? '–'),
-    row('purchasePriceGrossLabel', formatDeEuro(sale.sale_price_eur)),
+    row(
+      'previousOwnersLabel',
+      contract.previous_owner_count?.toString() ??
+        label('previousOwnersUnknown'),
+    ),
+    row(
+      german ? 'inspectionLabel' : 'pickerlLabel',
+      validUntil ? validUntil.split('-').reverse().join('/') : '–',
+    ),
+    row('handoverItemsLabel', contract.handover_items ?? '–'),
   ];
-}
-
-export type KaufvertragWarrantyText = {
-  heading: string;
-  paragraphs: string[];
-  presumption: { heading: string; text: string } | null;
-};
-
-/** The statutory warranty wording of the frozen regime (German is authoritative). */
-export function kaufvertragWarrantyText(
-  snapshot: KaufvertragSnapshot,
-): KaufvertragWarrantyText {
-  const { warranty } = snapshot;
-  if (warranty.regime === 'B2B_PER_CONTRACT') {
-    return {
-      heading: 'Gewährleistung',
-      paragraphs: [
-        'Unternehmergeschäft: Die Gewährleistung richtet sich nach dem Vertrag.',
-      ],
-      presumption: null,
-    };
-  }
-  const wording =
-    warranty.regime === 'CONSUMER_SHORTENED'
-      ? 'Verbrauchergeschäft: Die Gewährleistungsfrist wurde individuell auf ein Jahr ab Übergabe verkürzt. Die Erstzulassung liegt mehr als ein Jahr vor der Übergabe.'
-      : 'Verbrauchergeschäft: Es gilt die gesetzliche Gewährleistungsfrist: zwei Jahre ab Übergabe.';
-  const endsOn = warranty.base_ends_on
-    ? formatDeDay(warranty.base_ends_on)
-    : '–';
-  return {
-    heading: 'Gewährleistung (gesetzlich)',
-    paragraphs: [
-      wording,
-      `Das Ende der Gewährleistungsfrist ist der ${endsOn}.`,
-    ],
-    presumption: warranty.presumption_ends_on
-      ? {
-          heading:
-            'Hinweis zur Vermutungsfrist (Rechercheangabe, keine Rechtsberatung):',
-          text: `Zeigt sich innerhalb eines Jahres ab Übergabe ein Mangel, wird vermutet, dass er bereits bei Übergabe vorlag. Vermutungsfrist bis ${formatDeDay(warranty.presumption_ends_on)}.`,
-        }
-      : null,
-  };
-}
-
-export const KAUFVERTRAG_GARANTIE_HEADING = 'Freiwillige Garantie';
-export const KAUFVERTRAG_GARANTIE_NOTE =
-  'Zusätzliche freiwillige Zusage des Verkäufers, nicht Teil der gesetzlichen Gewährleistung.';
-
-export function kaufvertragGarantieDuration(months: number): string {
-  return `Dauer: ${months} Monate ab Übergabe`;
 }

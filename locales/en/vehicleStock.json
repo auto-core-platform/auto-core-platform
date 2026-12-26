@@ -439,7 +439,9 @@
       "monthsError": "Enter a duration between 1 and 120 months.",
       "terms": "Guarantee terms",
       "repairsNote": "Extensions through repairs are not recorded.",
-      "repairsNoteAria": "Show extension note"
+      "repairsNoteAria": "Show extension note",
+      "consumerOnly": "A shortening requires a consumer sale.",
+      "usedOnly": "Shortening is only possible for a used car."
     },
     "preview": {
       "costBasis": "Cost basis",
@@ -564,6 +566,20 @@
         "driver": "Driver is missing",
         "sameParty": "Driver and company are the same"
       }
+    },
+    "contract": {
+      "title": "Sales contract",
+      "knownDefects": "Known defects",
+      "shorteningReason": "Reason or consideration",
+      "warrantyExcluded": "Warranty excluded",
+      "euNoticeShown": "EU warranty notice shown",
+      "euNoticeHint": "The harmonised EU notice on the legal guarantee must be shown before the contract is concluded. Attach the official text unchanged.",
+      "euNoticeHintAria": "About the EU notice",
+      "previousOwners": "Previous owners",
+      "handoverItems": "Documents and keys",
+      "paymentMethod": "Payment method",
+      "paymentTerms": "Different payment due date",
+      "oralPromises": "Oral promises"
     }
   },
   "reports": {

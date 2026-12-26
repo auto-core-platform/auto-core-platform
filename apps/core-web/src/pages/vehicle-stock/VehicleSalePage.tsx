@@ -44,6 +44,7 @@ import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
+import { VehicleSaleContractSection } from './VehicleSaleContractSection'
 import { VehicleSaleFinancingSection } from './VehicleSaleFinancingSection'
 import { privateParty } from './vehicle-sale-financing-form'
 import { VehicleSaleCancellation, useCancelDialog } from './VehicleSaleCancellation'
@@ -411,6 +412,9 @@ function VehicleSaleView({
               if (!hasInvalidDateText()) void draft.saveIfChanged().catch(() => undefined)
             }}
           />
+          <CapabilityGate capability="kaufvertragAt">
+            <VehicleSaleContractSection form={form} locked={locked} />
+          </CapabilityGate>
           <CapabilityGate capability="nova">
             <NovaUnknownHint vehicle={vehicle} isDraft={isDraft} />
             <VehicleSaleNovaPreview vehicle={vehicle} />

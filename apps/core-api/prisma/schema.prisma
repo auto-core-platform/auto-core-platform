@@ -4907,6 +4907,17 @@ model VehicleSale {
   gewaehrleistung_rule_version         String?
   garantie_months                      Int?
   garantie_terms                       String?
+  /// AUT-3587: what the Kaufvertrag states beyond the sale facts; all entered on the sale page.
+  known_defects                        String?
+  shortening_reason                    String?
+  /// AUT-3587: only for a business buyer.
+  warranty_excluded                    Boolean               @default(false)
+  eu_warranty_notice_shown             Boolean               @default(false)
+  previous_owner_count                 Int?
+  handover_items                       String?
+  payment_method_note                  String?
+  payment_terms_note                   String?
+  oral_promises                        String?
   kaufvertrag_snapshot                 Json?
   kaufvertrag_snapshot_sha256          String?
   kaufvertrag_archive_bucket           String?

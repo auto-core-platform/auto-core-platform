@@ -244,9 +244,16 @@ describe('assertKaufvertragSaleEligible', () => {
     );
   });
 
-  it('refuses a seller outside Austria', () => {
+  it('accepts a German seller', () => {
+    expect(
+      assertKaufvertragSaleEligible({ ...eligible, seller: { country_iso: 'DE' } })
+        .seller,
+    ).toEqual({ country_iso: 'DE' });
+  });
+
+  it('refuses a seller outside Austria and Germany', () => {
     expectUnprocessable(
-      () => assertKaufvertragSaleEligible({ ...eligible, seller: { country_iso: 'DE' } }),
+      () => assertKaufvertragSaleEligible({ ...eligible, seller: { country_iso: 'CH' } }),
       'KAUFVERTRAG_SELLER_COUNTRY_UNSUPPORTED',
     );
   });

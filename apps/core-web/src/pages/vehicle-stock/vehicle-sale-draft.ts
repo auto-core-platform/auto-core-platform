@@ -1,6 +1,12 @@
 import type { VehicleSale } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { storedCarPrice } from './vehicle-sale-lines'
+import {
+  contractFacts,
+  storedContractValues,
+  type VehicleSaleContractFacts,
+  type VehicleSaleContractValues,
+} from './vehicle-sale-contract-form'
 
 export type VehicleSaleDraftFacts = {
   vehicle_id: string
@@ -14,7 +20,7 @@ export type VehicleSaleDraftFacts = {
   gewaehrleistung_note: string | null
   garantie_months: number | null
   garantie_terms: string | null
-}
+} & VehicleSaleContractFacts
 
 /** The sale fields as the form edits them (text inputs and checkboxes). */
 export type VehicleSaleFormValues = {
@@ -40,6 +46,9 @@ export function buildVehicleSaleDraftFacts(input: {
   warrantyNote: string
   garantieMonths: number | null
   garantieTerms: string
+  contract: VehicleSaleContractValues
+  /** A business buying as a business may exclude the Gewährleistung. */
+  warrantyExcludable: boolean
 }): VehicleSaleDraftFacts {
   return {
     vehicle_id: input.vehicleId,
@@ -55,7 +64,12 @@ export function buildVehicleSaleDraftFacts(input: {
     garantie_months: input.garantieMonths,
     garantie_terms:
       input.garantieMonths === null ? null : input.garantieTerms || null,
+    ...contractFacts(input.contract, input.warrantyExcludable),
   }
+}
+
+export function isWarrantyExcludable(buyerType: string | undefined, buyerIsConsumer: boolean) {
+  return buyerType === 'COMPANY' && !buyerIsConsumer
 }
 
 function storedDate(value: string | null | undefined) {
@@ -90,6 +104,8 @@ export function storedSaleSerialized(sale: VehicleSale) {
     warrantyNote: stored.warrantyNote,
     garantieMonths: sale.garantie_months ?? null,
     garantieTerms: stored.garantieTerms,
+    contract: storedContractValues(sale),
+    warrantyExcludable: isWarrantyExcludable(sale.customer?.type, stored.buyerIsConsumer),
   }))
 }
 

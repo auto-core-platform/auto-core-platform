@@ -22,6 +22,7 @@ import { SALE_STATE_CHANGED_MESSAGE } from '../vehicle-sale.guards.js';
 import {
   buildDraftWarrantyFacts,
   computeSaleWarrantySnapshot,
+  saleWarrantySeller,
 } from '../vehicle-sale.warranty.js';
 import { findAuditActorId } from '../vehicle-sale.audit.js';
 import { VehicleSaleService } from '../vehicle-sale.service.js';
@@ -38,7 +39,11 @@ import {
 } from './vehicle-sale-financing.errors.js';
 
 type FinancedSale = Prisma.VehicleSaleGetPayload<{
-  include: { financing: true; vehicle: true };
+  include: {
+    financing: true;
+    vehicle: true;
+    site: { select: { legal_entity: { select: { country_iso: true } } } };
+  };
 }>;
 
 /** Who buys and who drives after a change; the driver is null for a loan. */
@@ -173,7 +178,11 @@ export class VehicleSaleFinancingService {
         site_id: { in: siteIds },
         vehicle: { is: { tenant_id: tenantId, site_id: { in: siteIds } } },
       },
-      include: { financing: true, vehicle: true },
+      include: {
+        financing: true,
+        vehicle: true,
+        site: { select: { legal_entity: { select: { country_iso: true } } } },
+      },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${id} not found`);
@@ -258,6 +267,7 @@ export class VehicleSaleFinancingService {
       ...computeSaleWarrantySnapshot(
         facts,
         sale.vehicle.first_registration_date,
+        saleWarrantySeller(sale),
       ),
     };
   }

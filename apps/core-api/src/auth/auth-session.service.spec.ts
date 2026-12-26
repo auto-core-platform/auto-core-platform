@@ -129,7 +129,8 @@ describe('AuthSessionService effective capabilities', () => {
         effectiveCapabilities: {
           nova: enabled,
           pickerl57a: enabled,
-          kaufvertragAt: enabled,
+          // The Kaufvertrag has AT and DE wording (AUT-3587).
+          kaufvertragAt: true,
           willhabenExport: enabled,
         },
       });

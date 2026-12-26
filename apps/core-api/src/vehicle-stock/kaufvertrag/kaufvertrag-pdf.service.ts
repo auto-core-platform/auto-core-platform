@@ -194,6 +194,7 @@ export class VehicleSaleKaufvertragPdfService {
       tenantId,
       saleId: sale.id,
       snapshotSha256,
+      templateVersion: current.templateVersion,
       pointer: { bucket, key, generation, sha256 },
     });
 

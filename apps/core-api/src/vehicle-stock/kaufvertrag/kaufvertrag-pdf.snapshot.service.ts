@@ -13,17 +13,28 @@ import {
 } from './kaufvertrag-facts.js';
 import {
   buildKaufvertragSnapshot,
+  buildKaufvertragSnapshotV1,
   hashKaufvertragSnapshot,
+  KAUFVERTRAG_TEMPLATE_VERSION,
+  KAUFVERTRAG_TEMPLATE_VERSION_V1,
   toKaufvertragSnapshotBranding,
   type KaufvertragSnapshot,
   type KaufvertragSnapshotBranding,
   type KaufvertragSnapshotBuyer,
+  type KaufvertragSnapshotInput,
+  type KaufvertragTemplateVersion,
 } from './kaufvertrag-snapshot.js';
+import {
+  hasContractEntries,
+  loadKaufvertragContract,
+} from './kaufvertrag-contract.loader.js';
+import { saleWarrantySeller } from '../vehicle-sale.warranty.js';
 
 const SALE_INCLUDE = {
   vehicle: true,
   customer: true,
   site: { include: { legal_entity: true } },
+  financing: { select: { driver_customer_id: true } },
 } satisfies Prisma.VehicleSaleInclude;
 
 export type LoadedSale = Prisma.VehicleSaleGetPayload<{
@@ -33,6 +44,8 @@ export type LoadedSale = Prisma.VehicleSaleGetPayload<{
 export type PreparedKaufvertrag = {
   snapshot: KaufvertragSnapshot;
   snapshotSha256: string;
+  /** v1 only while an archive made before AUT-3587 still stands for these facts. */
+  templateVersion: KaufvertragTemplateVersion;
   /** Not part of the frozen facts: it only tells whether their text can still be edited. */
   saleStatus: LoadedSale['status'];
 };
@@ -61,13 +74,13 @@ type SnapshotParts = {
   documentLocale: KaufvertragSnapshot['document_locale'];
 };
 
-/** Puts the guarded facts of a sale into the frozen snapshot shape the PDF is rendered from. */
-function assembleSnapshot(
+/** Puts the guarded facts of a sale into the input the frozen snapshot is built from. */
+function snapshotInput(
   sale: LoadedSale,
   parts: SnapshotParts,
-): KaufvertragSnapshot {
+): KaufvertragSnapshotInput {
   const { vin, seller, warranty, branding, documentLocale } = parts;
-  return buildKaufvertragSnapshot({
+  return {
     sale: {
       id: sale.id,
       sale_number: sale.sale_number,
@@ -97,7 +110,20 @@ function assembleSnapshot(
         : null,
     branding,
     documentLocale,
-  });
+  };
+}
+
+/**
+ * A contract archived before AUT-3587 keeps its text: it stays valid for an invoiced sale whose
+ * facts are unchanged and that has none of the newer contract entries. A draft gets the new text.
+ */
+function keptLegacyArchiveSha256(
+  sale: LoadedSale,
+  input: KaufvertragSnapshotInput,
+): string | null {
+  if (sale.status === 'DRAFT' || hasContractEntries(sale)) return null;
+  const sha256 = hashKaufvertragSnapshot(buildKaufvertragSnapshotV1(input));
+  return resolveCachedArchive(sale, sha256) ? sha256 : null;
 }
 
 /** The archive a sale already points to for these exact facts, or null when a new one is needed. */
@@ -202,6 +228,7 @@ export class KaufvertragPdfSnapshotService {
       buyerIsConsumer: sale.buyer_is_consumer ?? false,
       shortenedNegotiated: sale.gewaehrleistung_shortened_negotiated ?? false,
       firstRegistrationDate: sale.vehicle.first_registration_date,
+      seller: saleWarrantySeller(sale),
       stored: {
         baseEndsOn: sale.gewaehrleistung_ends_on,
         presumptionEndsOn: sale.presumption_ends_on,
@@ -224,17 +251,27 @@ export class KaufvertragPdfSnapshotService {
       sale.customer,
       tenantDefaultLocale,
     );
-    const snapshot = assembleSnapshot(sale, {
+    const input = snapshotInput(sale, {
       vin,
       seller,
       warranty,
       branding,
       documentLocale,
     });
+    const contract = await loadKaufvertragContract(this.prisma.client, {
+      tenantId,
+      sale,
+      country: seller.country_iso,
+    });
+    const snapshot = buildKaufvertragSnapshot({ ...input, contract });
+    const legacySha256 = keptLegacyArchiveSha256(sale, input);
 
     return {
       snapshot,
-      snapshotSha256: hashKaufvertragSnapshot(snapshot),
+      snapshotSha256: legacySha256 ?? hashKaufvertragSnapshot(snapshot),
+      templateVersion: legacySha256
+        ? KAUFVERTRAG_TEMPLATE_VERSION_V1
+        : KAUFVERTRAG_TEMPLATE_VERSION,
       saleStatus: sale.status,
     };
   }
