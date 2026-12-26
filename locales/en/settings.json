@@ -1561,6 +1561,7 @@
       "title": "Labor Categories",
       "loading": "Loading categories...",
       "empty": "No categories yet. Create one with the form.",
+      "emptyReadOnly": "No categories",
       "notSet": "Not set",
       "invalidRate": "Invalid hourly rate format",
       "invalidCostRate": "Invalid cost rate format",

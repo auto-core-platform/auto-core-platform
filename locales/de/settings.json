@@ -1561,6 +1561,7 @@
       "title": "Arbeitskategorien",
       "loading": "Kategorien werden geladen…",
       "empty": "Keine Kategorien vorhanden. Mit Formular anlegen.",
+      "emptyReadOnly": "Keine Kategorien",
       "notSet": "Nicht festgelegt",
       "invalidRate": "Ungültiges Format für den Stundensatz",
       "invalidCostRate": "Ungültiges Format für den Kostensatz",
