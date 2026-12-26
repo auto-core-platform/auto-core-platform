@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { ProfileFieldErrors } from '../accounting-profile-field-validation'
 import { ProfileInput } from '../accounting-profile-input'
-import { type ProfileFormState, RZL_STEUERCODE_SUGGESTIONS } from './accounting-profile-state'
+import { type ProfileFormState, RZL_STEUERCODE_SUGGESTIONS, TAX_CASE_STEUERCODE_KEYS } from './accounting-profile-state'
 import { formatRzlExportMissingField } from './missing-field-labels'
 
 export function RzlExportSettings({
@@ -98,6 +98,26 @@ export function RzlExportSettings({
               }
             />
           </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-4">
+          {TAX_CASE_STEUERCODE_KEYS.map((key) => (
+            <div key={key} className="grid gap-2">
+              <Label htmlFor={`profile-rzl-steuercode-${key}`}>{t(`legalEntities.profile.rzl.taxCaseSteuercodes.${key}`)}</Label>
+              <ProfileInput
+                errors={fieldErrors}
+                id={`profile-rzl-steuercode-${key}`}
+                inputMode="numeric"
+                maxLength={4}
+                value={form.rzlTaxCaseSteuercodes[key] ?? ''}
+                onChange={(event) =>
+                  updateForm((current) => ({
+                    ...current,
+                    rzlTaxCaseSteuercodes: { ...current.rzlTaxCaseSteuercodes, [key]: event.target.value },
+                  }))
+                }
+              />
+            </div>
+          ))}
         </div>
       </div>
       <div className="flex items-center justify-between rounded-md border border-border p-4">

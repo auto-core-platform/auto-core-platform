@@ -19,6 +19,16 @@ export const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
 const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
 const BMD_PROFILE_CODE = 'ACP-BMD-AT-EUR-1'
 const BMD_FORMAT_VERSION = 'BMD-NTCS-ASCII-IMPORT-ACP-DRAFT-1'
+/** AUT-3330: Steuercodes of the tax-free and not taxable cases; no suggestion, accounting decides. */
+export const TAX_CASE_STEUERCODE_KEYS = ['icSupply', 'reverseCharge', 'export', 'thirdCountryService'] as const
+export type TaxCaseSteuercodeKey = (typeof TAX_CASE_STEUERCODE_KEYS)[number]
+
+function taxCaseSteuercodesOf(
+  stored: Partial<Record<TaxCaseSteuercodeKey, string | null>> | undefined,
+): Partial<Record<TaxCaseSteuercodeKey, string>> {
+  return Object.fromEntries(TAX_CASE_STEUERCODE_KEYS.map((key) => [key, stored?.[key] ?? '']))
+}
+
 export const RZL_STEUERCODE_SUGGESTIONS = { vat20: '20', vat13: '13', vat10: '10' } as const
 
 export type CustomerPaymentFormValues = {
@@ -54,6 +64,7 @@ export type ProfileFormState = CustomerPaymentFormValues & {
   rzlSteuercodeVat20: string
   rzlSteuercodeVat13: string
   rzlSteuercodeVat10: string
+  rzlTaxCaseSteuercodes: Partial<Record<TaxCaseSteuercodeKey, string>>
   purchaseExpenseAccount: string
   purchaseCostTypeAccounts: CostTypeAccountValues
   vehiclePurchaseStockAccount: string
@@ -149,6 +160,7 @@ export function toProfileFormState(profile: AccountingProfileRecord): ProfileFor
     rzlSteuercodeVat20: profile.serializer_params.rzl?.steuercodes?.vat20 ?? '',
     rzlSteuercodeVat13: profile.serializer_params.rzl?.steuercodes?.vat13 ?? '',
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
+    rzlTaxCaseSteuercodes: taxCaseSteuercodesOf(profile.serializer_params.rzl?.steuercodes),
     datevPurchaseTax: toDatevPurchaseTaxFormState(profile.serializer_params.datev),
     datevSupplyPeriod: isSupplyPeriodStored(profile.serializer_params),
     bookingRowsPerLine: profile.serializer_params.bookingRowsPerLine === true,
@@ -224,6 +236,9 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
         vat20: blankToNull(form.rzlSteuercodeVat20),
         vat13: blankToNull(form.rzlSteuercodeVat13),
         vat10: blankToNull(form.rzlSteuercodeVat10),
+        ...Object.fromEntries(
+          TAX_CASE_STEUERCODE_KEYS.map((key) => [key, blankToNull(form.rzlTaxCaseSteuercodes[key] ?? '')]),
+        ),
       },
     },
   }

@@ -450,6 +450,15 @@ function partPaymentRows({ snapshot, copy, numbers, formatDate }: Parts) {
   ];
 }
 
+function taxCaseNoteBlocks(snapshot: Parts['snapshot']): TypstBlock[] {
+  return snapshot.tax_case
+    ? [
+        { type: 'gap', mm: 3 },
+        { type: 'text', text: snapshot.tax_case.legal_text, style: 'small' },
+      ]
+    : [];
+}
+
 /** Margin scheme shows the gross amount and the legal note only, never net or tax. */
 function totalsBlocks(parts: Parts): TypstBlock[] {
   const { snapshot, copy, numbers } = parts;
@@ -504,6 +513,7 @@ function totalsBlocks(parts: Parts): TypstBlock[] {
             gross,
           ],
         },
+        ...taxCaseNoteBlocks(snapshot),
       ],
     },
   ];

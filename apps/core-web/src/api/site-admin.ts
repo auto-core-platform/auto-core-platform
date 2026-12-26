@@ -201,6 +201,10 @@ export type AccountingSerializerParams = {
       vat20?: string | null
       vat13?: string | null
       vat10?: string | null
+      icSupply?: string | null
+      reverseCharge?: string | null
+      export?: string | null
+      thirdCountryService?: string | null
     }
   }
   datev?: {

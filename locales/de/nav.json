@@ -119,7 +119,8 @@
     "revenueGroups": "Erlösgruppen",
     "vehicleArrival": "Ankunftsprüfung",
     "transportDamages": "Transportschäden",
-    "vehicleOrders": "Fahrzeugbestellungen"
+    "vehicleOrders": "Fahrzeugbestellungen",
+    "recapitulativeStatement": "Zusammenfassende Meldung"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",

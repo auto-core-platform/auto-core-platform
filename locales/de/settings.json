@@ -2350,6 +2350,12 @@
             "openItemMode": "OP_MODUS: E offen, M vermindert",
             "costCenter": "KOSTENSTELLE: immer leer"
           }
+        },
+        "taxCaseSteuercodes": {
+          "icSupply": "Steuercode ig. Lieferung",
+          "reverseCharge": "Steuercode Reverse Charge",
+          "export": "Steuercode Ausfuhr",
+          "thirdCountryService": "Steuercode Drittland-Leistung"
         }
       },
       "mappings": {
@@ -2370,7 +2376,11 @@
         "fixedCategories": {
           "labor": "Arbeitswerte / Werkstattleistungen",
           "manual_line": "Freie Rechnungspositionen",
-          "vehicle_margin": "Differenzbesteuerung Fahrzeuge"
+          "vehicle_margin": "Differenzbesteuerung Fahrzeuge",
+          "taxCaseIcSupply": "Innergemeinschaftliche Lieferung",
+          "taxCaseReverseCharge": "Reverse Charge",
+          "taxCaseExport": "Ausfuhr Drittland",
+          "taxCaseThirdCountryService": "Leistung an Firma im Drittland"
         },
         "missingNamed_one": "Erlöskonto bei {{count}} Gruppe",
         "missingNamed_other": "Erlöskonten bei {{count}} Gruppen",

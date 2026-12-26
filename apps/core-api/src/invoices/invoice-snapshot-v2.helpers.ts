@@ -9,6 +9,7 @@ import {
   CustomerType,
   type CustomerSalutation,
   DiscountType,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -28,6 +29,8 @@ import {
 } from '../finance/accounting-profile/accounting-profile.resolver.js';
 import {
   FIXED_SOURCE_CATEGORY_KEYS,
+  TAX_CASE_CATEGORY_LABELS,
+  taxCaseSourceCategoryKey,
   type AccountingTaxMode,
   type ResolvedAccountingAllocation,
 } from '../finance/accounting-profile/accounting-profile.types.js';
@@ -794,6 +797,19 @@ export function resolveLineCategory(
       ? 'MARGIN_SCHEME'
       : 'STANDARD';
   const taxRate = params.item.tax_rate.toFixed(2);
+
+  // AUT-3330: one revenue account per tax case, whatever the revenue group of the line.
+  if (
+    params.invoice.tax_case &&
+    params.invoice.tax_case !== InvoiceTaxCase.DOMESTIC
+  ) {
+    return {
+      sourceCategoryKey: taxCaseSourceCategoryKey(params.invoice.tax_case),
+      sourceCategoryLabel: TAX_CASE_CATEGORY_LABELS[params.invoice.tax_case],
+      taxMode,
+      taxRate: '0.00',
+    };
+  }
 
   if (taxMode === 'MARGIN_SCHEME') {
     return {
