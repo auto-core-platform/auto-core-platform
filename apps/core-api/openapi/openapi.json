@@ -20323,6 +20323,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "returnedAt",
+            "required": false,
+            "in": "query",
+            "description": "Real time of the return; default now.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -77395,6 +77405,41 @@
           "recordedAt"
         ]
       },
+      "LoanerFeeCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "UPDATED",
+              "BILLED",
+              "MANUAL"
+            ]
+          },
+          "oldDays": {
+            "type": "number"
+          },
+          "newDays": {
+            "type": "number"
+          },
+          "oldCents": {
+            "type": "number",
+            "description": "Incl. VAT."
+          },
+          "newCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incl. VAT. Null without a daily rate."
+          }
+        },
+        "required": [
+          "outcome",
+          "oldDays",
+          "newDays",
+          "oldCents",
+          "newCents"
+        ]
+      },
       "LoanerBookingCustomerSummaryDto": {
         "type": "object",
         "properties": {
@@ -77683,6 +77728,14 @@
             ],
             "description": "Set on return: what happened with the loaner cost."
           },
+          "feeCorrection": {
+            "description": "Set on a time correction that changes the loan days: what happened with the cost.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerFeeCorrectionDto"
+              }
+            ]
+          },
           "newDamageCount": {
             "type": "number",
             "description": "Set on return: number of new damages recorded."
@@ -77953,6 +78006,20 @@
               "$ref": "#/components/schemas/LoanerDamageInputDto"
             }
           },
+          "handedOverAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Real time of the handover; default now, never later."
+          },
+          "timeReason": {
+            "type": "string",
+            "enum": [
+              "KEY_BOX",
+              "FORGOTTEN",
+              "OTHER"
+            ],
+            "description": "Required for a time more than 15 minutes back."
+          },
           "odometerOut": {
             "type": "number",
             "maximum": 9999999
@@ -78049,6 +78116,20 @@
               "$ref": "#/components/schemas/LoanerDamageInputDto"
             }
           },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Real time of the return; default now, never later."
+          },
+          "timeReason": {
+            "type": "string",
+            "enum": [
+              "KEY_BOX",
+              "FORGOTTEN",
+              "OTHER"
+            ],
+            "description": "Required for a time more than 15 minutes back."
+          },
           "odometerIn": {
             "type": "number",
             "maximum": 9999999
@@ -78102,6 +78183,16 @@
             "items": {
               "$ref": "#/components/schemas/LoanerDamageInputDto"
             }
+          },
+          "handedOverAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Corrected handover time; omit to keep it."
+          },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Corrected return time; omit to keep it."
           },
           "odometerIn": {
             "type": "number",

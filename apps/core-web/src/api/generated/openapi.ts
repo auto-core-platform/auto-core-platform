@@ -24384,6 +24384,16 @@ export interface components {
             /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
             recordedAt: string | null;
         };
+        LoanerFeeCorrectionDto: {
+            /** @enum {string} */
+            outcome: "UPDATED" | "BILLED" | "MANUAL";
+            oldDays: number;
+            newDays: number;
+            /** @description Incl. VAT. */
+            oldCents: number;
+            /** @description Incl. VAT. Null without a daily rate. */
+            newCents: number | null;
+        };
         LoanerBookingCustomerSummaryDto: {
             id: string;
             firstName: string;
@@ -24466,6 +24476,8 @@ export interface components {
              * @enum {string}
              */
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
+            /** @description Set on a time correction that changes the loan days: what happened with the cost. */
+            feeCorrection?: components["schemas"]["LoanerFeeCorrectionDto"];
             /** @description Set on return: number of new damages recorded. */
             newDamageCount?: number;
             /**
@@ -24539,6 +24551,16 @@ export interface components {
         };
         HandOverLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
+            /**
+             * Format: date-time
+             * @description Real time of the handover; default now, never later.
+             */
+            handedOverAt?: string;
+            /**
+             * @description Required for a time more than 15 minutes back.
+             * @enum {string}
+             */
+            timeReason?: "KEY_BOX" | "FORGOTTEN" | "OTHER";
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
@@ -24567,6 +24589,16 @@ export interface components {
         };
         ReturnLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
+            /**
+             * Format: date-time
+             * @description Real time of the return; default now, never later.
+             */
+            returnedAt?: string;
+            /**
+             * @description Required for a time more than 15 minutes back.
+             * @enum {string}
+             */
+            timeReason?: "KEY_BOX" | "FORGOTTEN" | "OTHER";
             odometerIn: number;
             /** @description Confirms an unusually long distance for the duration of the loan. */
             confirmOdometerJump?: boolean;
@@ -24586,6 +24618,16 @@ export interface components {
         };
         CorrectLoanerReturnDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
+            /**
+             * Format: date-time
+             * @description Corrected handover time; omit to keep it.
+             */
+            handedOverAt?: string;
+            /**
+             * Format: date-time
+             * @description Corrected return time; omit to keep it.
+             */
+            returnedAt?: string;
             odometerIn: number;
             fuelIn: number;
             /** @description Omit to keep the text, send an empty string to clear it. */
@@ -46025,7 +46067,10 @@ export interface operations {
     };
     LoanerBookingsController_returnCostPreview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Real time of the return; default now. */
+                returnedAt?: string;
+            };
             header?: never;
             path: {
                 id: string;

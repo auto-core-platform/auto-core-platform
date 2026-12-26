@@ -2700,7 +2700,16 @@
       "save": "Save correction",
       "success": "Return corrected",
       "failed": "Correction failed",
-      "costHint": "The loan cost stays unchanged."
+      "costHint": "New times recalculate open cost. Invoices stay.",
+      "fee": {
+        "updated": "New loaner cost: {{amount}}",
+        "billed": "Billed: invoice stays unchanged",
+        "manual": "Typed amount: stays unchanged",
+        "line": "Days {{oldDays}} → {{newDays}}: {{oldAmount}} → {{newAmount}}",
+        "daysOnly": "Days {{oldDays}} → {{newDays}}",
+        "difference": "Difference: {{amount}}",
+        "close": "Close"
+      }
     },
     "actual": {
       "planned": "Planned: {{from}} – {{to}}",
@@ -2721,7 +2730,7 @@
         "future": "That time is in the future"
       },
       "unknownVehicle": "Car does not belong to this site.",
-      "notLent": "The car was not on loan.",
+      "notLent": "On the lot – no driver.",
       "loading": "Loading…",
       "failed": "Search failed.",
       "fleetFailed": "Could not load the vehicles.",
@@ -2739,6 +2748,23 @@
         "odometerOut": "Km at hand-over",
         "odometerIn": "Km at return",
         "order": "Order"
+      }
+    },
+    "time": {
+      "handedOver": "Handover time",
+      "returned": "Return time",
+      "reason": "Reason *",
+      "reasonPlaceholder": "Choose reason",
+      "reasons": {
+        "KEY_BOX": "Key box",
+        "FORGOTTEN": "Forgotten",
+        "OTHER": "Other"
+      },
+      "issue": {
+        "missing": "Enter a time",
+        "future": "Is in the future",
+        "beforeHandover": "Is before the handover",
+        "reason": "Choose a reason"
       }
     }
   },
