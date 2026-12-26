@@ -1,6 +1,6 @@
 import { PaymentStatus, Prisma } from '@prisma/client';
 import { loadBankIgnoreInfo } from '../../../bank-reconciliation/bank-ignore-info.js';
-import { openItemCustomerName } from '../../../legacy-document/legacy-open-item.view.js';
+import { loadFilingCustomerNames } from '../../../bank-reconciliation/bank-legacy-filing.js';
 import { buildExportDocumentDateFilter } from '../accounting-export-period.js';
 import type { NotExportedKind } from './not-exported-kinds.js';
 import type { NotExportedScope } from './not-exported-scope.js';
@@ -71,33 +71,6 @@ async function booksFromBankStatement({
     customerPaymentSource?: unknown;
   } | null;
   return params?.customerPaymentSource === 'BANK_STATEMENT';
-}
-
-async function legacyCustomerNames(
-  { prisma, tenantId }: NotExportedScope,
-  rows: readonly CreditRow[],
-): Promise<Map<string, string>> {
-  const ids = rows.flatMap((row) =>
-    row.legacy_filings.map((filing) => filing.legacy_document_id),
-  );
-  if (ids.length === 0) return new Map();
-  const documents = await prisma.legacyDocument.findMany({
-    where: { tenant_id: tenantId, id: { in: ids } },
-    select: {
-      id: true,
-      customer: {
-        select: {
-          id: true,
-          company_name: true,
-          first_name: true,
-          last_name: true,
-        },
-      },
-    },
-  });
-  return new Map(
-    documents.map((row) => [row.id, openItemCustomerName(row as never)]),
-  );
 }
 
 type Context = {
@@ -206,7 +179,13 @@ export async function loadBankCredits(
   if (rows.length === 0) return [];
   const [fromStatement, names, ignored] = await Promise.all([
     booksFromBankStatement(scope),
-    legacyCustomerNames(scope, rows),
+    loadFilingCustomerNames(
+      prisma,
+      tenantId,
+      rows.flatMap((row) =>
+        row.legacy_filings.map((filing) => filing.legacy_document_id),
+      ),
+    ),
     loadBankIgnoreInfo(
       prisma,
       tenantId,
