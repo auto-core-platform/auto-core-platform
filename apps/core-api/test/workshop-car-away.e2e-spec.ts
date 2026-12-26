@@ -411,6 +411,15 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
     await setRole('TECH');
     await take(orderId).expect(403);
     await state(orderId).expect(403);
+    await api()
+      .post(`/api/workshop/orders/${orderId}/car-away/arrival`)
+      .set(auth())
+      .send({ odometer: 1100 })
+      .expect(403);
+    await api()
+      .delete(`/api/workshop/orders/${orderId}/car-away`)
+      .set(auth())
+      .expect(403);
     await setRole('SALES');
     const refused = await take(orderId, unsafe).expect(403);
     expect(refused.body.code).toBe('WORKSHOP_CAR_AWAY_MANAGER_REQUIRED');

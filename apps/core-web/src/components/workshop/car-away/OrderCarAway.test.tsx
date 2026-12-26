@@ -117,6 +117,6 @@ describe('OrderCarAway (AUT-4621)', () => {
     api.state = away
     renderControl()
     fireEvent.click(screen.getByRole('button', { name: 'Mitnahme zurücknehmen' }))
-    expect(api.undo).toHaveBeenCalled()
+    expect(api.undo).toHaveBeenCalledWith(undefined, expect.objectContaining({ onSuccess: expect.any(Function) }))
   })
 })

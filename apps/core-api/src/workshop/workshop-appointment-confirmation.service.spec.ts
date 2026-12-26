@@ -175,7 +175,7 @@ describe('WorkshopAppointmentConfirmationService.send', () => {
       }),
     });
     await service.send('order-1');
-    expect(outbox.enqueueInTx).toHaveBeenCalled();
+    expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
   });
 
   it('answers 404 for an order outside the tenant or site', async () => {
