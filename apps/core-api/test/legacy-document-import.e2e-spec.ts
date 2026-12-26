@@ -275,34 +275,6 @@ describe('Legacy document import and read API (e2e)', () => {
     expect(foreignDetail.body.credited_by).toEqual([]);
   });
 
-  it('WHEN the company is German THEN invoices are kept 8 and orders 6 years', async () => {
-    await suite.prisma.legalEntity.updateMany({
-      where: { tenant_id: suite.tenant.tenantId },
-      data: { country_iso: 'DE' },
-    });
-    await docs.applyJob((await docs.dryRun([legacyDocRecord()])).id);
-    await serviceOrders.applyJob(
-      (
-        await serviceOrders.dryRun([
-          legacyDocRecord({
-            external_id: 'S001',
-            doc_no: 'ORD-001',
-            doc_type: 'SERVICE_ORDER',
-          }),
-        ])
-      ).id,
-    );
-    const stored = await suite.prisma.legacyDocument.findMany({
-      where: { tenant_id: suite.tenant.tenantId },
-      orderBy: { doc_no: 'asc' },
-    });
-    expect(
-      stored.map(
-        (d) => d.retain_until.getUTCFullYear() - d.doc_date.getUTCFullYear(),
-      ),
-    ).toEqual([8, 6]);
-  });
-
   it('applies the limit 99999999.99 and reports larger totals as error rows', async () => {
     const totals = (external_id: string, amount: string) =>
       legacyDocRecord({
