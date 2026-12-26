@@ -57,7 +57,7 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     }
   });
 
-  it.each(['ACCOUNTING', 'SALES', 'ADMIN'])(
+  it.each(['ACCOUNTING', 'ADMIN'])(
     '%s may create revenue groups (AUT-2174)',
     async (role) => {
       const { guard, context } = guardFor(role, proto.createRevenueGroup);
@@ -65,7 +65,7 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it.each(['ACCOUNTING', 'SALES', 'ADMIN'])(
+  it.each(['ACCOUNTING', 'ADMIN'])(
     '%s may edit revenue groups (AUT-2169)',
     async (role) => {
       const { guard, context } = guardFor(role, proto.updateRevenueGroup);
@@ -73,7 +73,7 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it.each(['TECH', 'DEMO'])(
+  it.each(['SALES', 'TECH', 'DEMO'])(
     '%s is denied editing revenue groups (AUT-2169)',
     async (role) => {
       const { guard, context } = guardFor(role, proto.updateRevenueGroup);
@@ -83,7 +83,7 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it.each(['TECH', 'DEMO'])(
+  it.each(['SALES', 'TECH', 'DEMO'])(
     '%s is denied creating revenue groups',
     async (role) => {
       const { guard, context } = guardFor(role, proto.createRevenueGroup);
@@ -93,7 +93,7 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it.each(['ACCOUNTING', 'SALES', 'ADMIN'])(
+  it.each(['ACCOUNTING', 'ADMIN'])(
     '%s may read the allowed revenue group tax rates (AUT-2277)',
     async (role) => {
       const { guard, context } = guardFor(role, proto.getRevenueGroupTaxRates);
@@ -101,7 +101,7 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it.each(['TECH', 'DEMO'])(
+  it.each(['SALES', 'TECH', 'DEMO'])(
     '%s is denied the allowed revenue group tax rates (AUT-2277)',
     async (role) => {
       const { guard, context } = guardFor(role, proto.getRevenueGroupTaxRates);
@@ -111,10 +111,13 @@ describe('FinanceController role matrix (AUT-2173)', () => {
     },
   );
 
-  it('ACCOUNTING may read revenue groups', async () => {
-    const { guard, context } = guardFor('ACCOUNTING', proto.getRevenueGroups);
-    await expect(guard.canActivate(context)).resolves.toBe(true);
-  });
+  it.each(['ACCOUNTING', 'SALES'])(
+    '%s may read revenue groups (AUT-3473)',
+    async (role) => {
+      const { guard, context } = guardFor(role, proto.getRevenueGroups);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    },
+  );
 
   it('ADMIN keeps full access', async () => {
     for (const [, handler] of all) {

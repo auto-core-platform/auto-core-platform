@@ -270,7 +270,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'LegalEntityController.getAccountingProfile': op(
     'legal_entity.accounting_profile.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'LegalEntityController.updateAccountingProfile': op(

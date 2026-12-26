@@ -24,9 +24,11 @@ interface RevenueGroupTableProps {
     groups: RevenueGroup[]
     /** Per-group assignment state; omitted when the user cannot read accounting profiles. */
     assignments?: ReadonlyMap<RevenueGroup['id'], RevenueGroupAssignment> | null
+    /** Whether the user may change the mapping; without it the gaps show without a link. */
+    canEditMapping?: boolean
 }
 
-function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | undefined }) {
+function AssignmentCell({ assignment, canEditMapping }: { assignment: RevenueGroupAssignment | undefined; canEditMapping: boolean }) {
     const { t } = useTranslation('settings')
     if (!assignment) return null
     const { missing, deviating } = assignment
@@ -41,27 +43,29 @@ function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | u
     return (
         <ul className="space-y-1 text-sm">
             {missing.map((entity) => (
-                <MappingProblem key={entity.id} entity={entity} text={t('revenueGroups.table.missingAt', { entity: entity.name })} />
+                <MappingProblem key={entity.id} entity={entity} canEditMapping={canEditMapping} text={t('revenueGroups.table.missingAt', { entity: entity.name })} />
             ))}
             {deviating.map(({ entity, account }) => (
-                <MappingProblem key={entity.id} entity={entity} text={t('revenueGroups.table.deviatingAt', { entity: entity.name, account })} />
+                <MappingProblem key={entity.id} entity={entity} canEditMapping={canEditMapping} text={t('revenueGroups.table.deviatingAt', { entity: entity.name, account })} />
             ))}
         </ul>
     )
 }
 
-function MappingProblem({ entity, text }: { entity: { id: string; name: string }; text: string }) {
+function MappingProblem({ entity, text, canEditMapping }: { entity: { id: string; name: string }; text: string; canEditMapping: boolean }) {
     const { t } = useTranslation('settings')
     return (
         <li className="flex flex-wrap items-center gap-x-2">
             <span className="text-destructive">{text}</span>
-            <Link
-                to={accountingProfilePath(entity.id)}
-                aria-label={t('revenueGroups.table.openMappingAria', { entity: entity.name })}
-                className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0"
-            >
-                {t('revenueGroups.table.openMapping')}
-            </Link>
+            {canEditMapping ? (
+                <Link
+                    to={accountingProfilePath(entity.id)}
+                    aria-label={t('revenueGroups.table.openMappingAria', { entity: entity.name })}
+                    className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0"
+                >
+                    {t('revenueGroups.table.openMapping')}
+                </Link>
+            ) : null}
         </li>
     )
 }
@@ -83,7 +87,7 @@ function TaxRate({ rate }: { rate: number | string }) {
     )
 }
 
-export function RevenueGroupTable({ groups, assignments }: RevenueGroupTableProps) {
+export function RevenueGroupTable({ groups, assignments, canEditMapping = false }: RevenueGroupTableProps) {
     const { t } = useTranslation('settings')
     const isMobile = useIsMobile()
 
@@ -102,7 +106,7 @@ export function RevenueGroupTable({ groups, assignments }: RevenueGroupTableProp
                                 {t('revenueGroups.table.accountNumber')}:{' '}
                                 <code className="rounded bg-muted px-1 py-0.5 text-xs">{group.account_number}</code>
                             </p>
-                            {assignments ? <AssignmentCell assignment={assignments.get(group.id)} /> : null}
+                            {assignments ? <AssignmentCell assignment={assignments.get(group.id)} canEditMapping={canEditMapping} /> : null}
                             {group.is_default ? null : <SetDefaultRevenueGroupButton group={group} />}
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
@@ -143,7 +147,7 @@ export function RevenueGroupTable({ groups, assignments }: RevenueGroupTableProp
                                 </code>
                             </TableCell>
                             {assignments ? (
-                                <TableCell><AssignmentCell assignment={assignments.get(group.id)} /></TableCell>
+                                <TableCell><AssignmentCell assignment={assignments.get(group.id)} canEditMapping={canEditMapping} /></TableCell>
                             ) : null}
                             <TableCell className="text-right">
                                 {group.is_default ? (

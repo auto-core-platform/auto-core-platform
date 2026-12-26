@@ -4980,7 +4980,7 @@
             }
           }
         },
-        "summary": "Get accounting profile for a legal entity (OWNER/ADMIN)",
+        "summary": "Get accounting profile for a legal entity (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "legal-entities"
         ]
