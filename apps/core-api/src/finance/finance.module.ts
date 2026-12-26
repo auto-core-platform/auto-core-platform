@@ -19,6 +19,8 @@ import { DunningApprovalController } from './dunning/notice/dunning-approval.con
 import { DunningApprovalService } from './dunning/notice/dunning-approval.service.js';
 import { PaymentJournalController } from './payment-journal/payment-journal.controller.js';
 import { PaymentJournalService } from './payment-journal/payment-journal.service.js';
+import { RecapitulativeStatementController } from './recapitulative-statement/recapitulative-statement.controller.js';
+import { RecapitulativeStatementService } from './recapitulative-statement/recapitulative-statement.service.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
 import { DashboardRevenueController } from './dashboard-revenue/dashboard-revenue.controller.js';
 import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.service.js';
@@ -35,6 +37,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     ReceivablesController,
     DashboardRevenueController,
     PaymentJournalController,
+    RecapitulativeStatementController,
   ],
   providers: [
     FinanceService,
@@ -49,6 +52,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     VehicleDepositsService,
     DashboardRevenueService,
     PaymentJournalService,
+    RecapitulativeStatementService,
   ],
   exports: [FinanceService, AccountingExportModule],
 })

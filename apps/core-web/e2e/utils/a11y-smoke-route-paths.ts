@@ -39,6 +39,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'legacy open items': '/finance/legacy-open-items',
   'receivables': '/finance/receivables',
   'revenue': '/finance/revenue',
+  'recapitulative statement': '/finance/recapitulative-statement',
   'gross profit': '/finance/gross-profit',
   'payables': '/finance/payables',
   'payment journal': '/finance/payment-journal',

@@ -54,6 +54,10 @@ import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
 import { VehicleSaleFinancingService } from './financing/vehicle-sale-financing.service.js';
 import { UpsertVehicleSaleFinancingDto } from './dto/vehicle-sale-financing.dto.js';
 import { SetVehicleSaleMarginWaiverDto } from './dto/set-vehicle-sale-margin-waiver.dto.js';
+import {
+  InvoiceTaxCaseViewDto,
+  SetInvoiceTaxCaseDto,
+} from '../invoices/tax-case/dto/tax-case.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 /** Client errors (4xx) will not succeed on retry, so the task is dropped. Server errors are retried. */
@@ -172,6 +176,18 @@ export class VehicleSaleController {
     return this.costVisibility.project(
       this.tax.setMarginWaiver(id, dto.waived),
     );
+  }
+
+  @Get(':id/tax-case')
+  @ApiOkResponse({ type: InvoiceTaxCaseViewDto })
+  getTaxCase(@Param('id') id: string) {
+    return this.tax.getTaxCase(id);
+  }
+
+  @Put(':id/tax-case')
+  @ApiOkResponse({ type: InvoiceTaxCaseViewDto })
+  setTaxCase(@Param('id') id: string, @Body() dto: SetInvoiceTaxCaseDto) {
+    return this.tax.setTaxCase(id, dto);
   }
 
   @Put(':id/financing')

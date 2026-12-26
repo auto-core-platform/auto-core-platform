@@ -2443,6 +2443,22 @@ export interface paths {
         patch: operations["InvoicesController_updateDiscounts"];
         trace?: never;
     };
+    "/api/invoices/{id}/tax-case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getTaxCase"];
+        put: operations["InvoicesController_setTaxCase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/{id}/regenerate": {
         parameters: {
             query?: never;
@@ -3624,6 +3640,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["PaymentJournalController_exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/recapitulative-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RecapitulativeStatementController_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7052,6 +7084,22 @@ export interface paths {
         };
         get?: never;
         put: operations["VehicleSaleController_setMarginWaiver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/tax-case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_getTaxCase"];
+        put: operations["VehicleSaleController_setTaxCase"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16914,6 +16962,14 @@ export interface components {
             vat_taxation: "AGREED" | "RECEIVED" | null;
         };
         RzlSteuercodesDto: {
+            /** @description Steuercode for intra-community supply (1 to 4 digits). */
+            icSupply?: string | null;
+            /** @description Steuercode for reverse charge (1 to 4 digits). */
+            reverseCharge?: string | null;
+            /** @description Steuercode for export to a third country (1 to 4 digits). */
+            export?: string | null;
+            /** @description Steuercode for service to a third-country business (1 to 4 digits). */
+            thirdCountryService?: string | null;
             /** @description RZL Steuercode for 20% VAT (1 to 4 digits). */
             vat20?: string | null;
             /** @description RZL Steuercode for 13% VAT (1 to 4 digits). */
@@ -16927,6 +16983,14 @@ export interface components {
             steuercodes?: components["schemas"]["RzlSteuercodesDto"];
         };
         BmdSteuercodesDto: {
+            /** @description Steuercode for intra-community supply (1 to 4 digits). */
+            icSupply?: string | null;
+            /** @description Steuercode for reverse charge (1 to 4 digits). */
+            reverseCharge?: string | null;
+            /** @description Steuercode for export to a third country (1 to 4 digits). */
+            export?: string | null;
+            /** @description Steuercode for service to a third-country business (1 to 4 digits). */
+            thirdCountryService?: string | null;
             /** @description BMD Steuercode (tax key defined per BMD client) for 20% VAT (1 to 4 digits). */
             vat20?: string | null;
             /** @description BMD Steuercode (tax key defined per BMD client) for 13% VAT (1 to 4 digits). */
@@ -17976,6 +18040,8 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceTaxMode: "STANDARD" | "MARGIN_SCHEME";
+        /** @enum {string} */
+        InvoiceTaxCase: "DOMESTIC" | "IC_SUPPLY" | "REVERSE_CHARGE" | "EXPORT" | "THIRD_COUNTRY_SERVICE";
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
@@ -18101,6 +18167,7 @@ export interface components {
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
+            tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
             notes?: string | null;
@@ -18284,6 +18351,7 @@ export interface components {
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
+            tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
             notes?: string | null;
@@ -18426,6 +18494,7 @@ export interface components {
             tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
             payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
+            tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
             notes?: string | null;
@@ -18450,6 +18519,33 @@ export interface components {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
+        };
+        TaxCaseOptionDto: {
+            taxCase: components["schemas"]["InvoiceTaxCase"];
+            /** @description Unmet conditions */
+            missing: string[];
+        };
+        InvoiceTaxCaseViewDto: {
+            taxCase: components["schemas"]["InvoiceTaxCase"];
+            suggestion: components["schemas"]["InvoiceTaxCase"];
+            options: components["schemas"]["TaxCaseOptionDto"][];
+            sellerVatId: string | null;
+            customerVatId: string | null;
+            /** @enum {string|null} */
+            viesResult: "VALID" | "INVALID" | null;
+            /** Format: date */
+            viesCheckedOn: string | null;
+            viesMissingConfirmed: boolean;
+            proofPresent: boolean;
+        };
+        SetInvoiceTaxCaseDto: {
+            taxCase: components["schemas"]["InvoiceTaxCase"];
+            /** @enum {string|null} */
+            viesResult?: "VALID" | "INVALID" | null;
+            /** Format: date */
+            viesCheckedOn?: string | null;
+            viesMissingConfirmed?: boolean;
+            proofPresent?: boolean;
         };
         ConfirmRecallBillingDto: {
             /** @description Bill recall work to the customer although the manufacturer normally pays. */
@@ -19858,6 +19954,21 @@ export interface components {
             totals: components["schemas"]["PaymentJournalTotalsDto"][];
             /** @description Sites the caller may filter on. */
             sites: components["schemas"]["PaymentJournalSiteDto"][];
+        };
+        RecapitulativeStatementRowDto: {
+            sellerVatId: string | null;
+            customerVatId: string;
+            customerName: string;
+            /**
+             * @description Kind: supply of goods (L) or service (S)
+             * @enum {string}
+             */
+            kind: "SUPPLY" | "SERVICE";
+            /** @description Net amount in EUR, two decimals */
+            netAmount: string;
+        };
+        RecapitulativeStatementDto: {
+            rows: components["schemas"]["RecapitulativeStatementRowDto"][];
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
@@ -38575,6 +38686,52 @@ export interface operations {
             };
         };
     };
+    InvoicesController_getTaxCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTaxCaseViewDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_setTaxCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInvoiceTaxCaseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTaxCaseViewDto"];
+                };
+            };
+        };
+    };
     InvoicesController_regenerate: {
         parameters: {
             query?: never;
@@ -40684,6 +40841,28 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    RecapitulativeStatementController_list: {
+        parameters: {
+            query: {
+                fromMonth: string;
+                toMonth: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecapitulativeStatementDto"];
                 };
             };
         };
@@ -47067,6 +47246,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleSaleController_getTaxCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTaxCaseViewDto"];
+                };
+            };
+        };
+    };
+    VehicleSaleController_setTaxCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInvoiceTaxCaseDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceTaxCaseViewDto"];
+                };
             };
         };
     };

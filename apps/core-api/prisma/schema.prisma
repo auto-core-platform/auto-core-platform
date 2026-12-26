@@ -4530,6 +4530,15 @@ enum InvoiceTaxMode {
   MARGIN_SCHEME
 }
 
+/// AUT-3330: Steuerfall of an outgoing invoice. Everything but DOMESTIC is billed without VAT.
+enum InvoiceTaxCase {
+  DOMESTIC
+  IC_SUPPLY
+  REVERSE_CHARGE
+  EXPORT
+  THIRD_COUNTRY_SERVICE
+}
+
 enum WorkshopOrderPurpose {
   CUSTOMER_REPAIR
   STOCK_PREP
@@ -4889,6 +4898,9 @@ model VehicleSale {
   margin_vat_snapshot                  Decimal?              @db.Decimal(12, 2)
   /// AUT-3579: the seller waived the margin scheme for this sale; the whole price is taxed.
   margin_waived                        Boolean               @default(false)
+  /// AUT-3330: copied to the sale's invoice at finalize.
+  tax_case                             InvoiceTaxCase        @default(DOMESTIC)
+  tax_case_evidence                    Json?
   /// AUT-3579: deductible input VAT of the purchase; `cost_basis_snapshot` is net of it.
   input_vat_snapshot                   Decimal?              @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
@@ -6001,6 +6013,9 @@ model Invoice {
   legal_entity_id   String?
   legal_entity      LegalEntity?   @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   tax_mode          InvoiceTaxMode @default(STANDARD)
+  tax_case          InvoiceTaxCase @default(DOMESTIC)
+  /// AUT-3330: hand-entered VIES check and proof (`TaxCaseEvidence`).
+  tax_case_evidence Json?
   /// AUT-640: who bears the cost of the invoiced lines (CUSTOMER unless split invoicing is on).
   cost_bearer       CostBearer     @default(CUSTOMER)
   /// AUT-640: warranty claim shown on WARRANTY/GOODWILL invoices.

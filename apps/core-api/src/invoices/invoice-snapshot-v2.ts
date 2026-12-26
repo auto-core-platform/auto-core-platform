@@ -1,3 +1,4 @@
+import type { SnapshotTaxCase } from './tax-case/tax-case.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import {
@@ -229,6 +230,8 @@ export type InvoiceSnapshotV2 = {
   /** AUT-4354: printed documents show net unit prices instead of the discount. */
   hide_parts_discount?: true;
   margin?: InvoiceSnapshotV2Margin;
+  /** AUT-3330: set for a tax-free or not taxable invoice; absent for a domestic one. */
+  tax_case?: SnapshotTaxCase;
   /** AUT-3583: trade-in car taken as part payment: it lowers the amount to pay, not `total_gross`. */
   in_kind_offset?: { description: string; amount: string };
   /** AUT-4444: deposit already received; lowers the amount to pay, not `total_gross`. */
@@ -273,6 +276,7 @@ type BuildInvoiceSnapshotV2Input = {
   legalEntityId: string;
   lineAllocations: LineAllocationInput[];
   margin?: InvoiceSnapshotV2Margin;
+  taxCase?: SnapshotTaxCase;
   inKindOffset?: { description: string; amount: Prisma.Decimal };
   depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
   branding?: InvoiceSnapshotV2Branding;
@@ -738,6 +742,17 @@ function buildDepositPaidSnapshot(
     : {};
 }
 
+/** The margin scheme or the tax case (AUT-3330) of the document; a domestic one has neither. */
+function buildTaxTreatmentSnapshot(
+  margin: InvoiceSnapshotV2Margin | undefined,
+  taxCase: SnapshotTaxCase | undefined,
+): Pick<InvoiceSnapshotV2, 'margin' | 'tax_case'> {
+  return {
+    ...(margin ? { margin } : {}),
+    ...(taxCase ? { tax_case: taxCase } : {}),
+  };
+}
+
 export function buildInvoiceSnapshotV2(
   input: BuildInvoiceSnapshotV2Input,
 ): InvoiceSnapshotV2 {
@@ -839,7 +854,7 @@ export function buildInvoiceSnapshotV2(
     },
     items: snapshotItems,
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
-    ...(margin ? { margin } : {}),
+    ...buildTaxTreatmentSnapshot(margin, input.taxCase),
     ...buildInKindOffsetSnapshot(input.inKindOffset),
     ...buildDepositPaidSnapshot(input.depositPaid),
     notes: invoice.notes ?? null,

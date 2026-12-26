@@ -2854,5 +2854,24 @@
     },
     "loadFailed": "Cancellations could not be loaded.",
     "saveFailed": "Could not be saved."
+  },
+  "recapitulativeStatement": {
+    "title": "EC sales list",
+    "hintLabel": "About the EC sales list",
+    "info": "Tax-free intra-community supplies and reverse-charge services per VAT ID, net, less credit notes. Period by document date.",
+    "from": "From month",
+    "to": "To month",
+    "empty": "Nothing to report.",
+    "failed": "The list could not be loaded.",
+    "export": "Download CSV",
+    "sellerUid": "Own VAT ID",
+    "customerUid": "Customer VAT ID",
+    "customer": "Customer",
+    "kindLabel": "Kind",
+    "amount": "Net amount EUR",
+    "kind": {
+      "SUPPLY": "Goods",
+      "SERVICE": "Service"
+    }
   }
 }

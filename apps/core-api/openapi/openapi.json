@@ -7286,6 +7286,74 @@
         ]
       }
     },
+    "/api/invoices/{id}/tax-case": {
+      "get": {
+        "operationId": "InvoicesController_getTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      },
+      "put": {
+        "operationId": "InvoicesController_setTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInvoiceTaxCaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/{id}/regenerate": {
       "patch": {
         "operationId": "InvoicesController_regenerate",
@@ -11155,6 +11223,46 @@
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/recapitulative-statement": {
+      "get": {
+        "operationId": "RecapitulativeStatementController_list",
+        "parameters": [
+          {
+            "name": "fromMonth",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2027-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "toMonth",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2027-03",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapitulativeStatementDto"
                 }
               }
             }
@@ -22214,6 +22322,74 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/tax-case": {
+      "get": {
+        "operationId": "VehicleSaleController_getTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleSaleController_setTaxCase",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInvoiceTaxCaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTaxCaseViewDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -52464,6 +52640,26 @@
       "RzlSteuercodesDto": {
         "type": "object",
         "properties": {
+          "icSupply": {
+            "type": "string",
+            "description": "Steuercode for intra-community supply (1 to 4 digits).",
+            "nullable": true
+          },
+          "reverseCharge": {
+            "type": "string",
+            "description": "Steuercode for reverse charge (1 to 4 digits).",
+            "nullable": true
+          },
+          "export": {
+            "type": "string",
+            "description": "Steuercode for export to a third country (1 to 4 digits).",
+            "nullable": true
+          },
+          "thirdCountryService": {
+            "type": "string",
+            "description": "Steuercode for service to a third-country business (1 to 4 digits).",
+            "nullable": true
+          },
           "vat20": {
             "type": "string",
             "nullable": true,
@@ -52506,6 +52702,26 @@
       "BmdSteuercodesDto": {
         "type": "object",
         "properties": {
+          "icSupply": {
+            "type": "string",
+            "description": "Steuercode for intra-community supply (1 to 4 digits).",
+            "nullable": true
+          },
+          "reverseCharge": {
+            "type": "string",
+            "description": "Steuercode for reverse charge (1 to 4 digits).",
+            "nullable": true
+          },
+          "export": {
+            "type": "string",
+            "description": "Steuercode for export to a third country (1 to 4 digits).",
+            "nullable": true
+          },
+          "thirdCountryService": {
+            "type": "string",
+            "description": "Steuercode for service to a third-country business (1 to 4 digits).",
+            "nullable": true
+          },
           "vat20": {
             "type": "string",
             "nullable": true,
@@ -56137,6 +56353,16 @@
           "MARGIN_SCHEME"
         ]
       },
+      "InvoiceTaxCase": {
+        "type": "string",
+        "enum": [
+          "DOMESTIC",
+          "IC_SUPPLY",
+          "REVERSE_CHARGE",
+          "EXPORT",
+          "THIRD_COUNTRY_SERVICE"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -56439,6 +56665,13 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/InvoiceTaxMode"
+              }
+            ]
+          },
+          "tax_case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
               }
             ]
           },
@@ -56905,6 +57138,13 @@
               }
             ]
           },
+          "tax_case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
           "global_discount_type": {
             "nullable": true,
             "allOf": [
@@ -57287,6 +57527,13 @@
               }
             ]
           },
+          "tax_case": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
           "global_discount_type": {
             "nullable": true,
             "allOf": [
@@ -57403,6 +57650,126 @@
             }
           }
         }
+      },
+      "TaxCaseOptionDto": {
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "missing": {
+            "description": "Unmet conditions",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "taxCase",
+          "missing"
+        ]
+      },
+      "InvoiceTaxCaseViewDto": {
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "suggestion": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxCaseOptionDto"
+            }
+          },
+          "sellerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "viesResult": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "VALID",
+              "INVALID"
+            ]
+          },
+          "viesCheckedOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "viesMissingConfirmed": {
+            "type": "boolean"
+          },
+          "proofPresent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "taxCase",
+          "suggestion",
+          "options",
+          "sellerVatId",
+          "customerVatId",
+          "viesResult",
+          "viesCheckedOn",
+          "viesMissingConfirmed",
+          "proofPresent"
+        ]
+      },
+      "SetInvoiceTaxCaseDto": {
+        "type": "object",
+        "properties": {
+          "taxCase": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxCase"
+              }
+            ]
+          },
+          "viesResult": {
+            "type": "string",
+            "enum": [
+              "VALID",
+              "INVALID"
+            ],
+            "nullable": true
+          },
+          "viesCheckedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "viesMissingConfirmed": {
+            "type": "boolean"
+          },
+          "proofPresent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "taxCase"
+        ]
       },
       "ConfirmRecallBillingDto": {
         "type": "object",
@@ -62376,6 +62743,54 @@
           "entryCount",
           "totals",
           "sites"
+        ]
+      },
+      "RecapitulativeStatementRowDto": {
+        "type": "object",
+        "properties": {
+          "sellerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerVatId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SUPPLY",
+              "SERVICE"
+            ],
+            "description": "Kind: supply of goods (L) or service (S)"
+          },
+          "netAmount": {
+            "type": "string",
+            "description": "Net amount in EUR, two decimals"
+          }
+        },
+        "required": [
+          "sellerVatId",
+          "customerVatId",
+          "customerName",
+          "kind",
+          "netAmount"
+        ]
+      },
+      "RecapitulativeStatementDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecapitulativeStatementRowDto"
+            }
+          }
+        },
+        "required": [
+          "rows"
         ]
       },
       "PreviewAccountingExportDto": {

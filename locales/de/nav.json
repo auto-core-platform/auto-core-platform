@@ -117,7 +117,8 @@
     "workshopBookingRequests": "Buchungsanfragen",
     "accountingExportSettings": "Buchhaltungsexport",
     "revenueGroups": "Erlösgruppen",
-    "vehicleOrders": "Fahrzeugbestellungen"
+    "vehicleOrders": "Fahrzeugbestellungen",
+    "recapitulativeStatement": "Zusammenfassende Meldung"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",

@@ -69,6 +69,9 @@ export function toRenderableInvoiceSnapshot(
       ? { in_kind_offset: snapshot.in_kind_offset }
       : {}),
     ...(snapshot.deposit_paid ? { deposit_paid: snapshot.deposit_paid } : {}),
+    ...(snapshot.tax_case
+      ? { tax_case: { legal_text: snapshot.tax_case.legal_text } }
+      : {}),
     customer: snapshot.customer,
     ...(snapshot.ordering_customer
       ? { ordering_customer: snapshot.ordering_customer }

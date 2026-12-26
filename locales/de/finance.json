@@ -2854,5 +2854,24 @@
     },
     "loadFailed": "Stornos konnten nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen."
+  },
+  "recapitulativeStatement": {
+    "title": "Zusammenfassende Meldung",
+    "hintLabel": "Hinweis zur Zusammenfassenden Meldung",
+    "info": "Steuerfreie innergemeinschaftliche Lieferungen und Reverse-Charge-Leistungen je UID, netto, abzüglich Gutschriften. Zeitraum nach Belegdatum.",
+    "from": "Von Monat",
+    "to": "Bis Monat",
+    "empty": "Keine meldepflichtigen Umsätze.",
+    "failed": "Liste konnte nicht geladen werden.",
+    "export": "CSV herunterladen",
+    "sellerUid": "Eigene UID",
+    "customerUid": "UID Kunde",
+    "customer": "Kunde",
+    "kindLabel": "Art",
+    "amount": "Betrag netto EUR",
+    "kind": {
+      "SUPPLY": "Lieferung",
+      "SERVICE": "Sonstige Leistung"
+    }
   }
 }

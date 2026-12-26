@@ -697,6 +697,28 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'recapitulative statement',
+    path: A11Y_SMOKE_PATHS_BY_NAME['recapitulative statement'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/recapitulative-statement', {
+        rows: [
+          {
+            sellerVatId: 'ATU12345678',
+            customerVatId: 'DE123456789',
+            customerName: 'Muster GmbH',
+            kind: 'SUPPLY',
+            netAmount: '1000.00',
+          },
+        ],
+      });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.recapitulativeStatement.title)(page);
+      await expect(page.getByText('DE123456789')).toBeVisible();
+    },
+  },
+  {
     name: 'gross profit',
     path: A11Y_SMOKE_PATHS_BY_NAME['gross profit'],
     mock: async (page) => {

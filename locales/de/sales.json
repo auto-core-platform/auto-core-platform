@@ -571,5 +571,45 @@
     },
     "lineCancelled": "Position storniert",
     "requestCancellation": "Storno anfragen"
+  },
+  "taxCase": {
+    "title": "Steuerfall",
+    "hintLabel": "Hinweis zum Steuerfall",
+    "info": "Fehlt eine Bedingung, gilt Inland mit voller Steuer. Innergemeinschaftliche Lieferung: Rechnung bis zum 15. des Folgemonats ausstellen. Keine steuerliche Beratung.",
+    "failed": "Steuerfall konnte nicht gespeichert werden.",
+    "suggestion": "Vorschlag: {{name}}",
+    "invalid": "Nicht mehr möglich: {{reason}}",
+    "blocked_one": "{{count}} Fall nicht wählbar",
+    "blocked_other": "{{count}} Fälle nicht wählbar",
+    "zeroRate": "Ausgestellt mit 0 % USt.",
+    "uids": "UID {{seller}} an {{customer}}.",
+    "viesResult": "VIES-Prüfung",
+    "viesNone": "Nicht eingetragen",
+    "viesValid": "Gültig",
+    "viesInvalid": "Ungültig",
+    "viesDate": "Geprüft am",
+    "viesWarning": "Keine VIES-Prüfung eingetragen.",
+    "viesConfirm": "Ohne Prüfung ausstellen",
+    "proofPresent": "Nachweis liegt vor",
+    "proofTask": "Beim Ausstellen entsteht die Aufgabe „Nachweis fehlt“.",
+    "cases": {
+      "DOMESTIC": "Inland",
+      "IC_SUPPLY": "Innergemeinschaftliche Lieferung",
+      "REVERSE_CHARGE": "Reverse Charge",
+      "EXPORT": "Ausfuhr Drittland",
+      "THIRD_COUNTRY_SERVICE": "Leistung an Firma im Drittland"
+    },
+    "missing": {
+      "margin_scheme": "Differenzbesteuerung",
+      "document_kind": "passt nicht zu diesem Beleg",
+      "customer_not_company": "Kunde ist keine Firma",
+      "customer_uid": "gültige EU-UID des Kunden fehlt",
+      "customer_uid_not_other_eu": "UID nicht aus anderem EU-Land",
+      "seller_uid": "eigene UID fehlt",
+      "customer_country_not_other_eu": "Kunde nicht in anderem EU-Land",
+      "customer_country_not_third": "Kunde nicht im Drittland",
+      "new_vehicle": "Neufahrzeug: noch nicht unterstützt",
+      "vies_invalid": "VIES: UID ungültig"
+    }
   }
 }

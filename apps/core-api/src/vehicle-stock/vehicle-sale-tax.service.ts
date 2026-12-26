@@ -3,7 +3,22 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditLogAction, VehicleSaleStatus } from '@prisma/client';
+import {
+  AuditLogAction,
+  InvoiceTaxMode,
+  VehicleSaleStatus,
+  type Prisma,
+} from '@prisma/client';
+import type { SetInvoiceTaxCaseDto } from '../invoices/tax-case/dto/tax-case.dto.js';
+import {
+  assertTaxCaseAllowed,
+  parseTaxCaseEvidence,
+  type TaxCaseContext,
+} from '../invoices/tax-case/tax-case.js';
+import {
+  taxCaseEvidenceOf,
+  taxCaseView,
+} from '../invoices/tax-case/tax-case-view.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -92,5 +107,75 @@ export class VehicleSaleTaxService {
       );
     });
     return this.sales.findOne(id);
+  }
+
+  private async loadForTaxCase(db: Prisma.TransactionClient, id: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    const sale = await db.vehicleSale.findFirst({
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        vehicle: { is: { tenant_id: tenantId } },
+      },
+      include: {
+        vehicle: true,
+        customer: true,
+        site: { select: { legal_entity: true } },
+      },
+    });
+    if (!sale?.site) {
+      throw new NotFoundException(`Vehicle sale ${id} not found`);
+    }
+    const context: TaxCaseContext = {
+      kind: 'VEHICLE_SALE',
+      taxMode: isStandardSale(sale.vehicle, sale.margin_waived)
+        ? InvoiceTaxMode.STANDARD
+        : InvoiceTaxMode.MARGIN_SCHEME,
+      seller: sale.site.legal_entity,
+      customer: sale.customer,
+      vehicle: sale.vehicle,
+      on: new Date(),
+    };
+    return { tenantId, sale, context };
+  }
+
+  async getTaxCase(id: string) {
+    const { sale, context } = await this.loadForTaxCase(this.prisma, id);
+    return taxCaseView(
+      sale.tax_case,
+      context,
+      parseTaxCaseEvidence(sale.tax_case_evidence),
+    );
+  }
+
+  async setTaxCase(id: string, dto: SetInvoiceTaxCaseDto) {
+    await this.prisma.$transaction(async (tx) => {
+      const { tenantId, sale, context } = await this.loadForTaxCase(tx, id);
+      const evidence = taxCaseEvidenceOf(dto);
+      assertTaxCaseAllowed(dto.taxCase, context, evidence);
+      const updated = await tx.vehicleSale.updateMany({
+        where: { id, tenant_id: tenantId, status: VehicleSaleStatus.DRAFT },
+        data: { tax_case: dto.taxCase, tax_case_evidence: evidence },
+      });
+      if (updated.count === 0) {
+        throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      }
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'VehicleSale',
+          entityId: id,
+          action: AuditLogAction.UPDATE,
+          actorUserId: await findAuditActorId(tx, this.tenantContext, tenantId),
+          source: this.requestContext.getSource() ?? 'API',
+          before: { tax_case: sale.tax_case },
+          after: { tax_case: dto.taxCase },
+          diff: { tax_case: dto.taxCase },
+        },
+        tx,
+      );
+    });
+    return this.getTaxCase(id);
   }
 }

@@ -3216,6 +3216,14 @@
       "public": true,
       "params": []
     },
+    "INVOICE_TAX_CASE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_TAX_CASE_VIES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_TOTAL_NEGATIVE": {
       "public": true,
       "params": []

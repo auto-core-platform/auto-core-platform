@@ -29,6 +29,8 @@ export type InvoiceSnapshot = {
   rounding_amount?: string;
   /** AUT-4354: the customer sees net unit prices only; e-invoice data keeps price and discount. */
   hide_parts_discount?: true;
+  /** AUT-3330: mandatory wording of a tax-free or not taxable document. */
+  tax_case?: { legal_text: string };
   notes: string | null;
   tax_mode?: InvoiceTaxMode;
 

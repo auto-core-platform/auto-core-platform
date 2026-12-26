@@ -1,10 +1,28 @@
 import { BadRequestException } from '@nestjs/common';
+import type { TaxFreeCase } from './accounting-profile.types.js';
 
 /** Steuercode per standard Austrian VAT rate. Values are configured per legal entity, never defaulted. */
 export type SteuercodesByRate = {
   vat20?: string | null;
   vat13?: string | null;
   vat10?: string | null;
+} & TaxCaseSteuercodes;
+
+/** AUT-3330: Steuercode per tax-free or not taxable case. Without one the document stays blocked. */
+export type TaxCaseSteuercodes = {
+  icSupply?: string | null;
+  reverseCharge?: string | null;
+  export?: string | null;
+  thirdCountryService?: string | null;
+};
+
+export const STEUERCODE_KEY_BY_TAX_CASE: Readonly<
+  Record<TaxFreeCase, keyof TaxCaseSteuercodes>
+> = {
+  IC_SUPPLY: 'icSupply',
+  REVERSE_CHARGE: 'reverseCharge',
+  EXPORT: 'export',
+  THIRD_COUNTRY_SERVICE: 'thirdCountryService',
 };
 
 /** RZL Steuercode per standard Austrian VAT rate. */
@@ -301,10 +319,7 @@ function parseSteuercodeValue(raw: unknown, path: string): string | null {
   return trimmed;
 }
 
-function parseSteuercodes(
-  value: unknown,
-  path: string,
-): Required<SteuercodesByRate> {
+function parseSteuercodes(value: unknown, path: string): SteuercodesByRate {
   if (value === undefined || value === null) {
     return { vat20: null, vat13: null, vat10: null };
   }
@@ -315,7 +330,21 @@ function parseSteuercodes(
     vat20: parseSteuercodeValue(value.vat20, `${path}.vat20`),
     vat13: parseSteuercodeValue(value.vat13, `${path}.vat13`),
     vat10: parseSteuercodeValue(value.vat10, `${path}.vat10`),
+    ...parseTaxCaseSteuercodes(value, path),
   };
+}
+
+/** Only configured cases are stored, so profiles without tax-free invoices keep their stored shape. */
+function parseTaxCaseSteuercodes(
+  value: Record<string, unknown>,
+  path: string,
+): TaxCaseSteuercodes {
+  const codes: TaxCaseSteuercodes = {};
+  for (const key of Object.values(STEUERCODE_KEY_BY_TAX_CASE)) {
+    const code = parseSteuercodeValue(value[key], `${path}.${key}`);
+    if (code !== null) codes[key] = code;
+  }
+  return codes;
 }
 
 function assertFirmNumberLength(firmNumber: string | null): void {

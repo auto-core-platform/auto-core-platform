@@ -33,6 +33,8 @@ const { TenantContextService } =
   await import('../common/services/tenant-context.service.js');
 const { EInvoiceArchiveReader } =
   await import('../e-invoice/e-invoice-archive.reader.js');
+const { InvoiceTaxCaseService } =
+  await import('./tax-case/invoice-tax-case.service.js');
 
 describe('InvoicesController', () => {
   let controller: InstanceType<typeof InvoicesController>;
@@ -92,6 +94,7 @@ describe('InvoicesController', () => {
           provide: EInvoiceArchiveReader,
           useValue: { legalPdf: jest.fn(async () => null) },
         },
+        { provide: InvoiceTaxCaseService, useValue: {} },
       ],
     })
       .overrideGuard(InvoicePreviewThrottlerGuard)

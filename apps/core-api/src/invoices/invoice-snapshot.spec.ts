@@ -21,6 +21,8 @@ describe('Invoice Snapshot Integrity', () => {
     billing_round: 0,
     show_parts_discount: null,
     fully_credited_at: null,
+    tax_case: 'DOMESTIC' as const,
+    tax_case_evidence: null,
     notes: 'Thank you for your business',
     customer: customerRow({
       id: 'cust-1',

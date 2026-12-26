@@ -107,6 +107,9 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
         }),
       });
     });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-new/tax-case'), (route) =>
+      route.fulfill({ json: { taxCase: 'DOMESTIC', suggestion: 'DOMESTIC', options: [{ taxCase: 'DOMESTIC', missing: [] }] } }),
+    );
     const created: string[] = [];
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-4/create-invoice'), async (route) => {
       created.push(route.request().method());

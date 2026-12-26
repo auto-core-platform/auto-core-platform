@@ -27,6 +27,7 @@ import {
   assertDraftTradeInCompatible,
   assertExpectedSaleSite,
   buildDraftUpdateData,
+  taxCaseResetOnBuyerChange,
   buildDraftUpdateWhere,
 } from './vehicle-sale.guards.js';
 import {
@@ -135,7 +136,15 @@ export class VehicleSaleTransitionService {
       tenantId,
       lockSiteIds,
       buildDraftUpdateWhere({ id, tenantId }, sale, dto, isRetargeting),
-      buildDraftUpdateData(dto, warrantyFields, targetSiteId, isRetargeting),
+      {
+        ...buildDraftUpdateData(
+          dto,
+          warrantyFields,
+          targetSiteId,
+          isRetargeting,
+        ),
+        ...taxCaseResetOnBuyerChange(sale, dto),
+      },
       {
         tenantId,
         authorizedSiteIds,

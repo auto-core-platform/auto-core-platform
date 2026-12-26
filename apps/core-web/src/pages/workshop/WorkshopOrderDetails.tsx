@@ -41,6 +41,8 @@ import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
+import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
 import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
@@ -213,7 +215,12 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onSaveReportedIssue={(value, knownValue) => void orderActions.saveReportedIssue(value, knownValue)}
             onSavePriority={(value) => void orderActions.savePriority(value)}
             estimate={<OrderEstimatePanel order={order} isLocked={isLocked} />}
-            afterTasks={<OrderWaitingTasksPanel order={order} />}
+            afterTasks={
+              <>
+                <OrderWaitingTasksPanel order={order} />
+                <OrderTaxCase invoice={checkout.fetchedInvoice} canEdit={checkout.canIssueInvoiceInCheckout} />
+              </>
+            }
             onOpenFitmentSearch={taskWriteBlocked ? undefined : fitment.openFitmentSearch}
             actionBinding={actionBinding}
             newTaskInputRef={newTaskInputRef}
@@ -239,6 +246,19 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 
       <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} />
     </div>
+  );
+}
+
+/** AUT-3330: the Steuerfall of the order's invoice draft. */
+function OrderTaxCase({ invoice, canEdit }: { invoice: ReturnType<typeof useWorkshopCheckout>["fetchedInvoice"]; canEdit: boolean }) {
+  if (invoice?.status !== "DRAFT") return null;
+  return (
+    <TaxCaseCard
+      target={{ kind: "invoice", id: invoice.id }}
+      version={invoice.updatedAt}
+      disabled={!canEdit}
+      relevant={mayNeedTaxCase(invoice.customer, invoice.tax_case)}
+    />
   );
 }
 

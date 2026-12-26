@@ -117,7 +117,8 @@
     "workshopBookingRequests": "Booking requests",
     "accountingExportSettings": "Accounting export",
     "revenueGroups": "Revenue groups",
-    "vehicleOrders": "Vehicle orders"
+    "vehicleOrders": "Vehicle orders",
+    "recapitulativeStatement": "EC sales list"
   },
   "navReportActions": {
     "age": "Open stock age report",

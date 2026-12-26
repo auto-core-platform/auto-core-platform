@@ -751,6 +751,8 @@
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "The source changed while posting. Reload and try again.",
     "INVOICE_SUPPLY_DATE_INVALID": "Supply date is not a valid date.",
     "INVOICE_SUPPLY_PERIOD_INVALID": "Supply period is invalid.",
+    "INVOICE_TAX_CASE_NOT_ALLOWED": "This tax case is not possible here. Check VAT IDs and country, or choose Domestic.",
+    "INVOICE_TAX_CASE_VIES_UNCONFIRMED": "Enter the VIES check or confirm issuing without it.",
     "INVOICE_TOTAL_NEGATIVE": "An invoice total cannot be negative. Use a credit note for corrections.",
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Workshop invoice drafts are changed in the workshop invoice flow.",
     "LABOR_CATEGORY_UNKNOWN": "The labor category was not found. Check the category; the row is imported without it.",
