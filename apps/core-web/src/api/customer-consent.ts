@@ -53,6 +53,8 @@ export const consentKeys = {
     ['customer-consent', 'history', customerId, controllerLegalEntityId ?? null] as const,
   texts: (customerId: string, controllerLegalEntityId?: string | null) =>
     ['customer-consent', 'texts', customerId, controllerLegalEntityId ?? null] as const,
+  newAddress: (customerId: string, field: string, address: string) =>
+    ['customer-consent', 'new-address', customerId, field, address] as const,
   /** In the consent family, so a signature event or a privacy command re-reads the block too (AUT-4333). */
   advertisingBlock: (customerId: string) => ['customer-consent', 'advertising-block', customerId] as const,
 }
@@ -162,5 +164,37 @@ export function useRecordCommunicationEvent(customerId: string) {
     onSuccess: () => {
       void invalidate()
     },
+  })
+}
+
+export type NewAddressField = components['schemas']['ConfirmNewAddressConsentDto']['field']
+export type NewAddressConsent = components['schemas']['NewAddressConsentResponseDto']
+
+/** Consents of an earlier address that do not count for the saved one (AUT-4700). Read once per asked address. */
+export function useNewAddressConsent(customerId: string, field: NewAddressField, address: string) {
+  return useQuery({
+    queryKey: consentKeys.newAddress(customerId, field, address),
+    queryFn: () =>
+      fetchJsonWithAuth<NewAddressConsent>(
+        `/api/customers/${customerId}/new-address-consent?field=${field}`,
+        'Failed to load consents',
+      ),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+}
+
+export function useConfirmNewAddressConsent(customerId: string) {
+  const invalidate = useInvalidateConsent(customerId)
+  return useMutation({
+    mutationKey: [...consentKeys.all, 'confirm-new-address'],
+    mutationFn: (body: components['schemas']['ConfirmNewAddressConsentDto']) =>
+      fetchJsonWithAuth<unknown>(`/api/customers/${customerId}/new-address-consent`, 'Failed to record consent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    onSettled: () => invalidate(),
   })
 }

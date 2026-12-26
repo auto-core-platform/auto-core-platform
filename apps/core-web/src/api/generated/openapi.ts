@@ -1907,6 +1907,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{id}/new-address-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerConsentController_getNewAddressConsent"];
+        put?: never;
+        post: operations["CustomerConsentController_confirmNewAddressConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{id}/communication-preferences": {
         parameters: {
             query?: never;
@@ -18290,6 +18306,26 @@ export interface components {
             /** @description Rows that went back to PENDING. A wake-up that could not be queued is logged, and the recovery sweep wakes the row later. */
             replayed: string[];
             refused: components["schemas"]["NotificationOutboxReplayRefusalDto"][];
+        };
+        NewAddressConsentPendingDto: {
+            /** @enum {string} */
+            purpose: "ORDER_COMMUNICATION" | "INVOICE_DELIVERY" | "PICKERL_REMINDER" | "SERVICE_REMINDER" | "REVIEW_REQUEST" | "SEASONAL_OFFERS" | "NEWSLETTER";
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "PHONE" | "POST";
+            company_name: string;
+        };
+        NewAddressConsentResponseDto: {
+            /** @description Consents given for an earlier address that do not count for the present one. */
+            pending: components["schemas"]["NewAddressConsentPendingDto"][];
+        };
+        ConfirmNewAddressConsentDto: {
+            /** @enum {string} */
+            field: "email" | "phone";
+            /** @description The address or number the customer agreed for. */
+            address: string;
+        };
+        ConfirmNewAddressConsentResponseDto: {
+            recorded: number;
         };
         ChannelPreferenceDto: {
             /** @enum {string} */
@@ -39820,6 +39856,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOutboxReplayResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_getNewAddressConsent: {
+        parameters: {
+            query: {
+                field: "email" | "phone";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewAddressConsentResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerConsentController_confirmNewAddressConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmNewAddressConsentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmNewAddressConsentResponseDto"];
                 };
             };
         };

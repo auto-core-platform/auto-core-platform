@@ -88,6 +88,9 @@ Exact optional consent text, notice, language and purpose/channel are snapshotte
 
 1. Incomplete/no ledger = marketing denied. A transactional point can be usable only when the customer supplied the current address for order use, the message has necessary order/document context and all suppression/preference/domain guards pass.
 2. Contact change creates/selects a different point and starts unconfirmed for transactional use, with no marketing grants. Old points/evidence remain historical and cannot authorise the new address. No normalisation-based broadening to another mailbox. Switching back does not silently revive a revoked/invalid point.
+
+**How the checks apply this (AUT-4700).** A grant counts only while its contact point equals the customer's present e-mail address or number; upper case, spaces and the spelling of the country code are not a change. A withdrawal counts whatever address it was recorded for, and changing back revives an earlier grant unless it was withdrawn since. After a saved change the contact card asks once whether the customer agrees for the new address (`new-address-consent`); without an answer nothing is recorded. A phone call is judged for the company of the record's site (vehicle, sale or estimate; else the active site); without a determinable company no grant counts. A stored grant without contact point is unchanged (AUT-2816).
+
 3. Customer merge/import must not choose the more permissive duplicate: preserve separate event history, apply address-level suppression and current objections first, require explicit supported reconciliation. Unverified imports create no marketing grant/soft-opt-in. No cross-tenant consent transfer.
 
 Expand-only migration from `Customer.contact_email_ok`:

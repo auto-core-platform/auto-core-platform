@@ -30,7 +30,9 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: findStateMany,
       },
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
         findMany: findConsentMany,
       },
@@ -46,6 +48,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     const result = await service.loadPhonePickerlConsentByCustomerIds(
       'tenant-1',
       ['cust-1', 'cust-2'],
+      null,
     );
 
     expect(findStateMany).toHaveBeenCalledWith(
@@ -82,7 +85,9 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: jest.fn(),
       },
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
         findMany: jest.fn(),
       },
@@ -98,90 +103,86 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     const result = await service.loadPhonePickerlConsentByCustomerIds(
       'tenant-1',
       ['cust-1'],
+      null,
     );
 
     expect(result.get('cust-1')).toBe(false);
     expect(prisma.customerConsent.findMany).not.toHaveBeenCalled();
   });
 
-  it('resolves consent across multiple active controllers and respects per-controller restriction', async () => {
+  /** Consent at company A (le-1); company B (le-2) holds the given phone ledger. */
+  function twoCompanies(statusAtB: 'REVOKED' | null) {
+    const event = (controller: string, status: string, sequence: number) => ({
+      customer_id: 'cust-1',
+      controller_legal_entity_id: controller,
+      purpose: 'PICKERL_REMINDER',
+      channel: 'PHONE',
+      status,
+      sequence,
+      basis: 'CONSENT',
+      text_version: 'v1',
+      text_snapshot: 'Wording',
+      evidence: null,
+    });
+    const ledger = [
+      event('le-1', 'GRANTED', 1),
+      ...(statusAtB ? [event('le-2', statusAtB, 1)] : []),
+    ];
     const prisma = {
       customer: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            id: 'cust-restricted-on-le1',
-            legacy_restricted_at: null,
-            custom_fields: null,
-          },
-          {
-            id: 'cust-granted-on-le2',
-            legacy_restricted_at: null,
-            custom_fields: null,
-          },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 'cust-1', legacy_restricted_at: null, custom_fields: null },
+          ]),
       },
       legalEntity: {
         findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }, { id: 'le-2' }]),
       },
-      customerCommunicationState: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            customer_id: 'cust-restricted-on-le1',
-            controller_legal_entity_id: 'le-1',
-            processing_status: 'RESTRICTED',
-          },
-          {
-            customer_id: 'cust-granted-on-le2',
-            controller_legal_entity_id: 'le-1',
-            processing_status: 'RESTRICTED',
-          },
-        ]),
+      site: {
+        findFirst: jest.fn().mockImplementation(async ({ where }) => ({
+          legal_entity_id: where.id === 'site-a' ? 'le-1' : 'le-2',
+        })),
       },
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
       customerConsent: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            customer_id: 'cust-restricted-on-le1',
-            controller_legal_entity_id: 'le-1',
-            purpose: 'PICKERL_REMINDER',
-            channel: 'PHONE',
-            status: 'GRANTED',
-            sequence: 1,
-            basis: 'CONSENT',
-            text_version: 'v1',
-            text_snapshot: 'Wording',
-            evidence: null,
-          },
-          {
-            customer_id: 'cust-granted-on-le2',
-            controller_legal_entity_id: 'le-2',
-            purpose: 'SERVICE_REMINDER',
-            channel: 'PHONE',
-            status: 'GRANTED',
-            sequence: 1,
-            basis: 'CONSENT',
-            text_version: 'v1',
-            text_snapshot: 'Wording',
-            evidence: null,
-          },
-        ]),
+        findMany: jest
+          .fn()
+          .mockImplementation(async ({ where }) =>
+            ledger.filter((row) =>
+              where.controller_legal_entity_id.in.includes(
+                row.controller_legal_entity_id,
+              ),
+            ),
+          ),
       },
     };
-
     const service = new CustomerConsentService(
       prisma as never,
       {} as never,
       {} as never,
       {} as never,
     );
+    return (siteId: string | null) =>
+      service.loadPhoneContactStateByCustomerIds(
+        'tenant-1',
+        ['cust-1'],
+        siteId,
+      );
+  }
 
-    const result = await service.loadPhonePickerlConsentByCustomerIds(
-      'tenant-1',
-      ['cust-restricted-on-le1', 'cust-granted-on-le2'],
-    );
+  it('consent at A, withdrawn at B: A may call, B may not (AUT-4700)', async () => {
+    const stateAt = twoCompanies('REVOKED');
 
-    expect(result.get('cust-restricted-on-le1')).toBe(false);
-    expect(result.get('cust-granted-on-le2')).toBe(true);
+    expect((await stateAt('site-a')).get('cust-1')).toBe('GRANTED');
+    expect((await stateAt('site-b')).get('cust-1')).toBe('BLOCKED');
+  });
+
+  it('a consent at A does not count for B, and not without a calling company (AUT-4700)', async () => {
+    const stateAt = twoCompanies(null);
+
+    expect((await stateAt('site-b')).get('cust-1')).toBe('UNKNOWN');
+    expect((await stateAt(null)).get('cust-1')).toBe('UNKNOWN');
   });
 
   it('rejects PHONE SOFT_OPT_IN and incomplete GRANTED proof', async () => {
@@ -202,7 +203,9 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: jest.fn().mockResolvedValue([]),
       },
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -249,6 +252,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     const result = await service.loadPhonePickerlConsentByCustomerIds(
       'tenant-1',
       ['cust-soft', 'cust-incomplete'],
+      null,
     );
 
     expect(result.get('cust-soft')).toBe(false);
@@ -302,7 +306,9 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
       customerCommunicationState: {
         findMany: jest.fn().mockResolvedValue([]),
       },
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
         findMany: jest.fn().mockResolvedValue(ids.map(granted)),
       },
@@ -318,6 +324,7 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     const result = await service.loadPhonePickerlConsentByCustomerIds(
       'tenant-1',
       ids,
+      null,
     );
 
     expect(result.get('cust-ok')).toBe(true);
@@ -333,7 +340,9 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
   it('revokes PHONE purposes on each controller with a ledger and records actorUserId', async () => {
     const recordTenantMutation = jest.fn();
     const tx = {
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
         findMany: jest
           .fn()
@@ -390,14 +399,22 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
     );
   });
 
-  function buildRevokeHarness(lastByPurpose: Record<string, { sequence: number; status: string }>) {
+  function buildRevokeHarness(
+    lastByPurpose: Record<string, { sequence: number; status: string }>,
+  ) {
     const tx = {
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
-        findMany: jest.fn().mockResolvedValue([{ controller_legal_entity_id: 'le-1' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ controller_legal_entity_id: 'le-1' }]),
         findFirst: jest
           .fn()
-          .mockImplementation(async ({ where }) => lastByPurpose[where.purpose] ?? null),
+          .mockImplementation(
+            async ({ where }) => lastByPurpose[where.purpose] ?? null,
+          ),
         create: jest.fn().mockImplementation(async ({ data }) => ({
           ...data,
           recorded_at: new Date(),
@@ -405,10 +422,14 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       customerCommunicationState: { upsert: jest.fn(), update: jest.fn() },
-      legalEntity: { findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }) },
+      legalEntity: {
+        findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+      },
       $queryRaw: jest
         .fn()
-        .mockResolvedValue([{ id: 'state-1', revision: 4, processing_status: 'ACTIVE' }]),
+        .mockResolvedValue([
+          { id: 'state-1', revision: 4, processing_status: 'ACTIVE' },
+        ]),
     };
     const recordTenantMutation = jest.fn();
     const service = new CustomerConsentService(
@@ -453,7 +474,9 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
     expect(tx.customerConsent.updateMany).toHaveBeenCalledTimes(1);
     expect(tx.customerConsent.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ purpose: { in: ['SERVICE_REMINDER'] } }),
+        where: expect.objectContaining({
+          purpose: { in: ['SERVICE_REMINDER'] },
+        }),
       }),
     );
     expect(tx.customerCommunicationState.update).toHaveBeenCalledTimes(1);
@@ -499,7 +522,9 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
           .fn()
           .mockResolvedValue(options.memberships ?? [mainMembership]),
       },
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
         findFirst: jest
           .fn()
@@ -526,7 +551,9 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
       {} as never,
       { recordTenantMutation } as never,
     );
-    const run = (overrides: { siteId?: string | null; textSnapshot?: string } = {}) =>
+    const run = (
+      overrides: { siteId?: string | null; textSnapshot?: string } = {},
+    ) =>
       service.grantPhonePickerlConsents({
         tenantId: 'tenant-1',
         customerId: 'cust-1',
@@ -591,9 +618,24 @@ describe('CustomerConsentService.grantPhonePickerlConsents', () => {
   });
 
   it.each([
-    ['legacy restriction', { legacy_restricted_at: new Date(), custom_fields: null }, 'ACTIVE'],
-    ['privacy objection', { legacy_restricted_at: null, custom_fields: { privacy_objection: true } }, 'ACTIVE'],
-    ['mail stop', { legacy_restricted_at: null, custom_fields: { mail_stop: true } }, 'ACTIVE'],
+    [
+      'legacy restriction',
+      { legacy_restricted_at: new Date(), custom_fields: null },
+      'ACTIVE',
+    ],
+    [
+      'privacy objection',
+      {
+        legacy_restricted_at: null,
+        custom_fields: { privacy_objection: true },
+      },
+      'ACTIVE',
+    ],
+    [
+      'mail stop',
+      { legacy_restricted_at: null, custom_fields: { mail_stop: true } },
+      'ACTIVE',
+    ],
     ['restricted processing', open, 'RESTRICTED'],
   ] as const)(
     'rejects with PICKERL_CONSENT_BLOCKED and writes nothing for %s',
@@ -710,7 +752,9 @@ describe('CustomerConsentService.loadPhoneContactStateByCustomerIds (AUT-2539)',
       },
       legalEntity: { findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]) },
       customerCommunicationState: { findMany: jest.fn().mockResolvedValue([]) },
-      customerPrivacyNoticeReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+      customerPrivacyNoticeReceipt: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customerConsent: {
         findMany: jest
           .fn()
@@ -730,6 +774,7 @@ describe('CustomerConsentService.loadPhoneContactStateByCustomerIds (AUT-2539)',
     const result = await service.loadPhoneContactStateByCustomerIds(
       'tenant-1',
       ['none', 'granted', 'revoked', 'restricted'],
+      null,
     );
 
     expect(Object.fromEntries(result)).toEqual({

@@ -36,6 +36,7 @@ import { CustomerAddressBlockEditor } from './CustomerAddressBlockEditor'
 import { CustomerFieldConflictDialog } from './CustomerFieldConflictDialog'
 import { toastCustomerSaved } from '@/components/customers/customer-values'
 import { ContactCardMoreSection, ContactCardMoreToggle } from './CustomerContactCardMore'
+import { useNewAddressConsentPrompt } from './NewAddressConsentPrompt'
 
 const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'company_name']
 
@@ -49,7 +50,7 @@ const isOptimisticField = (field: CustomerField) =>
 /** One inline edit: the entry and the value the editor started from (AUT-4447). */
 type FieldEdit = { next: string; seen: string }
 
-function useSaveCustomerField(customerId: string) {
+function useSaveCustomerField(customerId: string, onContactSaved: (field: CustomerField, value: string) => void) {
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
 
@@ -58,7 +59,10 @@ function useSaveCustomerField(customerId: string) {
     save: (field, edit) =>
       updateCustomer.mutateAsync({ id: customerId, data: { [field]: edit.next }, seen: { [field]: edit.seen } }),
     isOptimistic: (field, edit) => isOptimisticField(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: edit.next } }),
-    onSaved: (result) => toastCustomerSaved(result, t('detail.updated'), t('conflict.kept')),
+    onSaved: (result, field, edit) => {
+      toastCustomerSaved(result, t('detail.updated'), t('conflict.kept'))
+      onContactSaved(field, edit.next)
+    },
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
     isShownAtField: (error, field) => !isOptimisticField(field) && hasCustomerFieldError(error, field),
@@ -73,7 +77,8 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const { t, i18n } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
   const companyCountry = useCompanyCountry()
-  const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id)
+  const { askAfterSave, prompt: consentPrompt } = useNewAddressConsentPrompt(customer.id)
+  const { saveField, failures, retry, dismiss } = useSaveCustomerField(customer.id, askAfterSave)
   const [expanded, setExpanded] = useState(false)
   const moreId = useId()
   const moreIds = [`${moreId}-identity`, `${moreId}-salutation`, `${moreId}-details`]
@@ -359,6 +364,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
         </ContactCardMoreSection>
         <ContactCardMoreToggle controls={moreIds} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />
         <CustomerFieldConflictDialog />
+        {consentPrompt}
       </CardContent>
     </Card>
   )

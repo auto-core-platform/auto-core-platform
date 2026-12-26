@@ -46,7 +46,17 @@
     "openTemplateSettings": "Vorlage veröffentlichen",
     "textsNotLoaded": "Einwilligungstext noch nicht geladen",
     "grantNoneSelected": "Mindestens ein Feld ankreuzen",
-    "goToContact": "Zu den Kontaktdaten"
+    "goToContact": "Zu den Kontaktdaten",
+    "newAddress": {
+      "title": {
+        "email": "Einwilligung für neue E-Mail-Adresse?",
+        "phone": "Einwilligung für neue Nummer?"
+      },
+      "question": "Stimmt der Kunde auch für diese zu?",
+      "agree": "Stimmt zu",
+      "decline": "Nein",
+      "loadFailed": "Einwilligung nicht geprüft"
+    }
   },
   "search": {
     "selectPlaceholder": "Kunde wählen…",
