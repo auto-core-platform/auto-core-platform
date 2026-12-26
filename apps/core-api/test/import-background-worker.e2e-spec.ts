@@ -250,7 +250,7 @@ describe('Import background worker (e2e)', () => {
       ['BG-RES-1', 'PRIVATE', 'A', 'One', 'resume@example.com', '', '', 'AT'],
       ['BG-RES-2', 'PRIVATE', 'B', 'Two', 'other2@example.com', '', '', 'AT'],
       ['BG-RES-3', 'PRIVATE', 'C', 'Three', 'other3@example.com', '', '', 'AT'],
-      ['BG-RES-4', 'PRIVATE', 'A', 'One', 'resume@example.com', '', '', 'AT'],
+      ['BG-RES-1', 'PRIVATE', 'A', 'One', 'resume@example.com', '', '', 'AT'],
     ]);
 
     await deliverWorker(jobId, 'dry_run').expect(204);
@@ -269,13 +269,13 @@ describe('Import background worker (e2e)', () => {
     expect(totals.error).toBe(1);
   });
 
-  it('reconciles far-apart duplicate email without loading the full row span', async () => {
+  it('reconciles a far-apart duplicate customer number without loading the full row span', async () => {
     const jobId = await uploadBackgroundJob([
       ['BG-FAR-1', 'PRIVATE', 'A', 'One', 'far@example.com', '', '', 'AT'],
       ['BG-FAR-2', 'PRIVATE', 'B', 'Two', 'other@example.com', '', '', 'AT'],
       ['BG-FAR-3', 'PRIVATE', 'C', 'Three', 'third@example.com', '', '', 'AT'],
       ['BG-FAR-4', 'PRIVATE', 'D', 'Two', 'fourth@example.com', '', '', 'AT'],
-      ['BG-FAR-5', 'PRIVATE', 'A', 'One', 'far@example.com', '', '', 'AT'],
+      ['BG-FAR-1', 'PRIVATE', 'A', 'One', 'far@example.com', '', '', 'AT'],
     ]);
 
     const dryRunDone = await runDryRunUntilDone(jobId);
@@ -286,11 +286,11 @@ describe('Import background worker (e2e)', () => {
     });
     expect(rows[4].action).toBe(ImportRowAction.ERROR);
     expect(JSON.stringify(rows[4].errors_json)).toContain(
-      'Duplicate email in file (first seen on row 1)',
+      'Duplicate external_id in file (first seen on row 1)',
     );
   });
 
-  it('reconciles cross-batch duplicate email to match sync dry-run', async () => {
+  it('reconciles a cross-batch shared email to match sync dry-run', async () => {
     const jobId = await uploadBackgroundJob([
       ['BG-DUP-1', 'PRIVATE', 'Erika', 'Eins', 'dup@example.com', '', '', 'AT'],
       [
@@ -321,18 +321,18 @@ describe('Import background worker (e2e)', () => {
     const totals = dryRunDone?.totals_json as {
       create: number;
       error: number;
+      shared_email: number;
     };
-    expect(totals.create).toBe(3);
-    expect(totals.error).toBe(1);
+    expect(totals.create).toBe(4);
+    expect(totals.error).toBe(0);
+    expect(totals.shared_email).toBe(1);
 
     const rows = await tenantPrisma().importJobRow.findMany({
       where: { import_job_id: jobId },
       orderBy: { row_no: 'asc' },
     });
-    expect(rows[3].action).toBe(ImportRowAction.ERROR);
-    expect(JSON.stringify(rows[3].errors_json)).toContain(
-      'Duplicate email in file (first seen on row 1)',
-    );
+    expect(rows[3].action).toBe(ImportRowAction.CREATE);
+    expect(rows[3].normalized_json).toMatchObject({ email: 'dup@example.com' });
   });
 
   it('AUT-4329: rejects overlapping standard times that sit in different batches', async () => {
@@ -422,7 +422,7 @@ describe('Import background worker (e2e)', () => {
     });
     expect(rows[3].action).toBe(ImportRowAction.CREATE);
     expect(rows[3].normalized_json).toMatchObject({
-      email: null,
+      email: 'fam@example.com',
       email_match: { name: 'Anna Mayr', external_id: 'BG-FAM-1' },
     });
   });

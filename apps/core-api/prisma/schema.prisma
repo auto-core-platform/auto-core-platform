@@ -3901,7 +3901,7 @@ model Customer {
   vehicle_order_customer_changes VehicleOrderCustomerChange[]
 
   @@unique([tenant_id, id])
-  @@unique([tenant_id, email]) // tenant-scoped
+  @@index([tenant_id, email]) // tenant-scoped
   @@index([tenant_id])
   @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_search_key_trgm_idx")
   @@index([phonetic_codes], type: Gin, map: "customers_phonetic_codes_idx")
@@ -4594,6 +4594,8 @@ model VehiclePurchase {
   fuel_type                   String?                        @map("fuel_type")
   power_kw                    Int?                           @map("power_kw")
   purchase_price              Decimal                        @db.Decimal(12, 2)
+  /// AUT-4240: AT trade-in worth less than the agreed `purchase_price`; margin VAT uses it. Null = the same.
+  trade_in_actual_value       Decimal?                       @db.Decimal(12, 2)
   /// AUT-3579: answer to "how was this bought" (decides the tax scheme); null = not answered.
   tax_basis                   VehiclePurchaseTaxBasis?
   /// AUT-3579: the seller's invoice for this purchase.
@@ -5969,6 +5971,9 @@ model SalesOrderItem {
   replaces_item_no       String?
   /// AUT-4581: list price of the replacement while the agreed customer price stayed.
   replacement_list_price Decimal? @db.Decimal(10, 2)
+
+  /// AUT-4369: work without a vehicle; quantity is hours, billed to the labor revenue group.
+  is_labor Boolean @default(false)
 
   description String
   quantity    Decimal @db.Decimal(10, 3)

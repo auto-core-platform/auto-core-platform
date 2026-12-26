@@ -98,8 +98,8 @@
     "poNumber": "Bestell-Nr.",
     "vendorArticleNo": "Lieferanten-Artikelnr.",
     "catalogItem": "Katalogartikel",
-    "lastCost": "Letzter EK",
-    "lastRrp": "Letzter UVP",
+    "lastCost": "Letzter EK netto",
+    "lastRrp": "Letzte UVP brutto",
     "creditQty": "Gutschriftmenge",
     "taxCode": "Steuerkennz.",
     "exportTaxRate": "Export-Steuersatz",
@@ -414,6 +414,7 @@
           "keep": "Behalten",
           "return": "Zurückgeben",
           "hintLabel": "Folgen der Rücknahme",
+          "correctByHand": "Schon verkauft: den Einkaufspreis des Gebrauchten in der Buchhaltung von Hand korrigieren.",
           "consequences": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Behalten: Der Ankauf bleibt, sein Wert ist Guthaben des Kunden. Zurückgeben: Der Ankauf wird storniert und das Fahrzeug gehört wieder dem Kunden.",
           "blocked": {
             "sold": "Bereits verkauft oder nicht mehr im Bestand.",
@@ -823,11 +824,11 @@
       "noVendorBrands": "Für {{vendor}} sind noch keine Marken hinterlegt.",
       "noVendorBrandsLink": "Marken am Lieferanten zuordnen",
       "noPartsForBrands": "Keine Teile gefunden.",
-      "otherBrandsGroup": "Nicht bei {{vendor}}",
+      "otherBrandsGroup": "Andere Marken",
       "otherBrandHint": "Bestellbar bei {{vendors}}",
-      "otherBrandNoVendor": "Kein Lieferant für {{brand}}",
+      "otherBrandNoVendor": "Marke {{brand}} nicht hinterlegt",
       "partsGroup": "Teile",
-      "unitCostLabel": "EK {{price}}",
+      "unitCostLabel": "EK netto {{price}}",
       "unitCostMissing": "EK fehlt",
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
@@ -1060,11 +1061,11 @@
       "wrongHint": "Nicht als {{part}} buchen und zurücksenden. Die Position bleibt offen.",
       "units": "Menge {{part}}, die ersetzt wird",
       "perUnit": "Stück je altem Teil",
-      "unitCost": "EK-Preis",
+      "unitCost": "EK-Preis netto",
       "newArticle": "Neuer Artikel",
       "name": "Bezeichnung",
-      "listPrice": "Listenpreis",
-      "salesPrice": "VK-Preis",
+      "listPrice": "Listenpreis netto",
+      "salesPrice": "VK-Preis netto",
       "addPart": "Weiteres Teil",
       "alsoReplaces": "Ersetzt außerdem",
       "unitsOf": "Menge {{part}}",
@@ -1196,7 +1197,7 @@
         "depositReturn": "Pfand retour",
         "discount": "Rabatt"
       },
-      "suggestionCost": "EK {{amount}}",
+      "suggestionCost": "EK netto {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
@@ -1453,7 +1454,8 @@
       "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
       "header": {
-        "account": "Kreditorennr. {{number}}"
+        "account": "Kreditorennr. {{number}}",
+        "noBrands": "Keine Marken zugeordnet (alle bestellbar)"
       },
       "importPriceList": "+ Preisliste importieren",
       "purchaseOrder": "Bestellung anlegen",
@@ -1505,7 +1507,7 @@
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
       "brandsHintLabel": "Hinweis zu Marken",
-      "brandsHint": "Änderungen werden automatisch gespeichert. Ausgewählte Marken stehen für Teilebeschaffung bei diesem Lieferanten zur Verfügung.",
+      "brandsHint": "Änderungen werden automatisch gespeichert. Ohne Marken ist der Lieferant nicht eingeschränkt. Mit Marken erscheint bei anderen Marken eine Warnung.",
       "brandsAria": "Unterstützte Marken für {{name}} verwalten",
       "loadingArticles": "Lieferanten-Artikel werden geladen…",
       "noVendorArticles": "Keine Lieferanten-Artikel vorhanden",
@@ -2398,7 +2400,6 @@
     "unitCostLabel": "Stückkosten {{item}}",
     "unitCostError": "0 bis 99.999,99, max. 2 Nachkommastellen",
     "reason": {
-      "noFit": "Teile getrennt bestellen",
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",
       "lines": "Position wählen"
@@ -2426,7 +2427,8 @@
     },
     "transferAlreadyOpen": "Umlagerung schon offen:",
     "transferRequested": "Umlagerung {{number}} angefordert",
-    "transferFailed": "Umlagerung konnte nicht angefordert werden."
+    "transferFailed": "Umlagerung konnte nicht angefordert werden.",
+    "otherBrandVendors": "Andere Marken"
   },
   "vendorCredit": {
     "title": "Gutschriften",
@@ -2921,5 +2923,10 @@
     },
     "loadFailed": "Stornos konnten nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen."
+  },
+  "otherBrand": {
+    "title": "Marke nicht hinterlegt",
+    "confirm": "Trotzdem bestellen",
+    "cancel": "Abbrechen"
   }
 }

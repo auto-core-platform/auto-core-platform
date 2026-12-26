@@ -146,6 +146,16 @@ async function loadServedBrands(
     ),
   ];
   if (brandIds.length === 0) return new Set();
+  // AUT-4351: a vendor without assigned brands serves every brand.
+  const unrestricted = await prisma.vendor.findFirst({
+    where: {
+      tenant_id: tenantId,
+      is_active: true,
+      supportedBrands: { none: {} },
+    },
+    select: { id: true },
+  });
+  if (unrestricted) return new Set(brandIds);
   const brands = await prisma.brand.findMany({
     where: {
       id: { in: brandIds },

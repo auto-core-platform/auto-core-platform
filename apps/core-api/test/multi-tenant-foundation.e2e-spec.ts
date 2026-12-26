@@ -83,7 +83,10 @@ describe('Multi-tenant foundation schema', () => {
     expect(schema).toContain(
       '@@unique([tenant_id, order_number]) // tenant-scoped',
     );
-    expect(schema).toContain('@@unique([tenant_id, email]) // tenant-scoped');
+    // Customers of a tenant may share an e-mail (AUT-4311): indexed per tenant, not unique.
+    const customerModel = /^model Customer \{[\s\S]*?^\}/m.exec(schema)?.[0];
+    expect(customerModel).toContain('@@index([tenant_id, email])');
+    expect(customerModel).not.toContain('@@unique([tenant_id, email])');
     expect(schema).toContain('@@index([tenant_id, vin])');
     expect(schema).toContain(
       '@@unique([tenant_id, invoice_number]) // tenant-scoped',

@@ -1,6 +1,6 @@
 import type { NormalizedCustomerRow } from './import.types.js';
 
-/** Warning of a row whose e-mail already belongs to a customer of another name. */
+/** Warning of a row whose e-mail another customer uses too; it is imported with the e-mail (AUT-4311). */
 export const CUSTOMER_EMAIL_IN_USE = 'CUSTOMER_EMAIL_IN_USE';
 
 /** Who already holds a row's e-mail, stored on the dry-run row for the report and the choice. */
@@ -53,8 +53,7 @@ export function hasOtherName(holder: NameFields, row: NameFields): boolean {
 export function emailInUseWarning() {
   return {
     code: CUSTOMER_EMAIL_IN_USE,
-    message:
-      'Email already belongs to another customer; imported without email unless "same customer" is chosen',
+    message: 'Email is also used by another customer; imported with email',
     field: 'email',
   };
 }

@@ -34,6 +34,9 @@ type DataImportDryRunRowProps = {
   sameCustomer?: SameCustomerChoice
 }
 
+/** Legacy documents have no wizard entity type, so their amount columns have own labels. */
+const LEGACY_AMOUNT_CODES = new Set(['IMPORT_AMOUNT_OUT_OF_RANGE', 'IMPORT_LEGACY_NEGATIVE_TOTAL'])
+
 type DryRunIssue = {
   code?: string
   field?: string
@@ -43,8 +46,7 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
   const message = getErrorMessage({ data: issue })
   // The quantity text names its column itself, and opening stock has no wizard field labels.
   if (!issue.field || issue.code === 'IMPORT_QUANTITY_NOT_WHOLE') return message
-  // Legacy documents have no wizard entity type, so legacy amount columns have own labels.
-  if (issue.code === 'IMPORT_AMOUNT_OUT_OF_RANGE') {
+  if (LEGACY_AMOUNT_CODES.has(issue.code ?? '')) {
     return `${message} (${translateEnum('importAmountField', issue.field)})`
   }
 
@@ -56,9 +58,16 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
 
 const EMAIL_IN_USE_CODES = new Set(['CUSTOMER_EMAIL_IN_USE', 'VENDOR_EMAIL_IN_USE'])
 
+/** A supplier row always explains itself; a customer row only when it names the other holder (AUT-4311). */
+function isExplainedElsewhere(row: ImportJobRow, code: string): boolean {
+  if (!EMAIL_IN_USE_CODES.has(code)) return false
+  if (code !== 'CUSTOMER_EMAIL_IN_USE') return true
+  return Boolean((row.normalized as { email_match?: unknown } | null)?.email_match)
+}
+
 function listedWarnings(row: ImportJobRow): DryRunIssue[] {
   const warnings = (row.warnings ?? []) as DryRunIssue[]
-  return warnings.filter((issue) => !EMAIL_IN_USE_CODES.has(issue.code ?? ''))
+  return warnings.filter((issue) => !isExplainedElsewhere(row, issue.code ?? ''))
 }
 
 /** The issue list, or a dash when the row has nothing to report at all. */

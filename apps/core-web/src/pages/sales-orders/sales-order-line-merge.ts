@@ -9,7 +9,7 @@ export type SalesOrderLineNote =
 
 const READERS: Record<SalesOrderLineField, (item: SalesOrderItemForm) => unknown> = {
   description: (item) => item.description,
-  article: (item) => item.catalog_item_id ?? '',
+  article: (item) => item.catalog_item_id ?? (item.is_labor ? 'labor' : ''),
   quantity: (item) => Number(item.quantity),
   price: (item) => Number(item.unit_price),
   tax: (item) => (item.tax_rate === undefined ? '' : Number(item.tax_rate)),
@@ -19,7 +19,7 @@ const READERS: Record<SalesOrderLineField, (item: SalesOrderItemForm) => unknown
 /** Form keys that belong to one compared field (a discount is type and value together). */
 const KEYS: Record<SalesOrderLineField, Array<keyof SalesOrderItemForm>> = {
   description: ['description'],
-  article: ['catalog_item_id'],
+  article: ['catalog_item_id', 'is_labor'],
   quantity: ['quantity'],
   price: ['unit_price'],
   tax: ['tax_rate'],

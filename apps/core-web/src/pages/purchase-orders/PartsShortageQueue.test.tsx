@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -121,7 +121,7 @@ function mockVendorList(...vendors: ListedVendor[]) {
   asMock(vendorApi.useVendors).mockImplementation(((params: DataTableQueryParams) => {
     const required = params.filters.find((filter) => filter.field === 'requiredBrandIds')?.value?.toString().split(',').map(Number) ?? []
     const rows = vendors
-      .filter((vendor) => required.every((id) => vendor.supportedBrands.some((brand) => brand.id === id)))
+      .filter((vendor) => vendor.supportedBrands.length === 0 || required.every((id) => vendor.supportedBrands.some((brand) => brand.id === id)))
       .filter((vendor) => vendor.name.toLowerCase().includes((params.search ?? '').toLowerCase()))
     return { data: { data: rows.slice(0, params.pageSize), meta: { total: rows.length } }, isError: false, isPlaceholderData: false }
   }) as never)
@@ -186,7 +186,7 @@ describe('PartsShortageQueue', () => {
       setShortages({ data: [skodaBosch] })
       renderPage()
       fireEvent.click(screen.getByRole('combobox'))
-      expect(screen.queryByRole('option', { name: 'Skoda Parts Direct' })).not.toBeInTheDocument()
+      expect(within(screen.getByRole('group', { name: text.otherBrandVendors })).getByRole('option', { name: 'Skoda Parts Direct' })).toBeInTheDocument()
       fireEvent.click(await screen.findByRole('option', { name: 'Bosch Dienst' }))
       fireEvent.click(screen.getByRole('button', { name: text.order }))
       expect(mutate).toHaveBeenCalledWith(
@@ -195,13 +195,43 @@ describe('PartsShortageQueue', () => {
       )
     })
 
-    it('offers only vendors that carry every selected part', async () => {
+    it('lists vendors that carry every selected part first, the others as other brands (AUT-4351)', async () => {
       mockVendorList(boschVendor, allVendor, all2)
       setShortages({ data: [skodaBosch, skodaVw] })
       renderPage()
       fireEvent.click(screen.getByRole('combobox'))
       expect(await screen.findByRole('option', { name: 'Alle Marken' })).toBeInTheDocument()
-      expect(screen.queryByRole('option', { name: 'Bosch Dienst' })).not.toBeInTheDocument()
+      expect(within(screen.getByRole('group', { name: text.otherBrandVendors })).getByRole('option', { name: 'Bosch Dienst' })).toBeInTheDocument()
+      expect(screen.getAllByRole('option')[0]).toHaveTextContent('Alle Marken')
+    })
+
+    it('preselects the only vendor when it has no brands, without any hint (AUT-4351)', () => {
+      mockVendorList({ id: 'v-new', name: 'Neu importiert', supportedBrands: [] })
+      setShortages({ data: [skodaBosch, skodaVw] })
+      renderPage()
+      expect(screen.getByRole('combobox', { name: deFinance.columns.vendor })).toHaveTextContent('Neu importiert')
+      expect(screen.queryByTestId('no-vendor-hint')).not.toBeInTheDocument()
+    })
+
+    it('warns for a vendor of another brand and orders after the confirmation (AUT-4351)', async () => {
+      mockVendorList(skodaVendor, boschVendor, bosch2)
+      setShortages({ data: [skodaBosch] })
+      const refusal = Object.assign(new Error('refused'), {
+        status: 400,
+        data: { code: 'VENDOR_BRAND_NOT_SUPPORTED', vendorName: 'Skoda Parts Direct', brandName: 'Bosch', itemNo: 'BP-1020-BOS' },
+      })
+      mutate.mockImplementation((input: { confirmOtherBrands?: boolean }, options: { onError: (error: Error) => void }) => {
+        if (!input.confirmOtherBrands) options.onError(refusal)
+      })
+      renderPage()
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Skoda Parts Direct' }))
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      const dialog = screen.getByRole('alertdialog')
+      expect(dialog).toHaveTextContent(deFinance.otherBrand.title)
+      expect(dialog).toHaveTextContent(/Skoda Parts Direct.*Bosch.*BP-1020-BOS/)
+      fireEvent.click(within(dialog).getByRole('button', { name: deFinance.otherBrand.confirm }))
+      expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ vendorId: 'v-skoda', confirmOtherBrands: true }), expect.any(Object))
     })
 
     it('names the parts no vendor carries, and offers a vendor again once the selection is split', () => {
@@ -210,7 +240,7 @@ describe('PartsShortageQueue', () => {
       renderPage()
       expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent('SP-1029-VOL (Volkswagen)')
       expect(screen.getByTestId('no-vendor-hint')).not.toHaveTextContent('BP-1020-BOS')
-      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.noFit)
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.vendor)
       fireEvent.click(screen.getByRole('checkbox', { name: /SP-1029-VOL/ }))
       expect(screen.queryByTestId('no-vendor-hint')).not.toBeInTheDocument()
       expect(screen.getByRole('combobox')).toBeInTheDocument()

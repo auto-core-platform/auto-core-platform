@@ -67,9 +67,12 @@ export function parseUnitCost(raw: string): number | null {
   return value === null || value > MAX_UNIT_COST ? null : value
 }
 
-/** AUT-2757: the backend checks the brand of the article, not of the vehicle; an article without a brand fits every vendor. */
+/**
+ * AUT-2757: the backend checks the brand of the article, not of the vehicle; an article without a brand fits every vendor.
+ * AUT-4351: a vendor without assigned brands carries every brand.
+ */
 export function carriesAllBrands(vendorBrandIds: number[], requiredBrandIds: number[]) {
-  return requiredBrandIds.every((id) => vendorBrandIds.includes(id))
+  return vendorBrandIds.length === 0 || requiredBrandIds.every((id) => vendorBrandIds.includes(id))
 }
 
 export function articleBrandIds(shortages: PartsShortage[]): number[] {
@@ -112,7 +115,7 @@ export type VendorShortageGroup = {
   shortages: PartsShortage[]
 }
 
-const fits = (vendor: VendorChoice, shortage: PartsShortage) => shortage.catalogItemBrandId == null || vendor.brandIds.includes(shortage.catalogItemBrandId)
+const fits = (vendor: VendorChoice, shortage: PartsShortage) => carriesAllBrands(vendor.brandIds, shortage.catalogItemBrandId == null ? [] : [shortage.catalogItemBrandId])
 
 type Proposals = { byLine: Map<string, string>; lineCounts: Map<string, number> }
 
@@ -140,6 +143,14 @@ function assignByBrand(proposals: Proposals, lines: PartsShortage[], vendors: Ve
   }
 }
 
+/** A branded line left over (only unrestricted vendors fit) is proposed when exactly one vendor can supply it. */
+function assignOnlyFit(proposals: Proposals, lines: PartsShortage[], vendors: VendorChoice[]) {
+  for (const shortage of lines) {
+    const fitting = vendors.filter((vendor) => fits(vendor, shortage))
+    if (fitting.length === 1) assign(proposals, [shortage], fitting[0]!)
+  }
+}
+
 /** A part without a brand joins the vendor with most lines; it is never given to one of several vendors at random. */
 function assignUnbranded(proposals: Proposals, lines: PartsShortage[], vendors: VendorChoice[]) {
   const main = [...vendors].sort((a, b) => assignedCount(proposals, b) - assignedCount(proposals, a))[0]
@@ -160,7 +171,10 @@ export function suggestVendors(shortages: PartsShortage[], vendors: VendorChoice
     if (known) assign(proposals, [shortage], known)
     else open.push(shortage)
   }
-  assignByBrand(proposals, open.filter((shortage) => shortage.catalogItemBrandId != null), active)
+  const branded = open.filter((shortage) => shortage.catalogItemBrandId != null)
+  // By assigned brands only: a vendor without brands is never picked among several at random.
+  assignByBrand(proposals, branded, active.filter((vendor) => vendor.brandIds.length > 0))
+  assignOnlyFit(proposals, branded.filter((shortage) => !proposals.byLine.has(shortage.workshopTaskLineItemId)), active)
   assignUnbranded(proposals, open.filter((shortage) => shortage.catalogItemBrandId == null), active)
   return proposals.byLine
 }

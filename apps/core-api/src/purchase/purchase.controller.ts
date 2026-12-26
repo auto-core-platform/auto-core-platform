@@ -78,6 +78,7 @@ export class PurchaseController {
     return this.purchaseService.createPurchaseOrder(
       createPurchaseOrderDto.vendorId,
       createPurchaseOrderDto.items,
+      createPurchaseOrderDto.confirmOtherBrands,
     );
   }
 
@@ -339,7 +340,11 @@ export class PurchaseController {
     @Param('id') orderId: string,
     @Body() dto: AddPurchaseOrderItemsDto,
   ) {
-    return this.purchaseService.addItemsToPurchaseOrder(orderId, dto.items);
+    return this.purchaseService.addItemsToPurchaseOrder(
+      orderId,
+      dto.items,
+      dto.confirmOtherBrands,
+    );
   }
 
   @Patch(':id/items/:itemId')

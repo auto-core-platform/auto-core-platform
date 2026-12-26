@@ -161,7 +161,7 @@ Customer, vehicle, and tenant master data.
 | `list_sites` | AUTO | The tenant sites. |
 | `get_legal_entity` | AUTO | Seller identity as printed on invoices. |
 
-Duplicate handling: search first. `DUPLICATE_CUSTOMER` (same e-mail or UID) and `DUPLICATE_VEHICLE` (same VIN) refuse the create; then propose an update for the record the error points to. Phone, name with postcode, plate, and owner with make, model, and first registration come back as warnings and candidates (`customer_id`, `match_reasons`, `duplicate_candidates`): check them, and ask the user when unsure. Never retry a refused create with changed data to get past the check. Consent and stock, sales, listing, valuation, and inspection fields are not writable.
+Duplicate handling: search first. `DUPLICATE_CUSTOMER` (same UID) and `DUPLICATE_VEHICLE` (same VIN) refuse the create; then propose an update for the record the error points to. E-mail, phone, name with postcode, plate, and owner with make, model, and first registration come back as warnings and candidates (`customer_id`, `match_reasons`, `duplicate_candidates`): check them, and ask the user when unsure. Never retry a refused create with changed data to get past the check. Consent and stock, sales, listing, valuation, and inspection fields are not writable.
 
 ### Identität und Audit
 
@@ -246,8 +246,8 @@ Read tools are tenant- or active-site-scoped by the server. Their tier is `AUTO`
 | `generate_weekly_report_pdf` | Render the internal weekly report PDF for one ISO week (Monday–Sunday in the site timezone) and return a short-lived read link; never archives the PDF or sends anything | Write | Off by default; AUTO when enabled |
 | `request_workshop_media_upload` | Reserve a short-lived direct upload slot for workshop task photos (jpeg, png, heic, or webp); returns `media_id` and presigned POST fields only | Write | Off by default; AUTO when enabled |
 | `propose_mechanic_finding` | Propose an additional mechanic finding with photos for internal advisor review; never sends customer messages | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
-| `propose_customer_create` | Propose a new customer master-data record for human approval; checks the tenant for a duplicate e-mail, phone, UID, or name and postcode first, and refuses an exact e-mail or UID hit with `DUPLICATE_CUSTOMER` | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
-| `propose_customer_update` | Propose a change to the master data of an existing customer for human approval; stores only the changed fields and re-checks customer, e-mail uniqueness, and the proposed values on apply | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
+| `propose_customer_create` | Propose a new customer master-data record for human approval; checks the tenant for a duplicate e-mail, phone, UID, or name and postcode first, and refuses an exact UID hit with `DUPLICATE_CUSTOMER` (a shared e-mail only returns candidates) | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
+| `propose_customer_update` | Propose a change to the master data of an existing customer for human approval; stores only the changed fields and re-checks customer, UID uniqueness, and the proposed values on apply (a shared e-mail is allowed) | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
 | `propose_vehicle_create` | Propose a new vehicle master-data record for human approval; validates VIN/plate and checks for duplicate VIN (`DUPLICATE_VEHICLE`), normalized plate, or owner make/model/first registration | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
 | `propose_vehicle_notice_create` | Propose a vehicle notice of type `REMARK` or `WARNING` (title, optional body) for human approval; the approving user creates it and needs the OWNER, ADMIN, or SALES role | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
 | `propose_vehicle_update` | Propose a change to the master data of an existing vehicle for human approval; requires `reason` for mileage decrease and re-validates VIN uniqueness and unchanged state on apply | Write | Off by default; PROPOSE when enabled (clamped from AUTO) |
@@ -435,7 +435,7 @@ Policy refusals return an MCP tool error with the code `not_permitted`, and a fr
 | `NotFoundException`    | The requested record or related entity was not found in the authorized scope. Report that result; do not guess an ID.           |
 | `ConflictException`    | The record changed or conflicts with the request. Reload current data before asking whether to retry.                           |
 | `NOT_A_CATALOG_LINE`   | `reserve_part` on a workshop PART line with no catalog item (free text). Nothing was reserved. Choose a catalog-backed part line; do not retry this line. |
-| `DUPLICATE_CUSTOMER`    | `propose_customer_create` found a customer with the same e-mail or UID in the tenant. Nothing was proposed. Propose `propose_customer_update` for that customer instead. |
+| `DUPLICATE_CUSTOMER`    | `propose_customer_create` found a customer with the same UID in the tenant. Nothing was proposed. Propose `propose_customer_update` for that customer instead. |
 | `DUPLICATE_VEHICLE`     | `propose_vehicle_create` or `propose_vehicle_update` found a vehicle with the same VIN in the tenant. Nothing was proposed or applied. Propose `propose_vehicle_update` for that vehicle instead. |
 
 For pending action persistence, `needs_approval` responses, and apply semantics, see [implementation details](../../../../docs/internal/02-Feature-Specs/Platform/pending-actions.md).
@@ -463,11 +463,11 @@ Preview ids are provisional. A preview rolls back, so the row it creates is not 
 
 `propose_customer_create` and `propose_customer_update` write customer master data only. Both need an `idempotency_key`; a second proposal with the same key is refused while the first one is still pending.
 
-Before a proposal is stored, the tenant is searched for the same customer: e-mail (case-insensitive), phone (national digits, so the country code and the trunk prefix do not matter), UID (upper case, no spaces), and name with postcode (case- and umlaut-insensitive). A candidate list with `customer_id`, `match_reasons`, and `display_name_initials` comes back with the result. An exact e-mail or UID hit refuses the create with `DUPLICATE_CUSTOMER`; propose an update for that customer instead.
+Before a proposal is stored, the tenant is searched for the same customer: e-mail (case-insensitive), phone (national digits, so the country code and the trunk prefix do not matter), UID (upper case, no spaces), and name with postcode (case- and umlaut-insensitive). A candidate list with `customer_id`, `match_reasons`, and `display_name_initials` comes back with the result. An exact UID hit refuses the create with `DUPLICATE_CUSTOMER`; propose an update for that customer instead. An e-mail hit does not block, because several customers may share an address: check the candidates.
 
 Consent is not writable. Both schemas are closed, so a consent field such as `contact_email_ok` or any consent record is rejected as an unrecognized key, and consent stays a human-only action.
 
-The result, the action log, and the trace show masked values only (e-mail as `m***@example.at`, phone with its last three digits, address as `***`). The proposal itself stores only the submitted fields, and an update stores only the changed fields plus the customer id, so the approver sees exactly what was asked for. On apply, the server re-checks that the customer still exists, that the e-mail is still free, and that the customer still holds the values the proposal was based on; a stale proposal fails with `ConflictException` and nothing is written.
+The result, the action log, and the trace show masked values only (e-mail as `m***@example.at`, phone with its last three digits, address as `***`). The proposal itself stores only the submitted fields, and an update stores only the changed fields plus the customer id, so the approver sees exactly what was asked for. On apply, the server re-checks that the customer still exists, that a changed UID is still free (a shared e-mail is allowed), and that the customer still holds the values the proposal was based on; a stale proposal fails with `ConflictException` and nothing is written.
 
 ## Trace IDs
 

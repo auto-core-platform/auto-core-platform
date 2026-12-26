@@ -98,7 +98,7 @@ async function mockVendors(page: Page, vendors: ReturnType<typeof createMockVend
     const params = new URL(route.request().url()).searchParams
     const required = params.get('requiredBrandIds')?.split(',').map(Number) ?? []
     const rows = vendors
-      .filter((entry) => required.every((id) => (entry.supportedBrands ?? []).some((brand) => brand.id === id)))
+      .filter((entry) => !entry.supportedBrands?.length || required.every((id) => entry.supportedBrands!.some((brand) => brand.id === id)))
       .filter((entry) => entry.name.toLowerCase().includes((params.get('search') ?? '').toLowerCase()))
     const pageSize = Number(params.get('pageSize') ?? rows.length)
     return route.fulfill(json({ data: rows.slice(0, pageSize), meta: { total: rows.length, page: 1, pageSize, pageCount: 1 } }))
@@ -412,7 +412,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     // Only one vendor carries the part, so it is preselected.
     await expect(dialog.getByRole('combobox', { name: 'Lieferant' })).toContainText('Teile Nord')
     await expect(dialog.getByText('2 Stk.')).toBeVisible()
-    await expect(dialog.getByRole('textbox', { name: 'EK je Einheit: Wischerblatt' })).toHaveValue('8,50')
+    await expect(dialog.getByRole('textbox', { name: 'EK netto je Einheit: Wischerblatt' })).toHaveValue('8,50')
     await expectNoPageScroll(page)
     await testInfo.attach('counter-order-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -589,7 +589,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.goto(MAKE_VIEW)
 
     await page.getByRole('combobox', { name: DE_FINANCE.columns.vendor }).click()
-    await expect(page.getByRole('option', { name: 'Skoda Parts Direct' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: text.otherBrandVendors }).getByRole('option', { name: 'Skoda Parts Direct' })).toBeVisible()
     await expect(page.getByRole('option', { name: 'Bosch Dienst' })).toBeVisible()
     await testInfo.attach('shortages-skoda-bosch-vendor-offered-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('option', { name: 'Bosch Dienst' }).click()
@@ -604,6 +604,38 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     expect(errors).toEqual([])
   })
 
+  test('WHEN the chosen vendor lacks the brand THEN a warning is confirmed before ordering (de-375, AUT-4351)', async ({ page }, testInfo) => {
+    const posts: unknown[] = []
+    await mockSkoda(page, [skodaBosch])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/order'), async (route) => {
+      const body = route.request().postDataJSON() as { confirmOtherBrands?: boolean }
+      posts.push(body)
+      await route.fulfill(
+        body.confirmOtherBrands
+          ? json(orderedPo, 201)
+          : json({ statusCode: 400, code: 'VENDOR_BRAND_NOT_SUPPORTED', message: 'x', vendorName: 'Skoda Parts Direct', brandName: 'Bosch', itemNo: 'BP-1020-BOS' }, 400),
+      )
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+    await page.setViewportSize(PHONE)
+    await page.goto(MAKE_VIEW)
+    await page.getByRole('combobox', { name: DE_FINANCE.columns.vendor }).click()
+    await page.getByRole('option', { name: 'Skoda Parts Direct' }).click()
+    await page.getByRole('button', { name: text.order }).click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('Skoda Parts Direct')
+    await expect(dialog).toContainText('BP-1020-BOS')
+    await expectNoPageScroll(page)
+    await testInfo.attach('purchase-other-brand-warning-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: DE_FINANCE.otherBrand.confirm }).click()
+    await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+    expect(posts.at(-1)).toMatchObject({ vendorId: 'vendor-skoda', confirmOtherBrands: true })
+  })
+
   for (const { width, size } of [{ width: 375, size: PHONE }, { width: 1280, size: DESKTOP }]) {
     test(`WHEN no vendor carries all parts THEN the page names the part and splitting the selection offers a vendor (de-${width}, AUT-2757)`, async ({ page }, testInfo) => {
       await mockSkoda(page, [skodaBosch, { ...skodaVw, brandHasVendor: false }])
@@ -612,7 +644,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       const hint = page.getByTestId('no-vendor-hint')
       await expect(hint).toContainText('SP-1029-VOL (Volkswagen)')
       await expect(hint).not.toContainText('BP-1020-BOS')
-      await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.noFit)
+      await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.vendor)
       await expectNoPageScroll(page)
       await testInfo.attach(`shortages-no-vendor-for-parts-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 

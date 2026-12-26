@@ -166,12 +166,12 @@ export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
     { key: 'ean', label_de: 'EAN', required: false },
     { key: 'description', label_de: 'Beschreibung', required: true },
     { key: 'brand', label_de: 'Marke', required: false },
-    { key: 'cost_price', label_de: 'Einkaufspreis', required: true },
+    { key: 'cost_price', label_de: 'Einkaufspreis netto', required: true },
     { key: 'rrp', label_de: 'UVP', required: false },
     { key: 'unit', label_de: 'Einheit', required: false },
   ],
   csv_header:
-    'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit',
+    'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis netto;UVP;Einheit',
   example_row: 'BR-4711;;Bremsbelagsatz vorne;Bosch;12,50;29,90;Stk',
 };
 
@@ -339,6 +339,7 @@ const LEGACY_DOCUMENT_FIELDS: ImportTemplateDefinition['fields'] = [
   { key: 'origin', label_de: 'origin', required: false },
   { key: 'doc_no', label_de: 'doc_no', required: false },
   { key: 'doc_date', label_de: 'doc_date', required: false },
+  { key: 'due_date', label_de: 'due_date', required: false },
   { key: 'order_no', label_de: 'order_no', required: false },
   { key: 'legal_entity_code', label_de: 'legal_entity_code', required: false },
   { key: 'site_code', label_de: 'site_code', required: false },
@@ -371,7 +372,7 @@ const LEGACY_DOCUMENT_FIELDS: ImportTemplateDefinition['fields'] = [
 ];
 
 const LEGACY_DOCUMENT_CSV_HEADER =
-  'external_id;doc_type;origin;doc_no;doc_date;order_no;legal_entity_code;site_code;customer_external_id;bill_to_customer_external_id;vehicle_external_id;vin_snapshot;mileage;currency;net_total;vat_total;gross_total;vat_breakdown;detail_level;summary_text;pdf_asset_name;legal_hold';
+  'external_id;doc_type;origin;doc_no;doc_date;due_date;order_no;legal_entity_code;site_code;customer_external_id;bill_to_customer_external_id;vehicle_external_id;vin_snapshot;mileage;currency;net_total;vat_total;gross_total;vat_breakdown;detail_level;summary_text;pdf_asset_name;legal_hold';
 
 export const LEGACY_INVOICE_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.LEGACY_INVOICE,
@@ -404,9 +405,9 @@ export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
 export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.VENDOR,
   fields: [
-    { key: 'external_id', label_de: 'Lieferanten-Nr', required: true },
+    { key: 'external_id', label_de: 'Lieferanten-Nr', required: false },
     { key: 'name', label_de: 'Name', required: true },
-    { key: 'account_number', label_de: 'Kontonummer', required: true },
+    { key: 'account_number', label_de: 'Kontonummer', required: false },
     { key: 'email', label_de: 'E-Mail', required: false },
     { key: 'address_street', label_de: 'Straße', required: false },
     { key: 'address_zip', label_de: 'PLZ', required: false },
@@ -417,11 +418,43 @@ export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
       label_de: 'Unterstützte Marken',
       required: false,
     },
+    { key: 'phone', label_de: 'Telefon', required: false },
+    { key: 'contact_name', label_de: 'Ansprechpartner', required: false },
+    {
+      key: 'contact_role',
+      label_de: 'Ansprechpartner Funktion',
+      required: false,
+    },
+    {
+      key: 'contact_phone',
+      label_de: 'Ansprechpartner Telefon',
+      required: false,
+    },
+    {
+      key: 'contact_email',
+      label_de: 'Ansprechpartner E-Mail',
+      required: false,
+    },
+    { key: 'vat_id', label_de: 'UID', required: false },
+    { key: 'iban', label_de: 'IBAN', required: false },
+    { key: 'bic', label_de: 'BIC', required: false },
+    {
+      key: 'own_customer_number',
+      label_de: 'Unsere Kundennummer',
+      required: false,
+    },
+    {
+      key: 'payment_term_days',
+      label_de: 'Zahlungsziel Tage',
+      required: false,
+    },
+    { key: 'skonto_days', label_de: 'Skonto Tage', required: false },
+    { key: 'skonto_percent', label_de: 'Skonto Prozent', required: false },
   ],
   csv_header:
-    'Lieferanten-Nr;Name;Kontonummer;E-Mail;Straße;PLZ;Ort;Land;Unterstützte Marken',
+    'Lieferanten-Nr;Name;Kontonummer;E-Mail;Straße;PLZ;Ort;Land;Unterstützte Marken;Telefon;Ansprechpartner;Ansprechpartner Funktion;Ansprechpartner Telefon;Ansprechpartner E-Mail;UID;IBAN;BIC;Unsere Kundennummer;Zahlungsziel Tage;Skonto Tage;Skonto Prozent',
   example_row:
-    'L-100;Muster Teilehandel GmbH;70001;office@example.com;Industriestraße 5;4020;Linz;Österreich;VW, Audi',
+    'L-100;Muster Teilehandel GmbH;70001;office@example.com;Industriestraße 5;4020;Linz;Österreich;VW, Audi;0732 123456;Maria Muster;Verkauf;0732 123457;maria.muster@example.com;ATU12345678;AT61 1904 3002 3457 3201;BKAUATWW;4711;30;14;2,5',
 };
 
 export const PART_TEMPLATE: ImportTemplateDefinition = {
@@ -431,8 +464,8 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
     { key: 'sku', label_de: 'Artikelnummer', required: true },
     { key: 'name', label_de: 'Bezeichnung', required: true },
     { key: 'unit', label_de: 'Einheit', required: true },
-    { key: 'cost_price', label_de: 'Einkaufspreis', required: false },
-    { key: 'retail_price', label_de: 'Verkaufspreis', required: true },
+    { key: 'cost_price', label_de: 'Einkaufspreis netto', required: false },
+    { key: 'retail_price', label_de: 'Verkaufspreis netto', required: true },
     { key: 'ean', label_de: 'EAN', required: false },
     { key: 'make', label_de: 'Marke', required: false },
     {
@@ -463,7 +496,7 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
     { key: 'is_core_part', label_de: 'Pfandteil', required: false },
   ],
   csv_header:
-    'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis;Verkaufspreis;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
+    'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis netto;Verkaufspreis netto;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
   example_row: 'T-100;MU-100;Ölfilter;Stk;6,50;12,90;;;;;;;;Nein',
 };
 

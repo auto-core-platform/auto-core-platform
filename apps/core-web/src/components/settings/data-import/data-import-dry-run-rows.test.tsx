@@ -110,6 +110,32 @@ describe('DataImportDryRunRows shared email (AUT-3476)', () => {
   })
 })
 
+describe('DataImportDryRunRows customer on a shared address (AUT-4311)', () => {
+  const warned = (normalized: Record<string, unknown>) =>
+    ({
+      ...row(1, normalized),
+      warnings: [{ code: 'CUSTOMER_EMAIL_IN_USE', field: 'email' }],
+    }) as unknown as ImportJobRow
+
+  it.each([
+    ['de', deErrorsBundle],
+    ['en', enErrors],
+  ] as const)('WHEN the row names no other holder THEN the cell shows the warning in %s', async (language, bundle) => {
+    await changeUiLanguage(language)
+    renderRows('CUSTOMER', [warned({})])
+
+    expect(screen.getByRole('table').textContent).toContain(bundle.codes.CUSTOMER_EMAIL_IN_USE)
+    await changeUiLanguage('de')
+  })
+
+  it('WHEN the row names the holder THEN the hint replaces the warning', () => {
+    renderRows('CUSTOMER', [warned({ email_match: { name: 'Anna Mayr', selectable: false } })])
+
+    expect(screen.getByTestId('dry-run-email-match-1')).toBeInTheDocument()
+    expect(screen.getByRole('table').textContent).not.toContain(deErrorsBundle.codes.CUSTOMER_EMAIL_IN_USE)
+  })
+})
+
 describe('DataImportDryRunRows supplier e-mail (AUT-3705)', () => {
   const match = {
     email_match: { name: 'Teile Müller GmbH', account_number: '70001', selectable: true },
@@ -182,6 +208,20 @@ describe('DataImportDryRunRows amounts above the limit', () => {
     expect(text).toContain(`(${enums.importAmountField.original_amount})`)
     await changeUiLanguage('de')
   })
+
+  it.each([
+    ['de', deErrorsBundle, deEnumsBundle],
+    ['en', enErrors, enEnums],
+  ])('names the sign and the field of a negative legacy total in %s', async (locale, errors, enums) => {
+    await changeUiLanguage(locale as 'de' | 'en')
+    const issue = { code: 'IMPORT_LEGACY_NEGATIVE_TOTAL', field: 'net_total' }
+    renderRows('CUSTOMER', [{ ...row(1, null), warnings: [issue] } as unknown as ImportJobRow])
+    const text = screen.getByRole('table').textContent
+    expect(text).toContain(errors.codes.IMPORT_LEGACY_NEGATIVE_TOTAL)
+    expect(text).toContain(`(${enums.importAmountField.net_total})`)
+    expect(text).not.toContain('importField')
+    await changeUiLanguage('de')
+  })
 })
 
 describe('DataImportDryRunRows supplier offer (AUT-4367)', () => {
@@ -217,5 +257,31 @@ describe('DataImportDryRunRows opening of another date (AUT-4482)', () => {
     const text = screen.getByRole('table').textContent
     expect(text).toContain(expected)
     await i18n.changeLanguage('de')
+  })
+})
+
+describe('DataImportDryRunRows supplier look-alikes (AUT-3718)', () => {
+  const warned = {
+    ...row(1, null),
+    warnings: [
+      { code: 'IMPORT_VENDOR_SAME_NAME', field: 'name', params: { name: 'Teile Müller' } },
+      { code: 'IMPORT_VENDOR_SAME_IBAN', field: 'iban', params: { name: 'Teile Müller' } },
+      { code: 'IMPORT_VENDOR_BANK_NOT_CHANGED', field: 'iban' },
+    ],
+  } as unknown as ImportJobRow
+
+  it.each([
+    ['de', deErrorsBundle],
+    ['en', enErrors],
+  ] as const)('names the other supplier in %s', async (language, bundle) => {
+    await changeUiLanguage(language)
+    renderRows('VENDOR', [warned])
+
+    const text = screen.getByRole('table').textContent
+    for (const code of ['IMPORT_VENDOR_SAME_NAME', 'IMPORT_VENDOR_SAME_IBAN'] as const) {
+      expect(text).toContain(bundle.codes[code].replace('{{name}}', 'Teile Müller'))
+    }
+    expect(text).toContain(bundle.codes.IMPORT_VENDOR_BANK_NOT_CHANGED)
+    await changeUiLanguage('de')
   })
 })

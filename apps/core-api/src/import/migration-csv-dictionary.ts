@@ -6,8 +6,8 @@ export type MigrationCsvColumnSpec = {
   name: string;
   requiredValue: boolean;
   enumValues?: readonly string[];
-  /** The header itself may be left out; only for columns added after a version shipped. */
-  optionalHeader?: boolean;
+  /** The file may leave this column out altogether (added after CSV 1.1 was published). */
+  omittable?: boolean;
 };
 
 export type MigrationCsvFileSpec = {
@@ -31,12 +31,6 @@ const enumCol = (
 const col = (name: string, requiredValue: boolean) => ({
   name,
   requiredValue,
-});
-
-const laterCol = (name: string) => ({
-  name,
-  requiredValue: false,
-  optionalHeader: true,
 });
 
 export const MIGRATION_CSV_V10_RESERVED_FILES: readonly MigrationCsvFileName[] =
@@ -197,7 +191,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('internal_cost', false),
       col('category_name', false),
       col('is_active', false),
-      laterCol('fixed_price_net'),
+      { ...col('fixed_price_net', false), omittable: true },
     ],
   },
   'labor_standard_times.csv': {
@@ -439,6 +433,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       enumCol('origin', true, ['SOURCE', 'PRIOR_SYSTEM']),
       col('doc_no', true),
       col('doc_date', true),
+      { ...col('due_date', false), omittable: true },
       col('order_no', false),
       col('legal_entity_code', true),
       col('site_code', false),
@@ -524,12 +519,12 @@ export function expectedHeadersForFile(
   );
 }
 
-/** The columns a file with these headers must have: optional headers count only when present. */
-export function headersRequiredOf(
+/** The columns a file with these headers is checked against: all but the omittable ones it leaves out. */
+export function columnsForHeaders(
   fileName: MigrationCsvFileName,
   headers: readonly string[],
-): string[] {
-  return MIGRATION_CSV_FILE_SPECS[fileName].columns
-    .filter((column) => !column.optionalHeader || headers.includes(column.name))
-    .map((column) => column.name);
+): readonly MigrationCsvColumnSpec[] {
+  return MIGRATION_CSV_FILE_SPECS[fileName].columns.filter(
+    (column) => !column.omittable || headers.includes(column.name),
+  );
 }

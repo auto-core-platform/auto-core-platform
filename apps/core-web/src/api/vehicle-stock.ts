@@ -455,6 +455,8 @@ export type VehicleSaleTradeInPurchase = {
   plate: string | null
   color: string | null
   purchase_price: string | number
+  /** AUT-4240: set only when an AT trade-in is worth less than the allowance. */
+  trade_in_actual_value?: string | number | null
 }
 
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
@@ -516,6 +518,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  /** AUT-4240: AT margin draft, the trade-in asks for its actual value. */
+  trade_in_actual_value_applies?: boolean
   /** AUT-4601: how the trade-in value splits between bank and buyer; null without a loan. */
   trade_in_loan?: components['schemas']['VehicleLoanSplitDto'] | null
   /** AUT-4601: the bank has not sent the papers of the sold car yet. */
@@ -1178,6 +1182,32 @@ export function useFinalizeVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
     },
+  })
+}
+
+export type CorrectVehicleSaleWarranty = components['schemas']['CorrectGewaehrleistungSnapshotDto']
+
+/** Records the handover or corrects the warranty facts of an invoiced sale; the server audits the reason. */
+export function useCorrectVehicleSaleWarranty() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'gewaehrleistung-correction'],
+    mutationFn: async ({ id, data }: { id: string; data: CorrectVehicleSaleWarranty }) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/gewaehrleistung-correction`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!response.ok) await parseError(response, 'Failed to correct warranty data')
+      return response.json() as Promise<VehicleSale>
+    },
+    // Awaited, so the page that remounts afterwards reads the refetched sale.
+    onSuccess: () =>
+      Promise.all(
+        [vehicleStockKeys.all, vehicleKeys.all, vehicleGewaehrleistungKeys.all].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   })
 }
 

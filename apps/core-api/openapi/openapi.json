@@ -8576,6 +8576,24 @@
         "operationId": "CustomerController_duplicateCheck",
         "parameters": [
           {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "description": "E-mail, case is ignored",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "required": false,
+            "in": "query",
+            "description": "Customer to leave out (the edited one)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "phone",
             "required": false,
             "in": "query",
@@ -8606,7 +8624,7 @@
             }
           }
         },
-        "summary": "Existing customers with the same phone number (any spelling) or UID",
+        "summary": "Existing customers with the same phone number (any spelling), UID or e-mail",
         "tags": [
           "Customer"
         ]
@@ -15638,6 +15656,50 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/payer-proposal": {
+      "get": {
+        "operationId": "WorkshopController_payerProposal",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayerProposalResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Vehicle or customer was not found"
+          }
+        },
+        "summary": "Payer a new order for this vehicle and customer would get",
         "tags": [
           "Workshop"
         ]
@@ -31575,6 +31637,47 @@
           }
         },
         "summary": "Add a vehicle party",
+        "tags": [
+          "VehicleParty"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/parties/payer": {
+      "put": {
+        "operationId": "VehiclePartyController_setPayer",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehiclePayerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePartyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set the payer of the vehicle for all future orders",
         "tags": [
           "VehicleParty"
         ]
@@ -49212,6 +49315,10 @@
             "items": {
               "$ref": "#/components/schemas/DirectReceiptLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -49291,6 +49398,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -50259,6 +50370,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53331,6 +53446,10 @@
             "items": {
               "$ref": "#/components/schemas/OrderRequisitionShortageItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53369,6 +53488,10 @@
             "items": {
               "$ref": "#/components/schemas/RequisitionPurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -59400,6 +59523,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "email",
                 "phone",
                 "vat_id"
               ]
@@ -67362,6 +67486,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
+          },
           "description": {
             "type": "string",
             "description": "Line description; trimmed, must not be blank."
@@ -67460,6 +67588,10 @@
             "type": "string",
             "nullable": true
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours."
+          },
           "catalog_item": {
             "nullable": true,
             "type": "object",
@@ -67532,6 +67664,7 @@
         },
         "required": [
           "id",
+          "is_labor",
           "description",
           "quantity",
           "unit_price",
@@ -67715,6 +67848,10 @@
           "catalog_item_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
           },
           "description": {
             "type": "string",
@@ -67941,6 +68078,10 @@
             "items": {
               "$ref": "#/components/schemas/CounterOrderLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -71748,7 +71889,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to."
+            "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
           },
           "vehicleId": {
             "type": "string",
@@ -72031,6 +72172,22 @@
             ]
           },
           "block_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
             "type": "string",
             "nullable": true
           }
@@ -72750,6 +72907,16 @@
             "type": "string",
             "nullable": true
           },
+          "bill_to_source": {
+            "type": "string",
+            "enum": [
+              "EXPLICIT",
+              "VEHICLE",
+              "CUSTOMER_DEFAULT",
+              "CUSTOMER"
+            ],
+            "description": "Only in the answer to a create: where the payer came from. Absent when a taken-over appointment keeps its payer."
+          },
           "vehicle_id": {
             "type": "string"
           },
@@ -73046,6 +73213,145 @@
           "tasks",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "PayerProposalVehiclePayerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "missing_fields": {
+            "type": "array",
+            "description": "What a company payer lacks for a company invoice.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "address",
+                "vat_id"
+              ]
+            }
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "BILL_TO",
+              "LEASING"
+            ]
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "missing_fields",
+          "role"
+        ]
+      },
+      "PayerProposalCustomerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "missing_fields": {
+            "type": "array",
+            "description": "What a company payer lacks for a company invoice.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "address",
+                "vat_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "missing_fields"
+        ]
+      },
+      "PayerProposalExpiredDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "BILL_TO",
+              "LEASING"
+            ]
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "valid_to",
+          "name"
+        ]
+      },
+      "PayerProposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "proposed_customer_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Payer a new order gets; null: the customer pays."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "EXPLICIT",
+              "VEHICLE",
+              "CUSTOMER_DEFAULT",
+              "CUSTOMER"
+            ]
+          },
+          "vehicle_payer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayerProposalVehiclePayerDto"
+              }
+            ]
+          },
+          "customer_default": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayerProposalCustomerDto"
+              }
+            ]
+          },
+          "expired": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayerProposalExpiredDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "proposed_customer_id",
+          "source",
+          "vehicle_payer",
+          "customer_default",
+          "expired"
         ]
       },
       "WorkshopOrderCursorPageResponseDto": {
@@ -81999,6 +82305,10 @@
             ],
             "nullable": true
           },
+          "correctByHand": {
+            "type": "boolean",
+            "description": "Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240)"
+          },
           "bankPayment": {
             "description": "Only when the bank was paid: that payment (AUT-4601)",
             "allOf": [
@@ -82010,7 +82320,8 @@
         },
         "required": [
           "vehicleLabel",
-          "returnBlockedCode"
+          "returnBlockedCode",
+          "correctByHand"
         ]
       },
       "VehicleSaleReversalStatusDto": {
@@ -82085,6 +82396,11 @@
           "allowance": {
             "type": "number",
             "description": "Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price.",
+            "minimum": 0.01
+          },
+          "actual_value": {
+            "type": "number",
+            "description": "AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE.",
             "minimum": 0.01
           },
           "vin": {
@@ -82352,7 +82668,8 @@
             "nullable": true,
             "enum": [
               "VEHICLE_TRADE_IN_CAR_SOLD",
-              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE"
+              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE",
+              "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT"
             ]
           },
           "invoice_number": {
@@ -84033,7 +84350,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to."
+            "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
           },
           "scheduledStartAt": {
             "type": "string"
@@ -92273,6 +92590,18 @@
           "role"
         ]
       },
+      "SetVehiclePayerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "customer_id"
+        ]
+      },
       "EndVehiclePartyDto": {
         "type": "object",
         "properties": {
@@ -93504,6 +93833,11 @@
             "nullable": true,
             "format": "uuid"
           },
+          "due_date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
           "source_system": {
             "type": "string"
           },
@@ -93551,6 +93885,7 @@
           "has_pdf",
           "legal_hold",
           "bill_to_customer_id",
+          "due_date",
           "source_system",
           "payload_sha256",
           "file_sha256",
@@ -101249,6 +101584,10 @@
           "flagged_jumps": {
             "type": "number"
           },
+          "shared_email": {
+            "type": "number",
+            "description": "Customer dry run: rows whose e-mail another customer uses too; they keep it."
+          },
           "price_below_cost": {
             "type": "number"
           },
@@ -101971,9 +102310,7 @@
                 "entity_type": "VENDOR",
                 "wizard": true,
                 "required_fields": [
-                  "external_id",
-                  "name",
-                  "account_number"
+                  "name"
                 ]
               },
               {
@@ -105220,7 +105557,16 @@
           "raw_price": {
             "type": "number",
             "nullable": true,
-            "description": "Price before rounding"
+            "description": "Net price before rounding"
+          },
+          "raw_price_gross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Price including VAT before rounding"
+          },
+          "tax_rate": {
+            "type": "number",
+            "description": "VAT rate of the sample revenue group (or the default group) in percent"
           },
           "rounding": {
             "type": "string",
@@ -105235,12 +105581,18 @@
           "retail_price": {
             "type": "number",
             "nullable": true,
-            "description": "Final retail price after rounding"
+            "description": "Final net retail price"
+          },
+          "retail_price_gross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final price including VAT; rounding applies to this price"
           }
         },
         "required": [
           "matched",
-          "cost"
+          "cost",
+          "tax_rate"
         ]
       },
       "MarginRoundingStrategy": {
@@ -107790,6 +108142,16 @@
           "orderNumber": {
             "type": "string",
             "nullable": true
+          },
+          "billToSource": {
+            "type": "string",
+            "enum": [
+              "EXPLICIT",
+              "VEHICLE",
+              "CUSTOMER_DEFAULT",
+              "CUSTOMER"
+            ],
+            "description": "Payer of the newly created order: where it came from."
           }
         },
         "required": [

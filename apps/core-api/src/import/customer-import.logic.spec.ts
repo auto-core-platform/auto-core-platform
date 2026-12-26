@@ -213,7 +213,6 @@ describe('customer-import.logic', () => {
         customerById: new Map(),
         duplicateNameKeys: new Set(),
         externalIdSeenInFile: new Map(),
-        emailSeenInFile: new Map(),
         emailHoldersInFile: new Map(),
       },
       {},
@@ -241,7 +240,6 @@ describe('customer-import.logic', () => {
         customerById: new Map(),
         duplicateNameKeys: new Set(),
         externalIdSeenInFile: new Map(),
-        emailSeenInFile: new Map(),
         emailHoldersInFile: new Map(),
       },
       {},
@@ -259,7 +257,6 @@ describe('customer-import.logic', () => {
       customerById: new Map(),
       duplicateNameKeys: new Set<string>(),
       externalIdSeenInFile: new Map([['dup', 1]]),
-      emailSeenInFile: new Map(),
       emailHoldersInFile: new Map(),
     };
     const row = normalizeCustomerRow(
@@ -306,14 +303,10 @@ describe('customer-import.logic', () => {
 
     const emptyContext = () => ({
       mappingByExternalId: new Map<string, string>(),
-      customerByEmail: new Map<
-        string,
-        { id: string; record: Record<string, unknown> }
-      >(),
+      customerByEmail: new Map(),
       customerById: new Map<string, Record<string, unknown>>(),
       duplicateNameKeys: new Set<string>(),
       externalIdSeenInFile: new Map<string, number>(),
-      emailSeenInFile: new Map<string, number>(),
       emailHoldersInFile: new Map(),
     });
 
@@ -507,7 +500,6 @@ describe('customer-import.logic', () => {
       customerById: new Map(),
       duplicateNameKeys: new Set<string>(),
       externalIdSeenInFile: new Map<string, number>(),
-      emailSeenInFile: new Map<string, number>(),
       emailHoldersInFile: new Map(),
       fileExternalIds: new Set(inFile),
     });

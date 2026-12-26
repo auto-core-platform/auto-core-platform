@@ -1,5 +1,6 @@
 import {
   groupLegacyLinesByJob,
+  toLegacyDetail,
   toLegacySummary,
 } from './legacy-document.mapper.js';
 
@@ -64,5 +65,35 @@ describe('legacy document mapper', () => {
       has_pdf: false,
       legal_hold: true,
     });
+  });
+});
+
+describe('legacy document detail due date (AUT-4370)', () => {
+  const row = {
+    id: 'a',
+    doc_type: 'INVOICE' as const,
+    origin: 'SOURCE' as const,
+    doc_no: '1',
+    doc_date: new Date('2019-03-04T00:00:00.000Z'),
+    order_no: null,
+    customer_id: null,
+    vehicle_id: null,
+    vin_snapshot: null,
+    mileage: null,
+    currency: 'EUR',
+    net_total: dec('1.00'),
+    vat_total: dec('0.00'),
+    gross_total: dec('1.00'),
+    payload_json: {},
+    file_ref: null,
+    legal_hold: false,
+  };
+
+  it('returns the stored day, or null when there is none', () => {
+    const due_date = new Date('2019-03-18T00:00:00.000Z');
+    expect(toLegacyDetail({ ...row, due_date }, []).due_date).toBe(
+      '2019-03-18',
+    );
+    expect(toLegacyDetail({ ...row, due_date: null }, []).due_date).toBeNull();
   });
 });

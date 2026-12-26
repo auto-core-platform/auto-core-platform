@@ -1,6 +1,5 @@
 import {
-  MIGRATION_CSV_FILE_SPECS,
-  headersRequiredOf,
+  columnsForHeaders,
   type MigrationCsvFileName,
 } from './migration-csv-dictionary.js';
 import {
@@ -55,7 +54,8 @@ export function validateMigrationCsvFile(
     });
   }
 
-  const expectedHeaders = headersRequiredOf(fileName, parsed.headers);
+  const expectedFor = (headers: string[]) =>
+    columnsForHeaders(fileName, headers).map((column) => column.name);
   if (parsed.headers.length === 0 && entry.row_count === 0) {
     if (buffer.length > 0) {
       const headerLine = buffer.toString('utf8').split(/\r?\n/)[0] ?? '';
@@ -63,13 +63,14 @@ export function validateMigrationCsvFile(
       validateMigrationCsvHeaderOrder(
         fileName,
         headers,
-        headersRequiredOf(fileName, headers),
+        expectedFor(headers),
         issues,
       );
     }
     return;
   }
 
+  const expectedHeaders = expectedFor(parsed.headers);
   validateMigrationCsvHeaderOrder(
     fileName,
     parsed.headers,
@@ -78,7 +79,7 @@ export function validateMigrationCsvFile(
   );
 
   const specByName = new Map(
-    MIGRATION_CSV_FILE_SPECS[fileName].columns.map((column) => [
+    columnsForHeaders(fileName, parsed.headers).map((column) => [
       column.name,
       column,
     ]),

@@ -38,6 +38,8 @@ export type ImportWizardOptions = {
   invalid_vat_as_error?: boolean
   create_new_catalog_items?: boolean
   use_as_part_price?: boolean
+  /** Supplier price list: the UVP column excludes VAT. */
+  rrp_is_net?: boolean
   include_returned_history?: boolean
   accept_all_price_jumps?: boolean
   accepted_row_numbers?: number[]

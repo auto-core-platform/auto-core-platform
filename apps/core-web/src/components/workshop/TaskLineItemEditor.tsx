@@ -10,6 +10,7 @@ import type { Dispatch, KeyboardEvent, SetStateAction } from 'react'
 import { motion } from 'framer-motion'
 import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
@@ -58,6 +59,7 @@ import type {
   CatalogPartSearchItem,
   CatalogLaborSearchItem,
   WorkshopLineItemType,
+  CostBearer,
 } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
@@ -121,6 +123,8 @@ export interface TaskLineItem {
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
+  /** AUT-640: cost bearer of a saved line; null takes the task's. */
+  costBearer?: CostBearer | null
   /** AUT-4070: the standard fee behind a fee line. */
   standardFeeId?: string | null
   /** AUT-4070: added by a trigger and not changed by hand since. */
@@ -150,6 +154,8 @@ export interface TaskLineItemEditorProps {
   /** With a vehicle and customer, labor time and rate follow the fitment and price group. */
   laborContext?: LaborResolveContext
   taskId: string
+  /** AUT-4074: payer of new lines; a line with another payer is not merged into. */
+  taskCostBearer?: CostBearer
   lineItems: TaskLineItem[]
   readOnly: boolean
   onLineItemsChange: (items: TaskLineItem[], options?: { returnLocationId?: string }) => void
@@ -704,6 +710,7 @@ function serverPricedDraft(catalogItemId: string | null | undefined): Pick<Stage
 async function showStagedPartPrice(
   partId: string | null | undefined,
   context: LaborResolveContext | undefined,
+  costBearer: CostBearer | undefined,
   setDraft: Dispatch<SetStateAction<StagedLineItemDraft | null>>,
 ) {
   if (!partId) return
@@ -711,6 +718,8 @@ async function showStagedPartPrice(
     customer_id: context?.customerId ?? null,
     bill_to_customer_id: context?.billToCustomerId ?? null,
     vehicle_id: context?.vehicleId ?? null,
+    // AUT-4074: the server prices the saved line for the task's payer; the merge compares the same price.
+    cost_bearer: costBearer,
     part_ids: [partId],
   }).catch(() => [])
   if (price) setDraft((draft) => (draft?.catalogItemId === partId ? { ...draft, ...stagedPrice(price) } : draft))
@@ -751,6 +760,7 @@ export function TaskLineItemEditor({
   workshopOrderId,
   laborContext,
   taskId,
+  taskCostBearer,
   lineItems,
   readOnly,
   onLineItemsChange,
@@ -831,11 +841,14 @@ export function TaskLineItemEditor({
     }, QUANTITY_POP_DURATION_MS)
   }
 
-  function addOrMergeLineItem(next: TaskLineItem, samePriceOnly?: boolean) {
+  function addOrMergeLineItem(next: TaskLineItem) {
     if (readOnly) return
-    const { items, mergedId } = mergeLineItem(lineItems, next, { samePriceOnly })
+    const { items, mergedId, mergedQty } = mergeLineItem(lineItems, next, taskCostBearer)
     onLineItemsChange(items)
-    if (mergedId) triggerMergeFeedback(mergedId)
+    if (mergedId) {
+      triggerMergeFeedback(mergedId)
+      toast.success(tw('taskLineEditor.mergedQty', { qty: formatNumber(mergedQty) }))
+    }
 
     resetQty()
     clearQuickEntry()
@@ -876,7 +889,7 @@ export function TaskLineItemEditor({
       catalogItemId: part.catalogItemId ?? undefined,
       ...serverPricedDraft(part.catalogItemId),
     })
-    void showStagedPartPrice(part.catalogItemId, laborContext, setStagedLineItem)
+    void showStagedPartPrice(part.catalogItemId, laborContext, taskCostBearer, setStagedLineItem)
     setSearchQuery(`${part.supplierPartNumber} · ${partBrandDescription(part.brand, part.description)}`)
     setDebouncedSearchQuery('')
     resetQty()
@@ -941,7 +954,7 @@ export function TaskLineItemEditor({
       ...stagedPriceFields(stagedLineItem),
       ...standardFeeLineFields(stagedLineItem),
       ...buildLaborMetadata(stagedLineItem, safeQty, stagedLaborInternalCostRate),
-    }, stagedLineItem.isFreeText)
+    })
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {

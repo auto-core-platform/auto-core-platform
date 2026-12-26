@@ -75,5 +75,6 @@ export async function valueBlock(
     purchaseStatus: purchase?.status ?? null,
     taxBasis: purchase?.tax_basis ?? null,
     carGone: stockBlock === 'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
+    hasActualValue: Boolean(purchase?.trade_in_actual_value),
   });
 }

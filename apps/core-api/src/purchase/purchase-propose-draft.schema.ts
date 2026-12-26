@@ -28,6 +28,12 @@ export const proposePurchaseOrderInputSchema = z
     vendor_id: uuidSchema,
     requisition_id: uuidSchema,
     lines: z.array(proposePurchaseOrderLineInputSchema).min(1).max(25),
+    confirm_other_brands: z
+      .boolean()
+      .optional()
+      .describe(
+        'Set only after the user confirmed ordering parts of a brand the supplier is not assigned.',
+      ),
     command_id: uuidSchema
       .optional()
       .describe('Optional idempotency key for MCP write replay'),

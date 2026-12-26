@@ -1,7 +1,4 @@
-import {
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { LegalEntityCountry, Prisma } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import {

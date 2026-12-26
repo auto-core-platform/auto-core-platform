@@ -95,3 +95,10 @@ describe('adoptLostSave (AUT-3355)', () => {
     expect(adoptLostSave(base, [mine], mine, base)).toEqual({ base, mine })
   })
 })
+
+describe('labor lines (AUT-4369)', () => {
+  it('does not treat a free line and a labor line with the same values as the same line', () => {
+    const line = { order_item_id: 'i1', description: 'Felge', quantity: 1, unit_price: 90 }
+    expect(sameSalesOrderLines([line], [{ ...line, is_labor: true }])).toBe(false)
+  })
+})

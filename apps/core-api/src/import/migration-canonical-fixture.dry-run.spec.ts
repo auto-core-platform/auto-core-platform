@@ -30,7 +30,6 @@ function emptyCustomerContext(): CustomerMatchContext {
     customerById: new Map(),
     duplicateNameKeys: new Set(),
     externalIdSeenInFile: new Map(),
-    emailSeenInFile: new Map(),
     emailHoldersInFile: new Map(),
   };
 }
@@ -135,6 +134,7 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
       brandByName: new Map(),
       externalIdSeenInFile: new Map(),
       accountNumberSeenInFile: new Map(),
+      twins: new Map(),
     };
 
     const results = parsed.rows.map((cells, index) => {

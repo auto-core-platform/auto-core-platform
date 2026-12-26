@@ -70,6 +70,12 @@ function DocumentBody({ doc, scope }: { doc: LegacyDocumentDetail; scope: Legacy
       <dl className='grid grid-cols-2 gap-x-3 gap-y-1 text-sm'>
         <dt className='text-muted-foreground'>{t('legacyHistory.date')}</dt>
         <dd>{formatDate(doc.doc_date)}</dd>
+        {doc.due_date ? (
+          <>
+            <dt className='text-muted-foreground'>{t('legacyHistory.dueDate')}</dt>
+            <dd>{formatDate(doc.due_date)}</dd>
+          </>
+        ) : null}
         <dt className='text-muted-foreground'>{t('legacyHistory.total')}</dt>
         <dd className='tabular-nums'>{formatCurrency(signedGross(doc))}</dd>
         <dt className='text-muted-foreground'>{t('legacyHistory.retainUntil')}</dt>

@@ -49,6 +49,13 @@ describe('Legacy document import and read API (e2e)', () => {
     auditEntityTypes: ['LegacyDocument'],
   });
 
+  const dueDateDocs = createImportTestClient(suite, {
+    entityType: 'LEGACY_INVOICE',
+    sourceSystem: SOURCE,
+    headers: [...Object.keys(LEGACY_DOC_MAPPING), 'due_date'],
+    auditEntityTypes: ['LegacyDocument'],
+  });
+
   beforeEach(async () => {
     for (const t of [suite.tenant, suite.otherTenant]) {
       await createTenantAwarePrisma(
@@ -146,6 +153,67 @@ describe('Legacy document import and read API (e2e)', () => {
     ).toBe(0);
   });
 
+  it('keeps the due date of the file and calculates none (AUT-4370)', async () => {
+    // Two weeks after the fixture's own document date.
+    const due = new Date(legacyDocRecord().doc_date);
+    due.setUTCDate(due.getUTCDate() + 14);
+    const dueDay = due.toISOString().slice(0, 10);
+    const job = await dueDateDocs.dryRun([
+      legacyDocRecord({ external_id: 'H-DUE', due_date: dueDay }),
+      legacyDocRecord({ external_id: 'H-EMPTY', due_date: '' }),
+      legacyDocRecord({ external_id: 'H-BAD', due_date: '14.10.2026' }),
+    ]);
+    expect(job.totals).toMatchObject({ create: 2, error: 1 });
+    await dueDateDocs.applyJob(job.id);
+    await docs.applyJob(
+      (await docs.dryRun([legacyDocRecord({ external_id: 'H-NOCOL' })])).id,
+    );
+
+    const stored = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      orderBy: { external_id: 'asc' },
+    });
+    const served = await Promise.all(
+      stored.map(async (row) => {
+        const response = await get(`/legacy-documents/${row.id}`).expect(200);
+        return [row.external_id, response.body.due_date];
+      }),
+    );
+    expect(served).toEqual([
+      ['H-DUE', dueDay],
+      ['H-EMPTY', null],
+      ['H-NOCOL', null],
+    ]);
+  });
+
+  it('WHEN the company is German THEN invoices are kept 8 and orders 6 years', async () => {
+    await suite.prisma.legalEntity.updateMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      data: { country_iso: 'DE' },
+    });
+    await docs.applyJob((await docs.dryRun([legacyDocRecord()])).id);
+    await serviceOrders.applyJob(
+      (
+        await serviceOrders.dryRun([
+          legacyDocRecord({
+            external_id: 'S001',
+            doc_no: 'ORD-001',
+            doc_type: 'SERVICE_ORDER',
+          }),
+        ])
+      ).id,
+    );
+    const stored = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      orderBy: { doc_no: 'asc' },
+    });
+    expect(
+      stored.map(
+        (d) => d.retain_until.getUTCFullYear() - d.doc_date.getUTCFullYear(),
+      ),
+    ).toEqual([8, 6]);
+  });
+
   it('applies the limit 99999999.99 and reports larger totals as error rows', async () => {
     const totals = (external_id: string, amount: string) =>
       legacyDocRecord({
@@ -183,6 +251,42 @@ describe('Legacy document import and read API (e2e)', () => {
     expect(stored.map((d) => d.gross_total.toFixed(2))).toEqual([
       '99999999.99',
     ]);
+  });
+
+  it('stores negative totals exactly and warns about the sign (AUT-4310)', async () => {
+    const amounts = { net: '-100.00', vat: '-20.00', gross: '-120.00' };
+    const record = legacyDocRecord({
+      net_total: amounts.net,
+      vat_total: amounts.vat,
+      gross_total: amounts.gross,
+      vat_breakdown: JSON.stringify([
+        { tax_code: 'VAT20', vat_rate: '20.00', vat_note: null, ...amounts },
+      ]),
+    });
+    // Written by hand: serializeCsv prefixes a minus with a quote character against CSV injection.
+    const headers = Object.keys(LEGACY_DOC_MAPPING);
+    const cells = headers.map(
+      (header) => `"${(record[header] ?? '').replaceAll('"', '""')}"`,
+    );
+    const job = await docs.dryRun(
+      Buffer.from(`${headers.join(';')}\n${cells.join(';')}\n`, 'utf8'),
+    );
+    expect(job.totals).toMatchObject({ create: 1, error: 0 });
+    const [row] = await docs.rowsOf(job.id);
+    expect(row.warnings).toContainEqual(
+      expect.objectContaining({ code: 'IMPORT_LEGACY_NEGATIVE_TOTAL' }),
+    );
+    await docs.applyJob(job.id);
+    const stored = await suite.prisma.legacyDocument.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, external_id: 'H001' },
+    });
+    expect(
+      [stored.net_total, stored.vat_total, stored.gross_total].map((v) =>
+        v.toFixed(2),
+      ),
+    ).toEqual(['-100.00', '-20.00', '-120.00']);
+    const detail = await get(`/legacy-documents/${stored.id}`).expect(200);
+    expect(detail.body.gross_total).toBe('-120.00');
   });
 
   it('warns and stores unknown references unlinked', async () => {

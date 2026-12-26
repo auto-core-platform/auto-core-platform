@@ -1711,11 +1711,7 @@
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway",
-      "emailNotSaved": "The email {{email}} already belongs to {{name}} and is not saved for the new customer.",
-      "otherEmail": "Other email (optional)",
-      "otherEmailInvalid": "Enter a valid email",
-      "createWithoutEmail": "Create without email",
-      "createWithEmail": "Create with new email",
+      "emailShared": "Address already used by {{name}}",
       "phoneReplace": "{{name}} has {{old}}. Save {{phone}} as phone?",
       "phoneAdd": "Save phone {{phone}} for {{name}}?",
       "phoneSave": "Save phone",
@@ -2839,6 +2835,7 @@
     "hasMechanicNote": "Mechanic note"
   },
   "taskLineEditor": {
+    "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
     "feeAuto": "automatic",
     "searchPlaceholder": "Search labor or part number...",
@@ -3818,6 +3815,22 @@
     "warrantyApprovalBillDealer": "Refusal: dealer pays",
     "warrantyApprovalCreateClaim": "Create claim from approval",
     "warrantyApprovalOption": "Request of {{date}}"
+  },
+  "payer": {
+    "title": "Payer",
+    "current": "Payer: {{name}}",
+    "customerPays": "Customer pays",
+    "sourceVehicle": "stored on the vehicle",
+    "sourceCustomer": "stored on the customer",
+    "sourceThisOrder": "for this order",
+    "forFuture": "For all future orders?",
+    "leasingExpired": "Lease ended {{date}}",
+    "billToExpired": "Payer {{name}} ended {{date}}",
+    "missing": "Payer lacks: {{fields}}",
+    "missingAddress": "address",
+    "missingVatId": "VAT number",
+    "loadFailed": "Payer not loaded",
+    "rememberFailed": "Payer not saved on the vehicle"
   },
   "orderBlock": {
     "customer": "Ordering customer blocked: {{name}}",

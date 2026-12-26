@@ -1711,11 +1711,7 @@
       "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen",
-      "emailNotSaved": "Die E-Mail {{email}} gehört schon {{name}} und wird beim neuen Kunden nicht gespeichert.",
-      "otherEmail": "Andere E-Mail (optional)",
-      "otherEmailInvalid": "Bitte eine gültige E-Mail eingeben",
-      "createWithoutEmail": "Ohne E-Mail anlegen",
-      "createWithEmail": "Mit neuer E-Mail anlegen",
+      "emailShared": "Adresse schon bei {{name}}",
       "phoneReplace": "{{name}} hat {{old}}. {{phone}} als Telefon speichern?",
       "phoneAdd": "Telefon {{phone}} bei {{name}} speichern?",
       "phoneSave": "Telefon übernehmen",
@@ -2839,6 +2835,7 @@
     "hasMechanicNote": "Mechaniker-Notiz"
   },
   "taskLineEditor": {
+    "mergedQty": "Menge auf {{qty}} erhöht",
     "feeGroup": "Standardgebühren",
     "feeAuto": "automatisch",
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
@@ -3818,6 +3815,22 @@
     "warrantyApprovalBillDealer": "Ablehnung: Händler zahlt",
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
     "warrantyApprovalOption": "Anfrage vom {{date}}"
+  },
+  "payer": {
+    "title": "Zahler",
+    "current": "Zahler: {{name}}",
+    "customerPays": "Kunde selbst",
+    "sourceVehicle": "am Fahrzeug hinterlegt",
+    "sourceCustomer": "beim Kunden hinterlegt",
+    "sourceThisOrder": "für diesen Auftrag",
+    "forFuture": "Für alle künftigen Aufträge?",
+    "leasingExpired": "Leasingvertrag bis {{date}} abgelaufen",
+    "billToExpired": "Zahler {{name}} bis {{date}} abgelaufen",
+    "missing": "Beim Zahler fehlt: {{fields}}",
+    "missingAddress": "Anschrift",
+    "missingVatId": "UID-Nummer",
+    "loadFailed": "Zahler nicht geladen",
+    "rememberFailed": "Zahler nicht am Fahrzeug gespeichert"
   },
   "orderBlock": {
     "customer": "Auftraggeber gesperrt: {{name}}",

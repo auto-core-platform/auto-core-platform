@@ -435,17 +435,17 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.queryByText(/c2447829/)).toBeNull()
   })
 
-  it('AUT-1846: header omits missing parts (no brands, no open items)', () => {
+  it('AUT-4351: header says that no brands are assigned', () => {
     renderComponent()
-    expect(screen.getByTestId('vendor-header-summary').textContent).toBe('Kreditorennr. ACC-1234')
+    expect(screen.getByTestId('vendor-header-summary').textContent).toBe('Kreditorennr. ACC-1234 · Keine Marken zugeordnet (alle bestellbar)')
   })
 
-  it('AUT-1846: header is absent when the vendor has no account number, brands or open items', () => {
+  it('AUT-4351: header shows the no-brands hint also without an account number', () => {
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { ...mockVendor, account_number: null },
       isLoading: false,
     })
     renderComponent()
-    expect(screen.queryByTestId('vendor-header-summary')).toBeNull()
+    expect(screen.getByTestId('vendor-header-summary').textContent).toBe('Keine Marken zugeordnet (alle bestellbar)')
   })
 })

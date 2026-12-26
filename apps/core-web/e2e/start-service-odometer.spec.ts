@@ -4,6 +4,7 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer, createMockVehicle, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
+import { mockEmptyPayerProposal } from './utils/start-service-mocks'
 
 /** AUT-1960: last known odometer in the Service-starten dialog, plausibility warning with confirmation, "87.450" accepted. */
 const vehicle = {
@@ -47,6 +48,7 @@ async function openDialog(page: Page, lastOdometer: unknown, viewport: { width: 
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
   await mockJson(page, '/api/workshop/orders/last-odometer', lastOdometer)
+  await mockEmptyPayerProposal(page)
   await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback()

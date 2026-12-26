@@ -52,6 +52,8 @@ export type ExistingDraftItemDiscountSource = {
   price_rule_id?: string | null;
   price_rule_name?: string | null;
   priced_at?: Date | null;
+  revenue_group_id?: number | null;
+  revenue_group_name?: string | null;
 };
 
 export type BuildFormattedInvoiceItemsOptions = {
@@ -242,6 +244,7 @@ function consumeMatchingItem(
       : takeStoredLine(item, pool);
   const { manual, dropDiscount } = editedPrice(item, matched);
   return {
+    matched,
     ...lineDiscount(item, dropDiscount ? null : matched),
     isShopSupplies: matched?.is_shop_supplies === true,
     taxReason: matched?.tax_reason ?? null,
@@ -298,6 +301,28 @@ function findMatchingExistingItemIndex(
       !candidate.catalog_item_id &&
       !candidate.workshop_task_line_item_id,
   );
+}
+
+/**
+ * AUT-4369: a line without a part keeps the revenue group it was booked with, so a labor line stays labor. Draft
+ * lines have no ids: a renamed line is recognised by its place and price.
+ */
+function keptManualRevenueGroup(
+  item: InvoiceLineInput,
+  matched: ExistingDraftItemDiscountSource | null,
+  samePlace: ExistingDraftItemDiscountSource | undefined,
+): RevenueGroupRef | null {
+  if (item.catalogItemId) return null;
+  const renamed =
+    samePlace &&
+    !samePlace.catalog_item_id &&
+    samePlace.unit_price?.equals(item.unitPrice)
+      ? samePlace
+      : null;
+  const stored = matched ?? renamed;
+  return stored?.revenue_group_id && stored.revenue_group_name
+    ? { id: stored.revenue_group_id, name: stored.revenue_group_name }
+    : null;
 }
 
 export async function buildFormattedInvoiceItems(
@@ -383,7 +408,11 @@ export async function buildFormattedInvoiceItems(
       taxReason,
       grossUnitPrice,
       reason,
+      matched,
     } = consumeMatchingItem(item, existingPool);
+    revenueGroup =
+      keptManualRevenueGroup(item, matched, options?.existingItems?.[index]) ??
+      revenueGroup;
 
     formattedItems.push({
       tenant_id: tenantId,

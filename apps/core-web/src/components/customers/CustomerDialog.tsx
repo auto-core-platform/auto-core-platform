@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
@@ -42,6 +40,7 @@ import { useCompanyCountry } from './use-company-country'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { CustomerDialogActions } from './CustomerDialogActions'
 import { CustomerDuplicateWarning } from './CustomerDuplicateWarning'
+import { CustomerSharedEmailHint } from './CustomerSharedEmailHint'
 import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 
 interface CustomerDialogProps {
@@ -98,7 +97,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     const isOpen = controlledOpen ?? open
-    const { onSubmit, onSubmitDefault, onCreateAnyway, duplicate, isPending, existingCustomer, failure, reset } = useCustomerDialogSubmit({
+    const { onSubmit, onSubmitDefault, onCreateAnyway, duplicate, isPending, failure, reset } = useCustomerDialogSubmit({
         customer,
         withOpen,
         fieldNames: Object.keys(DEFAULT_CUSTOMER),
@@ -248,11 +247,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                             <Input type="email" {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.email} />
                                         </FormControl>
                                         <FormMessage />
-                                        {existingCustomer && form.formState.errors.email?.type === 'server' ? (
-                                            <Button asChild variant="outline" size="sm" className="min-h-11">
-                                                <Link to={`/customers/${existingCustomer.id}`}>{t('dialog.openExisting')}</Link>
-                                            </Button>
-                                        ) : null}
+                                        <CustomerSharedEmailHint email={field.value ?? ''} excludeId={customer?.id} />
                                     </FormItem>
                                 )}
                             />

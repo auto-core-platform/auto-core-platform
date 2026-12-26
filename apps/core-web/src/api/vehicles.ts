@@ -115,6 +115,21 @@ export function useAddVehicleParty(vehicleId: string) {
   })
 }
 
+export function useSetVehiclePayer() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: [...vehicleKeys.all, 'party', 'payer'],
+    mutationFn: ({ vehicleId, customerId }: { vehicleId: string; customerId: string }) =>
+      requestVehicleJson<VehiclePartyResponse>(
+        `/api/vehicles/${encodeURIComponent(vehicleId)}/parties/payer`,
+        { method: 'PUT', body: JSON.stringify({ customer_id: customerId }) },
+        'Failed to set the vehicle payer',
+      ),
+    onSuccess: () => invalidatePartyDependents(queryClient),
+  })
+}
+
 export function useEndVehicleParty(vehicleId: string) {
   const queryClient = useQueryClient()
 

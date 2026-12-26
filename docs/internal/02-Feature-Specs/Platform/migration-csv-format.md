@@ -58,7 +58,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 ## CSV and scalar rules (normative)
 
 1. UTF-8, strictly decoded; writers emit no BOM, readers may accept one leading UTF-8 BOM. Comma delimiter, RFC 4180 quoting, exactly one header record, CRLF record separators; readers also accept LF. A final record separator is optional. Quote comma, quote and embedded newline cells; escape a quote as `""`. Record count is logical data records, excluding the header, not physical lines. Blank records and mismatched cell counts are errors.
-2. Header names are the English `snake_case` names below, in table order. **All listed headers are required**, including optional-value columns. Unknown, duplicate, missing or reordered headers are blocking errors. No localized aliases or delimiter/encoding guessing in the canonical validator.
+2. Header names are the English `snake_case` names below, in table order. **All listed headers are required**, including optional-value columns (the one exception: `due_date` in [`legacy_documents.csv`](migration-csv-history.md) may be left out). Unknown, duplicate, missing or reordered headers are blocking errors. No localized aliases or delimiter/encoding guessing in the canonical validator.
 3. R = required nonempty value; O = optional value. Empty unquoted and quoted-empty cells both mean absent/null. Literal `null`, `NULL` and `\\N` are text, not null markers. Blank defaulted values use the stated default on creation only. On update, blank optional cells mean **leave unchanged**, not erase; canonical v1 has no field-clear operation. Replacing relationship/child collections is never inferred from omission.
 4. Text is Unicode; reject NUL and other C0 controls except embedded CR/LF in explicitly multiline fields. No leading/trailing whitespace in IDs, codes, enums, dates or numbers. Preserve description/name text and raw CSV bytes. Do not apply spreadsheet-formula escaping to canonical evidence; treat uploads as data, never evaluate cells, and neutralize formulas only in separate human-facing spreadsheet exports.
 5. `id` = case-sensitive opaque text, 1–128 characters, including leading zeroes; no trimming, numeric conversion or case folding. Each data row has a stable `external_id`, unique within its logical file/entity and company namespace. Child rows have their own IDs. `code` = 1–128 characters; `text` = up to 255 unless a row states otherwise; `multiline` = up to 4,000. Empty optional IDs mean no reference.
@@ -469,13 +469,13 @@ New-file scalar exceptions (signed historical amounts, strict JSON cells and dom
                 "maximum": 2147483647
               },
               "net": {
-                "$ref": "#/$defs/amount"
+                "$ref": "#/$defs/signedAmount"
               },
               "vat": {
-                "$ref": "#/$defs/amount"
+                "$ref": "#/$defs/signedAmount"
               },
               "gross": {
-                "$ref": "#/$defs/amount"
+                "$ref": "#/$defs/signedAmount"
               }
             }
           }
@@ -991,7 +991,7 @@ Cross-field checks, in addition to the schema:
 - `source_system == source_name + ':' + source_company_code`; context must match the approved company/legal-entity assignment. Unsupported format_version fails before row parsing. Rehearsals may be extracted before cutover; do not require extracted_at and cutover_date to coincide.
 - `files[].name` is unique. Actual file set equals that list. SHA-256 is lowercase hex over **exact received bytes**, including BOM/line endings if present, before decoding/normalization. No self-hash for manifest; persist a SHA-256 of its original bytes separately with the future migration run.
 - Parse each CSV with the contract rules; computed logical count must equal row_count. counts_by_type must contain exactly each listed CSV basename without `.csv`, and the corresponding count must equal row_count. Counts are **supplied rows before GDPR skips or target apply actions**, not CREATE counts. Document-type-specific row counts are carried separately in document_totals.
-- stock_value is null iff stock_opening.csv is absent; otherwise it is a string including `0.00` for an empty file. Recompute with the row-rounding rule above. open_items follows the same null/absence rule and uses signed outstanding receivables (credit balances negative). Historical INVOICE and CREDIT_MEMO document totals are separate positive-magnitude buckets by original document year-month; credits are not negated twice. For each bucket gross = net + vat. Only original source amounts are totaled; do not recompute historical VAT from today's rates.
+- stock_value is null iff stock_opening.csv is absent; otherwise it is a string including `0.00` for an empty file. Recompute with the row-rounding rule above. open_items follows the same null/absence rule and uses signed outstanding receivables (credit balances negative). Historical INVOICE and CREDIT_MEMO document totals are separate signed (normally positive) buckets by original document year-month; credits are not negated twice. For each bucket gross = net + vat. Only original source amounts are totaled; do not recompute historical VAT from today's rates.
 - document_totals must be empty if legacy_documents.csv is absent or contains no INVOICE/CREDIT_MEMO rows. Otherwise there must be exactly one bucket per present `(year_month, doc_type)`, with its exact count and sums; no missing, duplicate or extra bucket. History/open-item validation follows AUT-650 and still requires installed handler/storage capabilities. No unsupported file can pass on the strength of declared totals alone.
 - Hash/count/enum/header/reference/control-total mismatch blocks dry-run acceptance/apply. Report expected and actual totals with no tolerance; currency is EUR throughout. Keep separate bundles if a source company has unsupported non-EUR balances; no implicit conversion or mixed-currency summation.
 

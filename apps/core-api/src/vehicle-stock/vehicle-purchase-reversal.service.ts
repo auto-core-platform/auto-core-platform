@@ -609,7 +609,10 @@ export class VehiclePurchaseReversalService {
     });
   }
 
-  /** AUT-4605: the booked difference of the supplier bill goes back with the purchase. */
+  /**
+   * The booked difference of the supplier bill (AUT-4605) and the trade-in excess (AUT-4240, the only
+   * ADJUSTMENT on a purchase) go back with the purchase.
+   */
   private async reverseBillDifference(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -620,16 +623,21 @@ export class VehiclePurchaseReversalService {
       where: {
         tenant_id: tenantId,
         vehicle_purchase_id: purchase.id,
-        entry_type: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+        entry_type: {
+          in: [
+            VehicleLedgerEntryType.PURCHASE_CORRECTION,
+            VehicleLedgerEntryType.ADJUSTMENT,
+          ],
+        },
         reversal_of_id: null,
       },
-      select: { id: true, amount: true },
+      select: { id: true, amount: true, entry_type: true },
     });
     for (const correction of await withoutReversed(tx, tenantId, corrections)) {
       await this.ledger.append(
         {
           vehicleId: purchase.vehicle!.id,
-          entryType: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+          entryType: correction.entry_type,
           amount: correction.amount.negated(),
           vehiclePurchaseId: purchase.id,
           reversalOfId: correction.id,
