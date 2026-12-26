@@ -118,6 +118,12 @@ describe('Public API keys (e2e, AUT-411)', () => {
     return { id: res.body.id, token: res.body.token, secret: parsed.secret };
   }
 
+  /** The list entry of one key, as the owner sees it. */
+  async function listedKey(id: string): Promise<unknown> {
+    const res = await request(app.getHttpServer()).get('/tenant-api-keys').set('Authorization', ownerA).expect(200);
+    return res.body.data.find((row: { id: string }) => row.id === id);
+  }
+
   function apiKey(key: CreatedKey): string {
     return `Bearer ${key.token}`;
   }
@@ -138,13 +144,7 @@ describe('Public API keys (e2e, AUT-411)', () => {
         data: { is_active: false },
       });
 
-      const res = await request(app.getHttpServer())
-        .get('/tenant-api-keys')
-        .set('Authorization', ownerA)
-        .expect(200);
-
-      const listed = res.body.data.find((row: { id: string }) => row.id === created.body.id);
-      expect(listed).toEqual(
+      expect(await listedKey(created.body.id)).toEqual(
         expect.objectContaining({
           status: 'ACTIVE',
           createdByUserId: stored.created_by_user_id,
