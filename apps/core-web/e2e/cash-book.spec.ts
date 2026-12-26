@@ -93,17 +93,17 @@ test('WHEN the cash book is opened on a phone THEN balances, movements and every
   })
 
   const dialogs = [
-    { action: 'Ausgabe erfassen', name: 'aut-4490-cash-book-expense-de-375' },
-    { action: 'Alte Rechnung kassieren', name: 'aut-4490-cash-book-old-payment-de-375' },
-    { action: 'Alte Rechnung auszahlen', name: 'aut-4490-cash-book-old-payout-de-375' },
-    { action: 'Safe zählen', name: 'aut-4490-cash-book-safe-count-de-375' },
+    { action: 'Ausgabe erfassen', state: 'expense' },
+    { action: 'Alte Rechnung kassieren', state: 'old-payment' },
+    { action: 'Alte Rechnung auszahlen', state: 'old-payout' },
+    { action: 'Safe zählen', state: 'safe-count' },
   ]
-  for (const { action, name } of dialogs) {
+  for (const { action, state } of dialogs) {
     await page.getByRole('button', { name: action }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
-    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`aut-4490-cash-book-${state}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   }
