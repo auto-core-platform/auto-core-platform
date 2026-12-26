@@ -14,6 +14,8 @@ const COLUMNS = [
   'block_reason',
   'payment_terms_days',
   'payment_terms_text',
+  'payment_mode',
+  'credit_limit',
 ];
 const mapping = Object.fromEntries(COLUMNS.map((column) => [column, column]));
 
@@ -48,6 +50,23 @@ describe('readCustomerTermsFields', () => {
       payment_terms_days: 0,
       payment_terms_text: 'Sofort netto',
     });
+  });
+
+  it('reads how the customer pays and the credit limit, with comma or point (AUT-4520)', () => {
+    expect(read({ payment_mode: 'immediate', credit_limit: '2000,50' }).fields).toEqual({
+      payment_mode: 'IMMEDIATE',
+      credit_limit: 2000.5,
+    });
+    expect(read({ payment_mode: 'ON_ACCOUNT', credit_limit: '300.00' }).fields).toEqual({
+      payment_mode: 'ON_ACCOUNT',
+      credit_limit: 300,
+    });
+  });
+
+  it('names an unknown payment value and a limit that is no amount (AUT-4520)', () => {
+    const result = read({ payment_mode: 'bar', credit_limit: '-5' });
+    expect(result.fields).toEqual({});
+    expect(result.issues.map((issue) => issue.field)).toEqual(['payment_mode', 'credit_limit']);
   });
 
   it('returns nothing for empty cells', () => {

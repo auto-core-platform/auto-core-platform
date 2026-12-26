@@ -1,4 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import {
   assertKaufvertragSaleEligible,
   resolveKaufvertragGewaehrleistung,
@@ -248,6 +249,23 @@ describe('assertKaufvertragSaleEligible', () => {
       () => assertKaufvertragSaleEligible({ ...eligible, seller: { country_iso: 'DE' } }),
       'KAUFVERTRAG_SELLER_COUNTRY_UNSUPPORTED',
     );
+  });
+
+  it('refuses a sale whose total differs from the printed price (AUT-4545)', () => {
+    const price = (total: string | null) => ({
+      sale_price: new Prisma.Decimal('15000'),
+      total_gross: total === null ? null : new Prisma.Decimal(total),
+    });
+    expectUnprocessable(
+      () =>
+        assertKaufvertragSaleEligible({ ...eligible, price: price('15220') }),
+      'KAUFVERTRAG_TOTAL_DIFFERS',
+    );
+    for (const total of ['15000', null]) {
+      expect(() =>
+        assertKaufvertragSaleEligible({ ...eligible, price: price(total) }),
+      ).not.toThrow();
+    }
   });
 });
 

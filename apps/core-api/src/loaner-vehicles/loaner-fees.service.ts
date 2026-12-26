@@ -39,6 +39,9 @@ const FEE_INCLUDE = {
 } as const;
 
 /** The loaner cost that did not go onto a workshop order: list it, invoice it once, or waive it. */
+const LOANER_FEE_CREDIT_REASON =
+  'Automatic: loaner fee for a use that already happened';
+
 @Injectable()
 export class LoanerFeesService {
   constructor(
@@ -162,8 +165,12 @@ export class LoanerFeesService {
     salesOrderId: string,
   ): Promise<string> {
     try {
-      const invoice =
-        await this.salesOrders.createInvoiceFromOrder(salesOrderId);
+      // AUT-4520: the fee bills a use that already happened, so the credit limit
+      // does not hold it back; going above it is still logged.
+      const invoice = await this.salesOrders.createInvoiceFromOrder(
+        salesOrderId,
+        LOANER_FEE_CREDIT_REASON,
+      );
       return invoice.id;
     } catch (error) {
       const existing = await this.prisma.invoice.findFirst({

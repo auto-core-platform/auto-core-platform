@@ -280,7 +280,9 @@
       "block_level": "Block level",
       "block_reason": "Block reason",
       "payment_terms_days": "Payment term (days)",
-      "payment_terms_text": "Payment terms"
+      "payment_terms_text": "Payment terms",
+      "payment_mode": "Payment",
+      "credit_limit": "Credit limit"
     },
     "vehicle": {
       "external_id": "Vehicle number",
@@ -720,6 +722,8 @@
     "letter_salutation": "Letter salutation",
     "payment_terms_days": "Payment terms (days)",
     "payment_terms_text": "Payment terms",
+    "payment_mode": "Payment",
+    "credit_limit": "Credit limit",
     "default_bill_to_customer_id": "Default bill-to",
     "labor_price_group_id": "Labour price group",
     "make": "Make",

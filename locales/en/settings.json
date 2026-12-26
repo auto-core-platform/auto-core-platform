@@ -227,7 +227,10 @@
         "labor": "Labor",
         "fee": "Ancillary service",
         "vehicleMargin": "Vehicle sale (margin)",
-        "manual": "Manual lines"
+        "manual": "Manual lines",
+        "vehicleStandard": "Vehicle sale (standard)",
+        "accessory": "Vehicle sale accessories",
+        "transfer": "Vehicle transfer"
       }
     },
     "estimateOverrun": {
@@ -263,6 +266,11 @@
       "failed": "Unlock failed",
       "needReason": "Enter a reason.",
       "needDate": "Pick a new date before the lock date."
+    },
+    "customerPayment": {
+      "title": "Payment of new customers",
+      "label": "New customers pay",
+      "info": "Existing customers stay as they are."
     }
   },
   "revenueGroups": {
@@ -3944,6 +3952,31 @@
     "env": {
       "TEST": "Test environment",
       "LIVE": "Live"
+    },
+    "limits": {
+      "title": "Cash limits",
+      "hintLabel": "About cash limits",
+      "info": "Applies to all sites of the legal entity. Above a limit a second person (owner, admin or accounting) has to confirm.",
+      "smallExpense": "Small expense up to",
+      "countDifference": "Count difference up to",
+      "edit": "Change limits",
+      "save": "Save",
+      "saved": "Limits saved",
+      "saveFailed": "Could not save the limits",
+      "invalid": "Enter two amounts of 0 or more."
+    },
+    "users": {
+      "button": "Users",
+      "allHint": "Nobody selected: everyone with the right role.",
+      "none": "No user with the right role.",
+      "ineligible": "no longer eligible",
+      "openToAll": "Open to everyone with the right role",
+      "openToAllRequired": "Confirm opening it to everyone.",
+      "unnamed": "No name",
+      "save": "Save",
+      "saved": "Users saved",
+      "saveFailed": "Could not save the users",
+      "loadFailed": "Could not load the users"
     }
     },
   "purchaseContractText": {

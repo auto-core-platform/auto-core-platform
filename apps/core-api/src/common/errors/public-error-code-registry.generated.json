@@ -727,11 +727,31 @@
       "public": true,
       "params": []
     },
+    "CASH_APPROVAL_ALREADY_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_APPROVAL_SAME_PERSON": {
+      "public": true,
+      "params": []
+    },
+    "CASH_CORRECTION_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NAME_TAKEN": {
       "public": true,
       "params": []
     },
     "CASH_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_LISTED": {
       "public": true,
       "params": []
     },
@@ -1048,6 +1068,15 @@
     "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": {
       "public": true,
       "params": []
+    },
+    "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "limit",
+        "used",
+        "documentAmount",
+        "currency"
+      ]
     },
     "CUSTOMER_EMAIL_IN_USE": {
       "public": true,
@@ -2987,6 +3016,10 @@
       "params": []
     },
     "INVOICE_DUE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DUE_DATE_PAYS_IMMEDIATELY": {
       "public": true,
       "params": []
     },
@@ -6311,7 +6344,27 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DISCOUNT_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINES_STANDARD_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINE_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -6329,6 +6382,10 @@
         "customerName",
         "returnDate"
       ]
+    },
+    "VEHICLE_SALE_PRICE_FROM_LINES": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
@@ -6375,6 +6432,10 @@
       "params": [
         "purchaseId"
       ]
+    },
+    "VEHICLE_SALE_TOTAL_INVALID": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_TRADE_IN_CREDIT_USED": {
       "public": true,

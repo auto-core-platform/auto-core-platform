@@ -2,35 +2,42 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateCustomerPaymentTerms } from '@/api/customers'
+import type { CustomerPaymentMode } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { ValueOrDash } from '@/components/ui/empty-value'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatCurrency } from '@/lib/utils'
 import {
   CUSTOMER_PAYMENT_TERMS_MAX_DAYS,
   CUSTOMER_PAYMENT_TERMS_TEXT_MAX_LENGTH,
+  isValidCreditLimit,
+  toCreditLimit,
   toPaymentTermsDays,
   toPaymentTermsText,
   validatePaymentTermsDays,
 } from './customer-payment-terms'
+import { PaymentModeSelect } from './PaymentModeSelect'
 import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
 
 type PaymentTermsProps = {
   customerId: string
   days?: number | null
   text?: string | null
+  mode?: CustomerPaymentMode | null
+  creditLimit?: string | null
 }
 
 /** Detail-page payment terms of the customer; empty fields mean the legal-entity default applies. */
 export function CustomerPaymentTermsEditorSection(props: PaymentTermsProps) {
   const canEdit = useCanEditPaymentTerms()
-  return canEdit ? <PaymentTermsEditor {...props} /> : <PaymentTermsReadOnly days={props.days} text={props.text} />
+  return canEdit ? <PaymentTermsEditor {...props} /> : <PaymentTermsReadOnly {...props} />
 }
 
 /** For members without the payment-terms permission (AUT-2827), whatever else they may change on the customer. */
-function PaymentTermsReadOnly({ days, text }: Pick<PaymentTermsProps, 'days' | 'text'>) {
+function PaymentTermsReadOnly({ days, text, mode, creditLimit }: Omit<PaymentTermsProps, 'customerId'>) {
   const { t } = useTranslation('customers')
   return (
     <div className="pt-2 border-t space-y-2" data-testid="customer-payment-terms-readonly">
@@ -39,8 +46,16 @@ function PaymentTermsReadOnly({ days, text }: Pick<PaymentTermsProps, 'days' | '
         <InfoHint label={t('dialog.paymentTerms.readOnlyHintLabel')}>{t('dialog.paymentTerms.readOnlyHint')}</InfoHint>
       </div>
       <dl className="space-y-1 text-sm">
-        <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.days')}</dt>
-        <dd>{days ?? t('dialog.paymentTerms.daysPlaceholder')}</dd>
+        <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.mode.label')}</dt>
+        <dd>{t(`dialog.paymentTerms.mode.${mode ?? 'ON_ACCOUNT'}`)}</dd>
+        {mode !== 'IMMEDIATE' && (
+          <>
+            <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.days')}</dt>
+            <dd>{days ?? t('dialog.paymentTerms.daysPlaceholder')}</dd>
+          </>
+        )}
+        <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.creditLimit')}</dt>
+        <dd>{creditLimit ? formatCurrency(Number(creditLimit)) : t('dialog.paymentTerms.noLimit')}</dd>
         <dt className="text-xs text-muted-foreground">{t('dialog.paymentTerms.text')}</dt>
         <dd className="break-words">
           <ValueOrDash value={text} />
@@ -50,31 +65,49 @@ function PaymentTermsReadOnly({ days, text }: Pick<PaymentTermsProps, 'days' | '
   )
 }
 
-function PaymentTermsEditor({ customerId, days, text }: PaymentTermsProps) {
+/** Field values, checks and save of the editor; the stored values replace them when they change. */
+function usePaymentTermsForm({ customerId, days, text, mode, creditLimit }: PaymentTermsProps) {
   const { t } = useTranslation('customers')
   const updateTerms = useUpdateCustomerPaymentTerms()
   const [daysValue, setDaysValue] = useState(days === null || days === undefined ? '' : String(days))
   const [textValue, setTextValue] = useState(text ?? '')
+  const [modeValue, setModeValue] = useState<CustomerPaymentMode>(mode ?? 'ON_ACCOUNT')
+  const [limitValue, setLimitValue] = useState(creditLimit ?? '')
   const [error, setError] = useState<string | null>(null)
+  const [limitError, setLimitError] = useState<string | null>(null)
 
   useEffect(() => {
     setDaysValue(days === null || days === undefined ? '' : String(days))
     setTextValue(text ?? '')
-  }, [days, text])
+    setModeValue(mode ?? 'ON_ACCOUNT')
+    setLimitValue(creditLimit ?? '')
+  }, [days, text, mode, creditLimit])
 
   const handleSave = async () => {
     const invalid = validatePaymentTermsDays(daysValue)
-    if (invalid) {
-      setError(t(`dialog.paymentTerms.errors.${invalid}`, { max: CUSTOMER_PAYMENT_TERMS_MAX_DAYS }))
+    // "Sofort" hides the days, so a wrong entry there neither blocks the save nor is sent (AUT-4520).
+    if (invalid && modeValue !== 'IMMEDIATE') {
+      setError(
+        t(`dialog.paymentTerms.errors.${invalid}`, {
+          max: CUSTOMER_PAYMENT_TERMS_MAX_DAYS,
+        }),
+      )
       return
     }
     setError(null)
+    if (!isValidCreditLimit(limitValue)) {
+      setLimitError(t('dialog.paymentTerms.errors.amount'))
+      return
+    }
+    setLimitError(null)
     try {
       await updateTerms.mutateAsync({
         id: customerId,
         data: {
-          payment_terms_days: toPaymentTermsDays(daysValue, true),
+          payment_terms_days: invalid ? (days ?? null) : toPaymentTermsDays(daysValue, true),
           payment_terms_text: toPaymentTermsText(textValue, true),
+          payment_mode: modeValue,
+          credit_limit: toCreditLimit(limitValue, true),
         },
       })
       toast.success(t('detail.updated'))
@@ -83,30 +116,69 @@ function PaymentTermsEditor({ customerId, days, text }: PaymentTermsProps) {
     }
   }
 
+  return {
+    daysValue,
+    setDaysValue,
+    textValue,
+    setTextValue,
+    modeValue,
+    setModeValue,
+    limitValue,
+    setLimitValue,
+    error,
+    limitError,
+    handleSave,
+    isSaving: updateTerms.isPending,
+  }
+}
+
+function FieldError({ message }: { message: string | null }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  )
+}
+
+function PaymentTermsEditor(props: PaymentTermsProps) {
+  const { t } = useTranslation('customers')
+  const form = usePaymentTermsForm(props)
+  const { daysValue, setDaysValue, textValue, setTextValue, modeValue, setModeValue } = form
+  const { limitValue, setLimitValue, error, limitError, handleSave, isSaving } = form
+
   return (
     <div className="pt-2 border-t space-y-2">
       <span className="text-sm font-medium">{t('dialog.paymentTerms.section')}</span>
       <div className="space-y-1">
-        <Label htmlFor="customer-payment-terms-days" className="text-xs text-muted-foreground">
-          {t('dialog.paymentTerms.days')}
+        <Label htmlFor="customer-payment-mode" className="text-xs text-muted-foreground">
+          {t('dialog.paymentTerms.mode.label')}
         </Label>
-        <Input
-          id="customer-payment-terms-days"
-          type="number"
-          inputMode="numeric"
-          step="any"
-          placeholder={t('dialog.paymentTerms.daysPlaceholder')}
-          className="max-sm:h-11"
-          value={daysValue}
-          onChange={(e) => setDaysValue(e.target.value)}
-          aria-invalid={error ? true : undefined}
+        <PaymentModeSelect
+          id="customer-payment-mode"
+          value={modeValue}
+          onChange={(next) => setModeValue(next ?? 'ON_ACCOUNT')}
         />
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
       </div>
+      {modeValue !== 'IMMEDIATE' && (
+        <div className="space-y-1">
+          <Label htmlFor="customer-payment-terms-days" className="text-xs text-muted-foreground">
+            {t('dialog.paymentTerms.days')}
+          </Label>
+          <Input
+            id="customer-payment-terms-days"
+            type="number"
+            inputMode="numeric"
+            step="any"
+            placeholder={t('dialog.paymentTerms.daysPlaceholder')}
+            className="max-sm:h-11"
+            value={daysValue}
+            onChange={(e) => setDaysValue(e.target.value)}
+            aria-invalid={error ? true : undefined}
+          />
+          <FieldError message={error} />
+        </div>
+      )}
       <div className="space-y-1">
         <Label htmlFor="customer-payment-terms-text" className="text-xs text-muted-foreground">
           {t('dialog.paymentTerms.text')}
@@ -119,13 +191,28 @@ function PaymentTermsEditor({ customerId, days, text }: PaymentTermsProps) {
           maxLength={CUSTOMER_PAYMENT_TERMS_TEXT_MAX_LENGTH}
         />
       </div>
+      <div className="space-y-1">
+        <Label htmlFor="customer-credit-limit" className="text-xs text-muted-foreground">
+          {t('dialog.paymentTerms.creditLimit')}
+        </Label>
+        <Input
+          id="customer-credit-limit"
+          inputMode="decimal"
+          className="max-sm:h-11"
+          placeholder={t('dialog.paymentTerms.noLimit')}
+          value={limitValue}
+          onChange={(e) => setLimitValue(e.target.value)}
+          aria-invalid={limitError ? true : undefined}
+        />
+        <FieldError message={limitError} />
+      </div>
       <Button
         type="button"
         variant="outline"
         size="sm"
         className="max-sm:min-h-11"
         onClick={() => void handleSave()}
-        disabled={updateTerms.isPending}
+        disabled={isSaving}
       >
         {t('dialog.paymentTerms.save')}
       </Button>

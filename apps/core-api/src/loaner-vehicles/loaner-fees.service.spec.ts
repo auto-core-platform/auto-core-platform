@@ -83,7 +83,10 @@ describe('LoanerFeesService.createInvoice', () => {
       });
 
       expect(salesOrders.create).toHaveBeenCalledTimes(created);
-      expect(salesOrders.createInvoiceFromOrder).toHaveBeenCalledWith(invoiced);
+      expect(salesOrders.createInvoiceFromOrder).toHaveBeenCalledWith(
+        invoiced,
+        expect.stringContaining('loaner fee'),
+      );
     },
   );
 

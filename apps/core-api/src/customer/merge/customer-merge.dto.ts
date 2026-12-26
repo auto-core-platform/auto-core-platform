@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { DisplayLanguage } from '@prisma/client';
+import { DisplayLanguage, CustomerPaymentMode } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -119,6 +119,16 @@ export class CustomerMergeMasterDataDto {
 
   @ApiProperty({ type: String, nullable: true })
   payment_terms_text!: string | null;
+
+  @ApiProperty({
+    enum: CustomerPaymentMode,
+    enumName: 'CustomerPaymentMode',
+    nullable: true,
+  })
+  payment_mode!: CustomerPaymentMode | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  credit_limit!: string | null;
 
   @ApiProperty({
     enum: DisplayLanguage,

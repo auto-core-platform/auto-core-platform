@@ -13307,6 +13307,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesOrderInvoiceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -20325,6 +20335,109 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/lines": {
+      "post": {
+        "operationId": "VehicleSaleController_addLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleSaleLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/lines/{lineId}": {
+      "patch": {
+        "operationId": "VehicleSaleController_updateLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchVehicleSaleLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleSaleController_removeLine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -37882,6 +37995,570 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/limits": {
+      "put": {
+        "operationId": "CashRegisterAccessController_updateLimits",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashLimitsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashLimitsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the cash limits of the company (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/users": {
+      "get": {
+        "operationId": "CashRegisterAccessController_listUsers",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterUsersDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Who may use a register (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      },
+      "put": {
+        "operationId": "CashRegisterAccessController_setUsers",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCashRegisterUsersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterUsersDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set who may use a register (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/payment": {
+      "post": {
+        "operationId": "CashRegisterActionsController_takePayment",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take a payment: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/receipt-reprint": {
+      "post": {
+        "operationId": "CashRegisterActionsController_reprintReceipt",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Print a receipt again: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/expense": {
+      "post": {
+        "operationId": "CashRegisterActionsController_recordExpense",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashExpenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Small expense or other money in: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/transfer": {
+      "post": {
+        "operationId": "CashRegisterActionsController_recordTransfer",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bank deposit, change money or transfer: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/credit-payout": {
+      "post": {
+        "operationId": "CashRegisterActionsController_payOutCredit",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pay out a customer credit: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/correction": {
+      "post": {
+        "operationId": "CashRegisterActionsController_correctPayment",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct a payment: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/closing": {
+      "post": {
+        "operationId": "CashRegisterActionsController_closeDay",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashClosingDifferenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count and close the day: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/clearances/private-movement": {
+      "post": {
+        "operationId": "CashRegisterActionsController_recordPrivateMovement",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashClearanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Private movement: may I?",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals": {
+      "get": {
+        "operationId": "CashRegisterActionsController_listApprovals",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page: the older requests.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashApprovalPageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Requests waiting for a second person",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/approvals/{approvalId}/confirm": {
+      "post": {
+        "operationId": "CashRegisterActionsController_confirmApproval",
+        "parameters": [
+          {
+            "name": "approvalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashApprovalDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm the action of another person",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -49677,6 +50354,13 @@
           "ALL"
         ]
       },
+      "CustomerPaymentMode": {
+        "type": "string",
+        "enum": [
+          "IMMEDIATE",
+          "ON_ACCOUNT"
+        ]
+      },
       "CustomerSalutation": {
         "type": "string",
         "enum": [
@@ -49798,6 +50482,18 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
             "type": "string",
             "nullable": true
           },
@@ -52614,6 +53310,21 @@
             "nullable": true,
             "maxLength": 1000
           },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "format": "uuid",
@@ -53246,6 +53957,18 @@
             "type": "string",
             "nullable": true
           },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "nullable": true
@@ -53392,6 +54115,21 @@
             "nullable": true,
             "maxLength": 1000
           },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "format": "uuid",
@@ -53437,6 +54175,21 @@
             "type": "string",
             "nullable": true,
             "maxLength": 1000
+          },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
           }
         }
       },
@@ -53712,6 +54465,18 @@
             "type": "string",
             "nullable": true
           },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "preferred_language": {
             "nullable": true,
             "allOf": [
@@ -53736,6 +54501,8 @@
           "vat_id",
           "payment_terms_days",
           "payment_terms_text",
+          "payment_mode",
+          "credit_limit",
           "preferred_language"
         ]
       },
@@ -55053,6 +55820,13 @@
           "inventory_count_four_eyes": {
             "type": "boolean"
           },
+          "default_customer_payment_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
           "default_revenue_group_labor_id": {
             "type": "number",
             "nullable": true
@@ -55062,6 +55836,18 @@
             "nullable": true
           },
           "default_revenue_group_vehicle_margin_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_vehicle_standard_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_accessory_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_revenue_group_transfer_id": {
             "type": "number",
             "nullable": true
           },
@@ -55092,9 +55878,13 @@
           "write_off_skonto_percent_limit",
           "dunning_enabled",
           "inventory_count_four_eyes",
+          "default_customer_payment_mode",
           "default_revenue_group_labor_id",
           "default_revenue_group_fee_id",
           "default_revenue_group_vehicle_margin_id",
+          "default_revenue_group_vehicle_standard_id",
+          "default_revenue_group_accessory_id",
+          "default_revenue_group_transfer_id",
           "default_revenue_group_manual_id"
         ]
       },
@@ -55150,6 +55940,14 @@
             "type": "boolean",
             "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
           },
+          "default_customer_payment_mode": {
+            "description": "AUT-4520: payment mode of new customers.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
           "default_revenue_group_labor_id": {
             "type": "number",
             "nullable": true,
@@ -55164,6 +55962,21 @@
             "type": "number",
             "nullable": true,
             "description": "Default revenue group (AUT-2595) for vehicle margin sales; null clears it."
+          },
+          "default_revenue_group_vehicle_standard_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for the car on a standard-VAT vehicle sale; null clears it."
+          },
+          "default_revenue_group_accessory_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for accessories on a vehicle sale; null clears it."
+          },
+          "default_revenue_group_transfer_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Default revenue group (AUT-4545) for the transfer on a vehicle sale; null clears it."
           },
           "default_revenue_group_manual_id": {
             "type": "number",
@@ -60671,6 +61484,11 @@
               "$ref": "#/components/schemas/UpdateSalesOrderItemDto"
             }
           },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged."
+          },
           "status": {
             "allOf": [
               {
@@ -60727,6 +61545,15 @@
         "required": [
           "released_quantity"
         ]
+      },
+      "CreateSalesOrderInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "creditLimitReason": {
+            "type": "string",
+            "description": "AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged."
+          }
+        }
       },
       "CounterDemandLineDto": {
         "type": "object",
@@ -63766,6 +64593,18 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
             "type": "string",
             "nullable": true
           },
@@ -72768,6 +73607,58 @@
           }
         }
       },
+      "CreateVehicleSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "line_type": {
+            "type": "string",
+            "enum": [
+              "ACCESSORY",
+              "FITTING",
+              "TRANSFER",
+              "OTHER",
+              "DISCOUNT"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number",
+            "default": 1
+          },
+          "unit_price_gross": {
+            "type": "number",
+            "description": "Gross unit price. A discount is entered as a positive amount."
+          },
+          "discount_target_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Discount only. Omitted: the vehicle line."
+          }
+        },
+        "required": [
+          "line_type",
+          "description",
+          "unit_price_gross"
+        ]
+      },
+      "PatchVehicleSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price_gross": {
+            "type": "number"
+          }
+        }
+      },
       "SetVehicleSaleMarginWaiverDto": {
         "type": "object",
         "properties": {
@@ -72796,6 +73687,29 @@
           "allowance"
         ]
       },
+      "ConfirmedSaleLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "total_gross": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "quantity",
+          "total_gross"
+        ]
+      },
       "ConfirmedVehicleSaleDto": {
         "type": "object",
         "properties": {
@@ -72814,6 +73728,13 @@
                 "$ref": "#/components/schemas/ConfirmedTradeInDto"
               }
             ]
+          },
+          "lines": {
+            "description": "The confirmed positions besides the car. Omitted: a sale without any.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedSaleLineDto"
+            }
           }
         },
         "required": [
@@ -94741,6 +95662,23 @@
           "state"
         ]
       },
+      "CashLimitsDto": {
+        "type": "object",
+        "properties": {
+          "smallExpense": {
+            "type": "number",
+            "example": 100
+          },
+          "countDifference": {
+            "type": "number",
+            "example": 10
+          }
+        },
+        "required": [
+          "smallExpense",
+          "countDifference"
+        ]
+      },
       "SiteCashRegistersDto": {
         "type": "object",
         "properties": {
@@ -94758,11 +95696,15 @@
             "items": {
               "$ref": "#/components/schemas/CashRegisterDto"
             }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/CashLimitsDto"
           }
         },
         "required": [
           "blocker",
-          "registers"
+          "registers",
+          "limits"
         ]
       },
       "CreateCashRegisterDto": {
@@ -94776,6 +95718,175 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "CashRegisterUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CashRegisterUsersDto": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "description": "Empty: every user of the site with the right role.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "candidates": {
+            "description": "Users of the site whose role may use a register.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRegisterUserDto"
+            }
+          },
+          "ineligible": {
+            "description": "Listed users who may no longer use a register. They stay on the list until removed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRegisterUserDto"
+            }
+          }
+        },
+        "required": [
+          "userIds",
+          "candidates",
+          "ineligible"
+        ]
+      },
+      "SetCashRegisterUsersDto": {
+        "type": "object",
+        "properties": {
+          "userIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "userIds"
+        ]
+      },
+      "CashClearanceDto": {
+        "type": "object",
+        "properties": {
+          "approvalId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: allowed now. Otherwise the request that another allowed person has to confirm."
+          }
+        },
+        "required": [
+          "approvalId"
+        ]
+      },
+      "CashExpenseDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Small expense or other money in, in EUR."
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "CashCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "movementId": {
+            "type": "string",
+            "description": "The movement to correct."
+          }
+        },
+        "required": [
+          "movementId"
+        ]
+      },
+      "CashClosingDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "difference": {
+            "type": "number",
+            "description": "Counted minus expected cash, in EUR."
+          }
+        },
+        "required": [
+          "difference"
+        ]
+      },
+      "CashApprovalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "EXPENSE",
+              "CLOSING"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "requestedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "amount",
+          "requestedByName",
+          "confirmedByName",
+          "confirmedAt"
+        ]
+      },
+      "CashApprovalPageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashApprovalDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
         ]
       },
       "SearchResultDto": {

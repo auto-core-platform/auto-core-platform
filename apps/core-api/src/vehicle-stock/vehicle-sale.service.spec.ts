@@ -42,6 +42,12 @@ describe('VehicleSaleService', () => {
       create: jest.Mock;
     };
     vehicleDeposit: { findFirst: jest.Mock; findMany: jest.Mock };
+    vehicleSaleLine: {
+      findMany: jest.Mock;
+      count: jest.Mock;
+      updateMany: jest.Mock;
+      create: jest.Mock;
+    };
     vehicle: { findFirst: jest.Mock; updateMany: jest.Mock };
     vehicleParty: { findMany: jest.Mock; create: jest.Mock };
     loanerBooking: { findFirst: jest.Mock };
@@ -98,10 +104,16 @@ describe('VehicleSaleService', () => {
         create: jest.fn(),
       },
       vehicleDeposit: {
-      findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
-    },
-    vehicle: { findFirst: jest.fn(), updateMany: jest.fn() },
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      vehicleSaleLine: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: jest.fn(),
+      },
+      vehicle: { findFirst: jest.fn(), updateMany: jest.fn() },
       // setOwnerInTx: a vehicle without an OWNER party yet.
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -423,7 +435,10 @@ describe('VehicleSaleService', () => {
       };
       prisma.vehicleSale.findFirst
         .mockResolvedValueOnce(sale)
+        // Read under the row lock for the vehicle line of the draft.
+        .mockResolvedValueOnce(sale)
         .mockResolvedValueOnce({
+          lines: [],
           ...sale,
           handed_over_at: new Date('2026-10-10T00:00:00.000Z'),
           gewaehrleistung_ends_on: new Date('2028-10-10T00:00:00.000Z'),
@@ -484,6 +499,7 @@ describe('VehicleSaleService', () => {
       prisma.vehicleSale.findFirst
         .mockResolvedValueOnce(before)
         .mockResolvedValueOnce({
+          lines: [],
           ...before,
           handed_over_at: new Date('2026-10-10T00:00:00.000Z'),
         });
@@ -583,6 +599,7 @@ describe('VehicleSaleService', () => {
       },
       customer: { id: customerId },
       invoice: null,
+      lines: [],
     });
 
     const result = await service.findOne(saleId);
@@ -881,12 +898,16 @@ describe('VehicleSaleService', () => {
         status: VehicleSaleStatus.DRAFT,
         vehicle_id: vehicleId,
         sale_price: new Prisma.Decimal(10000),
+        lines: [],
         vehicle: {
           id: vehicleId,
           location: { id: 'loc-2', site_id: 'site-2' },
         },
       });
       prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.site.findFirst.mockResolvedValue({
+        legal_entity: { country_iso: 'AT' },
+      });
       prisma.tenantMember.findFirst.mockResolvedValue({ id: 'tm-1' });
       prisma.siteMembership.findFirst.mockResolvedValue({ id: 'sm-2' });
       prisma.$queryRaw.mockResolvedValue([
