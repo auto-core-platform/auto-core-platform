@@ -594,6 +594,11 @@
     }
   },
   "settlement": {
+    "reversalDate": {
+      "label": "Stornodatum",
+      "hintLabel": "Info zum Stornodatum",
+      "ruleHint": "Buchungstag des Stornos: nicht vor der Zahlung und nicht in einer gesperrten Periode. Die Zahlung bleibt unverändert."
+    },
     "writeOff": {
       "reasonSkonto": "Skonto",
       "reasonSmallAmount": "Kleinbetrag",
@@ -991,6 +996,98 @@
       "failed": "Liefertermin konnte nicht gespeichert werden",
       "filterOverdue": "Überfällig",
       "notSent": "Noch nicht gesendet"
+    },
+    "withoutOrder": {
+      "title": "Ware ohne Bestellung",
+      "badge": "Ohne Bestellung",
+      "estimated": "geschätzt",
+      "vendor": "Lieferant",
+      "deliveryNote": "Lieferschein-Nr.",
+      "date": "Lieferdatum",
+      "job": "Werkstattauftrag (optional)",
+      "jobSearch": "Nummer, Kunde oder Kennzeichen",
+      "noJob": "Kein offener Auftrag gefunden",
+      "removeJob": "Auftrag entfernen",
+      "addPart": "Teil hinzufügen",
+      "partSearch": "Name oder Artikelnummer",
+      "noPart": "Kein passendes Teil",
+      "removePart": "{{name}} entfernen",
+      "quantity": "Menge",
+      "price": "EK netto, optional",
+      "submit": "Ware buchen",
+      "booked": "Gebucht: {{number}}",
+      "failed": "Ware konnte nicht gebucht werden",
+      "reason": {
+        "vendor": "Lieferant wählen",
+        "deliveryNote": "Lieferschein-Nr. eingeben",
+        "lines": "Teil hinzufügen",
+        "lineValues": "Menge oder Preis prüfen",
+        "warehouse": "Lager wählen"
+      },
+      "match": {
+        "title": "Gehört das zu einer Bestellung?",
+        "duplicateTitle": "Lieferschein schon gebucht?",
+        "duplicate": "Diese Lieferschein-Nr. wurde am {{date}} auf {{number}} gebucht.",
+        "order": "{{number}} · offen {{qty}}",
+        "forJob": "für Auftrag {{number}}",
+        "newOrder": "Neue Bestellung",
+        "notReserved": "Wird nicht für den Auftrag reserviert",
+        "forCustomerOrder": "Kundenauftrag {{number}}",
+        "orderPrice": "Es gilt der Bestellpreis {{price}}"
+      }
+    },
+    "replacement": {
+      "title": "Teil ersetzen",
+      "undo": "Ersatz rückgängig",
+      "undoConfirm": "Bestellung, Auftrag und Bestand stehen wieder auf dem alten Teil.",
+      "undone": "Ersatz rückgängig gemacht",
+      "saved": "Ersatz gespeichert",
+      "saveFailed": "Ersatz nicht gespeichert",
+      "undoFailed": "Rückgängig nicht möglich",
+      "loadFailed": "Teiledaten nicht geladen",
+      "replaces": "Ersetzt {{sku}}",
+      "replacedBy": "Ersetzt durch {{sku}} ({{quantity}})",
+      "successor": "Nachfolger laut Katalog: {{sku}} · {{name}}",
+      "apply": "{{sku}} übernehmen",
+      "number": "Neue Teilenummer",
+      "match": "Im Katalog: {{name}} · {{price}}",
+      "kindQuestion": "Ersatz für {{part}}?",
+      "kinds": {
+        "replacement": "Ja, Ersatz",
+        "wrong": "Falsch geliefert"
+      },
+      "wrongHint": "Nicht als {{part}} buchen und zurücksenden. Die Position bleibt offen.",
+      "units": "Menge {{part}}, die ersetzt wird",
+      "perUnit": "Stück je altem Teil",
+      "unitCost": "EK-Preis",
+      "newArticle": "Neuer Artikel",
+      "name": "Bezeichnung",
+      "listPrice": "Listenpreis",
+      "salesPrice": "VK-Preis",
+      "addPart": "Weiteres Teil",
+      "alsoReplaces": "Ersetzt außerdem",
+      "unitsOf": "Menge {{part}}",
+      "source": "Quelle",
+      "sources": {
+        "SUPPLIER_CONFIRMATION": "Bestätigung Lieferant",
+        "GOODS_RECEIPT": "Wareneingang",
+        "MANUAL": "Von Hand"
+      },
+      "remember": "Gilt das immer?",
+      "approvedPrice": "Freigegeben: Kundenpreis {{price}} bleibt ({{document}}).",
+      "priceQuestion": "Das neue Teil ist teurer. Kundenpreis?",
+      "keepPrice": "{{price}} behalten",
+      "newPrice": "{{price}} nehmen",
+      "submit": "Ersatz speichern",
+      "reasons": {
+        "numberRequired": "Neue Teilenummer fehlt",
+        "checking": "Teilenummer wird geprüft",
+        "kindRequired": "Ersatz oder falsch geliefert?",
+        "quantityInvalid": "Menge prüfen",
+        "samePart": "Das ist das bestellte Teil",
+        "priceInvalid": "Preis prüfen",
+        "salesPriceRequired": "VK- oder Listenpreis fehlt"
+      }
     }
   },
   "purchaseBills": {
@@ -1155,7 +1252,9 @@
           "percentTooHigh": "Höchstens 100 %",
           "totalNotPositive": "Summe muss größer als 0 sein"
         }
-      }
+      },
+      "receiptDeliveryNotes": "Lieferschein {{numbers}}",
+      "receiptPriceEstimated": "Preis geschätzt – laut Rechnung eingeben"
     },
     "payment": {
       "title": "Zahlung erfassen",
@@ -1642,6 +1741,7 @@
     "tiedSuggestions": "{{count}} Rechnungen passen gleich gut – bitte wählen",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
+      "CONTRACT_NO_IN_REFERENCE": "Vertrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",

@@ -388,7 +388,10 @@ async function checkVehicleSaleBlockers(
   const sales = await client.vehicleSale.findMany({
     where: {
       tenant_id: tenantId,
-      customer_id: customerId,
+      OR: [
+        { customer_id: customerId },
+        { financing: { is: { driver_customer_id: customerId } } },
+      ],
       status: VehicleSaleStatus.DRAFT,
       contract_concluded_at: { not: null },
     },

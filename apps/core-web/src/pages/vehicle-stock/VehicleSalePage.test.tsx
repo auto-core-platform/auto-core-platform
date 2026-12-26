@@ -50,6 +50,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
 vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
   useTradeInValueState: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
 }))
+vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => ({ data: id ? buyerRecord.value : undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))

@@ -302,6 +302,8 @@ export async function loadCustomerLabels(
 }
 
 export type PaymentDaySource = {
+  /** AUT-4612: set only for a bank allocation re-matched while its statement day was locked. */
+  booked_on: Date | null;
   bank_transaction: { booking_date: Date } | null;
   transfer_date: Date | null;
   external_receipt_date: Date | null;
@@ -310,13 +312,14 @@ export type PaymentDaySource = {
 
 export function paymentDayOf(payment: PaymentDaySource): string {
   const valueDate =
+    payment.booked_on ??
     payment.bank_transaction?.booking_date ??
     payment.transfer_date ??
     payment.external_receipt_date;
   return valueDate ? utcDay(valueDate) : viennaDay(payment.createdAt);
 }
 
-/** Latest settled payment day per invoice: bank booking day, else manual transfer date, else external receipt day, else the Vienna day it was recorded. */
+/** Latest settled payment day per invoice: corrected booking day, else bank booking day, else manual transfer date, else external receipt day, else the Vienna day it was recorded. */
 async function lastPaymentDays(
   prisma: PrismaService,
   tenantId: string,
@@ -335,6 +338,7 @@ async function lastPaymentDays(
         external_receipt_date: true,
         transfer_date: true,
         createdAt: true,
+        booked_on: true,
         bank_transaction: { select: { booking_date: true } },
       },
     });

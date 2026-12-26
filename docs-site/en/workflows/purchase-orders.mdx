@@ -20,6 +20,18 @@ description: "Send the PO, receive parts to the right stock location, then bill 
   </Step>
 </Steps>
 
+## Goods without an order
+
+A part fetched at the wholesaler with only a delivery note: **Goods without an order** (in purchase orders or on an open workshop order). Fields: **Supplier**, **Delivery note no.**, **Delivery date**, optional **Workshop order**, and per part **Quantity** and **Net cost, optional**. **Book goods** creates an order, sends and receives it in one step; it is marked **Without order**. With a workshop order the part is reserved for it. The workshop order needs at least one task.
+
+- If an open order of this supplier contains the part, ACP asks before booking: receive it there or **New order**. A line for a customer order is not reserved for the workshop order. A line that already has a price keeps it.
+- A delivery note number already booked for the supplier gives a warning.
+- Without a price the cost is **estimated** until the supplier bill sets it.
+- The supplier bill shows the delivery note number and finds the receipt by it.
+- Reversal works as for any receipt.
+
+Found parts and opening stock are still booked as a manual receipt in inventory.
+
 ## Order file for the manufacturer's portal
 
 On the supplier, the **Ordering** tab sets how you order: **By e-mail**, **Order file** or **By hand in the portal**. A setting for a brand comes before the **Default (all brands)**. Owner, admin or sales set up the file format (CSV or fixed width) and check it with **Preview** on a real order.
@@ -35,3 +47,14 @@ You cannot receive after **Completed**. Fiscal lock still applies to dated recei
 </Warning>
 
 When the site has several warehouses, **Receive goods** asks for **Target warehouse**. With one warehouse there is no choice. At the default sort the list loads more as you scroll (up to **2,000**). Search: **Search orders…** New lines show **Cost**, not the sales price.
+
+## A different part than ordered
+
+When the vendor confirms or delivers another part number, press **Replace part** on the line (before receiving). If the catalog knows the successor, **Use …** is enough. Otherwise enter the **New part number** and choose **Yes, replacement** or **Wrong delivery**. Do not book a wrong part; the line stays open.
+
+- Quantity, **Pieces per old part**, further parts and **Also replaces** cover partial quantities, sets and merged parts.
+- An unknown part is created with the brand and groups of the old one. Without a list price the sales price is required.
+- **Applies always?** stores the successor in the catalog.
+- Stock, the workshop reservation, the sales order, the scanner and the purchase bill follow the new part. Stock of the old part stays.
+- An approved customer price stays. Without approval the dialog asks when the new part costs more.
+- **Undo replacement** works until the new part is first received, after that only once the receipt is reversed.

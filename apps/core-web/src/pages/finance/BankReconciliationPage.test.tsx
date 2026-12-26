@@ -1316,6 +1316,33 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['an entered day is sent', '11.11.2026', { expectedVersion: 2, reversalDate: '2026-11-11' }],
+    ['today is left to the server', null, { expectedVersion: 2 }],
+  ] as const)('AUT-4612: undo of a match asks for the reversal date: %s', async (_case, typed, body) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-11-20T12:00:00.000Z') })
+    mockFetchWithAuth.mockImplementation(async (url: string) =>
+      url.includes('status=MATCHED')
+        ? jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })
+        : jsonResponse(EMPTY_PAGE),
+    )
+    renderPage()
+    openTab('Zugeordnet')
+    await screen.findByRole('option', { name: /Max Mustermann/i })
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }))
+    const field = await screen.findByLabelText(deFinance.settlement.reversalDate.label)
+    expect(field).toHaveValue('20.11.2026')
+    if (typed) fireEvent.change(field, { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm }))
+
+    await waitFor(() => {
+      const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/undo'))
+      expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual(body)
+    })
+    vi.useRealTimers()
+  })
+
   it('Scenario 2: fast undo after ignore toasts the ignore wording and returns the transaction to Offen', async () => {
     const successSpy = vi.spyOn(toast, 'success')
     let ignored = false

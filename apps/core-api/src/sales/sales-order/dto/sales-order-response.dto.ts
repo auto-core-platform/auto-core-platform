@@ -52,6 +52,12 @@ export class SalesOrderItemResponseDto {
   @ApiProperty()
   tax_rate!: number;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  replaces_item_no?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  replacement_list_price?: string | null;
+
   @ApiProperty({
     enum: DiscountType,
     enumName: 'DiscountType',

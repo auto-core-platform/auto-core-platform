@@ -32,6 +32,8 @@ export const purchaseOrderKeys = {
   detail: (id: string) => [...purchaseOrderKeys.all, "detail", id] as const,
   /** Under `detail`, so a receipt booking that invalidates the order refreshes the list too. */
   receipts: (id: string) => [...purchaseOrderKeys.detail(id), "receipts"] as const,
+  replacementPreview: (id: string, itemId: string, number: string) =>
+    [...purchaseOrderKeys.detail(id), "replacement-preview", itemId, number] as const,
 };
 
 type PurchaseOrderListResponse = {

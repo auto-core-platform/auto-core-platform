@@ -138,7 +138,7 @@ export async function persistAccountingExport(
       },
     });
 
-    // AUT-2915: from now on an undo is exported as a counter booking.
+    // AUT-2915: records that the write-off was written to a file.
     // Counter bookings carry a suffixed id that matches no row.
     const writeOffIds = context.candidates
       .filter(

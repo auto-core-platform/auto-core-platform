@@ -303,6 +303,20 @@
       "serverConfirmedReason": "A reversal books stock, order and reservation back and may be refused. The result stays server-confirmed."
     },
     {
+      "operationId": "purchase-order.replace-part",
+      "owningHook": "useReplacePart",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A replacement moves order lines, reservation and customer price and may be refused or ask for a price. The result stays server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.undo-replacement",
+      "owningHook": "useUndoReplacement",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The undo moves stock demand and customer lines back and may be refused. The result stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.correct-receipt",
       "owningHook": "useCorrectReceipt",
       "sourceFile": "api/purchase-orders.ts",
@@ -315,6 +329,20 @@
       "sourceFile": "api/purchase-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.direct-receipt",
+      "owningHook": "useCreateDirectReceipt",
+      "sourceFile": "api/direct-receipt.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates and receives an order in one step: order number, stock ledger entries and job reservation are assigned by the server."
+    },
+    {
+      "operationId": "purchase-order.direct-receipt-check",
+      "owningHook": "useCheckDirectReceipt",
+      "sourceFile": "api/direct-receipt.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Read-only check sent as POST: only the server knows the open orders and booked delivery notes."
     },
     {
       "operationId": "parts-requisition.order-shortages",
@@ -713,6 +741,13 @@
       "owningHook": "useCancelVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
+    },
+    {
+      "operationId": "vehicle-stock.sale.financing",
+      "owningHook": "useSaveVehicleSaleFinancing",
+      "sourceFile": "api/vehicle-sale-financing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Financing changes the invoice recipient and the open amounts of customer and bank; checked and calculated by the server."
     },
     {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
@@ -1933,6 +1968,27 @@
       "sourceFile": "api/useAccountingExportNotExported.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
+    },
+    {
+      "operationId": "workshop.warranty-setting.save",
+      "owningHook": "useSaveWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the whole brand setting; the list shows only what it accepted."
+    },
+    {
+      "operationId": "workshop.warranty-setting.delete",
+      "owningHook": "useDeleteWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting a brand setting changes which fields draft claims ask for; the list updates only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-answer.import",
+      "owningHook": "useImportWarrantyAnswers",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server can read the file and decide which claims change."
     },
     {
       "operationId": "staffTask.create",

@@ -61,6 +61,23 @@ export class PurchaseOrderSalesLinkDto {
   decision!: SalesPartCancelDecision | null;
 }
 
+export class PurchaseOrderReplacementRefDto {
+  @ApiProperty()
+  replacementId!: string;
+
+  @ApiProperty({ description: 'The other order line.' })
+  itemId!: string;
+
+  @ApiProperty()
+  sku!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ description: 'Units of the ordered part replaced.' })
+  quantity!: number;
+}
+
 export class PurchaseOrderItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -89,12 +106,38 @@ export class PurchaseOrderItemResponseDto {
   quantity_rejected!: number;
 
   @ApiProperty({
+    required: false,
+    description: 'Ordered units of this line replaced by other parts.',
+  })
+  quantity_replaced?: number;
+
+  @ApiProperty({
+    type: () => [PurchaseOrderReplacementRefDto],
+    required: false,
+    description: 'New order lines that replace units of this line.',
+  })
+  replaced_by?: PurchaseOrderReplacementRefDto[];
+
+  @ApiProperty({
+    type: () => [PurchaseOrderReplacementRefDto],
+    required: false,
+    description: 'Order lines this line replaces.',
+  })
+  replaces?: PurchaseOrderReplacementRefDto[];
+
+  @ApiProperty({
     type: String,
     nullable: true,
     example: '12.50',
     description: 'Purchase price per unit; null while no price is known.',
   })
   unit_cost!: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Received without a price: unit_cost is only an estimate until a posted bill sets it.',
+  })
+  cost_estimated?: boolean;
 
   @ApiProperty({
     type: () => PurchaseOrderJobReservationDto,
@@ -128,6 +171,11 @@ export class PurchaseOrderInvoiceRefDto {
 export class PurchaseOrderResponseDto {
   @ApiProperty()
   id!: string;
+
+  @ApiPropertyOptional({
+    description: 'Created by a goods receipt without a purchase order.',
+  })
+  without_order?: boolean;
 
   @ApiProperty()
   vendor_id!: string;

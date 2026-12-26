@@ -33,6 +33,8 @@ const receipt = (id: string, siteName: string | null) => ({
   pendingQuantity: 1,
   pendingAmount: 10,
   units: ['pcs'],
+  deliveryNoteNumbers: [],
+  priceEstimated: false,
 })
 
 const wrapper = ({ children }: { children: ReactNode }) => (

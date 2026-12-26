@@ -20,6 +20,18 @@ description: "Bestellung versenden, Teile am richtigen Lagerort empfangen und nu
   </Step>
 </Steps>
 
+## Ware ohne Bestellung
+
+Teil beim Großhändler abgeholt, nur ein Lieferschein in der Hand: **Ware ohne Bestellung** (in den Bestellungen oder am offenen Werkstattauftrag). Felder: **Lieferant**, **Lieferschein-Nr.**, **Lieferdatum**, optional **Werkstattauftrag**, je Teil **Menge** und **EK netto, optional**. **Ware buchen** legt eine Bestellung an, sendet und empfängt sie in einem Schritt; sie trägt **Ohne Bestellung**. Mit Werkstattauftrag ist das Teil dafür reserviert. Der Auftrag braucht dafür mindestens eine Arbeitsposition.
+
+- Steckt das Teil in einer offenen Bestellung dieses Lieferanten, fragt ACP vor dem Buchen: dort empfangen oder **Neue Bestellung**. Positionen für einen Kundenauftrag werden nicht für den Werkstattauftrag reserviert. Hat die Position schon einen Preis, gilt dieser.
+- Wurde die Lieferschein-Nr. des Lieferanten schon gebucht, kommt eine Warnung.
+- Ohne Preis gilt der Einkaufspreis als **geschätzt**, bis die Eingangsrechnung ihn setzt.
+- Die Eingangsrechnung zeigt beim Lieferanten die Lieferschein-Nr. und findet den Empfang auch über die Suche.
+- Storno wie bei jedem Wareneingang.
+
+Gefundene Teile und Anfangsbestand buchen Sie weiter als manuellen Wareneingang im Lager.
+
 ## Bestelldatei für das Portal des Herstellers
 
 Am Lieferanten legen Sie im Reiter **Bestellweg** fest, wie bestellt wird: **Per E-Mail**, **Bestelldatei** oder **Von Hand im Portal**. Eine Einstellung je Marke gilt vor dem **Standard (alle Marken)**. Das Dateiformat (CSV oder feste Breite) richten Inhaber, Admin oder Verkauf selbst ein und prüfen es mit **Vorschau** an einer echten Bestellung.
@@ -35,3 +47,14 @@ Nach **Abgeschlossen** ist kein Empfang mehr möglich. Die Fiskalsperre gilt wei
 </Warning>
 
 Hat der Standort mehrere Lager, fragt **Wareneingang buchen** nach **Ziellager**. Bei einem Lager entfällt die Auswahl. Die Liste lädt bei der Standardsortierung beim Scrollen nach (bis **2.000**). Suche: **Bestellungen durchsuchen…** Neue Positionen zeigen **EK**, nicht den Verkaufspreis.
+
+## Anderes Teil als bestellt
+
+Bestätigt oder liefert der Lieferant eine andere Teilenummer, drücken Sie an der Position **Teil ersetzen** (vor dem Wareneingang). Kennt der Katalog den Nachfolger, genügt **… übernehmen**. Sonst die **Neue Teilenummer** eingeben und wählen: **Ja, Ersatz** oder **Falsch geliefert**. Falsch gelieferte Teile nicht buchen, die Position bleibt offen.
+
+- Menge, **Stück je altem Teil**, weitere Teile und **Ersetzt außerdem** bilden Teilmengen, Sets und Zusammenlegungen ab.
+- Ein unbekanntes Teil wird angelegt, mit Marke und Gruppen des alten. Ohne Listenpreis ist der VK-Preis nötig.
+- **Gilt das immer?** speichert den Nachfolger im Katalog.
+- Bestand, Reservierung im Werkstattauftrag, Verkaufsauftrag, Scanner und Eingangsrechnung folgen dem neuen Teil. Der Bestand des alten Teils bleibt.
+- Ein freigegebener Kundenpreis bleibt. Ohne Freigabe fragt der Dialog, wenn das neue Teil teurer ist.
+- **Ersatz rückgängig** geht bis zum ersten Wareneingang des neuen Teils, danach erst nach dessen Storno.
