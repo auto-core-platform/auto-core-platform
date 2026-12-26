@@ -115,6 +115,13 @@ export function loadBankInvoices(
       date: true,
       due_date: true,
       updatedAt: true,
+      vehicle_sale: {
+        select: {
+          financing: {
+            select: { kind: true, bank_name: true, contract_number: true },
+          },
+        },
+      },
       credit_notes: {
         where: { ...ownership, status: CreditNoteStatus.FINALIZED },
         orderBy: { id: 'asc' },

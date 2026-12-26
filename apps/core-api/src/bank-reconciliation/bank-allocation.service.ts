@@ -74,6 +74,7 @@ import {
   reverseLegacyFiling,
 } from './bank-legacy-filing.js';
 import { isReturnTarget } from './bank-return-debit.js';
+import { isFinancerTransfer } from './bank-financer.js';
 import {
   BankPayableService,
   isSupplierDebit,
@@ -923,6 +924,10 @@ export class BankAllocationService {
         amount,
         idempotency_key: `bank:${transfer.id}:${command.version}:${invoice.id}`,
         request_hash: command.hash,
+        from_financer: isFinancerTransfer(
+          invoice.vehicle_sale?.financing,
+          transfer,
+        ),
         bank_transaction_id: transfer.id,
         bank_confirm_version: command.version + 1,
         bank_invoice_revision: invoiceRevision(updated),

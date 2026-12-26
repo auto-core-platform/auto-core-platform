@@ -41,7 +41,7 @@ import { VehicleSaleService } from './vehicle-sale.service.js';
 import { syncLinesAfterDraftSave } from './lines/vehicle-sale-line.sync.js';
 
 type DraftSaleForUpdate = Prisma.VehicleSaleGetPayload<{
-  include: { vehicle: { include: { location: true } } };
+  include: { vehicle: { include: { location: true } }; financing: true };
 }>;
 
 /** Moves an existing sale: edits a draft (including moving it to another site) and corrects an invoiced one. */
@@ -99,6 +99,8 @@ export class VehicleSaleTransitionService {
         tenantId,
         sale.vehicle_id,
         dto.customer_id,
+        undefined,
+        sale.financing?.driver_customer_id,
       );
     }
 
@@ -254,7 +256,7 @@ export class VehicleSaleTransitionService {
           is: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
         },
       },
-      include: { vehicle: { include: { location: true } } },
+      include: { vehicle: { include: { location: true } }, financing: true },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${id} not found`);

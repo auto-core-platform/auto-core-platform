@@ -33,6 +33,7 @@ import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
 import { taxPurchasePrice } from './vehicle-cost.js';
+import { loadFinancingView } from './financing/vehicle-sale-financing.view.js';
 import { buildSalePreview, type PreviewSale } from './vehicle-sale-preview.js';
 import { writeVehicleLine } from './lines/vehicle-sale-line.store.js';
 import { toSaleLineResponses } from './lines/vehicle-sale-line.response.js';
@@ -192,6 +193,7 @@ export class VehicleSaleService {
         vehicle: true,
         customer: true,
         invoice: true,
+        financing: { include: { driver: true } },
         lines: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
       },
     });
@@ -204,6 +206,7 @@ export class VehicleSaleService {
       authorizedSiteIds,
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
+    const financing = await this.financingView(sale, tenantId, tradeIn);
     const figures = await this.previewFigures(sale, tenantId, entries);
     return {
       ...omitKaufvertragArchiveInternals(sale),
@@ -212,6 +215,7 @@ export class VehicleSaleService {
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
       ...figures,
+      financing,
       lines: toSaleLineResponses(sale),
       total_gross: sale.total_gross ?? sale.sale_price,
       reservation_deposit: saleReservationDeposit(sale),
@@ -220,6 +224,24 @@ export class VehicleSaleService {
         tradeIn?.purchase_price ?? null,
       ),
     };
+  }
+
+  /** AUT-4600: before the invoice, the trade-in and the deposit settle the customer's part. */
+  private financingView(
+    sale: Parameters<typeof loadFinancingView>[2] &
+      Parameters<typeof saleReservationDeposit>[0] & {
+        total_gross: Prisma.Decimal | null;
+        sale_price: Prisma.Decimal;
+      },
+    tenantId: string,
+    tradeIn: { purchase_price: Prisma.Decimal } | null,
+  ) {
+    return loadFinancingView(this.prisma, tenantId, sale, {
+      total: sale.total_gross ?? sale.sale_price,
+      settled: new Prisma.Decimal(saleReservationDeposit(sale) ?? 0).plus(
+        tradeIn?.purchase_price ?? 0,
+      ),
+    });
   }
 
   /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
@@ -304,6 +326,8 @@ export class VehicleSaleService {
     vehicleId: string,
     buyerId: string,
     tx?: Prisma.TransactionClient,
+    /** AUT-4600: the driver of a leasing sale; a reservation for the driver counts for the company. */
+    driverId?: string | null,
   ) {
     const db = tx ?? this.prisma;
     const vehicle = await db.vehicle.findFirst({
@@ -317,7 +341,7 @@ export class VehicleSaleService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
-    assertVehicleIsSellable(vehicle, buyerId);
+    assertVehicleIsSellable(vehicle, buyerId, driverId);
     if (await this.hasOpenStockPrep(vehicleId, tx)) {
       throw new ConflictException(
         'Vehicle has an open stock-prep workshop order',

@@ -12,6 +12,7 @@ import {
   PaymentMethod,
   PaymentStatus,
   Prisma,
+  VehicleSaleFinancingKind,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { assertBankReconciliationRole } from '../bank-reconciliation/bank-access.js';
@@ -60,6 +61,8 @@ function requestHash(invoiceId: string, dto: RecordTransferPaymentDto) {
         bookingDate: dto.bookingDate,
         amount: new Prisma.Decimal(dto.amount).toFixed(2),
         reference: dto.reference,
+        // Omitted when false, so requests recorded before the field keep their hash.
+        fromFinancer: dto.fromFinancer || undefined,
       }),
     )
     .digest('hex');
@@ -73,6 +76,26 @@ type FreshInvoice = Prisma.InvoiceGetPayload<{
     site_id: true;
   };
 }>;
+
+/** AUT-4600: only the invoice of a loan-financed vehicle sale has a part the bank pays. */
+async function isLoanInvoice(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+  dto: RecordTransferPaymentDto,
+): Promise<boolean> {
+  if (!dto.fromFinancer) return false;
+  const loans = await tx.invoice.count({
+    where: {
+      id: invoiceId,
+      tenant_id: tenantId,
+      vehicle_sale: {
+        is: { financing: { is: { kind: VehicleSaleFinancingKind.LOAN } } },
+      },
+    },
+  });
+  return loans > 0;
+}
 
 function transferPaymentPending() {
   return transferConflict(
@@ -267,6 +290,7 @@ export class TransferPaymentService {
           currency: 'EUR',
           idempotency_key: dto.idempotencyKey,
           request_hash: hash,
+          from_financer: await isLoanInvoice(tx, tenantId, invoiceId, dto),
           transfer_date: new Date(dto.bookingDate),
           transfer_reference: dto.reference,
           // Status to restore when the transfer is reversed.

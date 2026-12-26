@@ -6541,6 +6541,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/financing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleSaleController_setFinancing"];
+        post?: never;
+        delete: operations["VehicleSaleController_removeFinancing"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/finalize": {
         parameters: {
             query?: never;
@@ -19045,7 +19061,7 @@ export interface components {
         };
         BankMatchReasonDto: {
             /** @enum {string} */
-            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
+            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "CONTRACT_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
             value: string;
         };
         BankSuggestionDto: {
@@ -23330,6 +23346,35 @@ export interface components {
         };
         SetVehicleSaleMarginWaiverDto: {
             waived: boolean;
+        };
+        /** @enum {string} */
+        VehicleSaleFinancingKind: "LOAN" | "LEASING";
+        /** @enum {string} */
+        VehicleSaleFinancingState: "REQUESTED" | "APPROVED" | "REFUSED" | "PAPERS_SENT" | "PAID_OUT";
+        UpsertVehicleSaleFinancingDto: {
+            kind: components["schemas"]["VehicleSaleFinancingKind"];
+            state: components["schemas"]["VehicleSaleFinancingState"];
+            /** @description Loan: the bank. */
+            bank_name?: string | null;
+            /** @description Loan: amount the bank pays. */
+            financed_amount?: number | null;
+            /**
+             * Format: uuid
+             * @description Leasing: the company that buys and gets the invoice.
+             */
+            leasing_company_id?: string;
+            /**
+             * Format: uuid
+             * @description Leasing: who drives the car.
+             */
+            driver_customer_id?: string;
+            contract_number?: string | null;
+            /** Format: date */
+            approval_valid_until?: string | null;
+            /** Format: date */
+            contract_ends_on?: string | null;
+            /** Format: date */
+            planned_handover_on?: string | null;
         };
         ConfirmedTradeInDto: {
             /** @description VIN of the confirmed trade-in vehicle. */
@@ -30224,6 +30269,8 @@ export interface components {
             amount: string;
             /** @description Short reference. No personal data. */
             reference: string;
+            /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
+            fromFinancer?: boolean;
         };
         ReverseTransferPaymentDto: {
             /** @description Trimmed, not empty. */
@@ -30244,6 +30291,8 @@ export interface components {
             amount: string;
             /** @description Short reference. No personal data. */
             reference: string;
+            /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
+            fromFinancer?: boolean;
         };
         RecordCreditOffsetDto: {
             /** Format: uuid */
@@ -44052,6 +44101,48 @@ export interface operations {
                 "application/json": components["schemas"]["SetVehicleSaleMarginWaiverDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_setFinancing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertVehicleSaleFinancingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_removeFinancing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

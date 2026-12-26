@@ -38,10 +38,12 @@ type RecordProps = {
   outstanding: number | undefined
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** AUT-4600: the money comes from the bank that finances the sale, not from the customer. */
+  fromFinancer?: boolean
 }
 
 /** "Überweisung erfassen": value date, amount up to the open rest and a short reference (AUT-2640). */
-export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange }: RecordProps) {
+export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer }: RecordProps) {
   const { t } = useTranslation('finance')
   const ids = { amount: useId(), reference: useId(), reason: useId() }
   const today = todayInputValue()
@@ -60,7 +62,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
     if (blocker || !parsed || flight.isBusy()) return
     void flight.run(async () => {
       try {
-        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim() })
+        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
       } catch (error) {
         toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
         return
