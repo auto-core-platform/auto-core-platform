@@ -9403,6 +9403,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/home-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the active sites and the home site of every employee on a day (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["HrController_attendanceHomeSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/summary": {
         parameters: {
             query?: never;
@@ -26698,6 +26715,24 @@ export interface components {
             holidayName: string | null;
             /** @description Scheduled working day of an active employee (no holiday, after hiring) */
             expectedWork: boolean;
+        };
+        AttendanceSiteDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Wien */
+            name: string;
+        };
+        AttendanceHomeSiteDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /** Format: uuid */
+            siteId: string | null;
+            siteName: string | null;
+        };
+        AttendanceHomeSitesDto: {
+            /** @description Active sites of the tenant */
+            sites: components["schemas"]["AttendanceSiteDto"][];
+            employees: components["schemas"]["AttendanceHomeSiteDto"][];
         };
         CreateHrAttendanceDto: {
             /** Format: uuid */
@@ -49395,6 +49430,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceCalendarDayDto"][];
+                };
+            };
+        };
+    };
+    HrController_attendanceHomeSites: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceHomeSitesDto"];
                 };
             };
         };
