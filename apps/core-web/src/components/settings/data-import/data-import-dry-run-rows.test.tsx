@@ -182,6 +182,20 @@ describe('DataImportDryRunRows amounts above the limit', () => {
     expect(text).toContain(`(${enums.importAmountField.original_amount})`)
     await changeUiLanguage('de')
   })
+
+  it.each([
+    ['de', deErrorsBundle, deEnumsBundle],
+    ['en', enErrors, enEnums],
+  ])('names the sign and the field of a negative legacy total in %s', async (locale, errors, enums) => {
+    await changeUiLanguage(locale as 'de' | 'en')
+    const issue = { code: 'IMPORT_LEGACY_NEGATIVE_TOTAL', field: 'net_total' }
+    renderRows('CUSTOMER', [{ ...row(1, null), warnings: [issue] } as unknown as ImportJobRow])
+    const text = screen.getByRole('table').textContent
+    expect(text).toContain(errors.codes.IMPORT_LEGACY_NEGATIVE_TOTAL)
+    expect(text).toContain(`(${enums.importAmountField.net_total})`)
+    expect(text).not.toContain('importField')
+    await changeUiLanguage('de')
+  })
 })
 
 describe('DataImportDryRunRows supplier offer (AUT-4367)', () => {
