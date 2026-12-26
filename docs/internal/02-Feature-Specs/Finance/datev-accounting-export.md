@@ -280,7 +280,7 @@ Bank transfers (`CUSTOMER_PAYMENT`), credit refunds (`CUSTOMER_REFUND`) and cred
 
 Profile parameters: `customerPaymentSource` (`ACP` or `BANK_STATEMENT`, no default), `customerPaymentAccount` (bank or transit account, needed for `ACP`), `customerOffsetAccount`. With `BANK_STATEMENT` payments and refunds are left out; offsets are still exported. A period with such events blocks until the source and the needed account are set.
 
-A booking belongs to its value day. If a run had already written that day when the payment was recorded, it belongs to the day of recording. `payments.export_booked_account` keeps the account written, and a counter entry uses it whatever the profile says later. A payment on an invoice without a debtor account that cannot be repaired is left out (`LEGACY_DOCUMENT_UNSUPPORTED`); if lines can still get an account, the readiness row offers that repair.
+A booking belongs to its value day. If a run had already written that day when the payment was recorded, it belongs to the day of recording. A run taken back still counts for this (AUT-4672): the booking day never moves once the payment is recorded, so money of a later file is not written a second time. `payments.export_booked_account` keeps the account written, and a counter entry uses it whatever the profile says later. A payment on an invoice without a debtor account that cannot be repaired is left out (`LEGACY_DOCUMENT_UNSUPPORTED`); if lines can still get an account, the readiness row offers that repair.
 
 ## References
 

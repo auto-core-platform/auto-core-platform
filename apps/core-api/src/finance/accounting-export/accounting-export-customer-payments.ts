@@ -93,6 +93,10 @@ type ExportRun = {
   bankStatement: boolean;
 };
 
+/**
+ * All runs, taken back ones too (AUT-4672): the booking day is fixed once the event is recorded. A down payment is
+ * delivered per invoice and day, so a day that moved back would write money of a later file a second time.
+ */
 async function loadExportRuns(
   prisma: PrismaService,
   tenantId: string,
@@ -102,7 +106,6 @@ async function loadExportRuns(
     where: {
       tenant_id: tenantId,
       legal_entity_id: legalEntityId,
-      withdrawn_at: null,
     },
     select: {
       date_from: true,
