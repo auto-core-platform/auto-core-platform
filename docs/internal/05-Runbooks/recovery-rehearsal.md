@@ -11,7 +11,29 @@
 | Recovery time (database step only) | Export 30 s, restore 1.5 s. 17 MB dump. Not representative of production size; excludes detection, decision and branch creation. |
 | Loss window for A | Everything A wrote after T0 (the restore point). B loses nothing. |
 | Failed deployment (a migration that fails half way) | `prisma-migrate-deploy-exit.ts` exits 1, so Cloud Build stops before deploying. The first statement stayed applied (not transactional). A redeploy fails with P3009 until `prisma migrate resolve --rolled-back <name>`; then it passes. Data of A unchanged. 6 s. |
-| App rollback to `v2026.12.13-release-1` on today's schema | **Fail. Not safe.** The old Prisma client read 218 of 219 models; `NotificationOutbox` failed on the new value `LEAVE_REQUEST_CANCELLED`. The schema check lists 44 hazards, including `InvoiceSequence.legal_entity_id` and `CreditNoteSequence.legal_entity_id`, now required: the old app cannot create a number series. |
+| App rollback to `v2026.12.13-release-1` on today's schema | **Fail. Not safe.** The old Prisma client read 218 of 219 models; `NotificationOutbox` failed on the new value `LEAVE_REQUEST_CANCELLED`. The schema check lists 48 hazards, including `InvoiceSequence.legal_entity_id` and `CreditNoteSequence.legal_entity_id`, now required: the old app cannot create a number series. |
+| App rollback between two releases with a compatible schema (`v2026.11.28-release-1` to `v2026.11.25-release-1`) and back | Pass. See below. |
+
+### Rollback with a compatible schema
+
+Database: migrations and seed of `v2026.11.28-release-1` (the check reports no hazard; 6 migrations differ). The API of each
+release ran against it in turn, with a synthetic admin token. Output:
+
+```text
+== new release (v2026.11.28-release-1)     == rolled back (v2026.11.25-release-1)     == recovered (v2026.11.28-release-1)
+GET /api/health 200                        200                                        200
+GET /api/customers 200                     200                                        200
+GET /api/vehicles 200                      200                                        200
+GET /api/workshop/orders 200               200                                        200
+GET /api/sales-orders 200                  200                                        200
+GET /api/finance/revenue-groups 200        200                                        200
+GET /api/finance/settings 200              200                                        200
+POST /api/customers 201                    201                                        201
+customers written so far: rel-new          rel-new,rel-old                            rel-new,rel-old,rel-new
+```
+
+No `ERROR` line in the rolled-back API log. These are older releases: **the latest release is still not a safe
+rollback target.** The check reads the Prisma schema only, not constraints or triggers written in migration SQL.
 
 ### Defects the drill found in the restore tooling (fixed)
 
@@ -42,6 +64,9 @@ Read from files only. The deployed services were not inspected.
 - `_CORE_API_RUNTIME_SA` and `_PDF_WORKER_RUNTIME_SA` are empty, so the least-privilege accounts of `infra/runtime-accounts` are not used unless the trigger sets them.
 - The landing demo tenant lives in the same database as real tenants.
 
+CI repeats the restore and the failed deployment on PostgreSQL with synthetic shops:
+`apps/core-api/test/aut4264-tenant-restore.e2e-spec.ts` and `aut4264-failed-deploy.e2e-spec.ts`.
+
 A demo reset (`prisma db seed`, which wipes all tenants, and the UI audit seed) now runs only against a local database.
 
 ## Repeat the rehearsal
@@ -71,11 +96,11 @@ the point before the deployment (all shops lose their newer writes).
 
 | Case | Signal |
 |---|---|
-| Failed save | 5xx on POST, PUT, PATCH or DELETE |
+| Failed save | `save_failed`: POST, PUT, PATCH or DELETE that the client saw answered with a 5xx |
 | Queue delay | 95th percentile dispatch delay above 2 minutes (`pdf-queue`, `notification-queue`) |
 | Delayed PDF | PDF cannot be queued, PDF worker answers 5xx, `pdf-queue` delay |
 | Backup failure | `check-backup.mjs` reports `failed`, or no `ok` for 23 hours |
-| Mail failure | `mail_delivery_failed` (outbox or e-invoice, final state only) |
+| Mail failure | `mail_delivery_failed`: outbox row failed for good (send or recovery sweep), e-invoice send failed or waiting for review. A send held by a rule does not alert. |
 
 Apply into the project that runs the services, resource by resource so the Cloud Run definition is not touched:
 
@@ -89,7 +114,7 @@ terraform -chdir=infra apply -var project_id=auto-core-platform-vande -var servi
 
 (`infra/` also requires the other variables without a default; pass the values of the environment's tfvars.)
 
-Backup check, on a fresh point-in-time branch, scheduled at least daily:
+Backup check, on a fresh point-in-time branch, scheduled every 12 hours or less (the alert fires after 23 hours without an `ok`):
 
 ```bash
 node tools/tenant-restore/check-backup.mjs <branch-url> --max-age-minutes <rpo> --project auto-core-platform-vande
@@ -99,7 +124,8 @@ node tools/tenant-restore/check-backup.mjs <branch-url> --max-age-minutes <rpo> 
 
 E-mail addresses, IBANs and international phone numbers are masked in application logs and Sentry. The client IP
 is no longer in the HTTP request log (the audit log still keeps it). Names and free text cannot be recognised by
-shape and can still appear in an error message.
+shape and can still appear in an error message. Sentry events and spans keep no query string. National phone numbers
+such as `0664 1234567` are not masked.
 
 ## Unresolved risks
 
@@ -107,6 +133,7 @@ shape and can still appear in an error message.
 - Nothing was rehearsed on Neon; its history retention is unverified.
 - A database restore does not restore stored files. Signed PDFs were compared by checksum only; bucket versioning is unverified.
 - App rollback to the previous release is unsafe (above).
+- National phone numbers are not masked.
 - One shared environment for demo and UAT; no separate production.
 
 ## Next decision (owner: Operations)

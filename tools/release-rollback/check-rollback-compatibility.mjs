@@ -30,14 +30,24 @@ function columns(lines, modelNames) {
     lines
       .map((line) => line.match(/^(\w+)\s+(\w+)(\?|\[\])?\s*(.*)$/))
       .filter((match) => match && !modelNames.has(match[2]))
-      .map(([, name, , modifier, attributes]) => [
+      .map(([, name, type, modifier, attributes]) => [
         attributes.match(/@map\("([^"]+)"\)/)?.[1] ?? name,
         {
+          type: `${type}${modifier === '[]' ? '[]' : ''}${attributes.match(/@db\.\w+(\([^)]*\))?/)?.[0].replace(/^/, ' ') ?? ''}`,
+          optional: modifier === '?',
           required: !modifier,
           defaulted: /@default\(|@updatedAt/.test(attributes),
         },
       ]),
   );
+}
+
+/** Hazards of one column that exists on both sides. */
+function changeHazards(column, before, after) {
+  const hazards = [];
+  if (before.required && after.optional) hazards.push(`old reads fail: ${column} became optional`);
+  if (before.type !== after.type) hazards.push(`column type changed: ${column} ${before.type} -> ${after.type}`);
+  return hazards;
 }
 
 function columnHazards(model, before, after) {
@@ -47,7 +57,10 @@ function columnHazards(model, before, after) {
   const required = [...after]
     .filter(([name, column]) => column.required && !column.defaulted && !before.get(name)?.required)
     .map(([name]) => `old inserts fail: ${model}.${name} is required without default`);
-  return [...removed, ...required];
+  const changed = [...before]
+    .filter(([name]) => after.has(name))
+    .flatMap(([name, column]) => changeHazards(`${model}.${name}`, column, after.get(name)));
+  return [...removed, ...required, ...changed];
 }
 
 function modelHazards(previousModels, currentModels) {
@@ -59,12 +72,18 @@ function modelHazards(previousModels, currentModels) {
   );
 }
 
+const valueNames = (lines) => lines.map((line) => line.split(/\s/)[0]);
+
 function enumHazards(previousEnums, currentEnums) {
-  return [...previousEnums].flatMap(([name, values]) =>
-    (currentEnums.get(name) ?? [])
-      .filter((value) => !values.includes(value))
-      .map((value) => `old reads fail: enum ${name} gained ${value.split(/\s/)[0]}`),
-  );
+  // A dropped enum shows up as removed or retyped columns.
+  return [...previousEnums].filter(([name]) => currentEnums.has(name)).flatMap(([name, lines]) => {
+    const before = valueNames(lines);
+    const after = valueNames(currentEnums.get(name));
+    return [
+      ...after.filter((value) => !before.includes(value)).map((value) => `old reads fail: enum ${name} gained ${value}`),
+      ...before.filter((value) => !after.includes(value)).map((value) => `old writes fail: enum ${name} lost ${value}`),
+    ];
+  });
 }
 
 export function findRollbackHazards(previousSchema, currentSchema) {

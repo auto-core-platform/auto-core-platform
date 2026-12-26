@@ -445,6 +445,20 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
     expect(mail.sent).toHaveLength(0);
   }, 180_000);
 
+  it('raises the mail failure alert signal when a send needs review (AUT-4264)', async () => {
+    const doc = await published();
+    const error = jest.spyOn(Logger.prototype, 'error');
+    mail.failNext(new EmailProviderError('transient', 'TIMEOUT', 'late'));
+
+    await send(doc).expect(202);
+    await sweep();
+
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('"code":"OUTCOME_UNKNOWN"'),
+    );
+    error.mockRestore();
+  }, 180_000);
+
   it('returns the first delivery for a repeated key, refuses a changed one and audits a new send', async () => {
     const doc = await published();
     const key = randomUUID();

@@ -256,7 +256,7 @@ export class EInvoiceDeliveryService {
 
   /** A claim that ran out may have sent the message already; it is never sent again by itself. */
   private async reviewAbandoned(tenantId: string, now: Date): Promise<void> {
-    await this.prisma.eInvoiceDispatch.updateMany({
+    const abandoned = await this.prisma.eInvoiceDispatch.updateManyAndReturn({
       where: {
         tenant_id: tenantId,
         operation: E_INVOICE_EMAIL_CHANNEL,
@@ -268,12 +268,22 @@ export class EInvoiceDeliveryService {
         error_code: OUTCOME_UNKNOWN,
         lease_until: null,
       },
+      select: { id: true, tenant_id: true },
     });
+    for (const row of abandoned) {
+      this.signalUnsent(row, { state: 'REVIEW', error_code: OUTCOME_UNKNOWN });
+    }
   }
 
-  /** AUT-4264: a dispatch that will not be tried again raises the mail failure alert. */
-  private signalFinalFailure(row: EInvoiceDispatch, outcome: Outcome): void {
-    if (outcome.state !== 'FAILED') return;
+  /**
+   * AUT-4264: a dispatch that is not tried again by itself (failed, or a person must check whether it
+   * left) raises the mail failure alert. HELD is excluded: nothing failed, a rule refused the send.
+   */
+  private signalUnsent(
+    row: Pick<EInvoiceDispatch, 'id' | 'tenant_id'>,
+    outcome: Outcome,
+  ): void {
+    if (outcome.state !== 'FAILED' && outcome.state !== 'REVIEW') return;
     this.logger.error(
       mailFailureSignal({
         source: 'e_invoice',
@@ -295,7 +305,7 @@ export class EInvoiceDeliveryService {
         error_code: ARCHIVE_UNAVAILABLE,
       };
     }
-    this.signalFinalFailure(row, outcome);
+    this.signalUnsent(row, outcome);
     const backoff = Math.min(2 ** row.attempt, MAX_BACKOFF_MINUTES) * 60_000;
     await this.prisma.eInvoiceDispatch.updateMany({
       where: {

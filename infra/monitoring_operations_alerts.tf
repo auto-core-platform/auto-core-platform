@@ -24,7 +24,7 @@ locals {
   # RE2 patterns on the log text. apps/core-api/src/common/logging/operational-signals.spec.ts
   # matches them against the lines the code really writes.
   operations_log_patterns = {
-    failed_save  = "\"type\":\"http_request\",.*\"method\":\"(POST|PUT|PATCH|DELETE)\",.*\"statusCode\":5[0-9][0-9]"
+    failed_save  = "\"type\":\"save_failed\""
     pdf_failure  = "Failed to enqueue .+ PDF task"
     mail_failure = "\"type\":\"mail_delivery_failed\""
   }
@@ -33,7 +33,7 @@ locals {
     failed_save = {
       title   = "Core API save failed (5xx)"
       service = var.service_name
-      action  = "A write returned a server error. Search Cloud Logging for the requestId, check the matching http_error line, then ask the workshop to repeat the save."
+      action  = "A write returned a server error. Search Cloud Logging for the requestId, check the matching http_error or prisma_error line, then ask the workshop to repeat the save."
     }
     pdf_failure = {
       title   = "Core API could not queue a PDF"

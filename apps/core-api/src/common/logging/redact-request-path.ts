@@ -15,9 +15,12 @@ const APPROVAL_TOKEN_SEGMENT =
 const SEARCH_QUERY = /(\/search\/?)\?[^#\s"]*/gi;
 const SEARCH_STREAM_PATH = /\/api\/search\/stream\/?(?:[?#]|$)/i;
 
-/** Sentry also attaches the raw query string under these keys, without the path. */
+/**
+ * Query strings carry search terms (names, e-mails, phones), often percent-encoded, so error reports keep
+ * none of them. Sentry attaches them under these keys and inside full URLs.
+ */
 const QUERY_STRING_KEYS = new Set(['query_string', 'url.query', 'http.query']);
-const SEARCH_TEXT_PARAM = /([?&]|^)q=[^&#\s"]*/g;
+const URL_QUERY = /((?:https?:\/\/|\/)[^\s"?#]*)\?[^#\s"]*/g;
 
 const MAX_SCRUB_DEPTH = 12;
 
@@ -61,7 +64,9 @@ function scrubValue(value: unknown, depth: number): unknown {
     return value;
   }
   if (typeof value === 'string') {
-    return redactPersonalData(redactRequestPath(value));
+    return redactPersonalData(
+      redactRequestPath(value).replace(URL_QUERY, '$1?:redacted'),
+    );
   }
   if (Array.isArray(value)) {
     return value.map((item: unknown) => scrubValue(item, depth + 1));
@@ -70,8 +75,8 @@ function scrubValue(value: unknown, depth: number): unknown {
     const scrubbed: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
       scrubbed[key] =
-        QUERY_STRING_KEYS.has(key) && typeof item === 'string'
-          ? item.replace(SEARCH_TEXT_PARAM, '$1q=:redacted')
+        QUERY_STRING_KEYS.has(key) && item
+          ? ':redacted'
           : scrubValue(item, depth + 1);
     }
     return scrubbed;
