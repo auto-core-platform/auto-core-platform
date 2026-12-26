@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
-import { useCarAwayState, useUndoCarAway } from '@/api/workshop'
+import { useCarAwayState, useUndoCarAway, type CarAwayState } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -71,29 +71,58 @@ function useOrderCarAway(order: WorkshopOrder) {
   return { access, actions, record, runContext, state, step, since, shown, undoing: undo.isPending, close: () => setStep(null) }
 }
 
-/** Order header: "Auto beim Kunden", the steps around it and the order's visits (AUT-4621). */
-export function OrderCarAway({ order }: { order: WorkshopOrder }) {
+function CarAwayStatus({ since, callCustomer }: { since: unknown; callCustomer: boolean }) {
   const { t } = useTranslation('workshop')
-  const view = useOrderCarAway(order)
-  const { state, record, since, step, close } = view
-  if (!view.shown) return null
-  const available = view.actions.filter((action) => action.isEnabled(record))
-  const visits = state?.visits ?? []
-  const lastOdometer = visits.at(-1)?.leftOdometer ?? null
-  const nextVisit = (order.scheduledStartAt ?? order.scheduled_start_at) || null
-  if (available.length === 0 && visits.length === 0) return null
   return (
-    <div className="space-y-2" data-testid="order-car-away">
+    <>
       {since ? (
         <p className="text-sm font-medium text-foreground" data-testid="order-car-with-customer">
           {t('carAway.mark', { when: formatDateTime(String(since)) })}
         </p>
       ) : null}
-      {state?.callCustomer ? (
+      {callCustomer ? (
         <p className="text-sm font-medium text-warning" data-testid="order-call-customer">
           {t('carAway.callCustomer')}
         </p>
       ) : null}
+    </>
+  )
+}
+
+/** The dialog of the current step; taking the car waits for the state, which knows about the loan car. */
+function CarAwayStepDialog({
+  order,
+  step,
+  state,
+  onClose,
+}: {
+  order: WorkshopOrder
+  step: CarAwayStep | null
+  state: CarAwayState | undefined
+  onClose: () => void
+}) {
+  if (step === 'plan') return <PlanNextVisitDialog orderId={order.id} onClose={onClose} />
+  if (step === 'arrive') {
+    const previous = state?.visits?.at(-1)?.leftOdometer ?? null
+    return <CarArrivalDialog orderId={order.id} previousOdometer={previous} onClose={onClose} />
+  }
+  if (step !== 'take' || !state) return null
+  const customerName = order.customer ? formatCustomerName(order.customer) : ''
+  return <TakeCarAwayDialog orderId={order.id} customerName={customerName} loanerOut={state.loanerOut} onClose={onClose} />
+}
+
+/** Order header: "Auto beim Kunden", the steps around it and the order's visits (AUT-4621). */
+export function OrderCarAway({ order }: { order: WorkshopOrder }) {
+  const view = useOrderCarAway(order)
+  const { state, record, since } = view
+  if (!view.shown) return null
+  const available = view.actions.filter((action) => action.isEnabled(record))
+  const visits = state?.visits ?? []
+  const nextVisit = (order.scheduledStartAt ?? order.scheduled_start_at) || null
+  if (available.length === 0 && visits.length === 0) return null
+  return (
+    <div className="space-y-2" data-testid="order-car-away">
+      <CarAwayStatus since={since} callCustomer={state?.callCustomer === true} />
       <div className="flex flex-wrap gap-2">
         {available.map((action) => (
           <RegistryActionButton
@@ -109,16 +138,7 @@ export function OrderCarAway({ order }: { order: WorkshopOrder }) {
         ))}
       </div>
       <CarAwayVisitList visits={visits} nextVisit={since ? nextVisit : null} />
-      {step === 'take' && state ? (
-        <TakeCarAwayDialog
-          orderId={order.id}
-          customerName={order.customer ? formatCustomerName(order.customer) : ''}
-          loanerOut={state.loanerOut}
-          onClose={close}
-        />
-      ) : null}
-      {step === 'arrive' ? <CarArrivalDialog orderId={order.id} previousOdometer={lastOdometer} onClose={close} /> : null}
-      {step === 'plan' ? <PlanNextVisitDialog orderId={order.id} onClose={close} /> : null}
+      <CarAwayStepDialog order={order} step={view.step} state={state} onClose={view.close} />
     </div>
   )
 }
