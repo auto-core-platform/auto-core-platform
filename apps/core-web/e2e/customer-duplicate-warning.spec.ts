@@ -21,6 +21,7 @@ async function openDialog(page: Page, posts: Array<Record<string, unknown>>) {
     ['/api/me/sites', []],
     ['/api/saved-views', []],
     ['/api/labor/price-groups', { data: [] }],
+    ['/api/parts-price-groups', []],
     ['/api/customers/capped-count', { count: 0, isCapped: false }],
   ] as const) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body)))

@@ -37,6 +37,12 @@ describe('normalizeWorkshopOrder belowCost (AUT-4066)', () => {
     ['under the stock cost', 1, stock(35), true],
     ['under the catalogue estimate', 1, { cost_price_est: 35 }, true],
     ['at cost', 35, stock(35), undefined],
+    [
+      'under cost only after its discount',
+      40,
+      { ...stock(35), line_discount_value: new Prisma.Decimal(20) },
+      true,
+    ],
     ['at 0 (the "no price" hint covers it)', 0, stock(35), undefined],
     ['without any cost', 1, stock(null), undefined],
   ])('a price %s', (_name, price, extra, expected) => {

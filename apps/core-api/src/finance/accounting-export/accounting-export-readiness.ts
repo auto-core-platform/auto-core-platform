@@ -104,6 +104,8 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   // Payables are listed on the payables page, under the vehicle purchase type.
   VEHICLE_PURCHASE: '/finance/payables?type=vehicle',
   VEHICLE_PURCHASE_OFFSET: '/finance/payables?type=vehicle',
+  VEHICLE_PREPARATION_COST: '/vehicle-stock/:itemId',
+  VEHICLE_COST_OF_SALE: '/vehicle-stock/sales/:itemId',
 };
 
 export function accountingExportDocumentHref(
@@ -158,6 +160,8 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   WRITE_OFF: 'write-off',
   VEHICLE_PURCHASE: 'vehicle purchase',
   VEHICLE_PURCHASE_OFFSET: 'vehicle purchase offset',
+  VEHICLE_PREPARATION_COST: 'vehicle preparation cost',
+  VEHICLE_COST_OF_SALE: 'vehicle cost of sale',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.
@@ -270,7 +274,7 @@ function toReadinessDocument(
     href: hrefFor(
       candidate.kind,
       candidate.invoiceId ?? candidate.id,
-      candidate.inventoryItemId,
+      candidate.inventoryItemId ?? candidate.linkedId,
     ),
     ...exportState(candidate, exported),
   };

@@ -9,6 +9,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {
+  packageEInvoiceHybrid,
+  verifyEInvoiceHybrid,
+} from '../dist/e-invoice/e-invoice-hybrid.packager.js';
 import { InvoicePdfRenderer } from '../dist/invoices/invoice-pdf.renderer.js';
 import { plainBranding } from '../dist/pdf-typst/typst-document.js';
 import { TypstRenderer } from '../dist/pdf-typst/typst-renderer.js';
@@ -259,6 +263,14 @@ const workshopPdf = await workshopRenderer.render(buildWorkshopOrderFixture(), {
   documentLocale: 'de',
   renderMode: 'legacy',
 });
+
+// AUT-4298: the image's pikepdf packages a Typst invoice and passes the production checks.
+const facturX = Buffer.from('<?xml version="1.0"?><CrossIndustryInvoice/>');
+await verifyEInvoiceHybrid(
+  await packageEInvoiceHybrid(invoicePdf, facturX),
+  facturX,
+);
+console.log('pdf-worker-image-smoke: factur-x hybrid ok');
 
 const actual = {
   invoice: await extractPdfGoldenSummary(invoicePdf),

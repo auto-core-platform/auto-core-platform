@@ -220,6 +220,8 @@ export type InvoiceSnapshotV2 = {
   tax_breakdown: InvoiceSnapshotV2TaxBucket[];
   vat_calculation?: 'PER_RATE';
   rounding_amount?: string;
+  /** AUT-4354: printed documents show net unit prices instead of the discount. */
+  hide_parts_discount?: true;
   margin?: InvoiceSnapshotV2Margin;
   /** AUT-3583: trade-in car taken as part payment: it lowers the amount to pay, not `total_gross`. */
   in_kind_offset?: { description: string; amount: string };
@@ -831,5 +833,8 @@ export function buildInvoiceSnapshotV2(
     tax_mode: invoice.tax_mode,
     snapshot_created_at: committedAt.toISOString(),
     ...(branding ? { branding } : {}),
+    ...(invoice.show_parts_discount === false
+      ? { hide_parts_discount: true as const }
+      : {}),
   };
 }

@@ -12,7 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { DiscountType } from '@prisma/client';
+import { DiscountType, PriceSource } from '@prisma/client';
 import { CustomerBlockOverrideDto } from '../../../common/dto/customer-block-override.dto.js';
 
 export const SALES_ORDER_ITEM_DESCRIPTION_REQUIRED =
@@ -82,6 +82,16 @@ export class CreateSalesOrderItemDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsOptional()
   line_discount_value?: number | null;
+
+  @ApiPropertyOptional({
+    enum: PriceSource,
+    enumName: 'PriceSource',
+    description:
+      'Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server.',
+  })
+  @IsEnum(PriceSource)
+  @IsOptional()
+  price_source?: PriceSource | null;
 }
 
 export class CreateSalesOrderDto extends CustomerBlockOverrideDto {

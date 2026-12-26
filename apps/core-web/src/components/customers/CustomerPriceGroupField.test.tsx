@@ -7,6 +7,7 @@ import deCustomers from '../../../../../locales/de/customers.json'
 import type { LaborPriceGroup } from '@/api/labor'
 import { CustomerPriceGroupField, offeredPriceGroups } from './CustomerPriceGroupField'
 
+vi.mock('@/api/parts-pricing', () => ({ usePartsPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/labor', () => ({
   useLaborPriceGroups: () => ({
     data: [

@@ -282,6 +282,39 @@ export class AccountingProfileSerializerParamsDto {
   @Matches(/^[0-9]{1,9}$/)
   vehiclePurchaseSellerAccount?: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Contra account of own preparation work on a stock vehicle (AUT-4528). 1 to 9 digits, no default.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vehicleWorkAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Contra account of external cost on a stock vehicle (AUT-4528). 1 to 9 digits, no default.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vehicleExternalCostAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  vehicleCostOfSaleAccount?: string | null;
+
   @ApiPropertyOptional({ type: RzlSerializerParamsDto })
   @IsOptional()
   @ValidateNested()

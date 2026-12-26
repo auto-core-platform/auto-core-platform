@@ -40,6 +40,8 @@ export function customerRow(overrides: Partial<Customer> = {}): Customer {
     credit_limit: null,
     default_bill_to_customer_id: null,
     labor_price_group_id: null,
+    parts_price_group_id: null,
+    show_parts_discount: true,
     erasure_requested_at: null,
     erasure_requested_by_user_id: null,
     erasure_response_due_at: null,

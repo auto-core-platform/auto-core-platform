@@ -59,6 +59,9 @@ import {
   lockSalesOrderForUpdate,
   writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
+import { repriceLines } from '../../parts-pricing/reprice-lines.js';
+import { showPartsDiscount } from '../../parts-pricing/parts-pricing.load.js';
+import { repriceOrderLines } from '../helpers/sales-order-reprice.helpers.js';
 import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
@@ -68,6 +71,11 @@ import { AuditService } from '../../audit/audit.service.js';
 import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
 import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
 import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
+
+/** Optional on purpose: an idempotent replay returns the stored order without it. */
+function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
+  return { price_changed: changed };
+}
 
 @Injectable()
 export class SalesOrderService {
@@ -155,12 +163,27 @@ export class SalesOrderService {
       tenantId,
       siteId,
     );
-    const itemsData = createDto.items.map((item, position) => ({
+    const priced = await repriceLines(
+      this.prisma,
+      tenantId,
+      { customerId: createDto.customer_id, siteId },
+      createDto.items,
+    );
+    const lines = priced.map((item, position) => ({
       ...formatSalesOrderItem(tenantId, item, taxPolicy),
       id: randomUUID(),
       position,
     }));
-    const totalAmount = sumSalesOrderItemTotals(itemsData);
+    const itemsData = lines.map(({ reason, ...data }) => ({
+      ...data,
+      ...reason,
+    }));
+    const printDiscount = await showPartsDiscount(
+      this.prisma,
+      tenantId,
+      createDto.customer_id,
+    );
+    const totalAmount = sumSalesOrderItemTotals(lines);
 
     // Get and increment sales order number atomically under site lock
     const createdOrder = await this.prisma.$transaction(async (tx) => {
@@ -207,6 +230,7 @@ export class SalesOrderService {
           notes: createDto.notes,
           status: SalesOrderStatus.DRAFT,
           total_amount: totalAmount,
+          show_parts_discount: printDiscount,
           items: {
             create: itemsData,
           },
@@ -230,6 +254,7 @@ export class SalesOrderService {
       items: [...createdOrder.items].sort(
         (a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
       ),
+      ...priceChangedFlag(priced.some((line) => line.price_changed)),
       vehicle: createdOrder.vehicle
         ? stripVehicleIdentityResolutionState(createdOrder.vehicle)
         : createdOrder.vehicle,
@@ -380,6 +405,43 @@ export class SalesOrderService {
     return isRetargeting;
   }
 
+  /** AUT-4354: the discount switch of a newly chosen customer; undefined keeps the stored one. */
+  private async newRecipientSwitch(
+    tenantId: string,
+    currentCustomerId: string,
+    customerId: string | undefined,
+  ) {
+    if (!customerId || customerId === currentCustomerId) return undefined;
+    return showPartsDiscount(this.prisma, tenantId, customerId);
+  }
+
+  /** The submitted lines with their server prices, ready to replace the stored ones. */
+  private async priceReplacementItems(
+    tenantId: string,
+    order: Awaited<ReturnType<SalesOrderService['findOne']>>,
+    updateDto: UpdateSalesOrderDto,
+  ) {
+    if (!updateDto.items) {
+      return { repriced: undefined, replacement: undefined };
+    }
+    const siteId = updateDto.siteId ?? order.site_id;
+    const repriced = await repriceOrderLines(
+      this.prisma,
+      tenantId,
+      { customerId: updateDto.customer_id ?? order.customer_id, siteId },
+      updateDto.items,
+      order.items,
+    );
+    const replacement = await prepareReplacementItems(
+      this.prisma,
+      tenantId,
+      repriced.lines,
+      await resolveSalesOrderTaxPolicy(this.prisma, tenantId, siteId),
+      new Map(order.items.map((item) => [item.id, item.tax_rate])),
+    );
+    return { repriced, replacement };
+  }
+
   async update(id: string, updateDto: UpdateSalesOrderDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const order = await this.findOne(id);
@@ -396,19 +458,11 @@ export class SalesOrderService {
       updateDto,
     );
 
-    const replacement = updateDto.items
-      ? await prepareReplacementItems(
-          this.prisma,
-          tenantId,
-          updateDto.items,
-          await resolveSalesOrderTaxPolicy(
-            this.prisma,
-            tenantId,
-            updateDto.siteId ?? order.site_id,
-          ),
-          new Map(order.items.map((item) => [item.id, item.tax_rate])),
-        )
-      : undefined;
+    const { repriced, replacement } = await this.priceReplacementItems(
+      tenantId,
+      order,
+      updateDto,
+    );
 
     const nextStatus = updateDto.status;
     if (nextStatus !== undefined && nextStatus !== order.status) {
@@ -420,6 +474,11 @@ export class SalesOrderService {
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
     };
+    fieldData.show_parts_discount = await this.newRecipientSwitch(
+      tenantId,
+      order.customer_id,
+      updateDto.customer_id,
+    );
 
     if (isRetargeting) {
       fieldData.site_id = updateDto.siteId;
@@ -523,7 +582,10 @@ export class SalesOrderService {
         });
       }
 
-      return sortItemsByRequest(refreshed, replacement?.items);
+      return {
+        ...sortItemsByRequest(refreshed, replacement?.items),
+        price_changed: repriced?.priceChanged ?? false,
+      };
     });
   }
 

@@ -572,4 +572,47 @@ describe('executeUpdateInvoiceDiscounts', () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('AUT-4354 remembers the order discount and makes a group line manual', async () => {
+    const draft = buildDraftInvoice();
+    Object.assign(draft.items[0], {
+      price_source: 'GROUP_RULE',
+      workshop_task_line_item_id: 'wl-1',
+      line_discount_type: DiscountType.PERCENTAGE,
+      line_discount_value: d('10.00'),
+    });
+    Object.assign(draft.items[1], { price_source: 'GROUP_RULE' });
+    const { tx, auditService, tenantContext } = createMocks(draft);
+
+    await executeUpdateInvoiceDiscounts(tx as never, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      invoiceId: 'inv-1',
+      dto: {
+        lineItems: [
+          {
+            id: 'line-1',
+            discountType: DiscountType.PERCENTAGE,
+            discountValue: 15,
+          },
+          { id: 'line-2', discountType: null, discountValue: null },
+        ],
+      },
+      auditService,
+      tenantContext,
+    });
+
+    const written = (tx.invoiceItem.updateMany.mock.calls as unknown[][]).map(
+      ([args]) => (args as { data: Record<string, unknown> }).data,
+    );
+    expect(written[0]).toMatchObject({
+      discount_overridden: true,
+      order_discount_type: DiscountType.PERCENTAGE,
+      order_discount_value: d('10.00'),
+      price_source: 'MANUAL',
+    });
+    // Nothing changed on the second line, so it stays the group's.
+    expect(written[1]).not.toHaveProperty('price_source');
+    expect(written[1]).not.toHaveProperty('discount_overridden');
+  });
 });

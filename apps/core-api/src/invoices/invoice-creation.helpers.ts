@@ -1,3 +1,4 @@
+import { discountedLineNet } from './line-net.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
   BadRequestException,
@@ -7,6 +8,7 @@ import {
 import {
   CostBearer,
   DiscountType,
+  PriceSource,
   InvoiceStatus,
   Prisma,
   WorkshopPartLineExecutionStatus,
@@ -89,6 +91,16 @@ export interface DraftInvoiceLineItemInput {
   part_execution_status?: WorkshopPartLineExecutionStatus | null;
   cost_bearer?: CostBearer | null;
   is_shop_supplies?: boolean;
+  /** AUT-4354: kept when a draft is regenerated. */
+  discount_overridden?: boolean;
+  order_discount_type?: DiscountType | null;
+  order_discount_value?: Prisma.Decimal | number | string | null;
+  /** AUT-4354: copied from the source line. */
+  price_source?: PriceSource | null;
+  price_group_code?: string | null;
+  price_rule_id?: string | null;
+  price_rule_name?: string | null;
+  priced_at?: Date | null;
   package_group_id?: string | null;
   createdAt?: Date;
   tenant_id?: string;
@@ -196,6 +208,42 @@ function zeroRateReason(
   return reason;
 }
 
+/** A 0 % discount (a removed one on an order line) does not go onto the invoice. */
+function lineDiscount(item: DraftInvoiceLineItemInput) {
+  const value = isPresent(item.line_discount_value)
+    ? new Prisma.Decimal(item.line_discount_value)
+    : null;
+  return value?.isZero()
+    ? { line_discount_type: null, line_discount_value: null }
+    : {
+        line_discount_type: item.line_discount_type ?? null,
+        line_discount_value: value,
+      };
+}
+
+/** AUT-4354: the invoice line keeps why it got its price. */
+function priceReason(item: DraftInvoiceLineItemInput) {
+  return item.price_source
+    ? {
+        price_source: item.price_source,
+        price_group_code: item.price_group_code ?? null,
+        price_rule_id: item.price_rule_id ?? null,
+        price_rule_name: item.price_rule_name ?? null,
+        priced_at: item.priced_at ?? null,
+      }
+    : {};
+}
+
+function overriddenDiscount(item: DraftInvoiceLineItemInput) {
+  return item.discount_overridden
+    ? {
+        discount_overridden: true,
+        order_discount_type: item.order_discount_type ?? null,
+        order_discount_value: item.order_discount_value ?? null,
+      }
+    : {};
+}
+
 export function buildDraftInvoiceLineItem(
   item: DraftInvoiceLineItemInput,
   lineIndex?: number,
@@ -206,18 +254,15 @@ export function buildDraftInvoiceLineItem(
   const unitPrice = new Prisma.Decimal(item.unit_price ?? item.unitPrice ?? 0);
   const taxRate = requireLineTaxRate(item);
   const net = quantity.mul(unitPrice);
-  const taxReason = zeroRateReason(item, taxRate, net);
+  const taxReason = zeroRateReason(item, taxRate, discountedLineNet(item));
 
-  const discountType = item.line_discount_type ?? null;
-  const discountValue = isPresent(item.line_discount_value)
-    ? new Prisma.Decimal(item.line_discount_value)
-    : null;
+  const discount = lineDiscount(item);
 
   if (lineIndex !== undefined) {
     assertDiscountPair(
       `Line item ${lineIndex + 1}`,
-      discountType,
-      discountValue,
+      discount.line_discount_type,
+      discount.line_discount_value,
     );
   }
 
@@ -236,8 +281,9 @@ export function buildDraftInvoiceLineItem(
       : {}),
     tax_rate: taxRate,
     ...(taxReason ? { tax_reason: taxReason } : {}),
-    line_discount_type: discountType,
-    line_discount_value: discountValue,
+    ...discount,
+    ...priceReason(item),
+    ...overriddenDiscount(item),
     line_total: net,
     ...(explicitName
       ? namedGroupColumns(explicitName, defaults)
@@ -616,6 +662,8 @@ export interface PersistDraftInvoiceParams {
     customer_id?: string | null;
     bill_to_customer_id?: string | null;
     vehicle_id?: string | null;
+    customer?: { show_parts_discount?: boolean } | null;
+    bill_to_customer?: { show_parts_discount?: boolean } | null;
   };
   itemsData: Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput[];
   totals: InvoiceTotals;
@@ -627,6 +675,21 @@ export interface PersistDraftInvoiceParams {
     payerCustomerId: string;
     warrantyClaimId: string | null;
   };
+}
+
+/** AUT-4354: the bill-to customer decides whether the discount is printed; other payers always see it. */
+function recipientPrintSwitch(
+  order: {
+    customer?: { show_parts_discount?: boolean } | null;
+    bill_to_customer?: { show_parts_discount?: boolean } | null;
+  },
+  costBearer?: CostBearer,
+) {
+  const recipient = order.bill_to_customer ?? order.customer;
+  const forCustomer = !costBearer || costBearer === CostBearer.CUSTOMER;
+  return forCustomer && recipient?.show_parts_discount === false
+    ? { show_parts_discount: false }
+    : {};
 }
 
 export async function persistDraftInvoice(
@@ -663,6 +726,7 @@ export async function persistDraftInvoice(
           : {}),
         vehicle_id: order.vehicle_id,
         workshop_order_id: order.id,
+        ...recipientPrintSwitch(order, split?.costBearer),
         billing_round: order.billing_round ?? 0,
         site_id: site.id,
         legal_entity_id: site.legal_entity_id,

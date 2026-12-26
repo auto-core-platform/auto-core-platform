@@ -15,6 +15,7 @@ async function mockCustomers(page: Page, onCreate: () => void) {
   await mockJson(page, '/api/me/sites', []);
   await mockJson(page, '/api/saved-views', []);
   await mockJson(page, '/api/labor/price-groups', { data: [] });
+  await mockJson(page, '/api/parts-price-groups', []);
   await mockJson(page, '/api/customers/capped-count', { count: 0, isCapped: false });
   await mockJson(page, '/api/customers/cust-new', createMockCustomerDetailResponse({ id: 'cust-new', first_name: 'Petra', last_name: 'Pendler' }));
   await mockJson(page, '/api/customers/cust-new/notes', { data: [] });

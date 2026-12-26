@@ -152,6 +152,8 @@ export function buildMergedCustomerData(
     legacy_restricted_reason: restricted.legacy_restricted_reason,
     labor_price_group_id:
       target.labor_price_group_id ?? source.labor_price_group_id,
+    parts_price_group_id:
+      target.parts_price_group_id ?? source.parts_price_group_id,
     default_bill_to_customer_id: defaultBillTo(source, target),
     custom_fields: mergeCustomFields(source, target),
   };

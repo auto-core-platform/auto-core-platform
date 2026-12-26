@@ -267,6 +267,24 @@ export class CreateCustomerDto {
   labor_price_group_id?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Parts price group; null clears it. A new customer without the field gets the default group.',
+  })
+  @IsUUID()
+  @IsOptional()
+  parts_price_group_id?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Whether parts discounts are printed on documents.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  show_parts_discount?: boolean;
+
+  @ApiPropertyOptional({
     type: Object,
     additionalProperties: true,
     description: 'Tenant-defined custom field values keyed by definition key.',

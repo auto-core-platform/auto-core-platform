@@ -39,6 +39,7 @@ import { LaborCategoriesReadOnly } from "@/components/labor/LaborCategoriesReadO
 import { LaborCategoriesTab } from "@/components/labor/LaborCategoriesTab"
 import { LaborOperationsSection } from "@/components/labor/LaborOperationsSection"
 import { LaborPriceGroupsSection } from "@/components/labor/LaborPriceGroupsSection"
+import { PartsPricingSection } from "@/components/settings/parts-pricing/PartsPricingSection"
 import { LaborPackagesSection } from "@/components/labor/LaborPackagesSection"
 import { PageLoader } from "@/components/ui/PageLoader"
 import { EmployeeSettingsTab } from "@/components/settings/EmployeeSettingsTab"
@@ -55,6 +56,7 @@ import { AgentRulesSettingsTab } from "@/components/settings/AgentRulesSettingsT
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
 import { NotificationsSettingsTab } from "@/components/settings/notifications/NotificationsSettingsTab"
 import { LegalEntitiesSettingsTab } from "@/components/settings/LegalEntitiesSettingsTab"
+import { PurchaseContractTextNotice } from "@/components/settings/PurchaseContractTextNotice"
 import { SitesSettingsTab } from "@/components/settings/sites-settings-tab"
 import { CashRegistersSettingsTab } from "@/components/settings/CashRegistersSettingsTab"
 import { VehicleDataSettingsPanel } from "@/components/settings/vehicle-data-settings-panel"
@@ -286,7 +288,12 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "voice-translation": () => <VoiceTranslationSettingsTab />,
     "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
     "brands": () => <SettingsForbiddenGuard section="brands"><BrandsSection /></SettingsForbiddenGuard>,
-    "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
+    "legal-entities": ({ entityId }) => (
+        <div className="space-y-4">
+            <PurchaseContractTextNotice />
+            <LegalEntitiesSettingsTab initialEntityId={entityId} />
+        </div>
+    ),
     "sites": () => <SitesSettingsTab />,
     "cash-registers": () => <CashRegistersSettingsTab />,
     "locations": () => <SettingsForbiddenGuard section="locations"><StorageLocationsTab /></SettingsForbiddenGuard>,
@@ -305,7 +312,12 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
       </SettingsForbiddenGuard>
     ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,
-    "margin-rules": () => <MarginRulesTab />,
+    "margin-rules": () => (
+      <div className="space-y-8">
+        <MarginRulesTab />
+        <PartsPricingSection />
+      </div>
+    ),
     "data-import": () => <DataImportSettingsTab />,
     "custom-fields": () => <CustomFieldsSettingsTab />,
     "online-booking": () => <OnlineBookingSettingsTab />,
