@@ -27,7 +27,7 @@ export function useBilledGoodsComplaint() {
     /** True when the error was this refusal and the dialog now asks. */
     offer: (error: unknown, retry: () => void) => {
       if (!isBilledNotReceivedError(error)) return false;
-      setPending({ message: getErrorMessage(error, ""), retry });
+      setPending({ message: getErrorMessage(error), retry });
       return true;
     },
     close: () => setPending(null),
