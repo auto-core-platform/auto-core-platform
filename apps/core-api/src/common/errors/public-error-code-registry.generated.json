@@ -1049,6 +1049,15 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "limit",
+        "used",
+        "documentAmount",
+        "currency"
+      ]
+    },
     "CUSTOMER_EMAIL_IN_USE": {
       "public": true,
       "params": []
@@ -2987,6 +2996,10 @@
       "params": []
     },
     "INVOICE_DUE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DUE_DATE_PAYS_IMMEDIATELY": {
       "public": true,
       "params": []
     },
@@ -6291,7 +6304,27 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DISCOUNT_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINES_STANDARD_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINE_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -6309,6 +6342,10 @@
         "customerName",
         "returnDate"
       ]
+    },
+    "VEHICLE_SALE_PRICE_FROM_LINES": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_PRICE_INVALID": {
       "public": true,
@@ -6355,6 +6392,10 @@
       "params": [
         "purchaseId"
       ]
+    },
+    "VEHICLE_SALE_TOTAL_INVALID": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_TRADE_IN_CREDIT_USED": {
       "public": true,

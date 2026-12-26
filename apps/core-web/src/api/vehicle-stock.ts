@@ -454,6 +454,20 @@ export type VehicleSaleTradeInPurchase = {
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
   Pick<VehicleStockDetail, 'first_registration_date' | 'co2_wltp_g_km' | 'co2_nedc_g_km' | 'typenschein_no' | 'nova_class'>
 
+export type VehicleSaleLineType = 'VEHICLE' | 'ACCESSORY' | 'FITTING' | 'TRANSFER' | 'OTHER' | 'DISCOUNT'
+
+export type VehicleSaleLine = {
+  /** Null for the car's position of a sale that has no stored positions yet. */
+  id: string | null
+  line_type: VehicleSaleLineType
+  position: number
+  description: string
+  quantity: string | number
+  unit_price_gross: string | number
+  total_gross: string | number
+  discount_target_line_id: string | null
+}
+
 export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFields> & SaleWarrantyResponseFields & {
   id: string
   sale_number: string
@@ -461,6 +475,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   vehicle_id: string
   customer_id: string
   sale_price: string | number
+  lines?: VehicleSaleLine[]
+  total_gross?: string | number
   /** Responsible salesperson (employee); null for sales without one. */
   seller_employee_id?: string | null
   cost_basis_preview?: string | number
@@ -974,6 +990,44 @@ export function useUpdateVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.sale(sale.id) })
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
+    },
+  })
+}
+
+export type VehicleSaleLineChange =
+  | { type: 'add'; data: components['schemas']['CreateVehicleSaleLineDto'] }
+  | { type: 'update'; lineId: string; data: components['schemas']['PatchVehicleSaleLineDto'] }
+  | { type: 'remove'; lineId: string }
+
+/** One literal call per method, so the API route check can read them. */
+function sendVehicleSaleLine(saleId: string, change: VehicleSaleLineChange): Promise<Response> {
+  const headers = { 'Content-Type': 'application/json' }
+  if (change.type === 'add') {
+    return fetchWithAuth(`/api/vehicle-sales/${saleId}/lines`, { method: 'POST', headers, body: JSON.stringify(change.data) })
+  }
+  if (change.type === 'update') {
+    return fetchWithAuth(`/api/vehicle-sales/${saleId}/lines/${change.lineId}`, { method: 'PATCH', headers, body: JSON.stringify(change.data) })
+  }
+  return fetchWithAuth(`/api/vehicle-sales/${saleId}/lines/${change.lineId}`, { method: 'DELETE' })
+}
+
+/** Adds, changes or removes a position of a draft sale; the answer is the sale with its new totals. */
+export async function requestVehicleSaleLine(saleId: string, change: VehicleSaleLineChange): Promise<VehicleSale> {
+  const response = await sendVehicleSaleLine(saleId, change)
+  if (!response.ok) await parseError(response, 'Failed to save the sale position')
+  return response.json() as Promise<VehicleSale>
+}
+
+export function useChangeVehicleSaleLine(saleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'line'],
+    mutationFn: (change: VehicleSaleLineChange) => requestVehicleSaleLine(saleId, change),
+    onSuccess: async (sale) => {
+      // A reload still running from the save before would put the old positions back.
+      await queryClient.cancelQueries({ queryKey: vehicleStockKeys.sale(saleId) })
+      queryClient.setQueryData(vehicleStockKeys.sale(saleId), sale)
+      void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
     },
   })
 }

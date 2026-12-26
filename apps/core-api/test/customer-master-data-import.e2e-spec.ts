@@ -18,6 +18,8 @@ const HEADERS = [
   'block_reason',
   'payment_terms_days',
   'payment_terms_text',
+  'payment_mode',
+  'credit_limit',
   'fax',
 ];
 
@@ -30,8 +32,14 @@ const TERMS = {
   block_reason: 'Offene Forderung',
   payment_terms_days: '7',
   payment_terms_text: 'Netto 7 Tage',
+  payment_mode: 'ON_ACCOUNT',
+  credit_limit: '2000,50',
 };
-const STORED_TERMS = { ...TERMS, payment_terms_days: 7 };
+const STORED_TERMS = {
+  ...TERMS,
+  payment_terms_days: 7,
+  credit_limit: '2000.5',
+};
 const NO_TERMS = {
   salutation: null,
   title: null,
@@ -41,6 +49,9 @@ const NO_TERMS = {
   block_reason: null,
   payment_terms_days: null,
   payment_terms_text: null,
+  // A new company starts with "sofort" (AUT-4520).
+  payment_mode: 'IMMEDIATE',
+  credit_limit: null,
 };
 
 function row(
@@ -75,10 +86,14 @@ describe('Customer import salutation, block and payment terms (AUT-4313, e2e)', 
     });
   });
 
-  function stored() {
-    return suite.prisma.customer.findFirstOrThrow({
+  async function stored() {
+    const customer = await suite.prisma.customer.findFirstOrThrow({
       where: { tenant_id: suite.tenant.tenantId },
     });
+    return {
+      ...customer,
+      credit_limit: customer.credit_limit?.toString() ?? null,
+    };
   }
 
   async function importRows(
@@ -177,7 +192,30 @@ describe('Customer import salutation, block and payment terms (AUT-4313, e2e)', 
       fill_empty_only: true,
     });
 
-    expect(await stored()).toMatchObject({ ...STORED_TERMS, title: 'Mag.' });
+    // The customer already pays immediately, so that stays.
+    expect(await stored()).toMatchObject({
+      ...STORED_TERMS,
+      title: 'Mag.',
+      payment_mode: 'IMMEDIATE',
+    });
+  });
+
+  it('with fill_empty_only keeps a customer without a payment mode on account and fills the limit', async () => {
+    await importRows([row()]);
+    await suite.prisma.customer.updateMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      data: { payment_mode: null },
+    });
+
+    await importRows([row({ ...TERMS, payment_mode: 'IMMEDIATE' })], {
+      update_existing: true,
+      fill_empty_only: true,
+    });
+
+    expect(await stored()).toMatchObject({
+      payment_mode: null,
+      credit_limit: '2000.5',
+    });
   });
 
   it('changes nothing without update_existing and says so', async () => {

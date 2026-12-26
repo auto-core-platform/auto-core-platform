@@ -34,6 +34,24 @@ import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
 import { taxPurchasePrice } from './vehicle-cost.js';
 import { buildSalePreview, type PreviewSale } from './vehicle-sale-preview.js';
+import { writeVehicleLine } from './lines/vehicle-sale-line.store.js';
+import { toSaleLineResponses } from './lines/vehicle-sale-line.response.js';
+import { buildSaleLineInvoice } from './lines/vehicle-sale-line.invoice.js';
+import { extraLines, type SaleLine } from './lines/vehicle-sale-line.rules.js';
+
+/** Net and VAT of a sale with further positions; null for the car alone or without a rate. */
+function previewLineTotals(
+  lines: readonly SaleLine[],
+  vatRate: Prisma.Decimal | null,
+) {
+  if (!vatRate || extraLines(lines).length === 0) return null;
+  return buildSaleLineInvoice({
+    lines,
+    vehicleDescription: '',
+    taxRate: vatRate,
+    groups: {},
+  }).totals;
+}
 
 /**
  * Creates and reads vehicle sales and decides whether a vehicle can be sold at all.
@@ -108,11 +126,17 @@ export class VehicleSaleService {
           customer_id: dto.customer_id,
           seller_employee_id: sellerEmployeeId,
           sale_price: new Prisma.Decimal(dto.sale_price),
+          total_gross: new Prisma.Decimal(dto.sale_price),
           ...garantie,
           ...warrantyFacts,
           ...warrantySnapshot,
         },
       });
+      await writeVehicleLine(
+        tx,
+        { tenantId, saleId: created.id, siteId },
+        created.sale_price,
+      );
       return {
         ...omitKaufvertragArchiveInternals(created),
         ...toGewaehrleistungReadFields(created, viennaIsoDay(new Date())),
@@ -164,7 +188,12 @@ export class VehicleSaleService {
         },
         customer: { is: { tenant_id: tenantId } },
       },
-      include: { vehicle: true, customer: true, invoice: true },
+      include: {
+        vehicle: true,
+        customer: true,
+        invoice: true,
+        lines: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
+      },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${id} not found`);
@@ -183,6 +212,8 @@ export class VehicleSaleService {
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
       ...figures,
+      lines: toSaleLineResponses(sale),
+      total_gross: sale.total_gross ?? sale.sale_price,
       reservation_deposit: saleReservationDeposit(sale),
       amount_due_preview: netAmountDue(
         sale.sale_price,
@@ -193,7 +224,7 @@ export class VehicleSaleService {
 
   /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
   private async previewFigures(
-    sale: PreviewSale,
+    sale: PreviewSale & { lines: SaleLine[] },
     tenantId: string,
     entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
   ) {
@@ -215,7 +246,14 @@ export class VehicleSaleService {
         taxPurchasePrice(entries) !== null)
         ? await loadSiteVatRate(this.prisma, tenantId, sale.site_id)
         : null;
-    return buildSalePreview({ sale, entries, purchase, vatRate });
+    return buildSalePreview({
+      sale,
+      entries,
+      purchase,
+      vatRate,
+      // A rate is only loaded for a draft, the only state with a computed total.
+      lineTotals: previewLineTotals(sale.lines, vatRate),
+    });
   }
 
   async hasOpenStockPrep(

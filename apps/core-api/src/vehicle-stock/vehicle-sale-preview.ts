@@ -30,8 +30,23 @@ export type PreviewSale = VehicleSale & {
 
 type LedgerEntries = Parameters<typeof taxPurchasePrice>[0];
 
+type NetAndVat = { totalNet: Prisma.Decimal; totalTax: Prisma.Decimal };
+
+/** The car alone, with the VAT contained in its price. */
+function singlePriceFigures(
+  price: Prisma.Decimal,
+  vatRate: Prisma.Decimal,
+): NetAndVat {
+  const totalTax = vatInGross(price, vatRate);
+  return { totalNet: price.sub(totalTax), totalTax };
+}
+
 const scheme = (standard: boolean) =>
   standard ? VehicleTaxScheme.STANDARD : VehicleTaxScheme.MARGIN;
+
+function unconfirmedPurchaseId(purchase: SalePurchaseTax | null) {
+  return isTaxUnconfirmed(purchase) ? purchase!.purchaseId : null;
+}
 
 /** A sale past DRAFT froze its figures and its invoice (AUT-2946). */
 function frozenPreview(sale: PreviewSale, costBasis: Prisma.Decimal) {
@@ -62,8 +77,10 @@ export function buildSalePreview(input: {
   entries: LedgerEntries;
   purchase: SalePurchaseTax | null;
   vatRate: Prisma.Decimal | null;
+  /** AUT-4545: net and VAT of a standard sale with lines, from the invoice's own calculation. */
+  lineTotals?: NetAndVat | null;
 }) {
-  const { sale, entries, purchase, vatRate } = input;
+  const { sale, entries, purchase, vatRate, lineTotals } = input;
   if (sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot) {
     return frozenPreview(sale, sale.cost_basis_snapshot);
   }
@@ -77,8 +94,12 @@ export function buildSalePreview(input: {
     !standard && purchasePrice !== null && vatRate
       ? marginVatGross(sale.sale_price, purchasePrice, vatRate)
       : null;
-  const vat = standard && vatRate ? vatInGross(sale.sale_price, vatRate) : null;
-  const dueVat = standard ? vat : marginVat;
+  const invoiced =
+    standard && vatRate
+      ? (lineTotals ?? singlePriceFigures(sale.sale_price, vatRate))
+      : null;
+  const netSale =
+    invoiced?.totalNet ?? (marginVat ? sale.sale_price.sub(marginVat) : null);
   return {
     cost_basis_preview: costBasis,
     purchase_price_preview: purchasePrice,
@@ -87,14 +108,10 @@ export function buildSalePreview(input: {
       sale.status === VehicleSaleStatus.DRAFT && purchasePrice === null,
     tax_scheme_preview: scheme(standard),
     vehicle_tax_scheme: vehicleTaxScheme(sale.vehicle),
-    tax_unconfirmed_purchase_id: isTaxUnconfirmed(purchase)
-      ? purchase!.purchaseId
-      : null,
-    net_price_preview: vat ? sale.sale_price.sub(vat) : null,
-    vat_preview: vat,
+    tax_unconfirmed_purchase_id: unconfirmedPurchaseId(purchase),
+    net_price_preview: invoiced?.totalNet ?? null,
+    vat_preview: invoiced?.totalTax ?? null,
     gross_profit_preview:
-      purchasePrice !== null && dueVat
-        ? sale.sale_price.sub(dueVat).sub(costBasis)
-        : null,
+      purchasePrice !== null && netSale ? netSale.sub(costBasis) : null,
   };
 }

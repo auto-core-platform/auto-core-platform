@@ -1,0 +1,151 @@
+import {
+  InvoiceStatus,
+  Prisma,
+  SalesOrderStatus,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
+import {
+  computeInvoiceBalance,
+  invoiceBalanceSelect,
+} from '../../finance/receivables/invoice-balance.js';
+import { salesOrderTotals } from '../../sales/helpers/sales-order-invoice.helpers.js';
+import {
+  buildWorkshopEstimateLines,
+  buildWorkshopEstimateTotals,
+  collectEstimateSourceLines,
+  type EstimatePricing,
+} from '../../workshop/workshop-estimate-lines.helpers.js';
+import { ORDER_LINES_SELECT } from '../../workshop/workshop-estimate-overrun-sync.js';
+import { loadEstimatePricing } from '../../workshop/workshop-estimate-pricing.js';
+
+const ISSUED_INVOICES: InvoiceStatus[] = [
+  InvoiceStatus.ISSUED,
+  InvoiceStatus.FINALIZED,
+  InvoiceStatus.PAID,
+];
+
+const CONFIRMED_SALES_ORDERS: SalesOrderStatus[] = [
+  SalesOrderStatus.CONFIRMED,
+  SalesOrderStatus.IN_PROGRESS,
+  SalesOrderStatus.COMPLETED,
+];
+
+/** A booked appointment (SCHEDULED) is not yet an order the customer owes money for. */
+const CONFIRMED_WORKSHOP_ORDERS: WorkshopOrderStatus[] = [
+  WorkshopOrderStatus.INTAKE,
+  WorkshopOrderStatus.IN_PROGRESS,
+  WorkshopOrderStatus.COMPLETED,
+];
+
+type Scope = {
+  tenantId: string;
+  payerId: string;
+  /** The order the current step is about: it is shown as "this document", not as part of the used amount. */
+  excludeSalesOrderId?: string;
+};
+
+async function openInvoices(
+  db: Prisma.TransactionClient,
+  { tenantId, payerId }: Scope,
+): Promise<Prisma.Decimal> {
+  const invoices = await db.invoice.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: payerId,
+      status: { in: ISSUED_INVOICES },
+    },
+    select: invoiceBalanceSelect(tenantId),
+  });
+  return invoices.reduce(
+    (sum, invoice) => sum.plus(computeInvoiceBalance(invoice).outstanding),
+    new Prisma.Decimal(0),
+  );
+}
+
+async function openSalesOrders(
+  db: Prisma.TransactionClient,
+  { tenantId, payerId, excludeSalesOrderId }: Scope,
+): Promise<Prisma.Decimal> {
+  // site-scope-exempt: the credit limit counts the orders of every site (AUT-4520)
+  const orders = await db.salesOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: payerId,
+      status: { in: CONFIRMED_SALES_ORDERS },
+      ...(excludeSalesOrderId ? { id: { not: excludeSalesOrderId } } : {}),
+      OR: [
+        { invoice: { is: null } },
+        { invoice: { is: { status: { notIn: ISSUED_INVOICES } } } },
+      ],
+    },
+    select: {
+      items: true,
+      loaner_fee_booking: { select: { fee_unit_price_cents: true } },
+    },
+  });
+  return orders.reduce(
+    (sum, order) =>
+      sum.plus(
+        salesOrderTotals(
+          order.items,
+          order.loaner_fee_booking?.fee_unit_price_cents,
+        ).totalGross,
+      ),
+    new Prisma.Decimal(0),
+  );
+}
+
+async function openWorkshopOrders(
+  db: Prisma.TransactionClient,
+  { tenantId, payerId }: Scope,
+): Promise<Prisma.Decimal> {
+  // site-scope-exempt: the credit limit counts the orders of every site (AUT-4520)
+  const orders = await db.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      status: { in: CONFIRMED_WORKSHOP_ORDERS },
+      // The payer counts, not the driver or owner of the car.
+      OR: [
+        { bill_to_customer_id: payerId },
+        { bill_to_customer_id: null, customer_id: payerId },
+      ],
+      invoices: {
+        none: { customer_id: payerId, status: { in: ISSUED_INVOICES } },
+      },
+    },
+    select: { site_id: true, ...ORDER_LINES_SELECT },
+  });
+  const pricingBySite = new Map<string, EstimatePricing>();
+  let total = new Prisma.Decimal(0);
+  for (const order of orders) {
+    if (!order.site_id) continue;
+    const pricing =
+      pricingBySite.get(order.site_id) ??
+      (await loadEstimatePricing(db, tenantId, order.site_id));
+    pricingBySite.set(order.site_id, pricing);
+    const sources = collectEstimateSourceLines(order.tasks);
+    if (sources.length === 0) continue;
+    total = total.plus(
+      buildWorkshopEstimateTotals(buildWorkshopEstimateLines(sources, pricing))
+        .total_gross,
+    );
+  }
+  return total;
+}
+
+/**
+ * AUT-4520: the one place the used amount of a credit limit is calculated, gross and over all sites of the
+ * company: open invoices plus confirmed orders not yet invoiced, of the payer. AUT-4538 adds "delivered and not
+ * invoiced" here.
+ */
+export async function loadCreditUsedAmount(
+  db: Prisma.TransactionClient,
+  scope: Scope,
+): Promise<Prisma.Decimal> {
+  const invoices = await openInvoices(db, scope);
+  const salesOrders = await openSalesOrders(db, scope);
+  const workshopOrders = await openWorkshopOrders(db, scope);
+  return invoices.plus(salesOrders).plus(workshopOrders);
+}

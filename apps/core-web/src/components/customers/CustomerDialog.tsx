@@ -73,6 +73,8 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     address_country: '',
     payment_terms_days: null,
     payment_terms_text: '',
+    payment_mode: null,
+    credit_limit: '',
 }
 
 /** Edit starts from the customer; create from the defaults (company country), overlaid with `initialValues`. */
@@ -283,7 +285,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                         <CustomerMoreDetails control={form.control} setFocus={form.setFocus} customer={customer} companyCountry={companyCountry}>
                             <CustomerSalutationFields control={form.control} />
                             <CustomerAddressFields control={form.control} />
-                            <CustomerPaymentTermsFields control={form.control} />
+                            <CustomerPaymentTermsFields control={form.control} isEdit={isEdit} />
                             <CustomerPriceGroupField control={form.control} enabled={isOpen} />
                             <CustomerPartsPricingFields control={form.control} enabled={isOpen} isNew={!isEdit} />
                             {canEditBlock ? (

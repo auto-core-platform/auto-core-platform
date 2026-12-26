@@ -813,6 +813,15 @@ describe('invoice-snapshot-v2.helpers', () => {
       ).toBe(expected);
     });
 
+    it('is 0 days for a customer who pays immediately, whatever days are stored (AUT-4520)', () => {
+      expect(
+        resolveInvoicePaymentTermsDays(
+          { payment_terms_days: 30, payment_mode: 'IMMEDIATE' },
+          { payment_terms_days: 14 },
+        ),
+      ).toBe(0);
+    });
+
     it('throws 422 INVOICE_PAYMENT_TERMS_MISSING when neither customer nor legal entity has payment terms', () => {
       let caught: unknown;
       try {

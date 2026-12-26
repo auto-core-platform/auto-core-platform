@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useAdvanceSalesOrderStatus } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
+import { openCreditLimitWarning } from './credit-limit-warning-store'
 
 /** Moves a sales order to its next status; a rejected step shows the translated error. */
 export function useSalesOrderAdvanceStatusHandler() {
@@ -17,6 +18,7 @@ export function useSalesOrderAdvanceStatusHandler() {
         await advance.mutateAsync({ orderId, status })
         toast.success(t('orders.detail.advance.done'))
       } catch (error: unknown) {
+        if (openCreditLimitWarning(error, { orderId, status })) return
         toast.error(translateSalesApiError(t, error, 'errors.generic'))
       }
     },

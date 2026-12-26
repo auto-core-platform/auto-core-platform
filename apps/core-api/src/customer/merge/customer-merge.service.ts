@@ -134,6 +134,8 @@ function toMasterData(customer: Customer): CustomerMergeMasterDataDto {
     vat_id: customer.vat_id,
     payment_terms_days: customer.payment_terms_days,
     payment_terms_text: customer.payment_terms_text,
+    payment_mode: customer.payment_mode,
+    credit_limit: customer.credit_limit?.toFixed(2) ?? null,
     preferred_language: customer.preferred_language,
   };
 }

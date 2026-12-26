@@ -1,4 +1,8 @@
-import type { RevenueGroupRef } from '../finance/default-revenue-groups.helpers.js';
+import {
+  revenueGroupColumns,
+  type DefaultRevenueGroups,
+  type RevenueGroupRef,
+} from '../finance/default-revenue-groups.helpers.js';
 import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import {
   ConflictException,
@@ -28,6 +32,8 @@ import {
   assertFinalizableTradeIn,
 } from './vehicle-sale.guards.js';
 import { buildMarginSaleInvoiceLines } from './vehicle-trade-in.js';
+import { buildSaleLineInvoice } from './lines/vehicle-sale-line.invoice.js';
+import { extraLines, type SaleLine } from './lines/vehicle-sale-line.rules.js';
 
 export const PURCHASE_PRICE_MISSING_CODE =
   'VEHICLE_SALE_PURCHASE_PRICE_MISSING';
@@ -222,6 +228,7 @@ function standardSaleLines(input: {
   net: Prisma.Decimal;
   gross: Prisma.Decimal;
   taxRate: Prisma.Decimal;
+  revenueGroup: RevenueGroupRef | null;
 }) {
   return [
     {
@@ -232,8 +239,7 @@ function standardSaleLines(input: {
       tax_rate: input.taxRate,
       line_total: input.net,
       // Not the margin revenue group: its account is for the margin scheme.
-      revenue_group_id: null,
-      revenue_group_name: null,
+      ...revenueGroupColumns(input.revenueGroup),
     },
   ];
 }
@@ -246,6 +252,43 @@ function handoverSupplyDate(handedOverAt: Date | null): Date | null {
   return handedOverAt
     ? new Date(`${handedOverAt.toISOString().slice(0, 10)}T12:00:00.000Z`)
     : null;
+}
+
+function buildSaleItems(input: {
+  figures: {
+    standard: boolean;
+    net: Prisma.Decimal;
+    taxRate: Prisma.Decimal;
+    description: string;
+  };
+  salePrice: Prisma.Decimal;
+  groups: DefaultRevenueGroups;
+  lines: readonly SaleLine[];
+}) {
+  const { figures, salePrice, groups } = input;
+  if (figures.standard && extraLines(input.lines).length > 0) {
+    return buildSaleLineInvoice({
+      lines: input.lines,
+      vehicleDescription: figures.description,
+      taxRate: figures.taxRate,
+      groups,
+    });
+  }
+  const items = figures.standard
+    ? standardSaleLines({
+        description: figures.description,
+        net: figures.net,
+        gross: salePrice,
+        taxRate: figures.taxRate,
+        revenueGroup: groups.vehicle_standard ?? null,
+      })
+    : buildMarginSaleInvoiceLines({
+        vehicleDescription: figures.description,
+        salePrice,
+        taxRate: figures.taxRate,
+        revenueGroup: groups.vehicle_margin ?? null,
+      });
+  return { items, totals: null };
 }
 
 export function buildVehicleSaleInvoiceData(input: {
@@ -265,22 +308,12 @@ export function buildVehicleSaleInvoiceData(input: {
     description: string;
   };
   salePrice: Prisma.Decimal;
-  /** AUT-2595: default group for vehicle margin sales (finance settings); null = no group. */
-  revenueGroup: RevenueGroupRef | null;
+  /** AUT-2595: default revenue groups of the finance settings; empty without one. */
+  groups: DefaultRevenueGroups;
+  /** AUT-4545: lines of a standard sale; without further lines the sale is one price. */
+  lines: readonly SaleLine[];
 }) {
-  const invoiceLines = input.figures.standard
-    ? standardSaleLines({
-        description: input.figures.description,
-        net: input.figures.net,
-        gross: input.salePrice,
-        taxRate: input.figures.taxRate,
-      })
-    : buildMarginSaleInvoiceLines({
-        vehicleDescription: input.figures.description,
-        salePrice: input.salePrice,
-        taxRate: input.figures.taxRate,
-        revenueGroup: input.revenueGroup,
-      });
+  const { items, totals } = buildSaleItems(input);
   const supplyDate = handoverSupplyDate(input.posted.handed_over_at);
   return {
     tenant_id: input.tenantId,
@@ -299,11 +332,11 @@ export function buildVehicleSaleInvoiceData(input: {
     supply_date_from: supplyDate,
     supply_date_to: supplyDate,
     due_date: input.dueDate,
-    total_net: input.figures.net,
-    total_tax: input.figures.vat,
-    total_gross: input.salePrice,
+    total_net: totals?.totalNet ?? input.figures.net,
+    total_tax: totals?.totalTax ?? input.figures.vat,
+    total_gross: totals?.totalGross ?? input.salePrice,
     items: {
-      create: invoiceLines.map((line) => ({
+      create: items.map((line) => ({
         tenant_id: input.tenantId,
         ...line,
       })),
