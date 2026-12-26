@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { openInvoiceDraft } from './utils/invoice-draft'
 import { createMockInvoiceDraft } from './utils/mock-factories'
+import { mockPartPrices } from './utils/mock-part-prices'
+
+test.beforeEach(({ page }) => mockPartPrices(page))
 
 /** AUT-1612: the part search shows a formatted net price, flags stock 0 and resets an invalid quantity. */
 const draft = createMockInvoiceDraft({

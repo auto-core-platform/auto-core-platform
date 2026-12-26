@@ -193,6 +193,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.creditNotes} element={<RequirePermission anyOf={['credit_note.read']}><Lazy.CreditNotesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.creditNoteDetail} element={<Lazy.CreditNoteDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.revenue} element={<RequirePermission anyOf={['finance.revenue_report.read']}><Lazy.RevenuePage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.grossProfit} element={<RequirePermission anyOf={['finance.gross_profit.read']}><Lazy.GrossProfitPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.receivables} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.ReceivablesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.paymentJournal} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.PaymentJournalPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.payables} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PayablesPage /></RequirePermission>} />

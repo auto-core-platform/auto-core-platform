@@ -1,3 +1,4 @@
+import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -73,6 +74,12 @@ function build(
 ) {
   const created: Array<Record<string, unknown>> = [];
   const tx = {
+    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    catalogItem: {
+      findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+        Promise.resolve(pricedCatalogRows(args?.where, '12.50')),
+      ),
+    },
     site: {
       findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },

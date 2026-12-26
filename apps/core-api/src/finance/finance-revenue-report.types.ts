@@ -18,6 +18,8 @@ export type RevenueReportDocument = RevenueReportAmounts & {
   id: string;
   kind: 'invoice' | 'credit_note' | 'credit_note_reversal';
   source: RevenueReportSource;
+  /** Only with `include_lines`: net per invoice line (null: one amount for the whole document). */
+  lines?: Array<{ invoice_item_id: string | null; net: Prisma.Decimal }>;
 };
 
 export type RevenueReportCore = {

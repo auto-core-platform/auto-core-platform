@@ -1,6 +1,7 @@
 import {
   CostBearer,
   LaborStandardTimeSource,
+  PriceSource,
   WorkshopLineItemType,
 } from '@prisma/client';
 import {
@@ -93,6 +94,30 @@ export class ReplaceWorkshopTaskLineItemDto {
   @Min(0)
   @MaxLineItemPrice()
   grossUnitPrice?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 100,
+    description:
+      'Line discount in percent; 0 or null removes it, omit to keep it.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  lineDiscountPercent?: number | null;
+
+  @ApiPropertyOptional({
+    enum: PriceSource,
+    enumName: 'PriceSource',
+    description:
+      'Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.',
+  })
+  @IsOptional()
+  @IsEnum(PriceSource)
+  priceSource?: PriceSource;
 
   @ApiPropertyOptional({
     type: Number,

@@ -106,6 +106,8 @@ async function addOpenOrders(
       tenant_id: scope.tenantId,
       catalog_item_id: { in: scope.itemIds },
       parts_reservation: { is: null },
+      // AUT-4512: a counter order's line belongs to its customer, not to the workshop.
+      sales_order_id: null,
       purchase_order: {
         tenant_id: scope.tenantId,
         site_id: scope.siteId,

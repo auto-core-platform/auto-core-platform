@@ -34,6 +34,7 @@ import {
 } from './mock-factories';
 import { REVENUE_STATEMENT } from './revenue-mock';
 import { mockVehicleOrders } from './vehicle-order-mocks';
+import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
 
 /**
  * AUT-482: the routes the shared a11y smoke spec scans. Each entry mocks the API calls its page
@@ -683,6 +684,18 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.revenue.title)(page);
       await expect(page.getByRole('link', { name: 'RE-2026-0002' })).toBeVisible();
+    },
+  },
+  {
+    name: 'gross profit',
+    path: A11Y_SMOKE_PATHS_BY_NAME['gross profit'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/gross-profit', GROSS_PROFIT_REPORT);
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.grossProfit.title)(page);
+      await expect(page.getByRole('list', { name: financeDe.grossProfit.title })).toBeVisible();
     },
   },
   {

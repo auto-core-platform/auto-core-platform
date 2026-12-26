@@ -164,6 +164,7 @@ async function loadRows({
     site: none,
     vehiclePurchase: none,
     vehiclePurchasePayment: none,
+    vehicleLedgerEntry: none,
     purchaseInvoice: none,
     legalEntity: none,
     accountingExport: none,

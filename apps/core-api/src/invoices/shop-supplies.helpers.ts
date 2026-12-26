@@ -1,4 +1,10 @@
-import { CostBearer, Prisma, ShopSuppliesBase } from '@prisma/client';
+import {
+  CostBearer,
+  DiscountType,
+  Prisma,
+  ShopSuppliesBase,
+} from '@prisma/client';
+import { discountedLineNet } from './line-net.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 export type ShopSuppliesSettings = {
@@ -16,6 +22,8 @@ type BaseLine = {
   tax_rate?: Prisma.Decimal | number | string | null;
   taxRate?: Prisma.Decimal | number | string;
   tax_reason?: string | null;
+  line_discount_type?: DiscountType | null;
+  line_discount_value?: Prisma.Decimal | number | string | null;
   cost_bearer?: CostBearer | null;
   is_shop_supplies?: boolean;
 };
@@ -27,12 +35,6 @@ const EXCLUDED_BEARERS: ReadonlySet<CostBearer> = new Set([
 ]);
 
 export const SHOP_SUPPLIES_DESCRIPTION = 'Kleinmaterial';
-
-function lineNet(line: BaseLine): Prisma.Decimal {
-  return new Prisma.Decimal(line.quantity).mul(
-    new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0),
-  );
-}
 
 function rateOf(line: BaseLine): number {
   return Number(line.tax_rate ?? line.taxRate ?? Number.MAX_SAFE_INTEGER);
@@ -60,7 +62,10 @@ export function computeShopSuppliesNet(
         !(line.cost_bearer && EXCLUDED_BEARERS.has(line.cost_bearer)) &&
         inBase(line, settings.base),
     )
-    .reduce((sum, line) => sum.add(lineNet(line)), new Prisma.Decimal(0));
+    .reduce(
+      (sum, line) => sum.add(discountedLineNet(line)),
+      new Prisma.Decimal(0),
+    );
   const raw = baseNet
     .mul(settings.percent)
     .div(100)

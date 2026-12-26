@@ -204,7 +204,9 @@
         "saved": "Empfänger gespeichert",
         "saveFailed": "Empfänger konnte nicht gespeichert werden",
         "removed": "Empfänger entfernt",
-        "removeFailed": "Empfänger konnte nicht entfernt werden"
+        "removeFailed": "Empfänger konnte nicht entfernt werden",
+        "partsGroup": "Teilepreisgruppe",
+        "partsGroupKeep": "Nicht ändern"
       }
     },
     "inventoryFourEyes": {
@@ -1880,6 +1882,7 @@
       "city": "Ort",
       "region": "Bundesland (Feiertage)",
       "regionNone": "Keines",
+      "pickupReminderDays": "Abholfrist Teile (Tage)",
       "more": "Weitere Angaben",
       "timezone": "Zeitzone",
       "holidayCountry": "Feiertagsland",
@@ -2314,11 +2317,14 @@
         "steuercodeLabel": "Steuercode ohne USt"
       },
       "vehicleAccounts": {
-        "title": "Fahrzeugankauf",
-        "infoAria": "Info zu den Konten für Fahrzeugankäufe",
-        "info": "Ankäufe werden auf das Fahrzeugbestandskonto gegen den Verkäufer gebucht. Lieferanten nutzen ihr Kreditorenkonto, private Verkäufer das Verkäuferkonto. Ohne Konto wird der Ankauf nicht exportiert.",
+        "title": "Fahrzeugkonten",
+        "infoAria": "Info zu den Fahrzeugkonten",
+        "info": "Ankäufe und Aufbereitungskosten erhöhen das Bestandskonto, der Verkauf bucht den Einsatz aus. Fremdkosten werden vom Gegenkonto umgebucht: meist das Aufwandskonto der Lieferantenrechnungen. Lieferanten nutzen ihr Kreditorenkonto, private Verkäufer das Verkäuferkonto. Ohne Konto wird nicht exportiert.",
         "stockLabel": "Fahrzeugbestandskonto",
-        "sellerLabel": "Verkäuferkonto (privat)"
+        "sellerLabel": "Verkäuferkonto (privat)",
+        "workLabel": "Gegenkonto Werkstattarbeit",
+        "externalLabel": "Gegenkonto Fremdkosten",
+        "costOfSaleLabel": "Wareneinsatz Fahrzeuge"
       }
     },
     "shopSupplies": {
@@ -2603,7 +2609,9 @@
         "VENDOR_CREDIT_NOTE": "Lieferantengutschrift",
         "WRITE_OFF": "Ausbuchung",
         "VEHICLE_PURCHASE": "Fahrzeugankauf",
-        "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf"
+        "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+        "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
+        "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug"
       }
     },
     "changes": {
@@ -3806,6 +3814,108 @@
     "saveFailed": "Regel konnte nicht gespeichert werden",
     "loadFailed": "Regeln konnten nicht geladen werden"
   },
+  "partsPricing": {
+    "title": "Teilepreisgruppen",
+    "keywords": "Teilepreisgruppe, Preisgruppe, Teilegruppe, Preisliste, Preisimport, Teilerabatt",
+    "empty": "Noch keine Preisgruppe.",
+    "loadFailed": "Preisgruppen konnten nicht geladen werden.",
+    "code": "Code",
+    "name": "Name",
+    "add": "Hinzufügen",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "noEntries": "Noch keine Einträge.",
+    "partGroups": "Teilegruppen",
+    "priceLists": "Preislisten",
+    "newestPrice": "Neuester Preis: {{date}} · {{count}} Preise",
+    "noPrices": "Noch keine Preise.",
+    "group": {
+      "add": "Neue Gruppe",
+      "addTitle": "Neue Preisgruppe",
+      "editTitle": "Preisgruppe bearbeiten",
+      "editAria": "Preisgruppe {{code}} bearbeiten",
+      "default": "Standardgruppe für neue Kunden",
+      "isDefault": "Standard",
+      "summary": "Regeln: {{rules}} · Kunden: {{customers}}",
+      "overlaps": "Überschneidende Regeln: {{count}}. Die obere gewinnt.",
+      "addRule": "Regel hinzufügen",
+      "missing": "Code und Name eingeben.",
+      "ruleIncomplete": "Jede Regel braucht Name, gültige Zahlen und Liste.",
+      "saved": "Preisgruppe gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
+    },
+    "rule": {
+      "title": "Regel {{position}}",
+      "up": "Regel {{position}} nach oben",
+      "down": "Regel {{position}} nach unten",
+      "remove": "Regel {{position}} entfernen",
+      "name": "Regelname",
+      "brand": "Marke",
+      "partGroup": "Teilegruppe",
+      "any": "Alle",
+      "choose": "Bitte wählen",
+      "basis": "Basis",
+      "basisSales": "Verkaufspreis",
+      "basisCost": "Einkaufspreis",
+      "basisList": "Preisliste",
+      "priceList": "Preisliste",
+      "markup": "Aufschlag %",
+      "discount": "Rabatt %",
+      "range": "Preisbereich nach",
+      "noRange": "Kein Bereich",
+      "rangeMin": "Ab (€)",
+      "rangeMax": "Bis unter (€)",
+      "validFrom": "Gültig ab",
+      "validTo": "Gültig bis"
+    },
+    "preview": {
+      "sku": "Gespeicherte Regeln testen: Artikelnummer",
+      "run": "Testen",
+      "failed": "Teil nicht gefunden.",
+      "result": "{{price}}, Rabatt {{discount}} % · {{rule}}",
+      "commonPrice": "Normaler Verkaufspreis",
+      "belowCost": "Unter dem Einkaufspreis",
+      "noPrice": "Das Teil hat keinen Preis.",
+      "skipped": {
+        "NO_COST": "{{rule}}: ohne Einkaufspreis übersprungen",
+        "NO_LIST_PRICE": "{{rule}}: ohne Listenpreis übersprungen",
+        "NO_SALES_PRICE": "{{rule}}: ohne Verkaufspreis übersprungen"
+      }
+    },
+    "import": {
+      "title": "Preisgruppen importieren",
+      "preview": "Vorschau",
+      "apply": "Importieren",
+      "previewFirst": "Erst eine Vorschau ohne Fehler erstellen.",
+      "failed": "Import fehlgeschlagen",
+      "applied": "Importiert",
+      "previewDone": "Vorschau: nichts gespeichert",
+      "counts": "Teilegruppen {{part_groups}} · Preislisten {{price_lists}} · Listenpreise {{list_prices}} · Gruppen {{groups}} · Regeln {{rules}} · Teile {{parts}} · Kunden {{customers}}",
+      "errors": "Fehler",
+      "expired": "Abgelaufene Regeln (übersprungen)",
+      "issue": "{{file}} Zeile {{row}}: {{reason}} {{value}}",
+      "overlaps": "Überschneidende Regeln",
+      "overlap": "{{group}}: Regel {{first}} geht vor Regel {{second}}",
+      "customersPerGroup": "{{group}}: {{count}} Kunden",
+      "codes": {
+        "MISSING_COLUMN": "Spalte fehlt",
+        "MISSING_VALUE": "Wert fehlt",
+        "TOO_MANY_ROWS": "Zu viele Zeilen",
+        "DUPLICATE": "Doppelt",
+        "INVALID_NUMBER": "Keine gültige Zahl",
+        "INVALID_DATE": "Kein gültiges Datum",
+        "UNSUPPORTED_RULE": "Regel nicht abbildbar",
+        "UNKNOWN_BRAND": "Marke unbekannt",
+        "UNKNOWN_PART_GROUP": "Teilegruppe unbekannt",
+        "UNKNOWN_REVENUE_GROUP": "Erlösgruppe unbekannt",
+        "UNKNOWN_PRICE_LIST": "Preisliste unbekannt",
+        "UNKNOWN_GROUP": "Preisgruppe unbekannt",
+        "UNKNOWN_PART": "Teil unbekannt",
+        "UNKNOWN_CUSTOMER": "Kunde unbekannt",
+        "EXPIRED_RULE": "Regel abgelaufen"
+      }
+    }
+  },
   "cashRegisters": {
     "title": "Kassen",
     "site": "Standort",
@@ -3835,5 +3945,9 @@
       "TEST": "Testumgebung",
       "LIVE": "Echtbetrieb"
     }
+    },
+  "purchaseContractText": {
+    "title": "Ankaufvertrag: Text nicht anwaltlich bestätigt",
+    "body": "Textversion {{version}} ist noch nicht von einem Anwalt bestätigt. Vor der Verwendung prüfen lassen."
   }
 }

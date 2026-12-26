@@ -145,8 +145,6 @@
         "CUSTOMER_CREDIT": "Credit refunded or offset",
         "SUPPLIER_PAYMENT": "Supplier payment",
         "INTERNAL_WORK": "Internal work",
-        "VEHICLE_PREPARATION_COST": "Car preparation cost",
-        "VEHICLE_COST_OF_SALE": "Cost of sold car",
         "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
         "SUPPLIER_DOCUMENT_UNSUPPORTED": "Supplier document not in format"
       }
@@ -223,7 +221,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Trade-in account missing",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Vehicle stock account missing",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Seller account missing",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing"
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "Tax key IG/§ 13b missing",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Own work account missing",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "External cost account missing",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Cost of sale account missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -234,7 +235,9 @@
       "VENDOR_CREDIT_NOTE": "Supplier credit note",
       "WRITE_OFF": "Write-off",
       "VEHICLE_PURCHASE": "Vehicle purchase",
-      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset"
+      "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+      "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
+      "VEHICLE_COST_OF_SALE": "Vehicle cost of sale"
     },
     "missingAccount": {
       "action": "Add account",
@@ -278,7 +281,10 @@
       "TRADE_IN_ACCOUNT_MISSING": "Set the trade-in account (marginScheme.tradeInAccount) in the export profile.",
       "VEHICLE_STOCK_ACCOUNT_MISSING": "Set the vehicle stock account in the export profile.",
       "VEHICLE_SELLER_ACCOUNT_MISSING": "Set the seller account for private sellers in the export profile.",
-      "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\"."
+      "PURCHASE_EXPORT_TAX_KEY_MISSING": "In the export profile, fill in the IG or § 13b field for the rate under \"Purchase tax keys\".",
+      "VEHICLE_WORK_ACCOUNT_MISSING": "Set the contra account for own workshop work in the export profile.",
+      "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Set the contra account for external cost in the export profile.",
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Set the cost of sale account for vehicles in the export profile."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -2298,7 +2304,55 @@
       "credit_note_reversal": "Credit note reversal"
     }
   },
+  "grossProfit": {
+    "title": "Gross profit",
+    "month": "Month",
+    "range": "Period",
+    "rangeMonth": "Month",
+    "rangeYtd": "Year to month",
+    "site": "Site",
+    "allSites": "All sites",
+    "export": "Export CSV",
+    "fileName": "gross-profit",
+    "loadFailed": "Could not load gross profit.",
+    "hintLabel": "How it is calculated",
+    "calculationHint": "Net revenue as in the revenue report. Parts at their value when issued, cars as in the margin report. Percent only of revenue with a known cost. No wage cost and no overheads. External work is not recorded separately yet and is under Other.",
+    "periods": "{{from}}–{{to}} vs. {{previousFrom}}–{{previousTo}}",
+    "imported": "Imported documents without cost, not included: {{current}} (last year: {{previous}})",
+    "rows": {
+      "labour": "Labour",
+      "parts_workshop": "Parts, workshop",
+      "parts_counter": "Parts, counter",
+      "external": "External work",
+      "cars": "Cars",
+      "other": "Other",
+      "total": "Total"
+    },
+    "columns": {
+      "area": "Area",
+      "revenue": "Revenue",
+      "cost": "Cost",
+      "gross_profit": "Gross profit",
+      "percent": "Percent",
+      "without_cost": "Without cost",
+      "hours": "Hours",
+      "previous_revenue": "Revenue last year",
+      "previous_gross_profit": "Gross profit last year",
+      "previous_percent": "Percent last year"
+    },
+    "withoutCost": "Without known cost: {{amount}}",
+    "hours": "Sold hours: {{hours}}",
+    "previous": "Last year: revenue {{revenue}} · gross profit {{profit}}",
+    "previousPercent": "({{percent}})",
+    "documents": "Documents: {{row}}",
+    "noDocuments": "No documents.",
+    "costUnknown": "unknown",
+    "documentFigures": "Revenue {{revenue}} · cost {{cost}} · gross profit {{profit}}",
+    "showMore": "Show more"
+  },
   "vehiclePayables": {
+    "loanUnknown": "unknown",
+    "openLoan": "Open loan: {{bank}}, {{amount}}. Settle it with the bank before paying out.",
     "type": "Vehicle purchase",
     "typeLabel": "Type of payable",
     "billsType": "Supplier bills",

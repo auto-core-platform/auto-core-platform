@@ -546,6 +546,20 @@ async function deleteTenantRows(
   );
 }
 
+export async function purgeTestDunningNotices(
+  prisma: PrismaService,
+  tenantId: string,
+): Promise<void> {
+  // Dunning notices are delete-protected; test cleanup removes them with the purge flag.
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('acp.allow_purge', 'on', true)`;
+    await tx.$executeRaw`DELETE FROM dunning_notice_positions WHERE tenant_id = ${tenantId}`;
+    await tx.$executeRaw`DELETE FROM dunning_notices WHERE tenant_id = ${tenantId}`;
+    await tx.$executeRaw`DELETE FROM dunning_approvals WHERE tenant_id = ${tenantId}`;
+    await tx.$executeRaw`DELETE FROM dunning_notice_sequences WHERE tenant_id = ${tenantId}`;
+  });
+}
+
 export async function cleanupTestTenantGraph(
   prisma: PrismaService,
   tenantId: string,
@@ -553,6 +567,7 @@ export async function cleanupTestTenantGraph(
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
 
   await tenantPrisma.webhookDelivery.deleteMany({});
+  await purgeTestDunningNotices(prisma, tenantId);
   await runWithTenantContext(tenantId, async () => {
     await prisma.$transaction(async (tx) => {
       await enableLegacyMigrationPurgeFlag(tx);
@@ -740,6 +755,9 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.catalogOemConcern.deleteMany({});
   await tenantPrisma.vehicleMakeAlias.deleteMany({});
   await tenantPrisma.catalogProviderSettings.deleteMany({});
+  await tenantPrisma.partsPriceRule.deleteMany({});
+  await tenantPrisma.partsPriceListItem.deleteMany({});
+  await tenantPrisma.partsPriceList.deleteMany({});
   await tenantPrisma.costBearerPayer.deleteMany({});
   await deleteTenantRows(prisma, 'customers', tenantId);
   await tenantPrisma.laborPriceGroupRate.deleteMany({});
@@ -747,6 +765,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.inventoryPriceOperation.deleteMany({});
   await tenantPrisma.vendorArticle.deleteMany({});
   await deleteTenantRows(prisma, 'catalog_items', tenantId);
+  await tenantPrisma.partsGroup.deleteMany({});
+  await tenantPrisma.partsPriceGroup.deleteMany({});
   await tenantPrisma.revenueGroup.deleteMany({});
   await tenantPrisma.vehicleOrderDateChange.deleteMany({});
   await tenantPrisma.vehicleOrderOption.deleteMany({});

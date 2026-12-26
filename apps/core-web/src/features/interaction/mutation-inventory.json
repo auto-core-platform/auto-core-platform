@@ -16,6 +16,27 @@
       "serverConfirmedReason": "Records that the GDPR reply was sent; this is audit evidence and only counts once the server has stored it."
     },
     {
+      "operationId": "vehiclePurchase.contract.uploadSigned",
+      "owningHook": "useUploadSignedPurchaseContract",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
+    },
+    {
+      "operationId": "vehiclePurchase.contract.saveDetails",
+      "owningHook": "useSavePurchaseContractDetails",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The card keeps the typed answers; the server checks them for account numbers before they count as stored."
+    },
+    {
+      "operationId": "vehiclePurchase.contract.create",
+      "owningHook": "useCreatePurchaseContract",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server renders and archives the contract version; there is nothing to show before it is stored."
+    },
+    {
       "operationId": "vehiclePayable.recordPayment",
       "owningHook": "useRecordVehiclePayment",
       "sourceFile": "api/vehicle-payables.ts",
@@ -301,6 +322,27 @@
       "sourceFile": "api/parts-requisitions.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Reserving books stock for the job and shrinks the free quantity of the bin. The server checks the free stock again, so the line only leaves the queue after it answers."
+    },
+    {
+      "operationId": "counter-parts.order",
+      "owningHook": "useCreateCounterOrder",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server recomputes the shortage under a lock and creates the supplier order with its number; the client cannot predict either."
+    },
+    {
+      "operationId": "counter-parts.pickup-email",
+      "owningHook": "useSendPickupEmail",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The e-mail to the customer is queued once by the server; the screen must not claim it before the server accepted it."
+    },
+    {
+      "operationId": "counter-parts.decide-cancellation",
+      "owningHook": "useDecideCancellation",
+      "sourceFile": "api/counter-parts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The decision can cancel or delete a supplier order and the server refuses it for goods that arrived."
     },
     {
       "operationId": "purchase-order.item.add",
@@ -1776,6 +1818,34 @@
       "sourceFile": "api/vehicle-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server creates a new order with a new number."
+    },
+    {
+      "operationId": "parts-pricing.group.save",
+      "owningHook": "useSavePartsPriceGroup",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Prices on new documents follow the rules; the server validates codes, references and ranges before the list shows the group."
+    },
+    {
+      "operationId": "parts-pricing.named-code.create",
+      "owningHook": "useCreateNamedCode",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Codes are unique per tenant; the server answers with the stored entry before rules can use it."
+    },
+    {
+      "operationId": "parts-pricing.preview",
+      "owningHook": "usePreviewPartsPrice",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reads a price the server calculates from stored rules; there is nothing to show before the answer."
+    },
+    {
+      "operationId": "parts-pricing.import",
+      "owningHook": "usePartsPriceImport",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Writes groups, rules and customer assignments from files; the result, including refused rows, only exists on the server."
     },
     {
       "operationId": "accountingExport.notExported.setMark",

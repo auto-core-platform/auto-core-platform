@@ -47,6 +47,7 @@ import {
   type VehiclePurchaseReversalRuleCode,
 } from './vehicle-purchase.reversal.js';
 import { withoutReversed } from './vehicle-ledger-reversed.js';
+import { postCostCounterEntries } from './vehicle-purchase-cost-reversal.js';
 import type { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
 
 const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
@@ -439,6 +440,13 @@ export class VehiclePurchaseReversalService {
     );
     if (isOpeningBalance(purchase)) {
       await this.postOpeningCounterEntries(tx, tenantId, purchase, reason);
+      // AUT-4528: cost booked in ACP on the imported car carries no purchase.
+      await postCostCounterEntries(tx, this.ledger, {
+        tenantId,
+        vehicleId: vehicle.id,
+        bookedSince: purchase.createdAt,
+        reason,
+      });
     } else {
       await this.postCounterEntry(tx, tenantId, purchase, reason);
     }
@@ -532,7 +540,7 @@ export class VehiclePurchaseReversalService {
         entry_type: VehicleLedgerEntryType.PURCHASE,
         reversal_of_id: null,
       },
-      select: { id: true, amount: true },
+      select: { id: true, amount: true, createdAt: true },
     });
     await this.ledger.append(
       {
@@ -545,6 +553,12 @@ export class VehiclePurchaseReversalService {
       },
       tx,
     );
+    await postCostCounterEntries(tx, this.ledger, {
+      tenantId,
+      vehicleId: purchase.vehicle!.id,
+      bookedSince: original?.createdAt ?? purchase.received_at!,
+      reason,
+    });
   }
 }
 

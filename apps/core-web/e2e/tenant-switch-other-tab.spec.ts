@@ -47,6 +47,7 @@ async function openCustomers(page: Page) {
   await mockRead('/api/me/sites', () => []);
   await mockRead('/api/saved-views', () => []);
   await mockRead('/api/labor/price-groups', () => ({ data: [] }));
+  await mockRead('/api/parts-price-groups', () => ([]));
   await mockRead('/api/customers/capped-count', () => ({ count: 1, isCapped: false }));
   await mockRead('/api/customers', () => {
     const name = server.switched ? 'Zweitkunde' : 'Erstkunde';

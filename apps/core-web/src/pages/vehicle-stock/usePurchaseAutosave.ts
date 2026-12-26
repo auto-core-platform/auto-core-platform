@@ -43,7 +43,7 @@ type Options = {
 }
 
 /** Runs saves one after another; `isBusy` while one is queued or running. */
-function useSaveQueue() {
+export function useSaveQueue() {
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const inFlight = useRef(0)
   const enqueue = useCallback(<T,>(task: () => Promise<T>) => {

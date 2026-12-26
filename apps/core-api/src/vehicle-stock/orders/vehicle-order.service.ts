@@ -20,6 +20,7 @@ import {
 } from '../../sales/helpers/invoice-number.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { SiteDeactivationGuardService } from '../../site/site-deactivation-guard.service.js';
+import { normalizeVehicleMakeAlias } from '../../catalog/vehicle-make-alias.util.js';
 import { resolveVehicleMakeBrandId } from '../../vehicle/vehicle-make-brand.js';
 import { findAuditActorId } from '../vehicle-sale.audit.js';
 import type {
@@ -68,6 +69,25 @@ function vendorRequired(): BadRequestException {
   });
 }
 
+/**
+ * The linked brand and the key under which a supplier's order number is unique.
+ * An alias and its brand name give the same key; an unknown make counts as typed.
+ */
+async function resolveMake(tx: Tx, tenantId: string, make: string) {
+  const brandId = await resolveVehicleMakeBrandId(tx, tenantId, make);
+  const brand =
+    brandId === null
+      ? null
+      : await tx.brand.findFirst({
+          where: { id: brandId, tenant_id: tenantId },
+          select: { normalized_name: true },
+        });
+  return {
+    make_brand_id: brandId,
+    make_key: brand?.normalized_name || normalizeVehicleMakeAlias(make),
+  };
+}
+
 /** Only the supplier's number is unique among the columns a user can set. */
 async function mapSupplierNumberTaken<T>(write: Promise<T>): Promise<T> {
   try {
@@ -79,7 +99,8 @@ async function mapSupplierNumberTaken<T>(write: Promise<T>): Promise<T> {
     ) {
       throw new ConflictException({
         code: 'VEHICLE_ORDER_SUPPLIER_NUMBER_TAKEN',
-        message: 'This supplier order number is already used for the supplier.',
+        message:
+          'This supplier order number is already used for the supplier and brand.',
       });
     }
     throw error;
@@ -283,11 +304,7 @@ export class VehicleOrderService {
             tenant_id: tenantId,
             site_id: siteId,
             order_number: await nextOrderNumber(tx, tenantId),
-            make_brand_id: await resolveVehicleMakeBrandId(
-              tx,
-              tenantId,
-              fields.make,
-            ),
+            ...(await resolveMake(tx, tenantId, fields.make)),
           },
           select: { id: true },
         });
@@ -316,10 +333,9 @@ export class VehicleOrderService {
           where: { id, tenant_id: tenantId, status: current.status },
           data: {
             ...fields,
-            make_brand_id:
-              fields.make === undefined
-                ? undefined
-                : await resolveVehicleMakeBrandId(tx, tenantId, fields.make),
+            ...(fields.make === undefined
+              ? {}
+              : await resolveMake(tx, tenantId, fields.make)),
           },
         });
         if (result.count === 0) throw changedMeanwhile();
@@ -436,6 +452,7 @@ export class VehicleOrderService {
           order_number: await nextOrderNumber(tx, tenantId),
           make: stored.make,
           make_brand_id: stored.make_brand_id,
+          make_key: stored.make_key,
           model: stored.model,
           variant: stored.variant,
           color: stored.color,

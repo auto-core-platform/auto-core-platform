@@ -8,6 +8,7 @@ import { SplitInvoicingSettings } from './split-invoicing-settings'
 const mockUpdate = vi.fn()
 const state = { enabled: false, role: 'OWNER', payers: [] as Array<Record<string, unknown>> }
 
+vi.mock('@/api/parts-pricing', () => ({ usePartsPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/useFinance', () => ({
   useFinanceSettings: () => ({ data: { split_invoicing_enabled: state.enabled } }),
   useUpdateFinanceSettings: () => ({ mutateAsync: mockUpdate, isPending: false }),

@@ -200,6 +200,10 @@ Pragmatic mode is **enabled** (balanced).
 
 ---
 
+## Amendment (2026-12-26, AUT-4549): extras invoice of a margin sale
+
+A margin sale with accessories or services can have a second invoice with standard VAT. It is linked by `extras_vehicle_sale_id`, not by `vehicle_sale_id`, which stays the link of the car invoice. Both are issued in one transaction. Rules: [vehicle sale lines](../02-Feature-Specs/Vehicle/vehicle-sale-lines.md#extras-invoice-of-a-margin-sale). Not implemented yet.
+
 ## Amendment (2026-10-03, AUT-358)
 
 Earlier sections refer to margin-scheme VAT using **“UStG §24”** in an Austria-centric shorthand. For **country-specific statutory citations on invoices**:

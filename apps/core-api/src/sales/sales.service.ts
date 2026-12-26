@@ -1,3 +1,4 @@
+import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
@@ -109,8 +110,18 @@ export class SalesService {
     );
     return this.prisma.$transaction(async (tx) => {
       const draft = await lockDraftInvoice(tx, tenantId, id);
+      const pricedItems = await repriceDraftItems(
+        tx,
+        tenantId,
+        {
+          customerId: invoiceData.customerId ?? draft.customer_id,
+          siteId: draft.site_id,
+        },
+        items,
+        draft.items,
+      );
       const { formattedItems, totalNet, totalTax, totalGross } =
-        await buildFormattedInvoiceItems(tx, tenantId, items, {
+        await buildFormattedInvoiceItems(tx, tenantId, pricedItems, {
           existingItems: draft.items,
           globalDiscountType: draft.global_discount_type,
           globalDiscountValue: draft.global_discount_value,

@@ -20,6 +20,7 @@ CREATE TABLE "vehicle_orders" (
     "status" "VehicleOrderStatus" NOT NULL DEFAULT 'DRAFT',
     "make" TEXT NOT NULL,
     "make_brand_id" INTEGER,
+    "make_key" TEXT NOT NULL,
     "model" TEXT NOT NULL,
     "variant" TEXT,
     "color" TEXT,
@@ -83,7 +84,7 @@ CREATE UNIQUE INDEX "vehicle_orders_tenant_id_id_key" ON "vehicle_orders"("tenan
 CREATE UNIQUE INDEX "vehicle_orders_tenant_id_order_number_key" ON "vehicle_orders"("tenant_id", "order_number");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "vehicle_orders_tenant_id_vendor_id_supplier_order_number_key" ON "vehicle_orders"("tenant_id", "vendor_id", "supplier_order_number");
+CREATE UNIQUE INDEX "vehicle_orders_tenant_vendor_make_supplier_number_key" ON "vehicle_orders"("tenant_id", "vendor_id", "make_key", "supplier_order_number");
 
 -- CreateIndex
 CREATE INDEX "vehicle_order_options_tenant_id_vehicle_order_id_idx" ON "vehicle_order_options"("tenant_id", "vehicle_order_id");

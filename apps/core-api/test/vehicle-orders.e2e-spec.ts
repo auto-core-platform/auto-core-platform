@@ -295,6 +295,13 @@ describe('Vehicle orders (AUT-4544 e2e)', () => {
     }).expect(409);
     expect(taken.body.code).toBe('VEHICLE_ORDER_SUPPLIER_NUMBER_TAKEN');
 
+    // The number is unique per supplier and brand, not per supplier alone.
+    await createOrder({
+      make: 'Skoda',
+      vendor_id: suite.vendorId,
+      supplier_order_number: 'SUP-1',
+    });
+
     const copy = (
       await call('post', `${ORDERS}/${source.id}/copy`, owner).expect(201)
     ).body;

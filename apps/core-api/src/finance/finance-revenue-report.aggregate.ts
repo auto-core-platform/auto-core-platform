@@ -56,6 +56,7 @@ export type RevenueCreditNoteRow = {
   items: Array<{
     snapshot: unknown;
     original_invoice_item: {
+      id?: string;
       revenue_group_id: number | null;
     };
   }>;
@@ -253,7 +254,12 @@ function marginCreditNoteDocumentAmounts(
 }
 
 /** What one document adds to the report, split by revenue group. Credit notes are not negated here. */
-type GroupedAmounts = { groupId: GroupKey; amounts: RevenueReportAmounts };
+type GroupedAmounts = {
+  groupId: GroupKey;
+  amounts: RevenueReportAmounts;
+  /** Invoice line behind the amounts; absent for one-amount (margin scheme) documents. */
+  invoiceItemId?: string;
+};
 
 function invoiceGroupedAmounts(invoice: RevenueInvoiceRow): GroupedAmounts[] {
   if (invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) {
@@ -264,6 +270,7 @@ function invoiceGroupedAmounts(invoice: RevenueInvoiceRow): GroupedAmounts[] {
   const billedByLineId = standardInvoiceBilledLines(invoice);
   return sortedItems(invoice.items).map((item) => ({
     groupId: item.revenue_group_id,
+    invoiceItemId: item.id,
     amounts: standardInvoiceLineAmounts(billedByLineId, item),
   }));
 }
@@ -283,6 +290,7 @@ function creditNoteGroupedAmounts(
   }
   return creditNote.items.map((item) => ({
     groupId: item.original_invoice_item.revenue_group_id,
+    invoiceItemId: item.original_invoice_item.id,
     amounts: readCreditLineAmounts(item.snapshot) ?? emptyAmounts(),
   }));
 }
@@ -310,6 +318,7 @@ function applyDocument(
   document: Pick<RevenueReportDocument, 'id' | 'kind'>,
   origin: RevenueCreditNoteRow['original_invoice'] | RevenueInvoiceRow,
   lines: GroupedAmounts[],
+  includeLines: boolean | undefined,
 ): RevenueReportDocument {
   const source = classifyRevenueSource(origin);
   const amounts = documentTotal(lines);
@@ -322,7 +331,19 @@ function applyDocument(
     origin.cost_bearer ?? CostBearer.CUSTOMER,
     amounts,
   );
-  return { ...document, source, ...amounts };
+  return {
+    ...document,
+    source,
+    ...amounts,
+    ...(includeLines
+      ? {
+          lines: lines.map((line) => ({
+            invoice_item_id: line.invoiceItemId ?? null,
+            net: line.amounts.net,
+          })),
+        }
+      : {}),
+  };
 }
 
 function mapToBearerRows(
@@ -377,6 +398,8 @@ export function aggregateRevenueReport(input: {
   groupNames?: ReadonlyMap<number, string>;
   /** Adds one signed entry per document (credit notes negative); their sum equals `totals`. */
   includeDocuments?: boolean;
+  /** With `includeDocuments`: also the net per invoice line of every document. */
+  includeLines?: boolean;
 }): RevenueReportCore {
   const buckets: ReportBuckets = {
     bySource: new Map(),
@@ -391,6 +414,7 @@ export function aggregateRevenueReport(input: {
       { id: invoice.id, kind: 'invoice' },
       invoice,
       invoiceGroupedAmounts(invoice),
+      input.includeLines,
     ),
   );
   const creditDocuments = input.creditNotes.map((creditNote) =>
@@ -402,10 +426,11 @@ export function aggregateRevenueReport(input: {
       },
       creditNote.original_invoice,
       creditNoteGroupedAmounts(creditNote).map((line) => ({
-        groupId: line.groupId,
+        ...line,
         // A reversal adds back what the credit note took.
         amounts: creditNote.reversal ? line.amounts : negated(line.amounts),
       })),
+      input.includeLines,
     ),
   );
 

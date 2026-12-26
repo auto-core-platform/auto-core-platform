@@ -97,6 +97,7 @@ model Tenant {
   customerConsentUnsubscribeTokens CustomerConsentUnsubscribeToken[]
   vehicles                         Vehicle[]
   vehiclePurchases                 VehiclePurchase[]
+  vehiclePurchaseContracts         VehiclePurchaseContractVersion[]
   vehicleSales                     VehicleSale[]
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
@@ -324,7 +325,17 @@ model Tenant {
   vehicleOrders                    VehicleOrder[]
   vehicleOrderOptions              VehicleOrderOption[]
   vehicleOrderDateChanges          VehicleOrderDateChange[]
+  dunningApprovals DunningApproval[]
+  dunningNotices DunningNotice[]
+  dunningNoticePositions DunningNoticePosition[]
+  dunningNoticeSequences DunningNoticeSequence[]
   vehicle_deposits VehicleDeposit[]
+
+  parts_groups           PartsGroup[]
+  parts_price_lists      PartsPriceList[]
+  parts_price_list_items PartsPriceListItem[]
+  parts_price_groups     PartsPriceGroup[]
+  parts_price_rules      PartsPriceRule[]
 
   @@map("tenants")
 }
@@ -874,6 +885,7 @@ model LegalEntity {
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
+  dunningNotices DunningNotice[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -1702,6 +1714,8 @@ model Site {
   is_active                      Boolean                               @default(true)
   /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
   is_default                     Boolean                               @default(false)
+  /// AUT-4512: a counter part that waits this many days for pickup is listed as not collected.
+  parts_pickup_reminder_days     Int                                   @default(14)
   memberships                    SiteMembership[]
   signatureRequests              SignatureRequest[]
   openingHours                   WorkshopOpeningHour[]
@@ -1813,6 +1827,8 @@ model RevenueGroup {
   updatedAt DateTime @updatedAt
   standardFees StandardFee[]
 
+  parts_price_rules PartsPriceRule[]
+
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -1910,6 +1926,83 @@ model CustomerDunningBlock {
   @@map("customer_dunning_blocks")
 }
 
+/// AUT-1082: one approval request; its idempotency key makes a retry return the same notices.
+model DunningApproval {
+  id              String          @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant          @relation(fields: [tenant_id], references: [id])
+  idempotency_key String          @db.VarChar(128)
+  request_hash    String          @db.VarChar(64)
+  dropped         Json
+  notices         DunningNotice[]
+  createdAt       DateTime        @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, idempotency_key])
+  @@map("dunning_approvals")
+}
+
+/// AUT-1082: an approved dunning letter. The snapshot is immutable and the row delete-protected until
+/// `retain_until` (DB triggers in the migration). Fees are only shown here, never booked.
+model DunningNotice {
+  id                  String                  @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                  @relation(fields: [tenant_id], references: [id])
+  approval_id         String
+  approval            DunningApproval         @relation(fields: [tenant_id, approval_id], references: [tenant_id, id], onDelete: Restrict)
+  legal_entity_id     String
+  legal_entity        LegalEntity             @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  customer_id         String
+  customer            Customer                @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  notice_number       String
+  level               Int
+  notice_date         DateTime                @db.Date
+  snapshot            Json
+  retain_until        DateTime                @db.Date
+  /// Set by cancellation (AUT-1083); the record stays.
+  cancelled_at        DateTime?
+  approved_by_user_id String?
+  positions           DunningNoticePosition[]
+  createdAt           DateTime                @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, notice_number]) // tenant-scoped
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, approval_id])
+  @@map("dunning_notices")
+}
+
+model DunningNoticePosition {
+  id                   String        @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant        @relation(fields: [tenant_id], references: [id])
+  notice_id            String
+  notice               DunningNotice @relation(fields: [tenant_id, notice_id], references: [tenant_id, id], onDelete: Restrict)
+  invoice_id           String
+  invoice              Invoice       @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  level                Int
+  /// True while this position holds the invoice's one B2B flat fee; a cancelled notice releases it. A partial
+  /// unique index (migration) allows one holder per invoice.
+  holds_b2b_flat_fee   Boolean       @default(false)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, notice_id, invoice_id])
+  @@index([tenant_id, invoice_id])
+  @@map("dunning_notice_positions")
+}
+
+/// AUT-1082: MA-{YYYY}-NNNN counter per tenant and Vienna calendar year.
+model DunningNoticeSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year]) // tenant-scoped
+  @@map("dunning_notice_sequences")
+}
+
 // AUT-1079: dunning level 0 = payment reminder, 1..5 = reminders. Days are cumulative after the due date.
 // No interest fields (AUT-1073 Vorgabe 4). Fees are nullable; level 0 never carries a fee.
 model DunningLevel {
@@ -1976,6 +2069,8 @@ model Brand {
   laborPackages            LaborPackage[]
   costBearerPayers         CostBearerPayer[]
   vehicleOrders            VehicleOrder[]
+
+  parts_price_rules PartsPriceRule[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
@@ -2144,6 +2239,11 @@ model CatalogItem {
   salesOrderItemPicks SalesOrderItemPick[]
   scannerWrites       ScannerWrite[]
   putawayLines        PutawayLine[]
+
+  /// AUT-4354: part group for parts price rules (not the revenue group, which decides account and tax).
+  parts_group_id      String?              @db.Uuid
+  parts_group         PartsGroup?          @relation(fields: [tenant_id, parts_group_id], references: [tenant_id, id], onDelete: Restrict)
+  parts_price_entries PartsPriceListItem[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -3108,6 +3208,16 @@ model PurchaseOrderItem {
   receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
 
+  /// AUT-4512: the counter order (sales order line) this supplier line was ordered for.
+  /// `sales_order_item_id` turns null when the line is removed; the order id stays, so ACP can ask what to do.
+  sales_order_id            String?
+  sales_order               SalesOrder?              @relation(fields: [tenant_id, sales_order_id], references: [tenant_id, id], onDelete: SetNull)
+  sales_order_item_id       String?
+  sales_order_item          SalesOrderItem?          @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: SetNull)
+  /// What the clerk decided for a supplier line whose sales line was cancelled.
+  sales_cancel_decision     SalesPartCancelDecision?
+  sales_cancel_decided_at   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3115,6 +3225,8 @@ model PurchaseOrderItem {
   @@index([tenant_id])
   @@index([purchase_order_id, line_no])
   @@index([tenant_id, catalog_item_id])
+  @@index([tenant_id, sales_order_id])
+  @@index([tenant_id, sales_order_item_id])
   @@map("purchase_order_items")
 }
 
@@ -3320,7 +3432,12 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   eInvoiceRequirements EInvoiceRecipientRequirement[]
+  dunningNotices DunningNotice[]
   vehicle_deposits VehicleDeposit[]
+
+  parts_price_group_id String?          @db.Uuid
+  parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
+  show_parts_discount  Boolean          @default(true)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -3919,6 +4036,12 @@ enum VehicleAcquisitionKind {
   OPENING_BALANCE
 }
 
+/// AUT-4509: how the seller is paid, as the purchase contract states it.
+enum VehiclePurchasePaymentWay {
+  BANK_TRANSFER
+  CASH
+}
+
 enum VehiclePurchaseStatus {
   DRAFT
   RECEIVED
@@ -4016,6 +4139,16 @@ model VehiclePurchase {
   previous_owner_customer_id  String?
   // Vehicle.plate before the stock intake; the cancellation gives it back (AUT-4446).
   previous_plate              String?
+  // AUT-4509: what the seller declares in the purchase contract. No bank account or ID numbers.
+  payment_way                 VehiclePurchasePaymentWay?
+  loan_open                   Boolean?
+  loan_bank                   String?
+  loan_amount                 Decimal?                       @db.Decimal(12, 2)
+  known_accidents             String?
+  known_defects               String?
+  key_count                   Int?
+  handed_over_documents       String?
+  contract_versions           VehiclePurchaseContractVersion[]
   ledger_entries              VehicleLedgerEntry[]
   trade_in_sales              VehicleSale[]                  @relation("VehicleSaleTradeIn")
   equipmentSelections         VehicleEquipmentSelection[]
@@ -4044,6 +4177,28 @@ model VehiclePurchase {
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("vehicle_purchases")
+}
+
+/// AUT-4509: one printed purchase contract; an older version stays readable.
+model VehiclePurchaseContractVersion {
+  id                  String          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant          @relation(fields: [tenant_id], references: [id])
+  vehicle_purchase_id String
+  vehicle_purchase    VehiclePurchase @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Cascade)
+  version             Int
+  text_version        String
+  snapshot            Json
+  snapshot_sha256     String
+  archive_bucket      String
+  archive_key         String
+  archive_generation  String
+  archive_sha256      String
+  createdAt           DateTime        @default(now())
+
+  @@unique([tenant_id, vehicle_purchase_id, version])
+  @@index([tenant_id])
+  @@map("vehicle_purchase_contract_versions")
 }
 
 /// AUT-4417: payment on a vehicle purchase payable. Cancelled rows stay as history and no longer count.
@@ -4166,6 +4321,8 @@ model VehicleLedgerEntry {
   // Set on the negative ADJUSTMENT that cancels (storno) the entry it names; one reversal per entry.
   reversal_of_id      String?
   createdAt           DateTime               @default(now())
+  /// AUT-4528: a preparation cost or sale row is written to one accounting export only.
+  export_booked_at    DateTime?
 
   @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
@@ -5040,6 +5197,13 @@ enum SalesOrderStatus {
   CANCELLED
 }
 
+/// AUT-4512: what happens to a supplier line whose sales order line was cancelled.
+enum SalesPartCancelDecision {
+  CANCEL_ORDER
+  KEEP_STOCK
+  RETURN_TO_VENDOR
+}
+
 model SalesOrder {
   id           String   @id @default(uuid())
   tenant_id    String
@@ -5063,8 +5227,13 @@ model SalesOrder {
   invoice Invoice?
   loaner_fee_booking LoanerBooking? @relation("LoanerFeeSalesOrder")
 
+  purchase_order_items PurchaseOrderItem[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  /// AUT-4354: copied from the deciding customer; null = show.
+  show_parts_discount Boolean?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -5096,10 +5265,18 @@ model SalesOrderItem {
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
 
-  picks SalesOrderItemPick[]
+  picks                SalesOrderItemPick[]
+  purchase_order_items PurchaseOrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source     PriceSource?
+  price_group_code String?
+  price_rule_id    String?      @db.Uuid
+  price_rule_name  String?
+  priced_at        DateTime?
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5233,7 +5410,11 @@ model Invoice {
   eInvoiceOverride   InvoiceEInvoiceOverride?
   cash_movement_lines CashMovementLine[]
   eInvoiceDocument   EInvoiceDocument?
+  dunningPositions DunningNoticePosition[]
   vehicle_deposits VehicleDeposit[]
+
+  /// AUT-4354: copied from the deciding customer; null = show.
+  show_parts_discount Boolean?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -5345,6 +5526,17 @@ model InvoiceItem {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source     PriceSource?
+  price_group_code String?
+  price_rule_id    String?      @db.Uuid
+  price_rule_name  String?
+  priced_at        DateTime?
+  /// AUT-4354: the discount was changed on the draft; `order_discount_*` is what the order had then.
+  discount_overridden  Boolean       @default(false)
+  order_discount_type  DiscountType?
+  order_discount_value Decimal?      @db.Decimal(10, 2)
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -6577,6 +6769,8 @@ enum NotificationEventType {
   LEAVE_REQUEST_UPDATED
   /// AUT-3086: leave booking cancelled (by office to employee, or approved leave by employee to managers).
   LEAVE_REQUEST_CANCELLED
+  /// AUT-4512: the clerk tells the customer that the ordered parts are ready for pickup.
+  SALES_ORDER_PICKUP_READY
 }
 
 enum NotificationChannel {
@@ -7499,6 +7693,15 @@ model WorkshopTaskLineItem {
   updatedAt DateTime @updatedAt
   loaner_fee_bookings LoanerBooking[] @relation("LoanerFeeLineItem")
 
+  line_discount_type  DiscountType?
+  line_discount_value Decimal?      @db.Decimal(10, 2)
+  /// AUT-4354: where the price came from; null on lines from before this field.
+  price_source        PriceSource?
+  price_group_code    String?
+  price_rule_id       String?       @db.Uuid
+  price_rule_name     String?
+  priced_at           DateTime?
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
@@ -8160,6 +8363,10 @@ model CostBearerPayer {
   labor_price_group    LaborPriceGroup? @relation(fields: [tenant_id, labor_price_group_id], references: [tenant_id, id], onDelete: Restrict)
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
+
+  /// AUT-4354: parts price group for warranty and internal lines.
+  parts_price_group_id String?          @db.Uuid
+  parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, cost_bearer])
@@ -9626,6 +9833,128 @@ model EInvoiceRecipientRequirement {
   @@map("e_invoice_recipient_requirements")
 }
 
+/// AUT-4354 (ADR-0056): source of the price of a document line.
+enum PriceSource {
+  MANUAL
+  PACKAGE
+  GROUP_RULE
+  COMMON_PRICE
+}
+
+enum PartsPriceBasis {
+  SALES_PRICE
+  COST
+  PRICE_LIST
+}
+
+enum PartsPriceRangeBasis {
+  COST
+  SALES_PRICE
+}
+
+model PartsGroup {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenant_id String
+  tenant    Tenant           @relation(fields: [tenant_id], references: [id])
+  code      String
+  name      String
+  is_active Boolean          @default(true)
+  items     CatalogItem[]
+  rules     PartsPriceRule[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_groups")
+}
+
+model PartsPriceList {
+  id        String               @id @default(uuid()) @db.Uuid
+  tenant_id String
+  tenant    Tenant               @relation(fields: [tenant_id], references: [id])
+  code      String
+  name      String
+  is_active Boolean              @default(true)
+  items     PartsPriceListItem[]
+  rules     PartsPriceRule[]
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_price_lists")
+}
+
+model PartsPriceListItem {
+  id              String         @id @default(uuid()) @db.Uuid
+  tenant_id       String
+  tenant          Tenant         @relation(fields: [tenant_id], references: [id])
+  price_list_id   String         @db.Uuid
+  price_list      PartsPriceList @relation(fields: [tenant_id, price_list_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id String
+  catalog_item    CatalogItem    @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade)
+  price           Decimal        @db.Decimal(10, 2)
+  valid_from      DateTime       @db.Date
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([tenant_id, price_list_id, catalog_item_id, valid_from])
+  @@index([tenant_id, catalog_item_id])
+  @@map("parts_price_list_items")
+}
+
+model PartsPriceGroup {
+  id                 String            @id @default(uuid()) @db.Uuid
+  tenant_id          String
+  tenant             Tenant            @relation(fields: [tenant_id], references: [id])
+  code               String
+  name               String
+  is_active          Boolean           @default(true)
+  is_default         Boolean           @default(false)
+  rules              PartsPriceRule[]
+  customers          Customer[]
+  cost_bearer_payers CostBearerPayer[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@map("parts_price_groups")
+}
+
+model PartsPriceRule {
+  id               String                @id @default(uuid()) @db.Uuid
+  tenant_id        String
+  tenant           Tenant                @relation(fields: [tenant_id], references: [id])
+  group_id         String                @db.Uuid
+  group            PartsPriceGroup       @relation(fields: [tenant_id, group_id], references: [tenant_id, id], onDelete: Cascade)
+  sequence         Int
+  name             String
+  brand_id         Int?
+  brand            Brand?                @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Restrict)
+  parts_group_id   String?               @db.Uuid
+  parts_group      PartsGroup?           @relation(fields: [tenant_id, parts_group_id], references: [tenant_id, id], onDelete: Restrict)
+  revenue_group_id Int?
+  revenue_group    RevenueGroup?         @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  range_basis      PartsPriceRangeBasis?
+  range_min        Decimal?              @db.Decimal(10, 2)
+  range_max        Decimal?              @db.Decimal(10, 2)
+  valid_from       DateTime?             @db.Date
+  valid_to         DateTime?             @db.Date
+  basis            PartsPriceBasis
+  price_list_id    String?               @db.Uuid
+  price_list       PartsPriceList?       @relation(fields: [tenant_id, price_list_id], references: [tenant_id, id], onDelete: Restrict)
+  markup_percent   Decimal               @default(0) @db.Decimal(7, 2)
+  discount_percent Decimal               @default(0) @db.Decimal(5, 2)
+  is_active        Boolean               @default(true)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([tenant_id, group_id, sequence])
+  @@map("parts_price_rules")
+}
+
 enum EInvoiceReleaseGate {
   G1_RENDERING
   G1_PACKAGING
@@ -9875,6 +10204,8 @@ model VehicleOrder {
   make                        String
   make_brand_id               Int?
   makeBrand                   Brand?                   @relation(fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull)
+  /// Normalized brand name (else the typed make), so a brand merge cannot collide in the unique below.
+  make_key                    String
   model                       String
   variant                     String?
   color                       String?
@@ -9899,7 +10230,7 @@ model VehicleOrder {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number])
-  @@unique([tenant_id, vendor_id, supplier_order_number])
+  @@unique([tenant_id, vendor_id, make_key, supplier_order_number], map: "vehicle_orders_tenant_vendor_make_supplier_number_key")
   @@index([tenant_id])
   @@index([tenant_id, site_id, status])
   @@map("vehicle_orders")
