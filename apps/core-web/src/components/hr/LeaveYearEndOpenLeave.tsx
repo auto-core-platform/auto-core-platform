@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
-import { useLeaveYearEndMutations, type LeaveYearEnd, type LeaveYearEndEmployee } from '@/api/hr-leave-year-end'
+import { useForfeitLeave, useRevertLeaveForfeiture, useSendLeaveReminder, type LeaveYearEnd, type LeaveYearEndEmployee } from '@/api/hr-leave-year-end'
 import { Badge } from '@/components/ui/badge'
 import {
   createHrLeaveForfeitAction,
@@ -89,7 +89,9 @@ function PersonLeave({ person, onRemind, onForfeit, onRevert }: { person: LeaveY
 
 export function LeaveYearEndOpenLeave({ data }: { data: LeaveYearEnd }) {
   const { t } = useTranslation('hr')
-  const { remind, forfeit, revert } = useLeaveYearEndMutations()
+  const remind = useSendLeaveReminder()
+  const forfeit = useForfeitLeave()
+  const revert = useRevertLeaveForfeiture()
   const feedback = (message: string) => ({
     onSuccess: () => toast.success(message),
     onError: (error: unknown) => toast.error(getErrorMessage(error, t('leave.yearEnd.failed'))),

@@ -6,7 +6,7 @@ import { useAccess } from '@/access/use-access'
 import { useLeaveYearEnd } from '@/api/hr-leave-year-end'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InfoHint } from '@/components/ui/info-hint'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -28,7 +28,7 @@ function YearEnd({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-w-2xl'>
+      <DialogContent className='max-w-2xl' aria-describedby={undefined}>
         <DialogHeader>
           <div className='flex items-center gap-1'>
             <DialogTitle>{t('leave.yearEnd.title')}</DialogTitle>
@@ -36,7 +36,6 @@ function YearEnd({ onClose }: { onClose: () => void }) {
               {data?.country === 'DE' ? t('leave.yearEnd.lawDe') : t('leave.yearEnd.lawAt')}
             </InfoHint>
           </div>
-          <DialogDescription>{t('leave.yearEnd.description')}</DialogDescription>
         </DialogHeader>
         {error ? (
           <Alert variant='destructive'>

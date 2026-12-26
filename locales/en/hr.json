@@ -185,6 +185,10 @@
         "IN_PROGRESS": "In progress"
       }
     },
+    "roleChangeDialog": {
+      "title": "Change role of {{name}}?",
+      "confirm": "Change role"
+    },
     "activateDialog": {
       "title": "Activate {{name}}?",
       "loginLockedNotice": "The linked access is currently locked.",
@@ -583,6 +587,20 @@
       "rejectReasonPlaceholder": "e.g. workshop staffing",
       "palette": "Leave request",
       "sectionLabel": "Leave approval",
+      "away": "Also away: {{names}}",
+      "alsoRequested": "Also requested: {{names}}",
+      "nobodyAway": "Nobody else away",
+      "absencesFailed": "Absences not loaded",
+      "orders_one": "{{count}} planned order",
+      "orders_other": "{{count}} planned orders",
+      "noOrders": "No orders planned",
+      "ordersHere_one": "{{count}} planned order at this site",
+      "ordersHere_other": "{{count}} planned orders at this site",
+      "noOrdersHere": "No orders at this site",
+      "ordersFailed": "Orders not loaded",
+      "restAfter": "Left after approval: {{amount}}",
+      "restFailed": "Remaining leave not loaded",
+      "showInCalendar": "Show {{period}} in team calendar",
       "reserved": "Reserved: {{amount}}"
     },
     "dashboard": {
@@ -768,10 +786,9 @@
     },
     "yearEnd": {
       "title": "Year end",
-      "description": "Carry over remaining leave and review open leave. Nothing lapses automatically.",
       "lawLabel": "About expiry",
-      "lawAt": "Austria: leave lapses at the earliest two years after the end of the leave year. Parental leave extends the period. The four weeks of EU minimum leave only lapse if the employee was asked to take them and warned. Have each case checked before striking.",
-      "lawDe": "Germany: 31 March of the following year is only a hint date. Nothing lapses without a documented reminder. Have each case checked before striking.",
+      "lawAt": "Nothing lapses automatically. Austria: leave lapses at the earliest two years after the end of the leave year. Parental leave extends the period. The four weeks of EU minimum leave only lapse if the employee was asked to take them and warned. Have each case checked before striking.",
+      "lawDe": "Nothing lapses automatically. Germany: 31 March of the following year is only a hint date. Nothing lapses without a documented reminder. Have each case checked before striking.",
       "yearAria": "Choose year",
       "carryover": "Carry-over {{from}} → {{to}}",
       "rest": "Rest {{year}}: {{days}} days",

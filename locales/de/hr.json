@@ -185,6 +185,10 @@
         "IN_PROGRESS": "In Arbeit"
       }
     },
+    "roleChangeDialog": {
+      "title": "{{name}}: Rolle ändern?",
+      "confirm": "Rolle ändern"
+    },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
       "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
@@ -583,6 +587,20 @@
       "rejectReasonPlaceholder": "z. B. Besetzung Werkstatt",
       "palette": "Urlaubsantrag",
       "sectionLabel": "Urlaubsfreigabe",
+      "away": "Gleichzeitig weg: {{names}}",
+      "alsoRequested": "Ebenfalls beantragt: {{names}}",
+      "nobodyAway": "Sonst niemand weg",
+      "absencesFailed": "Abwesenheiten nicht geladen",
+      "orders_one": "{{count}} geplanter Auftrag",
+      "orders_other": "{{count}} geplante Aufträge",
+      "noOrders": "Keine Aufträge geplant",
+      "ordersHere_one": "{{count}} geplanter Auftrag an diesem Standort",
+      "ordersHere_other": "{{count}} geplante Aufträge an diesem Standort",
+      "noOrdersHere": "Keine Aufträge an diesem Standort",
+      "ordersFailed": "Aufträge nicht geladen",
+      "restAfter": "Rest danach: {{amount}}",
+      "restFailed": "Rest nicht geladen",
+      "showInCalendar": "{{period}} im Teamkalender zeigen",
       "reserved": "Vorgemerkt: {{amount}}"
     },
     "dashboard": {
@@ -768,10 +786,9 @@
     },
     "yearEnd": {
       "title": "Jahreswechsel",
-      "description": "Resturlaub übertragen und offenen Urlaub prüfen. Nichts verfällt automatisch.",
       "lawLabel": "Hinweis zum Verfall",
-      "lawAt": "Österreich: Urlaub verjährt frühestens zwei Jahre nach Ende des Urlaubsjahres. Karenz verlängert die Frist. Vier Wochen EU-Mindesturlaub verjähren nur, wenn zum Verbrauch aufgefordert und gewarnt wurde. Vor jeder Streichung im Einzelfall prüfen lassen.",
-      "lawDe": "Deutschland: Der 31.3. des Folgejahres ist nur ein Hinweisdatum. Ohne nachweisliche Erinnerung verfällt nichts. Vor jeder Streichung im Einzelfall prüfen lassen.",
+      "lawAt": "Nichts verfällt automatisch. Österreich: Urlaub verjährt frühestens zwei Jahre nach Ende des Urlaubsjahres. Karenz verlängert die Frist. Vier Wochen EU-Mindesturlaub verjähren nur, wenn zum Verbrauch aufgefordert und gewarnt wurde. Vor jeder Streichung im Einzelfall prüfen lassen.",
+      "lawDe": "Nichts verfällt automatisch. Deutschland: Der 31.3. des Folgejahres ist nur ein Hinweisdatum. Ohne nachweisliche Erinnerung verfällt nichts. Vor jeder Streichung im Einzelfall prüfen lassen.",
       "yearAria": "Jahr wählen",
       "carryover": "Übertrag {{from}} → {{to}}",
       "rest": "Rest {{year}}: {{days}} Tage",

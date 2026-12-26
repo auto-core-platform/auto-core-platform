@@ -109,6 +109,25 @@
     ],
     "note": "AUT-2589: the request field that makes the shift too long."
   },
+  "EMPLOYEE_LABOR_RUNNING": {
+    "en": "{{employeeName}} is working on an order, please stop the labor time first.",
+    "de": "{{employeeName}} arbeitet gerade an einem Auftrag, bitte zuerst die Arbeitszeit stoppen.",
+    "public": true,
+    "params": [
+      "employeeName"
+    ],
+    "note": "AUT-3050: role change away from MECHANIC while labor time is running."
+  },
+  "EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED": {
+    "en": "{{employeeName}} has open orders ({{count}}): hand them over or remove the assignment.",
+    "de": "{{employeeName}} hat offene Aufträge ({{count}}): bitte übergeben oder Zuordnung entfernen.",
+    "public": true,
+    "params": [
+      "employeeName",
+      "count"
+    ],
+    "note": "AUT-3050: role change away from MECHANIC without reassignOpenOrdersTo."
+  },
   "EMPLOYEE_CLOCKED_IN": {
     "en": "{{employeeName}} is clocked in, please clock out first.",
     "de": "{{employeeName}} ist eingestempelt, bitte zuerst ausstempeln.",

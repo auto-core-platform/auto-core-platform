@@ -39,29 +39,47 @@ export function useLeaveYearEnd(fromYear: number | null) {
   })
 }
 
-export function useLeaveYearEndMutations() {
+// Refetched after errors too: a refused strike or undo means the list is out of date.
+function useRefetch() {
   const queryClient = useQueryClient()
-  // Refetched after errors too: a refused strike or undo means the list is out of date.
-  const options = { onSettled: () => invalidate(queryClient) }
-  return {
-    carryover: useMutation<LeaveYearEnd, HrApiError, ApplyLeaveCarryoverPayload>({
-      mutationFn: async (payload) =>
-        parseHrResponse<LeaveYearEnd>(await fetchWithAuth(`${HR_API}/leave/year-end/carryover`, jsonPost(payload))),
-      ...options,
-    }),
-    remind: useMutation<void, HrApiError, string>({
-      mutationFn: async (employeeId) =>
-        expectOk(await fetchWithAuth(`${HR_API}/leave/year-end/${employeeId}/reminder`, { method: 'POST' })),
-      ...options,
-    }),
-    forfeit: useMutation<void, HrApiError, { employeeId: string; originYear: number; minutes: number; reason: string }>({
-      mutationFn: async ({ employeeId, ...body }) =>
-        expectOk(await fetchWithAuth(`${HR_API}/leave/year-end/${employeeId}/forfeit`, jsonPost(body))),
-      ...options,
-    }),
-    revert: useMutation<void, HrApiError, string>({
-      mutationFn: async (id) => expectOk(await fetchWithAuth(`${HR_API}/leave/forfeitures/${id}/revert`, { method: 'POST' })),
-      ...options,
-    }),
-  }
+  return () => invalidate(queryClient)
+}
+
+export function useApplyLeaveCarryover() {
+  const onSettled = useRefetch()
+  return useMutation<LeaveYearEnd, HrApiError, ApplyLeaveCarryoverPayload>({
+    mutationKey: ['hr', 'leave-year-end', 'carryover'],
+    mutationFn: async (payload) =>
+      parseHrResponse<LeaveYearEnd>(await fetchWithAuth(`${HR_API}/leave/year-end/carryover`, jsonPost(payload))),
+    onSettled,
+  })
+}
+
+export function useSendLeaveReminder() {
+  const onSettled = useRefetch()
+  return useMutation<void, HrApiError, string>({
+    mutationKey: ['hr', 'leave-year-end', 'remind'],
+    mutationFn: async (employeeId) =>
+      expectOk(await fetchWithAuth(`${HR_API}/leave/year-end/${employeeId}/reminder`, { method: 'POST' })),
+    onSettled,
+  })
+}
+
+export function useForfeitLeave() {
+  const onSettled = useRefetch()
+  return useMutation<void, HrApiError, { employeeId: string; originYear: number; minutes: number; reason: string }>({
+    mutationKey: ['hr', 'leave-year-end', 'forfeit'],
+    mutationFn: async ({ employeeId, ...body }) =>
+      expectOk(await fetchWithAuth(`${HR_API}/leave/year-end/${employeeId}/forfeit`, jsonPost(body))),
+    onSettled,
+  })
+}
+
+export function useRevertLeaveForfeiture() {
+  const onSettled = useRefetch()
+  return useMutation<void, HrApiError, string>({
+    mutationKey: ['hr', 'leave-year-end', 'forfeit-revert'],
+    mutationFn: async (id) => expectOk(await fetchWithAuth(`${HR_API}/leave/forfeitures/${id}/revert`, { method: 'POST' })),
+    onSettled,
+  })
 }

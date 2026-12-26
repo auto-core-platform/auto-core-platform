@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
-import { useLeaveYearEndMutations, type LeaveYearEnd, type LeaveYearEndEmployee } from '@/api/hr-leave-year-end'
+import { useApplyLeaveCarryover, type LeaveYearEnd, type LeaveYearEndEmployee } from '@/api/hr-leave-year-end'
 import { Badge } from '@/components/ui/badge'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
@@ -58,7 +58,7 @@ export function LeaveYearEndCarryover({ data }: { data: LeaveYearEnd }) {
   const { t } = useTranslation('hr')
   const access = useAccess()
   const [edits, setEdits] = useState<Record<string, string>>({})
-  const { carryover } = useLeaveYearEndMutations()
+  const carryover = useApplyLeaveCarryover()
   const people = data.employees.filter((person) => person.status !== 'NONE' || person.restMinutes < 0)
   const items = carryoverItems(people, edits)
   const reason = items === null ? t('leave.yearEnd.invalid') : items.length === 0 ? t('leave.yearEnd.nothing') : null
