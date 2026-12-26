@@ -637,17 +637,16 @@ describe('Accounting export (e2e)', () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 100, '2026-03-10');
     await closeFinancePeriod(prisma, tenantA.tenantId, '2026-03-31');
-    const preview = await previewExport({
+    const march = {
       legalEntityId: deEntityId,
       dateFrom: '2026-03-01',
       dateTo: '2026-03-31',
-    }).expect(200);
+    };
+    const preview = await previewExport(march).expect(200);
 
     const idempotencyKey = `export-${randomUUID()}`;
     const generated = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
+      ...march,
       previewHash: preview.body.previewHash,
       profileVersion: preview.body.profileVersion,
       idempotencyKey,
@@ -655,9 +654,7 @@ describe('Accounting export (e2e)', () => {
     }).expect(201);
 
     const replay = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
+      ...march,
       previewHash: preview.body.previewHash,
       profileVersion: preview.body.profileVersion,
       idempotencyKey,
@@ -669,15 +666,9 @@ describe('Accounting export (e2e)', () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 20, '2026-03-11');
     await closeFinancePeriod(prisma, tenantA.tenantId, '2026-03-31');
-    const secondPreview = await previewExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
-    }).expect(200);
+    const secondPreview = await previewExport(march).expect(200);
     const overlap = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
+      ...march,
       previewHash: secondPreview.body.previewHash,
       profileVersion: secondPreview.body.profileVersion,
       idempotencyKey: `other-${randomUUID()}`,
@@ -689,9 +680,7 @@ describe('Accounting export (e2e)', () => {
     );
 
     const idempotencyConflict = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
+      ...march,
       previewHash: 'different-preview-hash',
       profileVersion: preview.body.profileVersion,
       idempotencyKey,
@@ -726,11 +715,7 @@ describe('Accounting export (e2e)', () => {
     await finalizeSalesInvoice(1, 15, '2026-03-12');
     await closeFinancePeriod(prisma, tenantA.tenantId, '2026-03-31');
     const accountingPreview = await previewExport(
-      {
-        legalEntityId: deEntityId,
-        dateFrom: '2026-03-01',
-        dateTo: '2026-03-31',
-      },
+      march,
       accountingToken,
     ).expect(200);
     const accountingRun = await generateExport(
