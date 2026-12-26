@@ -4205,6 +4205,12 @@
     "defaultTaskTitle": "Estimate",
     "created": "Estimate {{number}} created",
     "reused": "Estimate {{number}} created in order {{order}}",
+    "intoOrder": "Goes into open order {{order}}",
+    "opensExisting": "Opens {{number}} in order {{order}}, no new estimate",
+    "orderConflict": "Vehicle already has order {{order}}",
+    "submitIntoOrder": "Create estimate",
+    "submitOpen": "Open estimate",
+    "opened": "Estimate {{number}} in order {{order}} opened",
     "failed": "Could not create the estimate.",
     "requestedByCustomer": "Requested by customer"
   },

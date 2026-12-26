@@ -8,7 +8,9 @@ const VEHICLE = '22222222-2222-4222-8222-222222222222';
 function build(role: string | null = 'ADMIN') {
   const prisma = {
     workshopOrder: { findFirst: jest.fn(), findFirstOrThrow: jest.fn() },
-    vehicle: { findFirst: jest.fn().mockResolvedValue({ customer_id: CUSTOMER }) },
+    vehicle: {
+      findFirst: jest.fn().mockResolvedValue({ customer_id: CUSTOMER }),
+    },
   };
   const tenantContext = {
     getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
@@ -52,6 +54,7 @@ describe('WorkshopEstimateQuoteService', () => {
       versionId: 'v1',
       version: 1,
       reused: false,
+      estimateCreated: true,
       warnings: [],
     });
     expect(intake.createForEstimate).toHaveBeenCalledWith(
@@ -120,6 +123,7 @@ describe('WorkshopEstimateQuoteService', () => {
       estimateId: 'e1',
       versionId: 'v1',
       reused: true,
+      estimateCreated: true,
     });
     expect(intake.createForEstimate).not.toHaveBeenCalled();
     expect(estimates.createForOrder).toHaveBeenCalledWith('o9', dto, undefined);
@@ -149,6 +153,7 @@ describe('WorkshopEstimateQuoteService', () => {
       versionId: 'v3',
       version: 3,
       reused: true,
+      estimateCreated: false,
       warnings: [],
     });
     expect(estimates.createForOrder).not.toHaveBeenCalled();
@@ -176,6 +181,99 @@ describe('WorkshopEstimateQuoteService', () => {
       );
     },
   );
+
+  describe('target (AUT-2843)', () => {
+    const live = { id: 'o9', order_number: 'WO-9' };
+    const order = (over: object = {}) => ({
+      status: WorkshopOrderStatus.INTAKE,
+      customer_id: CUSTOMER,
+      estimates: [],
+      ...over,
+    });
+
+    it('announces a new order without a live one, scoped to tenant and site', async () => {
+      const { service, prisma } = build();
+      prisma.workshopOrder.findFirst.mockResolvedValue(null);
+
+      await expect(service.target(dto)).resolves.toEqual({
+        target: 'NEW_ORDER',
+      });
+      expect(prisma.workshopOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 't1',
+            site_id: 's1',
+            vehicle_id: VEHICLE,
+          }),
+        }),
+      );
+    });
+
+    it.each([
+      [order(), { target: 'OPEN_ORDER', orderNumber: 'WO-9' }],
+      [
+        order({ estimates: [{ estimate_number: 'KV-7' }] }),
+        {
+          target: 'EXISTING_ESTIMATE',
+          orderNumber: 'WO-9',
+          estimateNumber: 'KV-7',
+        },
+      ],
+      [
+        order({ status: WorkshopOrderStatus.SCHEDULED }),
+        { target: 'ORDER_CONFLICT', orderNumber: 'WO-9' },
+      ],
+      [
+        order({ customer_id: 'someone-else' }),
+        { target: 'ORDER_CONFLICT', orderNumber: 'WO-9' },
+      ],
+    ])('names the live order (%#)', async (found, expected) => {
+      const { service, prisma, estimates } = build();
+      prisma.workshopOrder.findFirst.mockResolvedValue(live);
+      prisma.workshopOrder.findFirstOrThrow.mockResolvedValue(found);
+
+      await expect(service.target(dto)).resolves.toEqual(expected);
+      expect(estimates.createForOrder).not.toHaveBeenCalled();
+    });
+
+    it.each(['TECH', 'MECHANIC', null])(
+      'refuses role %s (403)',
+      async (role) => {
+        const { service, prisma } = build(role);
+
+        await expect(service.target(dto)).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+        expect(prisma.workshopOrder.findFirst).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it('prefers the reusable order of the customer over a newer appointment (AUT-2843)', async () => {
+    const { service, prisma } = build();
+    prisma.workshopOrder.findFirst.mockImplementation(
+      ({ where }: { where: { customer_id?: string } }) =>
+        Promise.resolve(
+          where.customer_id
+            ? { id: 'oA', order_number: 'WO-A' }
+            : { id: 'oB', order_number: 'WO-B' },
+        ),
+    );
+    prisma.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      status: WorkshopOrderStatus.INTAKE,
+      customer_id: CUSTOMER,
+      estimates: [],
+    });
+
+    await expect(service.target(dto)).resolves.toEqual({
+      target: 'OPEN_ORDER',
+      orderNumber: 'WO-A',
+    });
+    await expect(service.create(dto)).resolves.toMatchObject({
+      orderId: 'oA',
+      reused: true,
+    });
+  });
 
   it.each(['TECH', 'MECHANIC', null])(
     'refuses role %s before any write (403)',

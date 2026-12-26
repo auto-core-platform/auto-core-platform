@@ -21,6 +21,39 @@ export class CreateWorkshopEstimateQuoteDto extends CustomerBlockOverrideDto {
   requested_by_customer?: boolean;
 }
 
+/** AUT-2843: what `POST /workshop/estimates` would do for this customer and vehicle. */
+export class WorkshopEstimateQuoteTargetQueryDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  customerId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  vehicleId!: string;
+}
+
+export const WORKSHOP_ESTIMATE_QUOTE_TARGETS = [
+  'NEW_ORDER',
+  'OPEN_ORDER',
+  'EXISTING_ESTIMATE',
+  'ORDER_CONFLICT',
+] as const;
+
+export class WorkshopEstimateQuoteTargetResponseDto {
+  @ApiProperty({
+    enum: WORKSHOP_ESTIMATE_QUOTE_TARGETS,
+    description:
+      'NEW_ORDER: a new intake order is created. OPEN_ORDER: a new estimate on the open order. EXISTING_ESTIMATE: the estimate of the open order is opened, nothing is created. ORDER_CONFLICT: the live order cannot be reused (409).',
+  })
+  target!: (typeof WORKSHOP_ESTIMATE_QUOTE_TARGETS)[number];
+
+  @ApiPropertyOptional({ description: 'Number of the live order.' })
+  orderNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Set for EXISTING_ESTIMATE.' })
+  estimateNumber?: string;
+}
+
 export class WorkshopEstimateQuoteResponseDto {
   @ApiProperty({ format: 'uuid' })
   orderId!: string;
@@ -52,6 +85,12 @@ export class WorkshopEstimateQuoteResponseDto {
       'True when the vehicle already had an open order (and estimate) that was reused.',
   })
   reused!: boolean;
+
+  @ApiProperty({
+    description:
+      'False when the open order already had an estimate, which is returned unchanged (AUT-2843).',
+  })
+  estimateCreated!: boolean;
 
   @ApiProperty({
     type: [String],

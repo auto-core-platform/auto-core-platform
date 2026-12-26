@@ -30,6 +30,7 @@ async function mockApis(page: Page, existing: { id: string; plate: string }[]) {
     estimateBodies.push(route.request().postDataJSON())
     return route.fulfill(json({ message: 'stop' }, 409))
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/quote-target'), (route) => route.fulfill(json({ target: 'NEW_ORDER' })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     vehicleBodies.push(route.request().postDataJSON())
