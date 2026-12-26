@@ -78,6 +78,7 @@ const UNDO_EXPLAINED_CODES: ReadonlySet<string> = new Set([
   'BANK_PERIOD_LOCKED',
   'BANK_UNDO_NOT_LATEST',
   'BANK_UNDO_INVOICE_CHANGED',
+  'REVERSAL_DATE_INVALID',
 ])
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
@@ -104,8 +105,14 @@ function undoSubject(tx: BankTransactionItem) {
   }
 }
 
+/** Only invoice payments of a credit get a reversal booking; removing a link and supplier debits do not. */
+function reversalPaymentDay(tx: BankTransactionItem, linked: boolean): string | undefined {
+  return tx.is_credit && !linked && tx.status === 'MATCHED' ? tx.booking_date.slice(0, 10) : undefined
+}
+
 function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | null {
   if (tx.status !== 'MATCHED' && tx.status !== 'IGNORED') return null
+  const linked = allocationsOf(tx).length > 0 && allocationsOf(tx).every((allocation) => allocation.recorded_transfer)
   return {
     transactionId: tx.id,
     expectedVersion: tx.version,
@@ -113,7 +120,8 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
     remitterName: tx.remitter_name,
     ...undoSubject(tx),
     currency: tx.currency,
-    linked: allocationsOf(tx).length > 0 && allocationsOf(tx).every((allocation) => allocation.recorded_transfer),
+    linked,
+    paymentDay: reversalPaymentDay(tx, linked),
   }
 }
 
@@ -130,6 +138,7 @@ function toAllocationUndoTarget(
     amount: allocation.amount,
     invoiceNumber: allocation.invoice_number ?? undefined,
     linked: allocation.recorded_transfer,
+    paymentDay: reversalPaymentDay(tx, Boolean(allocation.recorded_transfer)),
   }
 }
 
@@ -273,6 +282,7 @@ function useBankReconciliationUndo(
       transactionId: string
       expectedVersion: number
       allocationId?: string
+      reversalDate?: string
       status?: 'MATCHED' | 'IGNORED'
     }) => {
       if (isUndoInFlight()) return
@@ -1012,10 +1022,10 @@ function useUndoDialogActions(
   }, [selectedTx, canManage, undo])
 
   const confirmUndoDialog = useCallback(
-    (allocationId?: string) => {
+    (allocationId?: string, reversalDate?: string) => {
       const target = undo.undoDialogTarget
       if (target) {
-        void undo.executeUndo({ ...target, allocationId: allocationId ?? target.allocationId })
+        void undo.executeUndo({ ...target, allocationId: allocationId ?? target.allocationId, reversalDate })
       }
     },
     [undo],

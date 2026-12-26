@@ -592,13 +592,19 @@ export function useFileBankLegacyItem() {
   return useMutation({ mutationKey: ['bank-reconciliation', 'file-legacy'], ...options })
 }
 
-export async function postBankUndo(input: { transactionId: string; expectedVersion: number; allocationId?: string }) {
+export async function postBankUndo(input: {
+  transactionId: string
+  expectedVersion: number
+  allocationId?: string
+  reversalDate?: string
+}) {
   const response = await fetchWithAuth(`/api/bank-reconciliation/transactions/${input.transactionId}/undo`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       expectedVersion: input.expectedVersion,
       ...(input.allocationId ? { allocationId: input.allocationId } : {}),
+      ...(input.reversalDate ? { reversalDate: input.reversalDate } : {}),
     }),
   })
   if (!response.ok) {

@@ -3,6 +3,8 @@ import type { BankTransaction, Prisma } from '@prisma/client';
 export const BANK_MATCH_REASON = {
   AMOUNT_EXACT: 'AMOUNT_EXACT',
   INVOICE_NO_IN_REFERENCE: 'INVOICE_NO_IN_REFERENCE',
+  // AUT-4600: the bank of a financed vehicle sale names its contract.
+  CONTRACT_NO_IN_REFERENCE: 'CONTRACT_NO_IN_REFERENCE',
   IBAN_SEEN_BEFORE: 'IBAN_SEEN_BEFORE',
   NAME_SIMILAR: 'NAME_SIMILAR',
   // AUT-2914: debits against incoming bills.
@@ -14,7 +16,12 @@ export const BANK_MATCH_REASON = {
 export type ReasonCode =
   (typeof BANK_MATCH_REASON)[keyof typeof BANK_MATCH_REASON];
 export type MatchReason = { code: ReasonCode; value: string };
-type Candidate = { number: string; name: string; outstanding: Prisma.Decimal };
+type Candidate = {
+  number: string;
+  name: string;
+  outstanding: Prisma.Decimal;
+  contractNumber?: string | null;
+};
 type TransferEvidence = Pick<
   BankTransaction,
   'reference_text' | 'remitter_name' | 'remitter_iban_last4'
@@ -23,6 +30,7 @@ type TransferEvidence = Pick<
 const WEIGHTS: Record<ReasonCode, number> = {
   AMOUNT_EXACT: 20,
   INVOICE_NO_IN_REFERENCE: 60,
+  CONTRACT_NO_IN_REFERENCE: 60,
   IBAN_SEEN_BEFORE: 15,
   NAME_SIMILAR: 5,
   IBAN_MATCHES_VENDOR: 40,
@@ -47,7 +55,7 @@ export function normalizedName(name: string): string {
 const escapeRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
-function hasExactReference(reference: string, number: string): boolean {
+export function hasExactReference(reference: string, number: string): boolean {
   return new RegExp(
     `(?:^|[^\\p{L}\\p{N}/-])${escapeRegex(number)}(?:$|[^\\p{L}\\p{N}/-])`,
     'iu',
@@ -104,6 +112,15 @@ export function scoreBankMatch(
     reasons.push({
       code: BANK_MATCH_REASON.INVOICE_NO_IN_REFERENCE,
       value: candidate.number,
+    });
+  }
+  if (
+    candidate.contractNumber &&
+    hasExactReference(transfer.reference_text ?? '', candidate.contractNumber)
+  ) {
+    reasons.push({
+      code: BANK_MATCH_REASON.CONTRACT_NO_IN_REFERENCE,
+      value: candidate.contractNumber,
     });
   }
   if (knownIban && transfer.remitter_iban_last4) {

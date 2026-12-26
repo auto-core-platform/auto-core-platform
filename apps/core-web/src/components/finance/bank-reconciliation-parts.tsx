@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Landmark, Layers, Loader2, Undo2 } from 'lucide-react'
 import {
@@ -26,6 +26,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { guardDateSave } from '@/components/ui/date-guard'
+import { ReversalDateField } from '@/components/finance/reversal-date-field'
+import { chosenReversalDate } from '@/components/finance/reversal-date'
+import { todayInputValue } from '@/lib/date-utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -899,6 +903,8 @@ export type BankUndoDialogTarget = {
   invoiceNumber?: string
   /** A debit over several bills: undo takes back all of them (AUT-4617). */
   collective?: boolean
+  /** Statement day of an invoice payment that undo books a reversal for; asks for the reversal date (AUT-4612). */
+  paymentDay?: string
   /** Only a recorded transfer that was linked: undo removes the link and keeps the payment (AUT-2913). */
   linked?: boolean
   /** Allocations of a multi-invoice confirmation, each undoable on its own. */
@@ -989,49 +995,55 @@ function useUndoDialogCopy(target: BankUndoDialogTarget | null): UndoCopy {
   return matchedUndoCopy(t, target, remitter, amount)
 }
 
-export function UndoBankTransactionDialog({
-  target,
-  isUndoing,
-  onConfirm,
-  onOpenChange,
-}: {
+type UndoDialogProps = {
   target: BankUndoDialogTarget | null
   isUndoing: boolean
-  onConfirm: (allocationId?: string) => void
+  onConfirm: (allocationId?: string, reversalDate?: string) => void
   onOpenChange: (open: boolean) => void
-}) {
+}
+
+function UndoDialogBody({ target, isUndoing, onConfirm }: Omit<UndoDialogProps, 'onOpenChange'>) {
   const { t } = useTranslation(['finance', 'common'])
   const copy = useUndoDialogCopy(target)
+  const [date, setDate] = useState(todayInputValue)
+  const confirm = guardDateSave((allocationId?: string) => onConfirm(allocationId, chosenReversalDate(date)))
 
   return (
-    <AlertDialog open={Boolean(target)} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{copy.title}</AlertDialogTitle>
-          <AlertDialogDescription>{copy.message}</AlertDialogDescription>
-        </AlertDialogHeader>
-        {target?.allocations ? (
-          <UndoAllocationList allocations={target.allocations} disabled={isUndoing} onUndo={onConfirm} />
-        ) : null}
-        <AlertDialogFooter>
-          <AlertDialogCancel className="max-sm:min-h-11" disabled={isUndoing}>
-            {t('common:actions.cancel')}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            className="max-sm:min-h-11"
-            disabled={isUndoing}
-            onClick={(event) => {
-              event.preventDefault()
-              onConfirm()
-            }}
-          >
-            {isUndoing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            {isUndoing
-              ? t('finance:bankReconciliation.actions.undoing')
-              : copy.confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{copy.title}</AlertDialogTitle>
+        <AlertDialogDescription>{copy.message}</AlertDialogDescription>
+      </AlertDialogHeader>
+      {target?.paymentDay ? <ReversalDateField value={date} onChange={setDate} minDate={target.paymentDay} /> : null}
+      {target?.allocations ? (
+        <UndoAllocationList allocations={target.allocations} disabled={isUndoing} onUndo={confirm} />
+      ) : null}
+      <AlertDialogFooter>
+        <AlertDialogCancel className="max-sm:min-h-11" disabled={isUndoing}>
+          {t('common:actions.cancel')}
+        </AlertDialogCancel>
+        <AlertDialogAction
+          className="max-sm:min-h-11"
+          disabled={isUndoing}
+          onClick={(event) => {
+            event.preventDefault()
+            confirm()
+          }}
+        >
+          {isUndoing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {isUndoing
+            ? t('finance:bankReconciliation.actions.undoing')
+            : copy.confirmLabel}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  )
+}
+
+export function UndoBankTransactionDialog({ onOpenChange, ...body }: UndoDialogProps) {
+  return (
+    <AlertDialog open={Boolean(body.target)} onOpenChange={onOpenChange}>
+      <UndoDialogBody key={body.target?.transactionId ?? 'none'} {...body} />
     </AlertDialog>
   )
 }

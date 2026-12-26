@@ -603,6 +603,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/direct-receipt/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open orders with the same parts and an earlier receipt with the same delivery note number */
+        post: operations["DirectReceiptController_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/direct-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goods receipt without a purchase order */
+        post: operations["DirectReceiptController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -6747,6 +6781,22 @@ export interface paths {
         put: operations["VehicleSaleController_setMarginWaiver"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/financing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleSaleController_setFinancing"];
+        post?: never;
+        delete: operations["VehicleSaleController_removeFinancing"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15101,6 +15151,70 @@ export interface components {
             /** @description Minimum retention of audit entries in years */
             retentionYears: number;
         };
+        CheckDirectReceiptDto: {
+            /** Format: uuid */
+            vendorId: string;
+            deliveryNoteNumber?: string;
+            catalogItemIds: string[];
+        };
+        DirectReceiptDuplicateDto: {
+            purchaseOrderId: string;
+            orderNumber: string;
+            /** @example 2026-12-09 */
+            receivedOn: string;
+        };
+        DirectReceiptOpenLineDto: {
+            catalogItemId: string;
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            orderNumber: string;
+            openQuantity: number;
+            /** @description Workshop order the open line is already reserved for. */
+            jobOrderNumber: string | null;
+            /** @description Customer (sales) order the open line was ordered for. Its goods are set aside for that order, not for a job. */
+            salesOrderNumber: string | null;
+            /** @description Net unit cost of the order line. It applies when set; a typed cost only fills a line without one. */
+            unitCost: number | null;
+        };
+        CheckDirectReceiptResponseDto: {
+            duplicate: components["schemas"]["DirectReceiptDuplicateDto"] | null;
+            openLines: components["schemas"]["DirectReceiptOpenLineDto"][];
+        };
+        DirectReceiptLineDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            quantity: number;
+            /** @description Net unit cost. Omit when unknown: the cost is estimated until the supplier bill sets it. */
+            unitCost?: number;
+            /**
+             * Format: uuid
+             * @description Open order line of this supplier that the part belongs to. It is received there; a quantity above its open rest goes on the new order.
+             */
+            purchaseOrderItemId?: string;
+        };
+        CreateDirectReceiptDto: {
+            /** Format: uuid */
+            vendorId: string;
+            deliveryNoteNumber: string;
+            /** @example 2026-12-09 */
+            receivedOn?: string;
+            /**
+             * Format: uuid
+             * @description Workshop order the new parts are reserved for.
+             */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            warehouseRootId?: string;
+            lines: components["schemas"]["DirectReceiptLineDto"][];
+        };
+        DirectReceiptOrderDto: {
+            id: string;
+            orderNumber: string;
+        };
+        DirectReceiptResponseDto: {
+            /** @description Orders that received goods; the new one (if any) is first. */
+            orders: components["schemas"]["DirectReceiptOrderDto"][];
+        };
         PurchaseOrderItemDto: {
             /**
              * @description Catalog item ID
@@ -15234,6 +15348,8 @@ export interface components {
              * @example 12.50
              */
             unit_cost: string | null;
+            /** @description Received without a price: unit_cost is only an estimate until a posted bill sets it. */
+            cost_estimated?: boolean;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
             /** @description Counter order this line was ordered for. */
@@ -15246,6 +15362,8 @@ export interface components {
         };
         PurchaseOrderResponseDto: {
             id: string;
+            /** @description Created by a goods receipt without a purchase order. */
+            without_order?: boolean;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
             status: components["schemas"]["PurchaseOrderStatus"];
@@ -15744,6 +15862,10 @@ export interface components {
             quantityPending: number;
             /** @description Order unit cost; null while the order line has no price. */
             lastUnitCost: number | null;
+            /** @description Received without a price: lastUnitCost is only an estimate until a bill sets it. */
+            priceEstimated: boolean;
+            /** @description Delivery note numbers of the receipts of this line. */
+            deliveryNoteNumbers: string[];
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
@@ -19683,7 +19805,7 @@ export interface components {
         };
         BankMatchReasonDto: {
             /** @enum {string} */
-            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
+            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "CONTRACT_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
             value: string;
         };
         BankSuggestionDto: {
@@ -19927,6 +20049,12 @@ export interface components {
              * @description Reverse this allocation. Without an ID, reverse the latest confirmation or restore an ignored transaction.
              */
             allocationId?: string;
+            /**
+             * Format: date
+             * @description AUT-4612: booking day of the reversal of an invoice payment, today if omitted. Not before the payment, not in the future, not in a locked period.
+             * @example 2026-12-14
+             */
+            reversalDate?: string;
         };
         IgnoreBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -24203,6 +24331,35 @@ export interface components {
         };
         SetVehicleSaleMarginWaiverDto: {
             waived: boolean;
+        };
+        /** @enum {string} */
+        VehicleSaleFinancingKind: "LOAN" | "LEASING";
+        /** @enum {string} */
+        VehicleSaleFinancingState: "REQUESTED" | "APPROVED" | "REFUSED" | "PAPERS_SENT" | "PAID_OUT";
+        UpsertVehicleSaleFinancingDto: {
+            kind: components["schemas"]["VehicleSaleFinancingKind"];
+            state: components["schemas"]["VehicleSaleFinancingState"];
+            /** @description Loan: the bank. */
+            bank_name?: string | null;
+            /** @description Loan: amount the bank pays. */
+            financed_amount?: number | null;
+            /**
+             * Format: uuid
+             * @description Leasing: the company that buys and gets the invoice.
+             */
+            leasing_company_id?: string;
+            /**
+             * Format: uuid
+             * @description Leasing: who drives the car.
+             */
+            driver_customer_id?: string;
+            contract_number?: string | null;
+            /** Format: date */
+            approval_valid_until?: string | null;
+            /** Format: date */
+            contract_ends_on?: string | null;
+            /** Format: date */
+            planned_handover_on?: string | null;
         };
         ConfirmedTradeInDto: {
             /** @description VIN of the confirmed trade-in vehicle. */
@@ -31342,6 +31499,18 @@ export interface components {
             amount: string;
             /** @description Short reference. No personal data. */
             reference: string;
+            /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
+            fromFinancer?: boolean;
+        };
+        ReverseRecordedTransferDto: {
+            /** @description Trimmed, not empty. */
+            reason: string;
+            /**
+             * Format: date
+             * @description Booking day of the reversal, today if omitted. Not before the transfer, not in the future, not in a locked period.
+             * @example 2026-12-14
+             */
+            reversalDate?: string;
         };
         ReverseTransferPaymentDto: {
             /** @description Trimmed, not empty. */
@@ -31362,6 +31531,8 @@ export interface components {
             amount: string;
             /** @description Short reference. No personal data. */
             reference: string;
+            /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
+            fromFinancer?: boolean;
         };
         RecordCreditOffsetDto: {
             /** Format: uuid */
@@ -34251,6 +34422,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditIntegrityResponseDto"];
+                };
+            };
+        };
+    };
+    DirectReceiptController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckDirectReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDirectReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    DirectReceiptController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. The same key with the same body books once. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDirectReceiptDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectReceiptResponseDto"];
                 };
             };
         };
@@ -45582,6 +45802,48 @@ export interface operations {
             };
         };
     };
+    VehicleSaleController_setFinancing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertVehicleSaleFinancingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_removeFinancing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehicleSaleController_finalize: {
         parameters: {
             query?: never;
@@ -56356,7 +56618,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
+                "application/json": components["schemas"]["ReverseRecordedTransferDto"];
             };
         };
         responses: {

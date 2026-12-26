@@ -100,9 +100,15 @@ describe('write-off export (AUT-2915)', () => {
     ]);
   });
 
-  it('adds a counter booking once an exported write-off was undone', async () => {
+  it.each([
+    ['exported before the undo', day(-5)],
+    ['not exported before the undo (AUT-4612)', null],
+  ])('books entry and counter entry of a write-off %s', async (_case, at) => {
     const found = await entries(
-      writeOff({ reversed_on: day(-1), exported_at: day(-5) }),
+      writeOff({ reversed_on: day(-1), exported_at: at }),
+    );
+    expect(found.map(({ date }) => date)).toEqual(
+      [day(-10), day(-1)].map((value) => value.toISOString().slice(0, 10)),
     );
     expect(found.map(({ id }) => id)).toEqual(['wo-1', 'wo-1:reversal']);
     expect(buildWriteOffRows(found[1], rules)[0]).toMatchObject({
@@ -111,8 +117,8 @@ describe('write-off export (AUT-2915)', () => {
     });
   });
 
-  it('leaves out a write-off undone before any export', async () => {
-    expect(await entries(writeOff({ reversed_on: day(-1) }))).toEqual([]);
+  it('leaves out a write-off booked and undone on the same day before any export', async () => {
+    expect(await entries(writeOff({ reversed_on: day(-10) }))).toEqual([]);
   });
 
   it('books the margin VAT of a margin-scheme rest to the margin VAT account', async () => {

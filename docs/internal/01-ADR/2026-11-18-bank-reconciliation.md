@@ -125,7 +125,7 @@ An open debit can leave Offen without booking a bill payment: `ignore` accepts a
 - **VAT.** Split over the still invoiced gross per rate, rounding rest on the largest amount. Margin scheme: the VAT contained in the rest, never above the margin VAT that price reductions (AUT-2947) have not already taken back; a later price reduction counts the write-off the same way. Invoices without frozen VAT facts cannot be written off.
 - **Printed receipt.** For a margin-scheme invoice it shows the gross amount and the country's margin-scheme note only: no net, no VAT and no input VAT sentence, so the dealer's margin is not disclosed.
 - **Balance.** A standing write-off counts as settled for the open amount. It is never money to refund.
-- **Undo and export.** Undo of the allocation reverses the write-off. The accounting export books it like a credit; one that was already exported gets a counter booking on the day of the undo. A full credit note is refused while a write-off stands.
+- **Undo and export.** Undo of the allocation reverses the write-off. The accounting export books it like a credit on its booking day; an undone one also gets a counter booking on the day of the undo, exported before the undo or not (AUT-4612). Booked and undone on the same day and never exported, both are left out. A full credit note is refused while a write-off stands.
 - **Not part of it.** The revenue report does not yet subtract write-offs.
 
 ## Amendment (2026-12-23) — Statement balances

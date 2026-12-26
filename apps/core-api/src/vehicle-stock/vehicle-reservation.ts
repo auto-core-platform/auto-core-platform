@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import { AUDIT_OMITTED_MARKER } from '../audit/audit-field-policy.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 
 /** Virtual `stock_status` filter value: reserved vehicles whose validity day has passed. */
 export const RESERVATION_EXPIRED_FILTER = 'RESERVATION_EXPIRED';
@@ -57,13 +58,15 @@ export function saleReservationDeposit(sale: {
   status: VehicleSaleStatus;
   customer_id: string;
   reservation_deposit_snapshot: Prisma.Decimal | null;
+  /** AUT-4600: on a leasing sale the driver reserved the car, not the company. */
+  financing?: { driver_customer_id: string | null } | null;
   vehicle: {
     reserved_for_customer_id: string | null;
     reservation_deposit: Prisma.Decimal | null;
   };
 }): Prisma.Decimal | null {
   const reserved =
-    sale.vehicle.reserved_for_customer_id === sale.customer_id
+    sale.vehicle.reserved_for_customer_id === privatePartyId(sale)
       ? sale.vehicle.reservation_deposit
       : null;
   const amount =
