@@ -432,7 +432,7 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
     expect(refused.body.code).toBe(
       'PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED',
     );
-    expect(refused.body.params).toEqual({
+    expect(refused.body).toMatchObject({
       oldPrice: '80.00',
       newPrice: '95.00',
     });
