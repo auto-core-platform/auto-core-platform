@@ -345,6 +345,7 @@
     "DOWN_PAYMENT_UNPAID": "Cancel the down payment invoice {{number}} first: it is not fully paid by this customer.",
     "DRY_RUN_FLAG_INVALID": "Dry run flag invalid.",
     "DRY_RUN_NOT_SUPPORTED": "Dry run not supported.",
+    "DUNNING_BANK_DETAILS_MISSING": "Add the legal entity's bank details (IBAN) before approving dunning notices.",
     "DUNNING_BLOCK_REASON_REQUIRED": "A dunning block requires a reason.",
     "DUNNING_NOTICE_ALREADY_SENT": "This dunning notice is already marked as sent.",
     "DUNNING_NOTICE_CANCELLED": "This dunning notice is cancelled.",

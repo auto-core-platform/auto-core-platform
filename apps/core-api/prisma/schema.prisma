@@ -2194,6 +2194,12 @@ model DunningNotice {
   cancel_reason       String?                 @db.VarChar(500)
   cancelled_by_user_id String?
   approved_by_user_id String?
+  /// AUT-1084: immutable PDF archive, written once by the first generation (DB trigger).
+  pdf_archive_bucket     String?
+  pdf_archive_key        String?
+  pdf_archive_generation String?
+  pdf_archive_sha256     String?                 @db.VarChar(64)
+  pdf_generated_at       DateTime?
   positions           DunningNoticePosition[]
   createdAt           DateTime                @default(now())
 

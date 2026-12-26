@@ -79,6 +79,7 @@ describe('DocumentBrandingUploadRecoveryService', () => {
         invoiceBrandAssetReference: {
           findFirst: jest.fn().mockResolvedValue(null),
         },
+        dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
         documentBrandExtraction: {
           findFirst: jest.fn().mockResolvedValue(null),
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -128,6 +129,7 @@ describe('DocumentBrandingUploadRecoveryService', () => {
         },
         documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
         invoiceBrandAssetReference: { findFirst: jest.fn().mockResolvedValue(null) },
+        dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
         documentBrandExtraction: {
           findFirst: jest.fn().mockResolvedValue(null),
           updateMany: extractionUpdateMany,
@@ -207,6 +209,7 @@ describe('DocumentBrandingUploadRecoveryService', () => {
           invoiceBrandAssetReference: {
             findFirst: jest.fn().mockResolvedValue({ id: 'reference-1' }),
           },
+          dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
           documentBrandExtraction: {
             findFirst: jest.fn().mockResolvedValue(null),
             updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -285,6 +288,7 @@ describe('DocumentBrandingUploadRecoveryService', () => {
             return invoiceReferenceFindFirst(...args);
           }),
         },
+        dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
         documentBrandExtraction: {
           findFirst: jest.fn().mockResolvedValue(null),
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),

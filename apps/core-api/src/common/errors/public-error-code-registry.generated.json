@@ -1443,6 +1443,10 @@
       "public": true,
       "params": []
     },
+    "DUNNING_BANK_DETAILS_MISSING": {
+      "public": true,
+      "params": []
+    },
     "DUNNING_BLOCK_REASON_REQUIRED": {
       "public": true,
       "params": []
