@@ -9,6 +9,7 @@ const item = (change: Partial<UnbilledReceiptItem>): UnbilledReceiptItem => ({
   purchaseOrderItemId: 'poi-1',
   purchaseOrderId: 'po-1',
   purchaseOrderNumber: 'PO-1',
+  siteName: null,
   catalogItemId: 'cat-1',
   catalogItemName: 'Hose',
   quantityReceived: 1,

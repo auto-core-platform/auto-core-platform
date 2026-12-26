@@ -140,6 +140,9 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty({ type: String, required: false, example: 'RE-D-1042' })
   draft_number?: string;
 
+  @ApiPropertyOptional({ description: 'Only on the detail read.' })
+  has_e_invoice?: boolean;
+
   @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
   status!: InvoiceStatus;
 

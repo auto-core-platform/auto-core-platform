@@ -26,6 +26,8 @@ export interface BillLine {
 export interface ReceiptSummary {
   id: string
   number: string
+  /** Site of the order; null for orders without a site. */
+  siteName: string | null
   lineCount: number
   pendingQuantity: number
   pendingAmount: number

@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ReceiptText } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { formatCurrency } from '@/lib/utils'
@@ -114,6 +115,11 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
                       {describeReceipt(receipt, inBill)}
                     </span>
                     <ReceiptMarks receipt={receipt} />
+                    {receipt.siteName ? (
+                      <span className="text-xs text-muted-foreground">{receipt.siteName}</span>
+                    ) : (
+                      <Badge variant="outline" className="w-fit">{t('purchaseBills.form.receiptNoSite')}</Badge>
+                    )}
                   </div>
                 </div>
                 <div className="text-sm font-medium">{formatCurrency(inBill ? inBill.amount : receipt.pendingAmount)}</div>

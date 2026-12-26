@@ -191,6 +191,15 @@
     "de": "Die Menge darf höchstens 3 Nachkommastellen haben.",
     "public": true
   },
+  "PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY": {
+    "en": "These lines belong to another company: {{lines}}",
+    "de": "Diese Positionen gehören zu einer anderen Firma: {{lines}}",
+    "public": true,
+    "params": [
+      "lines"
+    ],
+    "note": "AUT-4592: bill lines whose purchase order belongs to another legal entity (save, post, company change)."
+  },
   "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
     "en": "The VAT rate must be one of {{rates}} percent.",
     "de": "Der Steuersatz muss einer von {{rates}} Prozent sein.",

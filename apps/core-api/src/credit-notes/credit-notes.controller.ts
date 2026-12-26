@@ -51,6 +51,7 @@ import {
   VoidCreditNoteDto,
 } from './dto/credit-note.dto.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
+import { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
 
 interface CreditNotePdfPayload {
   filename: string;
@@ -97,6 +98,7 @@ export class CreditNotesController {
     private readonly creditNotesService: CreditNotesService,
     private readonly creditNotePdfService: CreditNotePdfService,
     private readonly creditNoteList: CreditNoteListService,
+    private readonly eInvoiceArchive: EInvoiceArchiveReader,
   ) {}
 
   @Get('capped-count')
@@ -170,7 +172,10 @@ export class CreditNotesController {
     },
   })
   async getPdf(@Param('id', ResourceIdPipe) id: string) {
-    const pdf = await this.creditNotePdfService.getPdf(id);
+    // AUT-4300: the legal PDF of a structured document is its verified archive generation.
+    const pdf =
+      (await this.eInvoiceArchive.legalPdf({ creditNoteId: id })) ??
+      (await this.creditNotePdfService.getPdf(id));
     return toPdfStreamableFile(pdf);
   }
 

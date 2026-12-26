@@ -11,6 +11,8 @@ export type LineFormValues = {
   /** The value of a number field: a plain number string, "" or unclear. */
   price: string
   targetId: string
+  /** The article picked from the parts store; only an accessory takes it. */
+  catalogItemId?: string
 }
 
 /** Select value for the car of a sale without stored lines: it has no id, and a select item needs one. */
@@ -44,6 +46,7 @@ export function toLineChange(values: LineFormValues, line: VehicleSaleLine | nul
     data: {
       ...data,
       line_type: values.type as Exclude<VehicleSaleLineType, 'VEHICLE'>,
+      ...(values.type === 'ACCESSORY' && values.catalogItemId ? { catalog_item_id: values.catalogItemId } : {}),
       ...(discount ? { discount_target_line_id: values.targetId === UNSTORED_CAR_TARGET ? undefined : values.targetId || undefined } : {}),
     },
   }

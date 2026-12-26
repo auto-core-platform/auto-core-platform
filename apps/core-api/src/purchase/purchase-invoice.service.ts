@@ -44,6 +44,11 @@ import {
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import {
+  assertLinesOfBillCompany,
+  assertStoredLinesOfBillCompany,
+  COMPANY_LINE_SELECT,
+} from './purchase-invoice-company.js';
 
 import { findSimilarVendorInvoice } from './purchase-invoice-similar.js';
 import {
@@ -106,20 +111,69 @@ export class PurchaseInvoiceService {
     return this.resolveTaxPolicy(tenantId);
   }
 
-  async getUnbilledReceipts(vendorId: string, invoiceId?: string) {
+  /**
+   * AUT-4592: company whose receipts are offered. A saved bill has its own; a new bill passes the chosen
+   * one, else the company of the given order, else the one a new bill would get. Null = no company known.
+   */
+  private async receiptCompanyId(
+    tenantId: string,
+    scope: {
+      invoiceId?: string;
+      legalEntityId?: string;
+      purchaseOrderId?: string;
+    },
+  ): Promise<string | null> {
+    if (scope.invoiceId) {
+      const bill = await this.prisma.purchaseInvoice.findFirst({
+        where: { id: scope.invoiceId, tenant_id: tenantId },
+        select: { legal_entity_id: true },
+      });
+      return bill?.legal_entity_id ?? null;
+    }
+    if (scope.legalEntityId) return scope.legalEntityId;
+    if (scope.purchaseOrderId) {
+      const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+      const order = await this.prisma.purchaseOrder.findFirst({
+        where: {
+          id: scope.purchaseOrderId,
+          tenant_id: tenantId,
+          site_id: { in: authorizedSiteIds },
+        },
+        select: { site: { select: { legal_entity_id: true } } },
+      });
+      if (order?.site) return order.site.legal_entity_id;
+    }
+    return this.resolveLegalEntityId(tenantId);
+  }
+
+  async getUnbilledReceipts(
+    vendorId: string,
+    invoiceId?: string,
+    legalEntityId?: string,
+    purchaseOrderId?: string,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
+    const companyId = await this.receiptCompanyId(tenantId, {
+      invoiceId,
+      legalEntityId,
+      purchaseOrderId,
+    });
     const poItems = await this.prisma.purchaseOrderItem.findMany({
       where: {
         tenant_id: tenantId,
         purchase_order: {
           vendor_id: vendorId,
+          // Orders without a site have no company: they stay visible (marked in the form).
+          ...(companyId && {
+            OR: [{ site_id: null }, { site: { legal_entity_id: companyId } }],
+          }),
         },
         quantity_received: {
           gt: 0,
         },
       },
       include: {
-        purchase_order: true,
+        purchase_order: { include: { site: { select: { name: true } } } },
         catalog_item: true,
         receipt_lines: {
           where: { tenant_id: tenantId, receipt: { reversed_at: null } },
@@ -148,6 +202,7 @@ export class PurchaseInvoiceService {
         purchaseOrderItemId: item.id,
         purchaseOrderId: item.purchase_order_id,
         purchaseOrderNumber: item.purchase_order.order_number,
+        siteName: item.purchase_order.site?.name ?? null,
         catalogItemId: item.catalog_item_id,
         catalogItemName: item.catalog_item.name,
         quantityReceived: Number(item.quantity_received),
@@ -227,6 +282,7 @@ export class PurchaseInvoiceService {
     tenantId: string,
     vendorId: string,
     poItemTotals: Map<string, number>,
+    billCompanyId: string | null,
   ) {
     if (poItemTotals.size === 0) return;
 
@@ -234,10 +290,13 @@ export class PurchaseInvoiceService {
     const poItems = await tx.purchaseOrderItem.findMany({
       where: { tenant_id: tenantId, id: { in: poItemIds } },
       include: {
-        catalog_item: { select: { sku: true } },
+        catalog_item: {
+          select: { sku: true, ...COMPANY_LINE_SELECT.catalog_item.select },
+        },
         purchase_order: {
           select: {
             vendor_id: true,
+            ...COMPANY_LINE_SELECT.purchase_order.select,
           },
         },
       },
@@ -248,6 +307,7 @@ export class PurchaseInvoiceService {
     );
 
     validatePoItemsAvailability(poItemsById, poItemTotals, vendorId);
+    assertLinesOfBillCompany(poItems, billCompanyId);
   }
 
   private async adjustPoItemInvoicedQuantities(
@@ -383,6 +443,7 @@ export class PurchaseInvoiceService {
         tenantId,
         data.vendorId,
         poItemTotals,
+        legalEntityId,
       );
 
       const { linesData, totalAmount } = calculateLineAmounts(
@@ -505,6 +566,7 @@ export class PurchaseInvoiceService {
         tenantId,
         data.vendorId,
         poItemTotals,
+        requestedLegalEntityId ?? existingInvoice.legal_entity_id,
       );
 
       // 3. Clear existing lines
@@ -621,6 +683,11 @@ export class PurchaseInvoiceService {
       invoice.legal_entity?.country_iso ??
         (await this.activeSiteCountry(tenantId)),
     );
+    // AUT-4592: only a draft is checked. A posted mixed bill keeps its lines, and without a company it
+    // blocks the accounting export of every company until it gets one.
+    if (invoice.status === PurchaseInvoiceStatus.DRAFT) {
+      await assertStoredLinesOfBillCompany(this.prisma, tenantId, id, entityId);
+    }
     await this.prisma.purchaseInvoice.updateMany({
       where: { id, tenant_id: tenantId },
       data: { legal_entity_id: entityId },

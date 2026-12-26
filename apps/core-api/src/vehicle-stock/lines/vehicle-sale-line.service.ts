@@ -1,24 +1,14 @@
 import {
-  ConflictException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  VehicleSaleLineType,
-  VehicleSaleStatus,
-  type VehicleSaleLine,
-} from '@prisma/client';
+import { Prisma, VehicleSaleLineType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AtpService } from '../../inventory/atp.service.js';
+import { LedgerService } from '../../inventory/ledger.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
-import {
-  assertPersistedSiteId,
-  lockSitesAndAssertActive,
-} from '../../site/document-retarget.helpers.js';
-import { SALE_STATE_CHANGED_MESSAGE } from '../vehicle-sale.guards.js';
-import { isStandardSale } from '../vehicle-sale-tax.js';
 import { loadSiteVatRate } from '../vehicle-sale-vat.js';
 import { assertValidTradeInAllowance } from '../vehicle-trade-in.js';
 import { VehicleSaleService } from '../vehicle-sale.service.js';
@@ -27,7 +17,15 @@ import type {
   PatchVehicleSaleLineDto,
 } from '../dto/vehicle-sale-line.dto.js';
 import { linesStandardOnly } from './vehicle-sale-line.guards.js';
-import { findSaleLines, writeVehicleLine } from './vehicle-sale-line.store.js';
+import { findSaleLines } from './vehicle-sale-line.store.js';
+import { lockSaleDraft, type LockedDraft } from './vehicle-sale-draft-lock.js';
+import {
+  internalOrderDecisionRequired,
+  internalOrderOf,
+  lineInInternalOrder,
+  removeFromInternalOrder,
+  type InternalOrderResolution,
+} from './vehicle-sale-internal-order.js';
 import {
   VEHICLE_SALE_LINE_INVALID,
   assertDiscountsFit,
@@ -37,16 +35,6 @@ import {
 } from './vehicle-sale-line.rules.js';
 
 export const VEHICLE_SALE_LINE_NOT_FOUND = 'VEHICLE_SALE_LINE_NOT_FOUND';
-
-type LockedDraft = {
-  tx: Prisma.TransactionClient;
-  tenantId: string;
-  saleId: string;
-  siteId: string;
-  standard: boolean;
-  tradeInPurchaseId: string | null;
-  lines: VehicleSaleLine[];
-};
 
 function invalidLine(message: string): UnprocessableEntityException {
   return new UnprocessableEntityException({
@@ -61,7 +49,7 @@ function requiredText(description: string): string {
   return text;
 }
 
-function findLine(draft: LockedDraft, lineId: string): VehicleSaleLine {
+function findLine(draft: LockedDraft, lineId: string) {
   const line = draft.lines.find((row) => row.id === lineId);
   if (!line) {
     throw new NotFoundException({
@@ -85,6 +73,33 @@ function discountTarget(
       );
   if (!target) throw invalidLine('The discount has no position.');
   return target.id;
+}
+
+/** Only an accessory can be an article of the parts store. */
+async function catalogItemOfLine(
+  draft: LockedDraft,
+  dto: CreateVehicleSaleLineDto,
+): Promise<string | null> {
+  if (!dto.catalog_item_id) return null;
+  if (dto.line_type !== VehicleSaleLineType.ACCESSORY) {
+    throw invalidLine('Only an accessory can be an article.');
+  }
+  const found = await draft.tx.catalogItem.count({
+    where: { id: dto.catalog_item_id, tenant_id: draft.tenantId },
+  });
+  if (found === 0) throw invalidLine('The article was not found.');
+  return dto.catalog_item_id;
+}
+
+/** The internal order does not follow a changed quantity, so it stays as long as the line is on one. */
+function assertQuantityFree(
+  line: LockedDraft['lines'][number],
+  quantity: number | undefined,
+) {
+  if (quantity === undefined || line.quantity.equals(quantity)) return;
+  if (internalOrderOf(line.workshop_task_line_item)) {
+    throw lineInInternalOrder();
+  }
 }
 
 function lineAmounts(
@@ -114,17 +129,23 @@ export class VehicleSaleLineService {
   private readonly tenantContext: TenantContextService;
   private readonly siteContext: SiteContextService;
   private readonly sales: VehicleSaleService;
+  private readonly atp: AtpService;
+  private readonly ledger: LedgerService;
 
   constructor(
     prisma: PrismaService,
     tenantContext: TenantContextService,
     siteContext: SiteContextService,
     sales: VehicleSaleService,
+    atp: AtpService,
+    ledger: LedgerService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
     this.siteContext = siteContext;
     this.sales = sales;
+    this.atp = atp;
+    this.ledger = ledger;
   }
 
   add(saleId: string, dto: CreateVehicleSaleLineDto) {
@@ -146,6 +167,7 @@ export class VehicleSaleLineService {
           ),
           tax_rate: await loadSiteVatRate(tx, tenantId, siteId),
           discount_target_line_id: discountTarget(draft, dto),
+          catalog_item_id: await catalogItemOfLine(draft, dto),
         },
       });
     });
@@ -157,6 +179,7 @@ export class VehicleSaleLineService {
       const isVehicle = line.line_type === VehicleSaleLineType.VEHICLE;
       // The car's price stays editable on a margin sale; every other position needs standard VAT.
       if (!isVehicle && !draft.standard) throw linesStandardOnly();
+      assertQuantityFree(line, dto.quantity);
       await draft.tx.vehicleSaleLine.updateMany({
         where: { id: line.id, tenant_id: draft.tenantId },
         data: {
@@ -175,12 +198,17 @@ export class VehicleSaleLineService {
   }
 
   /** Removing a position takes its discount with it. */
-  remove(saleId: string, lineId: string) {
+  remove(
+    saleId: string,
+    lineId: string,
+    internalOrder?: InternalOrderResolution,
+  ) {
     return this.change(saleId, async (draft) => {
       const line = findLine(draft, lineId);
       if (line.line_type === VehicleSaleLineType.VEHICLE) {
         throw invalidLine('The vehicle cannot be removed.');
       }
+      await this.letGoOfInternalOrder(draft, line, internalOrder);
       await draft.tx.vehicleSaleLine.deleteMany({
         where: {
           tenant_id: draft.tenantId,
@@ -191,6 +219,22 @@ export class VehicleSaleLineService {
     });
   }
 
+  /** A line on an open internal order is only removed once the user says what happens there. */
+  private async letGoOfInternalOrder(
+    draft: LockedDraft,
+    line: LockedDraft['lines'][number],
+    resolution: InternalOrderResolution | undefined,
+  ) {
+    if (!internalOrderOf(line.workshop_task_line_item)?.open) return;
+    if (!resolution) throw internalOrderDecisionRequired();
+    if (resolution === 'keep') return;
+    const { tx, tenantId, siteId } = draft;
+    await removeFromInternalOrder(
+      { tx, tenantId, siteId, atp: this.atp, ledger: this.ledger },
+      [line.workshop_task_line_item],
+    );
+  }
+
   private async change(
     saleId: string,
     apply: (draft: LockedDraft) => Promise<void>,
@@ -198,65 +242,11 @@ export class VehicleSaleLineService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
     await this.prisma.$transaction(async (tx) => {
-      const draft = await this.lockDraft(tx, tenantId, siteIds, saleId);
+      const draft = await lockSaleDraft(tx, tenantId, siteIds, saleId);
       await apply(draft);
       await this.writeTotals(draft);
     });
     return this.sales.findOne(saleId);
-  }
-
-  private async lockDraft(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    siteIds: string[],
-    saleId: string,
-  ): Promise<LockedDraft> {
-    const where = {
-      id: saleId,
-      tenant_id: tenantId,
-      site_id: { in: siteIds },
-      vehicle: { is: { tenant_id: tenantId, site_id: { in: siteIds } } },
-    };
-    const found = await tx.vehicleSale.findFirst({ where });
-    if (!found) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
-    }
-    const siteId = assertPersistedSiteId(
-      found.site_id,
-      'Vehicle sale site ownership is required',
-    );
-    // Same order as finalize and the trade-in: site first, then the sale row.
-    await lockSitesAndAssertActive(tx, tenantId, [siteId]);
-    const locked = await tx.vehicleSale.updateMany({
-      where: {
-        id: saleId,
-        tenant_id: tenantId,
-        site_id: siteId,
-        status: VehicleSaleStatus.DRAFT,
-      },
-      data: { status: VehicleSaleStatus.DRAFT },
-    });
-    if (locked.count === 0) {
-      throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
-    }
-    const sale = await tx.vehicleSale.findFirstOrThrow({
-      where: { id: saleId, tenant_id: tenantId },
-      include: { vehicle: true },
-    });
-    let lines = await findSaleLines(tx, tenantId, saleId);
-    if (lines.length === 0) {
-      await writeVehicleLine(tx, { tenantId, saleId, siteId }, sale.sale_price);
-      lines = await findSaleLines(tx, tenantId, saleId);
-    }
-    return {
-      tx,
-      tenantId,
-      saleId,
-      siteId,
-      standard: isStandardSale(sale.vehicle, sale.margin_waived),
-      tradeInPurchaseId: sale.trade_in_purchase_id,
-      lines,
-    };
   }
 
   private async writeTotals(draft: LockedDraft): Promise<void> {

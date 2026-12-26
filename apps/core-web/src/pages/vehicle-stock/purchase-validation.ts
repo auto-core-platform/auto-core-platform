@@ -49,8 +49,8 @@ export function toPurchaseIdentity(form: PurchaseIdentityForm) {
 }
 
 /** A price or mileage field holds unclear text (see NumberField); such a form is not saved or received. */
-export function hasInvalidPurchaseNumber(form: { purchase_price: string; mileage?: string }): boolean {
-  return [form.purchase_price, form.mileage].includes(INVALID_NUMBER)
+export function hasInvalidPurchaseNumber(form: { purchase_price: string; mileage?: string; contained_nova_amount?: string }): boolean {
+  return [form.purchase_price, form.mileage, form.contained_nova_amount].includes(INVALID_NUMBER)
 }
 
 export type PurchaseRequiredField = 'seller' | 'vin' | 'make' | 'model' | 'year' | 'purchasePrice'

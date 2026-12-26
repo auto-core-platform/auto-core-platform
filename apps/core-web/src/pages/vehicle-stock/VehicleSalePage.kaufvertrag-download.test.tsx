@@ -1,3 +1,4 @@
+vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
@@ -30,6 +31,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
   fetchWithAuth: vi.fn(),
 }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
+vi.mock('@/api/vehicle-nova-status', () => ({ useVehicleNovaStatus: () => ({ data: undefined }) }))
 vi.mock('@/api/nova', () => ({
   useNovaCalculate: () => ({ mutate: vi.fn(), reset: vi.fn(), data: undefined, error: null, isPending: false }),
 }))

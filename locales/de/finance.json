@@ -224,7 +224,10 @@
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Steuerschlüssel IG/§ 13b fehlt",
       "VEHICLE_WORK_ACCOUNT_MISSING": "Gegenkonto Werkstattarbeit fehlt",
       "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Gegenkonto Fremdkosten fehlt",
-      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Wareneinsatzkonto fehlt"
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Wareneinsatzkonto fehlt",
+      "CUSTOMER_PAYMENT_SOURCE_MISSING": "Herkunft der Bankzahlungen fehlt",
+      "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bankkonto fehlt",
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Verrechnungskonto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
@@ -237,7 +240,10 @@
       "VEHICLE_PURCHASE": "Fahrzeugankauf",
       "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
       "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
-      "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug"
+      "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug",
+      "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
+      "CUSTOMER_REFUND": "Guthabenauszahlung",
+      "CUSTOMER_OFFSET": "Guthabenverrechnung"
     },
     "missingAccount": {
       "action": "Konto nachtragen",
@@ -284,7 +290,10 @@
       "PURCHASE_EXPORT_TAX_KEY_MISSING": "Im Exportprofil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für den Satz ausfüllen.",
       "VEHICLE_WORK_ACCOUNT_MISSING": "Im Exportprofil das Gegenkonto für eigene Werkstattarbeit setzen.",
       "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": "Im Exportprofil das Gegenkonto für Fremdkosten setzen.",
-      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Im Exportprofil das Wareneinsatzkonto für Fahrzeuge setzen."
+      "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Im Exportprofil das Wareneinsatzkonto für Fahrzeuge setzen.",
+      "CUSTOMER_PAYMENT_SOURCE_MISSING": "Im Exportprofil wählen, woher die Bankzahlungen kommen.",
+      "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Im Exportprofil das Bank- oder Geldtransitkonto setzen.",
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Im Exportprofil das Verrechnungskonto setzen."
     },
     "profileGaps": {
       "editProfile": "Profil bearbeiten",
@@ -620,7 +629,9 @@
     "fiscalOff": "Zahlung über Bankabgleich",
     "blocked": {
       "ACP_COUNTRY": "ACP-Kasse gibt es nur für Österreich.",
-      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen."
+      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen.",
+      "ACP_REGISTER_NOT_READY": "Keine Zahlung: Der Startbeleg der Kasse ist nicht bestätigt.",
+      "ACP_TEST_REGISTER": "Keine Zahlung: Testkasse in einem produktiven Betrieb."
     },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
@@ -1095,6 +1106,8 @@
       "checkingReceipts": "Gelieferte Ware wird geprüft…",
       "filterReceipts": "Nach Bestell-Nr. filtern",
       "receiptOrder": "Bestellung {{number}}",
+      "receiptNoSite": "Ohne Standort",
+      "otherCompanyLines": "Passt nicht zur Firma: {{lines}}",
       "receiptInBill_one": "{{count}} Position · in dieser Rechnung: {{qty}}",
       "receiptInBill_other": "{{count}} Positionen · in dieser Rechnung: {{qty}}",
       "receiptInBillMixed_one": "{{count}} Position · in dieser Rechnung",

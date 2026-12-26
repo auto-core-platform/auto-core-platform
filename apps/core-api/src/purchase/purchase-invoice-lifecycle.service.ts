@@ -16,6 +16,7 @@ import {
   normalizeVendorInvoiceNumber,
   sumLineTotals,
 } from './purchase-invoice.helpers.js';
+import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
 import { resolveLegalEntityId } from '../finance/legal-entity-finance-settings.helpers.js';
@@ -182,6 +183,12 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Cannot post an invoice without lines');
       }
       assertPurchaseInvoiceTotalPositive(invoice.total_amount);
+      await assertStoredLinesOfBillCompany(
+        tx,
+        tenantId,
+        id,
+        invoice.legal_entity_id,
+      );
 
       // 3. Atomic update with status check; internal number is allocated in the same transaction
       const invoiceNumber =

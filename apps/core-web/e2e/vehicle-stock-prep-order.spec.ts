@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
 import { createMockListResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -28,6 +29,7 @@ async function mockApi(page: Page, orders: (route: Route) => Promise<void>, stoc
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) => json(route, { data: [], open_count: 0 }))
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, { ...stockVehicle, stock_status: stockStatus }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), orders)
 }

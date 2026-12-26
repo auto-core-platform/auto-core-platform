@@ -40,6 +40,7 @@ const {
 
 const buyerRecord = vi.hoisted(() => ({ value: undefined as { block_level: string; block_reason: string | null } | undefined }))
 
+vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),
@@ -53,6 +54,10 @@ vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: list
 vi.mock('@/api/vehicle-notices', () => ({
   useVehicleNotices: vi.fn(() => ({ data: { data: [], open_count: 0 } })),
   useAddNoticeTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+const novaState = vi.hoisted(() => ({ value: undefined as { status: string } | undefined }))
+vi.mock('@/api/vehicle-nova-status', () => ({
+  useVehicleNovaStatus: (_id: string, enabled: boolean) => ({ data: enabled ? novaState.value : undefined }),
 }))
 vi.mock('@/api/nova', () => ({
   useNovaCalculate: () => ({ mutate: calculateNova, reset: resetNova, data: undefined, error: null, isPending: false }),
@@ -1453,6 +1458,25 @@ describe('VehicleSalePage new and demo vehicles', () => {
       deVehicleStock.tax.margin,
     )
   })
+
+  it('WHEN a used car has an unknown NoVA status THEN the sale shows a hint and no block', () => {
+    novaState.value = { status: 'UNKNOWN' }
+    renderDirectLink('USED')
+
+    expect(screen.getByText(deVehicleStock.nova.unknownSaleHint)).toBeInTheDocument()
+    novaState.value = undefined
+  })
+
+  it.each([
+    ['USED', 'PAID'],
+    ['NEW', 'UNKNOWN'],
+  ])('WHEN a %s car has NoVA status %s THEN the sale shows no hint', (role, status) => {
+    novaState.value = { status }
+    renderDirectLink(role)
+
+    expect(screen.queryByText(deVehicleStock.nova.unknownSaleHint)).not.toBeInTheDocument()
+    novaState.value = undefined
+  })
 })
 
 describe('VehicleSalePage listing price prefill', () => {
@@ -1539,5 +1563,24 @@ describe('VehicleSalePage blocked buyer (AUT-3573)', () => {
     expect(screen.queryByTestId('buyer-blocked')).not.toBeInTheDocument()
     expect(screen.queryByText(deVehicleStock.sale.buyerBlockedFinalize)).not.toBeInTheDocument()
     expect(button).toBeEnabled()
+  })
+})
+
+describe('VehicleSalePage open internal order (AUT-4551)', () => {
+  afterEach(cleanup)
+
+  it('WHEN the internal order is open THEN invoicing is disabled and the reason shows', () => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: { ...existingSale, open_internal_order: { id: 'wo-1', order_number: 'WO-1' } },
+    })
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+    const button = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription('Interner Auftrag WO-1 ist noch offen')
   })
 })

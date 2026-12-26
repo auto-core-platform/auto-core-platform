@@ -107,6 +107,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.partsRequisition.deleteMany(),
   },
   {
+    table: 'vehicle_nova_entries',
+    clean: (p) => p.vehicleNovaEntry.deleteMany(),
+  },
+  {
     table: 'vehicle_purchase_payments',
     clean: (p) => p.vehiclePurchasePayment.deleteMany(),
   },
@@ -336,6 +340,12 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'cash_register_users',
     clean: (p) => p.cashRegisterUser.deleteMany(),
   },
+  { table: 'register_exports', clean: (p) => p.registerExport.deleteMany() },
+  { table: 'register_receipts', clean: (p) => p.registerReceipt.deleteMany() },
+  {
+    table: 'fiscal_provider_accounts',
+    clean: (p) => p.fiscalProviderAccount.deleteMany(),
+  },
   { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
   {
     table: 'bank_legacy_filings',
@@ -510,6 +520,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.warrantyClaimLine.deleteMany(),
   },
   {
+    table: 'vehicle_sale_lines',
+    clean: (p) => p.vehicleSaleLine.deleteMany(),
+  },
+  {
     table: 'workshop_task_line_items',
     clean: (p) => p.workshopTaskLineItem.deleteMany(),
   },
@@ -578,6 +592,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'margin_rules', clean: (p) => p.marginRule.deleteMany() },
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
+  {
+    table: 'e_invoice_channel_approvals',
+    clean: (p) => p.eInvoiceChannelApproval.deleteMany(),
+  },
   {
     table: 'e_invoice_release_evidence',
     clean: (p) => p.eInvoiceReleaseEvidence.deleteMany(),
@@ -651,6 +669,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.customerDunningBlock.deleteMany(),
   },
   {
+    table: 'staff_tasks',
+    clean: (p) => p.staffTask.deleteMany(),
+  },
+  {
     table: 'customer_notes',
     clean: (p) => p.customerNote.deleteMany(),
   },
@@ -673,10 +695,6 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       });
       await p.vehicleLedgerEntry.deleteMany();
     },
-  },
-  {
-    table: 'vehicle_sale_lines',
-    clean: (p) => p.vehicleSaleLine.deleteMany(),
   },
   {
     // ON DELETE RESTRICT on trade_in_purchase_id, vehicle_id and customer_id:

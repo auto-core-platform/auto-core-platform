@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import { createMockVehicleStockRow } from './utils/mock-factories'
@@ -14,6 +15,7 @@ const types = deVehicleStock.stockDetail.ledgerTypes
 for (const width of [1280, 375]) {
   test(`WHEN the journal has purchase and workshop cost THEN type, date, document links and cost basis show (${width})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 })
+    await mockVehicleNovaStatus(page, VEHICLE_ID)
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
       route.fulfill({
         status: 200,

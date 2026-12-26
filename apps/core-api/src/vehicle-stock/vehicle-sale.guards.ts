@@ -78,11 +78,17 @@ const reservedForName = (vehicle: VehicleSellability): string => {
   );
 };
 
+/** A car in preparation can still be reserved for a buyer, so its reservation counts too. */
+const HOLDS_A_RESERVATION: (VehicleStockStatus | null)[] = [
+  VehicleStockStatus.RESERVED,
+  VehicleStockStatus.IN_PREP,
+];
+
 const isReservedForAnotherBuyer = (
   vehicle: VehicleSellability,
   buyerId: string,
 ): boolean => {
-  if (vehicle.stock_status !== VehicleStockStatus.RESERVED) {
+  if (!HOLDS_A_RESERVATION.includes(vehicle.stock_status)) {
     return false;
   }
   return (
@@ -95,6 +101,7 @@ const isReservedForAnotherBuyer = (
 export function assertVehicleIsSellable(
   vehicle: VehicleSellability,
   buyerId: string,
+  options: { allowPreparation?: boolean } = {},
 ): void {
   if (!isDealerStockRole(vehicle.inventory_role)) {
     throw new ConflictException({
@@ -104,7 +111,11 @@ export function assertVehicleIsSellable(
   }
   if (
     !vehicle.stock_status ||
-    !SELLABLE_STATUSES.includes(vehicle.stock_status)
+    !(
+      SELLABLE_STATUSES.includes(vehicle.stock_status) ||
+      (options.allowPreparation &&
+        vehicle.stock_status === VehicleStockStatus.IN_PREP)
+    )
   ) {
     throw new ConflictException('Vehicle is not available for sale');
   }
