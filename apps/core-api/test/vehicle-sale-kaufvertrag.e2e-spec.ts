@@ -74,7 +74,10 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
     });
     buyerId = buyer.id;
 
-    const otherTenant = await createTestTenant(prisma, 'aut-442-kaufvertrag-other');
+    const otherTenant = await createTestTenant(
+      prisma,
+      'aut-442-kaufvertrag-other',
+    );
     otherTenantId = otherTenant.tenantId;
     otherToken = createTestAuthToken(app.get(AuthService), otherTenant);
   });
@@ -85,16 +88,30 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  /** The handover every seeded sale shares; the other days of a scenario are offsets from it. */
+  const handedOverAt = new Date('2026-10-08T00:00:00.000Z');
+
+  function monthsFromHandover(months: number): Date {
+    const day = new Date(handedOverAt);
+    day.setUTCMonth(day.getUTCMonth() + months);
+    return day;
+  }
+
   /** Consumer used car, first registered 2020, handed over 2026-10-08: 2-year base period. */
   async function seedSale(options: {
     saleNumber: string;
     site: string;
-    firstRegistrationDate: Date;
+    firstRegistrationDate?: Date;
     shortenedNegotiated?: boolean;
-    endsOn: Date | null;
-    presumptionEndsOn: Date | null;
+    endsOn?: Date | null;
+    presumptionEndsOn?: Date | null;
     status?: 'DRAFT' | 'INVOICED';
   }): Promise<string> {
+    const {
+      firstRegistrationDate = monthsFromHandover(-6 * 12),
+      endsOn = monthsFromHandover(2 * 12),
+      presumptionEndsOn = monthsFromHandover(12),
+    } = options;
     const scoped = createTenantAwarePrisma(prisma, tenantId);
     const vehicle = await scoped.vehicle.create({
       data: {
@@ -108,7 +125,7 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
         tsn: 'ABC',
         color: 'Grau',
         mileage: 84500,
-        first_registration_date: options.firstRegistrationDate,
+        first_registration_date: firstRegistrationDate,
       },
     });
     const sale = await scoped.vehicleSale.create({
@@ -121,11 +138,12 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
         customer_id: buyerId,
         sale_price: 18500,
         contract_concluded_at: new Date('2026-10-02T00:00:00.000Z'),
-        handed_over_at: new Date('2026-10-08T00:00:00.000Z'),
+        handed_over_at: handedOverAt,
         buyer_is_consumer: true,
-        gewaehrleistung_shortened_negotiated: options.shortenedNegotiated ?? false,
-        gewaehrleistung_ends_on: options.endsOn,
-        presumption_ends_on: options.presumptionEndsOn,
+        gewaehrleistung_shortened_negotiated:
+          options.shortenedNegotiated ?? false,
+        gewaehrleistung_ends_on: endsOn,
+        presumption_ends_on: presumptionEndsOn,
         gewaehrleistung_rule_version: 'at-used-vehicle-vgg-2026-10-v2',
       },
     });
@@ -185,7 +203,9 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
     expect(download.headers['content-disposition']).toContain(
       'kaufvertrag-VS_E2E_0002.pdf',
     );
-    expect((download.body as Buffer).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect((download.body as Buffer).subarray(0, 5).toString('latin1')).toBe(
+      '%PDF-',
+    );
   });
 
   it('reuses the cached archive when the facts have not changed', async () => {
@@ -293,7 +313,9 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ garantie_terms: 'Motorschaden ausgenommen' })
       .expect(422);
-    expect(refused.body).toMatchObject({ code: 'GARANTIE_TERMS_REQUIRE_DURATION' });
+    expect(refused.body).toMatchObject({
+      code: 'GARANTIE_TERMS_REQUIRE_DURATION',
+    });
 
     const sale = await request(app.getHttpServer())
       .get(`/api/vehicle-sales/${saleId}`)
@@ -429,9 +451,6 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
     const saleId = await seedSale({
       saleNumber: 'VS-E2E-0012',
       site: siteId,
-      firstRegistrationDate: new Date('2020-10-08T00:00:00.000Z'),
-      endsOn: new Date('2028-10-08T00:00:00.000Z'),
-      presumptionEndsOn: new Date('2027-10-08T00:00:00.000Z'),
     });
 
     const refused = await request(app.getHttpServer())
@@ -463,11 +482,13 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
       .post(`/api/vehicle-sales/${saleId}/kaufvertrag/pdf`)
       .set('Authorization', `Bearer ${token}`)
       .expect(201);
-    const { kaufvertrag_snapshot: snapshot } =
-      await createTenantAwarePrisma(prisma, tenantId).vehicleSale.findFirstOrThrow({
-        where: { id: saleId, tenant_id: tenantId },
-        select: { kaufvertrag_snapshot: true },
-      });
+    const { kaufvertrag_snapshot: snapshot } = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).vehicleSale.findFirstOrThrow({
+      where: { id: saleId, tenant_id: tenantId },
+      select: { kaufvertrag_snapshot: true },
+    });
     expect(snapshot).toMatchObject({
       template_version: 'kaufvertrag-at-de-v2',
       contract: { known_defects: 'Kratzer am Heck', previous_owner_count: 2 },
@@ -484,9 +505,8 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
       const saleId = await seedSale({
         saleNumber: 'VS-E2E-0013',
         site: siteId,
-        firstRegistrationDate: new Date('2026-06-01T00:00:00.000Z'),
-        endsOn: new Date('2028-10-08T00:00:00.000Z'),
-        presumptionEndsOn: new Date('2027-10-08T00:00:00.000Z'),
+        // Younger than a year at the handover.
+        firstRegistrationDate: monthsFromHandover(-4),
       });
 
       await request(app.getHttpServer())

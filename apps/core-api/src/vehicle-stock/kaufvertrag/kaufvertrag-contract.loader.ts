@@ -33,11 +33,12 @@ export function hasContractEntries(sale: LoadedSale): boolean {
 async function loadTradeIn(
   db: Prisma.TransactionClient,
   tenantId: string,
-  purchaseId: string | null,
+  sale: LoadedSale,
 ): Promise<{ facts: KaufvertragTradeIn; value: Prisma.Decimal } | null> {
-  if (!purchaseId) return null;
+  const { trade_in_purchase_id: id, site_id: siteId } = sale;
+  if (!id || !siteId) return null;
   const purchase = await db.vehiclePurchase.findFirst({
-    where: { id: purchaseId, tenant_id: tenantId },
+    where: { id, tenant_id: tenantId, site_id: siteId },
   });
   if (!purchase) return null;
   return {
@@ -117,7 +118,7 @@ export async function loadKaufvertragContract(
   const country: KaufvertragCountry = input.country === 'DE' ? 'DE' : 'AT';
   const deposit = saleReservationDeposit(sale);
   const [tradeIn, depositDay, pickerl] = await Promise.all([
-    loadTradeIn(db, tenantId, sale.trade_in_purchase_id),
+    loadTradeIn(db, tenantId, sale),
     deposit ? loadDepositDay(db, tenantId, sale) : null,
     loadPickerlValidUntil(db, tenantId, sale.vehicle_id),
   ]);

@@ -599,7 +599,7 @@ describe('VehicleSaleKaufvertragPdfService', () => {
         vat: null,
       });
       expect(vehiclePurchase.findFirst).toHaveBeenCalledWith({
-        where: { id: 'purchase-1', tenant_id: TENANT_ID },
+        where: { id: 'purchase-1', tenant_id: TENANT_ID, site_id: SITE_ID },
       });
     });
 
