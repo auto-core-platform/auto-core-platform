@@ -578,7 +578,7 @@ describe('SupplierChunkedApplyRunner', () => {
     };
     const importJobRowUpdate = jest.fn(async () => ({}));
     const catalogItemUpdate = jest.fn(async () => ({}));
-    const vendorArticleUpsert = jest.fn(async () => ({}));
+    const vendorArticleWrite = jest.fn(async () => ({}));
     const catalogPriceHistoryCreate = jest.fn(async () => ({}));
     const prisma = {
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
@@ -594,8 +594,7 @@ describe('SupplierChunkedApplyRunner', () => {
               },
               vendorArticle: {
                 findMany: async () => [],
-                findFirst: async () => null,
-                upsert: vendorArticleUpsert,
+                create: vendorArticleWrite,
               },
               catalogPriceHistory: {
                 create: catalogPriceHistoryCreate,

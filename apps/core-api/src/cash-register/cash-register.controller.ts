@@ -20,6 +20,7 @@ import {
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AustrianRegisterService } from './austria/austrian-register.service.js';
 import { RegisterExportService } from './austria/register-export.service.js';
+import { CashRegisterSiteService } from './cash-register-site.service.js';
 import { CashRegisterService } from './cash-register.service.js';
 import {
   FinanzOnlineStatusDto,
@@ -27,6 +28,9 @@ import {
   RegisterExportQueryDto,
   RegisterReceiptDto,
 } from './dto/austrian-register.dto.js';
+import { TseTaxReportDto } from './dto/german-register.dto.js';
+import { GermanRegisterService } from './germany/german-register.service.js';
+import { GermanTaxReportService } from './germany/german-tax-report.service.js';
 import {
   CashRegisterDto,
   CreateCashRegisterDto,
@@ -41,6 +45,9 @@ export class CashRegisterController {
     private readonly cashRegisters: CashRegisterService,
     private readonly austrian: AustrianRegisterService,
     private readonly archives: RegisterExportService,
+    private readonly german: GermanRegisterService,
+    private readonly taxReports: GermanTaxReportService,
+    private readonly sites: CashRegisterSiteService,
   ) {}
 
   @Get()
@@ -75,31 +82,49 @@ export class CashRegisterController {
     return this.austrian.saveFinanzOnlineUser(siteId, dto);
   }
 
+  @Get('tax-report')
+  @ApiOperation({
+    summary:
+      'Germany: data for the notification of TSE and registers to the tax office (OWNER/ADMIN)',
+  })
+  @ApiOkResponse({ type: TseTaxReportDto })
+  getTseTaxReport(@Param('siteId') siteId: string) {
+    return this.taxReports.forSite(siteId);
+  }
+
   @Post(':registerId/setup')
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Austria: set up the register at the provider and check the start receipt; safe to repeat (OWNER/ADMIN)',
+      'Set up the register at the signing provider (Austria: with the start receipt check; Germany: TSE and client); safe to repeat (OWNER/ADMIN)',
   })
   @ApiOkResponse({ type: CashRegisterDto })
-  setUpCashRegister(
+  async setUpCashRegister(
     @Param('siteId') siteId: string,
     @Param('registerId') registerId: string,
   ) {
-    return this.austrian.setUp(siteId, registerId);
+    const service = await this.byCountry(siteId, registerId);
+    return service.setUp(siteId, registerId);
   }
 
   @Post(':registerId/decommission')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Austria: take a register out of use for good (OWNER/ADMIN)',
+    summary:
+      'Take a register out of use for good; safe to repeat (OWNER/ADMIN)',
   })
   @ApiOkResponse({ type: CashRegisterDto })
-  decommissionCashRegister(
+  async decommissionCashRegister(
     @Param('siteId') siteId: string,
     @Param('registerId') registerId: string,
   ) {
-    return this.austrian.decommission(siteId, registerId);
+    const service = await this.byCountry(siteId, registerId);
+    return service.decommission(siteId, registerId);
+  }
+
+  private async byCountry(siteId: string, registerId: string) {
+    const { register } = await this.sites.loadRegister(siteId, registerId);
+    return register.country === 'DE' ? this.german : this.austrian;
   }
 
   @Get(':registerId/receipts')

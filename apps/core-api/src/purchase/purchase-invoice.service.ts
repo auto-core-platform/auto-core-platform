@@ -761,6 +761,7 @@ export class PurchaseInvoiceService {
     const exported = await this.prisma.accountingExport.findFirst({
       where: {
         tenant_id: tenantId,
+        withdrawn_at: null,
         document_manifest: { array_contains: [{ id }] },
       },
       select: { id: true },

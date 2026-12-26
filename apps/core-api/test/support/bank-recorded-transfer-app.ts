@@ -32,6 +32,7 @@ export async function startBankApp(label: string) {
     base,
     prisma,
     fixture,
+    tenant,
     admin: `Bearer ${createTestAuthToken(auth, tenant)}`,
     sales: await createMemberBearer(base, auth, tenant, 'SALES'),
   };

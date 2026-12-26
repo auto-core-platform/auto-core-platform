@@ -4,7 +4,10 @@ import {
   type SupplierPriceListCatalogItem,
   type SupplierPriceListMatchContext,
 } from './supplier-price-list-import.logic.js';
-import { applySupplierImportRow } from './supplier-price-list-import.apply.js';
+import {
+  applySupplierImportChunk,
+  applySupplierImportRow,
+} from './supplier-price-list-import.apply.js';
 import type { ImportApplyRow } from './import-type-handler.js';
 
 const ctx = {
@@ -37,7 +40,7 @@ function preview(atPreview: Prices): ImportApplyRow {
     },
     {
       catalogItemByEan: new Map(),
-      catalogItemByVendorArticleNo: new Map(),
+      catalogItemsByVendorArticleNo: new Map(),
       catalogItemBySku: new Map([['ART-1', item]]),
     } satisfies SupplierPriceListMatchContext,
   );
@@ -62,7 +65,10 @@ function catalog(now: Prices, writtenByJob = false) {
         .mockResolvedValue(writtenByJob ? { id: 'history-1' } : null),
       create: jest.fn(),
     },
-    vendorArticle: { findFirst: jest.fn(), upsert: jest.fn() },
+    vendorArticle: {
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+    },
     importJobRow: { update: jest.fn() },
   };
   return {
@@ -86,7 +92,7 @@ describe('supplier price list: price changed after the preview', () => {
       'Einkaufspreis wurde seit der Vorschau im Katalog geändert',
     );
     expect(tx.catalogItem.update).not.toHaveBeenCalled();
-    expect(tx.vendorArticle.upsert).not.toHaveBeenCalled();
+    expect(tx.vendorArticle.create).not.toHaveBeenCalled();
   });
 
   it('keeps a cost price entered for a part that had none at the preview', async () => {
@@ -117,6 +123,79 @@ describe('supplier price list: price changed after the preview', () => {
     expect(tx.catalogItem.update).toHaveBeenCalledWith({
       where: { id: 'item-1' },
       data: { cost_price: 11, retail_price: 20 },
+    });
+  });
+});
+
+describe('supplier price list: brand confirmed at an unchanged price', () => {
+  const confirmedRow: ImportApplyRow = {
+    row_no: 1,
+    action: ImportRowAction.UPDATE,
+    entity_id: 'item-1',
+    external_id: 'ART-1',
+    normalized_json: {
+      supplier_article_no: 'ART-1',
+      cost_price: 10,
+      retail_price: 20,
+      old_cost_price: 10,
+      old_retail_price: 20,
+      row_brand_id: 2,
+      assign_brand_id: 2,
+    },
+  };
+  const item = { id: 'item-1', cost_price: 10, retail_price: 20 };
+  const history = {
+    tenant_id: 'tenant-1',
+    catalog_item_id: 'item-1',
+    import_job_id: 'job-1',
+  };
+
+  function database() {
+    return {
+      catalogItem: {
+        findFirst: jest.fn().mockResolvedValue({ ...item, brand_id: null }),
+        findMany: jest.fn().mockResolvedValue([{ ...item, brand_id: null }]),
+        update: jest.fn(),
+      },
+      catalogPriceHistory: {
+        findFirst: jest.fn(),
+        create: jest.fn(),
+        createMany: jest.fn(),
+      },
+      vendorArticle: {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn(),
+        createMany: jest.fn(),
+      },
+      importJobRow: { update: jest.fn() },
+    };
+  }
+
+  it('records the supplier article for the undo, row by row', async () => {
+    const tx = database();
+
+    await applySupplierImportRow(
+      tx as unknown as Prisma.TransactionClient,
+      ctx,
+      confirmedRow,
+    );
+
+    expect(tx.catalogPriceHistory.create).toHaveBeenCalledWith({
+      data: history,
+    });
+  });
+
+  it('records the supplier article for the undo, in a chunk', async () => {
+    const tx = database();
+
+    await applySupplierImportChunk(
+      tx as unknown as Prisma.TransactionClient,
+      ctx,
+      [confirmedRow],
+    );
+
+    expect(tx.catalogPriceHistory.createMany).toHaveBeenCalledWith({
+      data: [history],
     });
   });
 });

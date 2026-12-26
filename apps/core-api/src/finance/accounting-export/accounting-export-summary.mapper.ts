@@ -1,3 +1,4 @@
+import type { AccountingExportWithdrawReason } from './accounting-export-withdraw.js';
 import { buildAccountingExportFilenameForRun } from './accounting-export-serializer.registry.js';
 import type {
   AccountingExportLeftOut,
@@ -20,6 +21,9 @@ export const ACCOUNTING_EXPORT_SUMMARY_SELECT = {
   document_manifest: true,
   left_out: true,
   file_name: true,
+  withdrawn_at: true,
+  withdrawn_by_user_id: true,
+  withdrawn_reason: true,
 } as const;
 
 export function readExportSiteIds(siteIds: unknown): string[] {
@@ -112,6 +116,9 @@ export function serializeExportSummary(
     profile_snapshot: unknown;
     left_out?: unknown;
     file_name?: string | null;
+    withdrawn_at?: Date | null;
+    withdrawn_by_user_id?: string | null;
+    withdrawn_reason?: string | null;
   },
   creatorNames: ReadonlyMap<string, string>,
 ) {
@@ -131,6 +138,12 @@ export function serializeExportSummary(
     createdAt: exportRun.createdAt.toISOString(),
     createdByUserId: exportRun.created_by_user_id,
     createdByName: creatorNames.get(exportRun.created_by_user_id ?? '') ?? null,
+    withdrawnAt: exportRun.withdrawn_at?.toISOString() ?? null,
+    withdrawnReason:
+      (exportRun.withdrawn_reason as AccountingExportWithdrawReason | null) ??
+      null,
+    withdrawnByName:
+      creatorNames.get(exportRun.withdrawn_by_user_id ?? '') ?? null,
     profileCode: (exportRun.profile_snapshot as AccountingExportProfileSnapshot)
       .profileCode,
   };

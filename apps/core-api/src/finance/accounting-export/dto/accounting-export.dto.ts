@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -14,6 +15,10 @@ import {
 
 import { IsCalendarDate } from '../../../common/validation/calendar-date.js';
 import { ACCOUNTING_EXPORT_DOCUMENT_KINDS } from '../accounting-export-codes.js';
+import {
+  ACCOUNTING_EXPORT_WITHDRAW_REASONS,
+  type AccountingExportWithdrawReason,
+} from '../accounting-export-withdraw.js';
 import type { AccountingExportDocumentKind } from '../accounting-export.types.js';
 
 export class PreviewAccountingExportDto {
@@ -52,6 +57,12 @@ export class GenerateAccountingExportDto extends PreviewAccountingExportDto {
   @IsOptional()
   @IsBoolean()
   acknowledgeOverlap?: boolean;
+}
+
+export class WithdrawAccountingExportDto {
+  @ApiProperty({ enum: ACCOUNTING_EXPORT_WITHDRAW_REASONS })
+  @IsIn([...ACCOUNTING_EXPORT_WITHDRAW_REASONS])
+  reason!: AccountingExportWithdrawReason;
 }
 
 export class AccountingExportBlockedLineDto {
@@ -365,6 +376,23 @@ export class AccountingExportSummaryDto {
       'Differences since this run; null without access to all its sites.',
   })
   changesSinceRun!: AccountingExportChangesDto | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Set when the run was taken back.',
+  })
+  withdrawnAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ACCOUNTING_EXPORT_WITHDRAW_REASONS,
+  })
+  withdrawnReason!: AccountingExportWithdrawReason | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  withdrawnByName!: string | null;
 }
 
 export class AccountingExportRunDocumentDto {

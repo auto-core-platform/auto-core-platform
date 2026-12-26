@@ -17,6 +17,7 @@ import {
   assertPriceLossesAccepted,
 } from './import-price-check.js';
 import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
+import { assertFileBrand } from './supplier-price-list-brand-required.js';
 import { planSupplierPriceListRows } from './supplier-price-list-import.dry-run.js';
 
 /** Supplier price list imports. Matching is against the vendor's catalog and margin rules. */
@@ -34,6 +35,7 @@ export class SupplierPriceListImportHandler implements ImportTypeHandler {
     tenantId: string,
     sourceSystem: string,
     options: ImportJobOptions,
+    mapping: Record<string, string>,
   ): Promise<void> {
     const vendor = await this.vendors.resolve(
       tenantId,
@@ -41,6 +43,12 @@ export class SupplierPriceListImportHandler implements ImportTypeHandler {
       options.vendor_id,
     );
     options.vendor_id = vendor.id;
+    await assertFileBrand(this.prisma, {
+      tenantId,
+      vendorId: vendor.id,
+      mapping,
+      options,
+    });
   }
 
   async planDryRun(

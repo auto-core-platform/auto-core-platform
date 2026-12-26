@@ -146,7 +146,12 @@ export class ImportUploadFlow {
       });
     }
     const handler = handlers[entityType];
-    await handler.prepareCreate(tenantId, params.sourceSystem, options);
+    await handler.prepareCreate(
+      tenantId,
+      params.sourceSystem,
+      options,
+      params.mappingJson,
+    );
 
     if (assessed.useBackground) {
       return this.createBackgroundDryRunFromUpload({
@@ -258,7 +263,12 @@ export class ImportUploadFlow {
       );
     }
     const handler = handlers[entityType];
-    await handler.prepareCreate(tenantId, params.sourceSystem, options);
+    await handler.prepareCreate(
+      tenantId,
+      params.sourceSystem,
+      options,
+      params.mappingJson,
+    );
     return this.startBackgroundDryRunJob({
       tenantId,
       actorUserId: userId,

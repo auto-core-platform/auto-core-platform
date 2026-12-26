@@ -18,6 +18,7 @@ describe('HrLeaveService', () => {
       findFirstOrThrow: jest.fn(),
       updateMany: jest.fn(),
     },
+    employeeLeaveReminder: { findFirst: jest.fn() },
     employeeLeaveBalance: {
       findFirst: jest.fn(),
       create: jest.fn(),

@@ -64,6 +64,63 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     })
   })
 
+  test('WHEN an admin sets up a German register THEN it shows the TSE serial and the tax office data', async ({
+    page,
+  }, testInfo) => {
+    const register = {
+      id: 'register-1',
+      name: 'Kassa Werkstatt',
+      country: 'DE',
+      env: 'TEST',
+      state: 'PENDING_SETUP',
+      serialNumber: 'ACP-0f8b1c2d3e4f5a6b7c8d9e0f1a2b3c4d',
+      startCheck: null,
+      tse: undefined as object | undefined,
+    }
+    const tseSerial = '4f1c2b9a8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a'
+    await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill({ json: [SITE] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
+      route.fulfill({
+        json: { registers: [register], blocker: null, country: 'DE', limits: { smallExpense: 100, countDifference: 10 } },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/setup'), (route) => {
+      register.state = 'ACTIVE'
+      register.tse = { serialNumber: tseSerial, endPending: false }
+      return route.fulfill({ json: register })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/tax-report'), (route) =>
+      route.fulfill({
+        json: {
+          companyName: 'Beispiel GmbH',
+          taxNumber: '143/123/45678',
+          vatId: 'DE123456789',
+          companyAddress: 'Musterstraße 1, 80331 München',
+          siteName: SITE.name,
+          siteAddress: 'Musterstraße 1, 80331 München',
+          units: [{ serialNumber: tseSerial, certificationId: 'BSI-K-TR-0000-2026', acquiredAt: '2026-12-01T10:00:00.000Z', endedAt: null }],
+          registers: [{ name: register.name, serialNumber: register.serialNumber, acquiredAt: '2026-12-01T10:00:00.000Z', endedAt: null }],
+        },
+      }),
+    )
+
+    await new AutoCorePage(page, '').navigate('/settings/cash-registers')
+    await page.getByRole('button', { name: t.setUp, exact: true }).click()
+    await expect(page.getByText(t.state.ACTIVE)).toBeVisible()
+    await expect(page.getByText(tseSerial)).toBeVisible()
+    await page.getByRole('button', { name: t.taxReport.open }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('BSI-K-TR-0000-2026')).toBeVisible()
+    // Long serial numbers wrap on a phone.
+    expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+
+    await testInfo.attach('german-register-tax-office-data-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('WHEN an admin opens users and limits of a register THEN both dialogs fit a phone', async ({ page }, testInfo) => {
     const register = {
       id: 'register-1',

@@ -75,6 +75,7 @@ import {
   loadLeaveCountry,
   type LeaveCountry,
 } from './hr-leave.entitlement.js';
+import { loadOpenReminder } from './hr-leave-ledger.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
 function entitledBalance(
@@ -136,9 +137,10 @@ export class HrLeaveService {
     const me = await this.identityService.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
     const calendar = await this.workdayService.loadTenantCalendar(tenantId);
-    const year =
-      queryYear ??
-      Number(formatLocalDate(new Date(), calendar.timezone).slice(0, 4));
+    const currentYear = Number(
+      formatLocalDate(new Date(), calendar.timezone).slice(0, 4),
+    );
+    const year = queryYear ?? currentYear;
 
     // Read-only: a missing balance is derived from the employee, never persisted.
     const balance = (await this.prisma.employeeLeaveBalance.findFirst({
@@ -176,11 +178,12 @@ export class HrLeaveService {
     const pendingMinutes = minutesOf(LeaveRequestStatus.REQUESTED);
     const bookedMinutes = minutesOf(LeaveRequestStatus.BOOKED) + pendingMinutes;
 
+    const country = await loadLeaveCountry(this.prisma, tenantId);
     const allowanceMinutes = entitledAllowanceMinutes(
       balance.allowance_minutes,
       me.hired_on,
       year,
-      await loadLeaveCountry(this.prisma, tenantId),
+      country,
     );
     const carryoverMinutes = balance.carryover_minutes;
     const remainingMinutes = calculateRemainingLeaveMinutes(
@@ -196,6 +199,13 @@ export class HrLeaveService {
       remainingMinutes,
       pendingMinutes,
       requiresApproval: await this.requiresApproval(tenantId),
+      reminder: await loadOpenReminder(
+        this.prisma,
+        tenantId,
+        me,
+        currentYear,
+        country,
+      ),
       bookings: bookings.map((b) => toLeaveRequestDto(b)),
     };
   }
