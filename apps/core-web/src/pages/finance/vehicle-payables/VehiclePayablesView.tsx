@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { VehicleBillMissingList } from './VehicleBillMissingList'
+import { VehicleListPager } from './VehicleListPager'
 import { VehiclePayableDialog } from './VehiclePayableDialog'
 import { VehiclePayableStatusText } from './VehiclePayableFacts'
 
@@ -32,31 +34,15 @@ function PayableLine({ payable, to }: { payable: VehiclePayableRow; to: string }
     )
 }
 
-/** Payables of received vehicle purchases (AUT-4417): their own type on the payables page. */
-export function VehiclePayablesView() {
-    const { t } = useTranslation('finance')
-    const [params, setParams] = useSearchParams()
-    const status = params.get('status') === 'all' ? 'all' : 'open'
-    const page = Math.max(1, Number(params.get('page')) || 1)
-    const selected = params.get('payable')
-    const query = useVehiclePayables({ status, page })
-    const patch = (changes: Record<string, string | null>) => {
-        const next = new URLSearchParams(params)
-        for (const [key, value] of Object.entries(changes)) {
-            if (value === null) next.delete(key)
-            else next.set(key, value)
-        }
-        setParams(next, { replace: true })
-    }
-    const hrefFor = (id: string) => {
-        const next = new URLSearchParams(params)
-        next.set('payable', id)
-        return `?${next}`
-    }
-    const { data, meta, summary } = query.data ?? {}
+type Patch = (changes: Record<string, string | null>) => void
 
+function PayableList({ params, patch, hrefFor }: { params: { status: 'open' | 'all'; page: number }; patch: Patch; hrefFor: (id: string) => string }) {
+    const { t } = useTranslation('finance')
+    const { status, page } = params
+    const query = useVehiclePayables(params)
+    const { data, meta, summary } = query.data ?? {}
     return (
-        <div className="space-y-3">
+        <>
             {summary && (
                 <p role="status" className="text-sm font-medium tabular-nums" data-testid="vehicle-payables-summary">
                     {t('vehiclePayables.summary', {
@@ -77,17 +63,41 @@ export function VehiclePayablesView() {
                     {data.map((payable) => <PayableLine key={payable.id} payable={payable} to={hrefFor(payable.id)} />)}
                 </ul>
             )}
-            {meta && meta.pageCount > 1 && (
-                <div className="flex items-center justify-between gap-2">
-                    <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" disabled={page <= 1} onClick={() => patch({ page: String(page - 1) })}>
-                        {t('vehiclePayables.prev')}
-                    </Button>
-                    <span className="text-sm tabular-nums">{t('vehiclePayables.page', { page, pages: meta.pageCount })}</span>
-                    <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" disabled={page >= meta.pageCount} onClick={() => patch({ page: String(page + 1) })}>
-                        {t('vehiclePayables.next')}
-                    </Button>
-                </div>
-            )}
+            <VehicleListPager page={page} pageCount={meta?.pageCount} onPage={(next) => patch({ page: String(next) })} />
+        </>
+    )
+}
+
+/** Payables of received vehicle purchases (AUT-4417): their own type on the payables page. */
+export function VehiclePayablesView() {
+    const { t } = useTranslation('finance')
+    const [params, setParams] = useSearchParams()
+    const missingBills = params.get('bills') === 'missing'
+    const status = params.get('status') === 'all' ? 'all' : 'open'
+    const page = Math.max(1, Number(params.get('page')) || 1)
+    const selected = params.get('payable')
+    const patch = (changes: Record<string, string | null>) => {
+        const next = new URLSearchParams(params)
+        for (const [key, value] of Object.entries(changes)) {
+            if (value === null) next.delete(key)
+            else next.set(key, value)
+        }
+        setParams(next, { replace: true })
+    }
+    const hrefFor = (id: string) => {
+        const next = new URLSearchParams(params)
+        next.set('payable', id)
+        return `?${next}`
+    }
+
+    return (
+        <div className="space-y-3">
+            <Button type="button" variant={missingBills ? 'default' : 'outline'} className="min-h-11" data-action-exempt="ui-state" aria-pressed={missingBills} onClick={() => patch({ bills: missingBills ? null : 'missing', page: null })}>
+                {t('vehiclePayables.bill.missing')}
+            </Button>
+            {missingBills
+                ? <VehicleBillMissingList page={page} onPage={(next) => patch({ page: String(next) })} hrefFor={hrefFor} />
+                : <PayableList params={{ status, page }} patch={patch} hrefFor={hrefFor} />}
             <VehiclePayableDialog id={selected} onClose={() => patch({ payable: null })} />
         </div>
     )

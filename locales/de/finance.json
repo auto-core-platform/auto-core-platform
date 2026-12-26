@@ -2407,7 +2407,9 @@
       "recordPayment": "Zahlung erfassen",
       "cancelPayment": "Zahlung stornieren",
       "uploadContract": "Vertrag hochladen",
-      "openContract": "Vertrag öffnen"
+      "openContract": "Vertrag öffnen",
+      "enterBill": "Rechnung abgleichen",
+      "openBill": "Rechnung öffnen"
     },
     "form": {
       "method": "Zahlungsart",
@@ -2431,6 +2433,39 @@
         "receipt": "Belegnummer eingeben",
         "cancelReason": "Stornogrund eingeben"
       }
+    },
+    "bill": {
+      "missing": "Ohne Rechnung",
+      "noneMissing": "Zu jedem Ankauf liegt die Rechnung vor",
+      "listFailed": "Liste konnte nicht geladen werden",
+      "age_one": "seit {{count}} Tag",
+      "age_other": "seit {{count}} Tagen",
+      "number": "Rechnungsnummer",
+      "date": "Rechnungsdatum",
+      "net": "Netto (€)",
+      "vat": "USt (€)",
+      "file": "Rechnung (PDF)",
+      "same": "Gleicher Betrag wie beim Ankauf",
+      "difference": "Unterschied zum Ankauf: {{amount}}",
+      "confirm": "Betrag bestätigen",
+      "saved": "Rechnung abgeglichen",
+      "choose": {
+        "ACCEPTED": "Unterschied übernehmen",
+        "COMPLAINT": "Beanstanden"
+      },
+      "reason": {
+        "number": "Rechnungsnummer eingeben",
+        "date": "Rechnungsdatum eingeben",
+        "amount": "Netto und USt eingeben",
+        "file": "PDF der Rechnung wählen"
+      },
+      "summary": "Rechnung {{number}} vom {{date}}: {{amount}}",
+      "result": {
+        "ACCEPTED": "Unterschied übernommen: {{amount}}",
+        "COMPLAINT": "Beanstandet, beim Lieferanten offen: {{amount}}"
+      },
+      "locked": "Monat gesperrt: gebucht am {{date}}",
+      "taxCheck": "Steuer prüfen: Das Auto ist schon mit Differenzbesteuerung verkauft. Die Steuer des Verkaufs bleibt unverändert."
     }
   },
   "orderFiles": {

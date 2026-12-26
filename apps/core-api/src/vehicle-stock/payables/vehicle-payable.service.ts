@@ -32,7 +32,9 @@ import {
   summarizePayable,
   type PaymentRequest,
 } from './vehicle-payable.helpers.js';
+import { expectsSupplierBill } from '../bills/vehicle-purchase-bill.helpers.js';
 import {
+  toPayableBill,
   toPayableContract,
   toPayableLoan,
   toPayablePayments,
@@ -123,7 +125,8 @@ export class VehiclePayableService {
       scope.tenantId,
       [purchase],
     );
-    const row = toPayableRow(purchase, isBookedAsBill(keys, purchase), now);
+    const bookedAsBill = isBookedAsBill(keys, purchase);
+    const row = toPayableRow(purchase, bookedAsBill, now);
     const methods = await this.methodsFor(scope.tenantId, purchase);
     const offsetScope =
       row.status === 'OPEN' && methods.includes('OFFSET')
@@ -137,6 +140,12 @@ export class VehiclePayableService {
         : [],
       methods: row.status === 'OPEN' ? methods : [],
       contract: toPayableContract(purchase),
+      purchase_price: purchase.purchase_price.toFixed(2),
+      bill: toPayableBill(purchase),
+      can_enter_bill:
+        !bookedAsBill &&
+        !purchase.supplier_bill &&
+        expectsSupplierBill(purchase),
       open_loan: toPayableLoan(purchase),
     };
   }

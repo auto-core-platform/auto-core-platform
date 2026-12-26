@@ -6058,6 +6058,30 @@
         "ownerCustomerId"
       ]
     },
+    "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DOCUMENT_NOT_PDF": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
       "params": []

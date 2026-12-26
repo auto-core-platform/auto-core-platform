@@ -102,6 +102,7 @@ model Tenant {
   vehicles                         Vehicle[]
   vehiclePurchases                 VehiclePurchase[]
   vehiclePurchaseContracts         VehiclePurchaseContractVersion[]
+  vehiclePurchaseBills             VehiclePurchaseBill[]
   vehicleSales                     VehicleSale[]
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
@@ -4356,6 +4357,10 @@ enum VehicleLedgerEntryType {
   WORKSHOP_COST
   ADJUSTMENT
   SALE
+  /// AUT-4605: the supplier bill differs from the received price; part of the cost, opens no stock cycle.
+  PURCHASE_CORRECTION
+  /// AUT-4605: the same difference on a car already sold, moved to the result of that sale; no cost.
+  COST_OF_SALE_CORRECTION
 }
 
 enum VehicleCostCategory {
@@ -4460,6 +4465,7 @@ model VehiclePurchase {
   /// AUT-4568: NoVA contained in the purchase price ("enthaltene NoVA"); informational, never changes price or margin VAT.
   contained_nova_amount       Decimal?                       @db.Decimal(12, 2)
   nova_entries                VehicleNovaEntry[]
+  supplier_bill               VehiclePurchaseBill?
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
 
@@ -4532,6 +4538,45 @@ model VehiclePurchaseContractVersion {
   @@unique([tenant_id, vehicle_purchase_id, version])
   @@index([tenant_id])
   @@map("vehicle_purchase_contract_versions")
+}
+
+/// AUT-4605: how accounting decided on a supplier bill; an equal amount is ACCEPTED with no difference.
+enum VehiclePurchaseBillDecision {
+  ACCEPTED
+  COMPLAINT
+}
+
+/// AUT-4605: the supplier's bill of a received car. The receipt itself is never changed.
+model VehiclePurchaseBill {
+  id                  String                      @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                      @relation(fields: [tenant_id], references: [id])
+  vehicle_purchase_id String
+  vehicle_purchase    VehiclePurchase             @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  invoice_number      String
+  invoice_date        DateTime                    @db.Date
+  net                 Decimal                     @db.Decimal(12, 2)
+  vat                 Decimal                     @db.Decimal(12, 2)
+  decision            VehiclePurchaseBillDecision
+  /// Bill gross minus the received price; signed.
+  difference          Decimal                     @db.Decimal(12, 2)
+  /// Day the difference was booked (the bill date, or the next open day); null when nothing was booked.
+  booking_date        DateTime?                   @db.Date
+  /// The sale that had already sold the car when the difference was booked.
+  vehicle_sale_id     String?
+  vehicle_sale        VehicleSale?                @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Restrict)
+  /// Margin-scheme sale: its tax stays as invoiced, accounting has to check it.
+  tax_check_required  Boolean                     @default(false)
+  storage_bucket      String
+  storage_key         String
+  filename            String
+  created_by_user_id  String
+  createdAt           DateTime                    @default(now())
+
+  @@unique([tenant_id, vehicle_purchase_id])
+  @@index([tenant_id])
+  @@index([tenant_id, vehicle_sale_id])
+  @@map("vehicle_purchase_bills")
 }
 
 /// AUT-4417: payment on a vehicle purchase payable. Cancelled rows stay as history and no longer count.
@@ -4664,6 +4709,7 @@ model VehicleSale {
   cancelled_at                         DateTime?
   invoice                              Invoice?
   ledger_entries                       VehicleLedgerEntry[]
+  supplier_bills                       VehiclePurchaseBill[]
   /// AUT-4545: sum of all lines of the sale; null for sales without lines (read as `sale_price`).
   total_gross                          Decimal?              @db.Decimal(12, 2)
   lines                                VehicleSaleLine[]

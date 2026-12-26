@@ -102,7 +102,9 @@
       "PURCHASE": "Ankauf",
       "WORKSHOP_COST": "Werkstattkosten",
       "ADJUSTMENT": "Korrektur",
-      "SALE": "Verkauf"
+      "SALE": "Verkauf",
+      "PURCHASE_CORRECTION": "Ankauf: Abweichung laut Rechnung",
+      "COST_OF_SALE_CORRECTION": "Verkauf: Abweichung laut Rechnung"
     },
     "ledgerAmount": "Betrag",
     "saveFailed": "Speichern fehlgeschlagen",
@@ -656,7 +658,8 @@
       "no": "Nein"
     },
     "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}",
-    "creditReversalRow": "Storno {{credit}} zu {{invoice}}"
+    "creditReversalRow": "Storno {{credit}} zu {{invoice}}",
+    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",

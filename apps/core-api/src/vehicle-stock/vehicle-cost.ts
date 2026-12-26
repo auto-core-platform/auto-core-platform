@@ -1,6 +1,12 @@
 import { Prisma } from '@prisma/client';
 
-const COST_BASIS_TYPES = new Set(['PURCHASE', 'WORKSHOP_COST', 'ADJUSTMENT']);
+// AUT-4605: a correction is purchase price; COST_OF_SALE_CORRECTION only moves a sold car's result.
+const PURCHASE_PRICE_TYPES = new Set(['PURCHASE', 'PURCHASE_CORRECTION']);
+const COST_BASIS_TYPES = new Set([
+  ...PURCHASE_PRICE_TYPES,
+  'WORKSHOP_COST',
+  'ADJUSTMENT',
+]);
 
 export function costBasis(
   entries: Array<{ entry_type: string; amount: Prisma.Decimal }>,
@@ -100,7 +106,9 @@ function purchasePriceWithin(
   all: PurchaseCycleEntry[],
   cycle: PurchaseCycleEntry[],
 ): Prisma.Decimal | null {
-  const purchases = cycle.filter((entry) => entry.entry_type === 'PURCHASE');
+  const purchases = cycle.filter((entry) =>
+    PURCHASE_PRICE_TYPES.has(entry.entry_type),
+  );
   if (purchases.length > 0) {
     // A cancelled intake (AUT-3576) leaves only its negative counter row: no purchase price.
     const price = costBasis(purchases);

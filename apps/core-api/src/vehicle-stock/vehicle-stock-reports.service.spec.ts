@@ -15,6 +15,7 @@ describe('VehicleStockReportsService', () => {
     },
     invoice: { aggregate: jest.fn() },
     creditNote: { findMany: jest.fn() },
+    vehicleLedgerEntry: { findMany: jest.fn() },
     site: { findMany: jest.fn() },
   };
   const tenantContext = {
@@ -25,6 +26,7 @@ describe('VehicleStockReportsService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.creditNote.findMany.mockResolvedValue([]);
+    prisma.vehicleLedgerEntry.findMany.mockResolvedValue([]);
     prisma.site.findMany.mockResolvedValue([
       { id: 'site-1', legal_entity: { country_iso: 'AT' } },
     ]);
