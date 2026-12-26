@@ -120,7 +120,7 @@ export function AddItemDialog({
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, ...(skuCheck.confirmed ? { confirm_similar_sku: true } : {}), brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
+        onCreate({ ...result.input, ...skuCheck.confirmation, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
         handleOpenChange(false)
     }
 

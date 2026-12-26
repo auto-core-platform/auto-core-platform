@@ -48,5 +48,7 @@ export function useSkuCheck(brandId: number | undefined) {
         setConfirmMissing(true)
         return false
     }
-    return { duplicate, match, sameBrand, confirmed, confirmMissing, setConfirmed, allowSubmit, check, clear }
+    /** What the create sends along once confirmed. */
+    const confirmation = confirmed ? { confirm_similar_sku: true } : {}
+    return { duplicate, match, sameBrand, confirmed, confirmation, confirmMissing, setConfirmed, allowSubmit, check, clear }
 }

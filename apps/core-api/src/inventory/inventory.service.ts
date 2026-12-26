@@ -740,9 +740,7 @@ export class InventoryService {
     );
     const sku = data.sku.trim();
     await this.assertSkuFree(db, tenantId, sku);
-    if (!data.confirm_similar_sku) {
-      await this.assertNoSimilarSku(db, tenantId, sku, data.brandId ?? null);
-    }
+    await this.assertNoSimilarSku(db, tenantId, sku, data);
 
     try {
       const catalogItem = await db.catalogItem.create({
@@ -804,9 +802,15 @@ export class InventoryService {
     db: Pick<Prisma.TransactionClient, 'catalogItem'>,
     tenantId: string,
     sku: string,
-    brandId: number | null,
+    data: { brandId?: number; confirm_similar_sku?: boolean },
   ): Promise<void> {
-    const [similar] = await findSimilarSkuItems(db, tenantId, sku, brandId);
+    if (data.confirm_similar_sku) return;
+    const [similar] = await findSimilarSkuItems(
+      db,
+      tenantId,
+      sku,
+      data.brandId ?? null,
+    );
     if (!similar) return;
     throw new ConflictException({
       code: 'INVENTORY_ITEM_SKU_SIMILAR',
