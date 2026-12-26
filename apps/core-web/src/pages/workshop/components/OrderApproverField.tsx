@@ -7,6 +7,8 @@ import type { WorkshopOrder } from '@/api/types'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
+import { cn } from '@/lib/utils'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 
 type ApproverKind = NonNullable<WorkshopOrder['approver_kind']>
@@ -51,7 +53,7 @@ export function OrderApproverField({ order }: { order: WorkshopOrder }) {
       </Label>
       <select
         id='order-approver'
-        className='min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm'
+        className={cn('min-h-11 w-full rounded-md border border-input bg-background px-3', mobileNativeSelectClass)}
         value={kind}
         disabled={pending}
         onChange={(event) => choose(event.target.value as ApproverKind)}

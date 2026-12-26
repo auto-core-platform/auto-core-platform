@@ -69,6 +69,13 @@ export function payerReferenceOf(
   return Object.keys(reference).length > 0 ? reference : null;
 }
 
+/** The snapshot field; absent without any number, so other snapshots stay as they were. */
+export function payerReferenceSnapshot(
+  reference: InvoicePayerReference | null | undefined,
+): { payer_reference?: InvoicePayerReference } {
+  return reference ? { payer_reference: reference } : {};
+}
+
 export type MissingPayerReferences = {
   missingOrderNumber: boolean;
   missingApproval: boolean;

@@ -209,12 +209,7 @@ function payerReferenceRows(parts: Parts): TypstField[] {
     .join(' · ');
   return [
     ...(reference.order_number
-      ? [
-          field(
-            copy.t('invoice.payerOrderNumberLabel'),
-            reference.order_number,
-          ),
-        ]
+      ? [field(copy.t('invoice.payerOrderNumberLabel'), reference.order_number)]
       : []),
     ...(approval
       ? [field(copy.t('invoice.payerApprovalLabel'), approval)]

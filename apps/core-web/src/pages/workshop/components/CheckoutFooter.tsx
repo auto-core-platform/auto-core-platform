@@ -34,8 +34,7 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void;
   overrideKey?: string;
   /** AUT-4588: numbers the payer asks for that the order lacks. */
-  payerMissing?: PayerReferenceMissing;
-  onPayerReasonChange?: (reason: string) => void;
+  payer?: { missing: PayerReferenceMissing; onReasonChange: (reason: string) => void };
   draftBlockReason?: DraftBlockReason | null;
   /** Server totals of an issued invoice; the footer then shows them instead of the live checkout totals (AUT-2632). */
   fixedTotals?: CheckoutFixedTotals | null;
@@ -50,7 +49,7 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
 
 type FooterSummaryProps = CheckoutSummaryProps &
   CheckoutActionBindingProps &
-  Pick<CheckoutFooterProps, 'onCommitDiscounts'>
+  Pick<CheckoutFooterProps, 'onCommitDiscounts' | 'payer'>
 
 /** The rounding line below VAT, only when net + VAT do not add up to gross. */
 function roundingLines(t: TFunction<'workshop'>, net: number, tax: number, gross: number): DocumentTotalLine[] {
@@ -113,8 +112,6 @@ function CheckoutPanel({
   customerBlockLevel,
   customerBlockReason,
   onIssueOverrideChange,
-  payerMissing,
-  onPayerReasonChange,
   overrideKey,
   draftBlockReason,
   summaryProps,
@@ -124,8 +121,6 @@ function CheckoutPanel({
   | 'customerBlockLevel'
   | 'customerBlockReason'
   | 'onIssueOverrideChange'
-  | 'payerMissing'
-  | 'onPayerReasonChange'
   | 'overrideKey'
   | 'draftBlockReason'
 > & { summaryProps: FooterSummaryProps }) {
@@ -156,9 +151,7 @@ function CheckoutPanel({
           onChange={onIssueOverrideChange}
         />
       ) : null}
-      {payerMissing && onPayerReasonChange ? (
-        <PayerReferenceIssueControl key={overrideKey} missing={payerMissing} onReasonChange={onPayerReasonChange} />
-      ) : null}
+      <PayerReferenceIssueControl key={overrideKey} {...summaryProps.payer} />
       <CheckoutDraftBlockReason
         reason={draftBlockReason}
         onOpenTask={summaryProps.onReopenTask}
@@ -191,8 +184,6 @@ export function CheckoutFooter({
   customerBlockLevel,
   customerBlockReason,
   onIssueOverrideChange,
-  payerMissing,
-  onPayerReasonChange,
   overrideKey,
   draftBlockReason,
   fixedTotals,
@@ -252,8 +243,6 @@ export function CheckoutFooter({
           customerBlockLevel={customerBlockLevel}
           customerBlockReason={customerBlockReason}
           onIssueOverrideChange={onIssueOverrideChange}
-          payerMissing={payerMissing}
-          onPayerReasonChange={onPayerReasonChange}
           overrideKey={overrideKey}
           draftBlockReason={draftBlockReason}
           summaryProps={summaryProps}

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useRecordPayerApproval } from '@/api/workshop/payer-approval'
 import type { WorkshopOrder } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -47,6 +48,7 @@ function ApprovalForm({ order, onDone }: { order: WorkshopOrder; onDone: () => v
   const [values, setValues] = useState(() => initialValues(order))
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [dateInvalid, setDateInvalid] = useState(false)
   const set = (key: keyof typeof values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: event.target.value }))
 
@@ -54,7 +56,7 @@ function ApprovalForm({ order, onDone }: { order: WorkshopOrder; onDone: () => v
     event.preventDefault()
     const limitAmount = toLimitAmount(values.limit)
     if (limitAmount === null) return setError(t('payerApproval.invalidAmount'))
-    if (!values.date || values.name.trim().length < 2) return setError(t('payerApproval.missingFields'))
+    if (dateInvalid || !values.date || values.name.trim().length < 2) return setError(t('payerApproval.missingFields'))
     setError(null)
     try {
       await record.mutateAsync({ orderId: order.id, number: values.number, limitAmount, date: values.date, name: values.name, file })
@@ -69,7 +71,17 @@ function ApprovalForm({ order, onDone }: { order: WorkshopOrder; onDone: () => v
     <form className='space-y-3' onSubmit={(event) => void submit(event)} noValidate>
       <Field id='payer-approval-number' label={t('payerApproval.number')} value={values.number} maxLength={100} onChange={set('number')} />
       <Field id='payer-approval-limit' label={t('payerApproval.limit')} inputMode='decimal' value={values.limit} onChange={set('limit')} />
-      <Field id='payer-approval-date' label={`${t('payerApproval.date')} *`} type='date' aria-required value={values.date} onChange={set('date')} />
+      <div className='space-y-1'>
+        <Label htmlFor='payer-approval-date'>{`${t('payerApproval.date')} *`}</Label>
+        <DateField
+          id='payer-approval-date'
+          className='max-sm:h-11'
+          required
+          value={values.date}
+          onChange={(date) => setValues((current) => ({ ...current, date }))}
+          onInvalidChange={setDateInvalid}
+        />
+      </div>
       <Field id='payer-approval-name' label={`${t('payerApproval.name')} *`} aria-required value={values.name} maxLength={120} onChange={set('name')} />
       <Field id='payer-approval-file' label={t('payerApproval.file')} type='file' accept='application/pdf' onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
       {error && (

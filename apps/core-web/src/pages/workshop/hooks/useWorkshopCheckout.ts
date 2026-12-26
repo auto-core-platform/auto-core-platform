@@ -150,7 +150,6 @@ export function useWorkshopCheckout({
   })
 
   const customerBlock = customerBlockOf(order?.customer)
-  const payerMissing = order ? missingPayerReferences(order) : NOTHING_MISSING
   const { footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
     activeInvoiceId,
@@ -173,9 +172,8 @@ export function useWorkshopCheckout({
     customerBlockLevel: customerBlock.blockLevel,
     customerBlockReason: customerBlock.blockReason,
     onIssueOverrideChange: issueBlock.setOverride,
-    issueBlocked: issueBlockedBy(customerBlock.blockLevel, issueBlock.override, payerMissing, issueBlock.payerReason),
-    payerMissing,
-    onPayerReasonChange: issueBlock.setPayerReason,
+    issueBlocked: issueBlock.blockedBy(customerBlock.blockLevel),
+    payer: issueBlock.payer,
     overrideKey: checkoutCustomerKey(order),
     onCommitDiscounts: discountSave.requestSave,
   })
@@ -306,6 +304,7 @@ function useCheckoutIssueOverride(order: WorkshopOrder | undefined) {
   const [override, setOverride] = useState<CustomerBlockOverridePayload | undefined>()
   const [payerReason, setPayerReason] = useState('')
   const key = checkoutCustomerKey(order)
+  const missing = order ? missingPayerReferences(order) : NOTHING_MISSING
   const [seenKey, setSeenKey] = useState(key)
   if (seenKey !== key) {
     setSeenKey(key)
@@ -313,10 +312,9 @@ function useCheckoutIssueOverride(order: WorkshopOrder | undefined) {
     setPayerReason('')
   }
   return {
-    override,
     setOverride,
-    payerReason,
-    setPayerReason,
+    payer: { missing, onReasonChange: setPayerReason },
+    blockedBy: (blockLevel: string | null | undefined) => issueBlockedBy(blockLevel, override, missing, payerReason),
     /** Both overrides as the issue request sends them. */
     combined: combineIssueOverrides(override, payerReason),
     clearOverride: () => {

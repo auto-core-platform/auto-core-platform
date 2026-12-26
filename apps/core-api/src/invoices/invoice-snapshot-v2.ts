@@ -12,7 +12,10 @@ import {
   type LegalEntity,
   type Vehicle,
 } from '@prisma/client';
-import type { InvoicePayerReference } from './invoice-payer-reference.helpers.js';
+import {
+  payerReferenceSnapshot,
+  type InvoicePayerReference,
+} from './invoice-payer-reference.helpers.js';
 import type { ResolvedAccountingAllocation } from '../finance/accounting-profile/accounting-profile.types.js';
 import { assertMarginSchemeSellerCountrySupported } from './margin-scheme-legal-notes.js';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
@@ -821,9 +824,7 @@ export function buildInvoiceSnapshotV2(
         }
       : null,
     ...buildOrderingCustomerSnapshot(input.orderingCustomer),
-    ...(input.payerReference
-      ? { payer_reference: input.payerReference }
-      : {}),
+    ...payerReferenceSnapshot(input.payerReference),
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),
     supply_date_from: calendarDateInTimeZone(supplyFrom, timeZone),

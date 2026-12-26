@@ -414,12 +414,15 @@ function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
   });
 }
 
-/** Orders of someone else that this customer pays: the link only, not the other person's order texts. */
-function fetchOrdersBilledTo({ prisma, tenantId, customerId, siteIds }: Scope) {
+/** Orders of someone else that name this customer: the link only, not the other person's order texts. */
+function fetchLinkedOrders(
+  { prisma, tenantId, siteIds }: Scope,
+  link: { bill_to_customer_id: string } | { approver_customer_id: string },
+) {
   return prisma.workshopOrder.findMany({
     where: {
       tenant_id: tenantId,
-      bill_to_customer_id: customerId,
+      ...link,
       OR: [{ site_id: { in: siteIds } }, { site_id: null }],
     },
     select: { id: true, order_number: true, status: true, createdAt: true },
@@ -602,6 +605,7 @@ export async function fetchArt15LinkedRecords(
     estimates,
     loanerBookings,
     ordersBilledTo,
+    ordersApprovedBy,
     booking,
     customerRecords,
     vehicleContactRecords,
@@ -619,7 +623,8 @@ export async function fetchArt15LinkedRecords(
     fetchVehicleDeposits(scope),
     fetchEstimates(scope),
     fetchLoanerBookings(scope),
-    fetchOrdersBilledTo(scope),
+    fetchLinkedOrders(scope, { bill_to_customer_id: scope.customerId }),
+    fetchLinkedOrders(scope, { approver_customer_id: scope.customerId }),
     fetchBookingRequests(scope, customer),
     fetchCustomerRecords(scope),
     fetchVehicleContactRecords(scope),
@@ -650,6 +655,7 @@ export async function fetchArt15LinkedRecords(
     estimates,
     loaner_bookings: loanerBookings,
     workshop_orders_billed_to: ordersBilledTo,
+    workshop_orders_approved_by: ordersApprovedBy,
     booking_requests: booking.exported,
     emails,
     ...importRecords,

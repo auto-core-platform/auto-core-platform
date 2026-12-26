@@ -266,8 +266,7 @@ export function buildWorkshopCheckoutChrome(params: {
   customerBlockReason?: string | null
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
   issueBlocked?: CheckoutSummaryProps['issueBlocked']
-  payerMissing?: CheckoutFooterProps['payerMissing']
-  onPayerReasonChange?: (reason: string) => void
+  payer?: CheckoutFooterProps['payer']
   overrideKey?: string
   onCommitDiscounts?: () => void
 }): { footerProps: CheckoutFooterProps } {
@@ -301,8 +300,7 @@ export function buildWorkshopCheckoutChrome(params: {
     customerBlockReason: params.customerBlockReason,
     onIssueOverrideChange: params.onIssueOverrideChange,
     issueBlocked: params.issueBlocked,
-    payerMissing: params.payerMissing,
-    onPayerReasonChange: params.onPayerReasonChange,
+    payer: params.payer,
     overrideKey: params.overrideKey,
     onCommitDiscounts: params.onCommitDiscounts,
     onReopenTask: params.handlers.handleReopenTask,

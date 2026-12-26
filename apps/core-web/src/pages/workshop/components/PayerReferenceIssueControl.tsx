@@ -8,12 +8,12 @@ import { Label } from '@/components/ui/label'
 
 export type PayerReferenceMissing = { orderNumber: boolean; approval: boolean }
 
-/** AUT-4588: what the invoice lacks for this payer; owner and admin may give a reason and go on. */
-export function PayerReferenceIssueControl({ missing, onReasonChange }: { missing: PayerReferenceMissing; onReasonChange: (reason: string) => void }) {
+type Props = { missing?: PayerReferenceMissing; onReasonChange?: (reason: string) => void }
+
+function MissingBlock({ missing, onReasonChange }: Required<Props>) {
   const { t } = useTranslation('workshop')
   const canOverride = canOverridePayerReferences(useAuthSession().data?.activeRole)
   const [reason, setReason] = useState('')
-  if (!missing.orderNumber && !missing.approval) return null
   return (
     <div className='mb-3 space-y-2 rounded-md border border-destructive p-3 text-sm' data-testid='payer-issue-block'>
       <ul>
@@ -39,4 +39,10 @@ export function PayerReferenceIssueControl({ missing, onReasonChange }: { missin
       )}
     </div>
   )
+}
+
+/** AUT-4588: what the invoice lacks for this payer; owner and admin may give a reason and go on. */
+export function PayerReferenceIssueControl({ missing, onReasonChange }: Props) {
+  if (!onReasonChange || !(missing?.orderNumber || missing?.approval)) return null
+  return <MissingBlock missing={missing} onReasonChange={onReasonChange} />
 }

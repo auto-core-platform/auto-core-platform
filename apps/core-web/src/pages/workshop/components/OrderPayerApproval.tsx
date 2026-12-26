@@ -85,6 +85,17 @@ function MissingReferences({ order }: { order: WorkshopOrder }) {
   )
 }
 
+function StoredOrderNumber({ value }: { value?: string | null }) {
+  const { t } = useTranslation('workshop')
+  if (!value) return null
+  return (
+    <div>
+      <div className='text-muted-foreground'>{t('payerApproval.orderNumber')}</div>
+      <div className='font-medium'>{value}</div>
+    </div>
+  )
+}
+
 async function downloadApproval(order: WorkshopOrder, failure: string) {
   try {
     triggerBlobDownload(await fetchPayerApprovalPdf(order.id), order.payer_approval_document_name ?? 'approval.pdf')
@@ -142,13 +153,13 @@ export function OrderPayerApproval({ order }: { order: WorkshopOrder }) {
 
   return (
     <div className='space-y-3' data-testid='order-payer-approval'>
-      {editable && <OrderApproverField order={order} />}
-      {editable && <OrderNumberForm order={order} />}
-      {!editable && order.payer_order_number && (
-        <div>
-          <div className='text-muted-foreground'>{t('payerApproval.orderNumber')}</div>
-          <div className='font-medium'>{order.payer_order_number}</div>
-        </div>
+      {editable ? (
+        <>
+          <OrderApproverField order={order} />
+          <OrderNumberForm order={order} />
+        </>
+      ) : (
+        <StoredOrderNumber value={order.payer_order_number} />
       )}
       <ApprovalSummary order={order} />
       <MissingReferences order={order} />

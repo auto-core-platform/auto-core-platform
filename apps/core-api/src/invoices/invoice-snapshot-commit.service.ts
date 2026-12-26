@@ -67,7 +67,8 @@ export type InvoiceWithRelations = Invoice & {
   items: InvoiceItem[];
   customer: Customer;
   vehicle: Vehicle | null;
-  workshop_order?: ({ customer_id: string | null } & PayerReferenceOrder) | null;
+  workshop_order?:
+    ({ customer_id: string | null } & PayerReferenceOrder) | null;
 };
 
 export type CommitInvoiceSnapshotInput = {

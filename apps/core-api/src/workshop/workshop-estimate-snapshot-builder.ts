@@ -163,11 +163,7 @@ export async function buildEstimateSnapshotInTx(
   // Send and the customer PDF keep the 422 above, so a document with placeholders can never reach the customer.
   const snapshotCustomer =
     missingCustomer.length > 0
-      ? withCustomerPlaceholders(
-          recipient,
-          missingCustomer,
-          documentLocale,
-        )
+      ? withCustomerPlaceholders(recipient, missingCustomer, documentLocale)
       : recipient;
   const snapshot = buildWorkshopEstimateSnapshot({
     estimateNumber: version.estimate.estimate_number,
