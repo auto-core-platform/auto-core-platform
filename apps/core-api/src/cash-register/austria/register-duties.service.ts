@@ -31,12 +31,7 @@ import { WAITING_MOVEMENT } from './waiting-movements.js';
 const JOB = 'cash-register-duties';
 
 export type RegisterFailure =
-  | 'PROVIDER'
-  | 'REJECTED'
-  | 'OUTAGE'
-  | 'WAITING'
-  | 'NO_CLOSE'
-  | 'MISMATCH';
+  'PROVIDER' | 'REJECTED' | 'OUTAGE' | 'WAITING' | 'NO_CLOSE' | 'MISMATCH';
 
 class DutyFailure extends Error {
   constructor(readonly reason: RegisterFailure) {

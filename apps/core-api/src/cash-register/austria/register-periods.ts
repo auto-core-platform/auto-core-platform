@@ -104,7 +104,11 @@ export function missingMonthlyReceipts(
   const last = previousMonth(monthOf(now));
   const until = viennaDay(now).endsWith('-01') ? previousMonth(last) : last;
   const missing: string[] = [];
-  for (let month = monthOf(inUseFrom); month <= until; month = nextMonth(month)) {
+  for (
+    let month = monthOf(inUseFrom);
+    month <= until;
+    month = nextMonth(month)
+  ) {
     if (month.endsWith('-12')) continue;
     const close = unused.findIndex((signed) => signed > month);
     if (close < 0) missing.push(month);
@@ -115,7 +119,9 @@ export function missingMonthlyReceipts(
 
 /** One id per register and month, so a repeated job sends the same receipt and never a second one. */
 export function periodReceiptId(registerId: string, month: string): string {
-  const hex = createHash('sha256').update(`${registerId}:${month}`).digest('hex');
+  const hex = createHash('sha256')
+    .update(`${registerId}:${month}`)
+    .digest('hex');
   // The provider takes UUIDs of version 4 only.
   return [
     hex.slice(0, 8),

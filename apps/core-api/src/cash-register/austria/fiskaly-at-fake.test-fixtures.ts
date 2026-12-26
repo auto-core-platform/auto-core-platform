@@ -171,6 +171,37 @@ export function createFakeFiskalyAt() {
     return [200, { 'Belege-Gruppe': [{ 'Belege-kompakt': compact }] }];
   }
 
+  function registerChildRoute(
+    id: string,
+    child: string,
+    url: URL,
+    receiptId?: string,
+    body?: Body,
+  ): [number, Body] {
+    if (child === 'export') return dataLog(id, url);
+    return receiptId
+      ? (signRoute(id, receiptId, body!) as [number, Body])
+      : receiptList(id, url);
+  }
+
+  /** Whether this call's answer never arrives. */
+  function answerIsLost(method: string, url: URL, body?: Body): boolean {
+    if (state.unreachable && url.pathname.includes('/cash-register/')) {
+      return true;
+    }
+    const lose = state.loseAnswerTo;
+    if (
+      !lose ||
+      lose.method !== method ||
+      !lose.path.test(url.pathname) ||
+      (lose.to && lose.to !== body?.state)
+    ) {
+      return false;
+    }
+    state.loseAnswerTo = null;
+    return true;
+  }
+
   function route(method: string, url: URL, body?: Body): [number, Body] {
     const path = url.pathname.replace(/^\/api\/v[01]/, '');
     const [, root, id, child, receiptId] = path.split('/');
@@ -190,12 +221,7 @@ export function createFakeFiskalyAt() {
     if (root === 'signature-creation-unit') {
       return unitRoute(method, id, body) as [number, Body];
     }
-    if (child === 'receipt') {
-      return receiptId
-        ? (signRoute(id, receiptId, body!) as [number, Body])
-        : receiptList(id, url);
-    }
-    if (child === 'export') return dataLog(id, url);
+    if (child) return registerChildRoute(id, child, url, receiptId, body);
     return registerRoute(method, id, body) as [number, Body];
   }
 
@@ -206,18 +232,11 @@ export function createFakeFiskalyAt() {
       ? (JSON.parse(init.body as string) as Body)
       : undefined;
     calls.push({ method, path: url.pathname, body });
-    if (state.unreachable && url.pathname.includes('/cash-register/')) {
-      return Promise.reject(new TypeError('fetch failed'));
-    }
-    const [status, answer] = route(method, url, body);
-    const lose = state.loseAnswerTo;
-    if (
-      lose &&
-      lose.method === method &&
-      lose.path.test(url.pathname) &&
-      (!lose.to || lose.to === body?.state)
-    ) {
-      state.loseAnswerTo = null;
+    const [status, answer] =
+      state.unreachable && url.pathname.includes('/cash-register/')
+        ? [0, {}]
+        : route(method, url, body);
+    if (answerIsLost(method, url, body)) {
       return Promise.reject(new TypeError('fetch failed'));
     }
     return Promise.resolve(new Response(JSON.stringify(answer), { status }));

@@ -24,7 +24,6 @@ import {
 } from './austrian-setup.errors.js';
 import {
   AUSTRIAN_SETUP_PROVIDER,
-  type AtProviderReceipt,
   type AtSellerIdentity,
   type AustrianSetupProvider,
 } from './austrian-setup.types.js';

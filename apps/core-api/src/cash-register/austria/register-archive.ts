@@ -37,7 +37,8 @@ export type CashBookMovement = {
   tenders: { kind: string; amount: { toString(): string } }[];
 };
 
-const toCents = (value: string) => Math.round(Number(value.replace(',', '.')) * 100);
+const toCents = (value: string) =>
+  Math.round(Number(value.replace(',', '.')) * 100);
 const money = (cents: number) => (cents / 100).toFixed(2);
 
 function depReceipt(compact: string): DepReceipt {
@@ -104,7 +105,8 @@ export function buildReceiptContents(input: {
 }) {
   const bySignedText = new Map(
     input.providerReceipts.map((receipt) => {
-      const qr = String(receipt.qr_code_data ?? '');
+      const qr =
+        typeof receipt.qr_code_data === 'string' ? receipt.qr_code_data : '';
       return [qr.slice(0, qr.lastIndexOf('_')), receipt];
     }),
   );
@@ -126,9 +128,7 @@ export function buildReceiptContents(input: {
       {
         providerReceiptNumber: String(receipt.receipt_number),
         type: receipt.receipt_type,
-        signedAt: new Date(
-          Number(receipt.time_signature) * 1000,
-        ).toISOString(),
+        signedAt: new Date(Number(receipt.time_signature) * 1000).toISOString(),
         signed: receipt.signed !== false,
         amounts: entry.amounts,
         lines: signedLines(receipt),
