@@ -14,6 +14,46 @@ function readLineQuantity(item: PurchaseOrderItem, text: string) {
   return checkQuantity(text, item.catalog_item?.unit, Number(item.quantity));
 }
 
+/** Saves one quantity; refused for billed goods, the complaint is offered and repeats the save (AUT-4594). */
+function useLineQuantitySave(
+  id: string | undefined,
+  confirmSave: boolean,
+  record: ReturnType<typeof useLineSaveGate>["record"],
+) {
+  const { t } = useTranslation("finance");
+  const updateItem = useUpdatePOItem();
+  const updateItemRef = useRef(updateItem);
+  const complaint = useBilledGoodsComplaint();
+  const offerComplaintRef = useRef(complaint.offer);
+
+  useEffect(() => {
+    updateItemRef.current = updateItem;
+    offerComplaintRef.current = complaint.offer;
+  });
+
+  const saveLineQuantity = useCallback(
+    async (snapshot: { itemId: string; quantity: number }) => {
+      if (!id) return;
+      const save = async (complaintForBilledGoods?: boolean) => {
+        await record(snapshot.itemId, () =>
+          updateItemRef.current.mutateAsync({
+            orderId: id,
+            itemId: snapshot.itemId,
+            updates: { quantity: snapshot.quantity, ...(complaintForBilledGoods ? { complaintForBilledGoods } : {}) },
+          }),
+        );
+        if (confirmSave) {
+          toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }));
+        }
+      };
+      await saveOfferingComplaint(save, offerComplaintRef.current);
+    },
+    [id, confirmSave, record, t],
+  );
+
+  return { saveLineQuantity, complaint };
+}
+
 export function usePurchaseOrderLineEditing(
   po: PurchaseOrder | undefined,
   id: string | undefined,
@@ -25,16 +65,6 @@ export function usePurchaseOrderLineEditing(
 
   const saveGate = useLineSaveGate(po);
   const { record } = saveGate;
-
-  const updateItem = useUpdatePOItem();
-  const updateItemRef = useRef(updateItem);
-  const complaint = useBilledGoodsComplaint();
-  const offerComplaintRef = useRef(complaint.offer);
-
-  useEffect(() => {
-    updateItemRef.current = updateItem;
-    offerComplaintRef.current = complaint.offer;
-  });
 
   useEffect(() => {
     if (!editingItemId) return;
@@ -52,25 +82,7 @@ export function usePurchaseOrderLineEditing(
   // Drafts show the save indicator; for a sent order the vendor already has it, so confirm explicitly.
   const confirmSave = po !== undefined && po.status !== "DRAFT";
 
-  const saveLineQuantity = useCallback(
-    async (snapshot: { itemId: string; quantity: number }) => {
-      if (!id) return
-      const save = async (complaintForBilledGoods?: boolean) => {
-        await record(snapshot.itemId, () =>
-          updateItemRef.current.mutateAsync({
-            orderId: id,
-            itemId: snapshot.itemId,
-            updates: { quantity: snapshot.quantity, ...(complaintForBilledGoods ? { complaintForBilledGoods } : {}) },
-          }),
-        )
-        if (confirmSave) {
-          toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }))
-        }
-      }
-      await saveOfferingComplaint(save, offerComplaintRef.current)
-    },
-    [id, confirmSave, record, t],
-  )
+  const { saveLineQuantity, complaint } = useLineQuantitySave(id, confirmSave, record)
 
   const { saveStatus, triggerAutoSave } = useDebouncedAutoSave({
     enabled: canSaveLines,

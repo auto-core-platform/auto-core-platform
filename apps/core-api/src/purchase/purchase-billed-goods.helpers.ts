@@ -141,23 +141,30 @@ function refuse(code: string, message: string): never {
   throw new ConflictException({ code, message });
 }
 
+function isChoiceMissing(
+  difference: BillDifference,
+  choice: DifferenceChoice | undefined,
+): boolean {
+  if (difference.shortageQuantity.gt(0) && !choice?.shortageChoice) return true;
+  return difference.priceExcess.gt(0) && !choice?.priceChoice;
+}
+
 function assertChoiceMade(
   difference: BillDifference,
   choice: DifferenceChoice | undefined,
 ): void {
-  const missingShortage =
-    difference.shortageQuantity.gt(0) && !choice?.shortageChoice;
-  const missingPrice = difference.priceExcess.gt(0) && !choice?.priceChoice;
-  if (missingShortage || missingPrice) {
+  if (isChoiceMissing(difference, choice)) {
     refuse(
       BILLED_GOODS_ERROR_CODES.CHOICE_REQUIRED,
       'Choose for every difference before posting.',
     );
   }
+  const waitsForGoods =
+    choice?.shortageChoice === PurchaseShortageChoice.GOODS_FOLLOW;
   if (
+    waitsForGoods &&
     difference.shortageQuantity.gt(0) &&
-    !difference.goodsCanFollow &&
-    choice?.shortageChoice === PurchaseShortageChoice.GOODS_FOLLOW
+    !difference.goodsCanFollow
   ) {
     refuse(
       BILLED_GOODS_ERROR_CODES.GOODS_WILL_NOT_FOLLOW,
