@@ -37,7 +37,7 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
     Each import source is a normalized key (lower-case alphanumeric, hyphens, underscores; max 64 characters per segment) with a display label. Canonical migration keys keep their manifest form `source_name:source_company_code` (one colon, each segment max 64 characters). The wizard only shows configured sources — typos no longer create duplicate mappings. One source can be marked as the default; it will be preselected in the wizard.
   </Accordion>
   <Accordion title="Labor operations import">
-    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments. Mapping includes **Fitment make**, so a code can be scoped to a make. Category names are matched on import. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen keeps categories, price groups and packages.
+    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments. Mapping includes **Fitment make**, so a code can be scoped to a make. Category names are matched on import. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen keeps categories, price groups and packages. The optional column **Fixed net price** takes over fixed prices (`0` = free of charge); the preview warns when one differs from time × hourly rate by more than 25 %.
   </Accordion>
   <Accordion title="Parts, vendors and tyre sets">
     **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, opening stock, legacy documents or vehicle notices.
