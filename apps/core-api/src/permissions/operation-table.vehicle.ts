@@ -499,6 +499,36 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'VehicleOrderController.setCustomer': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.withdraw': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.reopen': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.uploadDocument': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.downloadDocument': op(
+    'vehicle_order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'VehicleOrderController.cancel': op(
     'vehicle_order.cancel',
     BACK_OFFICE,

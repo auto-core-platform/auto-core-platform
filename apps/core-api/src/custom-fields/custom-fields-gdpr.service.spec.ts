@@ -26,6 +26,9 @@ describe('CustomFieldsGdprService', () => {
         'tyreSetEvent',
         'tyreSetDisposal',
         'vehiclePurchase',
+        'vehicleOrder',
+        'vehicleOrderCustomerChange',
+        'vehicleOrderDocument',
         'vehicleSale',
         'workshopEstimate',
         'loanerBooking',
@@ -222,6 +225,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       { recordTenantMutation: jest.fn() } as never,
       signatureRequests as never,
+      {} as never,
     );
 
     const pkg = await service.exportCustomerArt15Package(customerId);
@@ -329,6 +333,11 @@ describe('CustomFieldsGdprService', () => {
       legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
+      vehicleOrderCustomerChange: { updateMany: jest.fn() },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
@@ -372,6 +381,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       auditService as never,
       signatureRequests as never,
+      {} as never,
     );
 
     const res = await service.eraseCustomerPersonalData(customerId);
@@ -463,6 +473,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       auditService as never,
       signatureRequests as never,
+      {} as never,
     );
 
     await expect(
@@ -493,6 +504,11 @@ describe('CustomFieldsGdprService', () => {
       legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
+      vehicleOrderCustomerChange: { updateMany: jest.fn() },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
@@ -530,6 +546,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       auditService as never,
       signatureRequests as never,
+      {} as never,
     );
 
     const res = await service.eraseCustomerPersonalData(customerId);
@@ -565,6 +582,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       { recordTenantMutation: jest.fn() } as never,
       signatureRequests as never,
+      {} as never,
     );
 
     await expect(
@@ -605,6 +623,11 @@ describe('CustomFieldsGdprService', () => {
       },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
+      vehicleOrderCustomerChange: { updateMany: jest.fn() },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
@@ -620,6 +643,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       { recordTenantMutation: jest.fn() } as never,
       signatureRequests as never,
+      {} as never,
     );
 
     await expect(
@@ -685,6 +709,11 @@ describe('CustomFieldsGdprService', () => {
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
+      vehicleOrderCustomerChange: { updateMany: jest.fn() },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
@@ -702,6 +731,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       auditService as never,
       signatureRequests as never,
+      {} as never,
     );
 
     const status = await service.requestCustomerErasure(customerId);
@@ -776,6 +806,11 @@ describe('CustomFieldsGdprService', () => {
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
+      vehicleOrderCustomerChange: { updateMany: jest.fn() },
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
@@ -792,6 +827,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       { recordTenantMutation: jest.fn() } as never,
       signatureRequests as never,
+      {} as never,
     );
 
     const statusBefore = await service.getCustomerErasureStatus(customerId);
@@ -825,6 +861,11 @@ describe('CustomFieldsGdprService', () => {
       workshopOrder: empty(),
       salesOrder: empty(),
       vehicleSale: empty(),
+      vehicleOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
+      vehicleOrderCustomerChange: { updateMany: jest.fn() },
       warrantyClaim: empty(),
       tyreSet: empty(),
       loanerBooking: empty(),
@@ -852,6 +893,7 @@ describe('CustomFieldsGdprService', () => {
       } as never,
       auditService as never,
       signatureRequests as never,
+      {} as never,
     );
   }
 

@@ -1079,7 +1079,8 @@
     "sections": {
       "car": "Car",
       "supplier": "Supplier",
-      "dates": "Dates"
+      "dates": "Dates",
+      "customer": "Customer"
     },
     "fields": {
       "make": "Make",
@@ -1131,7 +1132,56 @@
       "title": "Cancel order",
       "reason": "Reason",
       "submit": "Cancel for good",
-      "description": "Cancelling is final."
+      "description": "Cancelling is final.",
+      "deposit": "Cancelling is final. Check the deposit: {{note}}"
+    },
+    "kinds": {
+      "customer": "Customer orders",
+      "stock": "Stock orders"
+    },
+    "customer": {
+      "assign": "Assign customer",
+      "edit": "Edit customer details",
+      "upload": "Upload signature",
+      "reopen": "Change order",
+      "withdraw": "Customer withdraws",
+      "withdrawSubmit": "Record withdrawal",
+      "openDocument": "Open PDF",
+      "save": "Save",
+      "price": "Agreed gross price",
+      "seller": "Salesperson",
+      "noSeller": "No salesperson",
+      "contractDate": "Contract date",
+      "depositNote": "Deposit (note)",
+      "file": "Signed PDF",
+      "signedOn": "Signed on",
+      "reason": "Reason",
+      "version": "Version {{version}}",
+      "lockedLabel": "What is locked?",
+      "lockedHint": "Price, customer and configuration are locked. “Change order” opens them with a reason.",
+      "customerMissing": "Choose a customer",
+      "priceMissing": "Enter the price",
+      "fileMissing": "Choose a PDF",
+      "signedOnMissing": "Choose the signing date",
+      "reasonMissing": "Enter a reason",
+      "depositUnchecked": "Check the deposit",
+      "withdrawDescription": "The order becomes a stock order.",
+      "notedDeposit": "Noted deposit: {{note}}",
+      "depositChecked": "Deposit checked",
+      "signature": {
+        "SIGNED": "Signed",
+        "REOPENED": "New signature needed"
+      },
+      "changes": {
+        "ASSIGNED": "Assigned",
+        "WITHDRAWN": "Withdrawn",
+        "CANCELLED": "Cancelled",
+        "REOPENED": "Opened for changes"
+      },
+      "reopenDialog": {
+        "title": "Change the order?",
+        "description": "A new signature is needed afterwards. Old PDFs stay."
+      }
     }
   }
 }

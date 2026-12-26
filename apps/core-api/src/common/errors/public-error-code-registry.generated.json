@@ -6240,6 +6240,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ORDER_ALREADY_SIGNED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ORDER_CHANGED": {
       "public": true,
       "params": []
@@ -6248,11 +6252,47 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ORDER_CUSTOMER_ERASED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_CUSTOMER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_CUSTOMER_SET": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ORDER_DATE_INVALID": {
       "public": true,
       "params": []
     },
     "VEHICLE_ORDER_DATE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_DEPOSIT_UNCHECKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_DOCUMENT_NOT_PDF": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_NOT_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_PRICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_SIGNED_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_SIGNING_DATE_IN_FUTURE": {
       "public": true,
       "params": []
     },

@@ -48,7 +48,9 @@ vi.mock('@/api/vehicle-orders', () => ({
   useChangeVehicleOrderDate: () => ({ mutateAsync: mocks.changeDate, isPending: false }),
   useCancelVehicleOrder: () => ({ mutateAsync: mocks.cancel, isPending: false }),
   useCopyVehicleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReopenVehicleOrder: () => ({ mutateAsync: vi.fn() }),
 }))
+vi.mock('@/pages/vehicle-stock/useVehicleSaleSeller', () => ({ useSellerEmployees: () => [] }))
 
 const order = (overrides: object = {}) => ({
   id: 'o-1',
@@ -74,6 +76,11 @@ const order = (overrides: object = {}) => ({
   cancel_reason: null,
   options: [],
   date_changes: [],
+  customer_id: null,
+  customer_name: null,
+  signature_state: 'NONE',
+  documents: [],
+  customer_changes: [],
   ...overrides,
 })
 
@@ -217,7 +224,7 @@ describe('VehicleOrderPage (AUT-4544)', () => {
     expect(confirm).toBeDisabled()
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Doppelt bestellt' } })
     fireEvent.click(confirm)
-    await waitFor(() => expect(mocks.cancel).toHaveBeenCalledWith({ id: 'o-1', reason: 'Doppelt bestellt' }))
+    await waitFor(() => expect(mocks.cancel).toHaveBeenCalledWith({ id: 'o-1', reason: 'Doppelt bestellt', depositChecked: true }))
   })
 
   it('WHEN the page is left during the first save THEN the order is stored and the user is not pulled back', async () => {

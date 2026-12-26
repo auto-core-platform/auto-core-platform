@@ -30,6 +30,9 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'TyreSet',
   'Vehicle',
   'VehicleDeposit',
+  'VehicleOrder',
+  'VehicleOrderCustomerChange',
+  'VehicleOrderDocument',
   'VehicleParty',
   'VehiclePurchase',
   'VehicleSale',
@@ -86,6 +89,11 @@ export async function moveCustomerRecords(
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.vehicleDeposit.updateMany({ where, data });
   await tx.vehicleParty.updateMany({ where, data });
+  // AUT-4548: the order, its history and its signed PDFs move together.
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.vehicleOrder.updateMany({ where, data });
+  await tx.vehicleOrderCustomerChange.updateMany({ where, data });
+  await tx.vehicleOrderDocument.updateMany({ where, data });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.vehiclePurchase.updateMany({ where, data });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)

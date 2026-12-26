@@ -3051,6 +3051,7 @@
           "DOWNSTREAM_PURCHASE_ORDER": "Linked to purchase order",
           "DOWNSTREAM_SALES_ORDER": "Linked to sales order",
           "DOWNSTREAM_VEHICLE_SALE": "Linked to vehicle sale",
+          "DOWNSTREAM_VEHICLE_ORDER": "Linked to vehicle order",
           "DOWNSTREAM_VEHICLE_PURCHASE": "Linked to vehicle purchase",
           "DOWNSTREAM_LOANER_BOOKING": "Linked to loaner vehicle booking",
           "DOWNSTREAM_CUSTOMER_CONSENT": "Linked to customer consent",

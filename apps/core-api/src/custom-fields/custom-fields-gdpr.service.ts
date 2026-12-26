@@ -12,6 +12,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
+import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { GDPR_ERASURE_AUDIT_SOURCE } from '../audit/audit-erased-customers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -26,6 +27,7 @@ import { SignatureRequestService } from '../signature/signature-request.service.
 import {
   anonymizeBookingRequests,
   anonymizeImportRows,
+  anonymizeVehicleOrderTexts,
 } from './customer-erasure-residue.js';
 import {
   assertNoCustomerErasureBlockers,
@@ -83,6 +85,7 @@ export class CustomFieldsGdprService {
     private readonly tenantContext: TenantContextService,
     private readonly auditService: AuditService,
     private readonly signatureRequests: SignatureRequestService,
+    private readonly pdfStorage: PdfStorage,
   ) {}
 
   private mapCustomFieldEntries(
@@ -365,6 +368,7 @@ export class CustomFieldsGdprService {
     const linked = await fetchArt15LinkedRecords(
       {
         prisma: this.prisma,
+        storage: this.pdfStorage,
         tenantId,
         customerId,
         siteIds: tenantSiteIds,
@@ -594,6 +598,7 @@ export class CustomFieldsGdprService {
           locked?.email ?? null,
         );
         await anonymizeImportRows(tx, tenantId, customerId);
+        await anonymizeVehicleOrderTexts(tx, tenantId, customerId);
         // Records merged into this one (AUT-2821): their import rows and older log entries are erased with it.
         const merged = await tx.customerMerge.findMany({
           where: { tenant_id: tenantId, target_customer_id: customerId },

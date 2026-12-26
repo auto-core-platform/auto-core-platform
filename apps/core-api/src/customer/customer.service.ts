@@ -159,6 +159,9 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'StaffTask',
   'TyreSet',
   'VehicleDeposit',
+  'VehicleOrder',
+  'VehicleOrderCustomerChange',
+  'VehicleOrderDocument',
   'VehicleParty',
   'VehicleSale',
   'WorkshopOrder',
@@ -234,6 +237,7 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    vehicleOrders,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -284,6 +288,17 @@ async function getCustomerReferenceCounts(
     prisma.dunningNotice.count({ where: tenantScoped }),
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleDeposit.count({ where: tenantScoped }),
+    // AUT-4548: orders of the customer, also ones the customer withdrew from (every document has such an entry).
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.vehicleOrder.count({
+      where: {
+        tenant_id: tenantId,
+        OR: [
+          { customer_id: customerId },
+          { customer_changes: { some: { customer_id: customerId } } },
+        ],
+      },
+    }),
   ]);
   return {
     salesOrders,
@@ -305,6 +320,7 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    vehicleOrders,
   };
 }
 
@@ -767,6 +783,7 @@ export class CustomerService {
       counts.workshopOrders,
       counts.vehiclePurchases,
       counts.vehicleSales,
+      counts.vehicleOrders,
       counts.loanerBookings,
       counts.tyreSets,
       counts.legacyDocuments,

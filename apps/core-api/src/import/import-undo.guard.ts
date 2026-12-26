@@ -329,6 +329,22 @@ function customerRefChecks(
         client.vehicleSale.findMany({ where: customerWhere(ids), select }),
     ),
     byCustomer(
+      'vehicleOrder',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_ORDER,
+      (ids) =>
+        client.vehicleOrder.findMany({ where: customerWhere(ids), select }),
+    ),
+    // An order the customer withdrew from still names them (AUT-4548).
+    byCustomer(
+      'vehicleOrderCustomerChange',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_ORDER,
+      (ids) =>
+        client.vehicleOrderCustomerChange.findMany({
+          where: customerWhere(ids),
+          select,
+        }),
+    ),
+    byCustomer(
       'vehiclePurchase',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_PURCHASE,
       (ids) =>
