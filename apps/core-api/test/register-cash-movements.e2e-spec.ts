@@ -21,6 +21,11 @@ import {
 import { createRoleBearer } from './helpers/role-session.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+// Old-system documents are from an earlier year than the run.
+const earlierYear = Number(viennaToday().slice(0, 4)) - 2;
+const oldInvoiceDate = `${earlierYear}-03-01`;
+const oldCreditNoteDate = `${earlierYear}-04-01`;
+
 /** AUT-4490: cash movements, the safe, refunds and old-system invoices at a German register. */
 describe('German register cash movements (e2e)', () => {
   const tse = createRegisterTse();
@@ -132,7 +137,7 @@ describe('German register cash movements (e2e)', () => {
     post(at('/old-payments'), {
       idempotencyKey: randomUUID(),
       customerName: 'Erika Beispiel',
-      documents: [{ number, date: '2024-03-01', amount: '250.00' }],
+      documents: [{ number, date: oldInvoiceDate, amount: '250.00' }],
       tender: 'CASH',
       ...extra,
     });
@@ -142,7 +147,7 @@ describe('German register cash movements (e2e)', () => {
       idempotencyKey: randomUUID(),
       customerName: 'Erika Beispiel',
       creditNoteNumber,
-      creditNoteDate: '2024-04-01',
+      creditNoteDate: oldCreditNoteDate,
       oldInvoiceNumber: 'ALT-77',
       amount: '10.00',
       tender: 'CASH',
@@ -343,7 +348,7 @@ describe('German register cash movements (e2e)', () => {
 
   it('case 30: WHEN the old number or date is missing THEN the payment is refused', async () => {
     for (const document of [
-      { number: '  ', date: '2024-03-01', amount: '1.00' },
+      { number: '  ', date: oldInvoiceDate, amount: '1.00' },
       { number: 'ALT-2', amount: '1.00' },
     ]) {
       await oldPayment('ALT-2', { documents: [document] }).expect(400);
@@ -512,7 +517,7 @@ describe('German register cash movements (e2e)', () => {
       idempotencyKey: randomUUID(),
       customerName: 'x',
       creditNoteNumber: 'GS-1',
-      creditNoteDate: '2024-04-01',
+      creditNoteDate: oldCreditNoteDate,
       oldInvoiceNumber: 'A',
       amount: '1.00',
       tender: 'CASH',
