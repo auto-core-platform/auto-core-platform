@@ -2,20 +2,25 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
-import { recallConfirmation, withRecallBillingConfirmation } from '@/features/workshop/recall-billing'
 import { fetchWithAuth } from '../client'
 import { workshopKeys } from './keys'
 import { WORKSHOP_API } from './request'
 
-export const useCreateInvoiceFromWorkshopOrder = () => {
+/**
+ * AUT-4590: asks before recall work is billed to the customer. The caller passes it in, because this
+ * module is part of the startup bundle and the dialog is not.
+ */
+type ConfirmingSend = (send: (confirmed: boolean) => Promise<Response>) => Promise<Response>
+
+export const useCreateInvoiceFromWorkshopOrder = (confirming: ConfirmingSend) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (orderId: string) => {
-      const response = await withRecallBillingConfirmation(async (confirmed) => {
+      const response = await confirming(async (confirmed) => {
         const attempt = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/create-invoice`, {
           method: 'POST',
           ...(confirmed
-            ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(recallConfirmation(confirmed)) }
+            ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recallBillingConfirmed: true }) }
             : {}),
         })
         if (!attempt.ok) {
