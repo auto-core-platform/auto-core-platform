@@ -1,4 +1,4 @@
-import { Prisma, WorkshopLineItemType } from '@prisma/client';
+import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { Prisma as PrismaNamespace } from '@prisma/client';
 import {
   loadLineTaxContext,
@@ -50,11 +50,14 @@ export function buildLoanerFeeLineItemData(params: {
   unitPriceCents: number;
   quantityDays: number;
   vatRate: Prisma.Decimal;
+  /** AUT-4641: a line ACP adds states who pays it, never taking it from the task. */
+  costBearer: CostBearer;
 }): PrismaNamespace.WorkshopTaskLineItemUncheckedCreateInput {
   const grossUnitPrice = new Prisma.Decimal(params.unitPriceCents).div(100);
   return {
     tenant_id: params.tenantId,
     workshop_task_id: params.workshopTaskId,
+    cost_bearer: params.costBearer,
     type: WorkshopLineItemType.FEE,
     part_execution_status: null,
     item_no: LOANER_FEE_ITEM_NO,

@@ -4,7 +4,7 @@ import {
   PAYER_PARTY_ROLES,
   pickStoredPayer,
   type PayerCustomer,
-} from '../workshop/workshop-order-payer.js';
+} from '../invoices/payer/order-payer.js';
 import { customerDisplayName } from './customer-import.email-match.js';
 import type { ImportRowIssue } from './import.types.js';
 import { chunked } from './open-workshop-order-import.parents.js';

@@ -1,3 +1,4 @@
+import { orderPayerRecordOf } from '../invoices/payer/order-payer.js';
 import type { WorkshopApproverKind } from '@prisma/client';
 
 /**
@@ -11,7 +12,7 @@ export function resolveEstimateRecipient<T extends object>(order: {
   approver_customer?: T | null;
 }): T | null {
   if (order.approver_kind === 'PAYER') {
-    return order.bill_to_customer ?? order.customer;
+    return orderPayerRecordOf(order);
   }
   if (order.approver_kind === 'CONTACT') {
     return order.approver_customer ?? order.customer;

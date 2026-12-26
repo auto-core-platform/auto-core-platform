@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { resolveOrderPayer } from '../workshop/workshop-order-payer.js';
+import { resolveOrderPayer } from '../invoices/payer/order-payer.js';
 import {
   ImportEntityType,
   ImportRowAction,

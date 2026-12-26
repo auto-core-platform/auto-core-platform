@@ -5,10 +5,10 @@ import {
   buildInternalSettlementSummary,
   effectiveLineCostBearer,
   hasNonCustomerCostBearer,
-  pickCostBearerPayer,
   splitGoodwillLine,
   splitLinesByCostBearer,
 } from './invoice-split.helpers.js';
+import { pickCostBearerPayer } from './payer/third-party-payer.js';
 import { calculateInvoiceTotals } from './invoice-creation.helpers.js';
 
 type SplitLine = Parameters<typeof splitGoodwillLine>[0];
