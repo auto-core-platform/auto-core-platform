@@ -99,3 +99,36 @@ export class RecordCreditOffsetDto {
   @Matches(/^\d{1,8}(\.\d{1,2})?$/)
   amount!: string;
 }
+
+/** AUT-2925: use credit without an invoice for this invoice. */
+export class RecordAdvanceOffsetDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('4')
+  idempotencyKey!: string;
+
+  @ApiProperty({ format: 'date', example: '2026-12-14' })
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  bookingDate!: string;
+
+  @ApiProperty({
+    example: '60.00',
+    description: 'EUR, up to credit and open amount.',
+  })
+  @Matches(/^\d{1,8}(\.\d{1,2})?$/)
+  amount!: string;
+}
+
+export class AdvanceCandidateDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ format: 'date' }) receivedOn!: string;
+  @ApiProperty({ type: String, nullable: true }) referenceText!: string | null;
+  @ApiProperty() remainingAmount!: string;
+  @ApiProperty({ description: 'Credit, but not more than the open amount.' })
+  suggestedAmount!: string;
+}
+
+export class AdvanceCandidatesDto {
+  @ApiProperty({ type: [AdvanceCandidateDto] })
+  items!: AdvanceCandidateDto[];
+}

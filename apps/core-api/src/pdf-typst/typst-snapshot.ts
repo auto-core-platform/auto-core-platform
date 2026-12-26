@@ -128,6 +128,7 @@ const snapshotSchema = z.strictObject({
   locale: z.enum(['de', 'en']),
   title: text(120),
   issued_on: z.iso.date(),
+  page: z.literal('receipt-80').optional(),
   footer: z.strictObject({ label: short, page_numbers: z.boolean() }),
   watermark: text(40).nullable(),
   branding: z.strictObject({

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { NotificationOutboxStatus } from '@prisma/client';
+import { NotificationChannel, NotificationOutboxStatus } from '@prisma/client';
+import { mailFailureSignal } from '../common/logging/operational-signals.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
@@ -94,7 +95,7 @@ export class NotificationOutboxRecoveryService {
 
   /** Fails notices that waited past the window. Runs before the wake-ups, so they are never sent late. */
   private async failStaleUnsent(tenantId: string, now: Date): Promise<void> {
-    const failed = await this.prisma.notificationOutbox.updateMany({
+    const failed = await this.prisma.notificationOutbox.updateManyAndReturn({
       where: {
         tenant_id: tenantId,
         status: NotificationOutboxStatus.PENDING,
@@ -112,10 +113,14 @@ export class NotificationOutboxRecoveryService {
         lease_token: null,
         lease_expires_at: null,
       },
+      select: { id: true, channel: true },
     });
-    if (failed.count > 0) {
+    for (const row of failed) {
+      this.signalMailFailure(row, tenantId, 'STALE_UNSENT');
+    }
+    if (failed.length > 0) {
       this.logger.warn(
-        `Failed ${failed.count} unsent notifications past the sending window for one tenant`,
+        `Failed ${failed.length} unsent notifications past the sending window for one tenant`,
       );
     }
   }
@@ -161,7 +166,7 @@ export class NotificationOutboxRecoveryService {
         status: NotificationOutboxStatus.SENDING,
         lease_expires_at: { lt: now },
       },
-      select: { id: true, attempts: true, body: true },
+      select: { id: true, attempts: true, body: true, channel: true },
       take: RECOVERY_BATCH,
       orderBy: { lease_expires_at: 'asc' },
     });
@@ -196,11 +201,31 @@ export class NotificationOutboxRecoveryService {
                 lease_expires_at: null,
               },
       });
+      if (released.count === 1 && delaySeconds === null) {
+        this.signalMailFailure(row, tenantId, 'LEASE_EXPIRED');
+      }
       if (released.count === 1 && delaySeconds !== null && canWake) {
         // Woken at its due time. Without a wake here (the queue is off), a later sweep that can wake picks it up once due.
         await this.wake(row.id, tenantId, delaySeconds);
       }
     }
+  }
+
+  /** AUT-4264: the sweep fails rows for good when the queue or worker is broken, so it alerts too. */
+  private signalMailFailure(
+    row: { id: string; channel: NotificationChannel },
+    tenantId: string,
+    code: string,
+  ): void {
+    if (row.channel !== NotificationChannel.EMAIL) return;
+    this.logger.error(
+      mailFailureSignal({
+        source: 'notification_outbox',
+        id: row.id,
+        tenantId,
+        code,
+      }),
+    );
   }
 
   private async wake(

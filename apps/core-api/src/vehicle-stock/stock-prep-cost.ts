@@ -5,6 +5,7 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
 export const WORKSHOP_STOCK_PREP_PART_COST_MISSING =
   'WORKSHOP_STOCK_PREP_PART_COST_MISSING';
@@ -109,6 +110,42 @@ export type StockPrepLaborLine = {
   labor_operation_id: string | null;
   labor_category_id: string | null;
 };
+
+/**
+ * Cost of the consumption rows of an order: an issue has a negative quantity, its undo a positive one that takes it
+ * back (AUT-4681). Every row must have a cost basis.
+ */
+export function stockPrepPartsCost(
+  consumption: ReadonlyArray<{
+    quantity: Prisma.Decimal;
+    cost_basis: Prisma.Decimal | null;
+  }>,
+): Prisma.Decimal {
+  return consumption.reduce(
+    (sum, entry) => sum.sub(entry.quantity.mul(entry.cost_basis!)),
+    new Prisma.Decimal(0),
+  );
+}
+
+/** Cost of rated labor lines: the actual hours, else the hours of the line. */
+export function stockPrepLaborCost(
+  lines: ReadonlyArray<
+    Parameters<typeof laborLineHours>[0] & {
+      actual_hours: Prisma.Decimal | null;
+      internal_cost_rate: Prisma.Decimal;
+    }
+  >,
+): Prisma.Decimal {
+  return lines.reduce(
+    (sum, line) =>
+      sum.add(
+        (line.actual_hours ?? laborLineHours(line)).mul(
+          line.internal_cost_rate,
+        ),
+      ),
+    new Prisma.Decimal(0),
+  );
+}
 
 type DefaultRates = {
   operations: Map<string, Prisma.Decimal | null>;

@@ -129,6 +129,7 @@
       "totals": {
         "taxBreakdownTitle": "Umsatzsteuer-Aufschlüsselung",
         "taxRateRow": "{{rate}} % USt (Netto {{net}})",
+        "passThrough": "Durchlaufende Posten (ohne USt)",
         "net": "Netto",
         "tax": "USt.",
         "totalSavings": "Ersparnis gesamt",

@@ -17,6 +17,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'CustomerMerge',
   'CustomerNote',
   'DunningNotice',
+  'CustomerAdvance',
   'CustomerPrivacyNoticeReceipt',
   'EInvoiceRecipientRequirement',
   'Invoice',
@@ -90,6 +91,9 @@ export async function moveCustomerRecords(
   // The money follows the reservation and the sale, so the target's sale still credits it (AUT-4444).
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.vehicleDeposit.updateMany({ where, data });
+  // AUT-2925: money received without an invoice moves with the customer.
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.customerAdvance.updateMany({ where, data });
   await tx.vehicleParty.updateMany({ where, data });
   // AUT-4548: the order, its history and its signed PDFs move together.
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)

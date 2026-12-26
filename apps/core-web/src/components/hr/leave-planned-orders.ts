@@ -1,4 +1,5 @@
 import { addLocalDays, formatLocalDateInZone, formatTimeInZone, localDateRangeToUtc } from '@/lib/format'
+import type { LeavePlannedOrder } from '@/api/hr'
 import type { PlannerBooking } from '@/api/workshop'
 
 /** Planner API accepts at most 8 days per request; 7-day windows, capped at 8 windows. */
@@ -9,12 +10,38 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 export type PlannedOrderConflict = {
   orderId: string
   orderNumber: string
-  mechanicName: string
-  /** Local planner date of the booking start (YYYY-MM-DD). */
+  /** Local date of the booking start (YYYY-MM-DD). */
   date: string
   /** Local wall-clock start (HH:mm). */
   time: string
+  /** Local end date, only when the order ends on a later day than it starts. */
+  endDate: string | null
+  /** Site name, only for an order that is not at the caller's active site. */
+  otherSiteName: string | null
 }
+
+export function isLeaveRange(startOn: string, endOn: string): boolean {
+  return ISO_DATE.test(startOn) && ISO_DATE.test(endOn) && endOn >= startOn
+}
+
+/** Server orders as local dates and times; the server already filtered and sorted them. */
+export function toPlannedOrderConflicts(orders: LeavePlannedOrder[], timezone: string): PlannedOrderConflict[] {
+  return orders.map((order) => {
+    const date = formatLocalDateInZone(new Date(order.scheduledStartAt), timezone)
+    const endDate = order.scheduledEndAt ? formatLocalDateInZone(new Date(order.scheduledEndAt), timezone) : date
+    return {
+      orderId: order.orderId,
+      orderNumber: order.orderNumber,
+      date,
+      time: formatTimeInZone(order.scheduledStartAt, timezone) ?? '',
+      endDate: endDate === date ? null : endDate,
+      otherSiteName: order.otherSite ? order.siteName : null,
+    }
+  })
+}
+
+// The open-requests list (AUT-3087) still reads the active site's planner; the booking and edit dialogs ask the server.
+type PlannerStartConflict = Pick<PlannedOrderConflict, 'orderId' | 'orderNumber' | 'date' | 'time'> & { mechanicName: string }
 
 /** UTC windows covering startOn..endOn (inclusive local dates); empty for an invalid range. */
 export function buildLeavePlannerWindows(
@@ -39,9 +66,9 @@ export function findPlannedOrderConflicts(
   startOn: string,
   endOn: string,
   timezone: string,
-): PlannedOrderConflict[] {
+): PlannerStartConflict[] {
   const seen = new Set<string>()
-  const conflicts: PlannedOrderConflict[] = []
+  const conflicts: PlannerStartConflict[] = []
   for (const booking of bookings) {
     if (booking.mechanicId !== employeeId || booking.occupancyKind !== 'BOOKING' || seen.has(booking.orderId)) continue
     const start = new Date(booking.scheduledStartAt)

@@ -263,6 +263,7 @@ export const ENTITY_ACTION_IDS = {
   paymentJournalExportCsv: 'paymentJournal.exportCsv',
   recapitulativeStatementExportCsv: 'recapitulativeStatement.exportCsv',
   vehicleDepositPayBack: 'vehicleDeposit.payBack',
+  customerAdvancePayBack: 'customerAdvance.payBack',
   downPaymentRequest: 'downPayment.request',
   workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
   workshopKpiExportStockCsv: 'workshopKpi.exportStockCsv',
@@ -360,10 +361,14 @@ export const ENTITY_ACTION_IDS = {
   invoiceFinalize: 'invoice.finalize',
   invoiceDiscardDraft: 'invoice.discardDraft',
   invoiceRecordSettlement: 'invoice.recordSettlement',
+  invoiceTakeRegisterPayment: 'invoice.takeRegisterPayment',
+  invoiceCorrectRegisterPayment: 'invoice.correctRegisterPayment',
+  invoicePrintRegisterReceipt: 'invoice.printRegisterReceipt',
   invoiceReverseSettlement: 'invoice.reverseSettlement',
   invoiceRecordTransfer: 'invoice.recordTransfer',
   invoicePayoutCredit: 'invoice.payoutCredit',
   invoiceOffsetCredit: 'invoice.offsetCredit',
+  invoiceOffsetAdvance: 'invoice.offsetAdvance',
   invoicePrintWriteOffReceipt: 'invoice.printWriteOffReceipt',
   invoiceReconcileSettlement: 'invoice.reconcileSettlement',
   invoiceCancelFiscalReceipt: 'invoice.cancelFiscalReceipt',
@@ -430,6 +435,9 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionFileLegacy: 'bankTransaction.fileLegacy',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionCollective: 'bankTransaction.collective',
+  bankTransactionCustomerMoney: 'bankTransaction.customerMoney',
+  bankTransactionSupplierBonus: 'bankTransaction.supplierBonus',
+  bankTransactionIgnoreRules: 'bankTransaction.ignoreRules',
   bankTransactionUndo: 'bankTransaction.undo',
   bankTransactionReviewMatches: 'bankTransaction.reviewMatches',
   bankTransactionBookMatches: 'bankTransaction.bookMatches',
@@ -681,7 +689,7 @@ export type EntityActionChild<TRecord, TRunContext> = {
   isAllowed?: (access: Access) => boolean
   isEnabled?: (record: TRecord) => boolean
   children?: EntityActionChildren<TRecord, TRunContext>
-  run?: (record: TRecord, context: TRunContext) => void | Promise<void>
+  run?: (record: TRecord, context: TRunContext, input?: EntityActionRunInput) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>
 
 export type EntityActionChildren<TRecord, TRunContext> =

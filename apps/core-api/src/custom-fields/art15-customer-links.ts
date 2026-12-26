@@ -57,6 +57,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'Invoice.customer_id': { section: 'invoices' },
   'LegacyDocument.customer_id': { section: 'legacy_documents' },
   'LegacyDocument.bill_to_customer_id': { section: 'legacy_documents' },
+  'CustomerAdvance.customer_id': { section: 'customer_advances' },
   'LoanerBooking.customer_id': { section: 'loaner_bookings' },
   'PickerlContactLog.customer_id': { section: 'pickerl_contacts' },
   'PickerlHiddenVehicle.customer_id': { section: 'pickerl_hidden_vehicles' },

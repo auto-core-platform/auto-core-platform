@@ -638,4 +638,80 @@ describe('Supplier Price List Import (e2e)', () => {
       expect(Number(item.cost_price)).toBe(1200);
     });
   });
+
+  it('keeps a price set after the preview and imports the other rows (AUT-4667)', async () => {
+    const skus = ['AUT4667-CHANGED', 'AUT4667-SAME'];
+    await runWithTenantContext(tenantA.tenantId, () =>
+      tenantPrismaA.catalogItem.createMany({
+        data: skus.map((sku) => ({
+          tenant_id: tenantA.tenantId,
+          sku,
+          name: sku,
+          cost_price: 10,
+          retail_price: 20,
+          unit: 'pcs',
+        })),
+      }),
+    );
+    const csv = Buffer.from(
+      [
+        Object.values(SUPPLIER_CSV_MAPPING).join(';'),
+        ...skus.map((sku) => `${sku};;${sku};;11,00;;pcs`),
+      ].join('\n'),
+    );
+    const preview = await uploadSupplierDryRun(
+      app,
+      adminTokenA,
+      vendorA.id,
+      csv,
+      'aut-4667.csv',
+    );
+    expect(preview.body.totals.update).toBe(2);
+
+    // A person changes one price between preview and import.
+    await runWithTenantContext(tenantA.tenantId, () =>
+      tenantPrismaA.catalogItem.updateMany({
+        where: { tenant_id: tenantA.tenantId, sku: 'AUT4667-CHANGED' },
+        data: { cost_price: 15, retail_price: 35 },
+      }),
+    );
+
+    const applied = await request(app.getHttpServer())
+      .post(`/api/imports/${preview.body.id}/apply`)
+      .set('Authorization', `Bearer ${adminTokenA}`)
+      .send({})
+      .expect(202);
+    expect(applied.body.status).toBe('APPLIED');
+    expect(applied.body.totals).toMatchObject({ update: 1, error: 1 });
+
+    const refused = await request(app.getHttpServer())
+      .get(`/api/imports/${preview.body.id}/rows?hasErrors=true`)
+      .set('Authorization', `Bearer ${adminTokenA}`)
+      .expect(200);
+    expect(refused.body.data).toEqual([
+      expect.objectContaining({
+        external_id: 'AUT4667-CHANGED',
+        errors: [
+          {
+            code: 'IMPORT_ROW_STALE',
+            message:
+              'Einkaufspreis wurde seit der Vorschau im Katalog geändert',
+          },
+        ],
+      }),
+    ]);
+
+    await runWithTenantContext(tenantA.tenantId, async () => {
+      const items = await tenantPrismaA.catalogItem.findMany({
+        where: { tenant_id: tenantA.tenantId, sku: { in: skus } },
+        orderBy: { sku: 'asc' },
+      });
+      expect(
+        items.map((i) => [Number(i.cost_price), Number(i.retail_price)]),
+      ).toEqual([
+        [15, 35],
+        [11, 20],
+      ]);
+    });
+  });
 });

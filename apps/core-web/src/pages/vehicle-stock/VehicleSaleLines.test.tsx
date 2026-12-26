@@ -8,7 +8,7 @@ import type { VehicleSale, VehicleSaleLine } from '@/api/vehicle-stock'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { confirmedVehicleSale } from './vehicle-sale-confirm'
-import { saleTotal, storedCarPrice } from './vehicle-sale-lines'
+import { saleRevenueTotal, saleTotal, storedCarPrice } from './vehicle-sale-lines'
 import { VehicleSaleLines } from './VehicleSaleLines'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
 
@@ -318,5 +318,82 @@ describe('VehicleSaleLines accessories and internal order (AUT-4551)', () => {
     await act(async () => fireEvent.click(confirm))
     expect(changeLine).toHaveBeenCalledWith({ type: 'remove', lineId: 'Winterräder', internalOrder })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('VehicleSaleLines, money paid for the buyer (AUT-4550)', () => {
+  const fee = line('Zulassung', 'REGISTRATION_FEE', 180, { tax_rule: 'PASS_THROUGH', pass_through_reference: 'B-17' })
+
+  const open = () => {
+    // The Radix select needs these, which jsdom lacks.
+    Element.prototype.scrollIntoView = vi.fn()
+    Element.prototype.hasPointerCapture = vi.fn(() => false)
+    fireEvent.click(addButton())
+    return screen.getByRole('dialog', { name: copy.addTitle })
+  }
+  const pick = (dialog: HTMLElement, name: string, option: string) => {
+    fireEvent.keyDown(within(dialog).getByRole('combobox', { name }), { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('option', { name: option }))
+  }
+
+  it('adds a registration fee only with receipt number and confirmation', async () => {
+    show()
+    const dialog = open()
+    pick(dialog, copy.type, copy.types.REGISTRATION_FEE)
+    pick(dialog, copy.taxRule, copy.passThrough)
+    fireEvent.change(within(dialog).getByLabelText(copy.name), { target: { value: 'Zulassung' } })
+    fireEvent.change(within(dialog).getByLabelText(copy.price), { target: { value: '180' } })
+    const save = within(dialog).getByRole('button', { name: copy.save })
+    expect(save).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.passThroughIncomplete)
+
+    fireEvent.change(within(dialog).getByLabelText(copy.receiptNumber), { target: { value: ' B-17 ' } })
+    expect(save).toBeDisabled()
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: copy.passThroughConfirm }))
+    await act(async () => fireEvent.click(save))
+
+    expect(changeLine).toHaveBeenCalledWith({
+      type: 'add',
+      data: {
+        line_type: 'REGISTRATION_FEE',
+        description: 'Zulassung',
+        quantity: 1,
+        unit_price_gross: 180,
+        tax_rule: 'PASS_THROUGH',
+        pass_through_reference: 'B-17',
+        pass_through_confirmed: true,
+      },
+    })
+  })
+
+  it('adds a registration fee with VAT without asking for a receipt', async () => {
+    show()
+    const dialog = open()
+    pick(dialog, copy.type, copy.types.REGISTRATION_FEE)
+    expect(within(dialog).queryByLabelText(copy.receiptNumber)).toBeNull()
+    fireEvent.change(within(dialog).getByLabelText(copy.name), { target: { value: 'Zulassung' } })
+    fireEvent.change(within(dialog).getByLabelText(copy.price), { target: { value: '180' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: copy.save })))
+
+    expect(changeLine).toHaveBeenCalledWith({
+      type: 'add',
+      data: { line_type: 'REGISTRATION_FEE', description: 'Zulassung', quantity: 1, unit_price_gross: 180 },
+    })
+  })
+
+  it('shows the receipt on the row and offers it no discount', () => {
+    show({ sale: sale([car, fee], 30000) })
+    expect(screen.getByRole('list').textContent).toContain('Durchlaufend, Beleg B-17')
+    const dialog = open()
+    pick(dialog, copy.type, copy.types.DISCOUNT)
+    fireEvent.keyDown(within(dialog).getByRole('combobox', { name: copy.target }), { key: 'ArrowDown' })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([copy.types.VEHICLE])
+  })
+
+  it('confirms the sale price without the money paid for the buyer, which the buyer still pays', () => {
+    const stored = sale([car, fee], 30000)
+    expect(saleTotal(stored, 30000)).toBe(30180)
+    expect(saleRevenueTotal(stored, 30000)).toBe(30000)
+    expect(confirmedVehicleSale({ sale_price: 30000, customer_id: 'c-1' }, null, stored).sale_price).toBe(30000)
   })
 })

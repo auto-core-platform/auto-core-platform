@@ -140,6 +140,36 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       expect(receiptResponse.body.status).toBe('COMPLETED');
     });
 
+    it('AUT-3133: asks before a second receipt with the same delivery note, also in parallel', async () => {
+      const poResponse = await createPurchaseOrder([
+        { catalogItemId, quantity: 10, unitCost: 10 },
+      ]);
+      const receive = (extra: Record<string, unknown> = {}) =>
+        request(app.getHttpServer())
+          .post(`/api/purchase-orders/${poResponse.body.id}/receive`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            items: [
+              { itemId: poItemIdFor(poResponse, catalogItemId), quantity: 3 },
+            ],
+            deliveryNoteNumber: 'LS-3133',
+            ...extra,
+          });
+
+      const answers = await Promise.all([receive(), receive()]);
+      expect(answers.map((a) => a.status).sort()).toEqual([201, 409]);
+      expect(answers.find((a) => a.status === 409)?.body).toMatchObject({
+        code: 'DELIVERY_NOTE_ALREADY_BOOKED',
+      });
+      expect(
+        await prisma.purchaseReceipt.count({
+          where: { purchase_order_id: poResponse.body.id },
+        }),
+      ).toBe(1);
+
+      await receive({ confirmDuplicateDeliveryNote: true }).expect(201);
+    });
+
     it('should atomically update PO status and create ledger entries', async () => {
       // Create PO with 2 items
       const item2 = await prisma.catalogItem.create({

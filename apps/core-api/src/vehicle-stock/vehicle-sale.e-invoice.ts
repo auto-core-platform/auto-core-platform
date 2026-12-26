@@ -1,3 +1,4 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import {
   CostBearer,
   InvoiceTaxMode,
@@ -26,6 +27,10 @@ import {
 } from './vehicle-sale.finalize.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { findSaleLines } from './lines/vehicle-sale-line.store.js';
+import {
+  isPassThrough,
+  type SaleLine,
+} from './lines/vehicle-sale-line.rules.js';
 import {
   depositPaidLine,
   loadSaleDeposit,
@@ -88,6 +93,7 @@ async function draftInvoice(
       line_discount_type: null,
       line_discount_value: null,
       line_discount_gross: null,
+      non_revenue: null,
       accounting_snapshot: null,
       is_shop_supplies: false,
       position,
@@ -96,6 +102,20 @@ async function draftInvoice(
     customer: sale.customer,
     vehicle: sale.vehicle,
   } as unknown as InvoiceWithRelations;
+}
+
+export const VEHICLE_SALE_PASS_THROUGH_E_INVOICE =
+  'VEHICLE_SALE_PASS_THROUGH_E_INVOICE';
+
+/** AUT-4550: a structured invoice cannot mix "not subject to VAT" with other categories (until slice B8). */
+function assertNoPassThroughLines(lines: readonly SaleLine[]): void {
+  if (lines.some(isPassThrough)) {
+    throw new UnprocessableEntityException({
+      code: VEHICLE_SALE_PASS_THROUGH_E_INVOICE,
+      message:
+        'This buyer needs a structured e-invoice. Money paid for the customer cannot be on it.',
+    });
+  }
 }
 
 /** The preflight of a vehicle sale; margin scheme sales are refused by the commit gate. */
@@ -159,6 +179,7 @@ export function vehicleSaleCandidate(
       taxMode: InvoiceTaxMode.STANDARD,
     });
     if (!structured) return null;
+    assertNoPassThroughLines(await findSaleLines(tx, tenantId, sale.id));
     return buildEInvoiceCandidate(
       {
         tenantId,

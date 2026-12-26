@@ -236,8 +236,12 @@ describe('VehicleSaleService characterization', () => {
     prisma.invoice.updateMany.mockResolvedValue({
       count: options.invoiceNumberCount ?? 1,
     });
-    prisma.vehicle.updateMany.mockResolvedValue({
-      count: options.stockGuardCount ?? 1,
+    // The row lock is a vehicle write too; only the stock write can find the car gone.
+    prisma.vehicle.updateMany.mockImplementation((args: unknown) => {
+      const { data } = args as { data: { stock_status?: null } };
+      const count =
+        data.stock_status === null ? (options.stockGuardCount ?? 1) : 1;
+      return Promise.resolve({ count });
     });
   };
 
@@ -974,7 +978,11 @@ describe('VehicleSaleService characterization', () => {
       expect(error).toMatchObject({
         message: 'Invoice was already transitioned by another request',
       });
-      expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+      expect(prisma.vehicle.updateMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ stock_status: null }),
+        }),
+      );
     });
 
     it.each([

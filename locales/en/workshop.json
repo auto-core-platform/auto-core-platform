@@ -1307,6 +1307,8 @@
       "ownBearer": "A line has its own payer, cannot switch.",
       "switchFailed": "Could not change the payer",
       "warningTitle": "Check claim and payer",
+      "linesWithoutClaim_one": "{{count}} warranty line without a claim",
+      "linesWithoutClaim_other": "{{count}} warranty lines without a claim",
       "issueOpen": "Claim open, paid by: {{payer}}",
       "issueApproved": "Approved, but paid by: {{payer}}",
       "issueRejected": "Rejected, but paid by: {{payer}}",

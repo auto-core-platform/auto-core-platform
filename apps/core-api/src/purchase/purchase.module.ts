@@ -89,6 +89,7 @@ import { PartCancellationService } from './part-cancellation/part-cancellation.s
     PurchaseService,
     PurchaseProposeDraftService,
     PurchaseReceiptService,
+    VendorCreditNoteService,
   ],
 })
 export class PurchaseModule {}

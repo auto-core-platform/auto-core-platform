@@ -226,4 +226,47 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
     await expect(page).toHaveURL(/\/inventory\/new-item-9\/ledger\?sku=ZZZ-TEST-01/)
     expect(problems).toEqual([])
   })
+
+  test('WHEN the part number only differs in separators THEN the dialog links the existing part and creates after the confirmation (AUT-3130, de, 375)', async ({
+    page,
+  }, testInfo) => {
+    const requests: (CreateRequest & { confirm_similar_sku?: boolean })[] = []
+    const problems = collectProblems(page)
+    await mockInventoryPage(page, (body) => {
+      requests.push(body)
+      return { status: 201, json: { id: 'new-item-3' } }
+    })
+    // Registered after the page mocks, so it wins over their empty lookup answer.
+    await page.route(/\/api\/inventory\/sku-lookup\//, (route) =>
+      route.fulfill({
+        json: {
+          exists: false,
+          itemId: null,
+          similar: [{ itemId: 'item-oil', sku: 'AU-OEL-5W30', brandId: null, unit: 'l', quantityAvailable: 20.8 }],
+        },
+      }),
+    )
+    await page.route(/\/api\/inventory\/new-item-3$/, (route) =>
+      route.fulfill({ json: { ...createMockInventoryItem({ id: 'new-item-3', sku: 'AUOEL5W30' }), cost_price: 42 } }),
+    )
+    await page.goto('/inventory')
+    await page.locator('[data-table-row="true"]').first().waitFor()
+
+    const dialog = await fillItem(page)
+    await dialog.getByLabel(copy.sku).fill('AUOEL5W30')
+    await dialog.getByLabel(copy.name).focus()
+    await expect(dialog.getByRole('alert')).toContainText('AU-OEL-5W30 · 20,8 l')
+    await expect(dialog.getByRole('link', { name: copy.skuExistsOpen })).toBeVisible()
+    await dialog.getByRole('button', { name: copy.submit }).click()
+    await expect(dialog.getByText(copy.skuSimilarConfirmMissing)).toBeVisible()
+    expect(requests).toHaveLength(0)
+    await dialog.getByText(copy.skuSimilarConfirmMissing).scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-3130-similar-part-number-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('checkbox', { name: copy.skuSimilarConfirm }).click()
+    await dialog.getByRole('button', { name: copy.submit }).click()
+    await expect.poll(() => requests.length).toBe(1)
+    expect(requests[0]?.confirm_similar_sku).toBe(true)
+    expect(problems).toEqual([])
+  })
 })

@@ -330,6 +330,7 @@ model Tenant {
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
+  cash_receipt_events              CashReceiptEvent[]
   cash_closings                    CashClosing[]
   register_outages                 RegisterOutage[]
   standard_fees          StandardFee[]
@@ -372,6 +373,9 @@ model Tenant {
   purchase_order_replacements      PurchaseOrderReplacement[]
   purchase_order_replacement_lines PurchaseOrderReplacementLine[]
   down_payments InvoiceDownPayment[]
+  customer_advances  CustomerAdvance[]
+  bank_ignore_rules  BankIgnoreRule[]
+
   @@map("tenants")
 }
 
@@ -783,6 +787,14 @@ enum CashTenderKind {
   CARD
 }
 
+enum CashReceiptEventKind {
+  PRINTED
+  NOT_TAKEN
+  SCREEN
+  EMAIL
+  PRINTER_BROKEN
+}
+
 enum CashClosingExportState {
   PENDING
   SENT
@@ -954,6 +966,9 @@ model LegalEntity {
   dunningNotices DunningNotice[]
 
   cost_bearer_payers CostBearerPayer[]
+  customer_advances CustomerAdvance[]
+  bank_ignore_rules BankIgnoreRule[]
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
   @@index([tenant_id])
@@ -1065,6 +1080,10 @@ model Payment {
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt
   vehicle_deposits VehicleDeposit[]
+  /// AUT-2925: set on a CREDIT_OFFSET payment that uses a customer advance.
+  customer_advance_id     String?
+  customer_advance        CustomerAdvance? @relation(fields: [tenant_id, customer_advance_id], references: [tenant_id, id], onDelete: Restrict)
+  @@index([tenant_id, customer_advance_id])
 
   @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, id])
@@ -1296,6 +1315,10 @@ model BankTransaction {
   version                   Int                      @default(1)
   createdAt                 DateTime                 @default(now())
   updatedAt                 DateTime                 @updatedAt
+  /// AUT-2925: customer money filed from this credit without an invoice.
+  customer_advances  CustomerAdvance[]
+  /// AUT-2925: supplier credit notes this credit paid out (bonus).
+  vendor_credit_notes VendorCreditNote[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, receiving_iban, bank_ref])
@@ -1468,6 +1491,7 @@ model CashMovement {
   lines                 CashMovementLine[]
   tenders               CashMovementTender[]
   payments              Payment[]
+  receipt_events        CashReceiptEvent[]
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -1527,6 +1551,23 @@ model CashMovementTender {
 }
 
 /// AUT-4488: daily closing. Only the export state changes after it was written.
+/// AUT-4489: every print and electronic offer of a register receipt, with user and time.
+model CashReceiptEvent {
+  id          String               @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  movement_id String
+  movement    CashMovement         @relation(fields: [tenant_id, site_id, movement_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  kind        CashReceiptEventKind
+  user_id     String
+  user_name   String?
+  createdAt   DateTime             @default(now())
+
+  @@index([tenant_id, movement_id])
+  @@map("cash_receipt_events")
+}
+
 model CashClosing {
   id              String                 @id @default(uuid())
   tenant_id       String
@@ -1992,6 +2033,7 @@ model Site {
   vehicle_sale_lines             VehicleSaleLine[]
   vehicle_deposits VehicleDeposit[]
   vehicle_arrival_checks          VehicleArrivalCheck[]
+  customer_advances CustomerAdvance[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -2097,6 +2139,8 @@ model FinanceSettings {
   default_revenue_group_manual_id         Int?
 
   updatedAt DateTime @updatedAt
+  /// AUT-2925: customer credit without purpose older than this shows as "assign or pay back".
+  customer_advance_due_days               Int       @default(30)
 
   @@unique([tenant_id]) // tenant-scoped
   @@index([tenant_id])
@@ -2444,6 +2488,8 @@ model CatalogItem {
   /// Generated: sku without separators (AUT-1447); never written by the app.
   sku_search               String?                      @default(dbgenerated())
   name                     String
+  /// Generated: folded name (ß/ss, ö/oe/o, AUT-3131); never written by the app.
+  search_key               String?                      @default(dbgenerated())
   cost_price               Decimal?                     @db.Decimal(10, 2)
   retail_price             Decimal                      @db.Decimal(10, 2)
   unit                     String                       @default("pcs")
@@ -2505,6 +2551,7 @@ model CatalogItem {
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_search_key_trgm_idx")
   @@map("catalog_items")
 }
 
@@ -3941,6 +3988,7 @@ model Customer {
   vehicle_orders                 VehicleOrder[]
   vehicle_order_documents        VehicleOrderDocument[]
   vehicle_order_customer_changes VehicleOrderCustomerChange[]
+  customer_advances CustomerAdvance[]
 
   /// AUT-644: DE § 24 UStG; no automatic Altteil VAT.
   vat_flat_rate_farmer Boolean @default(false)
@@ -4944,10 +4992,17 @@ enum VehicleSaleLineType {
   TRANSFER
   OTHER
   DISCOUNT
+  REGISTRATION_FEE
 }
 
 enum VehicleSaleLineTaxRule {
   STANDARD
+  PASS_THROUGH
+}
+
+/// AUT-4550: money on an invoice that is not the seller's revenue. NOVA comes with slice B4.
+enum InvoiceItemNonRevenue {
+  PASS_THROUGH
 }
 
 /// AUT-4545: one position of a vehicle sale. A discount is stored positive and counts as minus.
@@ -4967,6 +5022,10 @@ model VehicleSaleLine {
   total_gross             Decimal                @db.Decimal(12, 2)
   tax_rule                VehicleSaleLineTaxRule @default(STANDARD)
   tax_rate                Decimal                @db.Decimal(5, 2)
+  /// AUT-4550 pass-through only: receipt number of the authority and who confirmed it.
+  pass_through_reference  String?
+  tax_confirmed_by        String?
+  tax_confirmed_at        DateTime?
   /// Discount only: the line the discount belongs to.
   discount_target_line_id String?
   discount_target_line    VehicleSaleLine?       @relation("VehicleSaleLineDiscount", fields: [tenant_id, discount_target_line_id], references: [tenant_id, id], onDelete: Cascade)
@@ -6155,6 +6214,8 @@ model Invoice {
   /// AUT-640: warranty claim shown on WARRANTY/GOODWILL invoices.
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4656: set on a "one invoice per claim" draft (claim id or 'none'); null = one invoice per payer.
+  claim_group       String?
   /// AUT-4049: billing round of the workshop order this invoice belongs to.
   billing_round     Int            @default(0)
   /// AUT-4049: set when finalized credit notes cover the whole invoice; its lines can then be billed again.
@@ -6177,6 +6238,8 @@ model Invoice {
   total_net   Decimal @db.Decimal(10, 2)
   total_tax   Decimal @db.Decimal(10, 2)
   total_gross Decimal @db.Decimal(10, 2)
+  /// AUT-4550: the part of the totals that is not revenue, frozen when issued.
+  non_revenue_total Decimal @default(0) @db.Decimal(12, 2)
 
   notes          String?
   internal_notes String?
@@ -6221,8 +6284,8 @@ model Invoice {
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
-  // AUT-640, AUT-4049: at most one DRAFT per (order, cost bearer, payer) and billing round: partial unique index
-  // `invoices_order_bearer_payer_round_draft_key` in migration SQL. After an issued invoice the payer can get
+  // AUT-640, AUT-4049, AUT-4656: at most one DRAFT per (order, cost bearer, payer, claim group) and billing round:
+  // partial unique index `invoices_order_bearer_payer_claim_round_draft_key` in migration SQL. After an issued invoice the payer can get
   // another one for work that is still unbilled (AUT-4587).
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
@@ -6341,11 +6404,16 @@ model InvoiceItem {
   line_discount_value Decimal?      @db.Decimal(10, 2)
   /// AUT-4545: the agreed gross discount of a vehicle sale line; the rounding uses it instead of the net one.
   line_discount_gross Decimal?      @db.Decimal(10, 2)
+  /// AUT-4550: not revenue; reports leave the line out.
+  non_revenue InvoiceItemNonRevenue?
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
   /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").
   revenue_group_id    Int?
   revenue_group       RevenueGroup? @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4656: warranty claim of the line, from the claim lines.
+  warranty_claim_id   String?
+  warranty_claim      WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
   accounting_snapshot Json?
   /// AUT-4352: copied from the workshop line; documents mark the line as a fixed price.
   is_fixed_price      Boolean       @default(false)
@@ -6380,6 +6448,7 @@ model InvoiceItem {
   @@index([catalog_item_id])
   @@index([workshop_task_line_item_id])
   @@index([tenant_id, revenue_group_id])
+  @@index([tenant_id, warranty_claim_id])
   @@map("invoice_items")
 }
 
@@ -6401,6 +6470,8 @@ model CreditNote {
   total_net            Decimal          @default(0) @db.Decimal(10, 2)
   total_tax            Decimal          @default(0) @db.Decimal(10, 2)
   total_gross          Decimal          @default(0) @db.Decimal(10, 2)
+  /// AUT-4550: the part of the totals that is not revenue, frozen when issued.
+  non_revenue_total Decimal @default(0) @db.Decimal(12, 2)
   snapshot             Json?
   idempotency_key      String?
   request_hash         String?
@@ -6667,6 +6738,10 @@ model VendorCreditNote {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  /// AUT-2925: the supplier paid this credit to the bank; nothing is left to offset. Cleared on undo.
+  refunded_bank_transaction_id String?
+  refunded_bank_transaction    BankTransaction? @relation(fields: [tenant_id, refunded_bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  @@index([tenant_id, refunded_bank_transaction_id])
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, vendor_id, credit_number_normalized])
@@ -9812,6 +9887,7 @@ model WarrantyClaim {
   lines              WarrantyClaimLine[]
   tasks              WorkshopTask[]
   invoices           Invoice[]
+  invoice_items      InvoiceItem[]
 
   /// AUT-4583: values of the claim fields the brand asks for, keyed by field key.
   claim_data                 Json?
@@ -11689,4 +11765,59 @@ model VehicleTransportClaim {
   @@index([tenant_id, status, follow_up_on])
   @@index([tenant_id, check_id])
   @@map("vehicle_transport_claims")
+}
+
+/// AUT-2925: customer money received without an invoice ("Guthaben ohne Zweck"). It carries no tax until it is
+/// offset against an invoice (a CREDIT_OFFSET payment) or paid back.
+model CustomerAdvance {
+  id                  String          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant          @relation(fields: [tenant_id], references: [id])
+  legal_entity_id     String
+  legal_entity        LegalEntity     @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  site_id             String
+  site                Site            @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  customer_id         String
+  customer            Customer        @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  bank_transaction_id String
+  bank_transaction    BankTransaction @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  amount              Decimal         @db.Decimal(12, 2)
+  remaining_amount    Decimal         @db.Decimal(12, 2)
+  received_on         DateTime        @db.Date
+  reference_text      String?
+  created_by_user_id  String?
+  paid_back_amount    Decimal?        @db.Decimal(12, 2)
+  paid_back_on        DateTime?       @db.Date
+  paid_back_reference String?         @db.VarChar(140)
+  /// Set when the bank assignment was undone; the row stays.
+  reversed_at         DateTime?
+  payments            Payment[]
+  createdAt           DateTime        @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, bank_transaction_id])
+  @@index([tenant_id, remaining_amount])
+  @@map("customer_advances")
+}
+
+/// AUT-2925: "always treat like this" for one counterparty IBAN and direction. Only ignore reasons.
+model BankIgnoreRule {
+  id                 String      @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id    String
+  legal_entity       LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  iban_fingerprint   String
+  iban_last4         String?
+  is_credit          Boolean
+  counterparty_name  String?
+  reason             String      @db.VarChar(240)
+  created_by_user_id String?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, iban_fingerprint, is_credit])
+  @@map("bank_ignore_rules")
 }

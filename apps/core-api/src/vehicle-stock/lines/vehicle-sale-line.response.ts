@@ -1,4 +1,8 @@
-import { Prisma, VehicleSaleLineType } from '@prisma/client';
+import {
+  Prisma,
+  VehicleSaleLineTaxRule,
+  VehicleSaleLineType,
+} from '@prisma/client';
 import type { SaleLine } from './vehicle-sale-line.rules.js';
 import {
   internalOrderOf,
@@ -8,6 +12,8 @@ import {
 export type SaleLineResponse = Omit<SaleLine, 'id'> & {
   id: string | null;
   catalog_item_id: string | null;
+  tax_rule: VehicleSaleLineTaxRule;
+  pass_through_reference: string | null;
   internal_order: ReturnType<typeof internalOrderOf>;
 };
 
@@ -16,6 +22,7 @@ export function toSaleLineResponses(sale: {
   sale_price: Prisma.Decimal;
   lines: readonly (SaleLine & {
     catalog_item_id?: string | null;
+    pass_through_reference?: string | null;
     workshop_task_line_item?: InternalOrderLink;
   })[];
 }): SaleLineResponse[] {
@@ -31,6 +38,8 @@ export function toSaleLineResponses(sale: {
         total_gross: sale.sale_price,
         discount_target_line_id: null,
         catalog_item_id: null,
+        tax_rule: VehicleSaleLineTaxRule.STANDARD,
+        pass_through_reference: null,
         internal_order: null,
       },
     ];
@@ -45,6 +54,8 @@ export function toSaleLineResponses(sale: {
     total_gross: line.total_gross,
     discount_target_line_id: line.discount_target_line_id,
     catalog_item_id: line.catalog_item_id ?? null,
+    tax_rule: line.tax_rule ?? VehicleSaleLineTaxRule.STANDARD,
+    pass_through_reference: line.pass_through_reference ?? null,
     internal_order: internalOrderOf(line.workshop_task_line_item),
   }));
 }

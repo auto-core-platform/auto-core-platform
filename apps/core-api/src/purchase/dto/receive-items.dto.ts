@@ -1,6 +1,7 @@
 import {
   IsArray,
   ValidateNested,
+  IsBoolean,
   IsString,
   IsNotEmpty,
   IsNumber,
@@ -81,6 +82,14 @@ export class ReceivePurchaseOrderDto {
   @MaxLength(100)
   @IsOptional()
   deliveryNoteNumber?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Book although this delivery note number is already booked for the supplier (DELIVERY_NOTE_ALREADY_BOOKED).',
+  })
+  @IsBoolean()
+  @IsOptional()
+  confirmDuplicateDeliveryNote?: boolean;
 
   @ApiPropertyOptional({
     example: '2026-12-09',

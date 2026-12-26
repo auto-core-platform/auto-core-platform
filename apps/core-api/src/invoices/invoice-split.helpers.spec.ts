@@ -148,8 +148,35 @@ describe('invoice-split.helpers', () => {
         CostBearer.WARRANTY,
       ]);
       expect(split.groups[0].lines).toHaveLength(2);
-      expect(split.groups[1].warrantyClaimId).toBe('claim-1');
+      expect(split.groups[1].claimGroup).toBeNull();
       expect(split.internalLines).toHaveLength(1);
+    });
+
+    it('makes one group per claim, and one for the lines without a claim (AUT-4656)', () => {
+      const warranty = (id: string, claimId: string | null) =>
+        line(id, {
+          cost_bearer: CostBearer.WARRANTY,
+          _warrantyClaimId: claimId,
+        });
+      const split = splitLinesByCostBearer(
+        [
+          line('c1'),
+          warranty('w1', 'claim-1'),
+          warranty('w2', 'claim-2'),
+          warranty('w3', null),
+          warranty('w4', 'claim-1'),
+        ],
+        { perClaim: true },
+      );
+
+      expect(
+        split.groups.map((g) => [g.claimGroup, g.lines.map((l) => l.id)]),
+      ).toEqual([
+        [null, ['c1']],
+        ['claim-1', ['w1', 'w4']],
+        ['claim-2', ['w2']],
+        ['none', ['w3']],
+      ]);
     });
 
     it('totals per bearer add up to the order total (goodwill 50/50)', () => {

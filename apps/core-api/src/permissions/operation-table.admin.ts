@@ -231,6 +231,46 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'site',
   ),
+  'RegisterPaymentController.options': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'RegisterPaymentController.list': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'RegisterPaymentController.open': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'RegisterPaymentController.pay': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'RegisterPaymentController.cancel': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'RegisterPaymentController.correct': op(
+    'cash_register.payment.correct',
+    CASHIERS,
+    'site',
+  ),
+  'RegisterPaymentController.print': op(
+    'cash_register.receipt.reprint',
+    CASHIERS,
+    'site',
+  ),
+  'RegisterPaymentController.offer': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
   'CashRegisterController.saveFinanzOnlineUser': op(
     'cash_register.manage',
     ADMINS,

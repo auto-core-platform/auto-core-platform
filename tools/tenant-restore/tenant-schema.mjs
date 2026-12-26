@@ -337,7 +337,24 @@ function prePurgeMutations(models) {
     }));
 }
 
-const DEFERRED_DROP_FOREIGN_KEYS = [
+/** Foreign keys that exist in the database (raw migration SQL) but have no Prisma relation. */
+const UNMODELLED_FOREIGN_KEYS = [
+  {
+    childTable: 'users',
+    parentTable: 'sites',
+    childColumns: ['active_tenant_id', 'active_site_id'],
+    parentColumns: ['tenant_id', 'id'],
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE',
+  },
+  {
+    childTable: 'vehicles',
+    parentTable: 'storage_locations',
+    childColumns: ['tenant_id', 'location_id'],
+    parentColumns: ['tenant_id', 'id'],
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE',
+  },
   {
     childTable: 'local_inventories',
     parentTable: 'master_parts',
@@ -982,14 +999,14 @@ export function buildTenantRestoreManifestFromFiles(
     )
     .join('\n');
 
-  const deferredForeignKeys = DEFERRED_DROP_FOREIGN_KEYS.filter((fk) =>
+  const unmodelledForeignKeys = UNMODELLED_FOREIGN_KEYS.filter((fk) =>
     tableExistsInMigrations(migrationSql, fk.childTable),
   );
 
   return buildTenantRestoreManifest(
     fs.readFileSync(schemaPath, 'utf8'),
     parseMigrationForeignKeyActions(migrationSql),
-    deferredForeignKeys,
+    unmodelledForeignKeys,
   );
 }
 

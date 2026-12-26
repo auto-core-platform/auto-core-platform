@@ -57,6 +57,21 @@
     "de": "Der Standardplatz enthält noch Bestand dieses Artikels.",
     "public": true
   },
+  "DELIVERY_NOTE_ALREADY_BOOKED": {
+    "en": "Delivery note {{reference}} is already booked.",
+    "de": "Lieferschein {{reference}} ist schon gebucht.",
+    "public": true,
+    "params": [
+      "reference",
+      "quantity",
+      "bookedAt",
+      "bookedBy"
+    ],
+    "nullableParams": [
+      "bookedBy"
+    ],
+    "note": "AUT-3133: a goods receipt with a delivery note number that is already booked. The receive dialogs show date, quantity and person and offer to book anyway."
+  },
   "GUARDED_REQUEST_INVALID": {
     "en": "Guarded request invalid.",
     "de": "Die geschützte Preisänderung ist ungültig.",
@@ -75,6 +90,16 @@
       "itemId"
     ],
     "note": "Names the SKU and the item that already holds it, so the client can link to it."
+  },
+  "INVENTORY_ITEM_SKU_SIMILAR": {
+    "en": "Similar item exists: {{sku}}.",
+    "de": "Ähnlicher Artikel vorhanden: {{sku}}.",
+    "public": true,
+    "params": [
+      "sku",
+      "itemId"
+    ],
+    "note": "AUT-3130: same brand, part number differs only in separators; resend with confirm_similar_sku."
   },
   "INVENTORY_MUTATION_FORBIDDEN": {
     "en": "You do not have permission for this.",

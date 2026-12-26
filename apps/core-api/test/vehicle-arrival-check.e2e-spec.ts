@@ -4,6 +4,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { createMemberBearer } from './tenant-test-utils.js';
 import {
   createVehicleStockSuite,
+  creditInvoiceInFull,
   disposeVehicleStockSuite,
   vin,
   type VehicleStockSuite,
@@ -246,34 +247,161 @@ describe('Vehicle arrival check (e2e)', () => {
     expect(again.body.code).toBe('VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS');
   });
 
-  it('a refund after the sale stays on the claim and leaves the car cost alone', async () => {
-    const vehicleId = await car('ARRIVESLD1');
+  async function damagedCar(tag: string) {
+    const vehicleId = await car(tag);
     const created = await check({
       vehicle_id: vehicleId,
       damages: [{ place: 'Door' }],
     });
-    await suite.prisma.vehicle.updateMany({
-      where: { id: vehicleId, tenant_id: suite.tenantId },
-      data: { stock_status: 'SOLD' },
+    const claimId = created.body.claims[0].id as string;
+    const refund = () =>
+      api()
+        .post(`/api/vehicle-arrival-checks/claims/${claimId}/refund`)
+        .set('Authorization', bearer())
+        .send({
+          amount: 100,
+          received_on: created.body.createdAt.slice(0, 10),
+        });
+    return { vehicleId, refund };
+  }
+
+  async function draftSale(vehicleId: string) {
+    const created = await api()
+      .post('/api/vehicle-sales')
+      .set('Authorization', bearer())
+      .send({
+        vehicle_id: vehicleId,
+        customer_id: suite.buyerId,
+        sale_price: 12000,
+      })
+      .expect(201);
+    const saleId = created.body.id as string;
+    const finalize = () =>
+      api()
+        .post(`/api/vehicle-sales/${saleId}/finalize`)
+        .set('Authorization', bearer());
+    return { saleId, finalize };
+  }
+
+  const refundEntries = (vehicleId: string) =>
+    suite.prisma.vehicleLedgerEntry.findMany({
+      where: {
+        tenant_id: suite.tenantId,
+        vehicle_id: vehicleId,
+        entry_type: 'ADJUSTMENT',
+        cost_category: 'REPAIR',
+      },
     });
 
-    const res = await api()
-      .post(
-        `/api/vehicle-arrival-checks/claims/${created.body.claims[0].id}/refund`,
-      )
-      .set('Authorization', bearer())
-      .send({ amount: 100, received_on: created.body.createdAt.slice(0, 10) })
-      .expect(201);
+  const soldCostBasis = async (saleId: string) =>
+    Number(
+      (
+        await suite.prisma.vehicleSale.findFirstOrThrow({
+          where: { id: saleId, tenant_id: suite.tenantId },
+        })
+      ).cost_basis_snapshot,
+    );
+
+  it('a refund after the sale invoice stays on the claim and books nothing on the stock account', async () => {
+    const { vehicleId, refund } = await damagedCar('ARRIVESLD1');
+    const sale = await draftSale(vehicleId);
+    await sale.finalize().expect(201);
+
+    const res = await refund().expect(201);
 
     expect(res.body).toMatchObject({
       refund_amount: '100',
       refund_ledger_entry_id: null,
     });
+    expect(await refundEntries(vehicleId)).toEqual([]);
+    expect(await soldCostBasis(sale.saleId)).toBe(10000);
+  });
+
+  it('a refund before the sale invoice lowers the cost the sale takes over', async () => {
+    const { vehicleId, refund } = await damagedCar('ARRIVEPRE1');
+    const sale = await draftSale(vehicleId);
+
+    await refund().expect(201);
+    await sale.finalize().expect(201);
+
+    expect(await refundEntries(vehicleId)).toHaveLength(1);
+    expect(await soldCostBasis(sale.saleId)).toBe(9900);
+  });
+
+  it('a refund after the sale was reversed lowers the cost of the returned car', async () => {
+    const { vehicleId, refund } = await damagedCar('ARRIVEBACK1');
+    const sale = await draftSale(vehicleId);
+    const finalized = await sale.finalize().expect(201);
+    await creditInvoiceInFull(suite, finalized.body.invoice.id as string);
+    await api()
+      .post(`/api/vehicle-sales/${sale.saleId}/reverse`)
+      .set('Authorization', bearer())
+      .expect(201);
+
+    const res = await refund().expect(201);
+
+    expect(res.body.refund_ledger_entry_id).toBeTruthy();
+    expect(await refundEntries(vehicleId)).toHaveLength(1);
     const vehicle = await suite.prisma.vehicle.findFirstOrThrow({
       where: { id: vehicleId, tenant_id: suite.tenantId },
     });
-    expect(Number(vehicle.stock_cost_basis)).toBe(10000);
+    expect(Number(vehicle.stock_cost_basis)).toBe(9900);
   });
+
+  async function waitForLockWaiters(count: number) {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const [{ waiting }] = await suite.basePrisma.$queryRaw<
+        { waiting: number }[]
+      >`SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE wait_event_type = 'Lock' AND datname = current_database()`;
+      if (waiting >= count) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`Expected ${count} requests to wait for a lock`);
+  }
+
+  /** Holds the car's row, queues both requests behind it in this order, then lets them run. */
+  async function queuedOnCar(
+    vehicleId: string,
+    first: () => PromiseLike<{ status: number }>,
+    second: () => PromiseLike<{ status: number }>,
+  ) {
+    const sent: Promise<{ status: number }>[] = [];
+    await suite.prisma.$transaction(
+      async (tx) => {
+        await tx.vehicle.updateMany({
+          where: { id: vehicleId, tenant_id: suite.tenantId },
+          data: { updatedAt: new Date() },
+        });
+        for (const send of [first, second]) {
+          sent.push(Promise.resolve(send().then((res) => res)));
+          await waitForLockWaiters(sent.length);
+        }
+      },
+      { timeout: 30_000 },
+    );
+    return (await Promise.all(sent)).map((res) => res.status);
+  }
+
+  it.each([
+    { winner: 'refund', tag: 'ARRIVERACE1', entries: 1, basis: 9900 },
+    { winner: 'invoice', tag: 'ARRIVERACE2', entries: 0, basis: 10000 },
+  ])(
+    'a refund and the sale invoice at the same time, $winner first, give one consistent result',
+    async ({ winner, tag, entries, basis }) => {
+      const { vehicleId, refund } = await damagedCar(tag);
+      const sale = await draftSale(vehicleId);
+      const order =
+        winner === 'refund'
+          ? ([refund, sale.finalize] as const)
+          : ([sale.finalize, refund] as const);
+
+      expect(await queuedOnCar(vehicleId, ...order)).toEqual([201, 201]);
+
+      expect(await refundEntries(vehicleId)).toHaveLength(entries);
+      expect(await soldCostBasis(sale.saleId)).toBe(basis);
+    },
+  );
 
   it('a marked car that moved to another site is shown and cleared there', async () => {
     const vehicleId = await car('ARRIVEGONE1');

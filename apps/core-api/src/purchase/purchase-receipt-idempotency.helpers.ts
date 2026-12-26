@@ -15,23 +15,24 @@ export interface ReceiptRequestKey {
 }
 
 /**
- * Claims the key of one receive dialog inside the receipt's own transaction, so key and booking commit or roll back
+ * Claims the key of one receive dialog (purchase order, or booking in one part) inside the receipt's own transaction, so key and booking commit or roll back
  * together (AUT-3289). A parallel request with the same key waits on the unique index until the first one is done.
  * Returns false when the key has already booked: the caller must not book again.
  */
 export async function claimReceiptKey(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  orderId: string,
+  resourceId: string,
   request: ReceiptRequestKey,
+  scope: string = PURCHASE_RECEIPT_IDEMPOTENCY_SCOPE,
 ): Promise<boolean> {
   const where = {
     tenant_id: tenantId,
-    scope: PURCHASE_RECEIPT_IDEMPOTENCY_SCOPE,
+    scope,
     key: parseIdempotencyKey(request.key),
   };
   const requestHash = hashIdempotencyBody({
-    orderId,
+    orderId: resourceId,
     content: request.content,
   });
   await tx.httpIdempotencyKey.deleteMany({
@@ -42,7 +43,7 @@ export async function claimReceiptKey(
       {
         ...where,
         request_hash: requestHash,
-        resource_id: orderId,
+        resource_id: resourceId,
         expires_at: new Date(Date.now() + TTL_MS),
       },
     ],

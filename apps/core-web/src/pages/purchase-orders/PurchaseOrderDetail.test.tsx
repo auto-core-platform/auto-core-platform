@@ -1,3 +1,4 @@
+import { createHttpError } from '@/lib/error-utils'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -1590,6 +1591,30 @@ describe('PurchaseOrderDetail behavior', () => {
         const texts = language === 'de' ? deFinance : enFinance
         expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(texts.purchaseOrders.detail.receiveDialog.offlineQueued)
         await changeUiLanguage('de')
+      })
+    })
+
+    describe('AUT-3133: delivery note number booked before', () => {
+      const alreadyBooked = createHttpError('Conflict', 409, {
+        code: 'DELIVERY_NOTE_ALREADY_BOOKED',
+        params: { reference: 'LS-1', quantity: '5', bookedAt: '2026-01-15T09:12:00.000Z', bookedBy: null },
+      })
+
+      it('WHEN the number is already booked THEN the earlier receipt is shown and a confirmation books', () => {
+        receiveMutate.mockImplementationOnce((_vars, options) => options.onError(alreadyBooked))
+        const dialog = openDialog()
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
+        fireEvent.change(dialog.getByLabelText(detail.receiveDialog.deliveryNoteNumber), { target: { value: 'LS-1' } })
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+        expect(dialog.getByRole('alert')).toHaveTextContent(/LS-1 wurde schon gebucht: 15\.01\.2026.*Menge 5, von unbekannt/)
+        expect(toast.error).not.toHaveBeenCalled()
+        succeedWith(receiveMutate)
+        fireEvent.click(dialog.getByRole('button', { name: deCommon.bookedDeliveryNote.confirm }))
+
+        expect(receiveMutate.mock.calls[0][0]).not.toHaveProperty('confirmDuplicateDeliveryNote')
+        expect(receiveMutate.mock.calls[1][0]).toMatchObject({ deliveryNoteNumber: 'LS-1', confirmDuplicateDeliveryNote: true })
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       })
     })
 
