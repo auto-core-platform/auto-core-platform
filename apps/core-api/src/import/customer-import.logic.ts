@@ -406,12 +406,11 @@ export function normalizeCustomerRow(
 
   const email = readImportEmail(cellValue(record, mapping, 'email'), warnings);
   const vatRaw = normalizeCustomerVatId(cellValue(record, mapping, 'vat_id'));
-  const country = readImportCountry(
-    cellValue(record, mapping, 'address_country'),
-    warnings,
-  );
+  const countryRaw = cellValue(record, mapping, 'address_country');
+  const country = readImportCountry(countryRaw, warnings);
 
-  const vatResult = validateVatId(country ?? '', vatRaw, options);
+  // An unknown country is still a foreign one: the UID is not held to the AT/DE format.
+  const vatResult = validateVatId(country ?? countryRaw, vatRaw, options);
   issues.push(...vatResult.issues);
   warnings.push(...vatResult.warnings);
 

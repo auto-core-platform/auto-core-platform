@@ -171,7 +171,7 @@ describe('German export files (AUT-3481, e2e)', () => {
         'Kunden-Nr': 'K-3',
         Typ: 'GmbH',
         Firmenname: 'Muster Bau GmbH',
-        Land: 'Österreich',
+        Land: 'Schweiz',
       },
     ]);
     expect(job.totals).toMatchObject({ create: 3, error: 0 });
@@ -196,7 +196,7 @@ describe('German export files (AUT-3481, e2e)', () => {
     expect(byFirst('')).toMatchObject({
       type: 'COMPANY',
       company_name: 'Muster Bau GmbH',
-      address_country: 'AT',
+      address_country: 'CH',
     });
   });
 

@@ -11,14 +11,18 @@ const mapping = {
   last_name: 'last_name',
   email: 'email',
   phone: 'phone',
+  vat_id: 'vat_id',
   address_country: 'address_country',
 };
 
-function normalize(cells: Record<string, string>) {
+function normalize(
+  cells: Record<string, string>,
+  options: { invalid_vat_as_error?: boolean } = {},
+) {
   return normalizeCustomerRow(
     { external_id: 'K-1', first_name: 'Anna', last_name: 'Muster', ...cells },
     mapping,
-    {},
+    options,
   );
 }
 
@@ -65,6 +69,29 @@ describe('customer import: country, e-mail, phone and type (AUT-3489)', () => {
       expect(result.row?.[field]).toBeNull();
       expect(result.warnings).toEqual([
         expect.objectContaining({ code, field }),
+      ]);
+    },
+  );
+
+  it.each([
+    ['H', 'HU12345678', false],
+    ['H', 'HU12345678', true],
+    ['SLO', 'SI12345678', false],
+    ['SLO', 'SI12345678', true],
+  ])(
+    'keeps the UID of unknown country %p (%s, strict: %p)',
+    (country, vatId, strict) => {
+      const result = normalize(
+        { address_country: country, vat_id: vatId },
+        { invalid_vat_as_error: strict },
+      );
+      expect(result.issues).toEqual([]);
+      expect(result.row).toMatchObject({
+        address_country: null,
+        vat_id: vatId,
+      });
+      expect(result.warnings.map((w) => w.code)).toEqual([
+        'IMPORT_CUSTOMER_COUNTRY_UNKNOWN',
       ]);
     },
   );
