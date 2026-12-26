@@ -1904,6 +1904,21 @@ describe('HrLeaveService', () => {
         expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
       });
 
+      it('AUT-3088: ignores the counterpart in the overlap check only while the type stays', async () => {
+        const overlapWhere = async (dto: object) => {
+          arrange({ ...baseExisting, leave_type: 'SICK' });
+          await service.updateLeave('leave-1', dto);
+          return mockPrisma.leaveRequest.findFirst.mock.calls[2][0].where;
+        };
+
+        expect(await overlapWhere({ note: 'x' })).toMatchObject({
+          NOT: { leave_type: 'VACATION' },
+        });
+        expect(
+          await overlapWhere({ leaveType: 'VACATION' }),
+        ).not.toHaveProperty('NOT');
+      });
+
       it('changes the day part of a single-day booking and recharges it', async () => {
         arrange(singleDay);
 

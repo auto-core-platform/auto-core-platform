@@ -612,7 +612,10 @@ export class HrLeaveService {
         existing.employee_id,
         range,
         existing.id,
-        sickOnVacationFilter(existing),
+        // A new type is a new booking on these days: it may not share them with the counterpart.
+        leaveType === existing.leave_type
+          ? sickOnVacationFilter(existing)
+          : undefined,
       );
 
       if (deductsFromBalance(leaveType)) {

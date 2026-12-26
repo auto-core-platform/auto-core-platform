@@ -1240,6 +1240,14 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       ]);
     });
 
+    async function editNote(id: string) {
+      await request(app.getHttpServer())
+        .patch(`/api/hr/leave/${id}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ note: 'checked' })
+        .expect(200);
+    }
+
     it('keeps the vacation charged when the credit is declined, and both stay editable', async () => {
       const { employeeId, vacation } = await seedVacationer('Sick Declined');
 
@@ -1255,22 +1263,29 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         'VACATION',
         'SICK',
       ]);
-      for (const id of [vacation.id, res.body.sickLeave.id]) {
-        await request(app.getHttpServer())
-          .patch(`/api/hr/leave/${id}`)
-          .set('Authorization', `Bearer ${ownerAuthToken}`)
-          .send({ note: 'checked' })
-          .expect(200);
-      }
+      await editNote(vacation.id);
+      await editNote(res.body.sickLeave.id);
     });
 
-    async function editNote(id: string) {
-      await request(app.getHttpServer())
-        .patch(`/api/hr/leave/${id}`)
+    it('refuses a type change that would book the vacation days twice', async () => {
+      const { employeeId } = await seedVacationer('Sick Retyped');
+      const res = await interrupt({
+        employeeId,
+        startOn: day(1),
+        endOn: day(2),
+        creditVacation: false,
+      }).expect(201);
+      const before = await activeLeave(employeeId);
+
+      const patched = await request(app.getHttpServer())
+        .patch(`/api/hr/leave/${res.body.sickLeave.id}`)
         .set('Authorization', `Bearer ${ownerAuthToken}`)
-        .send({ note: 'checked' })
-        .expect(200);
-    }
+        .send({ leaveType: 'VACATION' })
+        .expect(409);
+
+      expect(patched.body.code).toBe('LEAVE_OVERLAP');
+      expect(await activeLeave(employeeId)).toEqual(before);
+    });
 
     it('keeps both editable when the sick leave runs past the vacation', async () => {
       const { employeeId, vacation } = await seedVacationer('Sick Past End');
