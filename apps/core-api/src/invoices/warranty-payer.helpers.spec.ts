@@ -160,3 +160,27 @@ describe('groupForPayer (AUT-4587)', () => {
     );
   });
 });
+
+describe('recall work (AUT-4587, AUT-4590)', () => {
+  const rows = [setting('maker', { brand_id: 7 })];
+
+  it.each([
+    ['one insurer warranty runs', ['insurer']],
+    ['two warranties run', ['insurer', 'other']],
+  ])(
+    'WHEN %s THEN recall work still goes to the brand payer',
+    async (_name, providers) => {
+      const payers = await book(rows, { providers });
+      expect(payers.propose(CostBearer.WARRANTY, true)).toMatchObject({
+        payerCustomerId: 'maker',
+        source: 'SETTING',
+      });
+      expect(
+        payers.resolve(CostBearer.WARRANTY, null, true).payerCustomerId,
+      ).toBe('maker');
+      expect(
+        payers.resolve(CostBearer.WARRANTY, 'chosen', true).payerCustomerId,
+      ).toBe('chosen');
+    },
+  );
+});

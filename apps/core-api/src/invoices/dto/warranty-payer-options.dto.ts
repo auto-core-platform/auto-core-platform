@@ -46,6 +46,13 @@ export class WarrantyPayerOptionsDto {
   @ApiProperty({ type: () => [PayerProposalDto] })
   proposals!: PayerProposalDto[];
 
+  @ApiProperty({
+    type: () => [PayerProposalDto],
+    description:
+      'Proposals for recall tasks: the settings, not the vehicle warranty.',
+  })
+  recall_proposals!: PayerProposalDto[];
+
   @ApiProperty({ type: () => [TaskPayerDto] })
   task_payers!: TaskPayerDto[];
 

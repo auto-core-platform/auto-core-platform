@@ -85,7 +85,7 @@ export async function findRecallTasksWithoutPayer(
   return recallTasks
     .filter(
       (task) =>
-        !book.resolve(task.cost_bearer!, task.payer_customer_id ?? null)
+        !book.resolve(task.cost_bearer!, task.payer_customer_id ?? null, true)
           .payerCustomerId,
     )
     .map((task) => task.id);

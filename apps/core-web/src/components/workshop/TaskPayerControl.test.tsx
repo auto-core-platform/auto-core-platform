@@ -45,6 +45,9 @@ const proposed: WarrantyPayerOptions = {
   proposals: [
     { cost_bearer: 'WARRANTY', payer_customer_id: 'ins', payer_name: 'Versicherer AG', source: 'VEHICLE_WARRANTY' },
   ],
+  recall_proposals: [
+    { cost_bearer: 'WARRANTY', payer_customer_id: 'maker', payer_name: 'Hersteller GmbH', source: 'SETTING' },
+  ],
   task_payers: [],
   possible_payers: [{ id: 'maker', name: 'Hersteller GmbH' }],
 }
@@ -66,6 +69,14 @@ describe('TaskPayerControl (AUT-4587)', () => {
     expect(screen.getByTestId('value').textContent).toBe('Versicherer AG')
     expect(screen.getByText(texts.source.VEHICLE_WARRANTY)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'reset' })).toBeNull()
+  })
+
+  it('WHEN the task comes from a recall THEN the payer from the settings is proposed despite the warranty', () => {
+    render(
+      <TaskPayerControl workshopOrderId="wo-1" task={{ ...task, from_recall: true }} bearer="WARRANTY" readOnly={false} />,
+    )
+    expect(screen.getByTestId('value').textContent).toBe('Hersteller GmbH')
+    expect(screen.getByText(texts.source.SETTING)).toBeTruthy()
   })
 
   it('WHEN another marked payer is picked THEN it is saved on the task', async () => {

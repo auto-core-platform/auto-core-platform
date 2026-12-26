@@ -150,8 +150,9 @@ export function proposePayer(
 
 /**
  * AUT-4587: who pays warranty and goodwill work of one order. Proposal: the running warranty of the
- * vehicle, else the setting (company and brand, brand, company, general). A payer chosen on the task
- * wins over the proposal; the labor price group follows whoever pays.
+ * vehicle, else the setting (company and brand, brand, company, general). Recall work skips the vehicle
+ * warranty: the manufacturer pays it (AUT-4590). A payer chosen on the task wins over the proposal; the
+ * labor price group follows whoever pays.
  */
 export async function loadPayerBook(
   tx: Prisma.TransactionClient,
@@ -183,11 +184,18 @@ export async function loadPayerBook(
     legalEntityId,
     ownRates,
   });
-  const propose = (bearer: CostBearer) => proposePayer(bearer, rulesOf(bearer));
+  const propose = (bearer: CostBearer, fromRecall = false) => {
+    const rules = rulesOf(bearer);
+    return proposePayer(
+      bearer,
+      fromRecall ? { ...rules, providers: [] } : rules,
+    );
+  };
 
   const resolve = (
     bearer: CostBearer,
     chosenPayerId: string | null,
+    fromRecall = false,
   ): LinePayerChoice => {
     if (chosenPayerId) {
       return {
@@ -197,7 +205,7 @@ export async function loadPayerBook(
       };
     }
     try {
-      const { payerCustomerId, laborHourlyRate } = propose(bearer);
+      const { payerCustomerId, laborHourlyRate } = propose(bearer, fromRecall);
       return { payerCustomerId, laborHourlyRate, chosen: false };
     } catch (error) {
       if (!(error instanceof ConflictException)) throw error;

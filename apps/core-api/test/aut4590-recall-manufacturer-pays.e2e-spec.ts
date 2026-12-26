@@ -215,6 +215,55 @@ describe('AUT-4590 recall work and the manufacturer as payer (e2e)', () => {
     });
   });
 
+  it('split on: a running insurer warranty does not take recall work from the payer of the brand', async () => {
+    await setSplit(true);
+    const { orderId, vehicleId } = await newOrder();
+    const insurer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'COMPANY',
+        company_name: 'Synthetic Insurer AG',
+        first_name: 'Synthetic',
+        last_name: 'Insurer',
+        email: `insurer-${randomUUID()}@insurer.example`,
+      },
+    });
+    await prisma.vehicleParty.create({
+      data: {
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+        customer_id: insurer.id,
+        role: 'WARRANTY_PROVIDER',
+      },
+    });
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({
+        cost_bearer: 'WARRANTY',
+        brand_id: brandId,
+        payer_customer_id: importerId,
+      })
+      .expect(200);
+    const task = await addRecallTask(orderId, vehicleId);
+
+    const options = await asAdmin(
+      api().get(`/api/invoices/workshop-orders/${orderId}/payer-options`),
+    ).expect(200);
+    expect(options.body.recall_proposals).toContainEqual(
+      expect.objectContaining({
+        cost_bearer: 'WARRANTY',
+        payer_customer_id: importerId,
+        source: 'SETTING',
+      }),
+    );
+
+    await finishTask(orderId, task.id);
+    const draft = await createDraft(orderId).expect(201);
+    expect(draft.body).toMatchObject({
+      cost_bearer: 'WARRANTY',
+      customer_id: importerId,
+    });
+  });
+
   it('split on: the payer can be changed to the customer and is billed without a confirmation', async () => {
     await setSplit(true);
     const { orderId, vehicleId } = await newOrder();

@@ -15,12 +15,17 @@ type TaskPayerControlProps = {
 }
 
 /** The payer shown for a task: the one chosen on it, else the proposal, else nobody. */
-export function shownPayer(options: WarrantyPayerOptions, taskId: string, bearer: CostBearer) {
-  const chosen = options.task_payers.find((entry) => entry.task_id === taskId)
+export function shownPayer(
+  options: WarrantyPayerOptions,
+  task: Pick<WorkshopTask, 'id' | 'from_recall'>,
+  bearer: CostBearer,
+) {
+  const chosen = options.task_payers.find((entry) => entry.task_id === task.id)
   if (chosen) {
     return { payer: { id: chosen.payer_customer_id, name: chosen.payer_name }, chosen: true, source: null }
   }
-  const proposal = options.proposals.find((entry) => entry.cost_bearer === bearer)
+  const proposals = task.from_recall ? options.recall_proposals : options.proposals
+  const proposal = proposals.find((entry) => entry.cost_bearer === bearer)
   const payer = proposal?.payer_customer_id
     ? { id: proposal.payer_customer_id, name: proposal.payer_name ?? proposal.payer_customer_id }
     : null
@@ -38,7 +43,7 @@ export function TaskPayerControl({ workshopOrderId, task, bearer, readOnly }: Ta
   }
   if (!options) return null
 
-  const { payer, chosen, source } = shownPayer(options, task.id, bearer)
+  const { payer, chosen, source } = shownPayer(options, task, bearer)
 
   const change = async (payerCustomerId: string | null) => {
     try {

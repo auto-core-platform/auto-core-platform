@@ -34,9 +34,10 @@ const nameOf = (row: NamedRow) => formatCustomerName(row) ?? row.id;
 function proposalOf(
   book: Awaited<ReturnType<typeof loadPayerBook>>,
   bearer: (typeof PAID_BY_THIRD_PARTY)[number],
+  fromRecall: boolean,
 ) {
   try {
-    return book.propose(bearer);
+    return book.propose(bearer, fromRecall);
   } catch (error) {
     if (error instanceof ConflictException) return null;
     throw error;
@@ -80,12 +81,17 @@ export class WarrantyPayerOptionsService {
         vehicleId: order.vehicle_id,
         brandId: order.vehicle?.make_brand_id ?? null,
       });
-      const proposed = PAID_BY_THIRD_PARTY.map((bearer) => ({
-        bearer,
-        proposal: proposalOf(book, bearer),
-      }));
+      const proposalsFor = (fromRecall: boolean) =>
+        PAID_BY_THIRD_PARTY.map((bearer) => ({
+          bearer,
+          proposal: proposalOf(book, bearer, fromRecall),
+        }));
+      const proposed = proposalsFor(false);
+      const recallProposed = proposalsFor(true);
       const wanted = [
-        ...proposed.flatMap((p) => p.proposal?.payerCustomerId ?? []),
+        ...[...proposed, ...recallProposed].flatMap(
+          (p) => p.proposal?.payerCustomerId ?? [],
+        ),
         ...order.tasks.flatMap((task) => task.payer_customer_id ?? []),
       ];
       const [named, marked] = await Promise.all([
@@ -101,15 +107,20 @@ export class WarrantyPayerOptionsService {
         }),
       ]);
       const names = new Map(named.map((row) => [row.id, nameOf(row)]));
+      const toDto = ({
+        bearer,
+        proposal,
+      }: (typeof proposed)[number]): PayerProposalDto => ({
+        cost_bearer: bearer,
+        payer_customer_id: proposal?.payerCustomerId ?? null,
+        payer_name: proposal
+          ? (names.get(proposal.payerCustomerId) ?? null)
+          : null,
+        source: proposal?.source ?? null,
+      });
       return {
-        proposals: proposed.map(({ bearer, proposal }): PayerProposalDto => ({
-          cost_bearer: bearer,
-          payer_customer_id: proposal?.payerCustomerId ?? null,
-          payer_name: proposal
-            ? (names.get(proposal.payerCustomerId) ?? null)
-            : null,
-          source: proposal?.source ?? null,
-        })),
+        proposals: proposed.map(toDto),
+        recall_proposals: recallProposed.map(toDto),
         task_payers: order.tasks.flatMap((task) =>
           task.payer_customer_id
             ? {

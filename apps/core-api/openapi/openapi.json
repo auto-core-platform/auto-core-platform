@@ -54150,6 +54150,13 @@
               "$ref": "#/components/schemas/PayerProposalDto"
             }
           },
+          "recall_proposals": {
+            "description": "Proposals for recall tasks: the settings, not the vehicle warranty.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayerProposalDto"
+            }
+          },
           "task_payers": {
             "type": "array",
             "items": {
@@ -54166,6 +54173,7 @@
         },
         "required": [
           "proposals",
+          "recall_proposals",
           "task_payers",
           "possible_payers"
         ]

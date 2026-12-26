@@ -85,6 +85,7 @@ async function taggedBillableLines(
         ...line,
         cost_bearer: bearer,
         _warrantyClaimId: task.warranty_claim_id ?? null,
+        _fromRecall: task.from_recall === true,
         _chosenPayerId:
           bearer === task.cost_bearer ? (task.payer_customer_id ?? null) : null,
       };
@@ -106,9 +107,12 @@ async function taggedBillableLines(
           paid.flatMap((line) => line._chosenPayerId ?? []),
         )
       : null;
-  return lines.map(({ _chosenPayerId, ...line }) =>
+  return lines.map(({ _chosenPayerId, _fromRecall, ...line }) =>
     book && PAID_BY_THIRD_PARTY.includes(line.cost_bearer)
-      ? { ...line, _payer: book.resolve(line.cost_bearer, _chosenPayerId) }
+      ? {
+          ...line,
+          _payer: book.resolve(line.cost_bearer, _chosenPayerId, _fromRecall),
+        }
       : line,
   );
 }

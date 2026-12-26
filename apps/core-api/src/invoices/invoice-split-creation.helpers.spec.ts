@@ -623,6 +623,37 @@ describe('two payers of one cost bearer (AUT-4587)', () => {
     },
   );
 
+  it('WHEN an insurer warranty runs THEN the recall task is drafted to the brand payer and the other task to the insurer', async () => {
+    const wo = order({
+      tasks: [
+        { ...warrantyTask('t1', 'w1'), from_recall: true },
+        warrantyTask('t2', 'w2'),
+      ],
+    });
+    const { tx, run } = setup({
+      splitEnabled: true,
+      order: wo,
+      payers: [manufacturer],
+    });
+    tx.vehicleParty.findMany.mockResolvedValue([
+      { customer_id: 'insurer-1' },
+    ] as never);
+    await run();
+    expect(
+      tx.invoice.create.mock.calls.map(([arg]) => [
+        arg.data.customer_id,
+        (
+          arg.data as unknown as {
+            items: { create: Array<{ workshop_task_line_item_id: string }> };
+          }
+        ).items.create.map((item) => item.workshop_task_line_item_id),
+      ]),
+    ).toEqual([
+      ['maker-1', ['w1']],
+      ['insurer-1', ['w2']],
+    ]);
+  });
+
   it('WHEN the task no longer names the payer of the draft THEN the draft is refused', async () => {
     const wo = order({
       invoices: [insurerDraft],

@@ -17306,6 +17306,8 @@ export interface components {
         };
         WarrantyPayerOptionsDto: {
             proposals: components["schemas"]["PayerProposalDto"][];
+            /** @description Proposals for recall tasks: the settings, not the vehicle warranty. */
+            recall_proposals: components["schemas"]["PayerProposalDto"][];
             task_payers: components["schemas"]["TaskPayerDto"][];
             /** @description Customers marked as possible payers, offered first. */
             possible_payers: components["schemas"]["PossiblePayerDto"][];
