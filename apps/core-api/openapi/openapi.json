@@ -96567,10 +96567,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
+            "description": "Only with isActive=false or a role change away from MECHANIC: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment. Required for such a role change while open orders exist."
           },
           "reassignOpenOrdersBySite": {
-            "description": "Only with isActive=false and instead of reassignOpenOrdersTo: one mechanic per site of the open orders.",
+            "description": "Only with isActive=false or a role change away from MECHANIC, instead of reassignOpenOrdersTo: one mechanic per site of the open orders.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EmployeeSiteHandoverDto"

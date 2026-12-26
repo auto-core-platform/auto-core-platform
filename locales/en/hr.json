@@ -185,6 +185,10 @@
         "IN_PROGRESS": "In progress"
       }
     },
+    "roleChangeDialog": {
+      "title": "Change role of {{name}}?",
+      "confirm": "Change role"
+    },
     "activateDialog": {
       "title": "Activate {{name}}?",
       "loginLockedNotice": "The linked access is currently locked.",

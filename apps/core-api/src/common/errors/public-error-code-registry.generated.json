@@ -1515,9 +1515,22 @@
         "count"
       ]
     },
+    "EMPLOYEE_LABOR_RUNNING": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
+    },
     "EMPLOYEE_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
     },
     "EMPLOYEE_USER_ALREADY_LINKED": {
       "public": true,
