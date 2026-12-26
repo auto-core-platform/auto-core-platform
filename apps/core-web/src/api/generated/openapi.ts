@@ -837,6 +837,57 @@ export interface paths {
         patch: operations["PurchaseController_updateItem"];
         trace?: never;
     };
+    "/api/purchase-orders/{id}/items/{itemId}/replacement-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Successor, typed article and customer price for a replacement */
+        get: operations["PurchaseReplacementController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm that the supplier replaced ordered part numbers */
+        post: operations["PurchaseReplacementController_replace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/replacements/{replacementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Undo a replacement before the new part was received */
+        delete: operations["PurchaseReplacementController_undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices": {
         parameters: {
             query?: never;
@@ -14998,6 +15049,15 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "CANCELLED";
+        PurchaseOrderReplacementRefDto: {
+            replacementId: string;
+            /** @description The other order line. */
+            itemId: string;
+            sku: string;
+            name: string;
+            /** @description Units of the ordered part replaced. */
+            quantity: number;
+        };
         /** @enum {string} */
         PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
         PurchaseOrderJobReservationDto: {
@@ -15035,6 +15095,12 @@ export interface components {
             quantity_over_accepted: number;
             /** @description Over-delivery returned to the vendor */
             quantity_rejected: number;
+            /** @description Ordered units of this line replaced by other parts. */
+            quantity_replaced?: number;
+            /** @description New order lines that replace units of this line. */
+            replaced_by?: components["schemas"]["PurchaseOrderReplacementRefDto"][];
+            /** @description Order lines this line replaces. */
+            replaces?: components["schemas"]["PurchaseOrderReplacementRefDto"][];
             /**
              * @description Purchase price per unit; null while no price is known.
              * @example 12.50
@@ -15243,6 +15309,64 @@ export interface components {
              * @example 25.5
              */
             unitCost?: number;
+        };
+        ReplacementArticleDto: {
+            catalogItemId: string;
+            sku: string;
+            name: string;
+            retailPrice: string;
+        };
+        ReplacementCustomerPriceDto: {
+            /** @enum {string} */
+            kind: "workshop" | "counter";
+            documentNumber: string;
+            unitPrice: string;
+            /** @description The customer approved an estimate or an offer: price stays. */
+            approved: boolean;
+        };
+        ReplacementPreviewDto: {
+            /** @description Units of the line still open for replacement. */
+            openQuantity: number;
+            replacedQuantity: number;
+            successor: components["schemas"]["ReplacementArticleDto"] | null;
+            /** @description Article with the typed number. */
+            match: components["schemas"]["ReplacementArticleDto"] | null;
+            customer: components["schemas"]["ReplacementCustomerPriceDto"] | null;
+        };
+        /** @enum {string} */
+        PurchaseReplacementSource: "SUPPLIER_CONFIRMATION" | "GOODS_RECEIPT" | "MANUAL";
+        ReplacedOrderLineDto: {
+            itemId: string;
+            /** @description Units of the ordered part that are replaced. */
+            quantity: number;
+            /** @description Units of this line already replaced when the dialog was opened; 409 if it changed meanwhile. */
+            expectedReplaced: number;
+        };
+        ReplacementPartDto: {
+            /** @description Existing article; otherwise `sku` names the new part. */
+            catalogItemId?: string;
+            sku?: string;
+            name?: string;
+            /** @description Quantity of the new part that will arrive. */
+            quantity: number;
+            /** @description Purchase price from the supplier. */
+            unitCost?: number;
+            /** @description List price from the supplier (new article only). */
+            listPrice?: number;
+            /** @description Sales price of a new article; required when the supplier gives no list price. */
+            salesPrice?: number;
+        };
+        CreateReplacementDto: {
+            source: components["schemas"]["PurchaseReplacementSource"];
+            oldLines: components["schemas"]["ReplacedOrderLineDto"][];
+            newParts: components["schemas"]["ReplacementPartDto"][];
+            /** @description "Applies always": store the successor in the catalog. */
+            remember?: boolean;
+            /**
+             * @description Customer price when nothing was approved and the new part costs more.
+             * @enum {string}
+             */
+            priceDecision?: "KEEP" | "NEW";
         };
         /** @enum {string} */
         PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
@@ -19983,6 +20107,8 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            replaces_item_no?: string | null;
+            replacement_list_price?: string | null;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @example 10.00 */
             line_discount_value?: string | null;
@@ -21363,6 +21489,10 @@ export interface components {
             description: string;
             /** @description The mechanic's own request text kept after linking a catalog article. */
             requestedText?: string | null;
+            /** @description Part number this line was ordered as before the supplier replaced it. */
+            replacesItemNo?: string | null;
+            /** @description List price of the replacement while the customer price stayed as agreed. */
+            replacementListPrice?: string | null;
             qty: number;
             /** @description Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty. */
             pickedQty?: number;
@@ -34320,6 +34450,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
                 };
+            };
+        };
+    };
+    PurchaseReplacementController_preview: {
+        parameters: {
+            query?: {
+                /** @description Part number the supplier named. */
+                number?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplacementPreviewDto"];
+                };
+            };
+        };
+    };
+    PurchaseReplacementController_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReplacementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseReplacementController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                replacementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

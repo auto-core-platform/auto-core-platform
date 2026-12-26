@@ -170,6 +170,8 @@ interface OrderInput {
   items: {
     catalog_item_id: string;
     quantity: unknown;
+    quantity_replaced?: unknown;
+    replaces?: unknown[];
     unit_cost: unknown;
     catalog_item: { sku: string; name: string; unit: string };
   }[];
@@ -205,8 +207,17 @@ export function buildPurchaseOrderDocumentData(
   articleNoByItem: Map<string, string>,
 ): PurchaseOrderDocumentData {
   let total = new Prisma.Decimal(0);
-  const lines = order.items.map((item, index) => {
-    const quantity = new Prisma.Decimal(item.quantity as Prisma.Decimal.Value);
+  // AUT-4581: the document shows what was ordered; replacement lines are not part of the order.
+  // A line left with nothing is a replacement taken back after its receipt was reversed.
+  const ordered = order.items.filter(
+    (item) =>
+      !item.replaces?.length &&
+      Number(item.quantity) + Number(item.quantity_replaced ?? 0) > 0,
+  );
+  const lines = ordered.map((item, index) => {
+    const quantity = new Prisma.Decimal(
+      item.quantity as Prisma.Decimal.Value,
+    ).plus((item.quantity_replaced ?? 0) as Prisma.Decimal.Value);
     const unitCost =
       item.unit_cost === null
         ? null

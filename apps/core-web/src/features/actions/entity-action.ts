@@ -506,6 +506,8 @@ export const ENTITY_ACTION_IDS = {
   purchaseOrderQuickAdd: 'purchaseOrder.quickAdd',
   purchaseOrderEdit: 'purchaseOrder.edit',
   purchaseOrderDeleteItem: 'purchaseOrder.deleteItem',
+  purchaseOrderReplacePart: 'purchaseOrder.replacePart',
+  purchaseOrderUndoReplacement: 'purchaseOrder.undoReplacement',
   purchaseOrderDelete: 'purchaseOrder.delete',
   purchaseOrderOrderFileDownload: 'purchaseOrder.orderFileDownload',
   purchaseOrderOrderFileConfirm: 'purchaseOrder.orderFileConfirm',
