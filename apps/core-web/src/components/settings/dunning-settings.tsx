@@ -41,7 +41,7 @@ export function DunningSettingsCard() {
     <div className='space-y-4 rounded-lg border bg-card p-6 shadow-sm' data-testid='dunning-settings'>
       <div className='flex items-center gap-1'>
         <SettingsSectionHeading title={t('dunning.settings.title')} />
-        <InfoHint label={t('dunning.settings.title')}>{t('dunning.settings.hint')}</InfoHint>
+        <InfoHint label={t('dunning.settings.title')}>{t('dunning.settings.info')}</InfoHint>
       </div>
       <div className='flex min-h-11 items-center gap-3'>
         <Checkbox

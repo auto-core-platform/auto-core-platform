@@ -3210,7 +3210,7 @@
     },
     "settings": {
       "title": "Dunning",
-      "hint": "While dunning is off, the page, menu entry and columns are hidden.",
+      "info": "While dunning is off, the page, menu entry and columns are hidden.",
       "enable": "Enable dunning",
       "save": "Save dunning levels",
       "saved": "Dunning settings saved",

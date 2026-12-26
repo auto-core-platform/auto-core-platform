@@ -3210,7 +3210,7 @@
     },
     "settings": {
       "title": "Mahnwesen",
-      "hint": "Ist das Mahnwesen aus, sind Seite, Menü und Spalten ausgeblendet.",
+      "info": "Ist das Mahnwesen aus, sind Seite, Menü und Spalten ausgeblendet.",
       "enable": "Mahnwesen aktivieren",
       "save": "Mahnstufen speichern",
       "saved": "Mahnwesen gespeichert",
