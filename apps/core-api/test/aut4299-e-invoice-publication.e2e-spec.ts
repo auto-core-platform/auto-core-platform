@@ -16,76 +16,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { RequestContextService } from '../src/common/services/request-context.service.js';
+import { EInvoiceHybridRequest } from '../src/e-invoice/e-invoice-hybrid.request.js';
 import { EInvoicePublicationService } from '../src/e-invoice/e-invoice-publication.service.js';
 import { sealEInvoiceStage } from '../src/e-invoice/e-invoice-stage.js';
 import { createVehicleStockSuite } from './helpers/vehicle-stock-suite.js';
+import { createFakeGcs } from './support/fake-gcs.js';
 import { teardownTestApp } from './test-lifecycle.js';
-
-type StoredObject = {
-  body: Buffer;
-  generation: string;
-  metadata: Record<string, string>;
-};
-
-/** The parts of the GCS client that PdfStorage uses, including `ifGenerationMatch: 0`. */
-class FakeGcs {
-  objects = new Map<string, StoredObject>();
-  private generations = 0;
-  /** Called before a save or download of `key`; throwing simulates a lost or failed request. */
-  fail: ((step: 'save' | 'download', key: string) => void) | undefined;
-
-  put(key: string, body: Buffer, metadata: Record<string, string> = {}) {
-    this.generations += 1;
-    this.objects.set(key, {
-      body,
-      metadata,
-      generation: String(this.generations),
-    });
-  }
-
-  find(suffix: string): StoredObject | undefined {
-    return [...this.objects].find(([key]) => key.endsWith(suffix))?.[1];
-  }
-
-  bucket() {
-    return {
-      file: (key: string, options?: { generation?: string }) => {
-        const read = () => {
-          const stored = this.objects.get(key);
-          if (
-            !stored ||
-            (options?.generation && options.generation !== stored.generation)
-          ) {
-            throw Object.assign(new Error('not found'), { code: 404 });
-          }
-          return stored;
-        };
-        return {
-          save: async (
-            body: Buffer,
-            params: { metadata: { metadata: Record<string, string> } },
-          ) => {
-            this.fail?.('save', key);
-            if (this.objects.has(key)) {
-              throw Object.assign(new Error('precondition'), { code: 412 });
-            }
-            this.put(key, body, params.metadata.metadata);
-          },
-          getMetadata: async () => {
-            const stored = read();
-            return [
-              { generation: stored.generation, metadata: stored.metadata },
-            ];
-          },
-          download: async () => {
-            this.fail?.('download', key);
-            return [read().body];
-          },
-        };
-      },
-    };
-  }
-}
 
 const KEK = Buffer.alloc(32, 9);
 const XML = Buffer.from('<Invoice>PRIVATE-CUSTOMER-SENTINEL</Invoice>');
@@ -93,7 +29,7 @@ const HYBRID = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x00, 0xff, 0x80]);
 const sha256 = (bytes: Buffer) =>
   createHash('sha256').update(bytes).digest('hex');
 
-const gcs = new FakeGcs();
+const gcs = createFakeGcs();
 const storage = new PdfStorage();
 Object.assign(storage, { storage: gcs });
 const env = {
@@ -120,6 +56,8 @@ describe('E-invoice archive publication (AUT-4299)', () => {
     jest
       .spyOn(EInvoicePublicationService.prototype, 'publishPending')
       .mockResolvedValue();
+    // The hybrid here is a synthetic one (EI14); the real packaging is EI09 (AUT-4298).
+    jest.spyOn(EInvoiceHybridRequest.prototype, 'request').mockResolvedValue();
     suite = await createVehicleStockSuite({
       configureModule: (builder) =>
         builder.overrideProvider(PdfStorage).useValue(storage),

@@ -69,6 +69,7 @@
     "grossLabel": "Brutto",
     "tradeInCreditLabel": "Anrechnung Inzahlungnahme",
     "amountDueLabel": "Zahlbetrag",
+    "depositPaidLabel": "Anzahlung vom {{date}}",
     "taxBreakdownTitle": "Umsatzsteuer-Aufschlüsselung",
     "taxRateRow": "{{rate}} % USt (Netto {{net}})",
     "notesTitle": "Anmerkungen",

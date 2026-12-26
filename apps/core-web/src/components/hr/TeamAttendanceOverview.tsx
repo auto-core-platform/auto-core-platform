@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { matchesSearchWords } from './employee-search'
 import { leaveTypeLabelKey } from './leave-type'
 import {
   buildTeamAttendanceRows,
@@ -20,6 +21,7 @@ import {
   type TeamAttendanceRow,
 } from './team-attendance'
 import { formatMinutes } from './format-minutes'
+import { NameSearchField } from './NameSearchField'
 import { shiftReviewLabel } from './shift-review'
 
 const FILTERS: readonly TeamAttendanceFilter[] = ['all', 'present', 'absent']
@@ -155,15 +157,17 @@ function TeamUnavailable({ t }: { t: TFunction<'hr'> }) {
 type TeamRowListProps = {
   rows: readonly TeamAttendanceRow[]
   loading: boolean
+  /** A name search explains an empty list itself. */
+  searching: boolean
   timezone: string
   selectedEmployeeId: string
   onSelect: TeamAttendanceOverviewProps['onSelectEmployee']
   t: TFunction<'hr'>
 }
 
-function TeamRowList({ rows, loading, timezone, selectedEmployeeId, onSelect, t }: TeamRowListProps) {
+function TeamRowList({ rows, loading, searching, timezone, selectedEmployeeId, onSelect, t }: TeamRowListProps) {
   if (loading) return <Skeleton className='h-24 w-full' />
-  if (rows.length === 0) {
+  if (rows.length === 0 && !searching) {
     return (
       <Empty className='p-4 md:p-4'>
         <EmptyDescription>{t('clock.team.empty')}</EmptyDescription>
@@ -204,7 +208,8 @@ export function TeamAttendanceOverview({
     () => buildTeamAttendanceRows(employees, events, leave, day, totals),
     [day, employees, events, leave, totals],
   )
-  const visibleRows = rows.filter((row) => matchesFilter(row, filter))
+  const [term, setTerm] = useState('')
+  const visibleRows = rows.filter((row) => matchesFilter(row, filter) && matchesSearchWords(row.name, term))
 
   // The alert above explains the failure; rows built from no data would invent "not clocked in".
   if (hasError) return null
@@ -213,9 +218,11 @@ export function TeamAttendanceOverview({
   return (
     <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
       <FilterBar value={filter} onChange={setFilter} t={t} />
+      <NameSearchField label={t('nameSearch.team')} value={term} onChange={setTerm} matchCount={visibleRows.length} />
       <TeamRowList
         rows={visibleRows}
         loading={isLoading || totalsLoading}
+        searching={Boolean(term.trim())}
         timezone={timezone}
         selectedEmployeeId={selectedEmployeeId}
         onSelect={onSelectEmployee}

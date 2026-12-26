@@ -23,6 +23,8 @@ const reservedVehicle = {
   reserved_until: '2020-01-01',
   reservation_note: 'Finanzierung in Prüfung',
   reservation_deposit: '500.00',
+  reservation_deposit_method: 'BANK_TRANSFER',
+  reservation_deposit_received_on: '2019-12-30',
   reserved_by: { id: 'u-1', firstName: 'Anna', lastName: 'Admin', email: 'a@x.at' },
   reservation_history: [
     {
@@ -84,6 +86,7 @@ describe('StockReservation', () => {
     fireEvent.click(within(dialog).getByRole('combobox'))
     fireEvent.click(await screen.findByText('Pilot Customer'))
     fireEvent.change(within(dialog).getByLabelText(t.deposit), { target: { value: '200' } })
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.methods.BANK_TRANSFER }))
     fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
 
     expect(await within(dialog).findByText('Inzwischen für Max Mustermann reserviert (von Bert Berger).')).toBeInTheDocument()
@@ -145,5 +148,102 @@ describe('StockReservation', () => {
     renderPanel(vehicle)
     const { result } = renderHook(() => useCurrentRecordActions({ entity: 'vehicle_stock', id: vehicle.id }))
     expect(result.current.map((item) => item.label)).toEqual(labels)
+  })
+})
+
+describe('reservation deposit as received money (AUT-4444)', () => {
+  const openChange = async () => {
+    fireEvent.click(screen.getByRole('button', { name: t.change }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: t.confirm.change.action }))
+    return screen.findByRole('dialog')
+  }
+  const save = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: t.save })
+
+  it('WHEN a deposit has no payment type THEN saving is blocked with the reason, and the chosen type is sent', async () => {
+    const reserve = renderPanel(base)
+    fireEvent.click(screen.getByRole('button', { name: t.reserve }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('combobox'))
+    fireEvent.click(await screen.findByText('Pilot Customer'))
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText(t.deposit), { target: { value: '300' } })
+    expect(save(dialog)).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.method)
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.methods.CASH }))
+    fireEvent.change(within(dialog).getByLabelText(t.receiptNumber), { target: { value: ' B-17 ' } })
+    fireEvent.click(save(dialog))
+
+    expect(reserve).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        reservation_deposit: 300,
+        reservation_deposit_method: 'CASH',
+        reservation_deposit_received_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        reservation_deposit_receipt_number: 'B-17',
+      }),
+      expect.any(Function),
+    )
+  })
+
+  it('WHEN a reserved vehicle carries a deposit THEN the summary names type and day', () => {
+    renderPanel(reservedVehicle)
+    expect(screen.getByTestId('stock-reservation-summary')).toHaveTextContent(/Überweisung am 30\.12\.2019/)
+  })
+
+  it('WHEN the deposit was taken without a payment type THEN the summary says so', () => {
+    renderPanel({ ...reservedVehicle, reservation_deposit_method: null })
+    expect(screen.getByTestId('stock-reservation-summary')).toHaveTextContent(t.methodMissing)
+  })
+
+  it('WHEN the deposit moves off the customer THEN the dialog asks what happens with the money', async () => {
+    const reserve = renderPanel(reservedVehicle)
+    const dialog = await openChange()
+    expect(within(dialog).queryByRole('radio', { name: t.resolutions.PAID_BACK })).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('combobox'))
+    fireEvent.click(await screen.findByText('Pilot Customer'))
+    expect(save(dialog)).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.resolution)
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.resolutions.PAID_BACK }))
+    fireEvent.click(save(dialog))
+
+    expect(reserve).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reservation_deposit: null, reservation_deposit_resolution: 'PAID_BACK' }),
+      expect.any(Function),
+    )
+  })
+
+  it('WHEN a reservation with a deposit is lifted THEN the answer is required and sent', async () => {
+    const reserve = renderPanel(reservedVehicle)
+    fireEvent.click(screen.getByRole('button', { name: t.release }))
+    const dialog = await screen.findByRole('alertdialog')
+    const action = within(dialog).getByRole('button', { name: t.confirm.release.action })
+    expect(action).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.resolution)
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.resolutions.CUSTOMER_CREDIT }))
+    fireEvent.click(action)
+
+    expect(reserve).toHaveBeenCalledWith(
+      expect.objectContaining({ reserved_for_customer_id: null, reservation_deposit_resolution: 'CUSTOMER_CREDIT' }),
+    )
+  })
+
+  it('WHEN a reservation without a deposit is lifted THEN nothing is asked about money', async () => {
+    const reserve = renderPanel({ ...reservedVehicle, reservation_deposit: null })
+    fireEvent.click(screen.getByRole('button', { name: t.release }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: t.confirm.release.action }))
+    expect(reserve.mock.calls[0]?.[0]).not.toHaveProperty('reservation_deposit_resolution')
+  })
+
+  it('WHEN a step recorded what happened to the money THEN the history says it', () => {
+    const [entry] = reservedVehicle.reservation_history!
+    renderPanel({
+      ...reservedVehicle,
+      reservation_history: [{ ...entry, event: 'RESERVATION_RELEASED', deposit: null, previous_deposit: '500.00', deposit_resolution: 'PAID_BACK' }],
+    })
+    expect(screen.getByTestId('stock-reservation-history')).toHaveTextContent(t.resolved.PAID_BACK)
   })
 })

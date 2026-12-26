@@ -1,7 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
-import { PartsReservationStatus, PurchaseOrderStatus } from '@prisma/client';
+import {
+  PartsReservationStatus,
+  PurchaseOrderStatus,
+  SalesPartCancelDecision,
+} from '@prisma/client';
 import { CatalogItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
 import {
@@ -38,6 +42,23 @@ export class PurchaseOrderJobReservationDto {
 
   @ApiProperty({ type: String, nullable: true })
   toteCode!: string | null;
+}
+
+export class PurchaseOrderSalesLinkDto {
+  @ApiProperty({ format: 'uuid' })
+  salesOrderId!: string;
+
+  @ApiProperty()
+  salesOrderNumber!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty({ description: 'The customer line or order was cancelled.' })
+  lineCancelled!: boolean;
+
+  @ApiProperty({ type: String, enum: SalesPartCancelDecision, nullable: true })
+  decision!: SalesPartCancelDecision | null;
 }
 
 export class PurchaseOrderItemResponseDto {
@@ -83,6 +104,14 @@ export class PurchaseOrderItemResponseDto {
       'Workshop job this item is reserved for; null for plain stock orders.',
   })
   job_reservation?: PurchaseOrderJobReservationDto | null;
+
+  @ApiProperty({
+    type: () => PurchaseOrderSalesLinkDto,
+    nullable: true,
+    required: false,
+    description: 'Counter order this line was ordered for.',
+  })
+  sales_link?: PurchaseOrderSalesLinkDto | null;
 }
 
 export class PurchaseOrderInvoiceRefDto {

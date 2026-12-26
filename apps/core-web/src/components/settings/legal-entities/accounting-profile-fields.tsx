@@ -72,18 +72,30 @@ export function PurchaseExpenseAccountField({
   )
 }
 
+type VehicleCostAccountKey = 'vehicleWorkAccount' | 'vehicleExternalCostAccount' | 'vehicleCostOfSaleAccount'
+
+const VEHICLE_COST_ACCOUNT_FIELDS = [
+  { key: 'vehicleWorkAccount', id: 'profile-vehicle-work-account', labelKey: 'legalEntities.profile.vehicleAccounts.workLabel' },
+  { key: 'vehicleExternalCostAccount', id: 'profile-vehicle-external-account', labelKey: 'legalEntities.profile.vehicleAccounts.externalLabel' },
+  { key: 'vehicleCostOfSaleAccount', id: 'profile-vehicle-cost-of-sale-account', labelKey: 'legalEntities.profile.vehicleAccounts.costOfSaleLabel' },
+] as const
+
 export function VehiclePurchaseAccountFields({
   profileCode,
   stockAccount,
   sellerAccount,
+  costAccounts,
   errors: fieldErrors,
   onChange,
 }: {
   profileCode: string
   stockAccount: string
   sellerAccount: string
+  costAccounts: Record<VehicleCostAccountKey, string>
   errors: ProfileFieldErrors
-  onChange: (patch: { vehiclePurchaseStockAccount?: string; vehiclePurchaseSellerAccount?: string }) => void
+  onChange: (
+    patch: Partial<Record<'vehiclePurchaseStockAccount' | 'vehiclePurchaseSellerAccount' | VehicleCostAccountKey, string>>,
+  ) => void
 }) {
   const { t } = useTranslation('settings')
   if (!findAccountingSystem(profileCode)) return null
@@ -104,6 +116,12 @@ export function VehiclePurchaseAccountFields({
           <Label htmlFor="profile-vehicle-seller-account">{t('legalEntities.profile.vehicleAccounts.sellerLabel')}</Label>
           <ProfileInput errors={fieldErrors} id="profile-vehicle-seller-account" inputMode="numeric" pattern="[0-9]{1,9}" maxLength={9} value={sellerAccount} onChange={(event) => onChange({ vehiclePurchaseSellerAccount: event.target.value })} />
         </div>
+        {VEHICLE_COST_ACCOUNT_FIELDS.map(({ key, id, labelKey }) => (
+          <div key={key} className="grid gap-2">
+            <Label htmlFor={id}>{t(labelKey)}</Label>
+            <ProfileInput errors={fieldErrors} id={id} inputMode="numeric" pattern="[0-9]{1,9}" maxLength={9} value={costAccounts[key]} onChange={(event) => onChange({ [key]: event.target.value })} />
+          </div>
+        ))}
       </div>
     </div>
   )

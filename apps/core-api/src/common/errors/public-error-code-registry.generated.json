@@ -4757,6 +4757,18 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -4875,6 +4887,22 @@
       ]
     },
     "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_NOT_ORDERABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_EMAIL_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICKUP_NOT_READY": {
       "public": true,
       "params": []
     },
@@ -5879,7 +5907,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": {
       "public": false,
       "params": []
     },
@@ -6304,6 +6340,10 @@
     },
     "VEHICLE_VIN_INVALID": {
       "public": true,
+      "params": []
+    },
+    "VEHICLE_WORK_ACCOUNT_MISSING": {
+      "public": false,
       "params": []
     },
     "VEHICLE_YEAR_OUT_OF_RANGE": {

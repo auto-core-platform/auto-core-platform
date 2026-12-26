@@ -330,20 +330,42 @@ function taxBreakdownBlocks({ snapshot, copy, numbers }: Parts): TypstBlock[] {
   ];
 }
 
-/** AUT-3583: the trade-in taken as part payment and what is left to pay. */
-function tradeInRows({ snapshot, copy, numbers }: Parts) {
-  const offset = snapshot.in_kind_offset;
-  if (!offset) return [];
+/** AUT-3583/AUT-4444: trade-in and deposit already received, then what is left to pay. */
+function partPaymentRows({ snapshot, copy, numbers, formatDate }: Parts) {
+  const { in_kind_offset: tradeIn, deposit_paid: deposit } = snapshot;
+  const parts = [
+    ...(tradeIn
+      ? [
+          {
+            label: `${copy.t('invoice.tradeInCreditLabel')}: ${tradeIn.description}`,
+            amount: tradeIn.amount,
+          },
+        ]
+      : []),
+    ...(deposit
+      ? [
+          {
+            label: copy.t('invoice.depositPaidLabel', {
+              date: formatDate(`${deposit.received_on}T00:00:00.000Z`),
+            }),
+            amount: deposit.amount,
+          },
+        ]
+      : []),
+  ];
+  if (parts.length === 0) return [];
   return [
-    field(
-      `${copy.t('invoice.tradeInCreditLabel')}: ${offset.description}`,
-      numbers.formatAmount(`-${offset.amount}`),
+    ...parts.map((part) =>
+      field(part.label, numbers.formatAmount(`-${part.amount}`)),
     ),
     {
       ...field(
         copy.t('invoice.amountDueLabel'),
         numbers.formatAmount(
-          amountDueAfterOffset(snapshot.total_gross, offset.amount),
+          amountDueAfterOffset(
+            snapshot.total_gross,
+            ...parts.map((part) => part.amount),
+          ),
         ),
       ),
       strong: true,
@@ -366,7 +388,7 @@ function totalsBlocks(parts: Parts): TypstBlock[] {
       {
         type: 'keep',
         blocks: [
-          { type: 'totals', rows: [gross, ...tradeInRows(parts)] },
+          { type: 'totals', rows: [gross, ...partPaymentRows(parts)] },
           { type: 'gap', mm: 3 },
           {
             type: 'text',

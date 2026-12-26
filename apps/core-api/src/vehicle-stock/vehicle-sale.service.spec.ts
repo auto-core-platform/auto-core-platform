@@ -41,6 +41,7 @@ describe('VehicleSaleService', () => {
       update: jest.Mock;
       create: jest.Mock;
     };
+    vehicleDeposit: { findFirst: jest.Mock; findMany: jest.Mock };
     vehicle: { findFirst: jest.Mock; updateMany: jest.Mock };
     vehicleParty: { findMany: jest.Mock; create: jest.Mock };
     loanerBooking: { findFirst: jest.Mock };
@@ -96,7 +97,11 @@ describe('VehicleSaleService', () => {
         update: jest.fn(),
         create: jest.fn(),
       },
-      vehicle: { findFirst: jest.fn(), updateMany: jest.fn() },
+      vehicleDeposit: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    vehicle: { findFirst: jest.fn(), updateMany: jest.fn() },
       // setOwnerInTx: a vehicle without an OWNER party yet.
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([]),

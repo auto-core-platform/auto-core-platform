@@ -317,6 +317,7 @@ async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: F
           }),
         ),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/deposits'), (route) => route.fulfill(json({ items: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/summary'), (route) =>
     route.fulfill(json({ open: NONE, overdue: NONE, due_soon: NONE, pay_week: finance.payWeek ?? NONE, skonto: finance.skonto ?? NONE })),
   )

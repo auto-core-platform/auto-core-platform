@@ -125,7 +125,7 @@ export function VehicleSaleTradeInSummary({ sale }: { sale: VehicleSale | undefi
   )
 }
 
-/** The reservation deposit and what is left to collect; the invoice itself still shows the full amount. */
+/** The reservation deposit and what is left to collect; issuing the invoice credits the deposit on it. */
 export function VehicleSaleDepositNotice({ deposit }: { deposit: SaleDeposit | null }) {
   const { t } = useTranslation('vehicleStock')
   if (!deposit) return null
@@ -135,7 +135,7 @@ export function VehicleSaleDepositNotice({ deposit }: { deposit: SaleDeposit | n
         <span>{t('reservation.depositLine', { amount: formatCurrency(deposit.amount) })}</span>
         {deposit.rest === null ? null : <span>{t('sale.deposit.rest', { amount: formatCurrency(deposit.rest) })}</span>}
       </div>
-      {deposit.rest === null ? null : <p className="text-sm text-destructive">{t('sale.deposit.notOnInvoice')}</p>}
+      {deposit.rest === null ? null : <p className="text-sm text-muted-foreground">{t('sale.deposit.creditedOnInvoice')}</p>}
     </div>
   )
 }
