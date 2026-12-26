@@ -596,7 +596,7 @@
     "reversalDate": {
       "label": "Stornodatum",
       "hintLabel": "Info zum Stornodatum",
-      "hint": "Buchungstag des Stornos: nicht vor der Zahlung und nicht in einer gesperrten Periode. Die Zahlung bleibt unverändert."
+      "ruleHint": "Buchungstag des Stornos: nicht vor der Zahlung und nicht in einer gesperrten Periode. Die Zahlung bleibt unverändert."
     },
     "writeOff": {
       "reasonSkonto": "Skonto",

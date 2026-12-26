@@ -596,7 +596,7 @@
     "reversalDate": {
       "label": "Reversal date",
       "hintLabel": "About the reversal date",
-      "hint": "Booking day of the reversal: not before the payment and not in a locked period. The payment stays unchanged."
+      "ruleHint": "Booking day of the reversal: not before the payment and not in a locked period. The payment stays unchanged."
     },
     "writeOff": {
       "reasonSkonto": "Cash discount",

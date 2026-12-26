@@ -20,7 +20,7 @@ export function ReversalDateField({ value, onChange, minDate }: Props) {
     <div className="space-y-1">
       <div className="flex items-center gap-1">
         <Label htmlFor={id}>{t('settlement.reversalDate.label')}</Label>
-        <InfoHint label={t('settlement.reversalDate.hintLabel')}>{t('settlement.reversalDate.hint')}</InfoHint>
+        <InfoHint label={t('settlement.reversalDate.hintLabel')}>{t('settlement.reversalDate.ruleHint')}</InfoHint>
       </div>
       <DateField id={id} value={value} onChange={onChange} minDate={minDate} maxDate={todayInputValue()} />
     </div>

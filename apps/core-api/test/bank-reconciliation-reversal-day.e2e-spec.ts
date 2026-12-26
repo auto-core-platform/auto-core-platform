@@ -104,7 +104,7 @@ describe('Bank matching: reversal booking day (AUT-4612, e2e)', () => {
 
   /** What the invoice was paid by the end of `day`, from the dated payment and reversal entries. */
   async function paidBy(invoiceId: string, day: string) {
-    const period = { from: '2000-01-01', to: day, dateBasis: 'value' as const };
+    const period = { from: daysAgo(100), to: day, dateBasis: 'value' as const };
     const sources = await loadJournalSources(
       prisma,
       { tenantId, siteIds: [fixture.site.id] },
