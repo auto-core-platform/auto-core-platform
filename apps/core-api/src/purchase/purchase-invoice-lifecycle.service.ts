@@ -14,8 +14,12 @@ import {
 } from './purchase-invoice.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
-import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
-import { resolveLegalEntityId } from '../finance/legal-entity-finance-settings.helpers.js';
+import {
+  assertNotInLockedFiscalPeriod,
+  lockFinanceSettingsAndLoadLockDate,
+} from '../finance/fiscal-lock.helpers.js';
+import { billLegalEntityIds } from './purchase-bill-entities.js';
+import { resolvePostingDate } from './purchase-posting-date.js';
 import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
@@ -29,60 +33,38 @@ export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
 } as const;
 
 /**
- * AUT-2878: posting or cancelling a bill changes the books of the bill's period, so the lock date applies.
- * The owner is resolved like in the accounting export: the legal entity stored on the bill (AUT-2882); older bills
- * without one use the entities of the sites of their purchase orders (a bill spanning several entities must be open
- * in every one of them), and a bill without order sites falls back to the tenant's primary entity.
+ * AUT-2878: posting or cancelling a bill changes the books of the period of its posting date (AUT-4613), so the
+ * lock dates of its legal entities apply. Returns the latest of them, the one that closes the most days.
  */
+async function lockBillLockDate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+): Promise<Date | null> {
+  const entityIds = await billLegalEntityIds(tx, tenantId, invoiceId);
+  if (entityIds.size === 0) {
+    return lockFinanceSettingsAndLoadLockDate(tx, tenantId, null);
+  }
+  let latest: Date | null = null;
+  for (const entityId of entityIds) {
+    const lockDate = await lockFinanceSettingsAndLoadLockDate(
+      tx,
+      tenantId,
+      entityId,
+    );
+    if (lockDate && (!latest || lockDate > latest)) latest = lockDate;
+  }
+  return latest;
+}
+
 async function assertBillPeriodOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
   invoiceId: string,
-  invoiceDate: Date,
+  postingDate: Date,
 ): Promise<void> {
-  const entityIds = await billLegalEntityIds(tx, tenantId, invoiceId);
-  if (entityIds.size === 0) {
-    await lockFinanceSettingsAndAssertOpen(tx, tenantId, invoiceDate, null);
-    return;
-  }
-  for (const entityId of entityIds) {
-    await lockFinanceSettingsAndAssertOpen(tx, tenantId, invoiceDate, entityId);
-  }
-}
-
-async function billLegalEntityIds(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  invoiceId: string,
-): Promise<Set<string>> {
-  const bill = await tx.purchaseInvoice.findFirst({
-    where: { id: invoiceId, tenant_id: tenantId },
-    select: { legal_entity_id: true },
-  });
-  if (bill?.legal_entity_id) return new Set([bill.legal_entity_id]);
-  const lines = await tx.purchaseInvoiceLine.findMany({
-    where: { purchase_invoice_id: invoiceId, tenant_id: tenantId },
-    select: {
-      purchase_order_item: {
-        select: {
-          purchase_order: {
-            select: { site: { select: { legal_entity_id: true } } },
-          },
-        },
-      },
-    },
-  });
-  const entityIds = new Set(
-    (lines ?? []).flatMap((line) => {
-      const id = line.purchase_order_item?.purchase_order.site?.legal_entity_id;
-      return id ? [id] : [];
-    }),
-  );
-  if (entityIds.size === 0) {
-    const primary = await resolveLegalEntityId(tx, tenantId);
-    if (primary) entityIds.add(primary);
-  }
-  return entityIds;
+  const lockDate = await lockBillLockDate(tx, tenantId, invoiceId);
+  assertNotInLockedFiscalPeriod(postingDate, lockDate);
 }
 
 function fail(code: string, message: string): never {
@@ -166,7 +148,11 @@ export class PurchaseInvoiceLifecycleService {
         });
       }
 
-      await assertBillPeriodOpen(tx, tenantId, id, invoice.invoice_date);
+      const postingDate = resolvePostingDate(
+        invoice.invoice_date,
+        invoice.posting_date,
+        await lockBillLockDate(tx, tenantId, id),
+      );
       // After the finance settings lock, which the accounting export takes too.
       await assertNotSettledVehiclePurchase(tx, tenantId, invoice);
 
@@ -195,6 +181,7 @@ export class PurchaseInvoiceLifecycleService {
         data: {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: invoiceNumber,
+          posting_date: postingDate,
         },
       });
 
@@ -239,7 +226,11 @@ export class PurchaseInvoiceLifecycleService {
 
       const bill = await tx.purchaseInvoice.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
-        select: { invoice_date: true, reverses_invoice_id: true },
+        select: {
+          invoice_date: true,
+          posting_date: true,
+          reverses_invoice_id: true,
+        },
       });
       if (bill.reverses_invoice_id) {
         fail(
@@ -261,7 +252,12 @@ export class PurchaseInvoiceLifecycleService {
           'The bill has a counter-entry and cannot be cancelled.',
         );
       }
-      await assertBillPeriodOpen(tx, tenantId, id, bill.invoice_date);
+      await assertBillPeriodOpen(
+        tx,
+        tenantId,
+        id,
+        bill.posting_date ?? bill.invoice_date,
+      );
 
       const activePayments = await tx.purchaseInvoicePayment.count({
         where: {

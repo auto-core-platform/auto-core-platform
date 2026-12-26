@@ -95,6 +95,8 @@ export type AccountingExportBookingRow = {
   documentKind: Exclude<AccountingExportDocumentKind, 'WRITE_OFF'>;
   documentNumber: string;
   documentDate: string;
+  /** AUT-4613: posting day of a supplier bill or credit; set only when it differs from `documentDate`. */
+  postingDate?: string;
   /** AUT-4535: date of supply of an invoice or credit note; absent on other kinds. */
   supplyDate?: string;
   /** AUT-4535: day that decides the VAT period; set together with `supplyDate`. */
@@ -172,6 +174,8 @@ export type AccountingExportCandidate = {
   kind: AccountingExportDocumentKind;
   number: string | null;
   date: string;
+  /** AUT-4613: day that puts the document into a period (posting date); set only when it differs from `date`. */
+  periodDate?: string;
   siteId: string;
   // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
   inventoryItemId?: string;

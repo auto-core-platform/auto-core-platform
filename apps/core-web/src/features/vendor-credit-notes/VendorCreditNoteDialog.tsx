@@ -3,6 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { useCreateVendorCreditNote } from '@/api/vendor-credit-notes'
+import { usePostingLock } from '@/api/usePostingLock'
+import { PostingDateField } from '@/features/posting-date/PostingDateField'
+import { keptPostingChoice } from '@/features/posting-date/posting-date'
 import { Button } from '@/components/ui/button'
 import { DateField, reportInvalidDateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -30,6 +33,9 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
     const create = useCreateVendorCreditNote()
     const [creditNumber, setCreditNumber] = useState('')
     const [creditDate, setCreditDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+    const [postingChoice, setPostingChoice] = useState<string | null>(null)
+    const [postingInvalid, setPostingInvalid] = useState(false)
+    const lockDay = usePostingLock({ billId: bill?.id })
     const [amountText, setAmountText] = useState('')
     const [tax, setTax] = useState<CreditTax>({ taxCode: 'DOMESTIC', rate: null })
     const [file, setFile] = useState<File | null>(null)
@@ -38,11 +44,12 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
     const { taxCode, taxRate, exportTaxRate } = useCreditTaxRate(tax)
     const amount = parseCreditAmount(amountText)
     const complete = creditNumber.trim() !== '' && creditDate !== '' && amount !== null && file !== null && !validatePurchaseDocumentFile(file)
-    const reason = complete ? null : t('vendorCredit.form.incomplete')
+    const ready = complete && !postingInvalid
+    const reason = ready ? null : t(complete ? 'postingDate.blocked' : 'vendorCredit.form.incomplete')
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
-        if (!complete || create.isPending || reportInvalidDateField(event.currentTarget as HTMLFormElement)) return
+        if (!ready || create.isPending || reportInvalidDateField(event.currentTarget as HTMLFormElement)) return
         setError(null)
         try {
             await create.mutateAsync({
@@ -50,6 +57,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                 purchaseInvoiceId: bill?.id,
                 creditNumber: creditNumber.trim(),
                 creditDate,
+                postingDate: postingChoice ?? undefined,
                 amount,
                 taxRate,
                 taxCode,
@@ -78,7 +86,26 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                     {/* The calendar button is 36px on a mouse screen by default. */}
                     <div className="space-y-1.5 [&_button]:min-h-11 [&_button]:min-w-11">
                         <Label htmlFor="credit-date" className={REQUIRED_LABEL_CLASS}>{t('vendorCredit.form.date')}</Label>
-                        <DateField id="credit-date" required className="min-h-11" value={creditDate} onChange={setCreditDate} />
+                        <DateField
+                            id="credit-date"
+                            required
+                            className="min-h-11"
+                            value={creditDate}
+                            onChange={(next) => {
+                                setCreditDate(next)
+                                setPostingChoice((choice) => keptPostingChoice(choice, next))
+                            }}
+                        />
+                    </div>
+                    <div className="[&_button]:min-h-11 [&_button]:min-w-11">
+                        <PostingDateField
+                            className="min-h-11"
+                            documentDate={creditDate}
+                            choice={postingChoice}
+                            lockDay={lockDay}
+                            onChange={setPostingChoice}
+                            onInvalidChange={setPostingInvalid}
+                        />
                     </div>
                     <div className="space-y-1.5">
                         <Label htmlFor="credit-amount" className={REQUIRED_LABEL_CLASS}>{t('vendorCredit.form.amount')}</Label>
@@ -94,7 +121,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                         <Button
                             type="submit"
                             className="min-h-11"
-                            disabled={!complete || create.isPending}
+                            disabled={!ready || create.isPending}
                             aria-busy={create.isPending}
                             aria-describedby={disabledReasonDescribedBy('credit-save-reason', reason)}
                         >

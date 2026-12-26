@@ -4693,6 +4693,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PROFILE_UNSUPPORTED": {
       "public": false,
       "params": []

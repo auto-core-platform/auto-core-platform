@@ -294,3 +294,16 @@ describe('executePostPurchaseBill and a failed autosave (AUT-3322)', () => {
     expect(failed.clearPendingSave).not.toHaveBeenCalled()
   })
 })
+
+describe('buildPurchaseInvoiceMutationPayload posting date (AUT-4613)', () => {
+  const build = (postingDate?: string | null) =>
+    buildPurchaseInvoiceMutationPayload('v-1', 'RE-1', '2026-01-28', '2026-02-11', [], '', null, undefined, postingDate)
+
+  it('sends the chosen day', () => {
+    expect(build('2026-02-10').postingDate).toBe('2026-02-10')
+  })
+
+  it('leaves the day to the server when none was chosen', () => {
+    expect(build().postingDate).toBeNull()
+  })
+})

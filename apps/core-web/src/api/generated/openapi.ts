@@ -887,6 +887,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/posting-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lock day that applies to the posting date of a supplier document */
+        get: operations["PurchaseInvoiceController_postingLock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/capped-count": {
         parameters: {
             query?: never;
@@ -15268,6 +15285,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            /** @description Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked. */
+            postingDate?: string | null;
             skontoDeadline?: string | null;
             skontoPercent?: number | null;
             /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
@@ -15357,6 +15376,11 @@ export interface components {
             status: components["schemas"]["PurchaseInvoiceStatus"];
             /** Format: date-time */
             invoice_date: string;
+            /**
+             * Format: date-time
+             * @description AUT-4613 posting date; null = the bill date.
+             */
+            posting_date?: string | null;
             /** Format: date-time */
             due_date: string;
             skonto_deadline?: string | null;
@@ -15412,6 +15436,13 @@ export interface components {
             allowedRates: number[];
             /** @description Standard rate preselected for new lines. */
             defaultRate: number;
+        };
+        PurchasePostingLockResponseDto: {
+            /**
+             * @description Last locked day (yyyy-MM-dd), or null when nothing is locked.
+             * @example 2026-01-31
+             */
+            lockDay: string | null;
         };
         PurchaseInvoiceSummaryBucketDto: {
             count: number;
@@ -15502,6 +15533,11 @@ export interface components {
             credit_number: string;
             /** Format: date-time */
             credit_date: string;
+            /**
+             * Format: date-time
+             * @description AUT-4613 posting date; null = the credit date.
+             */
+            posting_date: string | null;
             /** @description Decimal string */
             total_amount: string;
             /** @description Decimal string, not yet offset */
@@ -15535,6 +15571,11 @@ export interface components {
             creditNumber: string;
             /** @example 2026-12-19 */
             creditDate: string;
+            /**
+             * @description Posting date, not before the credit date. Omit for the default: the credit date, or the first open day when that is locked.
+             * @example 2027-01-02
+             */
+            postingDate?: string;
             /** @description Gross amount, positive. */
             amount: number;
             taxRate: number;
@@ -34438,6 +34479,28 @@ export interface operations {
                             totalAmount: number;
                         } | null;
                     };
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_postingLock: {
+        parameters: {
+            query?: {
+                billId?: string;
+                legalEntityId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePostingLockResponseDto"];
                 };
             };
         };

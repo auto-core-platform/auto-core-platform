@@ -14,6 +14,7 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 
 describe('PurchaseInvoice (e2e)', () => {
   let app: INestApplication;
@@ -940,11 +941,115 @@ describe('PurchaseInvoice (e2e)', () => {
       .query(query)
       .set('Authorization', techBearer)
       .expect(403);
+    // AUT-4613: the lock day for the posting date is a back office read too.
+    await request(app.getHttpServer())
+      .get('/purchase-invoices/posting-lock')
+      .set('Authorization', techBearer)
+      .expect(403);
     await request(app.getHttpServer())
       .get('/purchase-invoices/duplicate-check')
       .query(query)
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
+  });
+
+  describe('posting date of a bill from a locked month (AUT-4613)', () => {
+    // Last month is locked: the bill is dated in it, the first open day is the 1st of this month.
+    const now = new Date();
+    const monthDay = (offset: number, day: number) =>
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day))
+        .toISOString()
+        .slice(0, 10);
+    const lockDay = monthDay(0, 0);
+    const billDate = monthDay(-1, 28);
+    const firstOpenDay = monthDay(0, 1);
+    const dueDate = monthDay(0, 11);
+
+    beforeAll(async () => {
+      await seedTenantLockDate(
+        prisma,
+        tenantId,
+        new Date(`${lockDay}T00:00:00.000Z`),
+      );
+    });
+
+    afterAll(async () => {
+      await seedTenantLockDate(prisma, tenantId, null);
+    });
+
+    const createDraft = (number: string, postingDate?: string) =>
+      request(app.getHttpServer())
+        .post('/purchase-invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          vendorId,
+          vendorInvoiceNumber: number,
+          invoiceDate: billDate,
+          dueDate,
+          postingDate,
+          items: [
+            { description: 'Teile', quantity: 1, unitPrice: 100, taxRate: 20 },
+          ],
+        });
+
+    const post = (id: string) =>
+      request(app.getHttpServer())
+        .patch(`/purchase-invoices/${id}/post`)
+        .set('Authorization', `Bearer ${authToken}`);
+
+    async function exportedIds(
+      legalEntityId: string,
+      from: string,
+      to: string,
+    ) {
+      const res = await request(app.getHttpServer())
+        .get('/finance/accounting-export-readiness')
+        .query({ legalEntityId, dateFrom: from, dateTo: to, limit: 100 })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return (res.body.data as { id: string }[]).map((row) => row.id);
+    }
+
+    it('posts on the first open day, keeps bill and due date, and exports in the open month only', async () => {
+      const draft = await createDraft('AUT4613-OPEN').expect(201);
+      await post(draft.body.id).expect(200);
+
+      const stored = await prisma.purchaseInvoice.findFirstOrThrow({
+        where: { id: draft.body.id },
+      });
+      expect(stored.invoice_date.toISOString().slice(0, 10)).toBe(billDate);
+      expect(stored.due_date.toISOString().slice(0, 10)).toBe(dueDate);
+      expect(stored.posting_date?.toISOString().slice(0, 10)).toBe(
+        firstOpenDay,
+      );
+      const entity = await prisma.legalEntity.findFirstOrThrow({});
+      await expect(
+        exportedIds(entity.id, firstOpenDay, monthDay(1, 0)),
+      ).resolves.toContain(stored.id);
+      await expect(
+        exportedIds(entity.id, monthDay(-1, 1), lockDay),
+      ).resolves.not.toContain(stored.id);
+    });
+
+    it('refuses a locked posting day and one before the bill date', async () => {
+      const locked = await createDraft('AUT4613-LOCKED', lockDay).expect(201);
+      const refused = await post(locked.body.id).expect(422);
+      expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
+
+      const early = await createDraft('AUT4613-EARLY', monthDay(-1, 27));
+      expect(early.status).toBe(400);
+      expect(early.body.code).toBe(
+        'PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE',
+      );
+    });
+
+    it('tells the back office the lock day', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/purchase-invoices/posting-lock')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(res.body).toEqual({ lockDay });
+    });
   });
 
   describe('amounts: rounded lines, total = sum of lines (AUT-2571)', () => {

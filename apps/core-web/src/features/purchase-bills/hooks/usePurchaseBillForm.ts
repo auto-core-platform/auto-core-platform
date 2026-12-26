@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getLegalEntityChoice } from '../legal-entity-choice'
+import { getLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
+import { usePostingLock } from '@/api/usePostingLock'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
@@ -264,6 +265,7 @@ export function buildPurchaseInvoiceMutationPayload(
   documentTotal: string,
   vendorTerms?: VendorPaymentTerms | null,
   savedSkonto?: SavedBillSkonto,
+  postingDate: string | null = null,
 ) {
   const skonto = billFormSkonto(savedSkonto, { vendorId, invoiceDate }, vendorTerms, 0)
   const legalEntityId = getLegalEntityChoice()
@@ -275,6 +277,7 @@ export function buildPurchaseInvoiceMutationPayload(
     vendorInvoiceNumber: vendorInvoiceNumber.trim(),
     invoiceDate: toLocalDateIsoString(invoiceDate),
     dueDate: toLocalDateIsoString(dueDate),
+    postingDate,
     documentTotal: parseDocumentTotal(documentTotal),
     items: buildInvoiceItems(lines),
   }
@@ -375,6 +378,7 @@ export async function executeCreatePurchaseBillDraft(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  postingDate?: string | null
   documentTotal: string
   lines: BillLine[]
   loadVendorTerms?: LoadVendorTerms
@@ -402,6 +406,8 @@ export async function executeCreatePurchaseBillDraft(params: {
         params.lines,
         params.documentTotal,
         vendorTerms,
+        undefined,
+        params.postingDate,
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
@@ -430,6 +436,7 @@ export async function executePostPurchaseBill(params: {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  postingDate?: string | null
   documentTotal: string
   acknowledgeTotalDifference: boolean
   lines: BillLine[]
@@ -464,6 +471,7 @@ export async function executePostPurchaseBill(params: {
         params.documentTotal,
         vendorTerms,
         params.savedSkonto,
+        params.postingDate,
       ),
     })
     params.clearPendingSave()
@@ -746,6 +754,7 @@ async function saveBillSnapshot(
       snapshot.documentTotal,
       vendorTerms,
       savedSkonto,
+      snapshot.postingDate,
     ),
     signal: snapshot.signal,
   })) as PurchaseInvoice | undefined
@@ -757,6 +766,7 @@ type QueuedBillFields = {
   vendorInvoiceNumber?: string
   invoiceDate?: string
   dueDate?: string
+  postingDate?: string | null
   documentTotal?: string
   lines?: BillLine[]
 }
@@ -770,6 +780,17 @@ function mergeQueuedBillFields(
   return { ...current, ...changed }
 }
 
+/** AUT-4613: posting date the user picked (null = default) and the lock day that shapes the default. */
+function usePurchaseBillPostingDate(initialData: PurchaseInvoice | undefined) {
+  const [choice, setChoice] = useState<string | null>(() => initialData?.posting_date?.slice(0, 10) ?? null)
+  const newBillEntity = useLegalEntityChoice()
+  const lockDay = usePostingLock({
+    billId: initialData?.id,
+    legalEntityId: initialData ? (initialData.legal_entity_id ?? undefined) : newBillEntity || undefined,
+  })
+  return { choice, setChoice, lockDay }
+}
+
 /** Site VAT policy and the line defaults it gives for the chosen supplier (AUT-2883). */
 function usePurchaseTaxDefaults(vendor: Parameters<typeof taxDefaultsForVendor>[0]) {
   const taxPolicy = usePurchaseTaxPolicy()
@@ -779,7 +800,7 @@ function usePurchaseTaxDefaults(vendor: Parameters<typeof taxDefaultsForVendor>[
 type SubmitParams = {
   isEdit: boolean
   initialId: string | undefined
-  fields: Pick<QueuedBillFieldsAll, 'vendorId' | 'vendorInvoiceNumber' | 'invoiceDate' | 'dueDate' | 'documentTotal'>
+  fields: Pick<QueuedBillFieldsAll, 'vendorId' | 'vendorInvoiceNumber' | 'invoiceDate' | 'dueDate' | 'postingDate' | 'documentTotal'>
   lines: BillLine[]
   loadVendorTerms: LoadVendorTerms
   savedSkonto: SavedBillSkonto | undefined
@@ -859,6 +880,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
   const [invoiceDate, setInvoiceDate] = useState(initial.invoiceDate)
   const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)
+  const posting = usePurchaseBillPostingDate(initialData)
   // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
@@ -889,7 +911,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const queueSave = (next: QueuedBillFields, immediate = false) => {
     triggerAutoSave({
       ...mergeQueuedBillFields(
-        { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal, lines: linesManager.lines },
+        { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, postingDate: posting.choice, documentTotal, lines: linesManager.lines },
         next,
       ),
       immediate,
@@ -949,7 +971,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, similarBill } = usePurchaseBillSubmit({
     isEdit,
     initialId: initialData?.id,
-    fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, documentTotal },
+    fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, postingDate: posting.choice, documentTotal },
     lines: linesManager.lines,
     loadVendorTerms: vendorData.loadVendorTerms,
     savedSkonto: initial.savedSkonto,
@@ -974,6 +996,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     setVendorInvoiceNumber,
     invoiceDate,
     setInvoiceDate,
+    posting,
     dueDate,
     setDueDate,
     documentTotal,

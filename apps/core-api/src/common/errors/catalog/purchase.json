@@ -390,6 +390,11 @@
     "de": "Das Skonto liegt über dem Skontosatz oder die Skontofrist ist abgelaufen.",
     "public": true
   },
+  "PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE": {
+    "en": "The posting date must not be before the document date.",
+    "de": "Das Buchungsdatum darf nicht vor dem Belegdatum liegen.",
+    "public": true
+  },
   "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
     "en": "The ordered quantity of a line with a reservation cannot be raised. Return the extra units instead.",
     "de": "Die Bestellmenge einer Position mit Reservierung kann nicht erhöht werden. Bitte senden Sie die Mehrmenge zurück.",

@@ -104,6 +104,16 @@ export class AutoCorePage {
           body: '{"sites":[],"employees":[]}',
         }),
     );
+    // AUT-4613: the bill form and the credit dialog read the lock day; specs not about it have nothing locked.
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher("/api/purchase-invoices/posting-lock"),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: '{"lockDay":null}',
+        }),
+    );
     // AUT-2779: vendor, bill and payables pages list supplier credit; specs not about it get none.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/vendor-credit-notes"),

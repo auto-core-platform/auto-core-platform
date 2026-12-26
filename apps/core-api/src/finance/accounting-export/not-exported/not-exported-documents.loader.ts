@@ -58,7 +58,7 @@ export async function loadUnsupportedDocumentItems({
     return {
       id: candidate.id,
       kind,
-      date: candidate.date,
+      date: candidate.periodDate ?? candidate.date,
       siteId: candidate.siteId || null,
       reference: candidate.number ?? '',
       party: candidate.partyName ?? null,

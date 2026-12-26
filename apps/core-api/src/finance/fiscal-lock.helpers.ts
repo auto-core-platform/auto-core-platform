@@ -53,7 +53,7 @@ export async function lockFinanceSettings(
   `;
 }
 
-async function loadEffectiveLockDate(
+export async function loadEffectiveLockDate(
   tx: Prisma.TransactionClient,
   tenantId: string,
   legalEntityId?: string | null,
@@ -66,6 +66,16 @@ async function loadEffectiveLockDate(
     select: { lock_date: true },
   });
   return settings?.lock_date ?? null;
+}
+
+/** Locks the tenant finance row and reads the lock date of the entity, to choose a booking day under it. */
+export async function lockFinanceSettingsAndLoadLockDate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId?: string | null,
+): Promise<Date | null> {
+  await lockFinanceSettings(tx, tenantId);
+  return loadEffectiveLockDate(tx, tenantId, legalEntityId);
 }
 
 /**

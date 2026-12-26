@@ -12,7 +12,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
 
   beforeEach(() => {
     mockPrisma = {
-      $transaction: jest.fn().mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
+      $transaction: jest
+        .fn()
+        .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
       purchaseInvoice: {
         findFirst: jest.fn(),
         findFirstOrThrow: jest.fn().mockResolvedValue({
@@ -50,7 +52,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
     it('should throw NotFoundException if invoice does not exist', async () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
 
-      await expect(service.post('t-1', 'inv-1')).rejects.toThrow(NotFoundException);
+      await expect(service.post('t-1', 'inv-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw BadRequestException if invoice is not in DRAFT status', async () => {
@@ -118,18 +122,25 @@ describe('PurchaseInvoiceLifecycleService', () => {
       });
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(2);
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
-      mockPrisma.purchaseInvoiceSequence.upsert.mockResolvedValue({ current: 7 });
+      mockPrisma.purchaseInvoiceSequence.upsert.mockResolvedValue({
+        current: 7,
+      });
 
       const result = await service.post('t-1', 'inv-1');
       expect(result).toEqual({ success: true });
       const year = new Date().getUTCFullYear();
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
-        where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.DRAFT },
+        where: {
+          id: 'inv-1',
+          tenant_id: 't-1',
+          status: PurchaseInvoiceStatus.DRAFT,
+        },
         data: {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: expect.stringMatching(
             new RegExp(`^ER-(${year}|${year + 1})-0007$`),
           ),
+          posting_date: new Date('2026-11-10T00:00:00.000Z'),
         },
       });
       expect(mockPrisma.purchaseInvoiceSequence.upsert).toHaveBeenCalledWith(
@@ -158,6 +169,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
           data: {
             status: PurchaseInvoiceStatus.POSTED,
             invoice_number: 'ER-2026-0001',
+            posting_date: new Date('2026-11-10T00:00:00.000Z'),
           },
         }),
       );
@@ -199,15 +211,18 @@ describe('PurchaseInvoiceLifecycleService', () => {
       ['differs but is acknowledged', '140.00', true],
       ['matches', '133.20', false],
       ['was not entered', null, false],
-    ])('posts when the document total %s', async (_name, documentTotal, ack) => {
-      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(
-        draft(documentTotal),
-      );
+    ])(
+      'posts when the document total %s',
+      async (_name, documentTotal, ack) => {
+        mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(
+          draft(documentTotal),
+        );
 
-      await expect(service.post('t-1', 'inv-1', ack)).resolves.toEqual({
-        success: true,
-      });
-    });
+        await expect(service.post('t-1', 'inv-1', ack)).resolves.toEqual({
+          success: true,
+        });
+      },
+    );
   });
 
   describe('remove', () => {
@@ -237,7 +252,11 @@ describe('PurchaseInvoiceLifecycleService', () => {
         data: { quantity_invoiced: { decrement: 5 } },
       });
       expect(mockPrisma.purchaseInvoice.deleteMany).toHaveBeenCalledWith({
-        where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.DRAFT },
+        where: {
+          id: 'inv-1',
+          tenant_id: 't-1',
+          status: PurchaseInvoiceStatus.DRAFT,
+        },
       });
     });
   });
@@ -247,9 +266,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoiceLine.findFirst.mockResolvedValue(null);
 
-      await expect(service.removeLine('t-1', 'inv-1', 'line-1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.removeLine('t-1', 'inv-1', 'line-1'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should decrement PO item, delete line, and update total amount', async () => {
@@ -275,7 +294,11 @@ describe('PurchaseInvoiceLifecycleService', () => {
         data: { quantity_invoiced: { decrement: 3 } },
       });
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
-        where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.DRAFT },
+        where: {
+          id: 'inv-1',
+          tenant_id: 't-1',
+          status: PurchaseInvoiceStatus.DRAFT,
+        },
         data: { total_amount: new Prisma.Decimal('1.05') },
       });
     });
@@ -284,38 +307,112 @@ describe('PurchaseInvoiceLifecycleService', () => {
   describe('fiscal lock & counter-entry (AUT-2878)', () => {
     const lockDate = new Date('2026-11-30T00:00:00.000Z');
 
-    it.each([
-      ['locked month', '2026-11-14T00:00:00.000Z', false],
-      ['after lock date', '2026-12-01T00:00:00.000Z', true],
-    ])('post (%s)', async (_label, dateIso, allowed) => {
-      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({ lock_date: lockDate });
+    function postDraft(invoiceDate: string, postingDate?: string) {
+      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         id: 'inv-1',
         status: PurchaseInvoiceStatus.DRAFT,
-        invoice_date: new Date(dateIso),
+        invoice_date: new Date(`${invoiceDate}T00:00:00.000Z`),
+        posting_date: postingDate
+          ? new Date(`${postingDate}T00:00:00.000Z`)
+          : null,
         total_amount: new Prisma.Decimal('10.00'),
       });
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      return service.post('t-1', 'inv-1');
+    }
 
-      if (allowed) {
-        await expect(service.post('t-1', 'inv-1')).resolves.toEqual({ success: true });
-      } else {
-        await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
-          response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' },
+    it.each([
+      [
+        'a bill of an open period keeps its date',
+        '2026-12-01',
+        undefined,
+        '2026-12-01',
+      ],
+      [
+        'a bill of a locked period moves to the first open day (AUT-4613)',
+        '2026-11-14',
+        undefined,
+        '2026-12-01',
+      ],
+      [
+        'a chosen open day is booked (AUT-4613)',
+        '2026-11-14',
+        '2026-12-10',
+        '2026-12-10',
+      ],
+    ])('post: %s', async (_label, invoiceDate, chosen, booked) => {
+      await expect(postDraft(invoiceDate, chosen)).resolves.toEqual({
+        success: true,
+      });
+
+      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            posting_date: new Date(`${booked}T00:00:00.000Z`),
+          }),
+        }),
+      );
+    });
+
+    it.each([
+      [
+        'a posting day in the locked period',
+        '2026-11-14',
+        '2026-11-30',
+        { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' },
+      ],
+      [
+        'a posting day before the bill date',
+        '2026-12-05',
+        '2026-12-04',
+        { code: 'PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE' },
+      ],
+    ])(
+      'post refuses %s (AUT-4613)',
+      async (_label, invoiceDate, chosen, error) => {
+        await expect(postDraft(invoiceDate, chosen)).rejects.toMatchObject({
+          response: error,
         });
+
         expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
-        expect(mockPrisma.legalEntityFinanceSettings.findFirst).toHaveBeenCalledWith(
-          expect.objectContaining({ where: { tenant_id: 't-1', legal_entity_id: 'le-1' } }),
+        expect(
+          mockPrisma.legalEntityFinanceSettings.findFirst,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id: 't-1', legal_entity_id: 'le-1' },
+          }),
         );
-      }
+      },
+    );
+
+    it('cancel goes by the posting date, not the bill date (AUT-4613)', async () => {
+      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
+        invoice_date: new Date('2026-11-10T00:00:00.000Z'),
+        posting_date: new Date('2026-12-01T00:00:00.000Z'),
+      });
+      mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(0);
+      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-1', 'x'),
+      ).resolves.toBeUndefined();
     });
 
     it.each([
       ['locked month', '2026-11-10T00:00:00.000Z', false],
       ['after lock date', '2026-12-02T00:00:00.000Z', true],
     ])('cancel (%s)', async (_label, dateIso, allowed) => {
-      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({ lock_date: lockDate });
+      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
         invoice_date: new Date(dateIso),
@@ -324,9 +421,13 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([]);
 
       if (allowed) {
-        await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).resolves.toBeUndefined();
+        await expect(
+          service.cancel('t-1', 'u-1', 'inv-1', 'x'),
+        ).resolves.toBeUndefined();
       } else {
-        await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).rejects.toMatchObject({
+        await expect(
+          service.cancel('t-1', 'u-1', 'inv-1', 'x'),
+        ).rejects.toMatchObject({
           response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' },
         });
         expect(mockPrisma.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
@@ -336,36 +437,49 @@ describe('PurchaseInvoiceLifecycleService', () => {
     it.each([
       ['owning site entity locked', 'le-b', ['le-b'], false],
       ['primary entity locked, site entity open', 'le-1', ['le-b'], true],
-      ['spanning two entities with one locked', 'le-b', ['le-a', 'le-b'], false],
-    ])('post multi-entity: %s', async (_label, lockedEntity, lineEntities, allowed) => {
-      mockPrisma.legalEntityFinanceSettings.findFirst.mockImplementation(
-        async ({ where }: { where: { legal_entity_id: string } }) => ({
-          lock_date: where.legal_entity_id === lockedEntity ? lockDate : null,
-        }),
-      );
-      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
-        id: 'inv-1',
-        status: PurchaseInvoiceStatus.DRAFT,
-        invoice_date: new Date('2026-11-14T00:00:00.000Z'),
-        total_amount: new Prisma.Decimal('10.00'),
-      });
-      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue(
-        lineEntities.map((id) => ({
-          purchase_order_item: { purchase_order: { site: { legal_entity_id: id } } },
-        })),
-      );
-      mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
-      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
-
-      if (allowed) {
-        await expect(service.post('t-1', 'inv-1')).resolves.toEqual({ success: true });
-      } else {
-        await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
-          response: { code: 'FISCAL_PERIOD_LOCKED' },
+      [
+        'spanning two entities with one locked',
+        'le-b',
+        ['le-a', 'le-b'],
+        false,
+      ],
+    ])(
+      'post multi-entity: %s',
+      async (_label, lockedEntity, lineEntities, allowed) => {
+        mockPrisma.legalEntityFinanceSettings.findFirst.mockImplementation(
+          async ({ where }: { where: { legal_entity_id: string } }) => ({
+            lock_date: where.legal_entity_id === lockedEntity ? lockDate : null,
+          }),
+        );
+        mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+          id: 'inv-1',
+          status: PurchaseInvoiceStatus.DRAFT,
+          invoice_date: new Date('2026-11-14T00:00:00.000Z'),
+          posting_date: new Date('2026-11-14T00:00:00.000Z'),
+          total_amount: new Prisma.Decimal('10.00'),
         });
-      }
-      expect(mockPrisma.legalEntity.findFirst).not.toHaveBeenCalled();
-    });
+        mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue(
+          lineEntities.map((id) => ({
+            purchase_order_item: {
+              purchase_order: { site: { legal_entity_id: id } },
+            },
+          })),
+        );
+        mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
+        mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+
+        if (allowed) {
+          await expect(service.post('t-1', 'inv-1')).resolves.toEqual({
+            success: true,
+          });
+        } else {
+          await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
+            response: { code: 'FISCAL_PERIOD_LOCKED' },
+          });
+        }
+        expect(mockPrisma.legalEntity.findFirst).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       ['stored entity locked, primary open, no order lines', 'le-b', [], false],
@@ -376,42 +490,65 @@ describe('PurchaseInvoiceLifecycleService', () => {
         ['le-site'],
         'PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY',
       ],
-      ['stored entity locked, site entity open: the stored one wins', 'le-b', ['le-open'], false],
-    ])('post uses the legal entity stored on the bill: %s', async (_label, lockedEntity, lineEntities, allowed) => {
-      const stored = lockedEntity === 'le-1' ? 'le-open' : lockedEntity === 'le-site' ? 'le-b' : lockedEntity;
-      mockPrisma.legalEntityFinanceSettings.findFirst.mockImplementation(
-        async ({ where }: { where: { legal_entity_id: string } }) => ({
-          lock_date: where.legal_entity_id === lockedEntity ? lockDate : null,
-        }),
-      );
-      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
-        id: 'inv-1',
-        status: PurchaseInvoiceStatus.DRAFT,
-        legal_entity_id: stored,
-        invoice_date: new Date('2026-11-14T00:00:00.000Z'),
-        total_amount: new Prisma.Decimal('10.00'),
-      });
-      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue(
-        lineEntities.map((id) => ({
-          purchase_order_item: { purchase_order: { site: { legal_entity_id: id } } },
-        })),
-      );
-      mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
-      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
-
-      if (allowed === true) {
-        await expect(service.post('t-1', 'inv-1')).resolves.toEqual({ success: true });
-      } else {
-        await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
-          response: { code: allowed || 'FISCAL_PERIOD_LOCKED' },
+      [
+        'stored entity locked, site entity open: the stored one wins',
+        'le-b',
+        ['le-open'],
+        false,
+      ],
+    ])(
+      'post uses the legal entity stored on the bill: %s',
+      async (_label, lockedEntity, lineEntities, allowed) => {
+        const stored =
+          lockedEntity === 'le-1'
+            ? 'le-open'
+            : lockedEntity === 'le-site'
+              ? 'le-b'
+              : lockedEntity;
+        mockPrisma.legalEntityFinanceSettings.findFirst.mockImplementation(
+          async ({ where }: { where: { legal_entity_id: string } }) => ({
+            lock_date: where.legal_entity_id === lockedEntity ? lockDate : null,
+          }),
+        );
+        mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+          id: 'inv-1',
+          status: PurchaseInvoiceStatus.DRAFT,
+          legal_entity_id: stored,
+          invoice_date: new Date('2026-11-14T00:00:00.000Z'),
+          posting_date: new Date('2026-11-14T00:00:00.000Z'),
+          total_amount: new Prisma.Decimal('10.00'),
         });
-      }
-      const checked = mockPrisma.legalEntityFinanceSettings.findFirst.mock.calls.map(
-        ([arg]: [{ where: { tenant_id: string; legal_entity_id: string } }]) => arg.where,
-      );
-      expect(checked).toEqual([{ tenant_id: 't-1', legal_entity_id: stored }]);
-      expect(mockPrisma.legalEntity.findFirst).not.toHaveBeenCalled();
-    });
+        mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue(
+          lineEntities.map((id) => ({
+            purchase_order_item: {
+              purchase_order: { site: { legal_entity_id: id } },
+            },
+          })),
+        );
+        mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
+        mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+
+        if (allowed === true) {
+          await expect(service.post('t-1', 'inv-1')).resolves.toEqual({
+            success: true,
+          });
+        } else {
+          await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
+            response: { code: allowed || 'FISCAL_PERIOD_LOCKED' },
+          });
+        }
+        const checked =
+          mockPrisma.legalEntityFinanceSettings.findFirst.mock.calls.map(
+            ([arg]: [
+              { where: { tenant_id: string; legal_entity_id: string } },
+            ]) => arg.where,
+          );
+        expect(checked).toEqual([
+          { tenant_id: 't-1', legal_entity_id: stored },
+        ]);
+        expect(mockPrisma.legalEntity.findFirst).not.toHaveBeenCalled();
+      },
+    );
 
     it('post refuses a line of another company and keeps the draft (AUT-4592)', async () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
@@ -426,13 +563,19 @@ describe('PurchaseInvoiceLifecycleService', () => {
         {
           purchase_order_item: {
             catalog_item: { name: 'Oil filter' },
-            purchase_order: { order_number: 'PO-9', site: { legal_entity_id: 'le-b' } },
+            purchase_order: {
+              order_number: 'PO-9',
+              site: { legal_entity_id: 'le-b' },
+            },
           },
         },
       ]);
 
       await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
-        response: { code: 'PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY', lines: 'Oil filter (PO-9)' },
+        response: {
+          code: 'PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY',
+          lines: 'Oil filter (PO-9)',
+        },
       });
       expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
     });
@@ -455,7 +598,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(0);
       mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([]);
 
-      await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).rejects.toMatchObject({
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-1', 'x'),
+      ).rejects.toMatchObject({
         response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' },
       });
     });
@@ -466,9 +611,13 @@ describe('PurchaseInvoiceLifecycleService', () => {
         invoice_date: new Date('2026-12-02T00:00:00.000Z'),
         reverses_invoice_id: null,
       });
-      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-rev-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-rev-1',
+      });
 
-      await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).rejects.toMatchObject({
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-1', 'x'),
+      ).rejects.toMatchObject({
         response: { code: 'PURCHASE_INVOICE_ALREADY_REVERSED' },
       });
       expect(mockPrisma.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
@@ -490,7 +639,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
         reverses_invoice_id: 'inv-1',
       });
 
-      await expect(service.cancel('t-1', 'u-1', 'inv-rev-1', 'x')).rejects.toMatchObject({
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-rev-1', 'x'),
+      ).rejects.toMatchObject({
         response: { code: 'PURCHASE_INVOICE_NOT_CANCELLABLE' },
       });
       expect(mockPrisma.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
@@ -519,17 +670,23 @@ describe('PurchaseInvoiceLifecycleService', () => {
         ],
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
-      mockPrisma.purchaseInvoice.create = jest.fn().mockResolvedValue({ id: 'inv-rev-1' });
+      mockPrisma.purchaseInvoice.create = jest
+        .fn()
+        .mockResolvedValue({ id: 'inv-rev-1' });
 
       await service.createCounterEntry('t-1', 'inv-1', '2026-12-01', 'reason');
 
       const data = mockPrisma.purchaseInvoice.create.mock.calls[0][0].data;
       expect(data.legal_entity_id).toBe('le-b');
-      expect(data.lines.create[0].export_tax_rate).toEqual(new Prisma.Decimal('7'));
+      expect(data.lines.create[0].export_tax_rate).toEqual(
+        new Prisma.Decimal('7'),
+      );
     });
 
     it('createCounterEntry: creates posted negative counter-entry in open month and releases PO quantities', async () => {
-      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({ lock_date: lockDate });
+      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
         id: 'inv-1',
@@ -550,9 +707,16 @@ describe('PurchaseInvoiceLifecycleService', () => {
         ],
       });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
-      mockPrisma.purchaseInvoice.create = jest.fn().mockResolvedValue({ id: 'inv-rev-1' });
+      mockPrisma.purchaseInvoice.create = jest
+        .fn()
+        .mockResolvedValue({ id: 'inv-rev-1' });
 
-      const result = await service.createCounterEntry('t-1', 'inv-1', '2026-12-01', '  Zahlendreher  ');
+      const result = await service.createCounterEntry(
+        't-1',
+        'inv-1',
+        '2026-12-01',
+        '  Zahlendreher  ',
+      );
       expect(result).toEqual({ id: 'inv-rev-1' });
       expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -575,7 +739,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
     });
 
     it('createCounterEntry: 422 FISCAL_PERIOD_LOCKED when target date is also in the locked month', async () => {
-      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({ lock_date: lockDate });
+      mockPrisma.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: lockDate,
+      });
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoice.findFirstOrThrow.mockResolvedValue({
         id: 'inv-1',
@@ -589,7 +755,12 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoice.create = jest.fn();
 
       await expect(
-        service.createCounterEntry('t-1', 'inv-1', '2026-11-20', 'Zahlendreher'),
+        service.createCounterEntry(
+          't-1',
+          'inv-1',
+          '2026-11-20',
+          'Zahlendreher',
+        ),
       ).rejects.toMatchObject({
         response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' },
       });
@@ -598,14 +769,29 @@ describe('PurchaseInvoiceLifecycleService', () => {
     });
 
     it.each([
-      ['blank reason', '2026-12-01', '   ', 'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED'],
-      ['invalid date', '2026-02-30', 'reason', 'PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID'],
-    ])('createCounterEntry: rejects %s before transaction', async (_label, date, reason, code) => {
-      await expect(service.createCounterEntry('t-1', 'inv-1', date, reason)).rejects.toMatchObject({
-        response: { code },
-      });
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
-    });
+      [
+        'blank reason',
+        '2026-12-01',
+        '   ',
+        'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
+      ],
+      [
+        'invalid date',
+        '2026-02-30',
+        'reason',
+        'PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID',
+      ],
+    ])(
+      'createCounterEntry: rejects %s before transaction',
+      async (_label, date, reason, code) => {
+        await expect(
+          service.createCounterEntry('t-1', 'inv-1', date, reason),
+        ).rejects.toMatchObject({
+          response: { code },
+        });
+        expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
 
     it('createCounterEntry: rejects already reversed bill with ALREADY_REVERSED', async () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
@@ -614,7 +800,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
         reverses_invoice_id: null,
         lines: [],
       });
-      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'existing-rev' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'existing-rev',
+      });
 
       await expect(
         service.createCounterEntry('t-1', 'inv-1', '2026-12-01', 'reason'),
@@ -677,7 +865,11 @@ describe('PurchaseInvoiceLifecycleService', () => {
         data: { quantity_invoiced: { decrement: 4 } },
       });
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenLastCalledWith({
-        where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.POSTED },
+        where: {
+          id: 'inv-1',
+          tenant_id: 't-1',
+          status: PurchaseInvoiceStatus.POSTED,
+        },
         data: {
           status: PurchaseInvoiceStatus.CANCELLED,
           cancelled_at: now,
@@ -688,7 +880,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
     });
 
     it('rejects a blank reason before touching the bill', async () => {
-      await expect(service.cancel('t-1', 'u-1', 'inv-1', '   ')).rejects.toMatchObject({
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-1', '   '),
+      ).rejects.toMatchObject({
         response: { code: 'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED' },
       });
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
@@ -698,9 +892,13 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
 
-      await expect(service.cancel('t-1', 'u-1', 'foreign', 'x')).rejects.toThrow(NotFoundException);
+      await expect(
+        service.cancel('t-1', 'u-1', 'foreign', 'x'),
+      ).rejects.toThrow(NotFoundException);
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ tenant_id: 't-1' }) }),
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 't-1' }),
+        }),
       );
     });
 
@@ -708,7 +906,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-1' });
 
-      await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).rejects.toMatchObject({
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-1', 'x'),
+      ).rejects.toMatchObject({
         response: { code: 'PURCHASE_INVOICE_NOT_CANCELLABLE' },
       });
       expect(mockPrisma.purchaseOrderItem.updateMany).not.toHaveBeenCalled();
@@ -718,7 +918,9 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.purchaseInvoicePayment.count.mockResolvedValue(1);
 
-      await expect(service.cancel('t-1', 'u-1', 'inv-1', 'x')).rejects.toMatchObject({
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-1', 'x'),
+      ).rejects.toMatchObject({
         response: { code: 'PURCHASE_INVOICE_HAS_PAYMENTS' },
       });
       expect(mockPrisma.purchaseOrderItem.updateMany).not.toHaveBeenCalled();

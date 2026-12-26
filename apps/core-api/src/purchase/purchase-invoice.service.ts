@@ -49,6 +49,9 @@ import {
   assertStoredLinesOfBillCompany,
   COMPANY_LINE_SELECT,
 } from './purchase-invoice-company.js';
+import { savedPostingDate } from './purchase-posting-date.js';
+import { billLegalEntityIds } from './purchase-bill-entities.js';
+import { loadEffectiveLockDate } from '../finance/fiscal-lock.helpers.js';
 
 import { findSimilarVendorInvoice } from './purchase-invoice-similar.js';
 import {
@@ -134,6 +137,28 @@ export class PurchaseInvoiceService {
       if (order?.site) return order.site.legal_entity_id;
     }
     return this.resolveLegalEntityId(tenantId);
+  }
+
+  /**
+   * AUT-4613: last locked day for the posting date of a supplier bill or credit: of the chosen company, else of
+   * the saved bill, else of the company a new document would get.
+   */
+  async postingLock(billId?: string, legalEntityId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const entityIds =
+      billId && !legalEntityId
+        ? [...(await billLegalEntityIds(this.prisma, tenantId, billId))]
+        : [await this.resolveLegalEntityId(tenantId, legalEntityId)];
+    const lockDates = await Promise.all(
+      (entityIds.length > 0 ? entityIds : [null]).map((entityId) =>
+        loadEffectiveLockDate(this.prisma, tenantId, entityId),
+      ),
+    );
+    const latest = lockDates
+      .flatMap((date) => (date ? [date.toISOString().slice(0, 10)] : []))
+      .sort()
+      .at(-1);
+    return { lockDay: latest ?? null };
   }
 
   async getUnbilledReceipts(
@@ -446,6 +471,11 @@ export class PurchaseInvoiceService {
             data.vendorInvoiceNumber,
           ),
           invoice_date: new Date(data.invoiceDate),
+          posting_date: savedPostingDate(
+            data.postingDate,
+            null,
+            new Date(data.invoiceDate),
+          ),
           due_date: new Date(data.dueDate),
           ...skontoSnapshot(data),
           status: PurchaseInvoiceStatus.DRAFT,
@@ -577,6 +607,11 @@ export class PurchaseInvoiceService {
             data.vendorInvoiceNumber,
           ),
           invoice_date: new Date(data.invoiceDate),
+          posting_date: savedPostingDate(
+            data.postingDate,
+            existingInvoice.posting_date,
+            new Date(data.invoiceDate),
+          ),
           due_date: new Date(data.dueDate),
           ...skontoSnapshot(data),
           total_amount: totalAmount,

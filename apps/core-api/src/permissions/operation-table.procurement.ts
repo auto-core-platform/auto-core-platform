@@ -223,6 +223,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'PurchaseInvoiceController.postingLock': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'PurchaseInvoiceController.duplicateCheck': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
