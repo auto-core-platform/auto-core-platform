@@ -10734,6 +10734,65 @@
         ]
       }
     },
+    "/api/finance/dunning/notices/{id}/pdf": {
+      "post": {
+        "operationId": "DunningNoticePdfController_generate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticePdfDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      },
+      "get": {
+        "operationId": "DunningNoticePdfController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -64228,6 +64287,35 @@
           "reason"
         ]
       },
+      "DunningNoticePdfDto": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "generatedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "noticeId",
+          "status",
+          "sha256",
+          "generatedAt"
+        ]
+      },
       "ReceivableBucket": {
         "type": "string",
         "enum": [
@@ -96570,6 +96658,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Effective workshop plannability."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -96694,6 +96786,7 @@
           "id",
           "name",
           "role",
+          "plannable",
           "isActive",
           "sortOrder",
           "leaveCountry",
@@ -96844,6 +96937,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Plannable in the workshop (board, planner, capacity). Default: mechanics only."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -96922,6 +97019,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Plannable in the workshop (board, planner, capacity). Default: mechanics only."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -96929,10 +97030,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Only with isActive=false or a role change away from MECHANIC: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment. Required for such a role change while open orders exist."
+            "description": "Only with isActive=false or when the employee stops being plannable (role change or plannable=false): hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment. Required for the latter while open orders exist."
           },
           "reassignOpenOrdersBySite": {
-            "description": "Only with isActive=false or a role change away from MECHANIC, instead of reassignOpenOrdersTo: one mechanic per site of the open orders.",
+            "description": "Only with isActive=false or when the employee stops being plannable, instead of reassignOpenOrdersTo: one plannable employee per site of the open orders.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EmployeeSiteHandoverDto"

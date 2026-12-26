@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { InventoryTransaction } from '@/api/types'
@@ -24,7 +25,9 @@ function renderCard(props: Partial<React.ComponentProps<typeof InventoryLedgerCa
   const transactions = Array.from({ length: 20 }, (_, index) => makeTransaction(index))
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <InventoryLedgerCard itemId="item-1" transactions={transactions} isLoading={false} error={null} {...props} />
+      <MemoryRouter>
+        <InventoryLedgerCard itemId="item-1" transactions={transactions} isLoading={false} error={null} {...props} />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -122,5 +125,45 @@ describe('InventoryLedgerCard empty values (AUT-2562)', () => {
     expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.cost}:`)
     expect(mobile.textContent).not.toContain(`${deInventory.ledger.columns.location}:`)
     expect(screen.queryByTestId('ledger-balance-after')).toBeNull()
+  })
+})
+
+describe('InventoryLedgerCard receipt reversal (AUT-3127)', () => {
+  const receipt = (reference: InventoryTransaction['reference'], extra: Partial<InventoryTransaction> = {}) => ({
+    ...makeTransaction(1),
+    reference,
+    ...extra,
+  })
+  const manual = { kind: 'MANUAL_RECEIPT', number: null, document_id: null } as const
+  const order = { kind: 'PURCHASE_ORDER', number: 'PO-1', document_id: 'po-1' } as const
+  const reverseButtons = () => screen.queryAllByRole('button', { name: deInventory.ledger.reverseAction })
+  const orderLinks = () => screen.queryAllByRole('link', { name: deInventory.ledger.reverseInOrder })
+
+  it('offers the counter-booking for a manual receipt and asks about the goods receipt', () => {
+    renderCard({ canManage: true, transactions: [receipt(manual)] })
+    fireEvent.click(reverseButtons()[0])
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(deInventory.ledger.reverseReceiptTitle)
+  })
+
+  it('links a purchase order receipt to its order instead', () => {
+    renderCard({ canManage: true, transactions: [receipt(order)] })
+    expect(reverseButtons()).toHaveLength(0)
+    expect(orderLinks()[0]).toHaveAttribute('href', '/purchase-orders/po-1')
+  })
+
+  it.each([
+    ['already reversed', receipt(manual, { reversed_by_transaction_id: 'r-1' })],
+    ['a counter-booking', receipt(manual, { quantity: '-1' })],
+    ['a customer return', receipt({ kind: 'CREDIT_NOTE', number: 'CN-1', document_id: 'cn-1' })],
+  ])('offers nothing for %s', (_name, row) => {
+    renderCard({ canManage: true, transactions: [row] })
+    expect(reverseButtons()).toHaveLength(0)
+    expect(orderLinks()).toHaveLength(0)
+  })
+
+  it('offers neither without the right to manage stock', () => {
+    renderCard({ canManage: false, transactions: [receipt(manual), { ...receipt(order), id: 'tx-2' }] })
+    expect(reverseButtons()).toHaveLength(0)
+    expect(orderLinks()).toHaveLength(0)
   })
 })

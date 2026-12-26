@@ -183,6 +183,23 @@ describe('Inventory item mutations (e2e)', () => {
       expect(await receipts()).toBe(1);
     });
 
+    it('WHEN the earlier receipt was reversed THEN nothing is asked', async () => {
+      await book({ reference: 'LS 4713' }).expect(204);
+      const receipt = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).inventoryTransaction.findFirstOrThrow({
+        where: { tenant_id: tenantId, reference_id: 'LS 4713' },
+        select: { id: true },
+      });
+      await request(app.getHttpServer())
+        .post(`/api/inventory/transactions/${receipt.id}/reverse`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .expect(201);
+
+      await book({ reference: 'LS 4713' }).expect(204);
+    });
+
     it('WHEN there is no number or the number differs THEN nothing is asked', async () => {
       await book({}).expect(204);
       await book({}).expect(204);
@@ -267,6 +284,164 @@ describe('Inventory item mutations (e2e)', () => {
         });
     },
   );
+
+  describe('AUT-3127 reversal of a manual receipt', () => {
+    const receive = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/receive`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, ...body })
+        .expect(204);
+
+    const newestRow = async () =>
+      (await readLedger()).body.data[0] as { id: string };
+
+    const reverse = (id: string, status: number) =>
+      request(app.getHttpServer())
+        .post(`/api/inventory/transactions/${id}/reverse`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .expect(status);
+
+    const pool = async () => {
+      const row = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).inventoryValuation.findFirstOrThrow({
+        where: { tenant_id: tenantId, catalog_item_id: catalogItemId },
+      });
+      return {
+        quantity: Number(row.valued_quantity),
+        average:
+          row.average_unit_cost === null
+            ? null
+            : Number(row.average_unit_cost),
+      };
+    };
+
+    it('WHEN a typo receipt is reversed THEN quantity and average are as before, once only', async () => {
+      await receive({ quantity: 1, unitCost: 10 });
+      await receive({ quantity: 1, unitCost: 100_000, reference: 'LS-1' });
+      expect(await pool()).toEqual({ quantity: 2, average: 50_005 });
+      const typo = await newestRow();
+
+      const res = await reverse(typo.id, 201);
+
+      expect(res.body).toMatchObject({
+        type: 'PURCHASE_RECEIPT',
+        quantity: '-1',
+        cost_basis: '100000',
+        reference_id: 'manual-receipt-reversal',
+        reversal_of_transaction_id: typo.id,
+      });
+      expect(await pool()).toEqual({ quantity: 1, average: 10 });
+      await reverse(typo.id, 409);
+      const history = await readLedger();
+      expect(history.body.data[0].reference.kind).toBe('MANUAL_REVERSAL');
+      expect(history.body.data[0].balance_after).toBe('1');
+    });
+
+    it('WHEN the only receipt is reversed THEN its price is not offered as the next value', async () => {
+      await receive({ quantity: 1, unitCost: 100_000 });
+      await reverse((await newestRow()).id, 201);
+
+      expect(await pool()).toEqual({ quantity: 0, average: null });
+      const preview = await request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/adjustment-valuation`)
+        .query({ locationId: binLocationId })
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .expect(200);
+      // The catalog cost price, not the reversed 100000.
+      expect(preview.body.unitCost).toBe('4.5');
+    });
+
+    it('WHEN the received quantity was used THEN 409 STOCK_RECEIPT_REVERSAL_CONSUMED', async () => {
+      await receive({ quantity: 2, unitCost: 10 });
+      const receipt = await newestRow();
+      await adjustStock({
+        quantity: -1,
+        reason: StockAdjustmentReason.SHRINKAGE,
+      });
+
+      const res = await reverse(receipt.id, 409);
+
+      expect(res.body.code).toBe('STOCK_RECEIPT_REVERSAL_CONSUMED');
+      expect((await pool()).quantity).toBe(1);
+    });
+
+    it('WHEN part of the typo value already left the pool THEN 409 STOCK_RECEIPT_REVERSAL_CONSUMED', async () => {
+      await receive({ quantity: 1, unitCost: 10 });
+      await receive({ quantity: 1, unitCost: 100_000 });
+      const typo = await newestRow();
+      await adjustStock({
+        quantity: -1,
+        reason: StockAdjustmentReason.SHRINKAGE,
+      });
+
+      const res = await reverse(typo.id, 409);
+
+      expect(res.body.code).toBe('STOCK_RECEIPT_REVERSAL_CONSUMED');
+    });
+
+    it('WHEN the received quantity is reserved THEN 409 STOCK_RECEIPT_REVERSAL_RESERVED', async () => {
+      await receive({ quantity: 1, unitCost: 10 });
+      const receipt = await newestRow();
+      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany({
+        where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+        data: { quantity_reserved: 1 },
+      });
+
+      const res = await reverse(receipt.id, 409);
+
+      expect(res.body.code).toBe('STOCK_RECEIPT_REVERSAL_RESERVED');
+    });
+
+    it('WHEN the receipt belongs to a purchase order THEN 400 naming the order', async () => {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      const vendor = await tenantPrisma.vendor.create({
+        data: { tenant_id: tenantId, name: 'Demo supplier' },
+      });
+      await tenantPrisma.purchaseOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vendor_id: vendor.id,
+          order_number: 'PO-AUT3127',
+        },
+      });
+      await receive({ quantity: 1, unitCost: 10, reference: 'PO-AUT3127' });
+
+      const res = await reverse((await newestRow()).id, 400);
+
+      expect(res.body).toMatchObject({
+        code: 'STOCK_RECEIPT_REVERSAL_PURCHASE_ORDER',
+        orderNumber: 'PO-AUT3127',
+      });
+    });
+
+    it('WHEN the role lacks stock.adjust THEN 403, and another tenant gets 404', async () => {
+      await receive({ quantity: 1, unitCost: 10 });
+      const receipt = await newestRow();
+
+      const spy = jest
+        .spyOn(app.get(PermissionResolver), 'resolve')
+        .mockResolvedValue({ role: 'ADMIN', permissions: new Set() });
+      await reverse(receipt.id, 403);
+      spy.mockRestore();
+
+      const other = await createTestTenant(prisma, 'inventory-mutations-other');
+      try {
+        await request(app.getHttpServer())
+          .post(`/api/inventory/transactions/${receipt.id}/reverse`)
+          .set(
+            'Authorization',
+            `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
+          )
+          .expect(404);
+      } finally {
+        await cleanupTestTenantGraph(prisma, other.tenantId);
+      }
+    });
+  });
 
   describe('AUT-2419 stock near the column limit', () => {
     const FULL_BIN = 9_950_000;

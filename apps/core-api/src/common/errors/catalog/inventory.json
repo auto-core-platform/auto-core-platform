@@ -305,5 +305,32 @@
     "params": [
       "max"
     ]
+  },
+  "STOCK_RECEIPT_REVERSAL_CONSUMED": {
+    "en": "Already used. Correct the stock via an adjustment.",
+    "de": "Menge schon verbraucht. Bitte per Bestandskorrektur ändern.",
+    "public": true,
+    "note": "AUT-3127: reversal of a manual receipt whose quantity or value has left stock."
+  },
+  "STOCK_RECEIPT_REVERSAL_NOT_MANUAL": {
+    "en": "Only manual receipts can be reversed here.",
+    "de": "Nur manuelle Wareneingänge sind hier stornierbar.",
+    "public": true,
+    "note": "AUT-3127: the receipt was booked by a document."
+  },
+  "STOCK_RECEIPT_REVERSAL_PURCHASE_ORDER": {
+    "en": "Booked from purchase order {{orderNumber}}. Reverse it there.",
+    "de": "Aus Bestellung {{orderNumber}} gebucht. Bitte dort stornieren.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3127: receipts from purchase orders are reversed at the order."
+  },
+  "STOCK_RECEIPT_REVERSAL_RESERVED": {
+    "en": "Quantity is reserved. Release the reservation first.",
+    "de": "Menge ist reserviert. Bitte zuerst die Reservierung lösen.",
+    "public": true,
+    "note": "AUT-3127: reversal of a manual receipt would take reserved stock."
   }
 }

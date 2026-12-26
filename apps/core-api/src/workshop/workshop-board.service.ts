@@ -1,3 +1,5 @@
+import { PLANNABLE_WHERE } from '../employee/employee-plannable.js';
+import { applyShare, loadProductiveShares } from './workshop-capacity.share.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import {
@@ -193,8 +195,8 @@ export class WorkshopBoardService {
       this.prisma.employee.findMany({
         where: {
           tenant_id: tenantId,
-          role: 'MECHANIC',
           is_active: true,
+          ...PLANNABLE_WHERE,
         },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
         select: {
@@ -216,6 +218,7 @@ export class WorkshopBoardService {
     const mechanics = candidates.filter((m) =>
       worksAtSite(m.workSchedules, siteId),
     );
+    const shareOf = await loadProductiveShares(this.prisma, tenantId);
 
     const presence = await loadBoardPresence(
       this.prisma,
@@ -236,7 +239,10 @@ export class WorkshopBoardService {
         isActive: m.is_active,
         sortOrder: m.sort_order,
         ...(presence.get(m.id) as BoardPresence),
-        targetHoursOnDay: targetHoursForDay(m.workSchedules, today),
+        targetHoursOnDay: applyShare(
+          targetHoursForDay(m.workSchedules, today),
+          shareOf(m, today.toISOString().slice(0, 10)),
+        ),
       })),
       bays: bays.map((b) => ({
         id: b.id,

@@ -286,3 +286,40 @@ describe('inventory-valuation.math', () => {
     expect(result.isUnvaluedGap).toBe(false);
   });
 });
+
+describe('applyValuationStep counter-booking of a manual receipt (AUT-3127)', () => {
+  const reverse = (
+    averageUnitCost: string,
+    valuedQuantity: string,
+    costBasis: string | null,
+  ) =>
+    applyValuationStep(
+      {
+        averageUnitCost: new Prisma.Decimal(averageUnitCost),
+        valuedQuantity: new Prisma.Decimal(valuedQuantity),
+      },
+      {
+        type: TransactionType.PURCHASE_RECEIPT,
+        quantity: -1,
+        costBasis,
+        isReversal: true,
+        receiptReversal: true,
+      },
+    ).state;
+
+  it('restores the average from before the receipt', () => {
+    const state = reverse('50005', '2', '100000');
+    expect(state.valuedQuantity.toNumber()).toBe(1);
+    expect(state.averageUnitCost?.toNumber()).toBe(10);
+  });
+
+  it('forgets the average when the pool empties', () => {
+    expect(reverse('100000', '1', '100000').averageUnitCost).toBeNull();
+  });
+
+  it('leaves the pool alone for a receipt without a cost', () => {
+    const state = reverse('10', '3', null);
+    expect(state.valuedQuantity.toNumber()).toBe(3);
+    expect(state.averageUnitCost?.toNumber()).toBe(10);
+  });
+});

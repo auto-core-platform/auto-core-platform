@@ -22,6 +22,8 @@ import { useBookedDeliveryNote } from '@/lib/booked-delivery-note'
 import { useDialogKey } from '@/lib/use-dialog-key'
 import { ReceiveRetailHint, useReceiveRetailAdjust } from './ReceiveRetailHint'
 import { useReturnBooking } from './use-return-booking'
+import { UnitCostDeviationHint } from './UnitCostDeviationHint'
+import { unitCostDeviation } from './unit-cost-deviation'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
@@ -105,11 +107,13 @@ function ReceiveValueSummary({
 function ReceiveCostFields({
   unitCostText,
   onUnitCostChange,
+  enteredCost,
   averageCost,
   creditNumber,
   onReferenceChange,
 }: {
   onReferenceChange: (value: string) => void
+  enteredCost: number | undefined
   unitCostText: string
   onUnitCostChange: (value: string) => void
   averageCost: number | null
@@ -133,7 +137,9 @@ function ReceiveCostFields({
           placeholder={placeholder}
           inputMode="decimal"
           className="max-sm:min-h-11"
+          aria-describedby={unitCostDeviation(enteredCost, averageCost) ? 'receive-unit-cost-hint' : undefined}
         />
+        <UnitCostDeviationHint id="receive-unit-cost-hint" enteredCost={enteredCost} averageCost={averageCost} />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="receive-reference">{t('dialogs.receiveStock.reference')}</Label>
@@ -420,6 +426,7 @@ export function ReceiveInventoryStockDialog({
             <ReceiveCostFields
               unitCostText={form.unitCostText}
               onUnitCostChange={form.setUnitCostText}
+              enteredCost={enteredCost}
               averageCost={averageCost}
               creditNumber={customerReturn.creditNumber}
               onReferenceChange={setReferenceText}

@@ -18,6 +18,7 @@ export async function hasCleanupReferences(
     derivedAsset,
     invoiceReference,
     extractionReference,
+    dunningReference,
   ] = await Promise.all([
     tx.documentBrandProfile.findFirst({
       where: {
@@ -61,9 +62,25 @@ export async function hasCleanupReferences(
       },
       select: { id: true },
     }),
+    // AUT-1084: a dunning letter prints the logo frozen in its snapshot.
+    tx.dunningNotice.findFirst({
+      where: {
+        tenant_id: asset.tenant_id,
+        legal_entity_id: asset.legal_entity_id,
+        snapshot: {
+          path: ['branding', 'logo', 'asset_id'],
+          equals: asset.id,
+        },
+      },
+      select: { id: true },
+    }),
   ]);
   return Boolean(
-    profileReference || derivedAsset || invoiceReference || extractionReference,
+    profileReference ||
+    derivedAsset ||
+    invoiceReference ||
+    extractionReference ||
+    dunningReference,
   );
 }
 

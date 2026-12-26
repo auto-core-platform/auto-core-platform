@@ -3618,6 +3618,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/notices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningNoticePdfController_download"];
+        put?: never;
+        post: operations["DunningNoticePdfController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -20491,6 +20507,13 @@ export interface components {
         CancelDunningNoticeDto: {
             reason: string;
         };
+        DunningNoticePdfDto: {
+            noticeId: string;
+            /** @enum {string} */
+            status: "PENDING" | "READY";
+            sha256: string | null;
+            generatedAt: string | null;
+        };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
         ReceivableRowDto: {
@@ -29953,6 +29976,8 @@ export interface components {
             id: string;
             name: string;
             role: components["schemas"]["EmployeeRole"];
+            /** @description Effective workshop plannability. */
+            plannable: boolean;
             isActive: boolean;
             sortOrder: number;
             /**
@@ -30050,6 +30075,8 @@ export interface components {
         CreateEmployeeDto: {
             name: string;
             role: components["schemas"]["EmployeeRole"];
+            /** @description Plannable in the workshop (board, planner, capacity). Default: mechanics only. */
+            plannable?: boolean;
             isActive?: boolean;
             sortOrder?: number;
             /**
@@ -30088,13 +30115,15 @@ export interface components {
         UpdateEmployeeDto: {
             name?: string;
             role?: components["schemas"]["EmployeeRole"];
+            /** @description Plannable in the workshop (board, planner, capacity). Default: mechanics only. */
+            plannable?: boolean;
             isActive?: boolean;
             /**
              * Format: uuid
-             * @description Only with isActive=false or a role change away from MECHANIC: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment. Required for such a role change while open orders exist.
+             * @description Only with isActive=false or when the employee stops being plannable (role change or plannable=false): hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment. Required for the latter while open orders exist.
              */
             reassignOpenOrdersTo?: string | null;
-            /** @description Only with isActive=false or a role change away from MECHANIC, instead of reassignOpenOrdersTo: one mechanic per site of the open orders. */
+            /** @description Only with isActive=false or when the employee stops being plannable, instead of reassignOpenOrdersTo: one plannable employee per site of the open orders. */
             reassignOpenOrdersBySite?: components["schemas"]["EmployeeSiteHandoverDto"][];
             /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */
             restoreOrderIds?: string[];
@@ -42127,6 +42156,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningNoticeRecordDto"];
+                };
+            };
+        };
+    };
+    DunningNoticePdfController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    DunningNoticePdfController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticePdfDto"];
                 };
             };
         };
