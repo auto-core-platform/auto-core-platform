@@ -1,6 +1,7 @@
 import { TenantMemberRole } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { assertNoLineMissingOnIssuedInvoices } from '../src/workshop/workshop-billed-lines.js';
 import {
   setupAccountingInvoiceSuite,
   type AccountingInvoiceSuite,
@@ -324,5 +325,215 @@ describe.each([
     expect(JSON.stringify(booked)).toContain(
       'Rechnungskorrektur – Altteilrückgabe',
     );
+  });
+
+  describe('WHEN the exchange part is in stock and therefore reserved', () => {
+    let openOrderId: string;
+    let binId: string;
+    let toteId: string;
+    let article: { id: string; sku: string };
+
+    const tasksPath = () => `/api/workshop/orders/${openOrderId}/tasks`;
+    const labor = {
+      type: 'LABOR',
+      itemNo: 'AW',
+      description: 'Arbeit',
+      qty: 1,
+      unitPrice: 100,
+    };
+
+    const liveTotal = async () =>
+      (
+        await server()
+          .get(`/api/workshop/orders/${openOrderId}/estimates`)
+          .set(owner())
+          .expect(200)
+      ).body.live_total_gross as string;
+
+    const location = (type: 'bin' | 'staging_tote') =>
+      suite.tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: suite.tenant.tenantId,
+          site_id: suite.siteId,
+          code: `${type}-${randomUUID().slice(0, 8)}`,
+          name: type,
+          type,
+        },
+      });
+
+    const replace = async (
+      task: string,
+      expectedLineItemsVersion: number,
+      items: object[],
+    ) =>
+      server()
+        .patch(`${tasksPath()}/${task}/line-items`)
+        .set(owner())
+        .send({ expectedLineItemsVersion, items })
+        .expect(200);
+
+    const taskLines = (task: string) =>
+      suite.tenantPrisma.workshopTaskLineItem.findMany({
+        where: { workshop_task_id: task },
+      });
+
+    /** A task with labor, then with the stocked exchange part; returns the total before the part. */
+    const taskWithStockedPart = async (title: string) => {
+      const task = await server()
+        .post(tasksPath())
+        .set(owner())
+        .send({ title })
+        .expect(201);
+      const id = task.body.id as string;
+      await replace(id, 0, [labor]);
+      const before = await liveTotal();
+      const stored = await suite.tenantPrisma.workshopTask.findFirstOrThrow({
+        where: { id },
+      });
+      const laborLine = (await taskLines(id))[0];
+      await replace(id, stored.line_items_version, [
+        { ...labor, id: laborLine.id },
+        {
+          type: 'PART',
+          itemNo: article.sku,
+          description: 'Lagerstarter',
+          qty: 1,
+          unitPrice: 450,
+          catalogItemId: article.id,
+        },
+      ]);
+      const lines = await taskLines(id);
+      const part = lines.find((line) => line.type === 'PART')!;
+      const charge = lines.find((line) => line.linked_line_id === part.id)!;
+      expect(charge.line_kind).toBe('CORE_CHARGE');
+      expect(
+        await suite.tenantPrisma.partsReservation.count({
+          where: { workshop_task_line_item_id: part.id },
+        }),
+      ).toBeGreaterThan(0);
+      expect(await liveTotal()).not.toBe(before);
+      return { id, before, laborLine, part, charge };
+    };
+
+    const expectNoLiveDeposit = async (task: string, partId: string) => {
+      const live = (await taskLines(task)).filter(
+        (line) =>
+          line.linked_line_id === partId &&
+          line.part_execution_status !== 'CANCELLED',
+      );
+      expect(live).toEqual([]);
+    };
+
+    beforeAll(async () => {
+      binId = (await location('bin')).id;
+      toteId = (await location('staging_tote')).id;
+      article = (
+        await server()
+          .post('/api/inventory')
+          .set(owner())
+          .send({
+            sku: `ALT-${randomUUID().slice(0, 8)}`,
+            name: 'Lagerstarter',
+            cost_price: 200,
+            retail_price: 500,
+            is_exchange_part: true,
+            core_charge_net: 50,
+            initial_stock: { locationId: binId, quantity: 5 },
+          })
+          .expect(201)
+      ).body;
+      openOrderId = (
+        await server()
+          .post('/api/workshop/orders')
+          .set(owner())
+          .send({
+            customerId: suite.customerId,
+            vehicleId: suite.vehicleId,
+            odometer: 1000,
+            fuelLevel: 40,
+            notes: 'aut644 stock',
+          })
+          .expect(201)
+      ).body.id;
+    });
+
+    it('THEN removing the part in the line editor releases it and drops the deposit', async () => {
+      const task = await taskWithStockedPart('Ausbauen');
+      const stored = await suite.tenantPrisma.workshopTask.findFirstOrThrow({
+        where: { id: task.id },
+      });
+
+      await replace(task.id, stored.line_items_version, [
+        { ...labor, id: task.laborLine.id },
+        {
+          id: task.charge.id,
+          type: 'FEE',
+          itemNo: task.charge.item_no,
+          description: task.charge.description,
+          qty: 1,
+          unitPrice: 50,
+        },
+      ]);
+
+      await expectNoLiveDeposit(task.id, task.part.id);
+      expect(await liveTotal()).toBe(task.before);
+    });
+
+    it('THEN a full staged return leaves the deposit out of estimate and invoice checks', async () => {
+      const task = await taskWithStockedPart('Zurücklegen');
+      await server()
+        .post(`/api/workshop/orders/${openOrderId}/pick-parts`)
+        .set(owner())
+        .send({
+          destinationLocationId: toteId,
+          items: [{ workshopTaskLineItemId: task.part.id, quantity: 1 }],
+        })
+        .expect(201);
+
+      await server()
+        .post(
+          `${tasksPath()}/${task.id}/line-items/${task.part.id}/return-staged`,
+        )
+        .set(owner())
+        .send({ returnLocationId: binId, stillNeeded: false })
+        .expect(200);
+
+      await expectNoLiveDeposit(task.id, task.part.id);
+      expect(await liveTotal()).toBe(task.before);
+
+      const tasks = await suite.tenantPrisma.workshopTask.findMany({
+        where: { workshop_order_id: openOrderId },
+      });
+      for (const { id } of tasks) {
+        await server()
+          .patch(`${tasksPath()}/${id}`)
+          .set(owner())
+          .send({ status: 'DONE' })
+          .expect(200);
+      }
+      const draft = await server()
+        .post('/api/invoices/drafts')
+        .set(owner())
+        .send({ workshopOrderId: openOrderId })
+        .expect(201);
+      await server()
+        .patch(`/api/invoices/${draft.body.id}/issue`)
+        .set(owner())
+        .expect(200);
+      const order = await suite.tenantPrisma.workshopOrder.findFirstOrThrow({
+        where: { id: openOrderId },
+        include: {
+          invoices: { include: { items: true } },
+          tasks: { include: { line_items: true } },
+        },
+      });
+      await expect(
+        assertNoLineMissingOnIssuedInvoices(
+          suite.tenantPrisma,
+          suite.tenant.tenantId,
+          order,
+        ),
+      ).resolves.toBeUndefined();
+    });
   });
 });

@@ -25,3 +25,33 @@ ALTER TABLE "workshop_task_line_items"
   ADD CONSTRAINT "workshop_task_line_items_tenant_id_linked_line_id_fkey"
   FOREIGN KEY ("tenant_id", "linked_line_id") REFERENCES "workshop_task_line_items"("tenant_id", "id")
   ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- A cancelled part cancels its linked core lines, so every reader of order lines skips them.
+ALTER TABLE "workshop_task_line_items"
+  DROP CONSTRAINT "workshop_task_line_items_part_status_check";
+
+ALTER TABLE "workshop_task_line_items"
+  ADD CONSTRAINT "workshop_task_line_items_part_status_check"
+  CHECK (
+    (
+      "type" = 'LABOR'
+      AND "part_execution_status" IS NULL
+    )
+    OR (
+      "type" = 'FEE'
+      AND (
+        "part_execution_status" IS NULL
+        OR ("linked_line_id" IS NOT NULL AND "part_execution_status" = 'CANCELLED')
+      )
+    )
+    OR (
+      "type" = 'PART'
+      AND "catalog_item_id" IS NOT NULL
+      AND "part_execution_status" IS NOT NULL
+    )
+    OR (
+      "type" = 'PART'
+      AND "catalog_item_id" IS NULL
+      AND ("part_execution_status" IS NULL OR "part_execution_status" IN ('REQUESTED', 'CANCELLED'))
+    )
+  );
