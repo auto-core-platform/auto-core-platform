@@ -342,13 +342,22 @@ describe.each([
       unitPrice: 100,
     };
 
-    const liveTotal = async () =>
-      (
-        await server()
-          .get(`/api/workshop/orders/${openOrderId}/estimates`)
-          .set(owner())
-          .expect(200)
-      ).body.live_total_gross as string;
+    const estimatesPath = () => `/api/workshop/orders/${openOrderId}/estimates`;
+
+    /** What an estimate of the order's current lines would total. */
+    const liveTotal = async () => {
+      const res = await server().get(estimatesPath()).set(owner()).expect(200);
+      expect(res.body.data).toHaveLength(1);
+      return res.body.data[0].live_total_gross as string;
+    };
+
+    // An order has one estimate, and the live total is read from it.
+    let estimated = false;
+    const ensureEstimate = async () => {
+      if (estimated) return;
+      await server().post(estimatesPath()).set(owner()).expect(201);
+      estimated = true;
+    };
 
     const location = (type: 'bin' | 'staging_tote') =>
       suite.tenantPrisma.storageLocation.create({
@@ -386,6 +395,7 @@ describe.each([
         .expect(201);
       const id = task.body.id as string;
       await replace(id, 0, [labor]);
+      await ensureEstimate();
       const before = await liveTotal();
       const stored = await suite.tenantPrisma.workshopTask.findFirstOrThrow({
         where: { id },
