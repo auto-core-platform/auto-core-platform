@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
 import * as standardFeesApi from '@/api/standard-fees'
+import { toast } from 'sonner'
 import { initI18n } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
 import { TaskLineItemEditor, type TaskLineItem } from './TaskLineItemEditor'
@@ -111,5 +112,56 @@ describe('TaskLineItemEditor prices (AUT-4066)', () => {
     ])
     expect(screen.getAllByText(tle.noPrice)).toHaveLength(1)
     expect(screen.getAllByText(tle.belowCost)).toHaveLength(1)
+  })
+})
+
+describe('TaskLineItemEditor same part again (AUT-4074)', () => {
+  const stored: TaskLineItem = {
+    id: 'p1', type: 'PART', itemNo: 'OF-1025', description: 'Ölfilter', qty: 1, unitPrice: 10, catalogItemId: 'cat-1',
+  }
+  const part = (retailPrice: number) => ({
+    id: 'cat-1', catalogItemId: null, supplierPartNumber: 'OF-1025', brand: 'Mann', description: 'Ölfilter',
+    retailPrice, quantityOnHand: 14,
+  })
+
+  beforeEach(async () => {
+    await initI18n()
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    vi.mocked(laborApi.useLaborOperation).mockReturnValue({ data: null, isFetching: false } as never)
+    vi.mocked(standardFeesApi.useAvailableStandardFees).mockReturnValue({ data: [] } as never)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  function addPart(retailPrice: number, lineItems: TaskLineItem[]) {
+    vi.mocked(workshopApi.useCatalogSearch).mockReturnValue({
+      data: { labor: [], parts: [part(retailPrice)] },
+      isFetching: false,
+    } as never)
+    const onChange = renderEditor(lineItems)
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
+    act(() => vi.advanceTimersByTime(300))
+    fireEvent.click(screen.getByRole('option', { name: /Bestand|Stock/ }))
+    act(() => vi.advanceTimersByTime(50))
+    add()
+    return onChange
+  }
+
+  it('WHEN the price is the same THEN the quantity rises and a toast says so', () => {
+    const success = vi.spyOn(toast, 'success')
+    const onChange = addPart(10, [stored])
+    expect(onChange).toHaveBeenCalledWith([{ ...stored, qty: 2 }])
+    expect(success).toHaveBeenCalledWith(tle.mergedQty.replace('{{qty}}', '2'))
+  })
+
+  it('WHEN the list price differs THEN a second line keeps the list price and no toast shows', () => {
+    const success = vi.spyOn(toast, 'success')
+    const onChange = addPart(85, [stored])
+    expect(onChange).toHaveBeenCalledWith([stored, expect.objectContaining({ qty: 1, unitPrice: 85 })])
+    expect(success).not.toHaveBeenCalled()
   })
 })

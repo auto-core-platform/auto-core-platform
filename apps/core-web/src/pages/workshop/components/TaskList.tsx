@@ -650,6 +650,7 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
+    costBearer: item.costBearer,
     standardFeeId: item.standardFeeId,
     standardFeeAuto: item.standardFeeAuto,
     taxRate: item.taxRate,
@@ -708,6 +709,7 @@ function TaskRowDetails({
         workshopOrderId={workshopOrderId}
         laborContext={laborContext}
         taskId={task.id}
+        taskCostBearer={task.cost_bearer}
         lineItems={lineItems}
         readOnly={isLocked}
         onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}

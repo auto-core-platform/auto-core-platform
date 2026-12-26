@@ -114,3 +114,55 @@ test('WHEN a part is priced under its purchase price THEN its row says so withou
   await testInfo.attach('aut-4066-below-cost-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors.filter((e) => !/^502: |Failed to load resource/.test(e))).toEqual([])
 })
+
+test('WHEN a part that is on the order at a special price is added again THEN it gets its own line at the list price, and the same price raises the quantity with a toast (375px)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const part = { type: 'PART', itemNo: 'OF-1025-VAL', description: 'Ölfilter', catalogItemId: 'cat-1' }
+  let lineItems: Array<Record<string, unknown>> = [{ ...part, id: 'line-special', qty: 1, unitPrice: 10 }]
+  const currentOrder = () => ({ ...baseOrder, tasks: baseOrder.tasks.map((task) => ({ ...task, lineItems })) })
+  await page.route(
+    AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${baseOrder.id}/tasks/TASK-2466/line-items`),
+    async (route) => {
+      const items = route.request().postDataJSON().items as Array<Record<string, unknown>>
+      lineItems = items.map((item, index) => ({ catalogItemId: 'cat-1', id: `line-saved-${index}`, ...item }))
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(currentOrder()) })
+    },
+  )
+  await openTaskLineEditor(page, currentOrder(), {
+    width: 375,
+    height: 812,
+    lang: 'de',
+    taskTitle: 'Ölwechsel und Inspektion',
+    getOrder: currentOrder,
+  })
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/search'), (route) =>
+    route.fulfill(
+      json({
+        labor: [],
+        parts: [{ id: 'cat-1', catalogItemId: 'cat-1', supplierPartNumber: 'OF-1025-VAL', oemNumber: null, brand: null, description: 'Ölfilter', quantityOnHand: 14, retailPrice: 85 }],
+        meta: { laborCount: 0, partCount: 1, limit: 20 },
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/parts-prices/resolve'), (route) =>
+    route.fulfill(json({ items: [{ part_id: 'cat-1', unit_price: '85.00', discount_percent: '0', price_source: 'COMMON_PRICE', price_group_code: null, rule_name: null, below_cost: false, no_price: false }] })),
+  )
+
+  const addPartAgain = async () => {
+    await page.getByPlaceholder(deWorkshop.taskLineEditor.searchPlaceholder).fill('OF-1025')
+    await page.getByRole('option', { name: /Bestand/ }).click()
+    await expect(page.getByTestId('staged-part-price')).toBeVisible()
+    await page.getByRole('button', { name: deWorkshop.taskLineEditor.add }).click()
+  }
+
+  await addPartAgain()
+  await expect.poll(() => lineItems.map((item) => [item.qty, item.unitPrice])).toEqual([[1, 10], [1, 85]])
+  await addPartAgain()
+  await expect.poll(() => lineItems.map((item) => [item.qty, item.unitPrice])).toEqual([[1, 10], [2, 85]])
+
+  const toast = page.getByText(deWorkshop.taskLineEditor.mergedQty.replace('{{qty}}', '2'))
+  await expect(toast).toBeVisible()
+  await testInfo.attach('aut-4074-same-part-again-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors.filter((e) => !/^502: |Failed to load resource/.test(e))).toEqual([])
+})

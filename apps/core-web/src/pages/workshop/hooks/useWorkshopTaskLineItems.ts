@@ -33,6 +33,8 @@ export interface TaskLineItemInput {
   catalogItemId?: string | null
   standardFeeId?: string | null
   standardFeeAuto?: boolean
+  /** Kept on the optimistic row, so a line of another payer is not merged into while it saves. */
+  costBearer?: WorkshopTaskLineItem['costBearer']
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
@@ -64,6 +66,7 @@ export function buildUiLineItems(
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
     packageVersionId: item.packageVersionId,
+    costBearer: item.costBearer,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
